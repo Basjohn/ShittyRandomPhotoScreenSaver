@@ -1879,14 +1879,9 @@ Context
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").
-- Settings theme objects after the dialog: the Settings theme catalogue (100 parsed themes, about 22,000 `Rgba`) is
-  now released when the dialog is destroyed; only the built-in and the active theme stay
-  (`release_settings_theme_catalog`, `ui/settings_theme_catalog.py`). It was a retained catalogue, not a leak.
-- [ ] The Widget theme catalogue (115 themes, about 7,200 objects, 6,290 `Rgba`) is still held after close.
-  `engine/settings_session.py` reads it before the dialog is built and compares the object with `==` at close, so
-  releasing it today would report "Widget theme catalogue replaced" at every close. Compare a small fingerprint (theme
-  ids, file paths, modified times) instead of keeping the object, then release it with the dialog the same way. Unblocked
-  (all of L2 is merged). Independent audit not needed; the session tests cover the close decision.
+- [ ] Release the published Widget theme catalogue after close if its remaining readers permit it. The Settings
+  session compares effective active colours/material and no longer retains or compares the catalogue. Trace the
+  selection/onboarding readers before changing the global lifetime; preserve the active theme and avoid rescans.
 - [ ] Unproven: a reader of the published Settings theme catalogue after the dialog is destroyed
   (`ui/onboarding/selection_pages.py`, `rederive_active_themes` in `ui/settings_theme_selection.py`) sees only the
   built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
@@ -2104,8 +2099,9 @@ Context
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
   1. [ ] Resolve the remaining bounded-run evidence in L6-a using the two reserved cycles only where needed.
      Preserve the raw failures and acceptance limits; no repeated soak or second harness.
-  2. [ ] Scope remaining current-product live changes from that evidence. Start with Widget theme handling through
-     existing fade/commit owners only where needed (L4); keep SMP and optional polish deferred.
+  2. [ ] Attribute remaining resource failures from the existing census, then select the next current-product defect
+     or missing route proof. The theme close commit uses retained owners; its remaining fade cases are L4 below.
+     Keep SMP and optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
   sequencing, not a second implementation/status inventory.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
@@ -2295,20 +2291,18 @@ Context
 
 - Source: design doc section 6 (L4), gate A5. The least-disruption hierarchy (standing contracts) decides which rung
   a change takes; L4 builds rungs 3 and 4 of it. Nothing here touches refresh, vsync or pacer cadence.
-- [ ] L4-a Route Settings changes through the fades that exist (M, was L): the source inventory is in the readiness
-  doc, "Current fade ownership and Widget theme boundary". Establish a coordinated Widget theme commit at the
-  Settings/display owners: constant typography, theme-dependent family geometry and Visualizer-card construction
-  currently force a generation rebuild. Correct these retained-input seams so a supported theme change preserves
-  the display generation; rebuild is recovery only for a failed scoped update (operator, 6 Dec).
-  Reuse the Visualizer transition clock and authored host fades; takeover cover and startup reveal have different
-  owners and cannot become general theme latches. Gate: seamless changes show no fade, discontinuous changes
-  exactly one; no recurring observer/timer or new fade manager.
+- [ ] L4-a Integrate only the missing coordinated fade cases through existing owners. The retained theme inputs
+  and close commit are implemented; current ownership and proof limits are in the readiness doc, "Current fade
+  ownership and Widget theme boundary". Reuse the Visualizer transition clock and authored host fades; takeover
+  cover and startup reveal have different owners and cannot become general theme latches. Gate: seamless changes
+  show no fade, discontinuous changes exactly one; no recurring observer/timer or new fade manager. Physical
+  pixels/motion remain unvalidated; focused model/geometry parity is not that acceptance.
 - [ ] L4-b Fade cases the existing fades do not already cover (S, was M): only what a Settings session adds, a
   second request while one runs and Settings closing mid-fade. Gate: never a permanent black, never a double fade.
   Cases the owners already test (target loss, scene loss, device loss) are cited, not rebuilt.
 - [ ] L4-c Which changes take the fade (S): a classified list by key, from L3's results. First user: a Widget theme
-  change (its typography rebuild), named by the operator as a change the Dashboard should take live; then a
-  per-mode look edit that would jump. Unknown keys never fade: they take the fallback.
+  close commit, then a per-mode look edit that would jump. Classify discontinuities from actual retained-owner
+  behavior. Unknown keys take logged rebuild recovery, rather than a fade that conceals an unsupported apply.
 - [ ] L4-d Recovery through the existing rebuild entry (M): the full-engine destruction barrier on a later GUI turn, reached
   only with a logged owner and reason (classifier unknown, failed live apply, proven structural change). Gate: every
   rebuild in a session log names its reason; no code path reaches the barrier without one. Preserve and test the

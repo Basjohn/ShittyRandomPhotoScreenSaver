@@ -74,12 +74,14 @@ def test_one_unknown_leaf_beside_known_leaves_of_one_map_rebuilds():
     assert plan is None
 
 
-def test_the_widget_theme_is_never_classified():
-    """No in-place path: WidgetThemeTypography.light is constant and the Visualizer card takes its colours at construction."""
-    for key in ("widget_theme.selected_id", "widget_theme.keep_synced", "widget_theme.custom", "widget_theme"):
+def test_known_widget_theme_inputs_classify_for_the_close_only():
+    for key in ("widget_theme.selected_id", "widget_theme.keep_synced", "widget_theme.custom"):
         for pair in (("a", "b"), ({"selected_id": "a"}, {"selected_id": "b"})):
             plan, _ = _plan(**{key: pair})
-            assert plan is None, key
+            assert plan.groups == {live.THEME}, key
+            assert live.THEME in live.HELD_FOR_CLOSE_GROUPS
+    assert _plan(**{"widget_theme": ({"selected_id": "a"}, {"selected_id": "b"})})[0].groups == {live.THEME}
+    assert _plan(**{"widget_theme": ({"unknown": 1}, {"unknown": 2})})[0] is None
 
 
 def test_a_root_map_that_started_absent_or_is_not_a_map_fails_closed():
@@ -117,7 +119,7 @@ def test_a_visualizer_look_leaf_comes_from_the_registry_and_other_leaves_rebuild
 def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
     groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_MODE,
               live.VISUALIZER_STORE_READ, live.VISUALIZER_HUD, live.HUD_INPUT, live.HUD_DIMMING, live.SOURCES,
-              live.DIALOG_READ, live.VISUALIZER_PRESENCE, live.FAMILY_PRESENCE}
+              live.DIALOG_READ, live.VISUALIZER_PRESENCE, live.FAMILY_PRESENCE, live.THEME}
     for rules in live.APPEARANCE_TABLE.values():
         assert set(rules.values()) <= groups
     assert set(live.FLAT_APPEARANCE_KEYS.values()) <= groups
@@ -158,7 +160,8 @@ def live_rig(rig):  # noqa: F811
     manager.has_visualizer_card = lambda: bool(getattr(manager, "card", False))
     manager.replace_widgets_snapshots = lambda: order.append("snapshot")
     manager.apply_live_card_chrome = lambda: order.append("chrome")
-    manager.apply_live_family_appearance = lambda ids=None: order.append(("families", None if ids is None else sorted(ids)))
+    manager.apply_live_family_appearance = lambda ids=None, **kw: order.append(("families", None if ids is None else sorted(ids)))
+    manager.apply_live_theme_typography = lambda: order.append("typography")
     manager.request_live_visualizer_reactivation = lambda leaves=None: order.append("activation") or True
     manager.apply_live_expanded_overlays = lambda: order.append("overlays")
     manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
@@ -333,13 +336,13 @@ def test_a_failing_plan_is_no_plan_and_the_close_rebuilds(live_rig, monkeypatch,
     assert [r for r in caplog.records if "plan failed" in r.getMessage()]
 
 
-def test_a_visualizer_card_blocks_the_keys_it_takes_at_construction(live_rig):
+def test_a_visualizer_card_accepts_shadow_changes_through_its_refresh_entry(live_rig):
     rig = live_rig
     rig.live_manager.card = True
     rig.open()
     rig.manager.set("widgets.shadows.blur_radius", 9)
     _close(rig)
-    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+    assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark"]
 
 
 def test_the_same_shadow_edit_applies_when_no_visualizer_card_is_admitted(live_rig):
@@ -350,9 +353,7 @@ def test_the_same_shadow_edit_applies_when_no_visualizer_card_is_admitted(live_r
     assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark"]
 
 
-def test_a_widget_theme_change_rebuilds_even_beside_a_known_appearance_key(live_rig):
-    """The theme question's answer: no in-place path, so `widget_theme_changes` keeps it a rebuild (`_plan_live_apply`
-    refuses any reason that is not a changed store key)."""
+def test_a_widget_theme_metadata_change_keeps_the_generation_beside_an_appearance_key(live_rig):
     import dataclasses
     from ui.widget_theme_active import DEFAULT_DARK_WIDGET_THEME, get_active_widget_theme, set_active_widget_theme
     rig = live_rig
@@ -364,7 +365,7 @@ def test_a_widget_theme_change_rebuilds_even_beside_a_known_appearance_key(live_
         _close(rig)
     finally:
         set_active_widget_theme(original)
-    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+    assert rig.stops == []
 
 
 def test_a_generation_that_is_not_the_sessions_is_not_applied_to(live_rig):

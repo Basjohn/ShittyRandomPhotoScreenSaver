@@ -1714,15 +1714,30 @@ class DisplayManager(QObject):
         for unit in self._live_quick_units():
             if False in self._apply_quick_card_chrome(unit):
                 raise RuntimeError("a scene refused the card chrome (its admission is closed)")
+        owner = self._quick_visualizer_owner
+        if owner is not None and not owner.is_retired:
+            from widgets.spotify_visualizer.visualizer_host_binding import resolve_visualizer_card_shadow_kwargs
 
-    def apply_live_family_appearance(self, widget_ids=None) -> int:
+            owner.apply_card_chrome(resolve_visualizer_card_shadow_kwargs(
+                self._widgets_config_snapshot, self._shadow_values_snapshot))
+
+    def apply_live_theme_typography(self) -> None:
+        """Commit shared Quick text inputs at the close; geometry keeps its existing signal owner."""
+        for unit in self._live_quick_units():
+            unit.runtime.scene_controller.apply_widget_theme_typography()
+
+    def apply_live_family_appearance(self, widget_ids=None, *, theme_changed: bool = False) -> int:
         """Present every display's bound families with the current snapshots (``widget_ids``: only those; None: all).
         Raises ``LiveApplyUnavailable`` (family_binder) when a family cannot be presented faithfully. Returns the count."""
 
         applied = 0
         for unit in self._live_quick_units():
-            applied += len(unit.presenter.apply_live_appearance(
-                self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids))
+            if theme_changed:
+                applied += len(unit.presenter.apply_live_appearance(
+                    self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids, theme_changed=True))
+            else:
+                applied += len(unit.presenter.apply_live_appearance(
+                    self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids))
         return applied
 
     def apply_live_hud_presentation(self, refresh_menus: bool = False) -> None:
@@ -1742,7 +1757,7 @@ class DisplayManager(QObject):
         self._publish_expanded_overlays()
 
     def has_visualizer_card(self) -> bool:
-        """Whether a Visualizer owner is admitted (its card chrome is taken at construction and has no re-call)."""
+        """Whether a Visualizer owner is admitted."""
 
         owner = self._quick_visualizer_owner
         return owner is not None and not owner.is_retired

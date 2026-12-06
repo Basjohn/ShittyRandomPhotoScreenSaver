@@ -229,6 +229,7 @@ class GamesYouFollowPresentationModel(QObject):
     layoutChanged = Signal()
     artworkAvailabilityChanged = Signal()
     refreshingChanged = Signal()
+    themeChanged = Signal()
 
     def __init__(self, config: FollowedPresentationConfig | None = None,
                  *, runtime_generation: int | None = None,
@@ -282,6 +283,27 @@ class GamesYouFollowPresentationModel(QObject):
         """The projected card shell style this card presents with."""
 
         return self._visual_style.card_style
+
+    @property
+    def theme_projection(self) -> tuple:
+        """Immutable constructor projection, independently refreshable from provider/content state."""
+        return (self._visual_style, self._header_fill, self._header_border, self._header_text,
+                self._body_text, self._palette)
+
+    def apply_theme_projection(self, projection: tuple) -> bool:
+        if self._retired or projection == self.theme_projection:
+            return False
+        (self._visual_style, self._header_fill, self._header_border, self._header_text,
+         self._body_text, self._palette) = projection
+        self.themeChanged.emit()
+        return True
+
+    def apply_config(self, config: FollowedPresentationConfig) -> bool:
+        # This entry is theme-only. These authored content/geometry inputs have a separate lifecycle; a theme
+        # commit cannot move them. The retained card and the palette setter above own all its theme inputs.
+        if config != self.config:
+            raise ValueError("Games You Follow theme commit cannot change authored config")
+        return False
 
     @Property(QObject, constant=True)
     def storyRows(self) -> FollowedStoryRows:
@@ -394,53 +416,53 @@ class GamesYouFollowPresentationModel(QObject):
     def fontSize(self) -> int:
         return self.config.font_size
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=themeChanged)
     def primaryColor(self) -> QColor:
         return QColor(*self._body_text)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=themeChanged)
     def accentColor(self) -> QColor:
         return QColor(*self._palette.info_border)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=themeChanged)
     def tileColor(self) -> QColor:
         # The News/Feed story tile's treatment: a faint wash of the body ink, no tinted
         # semantic slab behind the stories (the card's own surface shows through).
         return QColor(*tile_wash(self._body_text))
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=themeChanged)
     def headerFillColor(self) -> QColor:
         return QColor(*self._header_fill)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=themeChanged)
     def headerBorderColor(self) -> QColor:
         return QColor(*self._header_border)
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=themeChanged)
     def headerTextColor(self) -> QColor:
         return QColor(*self._header_text)
 
-    @Property(float, constant=True)
+    @Property(float, notify=themeChanged)
     def headerBorderWidth(self) -> float:
         return max(1.0, self._visual_style.card_style.border_width - 3.0)
 
-    @Property(bool, constant=True)
+    @Property(bool, notify=themeChanged)
     def textShadowEnabled(self) -> bool:
         return self._visual_style.text_shadow_enabled
 
-    @Property(bool, constant=True)
+    @Property(bool, notify=themeChanged)
     def textShadowSoft(self) -> bool:
         return self._visual_style.text_shadow_soft
 
-    @Property(QColor, constant=True)
+    @Property(QColor, notify=themeChanged)
     def textShadowColor(self) -> QColor:
         return QColor(self._visual_style.text_shadow_color)
 
-    @Property(float, constant=True)
+    @Property(float, notify=themeChanged)
     def textShadowOffsetX(self) -> float:
         return self._visual_style.text_shadow_offset_x
 
-    @Property(float, constant=True)
+    @Property(float, notify=themeChanged)
     def textShadowOffsetY(self) -> float:
         return self._visual_style.text_shadow_offset_y
 

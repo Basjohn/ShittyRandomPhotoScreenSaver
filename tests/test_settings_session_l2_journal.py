@@ -361,7 +361,7 @@ def test_a_theme_click_and_return_keeps_the_generation(rig):
     assert rig.stops == [] and rig.park == [True, False]
 
 
-def test_a_theme_left_changed_rebuilds(rig):
+def test_a_theme_metadata_change_keeps_the_generation(rig):
     from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
 
     original = get_active_widget_theme()
@@ -371,10 +371,10 @@ def test_a_theme_left_changed_rebuilds(rig):
         _close(rig)
     finally:
         set_active_widget_theme(original)
-    assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+    assert rig.stops == []
 
 
-def test_a_catalogue_replaced_and_restored_keeps_and_a_catalogue_left_replaced_rebuilds(rig):
+def test_catalogue_replacement_without_changed_presentation_keeps_the_generation(rig):
     from ui import widget_theme_catalog as cat
 
     original = cat.get_current_widget_theme_catalog()
@@ -389,7 +389,7 @@ def test_a_catalogue_replaced_and_restored_keeps_and_a_catalogue_left_replaced_r
         rig.open()
         cat.set_current_widget_theme_catalog(other)
         _close(rig)
-        assert rig.stops == [{"exit_app": False, "reason": "settings"}]
+        assert rig.stops == []
     finally:
         cat.set_current_widget_theme_catalog(original)
 
@@ -400,12 +400,14 @@ def test_the_begin_reading_is_taken_before_the_dialog_is_constructed(rig):
     from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
 
     original = get_active_widget_theme()
-    rig.dialog_hook = lambda r: set_active_widget_theme(_other_theme())     # what the real constructor does
+    from tests.test_settings_live_theme_l4 import _light_theme
+    rig.dialog_hook = lambda r: set_active_widget_theme(_light_theme())     # what the real constructor does
     try:
         rig.open()
         _close(rig)
     finally:
         set_active_widget_theme(original)
+    # This bare session rig has no theme entries: the changed input is detected, then recovery is logged.
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]
 
 

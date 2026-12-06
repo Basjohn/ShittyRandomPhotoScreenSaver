@@ -108,11 +108,12 @@ def _attach_runtime_service(
 #: Component ids whose model has the live entries ``apply_config`` (and ``apply_style`` when the family has a style
 #: record) and whose retained card takes ``set_card_style``. The five original families, plus the families every global
 #: chrome, frame or shadow change reaches on a default profile (System Audio OSD, Feeds, System Stats, the two Pulses).
-#: The Steam news and Abandonment Issues cards have no live entry: a change that reaches them rebuilds.
+#: Steam news and Abandonment Issues currently admit only the coordinated theme commit below.
 LIVE_APPLY_COMPONENTS = frozenset({
     "clocks", "media", "gmail", "reddit", "weather",
     "feeds", "system_stats", "achievement_pulse", "friend_pulse", "system_audio_osd",
 })
+THEME_APPLY_COMPONENTS = LIVE_APPLY_COMPONENTS | {"abandonment_issues", "steam_progress"}
 
 
 #: The ONLY config fields a live apply may move for these components (the fields a global chrome, frame or shadow change
@@ -244,6 +245,9 @@ class OrdinaryFamilyPresentationBinder:
         # What a targeted live apply presented to ITS instances (widgets snapshot, shadow values); every other bound
         # instance still shows ``_bound_config`` / ``_bound_shadow_values``, so its baseline must not advance with it.
         self._presented_inputs: dict[str, tuple[Mapping[str, object], dict[str, object]]] = {}
+        # Immutable projected configs, captured before CUSTOM payload hydration. Re-projecting an old settings
+        # snapshot after the active theme moved would already use the NEW theme and lose the presented baseline.
+        self._presented_configs: dict[str, Any] = {}
         self._retired = False
 
     @property
@@ -282,9 +286,9 @@ class OrdinaryFamilyPresentationBinder:
         self._bound_widget_ids.pop(index)
         target._bound.append(presentation)
         target._bound_widget_ids.append(widget_id)
-        presented = self._presented_inputs.pop(widget_id, None)
-        if presented is not None:
-            target._presented_inputs[widget_id] = presented
+        target._presented_inputs[widget_id] = self._presented_inputs.pop(
+            widget_id, (self._bound_config, self._bound_shadow_values))
+        target._presented_configs[widget_id] = self._presented_configs.pop(widget_id)
 
     def retire_widget(self, widget_id: str) -> bool:
         """Retire one owned ordinary presentation and its neutral services.
@@ -305,6 +309,7 @@ class OrdinaryFamilyPresentationBinder:
         self._bound_widget_ids.pop(index)
         # L3-a: what a live apply presented to this instance goes with it (a later admission records its own).
         self._presented_inputs.pop(identity, None)
+        self._presented_configs.pop(identity, None)
 
         retired = False
         try:
@@ -413,6 +418,7 @@ class OrdinaryFamilyPresentationBinder:
         self._bound.insert(index, retained)
         self._bound_widget_ids.insert(index, identity)
         self._presented_inputs[identity] = (config, shadows)
+        self._presented_configs[identity] = retained.model.config
         return retained
 
     def apply_live_appearance(
@@ -420,21 +426,24 @@ class OrdinaryFamilyPresentationBinder:
         widgets_config: Mapping[str, object] | None,
         shadow_values: Mapping[str, object],
         widget_ids: Sequence[str] | None = None,
+        *,
+        theme_changed: bool = False,
     ) -> tuple[str, ...]:
         """Present the already-bound families with a NEW snapshot's appearance, through their owners' own entries.
 
         Not a second ``bind``: nothing is built, retired or re-admitted; a provider service is touched only through the
         model's own ``apply_config`` (L3-c: Media's provider), and a model that says its owner did not follow
         (``live_apply_divergence``) fails the apply. For each
-        target (``widget_ids`` that are bound here, or every bound id when None) the adapter projects the model a bind of
-        the snapshot this binder last presented TO THAT INSTANCE would build (``old``) and one a fresh bind of ``widgets_config`` would
-        build (``new``). The fields where ``old`` and ``new`` differ are the accepted appearance change; the target config
+        target (``widget_ids`` that are bound here, or every bound id when None) the binder compares its captured immutable
+        presented config (``old``) with one a fresh bind of ``widgets_config`` would build (``new``). This baseline cannot
+        re-read a changed global theme. The fields where ``old`` and ``new`` differ are the accepted appearance change; the target config
         is the LIVE config with exactly those fields replaced, so what a committed CUSTOM size payload wrote into the live
         model (``PAYLOAD_OWNED_FIELDS``) stays. A live field that differs from ``old`` for any other reason, or on a field
         the change also moves, is not accounted for and the apply is refused. The target is handed to the owners' existing
         entries in the order the presentation's own ``apply_config`` uses: the model's ``apply_config`` and ``apply_style``
         (none for the OSD, whose card style is part of its config), then the retained card's ``set_card_style``. Where
-        ``LIVE_MOVABLE_FIELDS`` names a component, any other moved field is refused. The presentation-level ``apply_config`` is NOT used: it projects the
+        ``LIVE_MOVABLE_FIELDS`` names a component, any other moved field is refused; a theme commit also admits exactly
+        the fields that move when the same baseline settings are projected under the current theme. The presentation-level ``apply_config`` is NOT used: it projects the
         style itself and does not carry the surface material or the effective opacity base, so its result differs from a
         fresh bind's.
 
@@ -466,24 +475,28 @@ class OrdinaryFamilyPresentationBinder:
             )
             try:
                 # The System Audio OSD has no style record: its card style is part of its config.
-                return fresh.config, getattr(fresh, "style", None), adapter.presentation_card_style(fresh)
+                return (fresh.config, getattr(fresh, "style", None), adapter.presentation_card_style(fresh),
+                        getattr(fresh, "theme_projection", None))
             finally:
                 self._dispose_projection(fresh)
 
-        projected: list[tuple[str, Any, Any, Any, Any, Any]] = []
+        projected: list[tuple] = []
         for identity, presentation in targets:
             adapter = next((candidate for candidate in self._adapters
                             if candidate.presentation_component(identity) is not None), None)
             component = None if adapter is None else adapter.presentation_component(identity)
             model = getattr(presentation, "model", None)
             retained = self._host.presentation_for_model_identity(identity)
-            if (component not in LIVE_APPLY_COMPONENTS or not callable(getattr(model, "apply_config", None))
+            admitted_components = THEME_APPLY_COMPONENTS if theme_changed else LIVE_APPLY_COMPONENTS
+            if (component not in admitted_components or not callable(getattr(model, "apply_config", None))
                     or not callable(getattr(retained, "set_card_style", None))):
                 raise LiveApplyUnavailable(f"{identity}: its family has no live apply entries")
             baseline_config, baseline_shadows = self._presented_inputs.get(
                 identity, (self._bound_config, self._bound_shadow_values))
-            old_config, _old_style, _old_card = project(adapter, identity, baseline_config, baseline_shadows)
-            new_config, new_style, card_style = project(adapter, identity, config, shadow_values)
+            old_config = self._presented_configs.get(identity)
+            if old_config is None:
+                raise LiveApplyUnavailable(f"{identity}: no immutable presented config baseline")
+            new_config, new_style, card_style, theme_projection = project(adapter, identity, config, shadow_values)
             if new_style is not None and not callable(getattr(model, "apply_style", None)):
                 raise LiveApplyUnavailable(f"{identity}: its family has no live style entry")
             live_config = model.config
@@ -492,6 +505,12 @@ class OrdinaryFamilyPresentationBinder:
             owned = PAYLOAD_OWNED_FIELDS.get(component, frozenset())
             other_owners = OTHER_OWNERS_FIELDS.get(component, frozenset())
             movable = LIVE_MOVABLE_FIELDS.get(component)
+            if theme_changed and movable is not None:
+                # Only the fields the THEME moved with the exact SAME settings become additionally movable. A stored
+                # content/geometry edit cannot gain admission merely by arriving beside a theme commit.
+                themed_baseline = project(adapter, identity, baseline_config, baseline_shadows)[0]
+                movable = movable | {field.name for field in fields(themed_baseline)
+                                     if getattr(old_config, field.name) != getattr(themed_baseline, field.name)}
             moved: dict[str, object] = {}
             for field in fields(new_config):
                 name = field.name
@@ -515,8 +534,10 @@ class OrdinaryFamilyPresentationBinder:
                     raise LiveApplyUnavailable(f"{identity}: {name} differs from the bound snapshot for a reason the "
                                                "apply cannot account for")
             target_config = replace(live_config, **moved) if moved else live_config
-            projected.append((identity, model, retained, target_config, new_style, card_style))
-        for identity, model, retained, target_config, style, card_style in projected:
+            if theme_projection is not None and not callable(getattr(model, "apply_theme_projection", None)):
+                raise LiveApplyUnavailable(f"{identity}: no theme projection notification entry")
+            projected.append((identity, model, retained, target_config, new_style, card_style, new_config, theme_projection))
+        for identity, model, retained, target_config, style, card_style, new_config, theme_projection in projected:
             model.apply_config(target_config)
             # L3-c audit S4: a model whose config moves a runtime owner (Media's provider) says when the owner did not
             # follow; the apply then fails, so the close takes the rebuild instead of keeping a model the owner disowns.
@@ -526,7 +547,10 @@ class OrdinaryFamilyPresentationBinder:
                 raise LiveApplyUnavailable(f"{identity}: {why}")
             if style is not None:
                 model.apply_style(style)
+            if theme_projection is not None:
+                model.apply_theme_projection(theme_projection)
             retained.set_card_style(card_style)
+            self._presented_configs[identity] = new_config
         # The baseline advances only for the instances this call presented: a targeted apply (``widget_ids``) leaves
         # every other bound instance compared with the snapshot it still shows. When every bound instance was presented,
         # the per-instance records collapse into the binder's own baseline.
@@ -637,6 +661,7 @@ class OrdinaryFamilyPresentationBinder:
                 # its later activation fails; activation itself is deferred.
                 self._bound.append(retained)
                 self._bound_widget_ids.append(widget_id)
+                self._presented_configs[widget_id] = retained.model.config
 
         # Phase 2 — activate every successfully built presentation exactly once,
         # in build order, only after all admitted construction has returned. A
@@ -669,6 +694,7 @@ class OrdinaryFamilyPresentationBinder:
         bound = self._bound
         self._bound = []
         self._bound_widget_ids = []
+        self._presented_configs.clear()
         for retained in reversed(bound):
             try:
                 retained.retire()

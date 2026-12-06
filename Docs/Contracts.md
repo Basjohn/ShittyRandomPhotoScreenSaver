@@ -13,6 +13,11 @@ with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. T
 not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
 The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
 SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
+Resolved Widget theme changes commit at Settings close through the existing typography, family and card owners;
+metadata-only changes do no presentation work. The display generation, provider leases and Visualizer engine remain
+retained. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure logs its
+reason and uses the existing barrier recovery. The current boundary and remaining fade proof are documented in
+`Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme boundary".
 Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser
 flows remain binding. Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
 

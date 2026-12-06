@@ -168,14 +168,14 @@ class QuickDisplayPresenter:
             return None
         return binder.presentation_for_widget_id(widget_id)
 
-    def apply_live_appearance(self, widgets_config, shadow_values, widget_ids=None) -> tuple[str, ...]:
+    def apply_live_appearance(self, widgets_config, shadow_values, widget_ids=None, *, theme_changed=False) -> tuple[str, ...]:
         """Hand a new widgets snapshot's appearance to the bound families (``LiveApplyUnavailable`` when it cannot)."""
 
         binder = self._binder
         if binder is None or self._retired:
             from .widgets.family_binder import LiveApplyUnavailable
             raise LiveApplyUnavailable("the display presenter has no live family binder")
-        return binder.apply_live_appearance(widgets_config, shadow_values, widget_ids)
+        return binder.apply_live_appearance(widgets_config, shadow_values, widget_ids, theme_changed=theme_changed)
 
     def set_startup_reveal_opacity(self, opacity: float) -> tuple[str, ...]:
         """Project/store the independent startup gate at the retained host boundary.

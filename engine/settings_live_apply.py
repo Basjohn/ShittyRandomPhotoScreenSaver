@@ -18,10 +18,8 @@ L2-c calls the same two parts per committed edit while the dialog is open (``eng
 groups that need the running Visualizer (``PARKED_DEFERRED_GROUPS``) and with a resume that does nothing; the close then
 plans only what the display does not present yet.
 
-The Widget theme is never classified here: its typography input (``WidgetThemeTypography``, a ``constant`` ``light``
-property built once per scene factory, no setter or notify) and the Visualizer card's colours (taken at construction) have no
-in-place path, so ``widget_theme.*`` keys fall to the rebuild by being absent from the table (and the session's
-``widget_theme_changes`` reasons already force it).
+Widget theme commits are held for the close. Existing scene typography, family models and the Visualizer card
+consume the resolved theme through their notification/projection entries, preserving the display generation.
 
 Plan: Current_Plan.md section 1B.8 "L2-b"; inventory: Docs/Future_Work/Live_Settings_L2_Readiness.md.
 """
@@ -54,14 +52,12 @@ HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
 SOURCES = "sources"                    # L3-c: the engine's image sources, rebuilt in place at the close (not a display key)
 DIALOG_READ = "dialog_read"            # L3-c: read by the Settings dialog or onboarding only; nothing to present
+THEME = "theme"                        # L4: one close-time commit to retained Widget-theme consumers
 
-#: Groups whose Visualizer card inputs are taken at its owner's construction (``card_shadow_kwargs``: border width, shadow,
-#: theme colours) with no re-call path: a generation that has a Visualizer owner cannot take them in place.
-NEEDS_NO_VISUALIZER_CARD = frozenset({CARD_FRAME, SHADOW})
-#: Groups that re-present the bound families (the five that own an ``apply_config`` entry; any other bound family refuses).
-RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY})
+#: Groups that re-present bound families through the binder's admitted model entries.
+RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
 #: Groups that touch the scene's menu and Visualizer frame entries.
-RESTYLES_SCENE = frozenset({CHROME, CARD_FRAME, SHADOW})
+RESTYLES_SCENE = frozenset({CHROME, CARD_FRAME, SHADOW, THEME})
 
 #: The five families with a presentation-level ``apply_config`` (clock, media, gmail, reddit, weather).
 FAMILY_INSTANCES = frozenset({"clock", "clock2", "clock3", "media", "gmail", "reddit", "reddit2", "weather"})
@@ -85,6 +81,7 @@ _VISUALIZER_ROOT = "widgets.spotify_visualizer"
 #: ``{change key: {leaf: group}}`` for the root maps the store names one level down. ``"*"`` stands for every leaf of the
 #: map (``widgets.shadows`` is read whole by ``ShadowSettings``). Leaves in ``INERT_LEAVES`` are left out of the comparison.
 APPEARANCE_TABLE: dict[str, dict[str, str]] = {
+    "widget_theme": {"selected_id": THEME, "keep_synced": THEME, "custom": THEME},
     "widgets.global": {
         "surface_material": CHROME,
         "border_surface_mode": CHROME,
@@ -108,6 +105,7 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
 
 #: ``{flat store key: group}`` for keys the store reports unchanged in shape (not a structured root).
 FLAT_APPEARANCE_KEYS: dict[str, str] = {
+    **{f"widget_theme.{leaf}": THEME for leaf in ("selected_id", "keep_synced", "custom")},
     "input.widget_glow_on_hover": HUD_INPUT,
     "input.widget_glow_on_click": HUD_INPUT,
     "input.widget_glow_intensity": HUD_INPUT,
@@ -166,10 +164,6 @@ class LiveApplyPlan:
     @property
     def restyles_scene(self) -> bool:
         return bool(self.groups & RESTYLES_SCENE)
-
-    @property
-    def needs_no_visualizer_card(self) -> bool:
-        return bool(self.groups & NEEDS_NO_VISUALIZER_CARD)
 
     @property
     def target_family_ids(self) -> frozenset[str] | None:
@@ -298,7 +292,7 @@ PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER
 #: L3-c: what the per-edit drain holds for the close: the parked groups, and the image sources (one rebuild of the
 #: sources and the queue for the session's net change, as the engine's own source route defers while Settings is open,
 #: not one cache clear and folder scan per edit).
-HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES}
+HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME}
 
 
 # --- L3-b: the Visualizer on and off ------------------------------------------------------------------------------------
@@ -436,16 +430,20 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
 
     stage = "start"
     try:
-        if plan.needs_no_visualizer_card and manager.has_visualizer_card():
-            return "a Visualizer card is admitted and takes its border width and shadow at construction"
         stage = "snapshot"
         manager.replace_widgets_snapshots()
+        if THEME in plan.groups:
+            stage = "theme typography"
+            manager.apply_live_theme_typography()
         if plan.restyles_scene:
             stage = "scene chrome"
             manager.apply_live_card_chrome()
         if plan.restyles_families:
             stage = "families"
-            manager.apply_live_family_appearance(plan.target_family_ids)
+            if THEME in plan.groups:
+                manager.apply_live_family_appearance(plan.target_family_ids, theme_changed=True)
+            else:
+                manager.apply_live_family_appearance(plan.target_family_ids)
         admitted = None
         if plan.groups & PRESENCE_GROUPS:
             # L3-b/L3-a: owners turned off are retired and owners turned on admitted, from the snapshot above, while
@@ -461,10 +459,10 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if admitted is not None:
             stage = "presence after the unpark"
             manager.finish_live_presence(admitted)
-        if VISUALIZER_HUD in plan.groups:
+        if plan.groups & {VISUALIZER_HUD, THEME}:
             stage = "visualizer hud"
             manager.apply_live_expanded_overlays()
-        if plan.groups & {HUD_INPUT, HUD_DIMMING}:
+        if plan.groups & {HUD_INPUT, HUD_DIMMING, THEME}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
         # Last on purpose: an admitted activation cannot be withdrawn, so nothing that can still fail runs after it. The

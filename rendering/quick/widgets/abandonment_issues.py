@@ -770,6 +770,14 @@ class AbandonmentIssuesPresentationModel(QObject):
             return None
         return str(appid) if appid is not None and int(appid) > 0 else None
 
+    def apply_config(self, config: AbandonmentIssuesPresentationConfig) -> bool:
+        """Present resolved theme inputs; the family binder admits only appearance fields."""
+        if self._retired or config == self.config:
+            return False
+        self._snapshot = replace(self._snapshot, config=config)
+        self.stateChanged.emit()
+        return True
+
     def apply_style(self, style: AbandonmentIssuesPresentationStyle) -> bool:
         if self._retired or style == self.style:
             return False

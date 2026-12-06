@@ -926,6 +926,20 @@ class QuickDisplayVisualizerOwner:
                 self._controller.commit_presentation_metrics(self._resolve_current_presentation())
         return True
 
+    def apply_card_chrome(self, card_shadow_kwargs: Mapping[str, object]) -> bool:
+        """Refresh the retained card through its current route without activating a Visualizer."""
+        if self._retired:
+            raise RuntimeError("a retired Visualizer cannot accept card chrome")
+        values = dict(card_shadow_kwargs)
+        if values.keys() != self._card_shadow_kwargs.keys():
+            raise ValueError("Visualizer card chrome must contain the complete construction projection")
+        if values == self._card_shadow_kwargs:
+            return False
+        self._card_shadow_kwargs = values
+        if self._configured:
+            self._reapply_route(request_present=True)
+        return True
+
     def resolved_outer_size(self) -> tuple[float, float]:
         """Return current outer size for ordinary layout planning (the ordinary rect, also while expanded)."""
 

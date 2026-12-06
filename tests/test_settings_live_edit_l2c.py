@@ -43,9 +43,9 @@ def lrig(qt_app, live_rig):
     manager = rig.live_manager
     families = manager.apply_live_family_appearance
 
-    def recording(ids=None):
+    def recording(ids=None, **kw):
         rig.threads.add(threading.get_ident())
-        return families(ids)
+        return families(ids, **kw)
     manager.apply_live_family_appearance = recording
     yield rig
     _deliver()                       # nothing posted by this test may reach a later one
@@ -164,25 +164,27 @@ def test_a_widget_theme_change_holds_the_per_edit_apply(lrig):
     original = get_active_widget_theme()
     try:
         rig.open()
-        set_active_widget_theme(dataclasses.replace(DEFAULT_DARK_WIDGET_THEME, name="Synthetic L2-c Theme"))
+        from tests.test_settings_live_theme_l4 import _light_theme
+        set_active_widget_theme(_light_theme())
         rig.manager.set("widgets.clock3.bg_color", _clock3_colour())
         _deliver()
         assert rig.order == ["park"]
         _close(rig)
     finally:
         set_active_widget_theme(original)
-    assert rig.stops == REBUILD
+    assert rig.stops == []
 
 
-def test_a_frame_edit_the_visualizer_card_takes_at_construction_is_held_for_the_close(lrig):
+def test_a_frame_edit_reaches_the_visualizer_card_while_parked(lrig):
     rig = lrig
     rig.live_manager.card = True
     rig.open()
     rig.manager.set("widgets.shadows.blur_radius", 9)
     _deliver()
-    assert rig.order == ["park"] and rig.engine._settings_session.live_failed == ""
+    assert rig.order == ["park", "snapshot", "chrome", ("families", None)]
+    assert rig.engine._settings_session.live_failed == ""
     _close(rig)
-    assert rig.stops == REBUILD
+    assert rig.stops == []
 
 
 # --- the parked Visualizer --------------------------------------------------------------------------------------------
@@ -672,7 +674,7 @@ def test_the_overlay_notice_does_not_refresh_the_style_while_a_session_is_open(l
     """The `_settings_session` guard in `ScreensaverEngine._on_settings_changed`."""
     rig = lrig
     calls = []
-    rig.live_manager.refresh_expanded_display_style = lambda: calls.append("refresh") or True
+    rig.live_manager.apply_live_expanded_overlays = lambda: calls.append("refresh")
     for key in ("widgets", "widgets.spotify_visualizer", _OVERLAY_KEY):
         _notice(rig.engine, key)
     assert len(calls) == 3                                           # no session: the route runs

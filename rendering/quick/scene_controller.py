@@ -266,6 +266,13 @@ class QuickSceneFactory(QObject):
     def qml_url(self) -> QUrl:
         return QUrl(self._qml_url)
 
+    def apply_widget_theme_typography(self) -> None:
+        """Update the shared text input once at the display owner's theme commit edge."""
+        from ui.theme_semantics import widget_theme_is_light
+        from ui.widget_theme_active import get_active_widget_theme
+
+        self._theme_typography.set_light(widget_theme_is_light(get_active_widget_theme()))
+
     @property
     def is_ready(self) -> bool:
         return self._component.status() == QQmlComponent.Status.Ready
@@ -992,6 +999,12 @@ class QuickSceneController(QObject):
         ):
             return False
         return self.ordinary_widget_host.dismiss_outside_action_popups(scene_position)
+
+    def apply_widget_theme_typography(self) -> None:
+        """Commit the active theme to existing text; preferred-size signals own geometry."""
+        if self._scene_root is None or not self._readiness.admission_open:
+            raise RuntimeError("the scene cannot admit Widget theme typography")
+        self._factory.apply_widget_theme_typography()
 
     def apply_context_menu_shadow_style(
         self, style: QuickContextMenuShadowStyle

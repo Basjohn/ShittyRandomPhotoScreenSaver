@@ -9,6 +9,8 @@
   [6 Dec foundations audit](Docs/Audits/Settings_Foundations_2026-12-06.md) distinguish implemented routes from open proof.
   [Current route inventory](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-route-inventory-6-dec-source-audit)
   maps profiles, Studios and nested editors to their existing owners.
+  [Widget theme/card boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec)
+  maps retained theme inputs and their remaining fade proof.
   [Current Plan](Current_Plan.md) owns remaining work; accepted Settings-window, connector and Visualizer checks live in source control.
 
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;

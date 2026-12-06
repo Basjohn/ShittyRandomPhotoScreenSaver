@@ -34,12 +34,22 @@ desktop predicate with Default, Winlogon and unknown-name fakes; this does not e
 | Visualizer body / mode | `QuickDisplayVisualizerOwner` mode-transition clock | Mode/look activation already fades out, commits and fades in. Keep that single transaction; parked edits wait for close. |
 | Ordinary widget lanes under Expanded Visualizer | Scene controller `set_ordinary_widgets_covered` and ordinary host | Takeover-only transient cover, including presentation suspension. It excludes OSD and the Visualizer card; it is not a general theme commit gate. |
 | Individual widget / generation reveal | Host `fadeOpacity` / independent `startupRevealOpacity`, DisplayManager startup-reveal coordinator | Authored per-widget fades and generation admission retain their owners. Do not repurpose the startup latch for every Settings change. |
-| Widget theme typography and card construction | Scene-controller-owned `WidgetThemeTypography`, family binding and Visualizer card construction | `light` is constant for the generation. Theme changes block per-edit projection and force the logged close rebuild today. A fade alone cannot make this live. |
+| Widget theme typography and card chrome | Scene-controller-owned `WidgetThemeTypography`, family binding and Visualizer presentation owner | Close commits the notifying typography input, theme-derived model/style fields and resolved card chrome in place. Models, providers, items, display generation and Visualizer engine remain owned by their existing owners. |
 
-The missing seam is a coordinated Widget theme commit that refreshes all theme-dependent retained inputs and geometry,
-including the constant typography input and the Visualizer card. L4 must establish that seam at the existing owners
-before admitting a theme key as live; no additional observer/timer or general fade manager is justified by this inventory.
-Unknown keys continue to use the labelled recovery path. This inventory is scope, not live-theme acceptance.
+`THEME` is close-only in the canonical classifier. Final stored selections resolve through the existing
+Reset/Import/Revert activation owner after tab flush and before dialog destruction trims its catalogue. Metadata-only
+changes do no presentation work. Family binding captures the projected config it actually presented, so comparing an
+old settings snapshot cannot accidentally read the newly active global theme. The ordinary appearance allowlist stays
+separate from theme-derived changes; CUSTOM payloads keep their authored size and placement.
+
+`apply_card_chrome` refreshes the existing Visualizer presentation through the canonical card resolver, including frame
+and shadow edits while parked; it requests no activation. Existing preferred-size notifications own text geometry.
+Unknown keys, unreadable selection and a refused/failed scoped apply still take the logged destruction-barrier recovery.
+No recurring theme observer, new fade manager, provider retirement or Visualizer rebuild is introduced.
+
+This commit applies retained inputs on one GUI edge. It does not add a coordinated regional fade around a typography
+change; that presentation gate and native pixel/perception acceptance remain open in L4. Older rung sections below
+record their original acceptance boundaries; this section owns the current Widget theme/card boundary.
 
 ## 1. Historical dialog semantics
 
@@ -368,6 +378,9 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
 
 ## L2-b as built
 
+This is the original rung boundary. Later L3 sections and the current Widget theme/card boundary above supersede its
+original restriction list; do not reintroduce a constructor-only rebuild from that historical list.
+
 - The classifier is plain data in `engine/settings_live_apply.py` (`APPEARANCE_TABLE`, `FLAT_APPEARANCE_KEYS`); the one apply
   function is `apply_live_appearance`, called by the close path in `engine/settings_session.py`. Anything the table does not
   name, a mixed session, an outside-store note, a changed source or any apply failure takes the full rebuild (one warning).
@@ -410,7 +423,7 @@ the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them
 - Not applied while open (nothing is rebuilt while open; the close decides as before): anything the classifier does not name
   and any mix; while such a change is outstanding every later edit waits too (its snapshot swap would carry the unapplied
   change into the geometry resolvers), until it is reverted; a Widget theme change (the families would project the new
-  process-local theme); a frame or shadow change while a Visualizer card is admitted. Cost: the classifier runs before the
+  process-local theme). Frame and shadow changes now use the existing card's scoped refresh even while parked. Cost: the classifier runs before the
   Widget theme read, and while a refused key blocks (`live_blocked`: the key and the outstanding set) a drain that writes
   neither it nor a new key returns before any store read.
 - The parked Visualizer: nothing unparks, activates or issues a same-mode activation while open. `PARKED_DEFERRED_GROUPS`
@@ -609,9 +622,8 @@ Turning the Visualizer on or off in a Settings session is applied by the close; 
 - A plan with the presence group drops the mode and look groups (the new owner carries them) and is exempt from the
   close's kept-owner check (`_plan_replaces_the_visualizer`): nothing of the old owner is kept to ask.
 
-Still a rebuild: a presence plan with a `CARD_FRAME` or `SHADOW` change while an
-owner is admitted (the existing card check refuses first: the card takes them at construction), and anything else the
-table does not name. A `CHROME` change with a presence change is live: the scene chrome stage (menu and the Visualizer
+Unknown keys still rebuild. `CARD_FRAME` and `SHADOW` now share the existing owner's scoped card refresh; an admitted
+owner no longer refuses merely because these inputs were once constructor-only. A `CHROME` change with a presence change is live: the scene chrome stage (menu and the Visualizer
 frame material) runs before the presence stage, and a new owner is constructed from the swapped snapshot.
 
 Release: the retired owner is detached from its unit, its routes, Media binding, layout observer, stack obstacles and

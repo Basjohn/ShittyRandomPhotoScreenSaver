@@ -107,13 +107,13 @@ class SettingsSession:
         self.unjournaled: set[str] = set()
         self.revert_blocker = ""
         # Outside-store state with an identity, read BEFORE the dialog is constructed (its constructor re-activates the
-        # themes and the catalogue): the close compares these instead of counting notes.
+        # themes): the close compares resolved presentation inputs instead of counting notes.
         self.begin_widget_theme: Any = _UNREAD
-        self.begin_widget_catalog: Any = _UNREAD
         # Set by ``decide_close`` (L2-b): the appearance-only plan the kept generation could take in place instead of the
         # rebuild (None: none, ``live_refusal`` says why), taken from the journal before it is discarded.
         self.live_plan = None
         self.live_refusal = ""
+        self.theme_resolution_failure = ""
         # L2-c, the per-edit apply while the dialog is open (``engine.settings_live_edit``). ``presented``: per key a live
         # apply presented, the stored value the display now shows (a key not in it shows its journal start value).
         # ``live_outstanding``: keys whose stored value the display does not show yet (withheld or held for the close).
@@ -136,9 +136,7 @@ class SettingsSession:
     def read_begin_state(self) -> None:
         try:
             from ui.widget_theme_active import get_active_widget_theme
-            from ui.widget_theme_catalog import get_current_widget_theme_catalog
             self.begin_widget_theme = get_active_widget_theme()
-            self.begin_widget_catalog = get_current_widget_theme_catalog()
         except Exception:
             logger.debug("[SETTINGS_SESSION] The begin Widget theme state could not be read", exc_info=True)
 
@@ -254,26 +252,30 @@ class SettingsSession:
             if not callable(peek):
                 changed.add(key)
                 continue
-            current = peek(key)
+            try:
+                current = peek(key)
+            except Exception:
+                current = UNREADABLE   # an unreadable journal key is changed; recovery must still retire the dialog
             if current is UNREADABLE or not same_ignoring_inert_leaves(key, current, start):
                 changed.add(key)
         return keys_needing_runtime_rebuild(changed)
 
     def widget_theme_changes(self) -> list[str]:
-        """Whether the active Widget theme or the Widget theme catalogue differs from the begin reading."""
+        """Resolved presentation inputs that differ from the session's begin reading.
+
+        Catalogue identity and selection metadata do not present pixels. The active immutable theme is the existing
+        selection owner's resolved result, so replacing a catalogue with the same active inputs needs no display work.
+        """
         try:
             from ui.widget_theme_active import get_active_widget_theme
-            from ui.widget_theme_catalog import get_current_widget_theme_catalog
-            theme, catalog = get_active_widget_theme(), get_current_widget_theme_catalog()
+            theme = get_active_widget_theme()
+            before = self.begin_widget_theme
+            if before is _UNREAD:
+                return ["<Widget theme state unreadable>"]
+            changed = theme.colors != before.colors or theme.surface_material != before.surface_material
         except Exception:
             return ["<Widget theme state unreadable>"]
-        reasons = []
-        if self.begin_widget_theme is _UNREAD or not (theme is self.begin_widget_theme or theme == self.begin_widget_theme):
-            reasons.append("active Widget theme changed")
-        if self.begin_widget_catalog is _UNREAD or not (
-                catalog is self.begin_widget_catalog or catalog == self.begin_widget_catalog):
-            reasons.append("Widget theme catalogue replaced")
-        return reasons
+        return ["active Widget theme changed"] if changed else []
 
     def discard_journal(self) -> None:
         self.journal.clear()
@@ -281,7 +283,7 @@ class SettingsSession:
         self.presented.clear()
         self.live_outstanding.clear()
         self.live_blocked = None
-        self.begin_widget_theme = self.begin_widget_catalog = _UNREAD
+        self.begin_widget_theme = _UNREAD
 
     def end(self) -> None:
         """The session ends without (or after) a decision: stop observing and discard the journal."""
@@ -708,13 +710,17 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
         if isinstance(dialog, QObject):
             if h._qobject_wrapper_is_valid(dialog):
                 dialog.close()
+                _settle_themes_before_dialog_retirement(engine, session)
                 if h._qobject_wrapper_is_valid(dialog):
                     dialog.deleteLater()
         else:
-            for name in ("close", "deleteLater"):
-                fn = getattr(dialog, name, None)
-                if callable(fn):
-                    fn()
+            close = getattr(dialog, "close", None)
+            if callable(close):
+                close()
+            _settle_themes_before_dialog_retirement(engine, session)
+            delete = getattr(dialog, "deleteLater", None)
+            if callable(delete):
+                delete()
 
     h._retire_settings_service_leases(engine, session.dialog_generation)
     try:
@@ -753,6 +759,33 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
     barrier.then(continuation)
 
 
+def _settle_themes_before_dialog_retirement(engine, session: SettingsSession) -> None:
+    """Settle written selections after close flush, while the dialog's catalogues are still available."""
+    try:
+        keys = session.all_written_keys()
+        written = any(key == "ui.settings_theme_selection" or key == "widget_theme" or key.startswith("widget_theme.")
+                      for key in keys)
+        if "ui" in keys and not written:
+            from collections.abc import Mapping
+
+            before = session.journal.get("ui", UNREADABLE)
+            peek = getattr(engine.settings_manager, "peek_store_key", None)
+            current = peek("ui") if callable(peek) else UNREADABLE
+            # A whole-ui notice may contain only dialog view state. Compare its canonical selector, never trigger theme
+            # resolution for a tab/geometry write. An unreadable root cannot prove that the selector stayed unchanged.
+            written = not (isinstance(before, Mapping) and isinstance(current, Mapping) and same_stored_value(
+                before.get("settings_theme_selection", ABSENT), current.get("settings_theme_selection", ABSENT)))
+        if not written:
+            return
+        # The catalogue is trimmed by dialog destruction. Resolve through the same Reset/Import/Revert entry before
+        # deleteLater, so a store-only linked selection can still find its previously inactive disk-backed theme.
+        from ui.settings_theme_selection import rederive_active_themes
+        rederive_active_themes(engine.settings_manager)
+    except Exception as exc:
+        logger.exception("[SETTINGS_SESSION] Persisted themes could not be resolved before dialog retirement")
+        session.theme_resolution_failure = f"theme resolution failed: {type(exc).__name__}: {exc}"
+
+
 def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[bool, bool, list[str]]:
     """The close decision, taken once the dialog tree is destroyed and nothing can write any more: stop observing, then
     ``(rebuild, sources_changed, reasons)`` from the NET change of the written store keys (current value against the
@@ -771,6 +804,8 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
         if session.live_failed:
             # The display may hold part of a failed apply: only the full rebuild is known to end it.
             reasons.append(f"<a live apply failed: {session.live_failed}>")
+        if session.theme_resolution_failure:
+            reasons.append(f"<{session.theme_resolution_failure}>")
         reasons.extend(session.widget_theme_changes())
         reasons.extend(outside_store_changes_since(session.outside_mark))
         sources_changed = _image_sources_changed(engine, session, net_keys)
@@ -872,7 +907,7 @@ def _plan_replaces_the_visualizer(plan) -> bool:
 def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
                      sources_changed: bool) -> None:
     """Whether the rebuild this close would take can be an in-place appearance apply instead (L2-b): only when every
-    reason is a net changed store key (no unrecorded store, no Widget theme change, no outside-store note) and the exact
+    reason is a net changed store key or resolved Widget theme input (no unrecorded store or outside-store note), and the exact
     keys and leaves classify as appearance. A sources change (L3-c) adds the ``SOURCES`` group: the in-place apply
     rebuilds the image sources first. Reads the journal, which the caller discards after."""
     from engine.settings_live_apply import SOURCES
@@ -896,17 +931,26 @@ def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reas
 
 
 def _plan_appearance(engine, session: SettingsSession, net_keys: list[str], reasons: list[str]) -> None:
-    from engine.settings_live_apply import LiveApplyPlan, classify_changes
+    from dataclasses import replace
+    from engine.settings_live_apply import LiveApplyPlan, THEME, classify_changes
 
-    if not reasons:
-        if session.live_applies:
+    theme_changed = "active Widget theme changed" in reasons[len(net_keys):]
+    if theme_changed:
+        # This resolved identity has an in-place owner path. Unreadable state, a failed live apply and every unknown
+        # outside-store note still refuse the plan below, preserving the logged generation recovery boundary.
+        reasons_without_theme = [reason for reason in reasons if reason != "active Widget theme changed"]
+    else:
+        reasons_without_theme = reasons
+
+    if not reasons_without_theme:
+        if session.live_applies or theme_changed:
             # L2-c: nothing is net changed, but live applies swapped the widgets snapshot while open, possibly to a value
             # a later edit took back (a held look leaf read into the snapshot by a chrome drain, then reverted). The empty
             # plan replaces the snapshot from the final store and unparks, so a kept generation never keeps a stale one.
-            session.live_plan = LiveApplyPlan(frozenset(), frozenset(), ())
+            session.live_plan = LiveApplyPlan(frozenset({THEME}) if theme_changed else frozenset(), frozenset(), ())
         return
-    if len(net_keys) != len(reasons):
-        session.live_refusal = "a reason other than a changed store key: " + "; ".join(reasons[len(net_keys):][:3])
+    if len(net_keys) != len(reasons_without_theme):
+        session.live_refusal = "a reason other than a changed store key: " + "; ".join(reasons_without_theme[len(net_keys):][:3])
         return
     peek = getattr(getattr(engine, "settings_manager", None), "peek_store_key", None)
     if not callable(peek):
@@ -917,9 +961,12 @@ def _plan_appearance(engine, session: SettingsSession, net_keys: list[str], reas
     # snapshot and the unpark only) keeps the generation.
     changes = session.outstanding_changes(peek, net_keys)
     if not changes:
-        session.live_plan = LiveApplyPlan(frozenset(), frozenset(), tuple(net_keys))
+        session.live_plan = LiveApplyPlan(frozenset({THEME}) if theme_changed else frozenset(), frozenset(), tuple(net_keys))
         return
     session.live_plan, session.live_refusal = classify_changes(changes)
+    if session.live_plan is not None:
+        groups = session.live_plan.groups | {THEME} if theme_changed else session.live_plan.groups - {THEME}
+        session.live_plan = replace(session.live_plan, groups=groups)
 
 
 def _manager_is_the_sessions(manager, session: SettingsSession) -> bool:

@@ -1143,6 +1143,8 @@ not cross-profile or physical acceptance. Other profiles retain their existing r
 Session admission uses the canonical interactive-desktop authority; restricted or unknown desktops retain the
 existing legacy Settings route. The current profile/nested-editor route table is in
 `Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory").
+Widget theme/card retention and failure recovery are owned by `Docs/Contracts.md` and the readiness document's
+"Current fade ownership and Widget theme boundary"; a theme change alone no longer requires a display rebuild.
 The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
 SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
 Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser

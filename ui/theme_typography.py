@@ -5,7 +5,7 @@ import re
 import weakref
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, Property, Slot
+from PySide6.QtCore import QObject, Property, Signal, Slot
 from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
 
 from ui.font_registration import READABILITY_JOST_FAMILY, ensure_custom_fonts, ensure_readability_fonts
@@ -139,23 +139,28 @@ def apply_settings_tooltip_typography(theme) -> None:
 
 
 class WidgetThemeTypography(QObject):
-    """Generation-scoped immutable light-palette input to shared Quick text.
+    """Generation-scoped typography input, committed by the Settings/display owners."""
 
-    Runtime Settings admission destroys the old DisplayManager/factory before
-    opening the dialog, then creates a new factory after the dialog's own
-    destruction barrier. Theme selection therefore cannot leave this input
-    stale in a surviving production generation; no live theme observer belongs
-    in the text renderer.
-    """
+    lightChanged = Signal()
     def __init__(self, light: bool, parent=None):
         super().__init__(parent)
         self._light = bool(light)
         if self._light:
             ensure_readability_fonts()
 
-    @Property(bool, constant=True)
+    @Property(bool, notify=lightChanged)
     def light(self):
         return self._light
+
+    def set_light(self, light: bool) -> bool:
+        light = bool(light)
+        if light == self._light:
+            return False
+        if light:
+            ensure_readability_fonts()
+        self._light = light
+        self.lightChanged.emit()
+        return True
 
     @Slot(QFont, result=QFont)
     def adjustedFont(self, font):

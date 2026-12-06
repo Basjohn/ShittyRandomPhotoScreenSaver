@@ -665,6 +665,7 @@ Protect:
 - generated snapshot/SST parity;
 - no second fallback/default authority;
 - lazy Settings hydration cannot masquerade as user edits;
+- a Widget theme close commit updates retained typography, family projections and Visualizer chrome without replacing their owners; direct stored linked selections resolve before dialog catalogue release, no-op metadata skips presentation, and failures reach logged rebuild recovery (`test_settings_live_theme_l4.py`, `test_settings_live_theme_dialog_l4.py`);
 - Settings warms only hidden Display/Transitions; dormant tabs construct on first visit. Only SettingsManager repairs the OpenGL-only backend and hardware acceleration, without DisplayTab load/save writes; retain `test_settings_dialog.py`, `test_display_tab.py`, and `test_settings_manager.py` as targeted acceptance;
 - descriptor/load/save/default keys remain mutually complete;
 - leaving a widget page (Widgets page, tab, Guided Setup, close) with a widget routed only to disabled displays asks Switch For Me / Trust Me Bro, closing the popup stays, Switch reloads the page so no stale combo saves the old route back, and the saver reads `show_on_monitors` through the same parser (`test_widget_display_route_prompt.py`, real SettingsDialog, patched popup exec and display count);

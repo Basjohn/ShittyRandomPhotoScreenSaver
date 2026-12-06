@@ -19,8 +19,8 @@ One drain, on the GUI thread, for the open session only:
   drain that writes neither it nor a new key is skipped before any store read (``live_blocked``). A Widget theme change
   waits too (read after the classifier, the cheaper check).
 * the Visualizer stays parked: the groups that need it running (``PARKED_DEFERRED_GROUPS``: the same-mode activation and
-  the expanded overlays) are held for the close; nothing here unparks or activates. A frame or shadow change the
-  admitted Visualizer card refuses (it takes them at construction) is held as well.
+  the expanded overlays) and the coordinated Widget theme commit are held for the close; nothing here unparks or
+  activates. Frame and shadow changes use the Visualizer card's scoped projection entry even while parked.
 * the rest is L2-b's ``apply_live_appearance`` with a resume that does nothing, so only the change's own groups and
   families are touched. On success the display presents the new values (``presented``); a failure (an exception or a
   refusing owner, possibly part-way) is logged once, ends the per-edit applies for the session (no retry) and makes the
@@ -153,9 +153,7 @@ def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) ->
     if live_plan is None:
         return                             # only what the close applies (after the unpark, or the sources' rebuild)
     if session.widget_theme_changes():
-        return                             # the families would project the new theme: the close rebuilds for it
-    if live_plan.needs_no_visualizer_card and manager.has_visualizer_card():
-        return                             # the card takes its frame and shadow at construction: the close decides
+        return                             # the families would project the new theme: one coordinated close commit
     session.live_applies += 1              # counted before it runs: a drain that raises after it knows it ran
     reason = apply_live_appearance(manager, live_plan, lambda: None)      # the Visualizer stays parked
     if reason is not None:
