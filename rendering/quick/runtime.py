@@ -757,6 +757,10 @@ class QuickDisplayRuntime(QObject):
     def _on_window_destroyed(self, *_args: object) -> None:
         if self._phase is not QuickRuntimePhase.RETIRING:
             return
+        if self._scene is not None:
+            # The scene controller stays alive as this runtime's Qt child; its hold listener closes over the runtime,
+            # a cycle the destruction barrier (reference counting alone) rightly refuses.
+            self._scene.set_pixel_shift_hold_listener(None)
         self._window = None
         self._scene = None
         self._pacer = None
