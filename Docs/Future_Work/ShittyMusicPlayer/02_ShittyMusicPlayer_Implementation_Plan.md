@@ -24,6 +24,17 @@ all precede SMP M0. NF alone is insufficient. Waveform Ribbon and the Expanded V
 
 ## 0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov review)
 
+**Re-entry rule (6 Dec 2026):** SMP remains distant and deferred. The November prerequisite table and source line
+numbers below are a design snapshot, not an inventory of today's missing work. When the operator re-admits SMP,
+M0 must inspect the then-current settings registry/store/session, application services, Visualizer host and audio
+ownership, marking each prerequisite satisfied, still needed or superseded with actual callers and focused proof.
+Reuse completed current-product foundations; do not reimplement AC-01/02/03/07 from these old descriptions.
+Live Settings L1/L2 and several L3 paths now exist, but cross-profile/fade/resource acceptance is incomplete; M8
+must extend the accepted route then present rather than assume either unconditional teardown or completed L0-L7.
+The existing Core Audio endpoint-control source is not proof of a decoded-PCM analysis/input-selector seam.
+No audio-source selector, PCM adapter, library, player service or speculative SMP interface is a current Settings
+prerequisite. Audio design and its integration are revalidated at SMP M0/M3 using the live source.
+
 ### 0A.1 Prerequisite phases from the architecture checklist (mark: must land before SMP work starts)
 
 | Phase | Checklist item | Must land before | Why |

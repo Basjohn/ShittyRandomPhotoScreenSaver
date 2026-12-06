@@ -4,22 +4,17 @@
 
 ## Physical presentation
 
-**Live Settings is approved future work, not current implementation** (23 Nov):
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`,
-admitted in `Current_Plan.md` 1B.8 after M4 Theme Studio and Concrete Rain.
-The Settings UI remains QWidget with canonical SettingsManager; the *lifetime*
-will become a separate asynchronous, engine-owned SettingsSession with scoped
-configuration transactions, explicit capability retirement, a rare targeted
-fade (second-last resort) and full verified generation teardown (last resort).
-One architecture is intended for Standard/Dashboard/diagnostic and eventual SMP.
-All existing resource/Qt ownership, retained host and display-generation guards
-remain hard gates. **Winlogon/secure/unknown desktop retains the current accepted saver
-Settings request and exit/handoff policy**: do not add unauthorized live
-Settings/Studio HWNDs or foreground changes, but do not suppress a
-previously supported Settings action without verifying that policy.
-Account/browser/credential flows retain their existing strict
-interactive-Default checks. This paragraph does not supersede the
-currently implemented full-stop Settings lifecycle until accepted.
+**Current implementation (source reviewed 6 Dec 2026):** the Dashboard with an initialized display generation
+uses the engine-owned asynchronous session in `engine/settings_session.py`, selected by
+`engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
+No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
+unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
+with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
+not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
+The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
+SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
+Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser
+flows remain binding. Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
 
 | Concern | Destination owner |
 | --- | --- |

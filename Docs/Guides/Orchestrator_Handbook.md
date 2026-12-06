@@ -6,20 +6,12 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current roster (operator, 5 Dec 2026, revised the same day after a builder trial; overrides the table below while
-it stands):** Opus 5.5 Medium builds the design-heavy work, where a wrong decision costs an audit round (live-settings
-rungs from L3 on, persistence, lifecycle, anything with an owner or ordering question). Sonnet builds bounded
-mechanical work, tests, tools, harnesses, docs and inventories. Audits (operator, 5 Dec, after a paired test on L3-d
-where a Sonnet and an Opus Medium audit of the same branch found the same defect class and each one thing the other
-missed): Sonnet audits every rung; an Opus Medium audit is added only where a missed defect loses data (persistence,
-crash safety, migration, security) or where the owner and lifecycle code itself is what changed. The lead slices, rules design and judges visuals. A builder never audits its
-own rung. At most three agents at once, not counting one that only runs, captures, drives a harness or records; from
-75 % of the 5-hour window, one working agent; at 90 % it hands off for a successor. An agent idle for 30 minutes gets
-a fresh successor briefed from its branch and report. Codex delegation is paused.
-
-Trial that led to the revision (5 Dec): on the L2 rungs Sonnet's build needed three rounds and two audit passes
-(three wrong keeps, then a regression of its own); Opus Medium's three rungs had one must-fix between them and each
-merged after one fix round, with side defects reported unasked. It costs more per round and takes fewer rounds.
+**Current session roster (operator, 6 Dec 2026; supersedes older provider trials and pauses below):**
+The primary agent continues on main and owns design/review. Terra 6.1 High performs the requested light historical
+commit audit and independent audits at coherent milestones of new work, not every edit. Mechanical delegated work
+uses Sonnet 5.5 where available; general implementation uses Sol 6.1+ Medium, complex implementation Sol High;
+Astra 6.2 High is reserved for rare serious decisions. Current user authorization overrides historical Codex pauses.
+No extra implementers are needed for the present bounded recovery slice. Check live quota before dispatch.
 
 **Models and effort levels are never written in `Current_Plan.md`** (operator, 5 Dec 2026). A plan box names the
 work, its risk and whether an independent audit is required. Which model takes it is decided at dispatch from this

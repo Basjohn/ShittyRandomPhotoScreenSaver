@@ -13,8 +13,9 @@ Live, ordered work only.
 - The Windows frozen-product native-core packaging closure ordered this plan first (operator, 4 Dec); it passed on 5 Dec
   and no longer orders anything. The Settings border experiment is decided and built (section 1, "Early decision
   experiment").
-- The front of the order is **Settings persistence in proportion to the change** (step 7 / item 6, retaining its Studio
-  prerequisite and L0-L7 contract), then the older optimisation queue. Rung L2-b is next; L1 and L2-a are done.
+- The front of the order is **Settings foundations and live Settings closure** (step 7 / 1B.8), then the older
+  optimisation queue. Persistence and L1/L2 are landed; the implemented L3 paths need defect closure and validation,
+  followed by the remaining L4-L7 work. Read the 6 Dec reconciliation below before using an older rung description.
 - The admitted Linux native-core/WSL2 port slice is complete and no longer orders this plan; residual Linux
   distribution/provider work remains in `Linux_Plan.md` and cannot displace Settings.
 - Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec).
@@ -2091,12 +2092,42 @@ Context
 
 #### Live settings (L0 to L7): rung ladder and standing rulings
 
-- [ ] **L0-L7 Transactional Live Settings across ALL profiles (operator, 23 Nov; after M4 and Theme Studio,
+**6 Dec source reconciliation (current authority)**
+
+- Current need: reliable, proportional Settings writes and scoped changes for the existing Dashboard and saver.
+  SMP is distant, deferred work: no player, PCM/audio-source selector, library, new service or SMP-only interface is
+  admitted here. Preserve clean existing boundaries; SMP must re-inventory them when separately admitted.
+- Persistence, L1/L2 and L3-a/b/c/d/e/g are implemented. Their old inventory paragraphs describe the pre-change
+  baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
+  worker ordering, release or interrupted-session recovery.
+- [ ] **Recovery safety first:** reproduce a refused owner file whose backup cannot be created; require a failed
+  save to preserve the refused bytes and all other owner files, retain dirty state, log the reason and permit retry
+  after the backup destination is repaired. Owner: `core/settings/persistence.py`; temporary profiles only.
+- **L3 parity next (open boxes below):** reproduce overlapping live-admitted cards against a fresh bind at the retained host;
+  repair paint and input order at its existing owner. Reject invalid live presenters explicitly. Then verify mixed
+  retire/admit ordering, two-phase admission and deferred-delete/GC concerns before broadening admission.
+- [ ] **Bounded source/lifetime checks:** trace the stopped RSS state writer, failed prefetcher replacement and
+  failed Visualizer-construction cleanup; reproduce a failure before changing those owners. Review the older empty
+  application-service catalog for actual consumers before considering removal; it is not an SMP build task.
+- **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
+  the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
+  A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
+- **L5-L7 closure (open boxes below):** first inventory actual profile routes; extend only the current-product routes that need
+  it. Use one bounded mixed lifecycle run and existing hidden-host checks. Frozen builds run only on an operator
+  request; physical/load checks keep existing authorization holds and do not block independent automated work.
+- Keep existing open defect/check boxes below until reproduced, closed or explicitly deferred. A speculative gap
+  is an investigation, not an automatic feature. In particular, the legacy mode-switch rectangle proposal below
+  needs a current reproduction and a compatibility reason before any geometry or migration change.
+- History audit: `Docs/Audits/Settings_Foundations_2026-12-06.md` records coverage and unresolved concerns. Independent
+  audits of new work occur at coherent milestones, not every mechanical edit. Completed proofs belong in focused
+  docs/evidence and source control, not this checklist.
+
+- [ ] **L0-L7 Transactional Live Settings for current-product profiles (original target, 23 Nov;
   within the QoL round, section 1's Order step 10; operator, 29 Nov: before Melt Pool and Concrete Rain):** move from
   unconditional Settings-open display teardown
   to **unchanged runtime on open/close**, canonical SettingsManager-driven scoped live updates, correct
   capability-local retirement when enabling/disabling whole widget/Visualizer/provider features, and
-  bounded re-admission. This is an **approved implementation task**, NOT already implemented and NOT
+  bounded re-admission. This is **partially implemented**, with remaining closure below; it is not
   a native-core/Studio/NF gate; it does gate Melt Pool and Concrete Rain (operator, 29 Nov). **The frozen-heap GC
   policy must be redesigned for
   it** (operator, 30 Nov): today every Settings visit's teardown is the policy's thaw, collect and re-freeze, and
@@ -2104,21 +2135,10 @@ Context
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
-- Where the ladder stands (5 Dec): L0 (static and measured halves), L1 (the Dashboard session with the parked
-  Visualizer) and all of L2 (a to e) are merged; L2's decisions are proven live, its pixels offscreen and its
-  resume live (below). L3 is in scope in full (operator, 5 Dec) and
-  can start; today's full rebuild stays only as the labelled fallback. L4 to L7 are boxed below
-  (operator, 5 Dec: "Break them down into boxes if possible at this stage").
-- Scope (operator, 5 Dec): the Settings work exists to (1) fix settings faults (large rewrites, churn, waste) and
-  (2) be the base SMP needs: SMP must edit its settings fully live, with no rebuild outside a critical situation.
-  For the Dashboard, live or one fade for every change that does not logically need a rebuild (a theme change, a
-  widget's configuration); a display change may rebuild. The lead decides Dashboard scope inside that. So the
-  L2-b coverage gap (families with no live entry) and the Widget theme through the fade come early, and nothing is
-  built for the Diagnostic profile, display placement or the locked desktop.
-- Order from here: the text rendering defect, the L2-b coverage gap, L3 (its own order), L4-a and L4-b (the
-  fade and the fallback L3 leans
-  on can start beside L3's later boxes), L5, L6, L7. Each heading below owns its rung: a new finding goes under its
-  rung's heading, never into a new section.
+- Current sequence: recovery safety and confirmed L3 defects, existing-fade/rebuild consolidation (L4),
+  profile-route and nested-editor closure (L5), bounded resource/resume evidence (L6), then classifier/glue/docs
+  closure (L7). Current-product correctness drives scope. SMP is only an eventual consumer.
+- The following L0 inventory is historical baseline context; it does not describe the implemented Dashboard route.
 - L0 map (`Docs/Future_Work/Live_Settings_L0_Impact_Map.md`): every Settings open is one fixed full stop
   (`engine.stop`, modal `exec()`, replacement runtime) with no code deciding what a change needs; widget families,
   feeds, accessibility, input, shadow and theme settings are read once per generation at `bind`; a Visualizer renderer
@@ -2355,56 +2375,12 @@ Context
   point but hands out no old value; the runtime reads appearance once per generation, and the live entries that exist
   (five families' `apply_config`, the scene's menu and material entries, the Visualizer's same-mode activation) have
   no settings-driven caller. L2 is cut into the rungs L2-a to L2-e below.
-- L2-a, revert journal and net-change close: MERGED 5 Dec. What later rungs build on: the store hands observers
-  `(keys, previous)`; the session journal keeps the first old value per key; close decides on net change;
-  `revert_session(engine)` has no UI caller yet and returns `RevertResult(reverted, reason, unrestored)`; a store
-  reload, import or reset makes the journal not revertible; `INERT_LEAVES` leaves Settings Opacity out of the net
-  comparison.
+- Implemented L1/L2/L3 contracts and proof limits: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
 
 #### L2-b: appearance applied to the kept generation at close (merged 5 Dec; leftovers)
 
-- L2-b: MERGED 5 Dec after three audit rounds. Reference: "L2-b as built" in
-  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. What later rungs build on: `engine/settings_live_apply.py` holds
-  the classifier (exact keys and leaves to owner groups; unknown, mixed or failed means the full rebuild) and
-  `apply_live_appearance(manager, plan, resume)`; the order is scene, families, unpark, expanded overlays, HUD, and the
-  Visualizer's same-mode activation LAST (an admitted activation cannot be withdrawn; it is issued only when a changed
-  look leaf belongs to the current mode); a failure re-parks and rebuilds; the Widget theme is a rebuild (its
-  typography context property has no setter); a field another owner moves (a Clock mode toggle) is accepted when the
-  live model already holds the store's value.
-- [x] L2-b live proof, decisions (lead, 5 Dec, Display 1, 3 cycles each, all gates passed; evidence
-  `D:/Temp/Scratch/SRPSS/evidence/settings/live_settings/20261205_l2_live`):
-  a family colour plus dimming, a look edit of
-  the current mode and a look edit of another mode each kept their generation; a global chrome edit and an unknown
-  key each rebuilt (the chrome rebuild is the coverage gap below, seen in the real engine).
-- [x] L2 pixel proof (5 Dec, offscreen, `tests/test_settings_live_pixels_l2.py`, frames in
-  `.artifacts/evidence/settings/live_settings/20261205_l2_pixels/`): on a composed display with the clock bound, a
-  colour edit changes the clock's area while open and nothing outside it; a dimming edit darkens the wallpaper and
-  its revert is pixel-exact; a kept close equals the open frame with the same manager. Negative controls: with the
-  live apply stubbed out both "differs" gates fail. The live check's `stills` gate now says it holds the Visualizer
-  scene only. Not covered: the digital face, clock2 and clock3, dimming over a Visualizer scene.
-- [x] L2 defect, text rendering after a live apply (5 Dec): a recoloured and reverted numeral was
-  grayscale-antialiased where a fresh bind's was subpixel (about 3.7k edge pixels). Cause: Qt's distance-field text
-  starts subpixel and any later update reuses its glyph nodes as grayscale. Fix: the Quick bootstrap sets Qt's
-  `QSG_DISTANCEFIELD_ANTIALIASING` to gray beside the render loop, so every text is one render path from the first
-  frame (operator, shown 6x crops over two wallpapers: no visible difference, lead to choose by architecture).
-  `test_revert_restores_every_pixel_of_the_clock_area` now passes (0 pixels differ). Not checked on Vulkan.
-- [x] L2 resume check (lead, 5 Dec, Display 1, recorded music, the live check's `resume=10` gate; evidence
-  `D:/Temp/Scratch/SRPSS/evidence/settings/live_settings/20261205_l2_live/resume_6cycles_nostill`): after six kept
-  sessions with a clock colour and dimming edit, over the same 10 s of the recording, the Visualizer is as it was:
-  frame time p50 11.32 to 11.20 ms and p99 23.85 to 21.25 ms, tick-to-publish p50 6.96 to 6.37 ms and p90 8.52 to
-  7.64 ms, 90.0 revisions per second both times, private memory 1167 to 1194 MB. A three-session run agreed on
-  every timing figure. The 27 MB is not attributed (one-off first open, or the dialog's known growth per open).
-- Run the resume gate with `still=0`: the stills live in the same process tree and added about 295 MB to the
-  "after" figure in the first run, failing the gate for the harness's own memory. It runs once more, as L6-c, on
-  the finished route. Everything else about live settings is proven offscreen, not on a display.
 - [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
   rebuild in the real engine.
-- [x] L2-b coverage gap, five families (5 Dec): the System Audio OSD, Feeds, System Stats, Achievement Pulse and
-  Friend Pulse take a global chrome, border width, borderless or shadow change live, each held to the fresh-bind
-  gate. Tests also gate that every QML property a live apply moves announces its change (two mutations run) and
-  that a non-movable move is refused in all five (fence disabled: all five fail). Still a rebuild: Abandonment
-  Issues, the Steam news card, and a per-widget colour key of these five (the classifier's instance list holds
-  only the clocks, media, Gmail, Reddit and Weather), which fails closed.
 - [ ] L2-b coverage gap: the pixel-shift keys have no live entry (rebuild today).
 - [ ] L2-b unproven: a takeover that never emits `mode_activated` after a live same-mode activation (the completion
   waits on it); a negative control for the fresh-bind auxiliary order (dimming, pixel shift, halo, glow, chrome) and
@@ -2412,18 +2388,6 @@ Context
 
 #### L2-c: appearance edits shown while Settings is open (merged 5 Dec; leftovers)
 
-- L2-c: MERGED 5 Dec after one audit round. Reference: "L2-c as built" in
-  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The journal's store observer posts one drain per GUI turn
-  (`engine/settings_live_edit.py`); the drain applies what the store holds against what the display presents through
-  L2-b's classifier and entries. The Visualizer stays parked for the whole session: its look leaves and the expanded
-  overlays wait for close. An unknown or mixed change is not applied and holds later edits until it is reverted or
-  the dialog closes; a failed apply latches and the close rebuilds. A close after live applies always replaces the
-  snapshot from the final store. A targeted apply advances the binder's baseline only for the instances it presented.
-  The engine's settings-change route no longer starts a style fade on the parked Visualizer during a session.
-- [x] L2-c live proof, bookkeeping (lead, 5 Dec, same runs): a family colour and dimming were presented while open
-  (one live apply per drain), a look edit presented nothing until close, the Visualizer stayed parked for the whole
-  session in every cycle, and a global chrome edit's live apply was refused and the close rebuilt. Pixels: the L2
-  pixel proof box under L2-b (the open and the reverted still were identical, with no clock in either).
 - [ ] L2-c cost on a real profile (lead, measured): a global chrome edit took 26 to 32 ms per drain on two offscreen
   displays with the default profile, every bound family re-projected on both. Measure a chrome slider drag on the
   real profile; if the dialog stutters, apply only the families whose projection changes.
@@ -2435,23 +2399,10 @@ Context
 
 #### L2-d: Revert Changes control (merged 5 Dec; leftovers)
 
-- L2-d: MERGED 5 Dec. Reference: "L2-d as built" in `Docs/Future_Work/Live_Settings_L2_Readiness.md`. Operator's
-  placement (5 Dec): "Sidebar. Push up Quick Start, make all the tab buttons 5% smaller and a revert at the bottom".
-  As built: every sidebar button takes its height from `TabButton._HEIGHT`; Quick Start sits under the tabs behind a
-  12 px gap (16 px did not fit at the 760 px minimum); `Revert Changes` is at the bottom, disabled until the session
-  has a net change, with one confirmation that states the count. Instant apply stays the model; Escape and the close
-  button keep meaning close and keep. The dialog's `settle_pending_tab_saves(cancel=False)` is the one flush or cancel
-  of the tabs' pending saves (close and revert use it). A successful revert clears the Undo history. The control
-  follows the store's observer; a reset or an import blocks it with the reason in the tooltip.
-- L2-d polish: MERGED 5 Dec. The disabled control dims its text and carries the sidebar buttons' cast; the theme
-  catalogue release test no longer depends on test order.
 - [ ] L2-d polish, blast radius: every disabled `OutlinedButton` in the secondary and source roles now dims its text
   (`control.ghost_action.disabled_text`). Look at the other disabled outlined buttons in Settings once, both themes.
 - [ ] L2-d: the blocked reason is only a tooltip, so "blocked" and "nothing changed" look the same in a still.
   Lead to judge whether that is enough once seen in the product.
-- [x] L2-d live proof, bookkeeping (lead, 5 Dec, same runs): after a family edit and after a look edit, Revert
-  emptied the journal, left nothing outstanding and the close kept its generation, three cycles each. Pixels: the
-  L2 pixel proof box under L2-b.
 - [ ] L2-d unseen, for the lead's next real-window look: the confirmation over a running display; the tooltip on
   the disabled control.
 - [ ] L2-d unproven: the observer posts its queued refresh under the store lock (reasoned safe, untested under a
@@ -2460,13 +2411,6 @@ Context
 
 #### L2-e: Undo covers theme clicks and Arrange Apply (merged 5 Dec; leftovers)
 
-- L2-e: MERGED 5 Dec. Reference: "L2-e as built" in `Docs/Future_Work/Live_Settings_L2_Readiness.md`. A Settings
-  theme click, a Widget theme click, the Linked/Independent toggle and an Arrange Apply are each one Undo step
-  (`store_step` in `ui/settings_undo.py`: the keys written during the click with their values before and after). A
-  step is applied only while the store still holds exactly what it left; otherwise it is refused and dropped, so an
-  Undo never wipes a later edit. Pending tab saves are flushed first. While an Arrange draft is unapplied no store
-  step runs and the step is kept. `core/settings/store_write_back.py` is the one write-back, shared with
-  `revert_session`. Undo is for the last step, Revert for the session.
 - [ ] L2-e: a refused Undo or Redo is only a log line (the dialog has no transient notice), so Ctrl+Z appears to do
   nothing. Give the dialog one short notice for it ("changed since", "finish Arrange first"), in the Settings style.
 - [ ] L2-e unproven: a real checkbox click (tests queue the tab save directly); the Visualizers tab's pending save
@@ -2487,71 +2431,16 @@ Context
   forced offscreen breaks the native hidden host and leaves closed Quick runtimes in their retiring phase, which reads
   as leaked windows and false reds (`tests/test_engine_lifecycle.py`, the Studio scene tests).
 
-#### Live settings L3: live admission (starts after L1 and L2 are merged)
+#### Live settings L3: implemented admission, remaining defects and checks
 
 **Context**
 
 - L3 is valuable (operator, 5 Dec: "L3 is valuable, I don't like leaving edge or rare cases to chance"): in scope in
   full; today's rebuild stays only as the labelled fallback.
 
-- What blocks live admission today: `bind_families` and `bind` are one-shot per generation
-  (`rendering/quick/widgets/family_binder.py:288`, `:334`); the Visualizer is admitted only from
-  `initialize_displays` (`display_manager.py:3289`, `_admit_quick_visualizer` `:3498`);
-  `_on_settings_changed` (`screensaver_engine.py:2457`) handles only interval, `display.mode`, shuffle,
-  `sources`, `widgets` and `fullscreen_overlays`.
-
-- Later rungs, not L1: `_on_settings_changed` acts on the live parked generation (a style fade started
-  while parked waits for publications that never come; harmless only while every `widgets.*` key
-  rebuilds, so L3 must handle it); a target request during a session only re-focuses and drops the
-  target.
-
-**Open work**
-
-- L3 boxes, in the suggested order (size S, M, L); each starts after L1 and L2 are merged:
-  - [x] L3-d Mode switch (5 Dec, merged): a Settings-requested mode switch applies live at the kept close and
-    always ends completed or in the labelled rebuild with its reason logged; never the old mode under a store
-    naming another, never the old mode written back, never a completion writing a mode the store no longer holds.
-    A close asks the owner for the mode the store should name: a failed owner, or one still switching elsewhere,
-    is refused and rebuilds. Per-mode edits made with a switch reach the new mode. Two audits; the second found
-    the failed-owner keep (fixed, three real-owner tests). As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
-    Not proved: the real crossfade and the real expanded coordinator (stand-ins), anything on a display.
-  - [x] L3-e Fullscreen overlay (6 Dec, merged): already live at the kept close through the takeover's own
-    publish after the unpark; no product change. Proved on the real Visualizers tab and the real owner class
-    (style equal to a fresh start's). An overlay edit shows at the close, not while the dialog is open.
-    Not proved: real fade frames, the QML overlay drawing, a display-wide card on a real display.
-  - [x] L3-c Provider and source (6 Dec, merged): a source change is held while the dialog is open and rebuilds
-    the sources, queue, prefetcher and refresh timer in place at the kept close; a failed rebuild is the labelled
-    rebuild with the change handed on. The net changed keys decide, not the engine's flag (a reverted edit
-    rebuilds nothing; a flag set before the session opened, a store reload or an unknown key still count).
-    A Media provider edit reaches the services through the family binder, never written back; a retired owner
-    that keeps its old provider sends the close to the rebuild. Fixed on the way: the refresh timer was never
-    stopped or re-armed, the prefetcher never replaced, a late job of the old feed coordinator could add to the
-    new queue, a stopped feed pass deleted cache files under its successor. Two audits and a re-check.
-    Still a rebuild: `cache.*`, an unknown or whole `sources` write, a store with no change record.
-    Not proved: a real feed coordinator or network, a provider switch against a live media owner, the next
-    rotation drawing from the new queue on a display. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
-  - [x] L3-g Edit commit (6 Dec, merged; audited, no fix round): no Edit Save can carry a new admission on
-    today's code, so nothing was routed. Built: a widget moved to the other display and then closed is retired
-    live through its source presenter when the move is exact, instead of the rebuild. Still a rebuild: a
-    Visualizer moved then closed, an inexact move, a route change on a widget that kept its display.
-  - [x] L3-b Visualizer on and off (6 Dec, merged): the switch is held while the dialog is open; the kept close
-    retires or admits the owner through the binding a fresh start uses (one shared admit routine), built parked
-    and reached by the resume. With a flip only the mode and per-mode look keys ride along; `monitor`,
-    `position`, `mode_activation`, `expanded_display_requested` and any unnamed key still rebuild, as does
-    `widgets.family_activation.media` (L3-a) and a card frame or shadow change with an owner admitted.
-    A refused retirement or a raising construct is the logged rebuild (construct now detaches a half-built
-    owner, also at start-up). The close's one collection runs after the retire for such a plan. Real owner
-    freed by reference counting over three on/off cycles (a logged exception object had kept it alive, fixed).
-    Two audits and a re-check. Not proved: release on the engine-worker path (needs a worker process), the
-    worker's stop-then-configure ordering, pixels. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
-  - [x] L3-a Widget family on and off (6 Dec, merged; audited, no fix round): a family or instance flip is
-    held while the dialog is open; the kept close retires through the Edit-disable route and admits through a
-    one-widget bind sharing the fresh bind's resolvers and wiring. A Media flip replaces the Visualizer around
-    it. Any refusal is the logged rebuild. Still a rebuild: the shared Steam switch, `spotify_volume`,
-    `mute_button`, a flip with a key the table does not name. Tested against a second real start from the
-    same store; Clocks and Media only. As built: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
-  - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; full text at the top of
-    `Ifuckeduptodaychangelog.md`):
+- Remaining admission checks (verify reachability and failure before extending code):
+  - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; source reconciliation in
+    `Docs/Audits/Settings_Foundations_2026-12-06.md`):
     - [ ] A live-admitted card paints and takes clicks above start-up cards (`widgets/host.py` `_adopt_item`
       appends the root); differs from a fresh start where cards overlap.
     - [ ] Several admits in one close build and activate one at a time; a fresh bind builds all, then
@@ -2566,14 +2455,11 @@ Context
     - [ ] `_release_failed_construct`: a cleanup step that raises is only warned; the unit can keep an owner.
     - [ ] Not proved: a Media flip with a running Visualizer, network families, two displays failing
       part-way, pixels; L3-g's stored route for an off widget, duplicates, several moves in one Save.
-  - Not built: L3-h audio source. No settings key and no backend selector exist; source selection is SMP's
-    feature and is built live from the start there (decision in section 2).
+  - Not built: L3-h audio source. No current-product selector is required. SMP audio architecture is decided only when SMP is admitted.
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
     rebuild (operator, 5 Dec); it takes the labelled fallback.
 
-- [x] Seen nearby, checked with L3-c (6 Dec): `engine_lifecycle.py:811` is covered (the teardown stops the
-  coordinator and timer first); the refresh timer defect was real and is fixed.
-- [ ] Defect (L3-d, decided 6 Dec): after a live mode switch, a custom Visualizer rectangle stored in the old
+- [ ] Investigate before changing geometry (L3-d): after a live mode switch, a custom Visualizer rectangle stored in the old
   single-profile form stays with the old mode; a restart moves it to the new mode. Not started; only old
   installs are affected. If built: the Settings switch only, tested against the fresh start; the menu switch
   keeps its behaviour unless the operator asks.
@@ -2603,11 +2489,6 @@ Context
   to the face width, may clip the widest numerals by about 3 px (not measured). The numerals now keep XII's gap
   from the ring (`tests/test_qtquick_clock_numeral_clearance.py`); widening the clamp may conflict with Arrange
   containment against the face item.
-- [x] Pixel proofs of a real display use no window (5 Dec): `tests/test_settings_live_pixels_l2.py` hands the
-  real unit's scene root to the hidden native host and reads it back. The earlier window-based version hung in
-  `grabWindow` and disturbed the operator's primary display; why it hung was not diagnosed. Captures use
-  `tools/card_surface_capture.py` (now with plain, small and large analogue clock variants).
-
 #### Live settings L4: rare fades and the explicit generation fallback
 
 - Source: design doc section 6 (L4), gate A5. The least-disruption hierarchy (standing contracts) decides which rung
@@ -2625,15 +2506,11 @@ Context
 - [ ] L4-c Which changes take the fade (S): a classified list by key, from L3's results. First user: a Widget theme
   change (its typography rebuild), named by the operator as a change the Dashboard should take live; then a
   per-mode look edit that would jump. Unknown keys never fade: they take the fallback.
-- [ ] L4-d The fallback as one labelled entry (M): the full-engine destruction barrier on a later GUI turn, reached
+- [ ] L4-d Recovery through the existing rebuild entry (M): the full-engine destruction barrier on a later GUI turn, reached
   only with a logged owner and reason (classifier unknown, failed live apply, proven structural change). Gate: every
-  rebuild in a session log names its reason; no code path reaches the barrier without one.
-- [ ] L4-e The fallback keeps today's GC cycle (S): thaw, barrier, collect, freeze, exactly as now (design doc 4A).
-  Gate: the L0 GC baseline per round trip is unchanged on the fallback route.
-- [ ] L4-f The old full rebuild stays separately testable (S): the existing rebuild tests are adapted to prove the
-  fallback, not deleted; no hide-only partial teardown exists (R-49 probe green).
-- [ ] L4-g The dimmed held frame while the Visualizer is parked (S): the follow-up named in odd case 4; decide
-  whether it belongs to the fade owner or the park owner, then build it there.
+  rebuild in a session log names its reason; no code path reaches the barrier without one. Preserve and test the
+  existing thaw/barrier/collect/freeze lifecycle and R-49 destruction checks using the current rebuild tests; no
+  duplicate recovery path. The dimmed parked held-frame idea is deferred visual polish in `Future_Work.md`.
 
 #### Live settings L5: the Dashboard and the interactive saver
 
@@ -2662,7 +2539,7 @@ Context
 - [ ] L5-i A display change during a session rebuilds safely (S): a monitor added or removed, lock, sleep or
   display power off while Settings is open takes the labelled fallback with its reason logged; no crash, no stuck
   park, no extra shield or blackout window on an untouched monitor. Rebuilding here is accepted.
-- [ ] L5-j Compiled build check (lead, S): the promoted profiles in a GitHub-built frozen build, once, at the end of
+- [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen build, once, at the end of
   L5.
 - Note: SMP is a future consumer only (its M8 adds player-specific transactions on this base); no SMP code
   starts here.
@@ -3293,17 +3170,16 @@ engineering decisions based on the project and architecture?"). The operator may
   the path of live settings or SMP and does not go ahead of them.
 - **Decided:** N3.9 is built as its box says (a copy through the job thread, Extruded Bubble's drift first), at
   its place in the native order. Only history whose loss is visible on the move is carried.
-- **Decided:** L3-h is not built in L3. No audio-source key or backend selector exists, and the saver and the
-  Dashboard capture the system output. Source selection is SMP's feature: when SMP adds the key it is built live
-  from the start through the shared audio source owner (`core/media/audio_shared_source.py`), never as a rebuild.
+- **Deferred:** L3-h is not current-product work. The saver and Dashboard capture system output. SMP's eventual
+  decoded-PCM source and selector must be designed against its then-current audio/analysis owners; the endpoint
+  volume/mute owner `core/media/audio_shared_source.py` does not establish a PCM-input boundary.
 - **Decided:** the hierarchical sub-semantics stay in the unified theme, on the condition already written in
   their box: resolved once at theme load and on change into flat per-element values, zero recurring work.
 - **Operator (6 Dec):** music reactivity is not changed or touched; the reactive proofs already exist. The
   learned-levels box of 7 Nov in section 3 is withdrawn as stale. No reactivity work starts unless the
   operator asks.
-- **Decided:** after a live mode switch from Settings, a custom Visualizer rectangle stored in the old
-  single-profile form follows to the new mode, as a restart does: a live change must end where a fresh start
-  from the same store would. The menu switch is NOT changed by this. (defect box in 1B.8, not started)
+- **Unverified proposal:** the legacy single-profile rectangle on a Settings mode switch needs a current
+  reproduction and compatibility reason before geometry or migration is changed (investigation in 1B.8).
 - **Decided:** the Preset 4 tag gate (7.1) is a lead look only, never a test. Presets are operator-mutable.
 
 ## 3. Lead and agents: active, paused and queued work

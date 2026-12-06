@@ -5,6 +5,8 @@
 - **Orchestrating agents (the lead):** [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging, and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
 
 - **Settings editing-path persistence:** [durable ownership contract](Docs/Architecture/Settings_Bucket_Persistence_Contract.md).
+  [Live Settings design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) and
+  [6 Dec foundations audit](Docs/Audits/Settings_Foundations_2026-12-06.md) distinguish implemented routes from open proof.
   [Current Plan](Current_Plan.md) owns remaining work; accepted Settings-window, connector and Visualizer checks live in source control.
 
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;

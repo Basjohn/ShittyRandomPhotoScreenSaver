@@ -1,0 +1,31 @@
+# Settings history audit — 6 December 2026
+
+Lead disposition: this records historical triage, not new work admission; `Current_Plan.md` 1B.8 is the only live
+checklist. Preserve the original implementation and its accepted reactivity. The old single-profile rectangle
+proposal requires reproduction and a compatibility reason; no geometry change follows merely from the prior
+lead's decision. The six earlier lead decisions are not blanket authorization for unrelated native or theme work.
+The November application-service foundation predates this list: retain it during this bounded repair rather than
+infer that its empty catalog justifies either SMP implementation or a lifecycle removal. Reconsider only from
+real consumers and measured cost. The old audio-endpoint-to-PCM assumption is withdrawn in plan 02 and the live plan.
+Existing as-built evidence and limitations remain in `Docs/Future_Work/Live_Settings_L2_Readiness.md` and Git;
+this audit does not certify real fades, worker release, network providers or physical pixels.
+
+Scope: light, read-only historical triage at main `36eedd6ac`; current source is authority. The handover list contains 387 hash mentions in bullet positions representing 379 unique commits; all 379 resolve. I inventoried file names using `git diff-tree` for every listed unique commit (merge entries use ordinary diff-tree semantics and may have no per-file output). Top-level touch counts include tests 214, plan 118, ui 106, core 75, Docs 70, tools 67, engine 61, rendering 23, widgets 9. These counts are not independent change counts. I inspected representative diffstats and selected patches/current paths for owner-file persistence and crash handling, Settings sessions and live family admission, sources/RSS, Visualizer lifecycle, text rendering, credential saves, and docs/plan. This is not a line-by-line audit of 379 diffs and establishes no runtime acceptance. No tests or display captures run.
+
+## Findings requiring attention
+
+1. **Authored settings can be destroyed when quarantine fails.** `core/settings/owner_files.py:353-358` refuses an invalid owner, starts it at defaults, and marks it dirty. `core/settings/persistence.py:465-485` attempts to copy a corrupt owner before replacement, but logs an exception and still replaces it if backup fails. If the source is writable but the backup directory/copy is not, this can overwrite the only recoverable corrupt authored bytes. This is a source-proven failure path, not an observed instance. Focused fault injection should establish the exact save/reload behaviour and preserve the original or fail the write loudly until it can be preserved. The existing warning does not protect the bytes. This stems from listed persistence work including `f8a289ee6`.
+2. **Live family failure can be silent.** `rendering/quick/display_presenter.py:421-426` returns an empty admitted set for a retired/missing binder, while `engine/display_manager.py:1892-1931` treats it as a normal desired set even though the reconcile contract says refusal triggers rebuild. Reachability in a valid live unit is unproved; explicitly refuse the invalid owner state, with a focused regression, if lifecycle tracing confirms that state is possible or the invariant should be enforced. This is already raised in the handover and should not be lost when pruning it.
+3. **Live admission paint order has a concrete parity risk.** `rendering/quick/widgets/host.py:870-871` parents new roots last; the reconciliation admits at `engine/display_manager.py:1924-1931`. Verify actual retained QML z/stack ordering and hit-testing under overlapping cards with an offscreen production-shaped test, then fix at the existing host/stack owner if unequal to a fresh bind. No pixels were checked in this audit.
+4. **Current contract is stale.** `Docs/Contracts.md:7-21` says live Settings is future work and the full-stop lifecycle is current, while `engine/settings_session.py` and current live-apply code implement portions of it. Reconcile the durable owner/lifecycle wording with actual admitted implementation and remaining acceptance, without claiming physical acceptance.
+
+## Scope and decisions
+
+- The older `7b667cb73` is not in this 379-commit list, but current `core/application_services.py:63-64` has an empty catalog reserved for SMP and `engine/screensaver_engine.py:1028-1040` initializes its registry with lifecycle hooks. It is speculative production machinery under the stated no speculative SMP constraint. Trace its actual non-test consumers and existing lifecycle ownership before deciding a safe removal; do not infer that this was introduced by the listed history.
+- `395341905` globally sets Qt distance-field antialiasing via `QSG_DISTANCEFIELD_ANTIALIASING` at `rendering/quick/bootstrap.py`; this is an upstream Qt configuration variable, not a newly introduced application configuration channel. It affects all Quick text and should be evaluated against the user's no-environment-variable instruction and visual acceptance; do not claim a visual regression from source alone.
+- `762290a7c` lets a stopped RSS coordinator save its entire cache state after replacement; atomic replace prevents tearing, not stale last-writer-wins state. Trace the successor/retirement ordering and state ownership to decide whether a focused concurrency test is needed; no demonstrated loss here.
+- The requested single-owner target appears in current contracts as SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence. The owner-file partitions do not by themselves establish a second semantic store, but the corruption path above needs repair. This light audit cannot certify all mutation, reset, import, or lifetime routes.
+
+## Changelog disposition
+
+The 379-commit inventory itself is reproducible from Git and can be removed after the lead independently verifies the intended date/range. The handover file also contains non-Git audit findings and open validation limits (especially its sections 0–2), so do not delete the whole file until actionable unresolved findings have been reconciled against current source and placed in the authoritative live plan or appropriate durable owner document, and any needed diagnostic evidence is retained. Historical commit messages are not proof of behavior.

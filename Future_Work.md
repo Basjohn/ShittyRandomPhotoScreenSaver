@@ -5,6 +5,9 @@ The single router for **deferred** work. `Current_Plan.md` owns active sequencin
 
 Nothing in this file is automatically admitted. The operator or `Current_Plan.md` must promote an item before implementation.
 
+Deferred Settings polish: dimming the parked Visualizer's held frame (former live Settings L4-g) needs a concrete
+visual reason and must use the existing park/fade owner. It is not a transaction, recovery or SMP prerequisite.
+
 ## 1. Admission rules
 
 For any deferred feature that becomes active:

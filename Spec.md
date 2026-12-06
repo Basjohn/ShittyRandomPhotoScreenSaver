@@ -1133,26 +1133,18 @@ Slide adds no effect-local timer, clock, worker or resource owner; true Perspect
 
 ## Lifecycle
 
-**Planned cross-profile Settings lifecycle supersession (operator, 23 Nov 2026; NOT
-IMPLEMENTED):** `Current_Plan.md` item 1B.8 and
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` L0-L7
-admit transactional, non-teardown Settings on Screensaver, Dashboard, Diagnostic and eventual SMP
-**after M4 Theme unification, Theme Studio and Concrete Rain**. Read-only open/close
-retains the healthy graphics generation; settings changes use minimal owner-scoped
-transactions; truly visually discontinuous but safe changes use compositor fade-out/
-commit/fresh-frame/fade-in **second-last**; full display teardown is **last resort**
-under existing destruction guarantees, not a default. Whole-family disables still
-retire the family and all callbacks/resources; temporary Settings/Visualizers parking
-must satisfy zero-work dormancy and first-frame fencing. Windows Winlogon/secure or
-unknown desktop must **preserve its currently supported Settings request,
-exit and handoff**, without any *new unproved* interactive HWND/Studio/foreground
-activity; account/browser/credential operations remain denied on protected
-desktops. A SettingsManager/source
-of truth and QWidget UI remain; no Qt Quick rewrite is a prerequisite.
+**Current implementation (source reviewed 6 Dec 2026):** the Dashboard with an initialized display generation
+uses the engine-owned asynchronous session in `engine/settings_session.py`, selected by
+`engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
+No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
+unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
+with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
+not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
+The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
+SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
+Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser
+flows remain binding. Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
 
-**Until that independent milestone's acceptance**, the existing full-stop Settings
-path and its fatal-on-failed-barrier rule below remain the **implemented** contract.
-This planned change is not permission to weaken resource ownership or to start SMP.
 Old generation loses admission before replacement gains authority; generation 0 is valid. GPU resources are
 created/used/destroyed by legal render/context owner. No `glFinish()`, `DwmFlush()`, GUI sleeps or nested event pumping
 as cadence repair. Shared `QQmlEngine` is component/cache owner, not hidden runtime-generation owner.

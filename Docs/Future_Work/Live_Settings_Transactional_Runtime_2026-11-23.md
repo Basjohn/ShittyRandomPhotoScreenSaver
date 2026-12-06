@@ -1,8 +1,21 @@
 # Live Settings without global display teardown | cross-profile implementation plan
 
-**Status:** OPERATOR-APPROVED PLANNED WORK, **NOT IMPLEMENTED** (23 November 2026).
-**Live admission:** `Current_Plan.md`, item 1B.8 **after M4 Unified Appearance Theme and Theme Studio**, within the product QoL round, and it **gates Melt Pool and Concrete Rain** (operator, 29 Nov; `Current_Plan.md` 1B.8). It does **not** block N5.8 native Studio migration, the NF Vulkan flip, or already admitted material/theme work. All profiles are in scope: Standard screensaver RUN/CONFIG, Dashboard, diagnostic, and **future SMP when it is separately admitted**. No SMP implementation is authorised by this item.
-**Source precedence:** this *later planned policy* supersedes the future-facing "Settings must always destroy the display" assumption only **once all gates here are accepted**. Until then, `Spec.md`, `Docs/Contracts.md` and the existing `engine/engine_handlers.py` destructive Settings path remain the implemented and tested current contract. Historical incident reports are not to be edited or reinterpreted as evidence that a new design has already shipped.
+**Current implementation (source reviewed 6 Dec 2026):** the Dashboard with an initialized display generation
+uses the engine-owned asynchronous session in `engine/settings_session.py`, selected by
+`engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
+No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
+unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
+with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
+not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
+The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
+SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
+Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser
+flows remain binding. Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
+
+**Reading rule:** sections below retain the original target design and baseline inventory. Verify every
+"currently" statement against the live owner before implementation; the November destructive route is no longer
+the Dashboard's only route. The live plan owns sequencing and narrower profile admission. Completed inventories,
+phase labels and old line numbers must not create duplicate owners or speculative SMP prerequisites.
 
 ## 1. Outcome, priority and non-negotiables
 
