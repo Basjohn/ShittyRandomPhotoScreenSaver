@@ -852,6 +852,50 @@ def test_the_collectors_heap_growing_across_warm_exits_fails_a9():
     assert any("heap after a close" in f for f in summary["gates"]["A9"]["failures"])
 
 
+def test_the_census_records_kept_every_exit_are_not_charged_to_the_products_heap():
+    """The runner keeps a record per exit (its rows, the probe's observations), and they are in tracked + frozen: the
+    7 Dec runs charged them to the product as about 560 objects an exit. The gate subtracts the measured records; the
+    same growth without them fails (control)."""
+    from tools.live_check_settings_session import TRACKED_RETURN_TOLERANCE
+
+    grown = 900_001 + TRACKED_RETURN_TOLERANCE
+    records = _with_frozen_after(_clean(), [900_000, 900_000, grown])
+    for cycle, own in zip(records, [1_000, 1_000, 1_001 + TRACKED_RETURN_TOLERANCE]):
+        cycle["after"]["gc"]["own"] = own
+    summary = _run(records)
+    assert not [f for f in summary["gates"]["A9"]["failures"] if "heap after a close" in f]
+    assert summary["gates"]["A9"]["census_own_after_close"] == [1_000, 1_000, 1_001 + TRACKED_RETURN_TOLERANCE]
+    control = _with_frozen_after(_clean(), [900_000, 900_000, grown])
+    for cycle in control:
+        cycle["after"]["gc"]["own"] = 1_000
+    assert any("heap after a close" in f for f in _run(control)["gates"]["A9"]["failures"])
+
+
+def _with_heap(cycles, private, before, after, free):
+    for cycle, private_mb, before_mb, after_mb, free_mb in zip(cycles, private, before, after, free):
+        cycle["before"]["memory"].update(heap_allocated_mb=before_mb, heap_free_mb=30.0)
+        cycle["after"]["memory"].update(private_mb=private_mb, heap_allocated_mb=after_mb, heap_free_mb=free_mb)
+    return cycles
+
+
+def test_a1_judges_the_heaps_allocated_bytes_not_the_free_space_it_keeps():
+    """An exit frees one renewed generation and builds the next: the heap keeps the freed space (private +25 MB an
+    exit here) while its allocated bytes stay flat, apart from a photo decode in flight at one after-close reading
+    (+60 MB, gone by the next request). Not a failure, per exit or against the pre-cycle level; allocated bytes rising
+    1 MB an exit between exits fail (control)."""
+    private, free = [520.0, 545.0, 570.0, 595.0], [50.0, 75.0, 100.0, 125.0]
+    kept = _run(_with_heap(_four(), private, [400.0, 400.1, 400.0, 400.2], [400.0, 460.2, 399.9, 400.1], free),
+                spec={**SPEC, "cycles": 4})
+    a1 = kept["gates"]["A1"]
+    assert not [f for f in kept["failures"] if "grow" in f or "exceeds the pre-cycle" in f]
+    assert a1["private_slope_mb_per_cycle"] == 25.0 and a1["heap_allocated_slope_mb_per_cycle"] < 0.5
+    assert a1["heap_allocated_resting_mb"] == [400.0, 399.9, 400.1]
+    assert a1["private_less_heap_free_mb_baseline_vs_last"] == (470.0, 470.0)
+    leaking = _run(_with_heap(_four(), private, [400.0, 400.0, 401.0, 402.0], [400.0, 401.0, 402.0, 403.0], free),
+                   spec={**SPEC, "cycles": 4})
+    assert any("the default heap's allocated bytes grow 1.0 MB per cycle" in f for f in leaking["failures"])
+
+
 def _with_products(cycles, *series):
     for cycle, counts in zip(cycles, series):
         cycle["census"]["product_instances"] = counts

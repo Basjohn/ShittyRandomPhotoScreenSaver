@@ -1,5 +1,6 @@
-"""The heap-walk census (``tools/heap_block_census.py``): default-heap blocks allocated before one census point and
-still alive at the next are reported, grouped by size and by the module their first word points into."""
+"""The heap-walk census (``tools/heap_block_census.py``): default-heap blocks new at one census point and still at the
+same address and size at the next are reported (kept, or reused by a same-size allocation), grouped by size and by the
+module their first word points into; the busy population per size says what accumulates."""
 from __future__ import annotations
 
 import ctypes
@@ -10,6 +11,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the Windows heap API")
 
 KEPT_SIZE, FREED_SIZE, BLOCKS = 4099, 4133, 40
+REPLACED_SIZE, GENERATION = 232, 20_000
 
 
 def _ucrt():
@@ -27,7 +29,11 @@ def _allocate(ucrt, size: int, first_word: int) -> list[int]:
 
 
 def _groups(row, size):
-    return [g for g in row["survivors"]["top_groups"] if size <= int(g["key"].split()[0]) < size + 64]
+    return [g for g in row["kept_or_reused"]["top_groups"] if size <= int(g["key"].split()[0]) < size + 64]
+
+
+def _risen(row, size):
+    return sum(r["now"] - r["before"] for r in row.get("rising_sizes", []) if size <= r["size"] < size + 64)
 
 
 def test_module_of_names_the_image_an_address_lies_in():
@@ -54,7 +60,7 @@ def test_blocks_alive_across_a_further_census_are_named_by_their_first_words_mod
     freed = _allocate(ucrt, FREED_SIZE, malloc_address)
     try:
         first = census.observe()                                # both sets are new here
-        assert first["new_blocks"] >= 2 * BLOCKS and first["survivors"]["blocks"] == 0     # nothing was new before
+        assert first["new_blocks"] >= 2 * BLOCKS and first["kept_or_reused"]["blocks"] == 0     # nothing was new before
         for block in freed:
             ucrt.free(block)
         freed = []
@@ -65,6 +71,48 @@ def test_blocks_alive_across_a_further_census_are_named_by_their_first_words_mod
         assert _groups(row, FREED_SIZE) == []                   # control: freed before the census, not a survivor
     finally:
         for block in kept + freed:
+            ucrt.free(block)
+
+
+def test_a_generation_replaced_at_the_same_size_is_reused_not_risen_while_a_kept_set_rises():
+    """A renewal frees one generation and allocates the next at the same sizes: the allocator gives the new blocks many
+    of the freed addresses, so the same-address test calls them kept (the 7 Dec heap census read a renewed generation
+    of Qt Quick items as survivors). The size population is what says it: flat for the replaced generation, up by
+    ``BLOCKS`` for blocks truly kept (the control)."""
+    from tools.heap_block_census import HeapBlockCensus
+
+    ucrt = _ucrt()
+    census = HeapBlockCensus(max_blocks=3_000_000)
+    census.observe()
+    generation = [ucrt.malloc(REPLACED_SIZE) for _ in range(GENERATION)]
+    census.observe()                                            # the first generation is new here
+    kept = []
+    try:
+        for block in generation:
+            ucrt.free(block)
+        generation = [ucrt.malloc(REPLACED_SIZE) for _ in range(GENERATION)]      # its replacement
+        kept = _allocate(ucrt, KEPT_SIZE, 0)
+        row = census.observe()
+        assert sum(g["count"] for g in _groups(row, REPLACED_SIZE)) > GENERATION // 10    # address reuse reads as kept
+        assert _risen(row, REPLACED_SIZE) < GENERATION // 10                              # ...but nothing accumulated
+        assert _risen(row, KEPT_SIZE) >= BLOCKS                                           # control: a real rise
+    finally:
+        for block in generation + kept:
+            ucrt.free(block)
+
+
+def test_the_heap_summary_reads_allocated_and_committed_bytes():
+    from tools.heap_block_census import default_heap_summary
+
+    ucrt = _ucrt()
+    before = default_heap_summary()
+    blocks = [ucrt.malloc(64 * 1024) for _ in range(256)]             # 16 MB live
+    try:
+        during = default_heap_summary()
+        assert during["allocated_mb"] - before["allocated_mb"] > 12
+        assert during["committed_mb"] >= during["allocated_mb"]
+    finally:
+        for block in blocks:
             ucrt.free(block)
 
 

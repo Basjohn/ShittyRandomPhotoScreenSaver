@@ -37,11 +37,12 @@ not time. Without the option nothing here runs; with it, it runs in the runner o
 """
 from __future__ import annotations
 
+import gc
 import json
 import math
 import time
 import weakref
-from collections import Counter
+from collections import Counter, deque
 from functools import partial
 from pathlib import Path
 
@@ -64,11 +65,47 @@ def parse_settings_roundtrip(text: str) -> list[float]:
 
 
 def process_memory() -> dict:
-    """This process's RSS and private bytes (Windows ``PrivateUsage``), in MB."""
+    """This process's RSS and private bytes (Windows ``PrivateUsage``), in MB, and on Windows the default heap's
+    allocated (live) bytes and the committed free space it keeps (``heap_block_census.default_heap_summary``)."""
     import psutil
 
     info = psutil.Process().memory_info()
-    return {"rss_mb": round(info.rss / 2**20, 1), "private_mb": round(getattr(info, "private", 0) / 2**20, 1)}
+    result = {"rss_mb": round(info.rss / 2**20, 1), "private_mb": round(getattr(info, "private", 0) / 2**20, 1)}
+    from tools.heap_block_census import default_heap_summary
+
+    heap = default_heap_summary()
+    if heap is not None:
+        result["heap_allocated_mb"] = heap["allocated_mb"]
+        result["heap_free_mb"] = round(heap["committed_mb"] - heap["allocated_mb"], 2)
+    return result
+
+
+#: Plain record containers ``own_retention`` enters (subclasses included: Counter, defaultdict, OrderedDict).
+_RECORD_CONTAINERS = (list, tuple, set, frozenset, deque)
+
+
+def own_retention(*roots) -> int:
+    """The collector-tracked objects a runner's own records hold, frozen ones included: everything reachable from
+    ``roots`` through dicts, lists, tuples, sets and deques (keys and values), each counted once. Any other object a
+    record holds (a weakref, a handle) counts as one and is not entered, so no product graph is charged to the census.
+    A runner keeps a record per exit by design; the A9 heap gate subtracts this count (R-275)."""
+    seen: set[int] = set()
+    stack = list(roots)
+    count = 0
+    while stack:
+        obj = stack.pop()
+        if id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        if not gc.is_tracked(obj):        # an untracked container holds only untracked objects
+            continue
+        count += 1
+        if isinstance(obj, dict):
+            stack.extend(list(obj))
+            stack.extend(list(obj.values()))
+        elif isinstance(obj, _RECORD_CONTAINERS):
+            stack.extend(list(obj))
+    return count
 
 
 MEMORY_LEVELS = ("census", "collect", "tracemalloc", "map", "referrers", "heap")
@@ -178,8 +215,9 @@ class RoundTripMemoryProbe:
         # generation label -> {"python": [(label, weakref)], "native": {token: label}}
         self._generations: dict[str, dict] = {}
         self._single_shots: list = []
-        # ``heap``: the default heap's blocks that survive a further exit, by the module their first words point into
-        # (``tools/heap_block_census.py``; it holds the heap lock seconds at each exit's census: diagnostic runs only).
+        # ``heap``: the default heap's size populations and the blocks still at their address a further exit later, by
+        # the module their first words point into (``tools/heap_block_census.py``; it holds the heap lock up to a second
+        # at each exit's census: diagnostic runs only).
         self._heap_census = None
         if "heap" in self.levels:
             from tools import heap_block_census
@@ -188,6 +226,10 @@ class RoundTripMemoryProbe:
                 self._heap_census = heap_block_census.HeapBlockCensus()
         if _RUNNER_TRACING["single_shots"]:
             self._watch_single_shots()
+
+    def own_roots(self) -> tuple:
+        """The probe's own records, for ``own_retention``."""
+        return (self.observations, self._previous, self._generations, self._single_shots)
 
     def _watch_single_shots(self) -> None:
         """Every ``ThreadManager.single_shot`` scheduled from now on (its callback's name, delay and handle), so each

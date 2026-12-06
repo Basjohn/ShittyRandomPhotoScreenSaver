@@ -121,6 +121,11 @@ SLOW_GC_MS = 10.0
 #: Private bytes may grow by this much per cycle (a linear fit over the cycles after the warm-up) before A1's memory
 #: bound fails. The legacy route measured about 4 MB a trip on 5 Dec (R-175's known residual); this route must not.
 PRIVATE_SLOPE_LIMIT_MB = 0.3
+#: With the default heap's figures (Windows), the per-exit bound judges its allocated bytes instead: what a native leak
+#: grows. Private bytes also count the committed free space the heap keeps, and an exit that frees one generation of the
+#: renewed owners and builds the next (about 60 MB of blocks, 7 Dec) grows that space by fragmentation while the
+#: allocated bytes stay flat (R-275). Private is then recorded per exit, and its outer bound reads it less that space.
+HEAP_ALLOCATED_SLOPE_LIMIT_MB = 0.5
 #: Store keys the driver's own dialog placement writes at a close (the dialog remembers the geometry it was given).
 DRIVER_PLACED_KEYS = frozenset({"ui.dialog_geometry"})
 #: The unfrozen tracked count after a close may exceed the same cycle's count before the request by this many objects.
@@ -1303,9 +1308,22 @@ class SettingsSessionDriver:
                 "counters": counters(engine), "memory": self._memory(),
                 "ownership": ownership(engine, dialog_generation), "gc": gc_record(engine),
                 "windows_total": self._window_count(), "z": self._foreground(engine)}
+        snap["gc"]["own"] = self._own_retention()
         snap["snapshot_ms"] = round((time.perf_counter() - started) * 1000.0, 1)
         self.phase = self_phase
         return snap
+
+    def _own_retention(self) -> int | None:
+        """The collector objects this driver's and its probe's records hold (they grow by a record per exit)."""
+        from tools.live_check_settings_roundtrip import own_retention
+
+        roots = [self.cycles, self.events, self.gc_collections, self.gc_by_phase]
+        if self.memory_probe is not None and hasattr(self.memory_probe, "own_roots"):
+            roots.extend(self.memory_probe.own_roots())
+        try:
+            return own_retention(*roots)
+        except RuntimeError:          # a record changed size under the walk: no figure rather than a wrong one
+            return None
 
     @staticmethod
     def _foreground(engine) -> dict:
@@ -1447,6 +1465,24 @@ def _slope(values: list[float]) -> float:
     return sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, values)) / denominator if denominator else 0.0
 
 
+def _memory_gate(rows, a1: dict) -> tuple[str, float, float]:
+    """A1's per-exit memory bound over the warm cycles: (what grows, MB per cycle, limit). The default heap's allocated
+    bytes when every row has them, else private bytes. Each exit's heap reading is the lower of its after-close
+    reading and the next request's before-reading: a photo decode in flight at one instant swings either by tens of
+    MB (census7, idle), and the level between exits is what a leak raises."""
+    warm = [r for r in rows if r["private_mb"][1] is not None][WARMUP_CYCLES:]
+    heap = [(r.get("heap_allocated_mb") or (None, None))[1] for r in warm]
+    if warm and all(value is not None for value in heap):
+        following = [(r.get("heap_allocated_mb") or (None, None))[0] for r in warm[1:]] + [None]
+        resting = [min(value, nxt) if nxt is not None else value for value, nxt in zip(heap, following)]
+        slope = round(_slope(resting), 3)
+        a1["heap_allocated_slope_mb_per_cycle"] = slope
+        a1["heap_allocated_resting_mb"] = resting
+        a1["heap_free_mb_after"] = [(r.get("heap_free_mb") or (None, None))[1] for r in warm]
+        return "the default heap's allocated bytes grow", slope, HEAP_ALLOCATED_SLOPE_LIMIT_MB
+    return "private memory grows", round(_slope([r["private_mb"][1] for r in warm]), 3), PRIVATE_SLOPE_LIMIT_MB
+
+
 def analyse_settings_session(state: dict | None, *, spec: dict, returncode: int | None,
                              trace_events: list | None = None, samples: list | None = None,
                              exit_evidence: dict | None = None, trace_records: list | None = None,
@@ -1514,8 +1550,11 @@ def _analyse_cycles(state: dict | None, *, spec: dict, returncode: int | None,
                "dialog_native": dialog.get("native"),
                "private_mb": (before["memory"].get("private_mb"), after["memory"].get("private_mb")),
                "rss_mb": (before["memory"].get("rss_mb"), after["memory"].get("rss_mb")),
+               "heap_allocated_mb": (before["memory"].get("heap_allocated_mb"), after["memory"].get("heap_allocated_mb")),
+               "heap_free_mb": (before["memory"].get("heap_free_mb"), after["memory"].get("heap_free_mb")),
                "tracked": (before["gc"]["tracked"], after["gc"]["tracked"]),
                "frozen": (before["gc"]["frozen"], after["gc"]["frozen"]),
+               "census_own": (before["gc"].get("own"), after["gc"].get("own")),
                "gen2_collections": after["gc"]["collections"][2] - before["gc"]["collections"][2],
                "windows": (before.get("windows_total"), after.get("windows_total")),
                "barriers": [(b["reason"], b["outcome"], b["elapsed_ms"]) for b in cycle.get("barriers", [])],
@@ -1537,7 +1576,8 @@ def _analyse_cycles(state: dict | None, *, spec: dict, returncode: int | None,
     gates["browse_census"] = [{"index": r["index"], "tab_key": r["tab_key"], "browsed": r["browsed"],
                                "writes": r["writes"], "close": r["close_decision"]} for r in rows]
     if expect == "preserved":
-        _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, samples, gates)
+        _gate_preserved(completed, rows, spec, state, a1, a9, _memory_gate(rows, gates["A1"]), trace_events, samples,
+                        gates)
     else:
         _gate_full_stop(completed, rows, a1, changed_cycles)
     negative = spec.get("negative", "")
@@ -1593,7 +1633,8 @@ def _analyse_mixed(state, spec, completed, trace_events, samples, failures) -> d
         "all_after_warm_mb": values, "kept_after_warm_mb": kept_private,
         "kept_slope_mb_per_cycle": round(_slope(kept_private), 3),
         "scope": "diagnostic only; does not replace the whole-run growth gate or prove recovery released its memory"}
-    _gate_preserved(completed, rows, spec, state, a1, a9, round(_slope(values), 3), trace_events, samples, gates)
+    _gate_preserved(completed, rows, spec, state, a1, a9, _memory_gate(rows, gates["A1"]), trace_events, samples,
+                    gates)
     recipe_results = []
     trend = []
     warmed = _mixed_resources(completed[0]) if completed and completed[0]["index"] == 0 else None
@@ -2061,12 +2102,20 @@ def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
             if post[key] > limit:
                 fail(f"settled publish-to-swap {key} {post[key]} ms after the cycles exceeds the pre-cycle "
                      f"{base[key]} ms (limit {limit:.2f})")
-    private = [r["private_mb"] for r in rows if r["private_mb"][0] is not None and r["private_mb"][1] is not None]
+    private = [r for r in rows if r["private_mb"][0] is not None and r["private_mb"][1] is not None]
     if private:
-        start_mb, end_mb = private[0][0], private[-1][1]
+        start_mb, end_mb = private[0]["private_mb"][0], private[-1]["private_mb"][1]
         gates["A1"]["private_mb_baseline_vs_last"] = (start_mb, end_mb)
+        free_start = (private[0].get("heap_free_mb") or (None, None))[0]
+        free_end = (private[-1].get("heap_free_mb") or (None, None))[1]
+        what = "private memory"
+        if free_start is not None and free_end is not None:
+            # The heap's kept free space is the allocator's (R-275): the outer bound reads private bytes without it.
+            start_mb, end_mb = round(start_mb - free_start, 1), round(end_mb - free_end, 1)
+            gates["A1"]["private_less_heap_free_mb_baseline_vs_last"] = (start_mb, end_mb)
+            what = "private memory less the default heap's free space"
         if end_mb > start_mb + PRIVATE_BASELINE_ALLOWANCE_MB:
-            fail(f"private memory after the cycles {end_mb} MB exceeds the pre-cycle {start_mb} MB by more than "
+            fail(f"{what} after the cycles {end_mb} MB exceeds the pre-cycle {start_mb} MB by more than "
                  f"{PRIVATE_BASELINE_ALLOWANCE_MB:g} MB")
 
 
@@ -2193,7 +2242,7 @@ def _mixed_rebuild_gc_recovery(completed: list, state: dict) -> dict:
     return {"cycles": cycles, "event_indices": event_indices, "slow_indices": slow_indices}
 
 
-def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, samples, gates) -> None:
+def _gate_preserved(completed, rows, spec, state, a1, a9, memory_gate, trace_events, samples, gates) -> None:
     fail = a1["failures"].append
     mixed = bool(spec.get("mix"))
     for cycle, row in zip(completed, rows):
@@ -2269,8 +2318,9 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
         cur_sess = after["counters"]
         if cur_sess.get("settings_dialog_active") or cur_sess.get("settings_session"):
             fail(f"cycle {index}: the engine still reports an open Settings session after the close")
-    if slope > PRIVATE_SLOPE_LIMIT_MB:
-        fail(f"private memory grows {slope} MB per cycle (limit {PRIVATE_SLOPE_LIMIT_MB})")
+    grows, slope, limit = memory_gate
+    if slope > limit:
+        fail(f"{grows} {slope} MB per cycle (limit {limit})")
     census = [c.get("census") for c in completed if c.get("census")]
     warm = [c for c in completed if c["index"] >= WARMUP_CYCLES and c.get("census")]
     if len(warm) >= 2:
@@ -2341,7 +2391,7 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
     for item in slow_open:
         a9["failures"].append(f"a {item['ms']} ms collection (gen {item['generation']}, phase {item['phase']}) ran "
                               f"while a Settings session was open")
-    returns, heap = [], []
+    returns, heap, census_own = [], [], []
     for cycle, row in zip(completed, rows):
         if mixed and cycle.get("recipe", {}).get("expect") == "rebuild":
             # Replacement deliberately changes frozen/tracked generations; its own edit gate judges the rebuild.
@@ -2357,13 +2407,17 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
         # The close thaws at the renewal and the exit reveal refreezes at its end (the design), so the frozen count
         # moves at every close; a freeze while the dialog can be alive is judged by the freeze events above. What must
         # not grow across warm exits is the heap the collector holds after one: tracked plus frozen.
-        heap.append((cycle["index"], row["tracked"][1] + row["frozen"][1]))
+        # The runner's own records grow by one per exit by design and are in that heap: subtract them (R-275).
+        own = (row.get("census_own") or (None, None))[1]
+        heap.append((cycle["index"], row["tracked"][1] + row["frozen"][1] - (own or 0)))
+        census_own.append(own)
     warm_heap = [(index, size) for index, size in heap if index >= WARMUP_CYCLES]
     if len(warm_heap) >= 2 and warm_heap[-1][1] - warm_heap[0][1] > TRACKED_RETURN_TOLERANCE:
-        a9["failures"].append(f"the collector's heap after a close (tracked + frozen) grew "
+        a9["failures"].append(f"the collector's heap after a close (tracked + frozen, less the census's records) grew "
                               f"{warm_heap[-1][1] - warm_heap[0][1]} objects from cycle {warm_heap[0][0]} to cycle "
                               f"{warm_heap[-1][0]} (tolerance {TRACKED_RETURN_TOLERANCE})")
     gates["A9"]["heap_after_close"] = heap
+    gates["A9"]["census_own_after_close"] = census_own
     gates["A9"].update({"tracked_after_minus_before": returns, "slow_collections": len(state.get("gc_slow_collections", [])),
                         "slow_collections_while_open": len(slow_open),
                         "close_collections_ms": [e["ms"] for e in state.get("events", [])

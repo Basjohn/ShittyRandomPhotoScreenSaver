@@ -462,4 +462,24 @@ def test_the_heap_level_walks_at_each_exits_census_only(qt_app, tmp_path):
     assert "heap_blocks" not in probe.observe(engine, index="0:before", memory=memory)
     first = probe.observe(engine, index="0:after", memory=memory)["heap_blocks"]
     second = probe.observe(engine, index="1:after", memory=memory)["heap_blocks"]
-    assert first["busy_blocks"] > 0 and "error" not in first and second["survivors"]["blocks"] == 0
+    assert first["busy_blocks"] > 0 and "error" not in first and second["kept_or_reused"]["blocks"] == 0 and "rising_sizes" in second
+
+
+def test_own_retention_counts_the_records_and_not_the_graphs_they_point_at():
+    """The A9 heap gate subtracts the runner's own records: every container a record holds counts once, an object of
+    any other kind counts once and is not entered (a product's graph is the product's, never the census's)."""
+    import weakref
+
+    from tools.live_check_settings_roundtrip import own_retention
+
+    class Owner:
+        pass
+
+    owner = Owner()
+    owner.graph = [[index] for index in range(500)]
+    records: list = []
+    empty = own_retention(records)
+    shared = [7]
+    records.append({"index": 1, "rows": [{"a": shared}, (3, [4]), shared], "owner": owner, "ref": weakref.ref(owner)})
+    # the record, "rows", {"a": ...}, the shared list once, the tuple, [4], the owner and the weakref
+    assert own_retention(records) - empty == 8

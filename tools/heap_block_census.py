@@ -3,10 +3,14 @@
 The L6-r census (``--roundtrip-memory census,map``) put a steady per-exit residue in the process's default heap: native
 malloc, not Python (tracemalloc saw none of it), not reproduced by the offscreen rigs. This census walks that heap at
 each exit's census (``HeapWalk`` under ``HeapLock``, run in C: see ``HeapBlockCensus._locked``), keeps the blocks allocated since the previous exit's census, and at
-the next one reports those still alive: blocks allocated during one exit that survived a whole further exit. Each
-survivor group is keyed by its size and by the module its first pointer-sized words point into: a C++ object's first
-word is its vtable, inside the module that defines its class (Qt6Quick, a driver, the native core), and a Python
-object's second word is its type, inside the interpreter or an extension. Samples carry a short byte preview.
+the next one reports those still at the same address with the same size (``kept_or_reused``). That is NOT proof a block
+survived: when an exit frees a generation and builds the next, the allocator hands the new same-size blocks many of the
+freed addresses (two thirds of a 20 000-block generation in ``tests/test_heap_block_census.py``), and the new blocks are
+the same classes. Each group is keyed by its size and by the module its first pointer-sized words point into (a C++
+object's first word is its vtable, inside the module that defines its class; a Python object's second word is its
+type), so the groups name what churns. Whether anything accumulates is ``rising_sizes``: the busy-block population per
+block size against the previous point. A leak raises its size's population at every exit; a renewal that frees one
+generation and builds the next leaves it flat, whatever addresses it reuses. Samples carry a short byte preview.
 
 The walk holds the heap lock while it runs (a fraction of a second for a few hundred thousand blocks): every thread
 that allocates waits, so a census point stalls the display. Diagnostic runs only, between cycles; never in a test of the
@@ -27,6 +31,7 @@ PROCESS_HEAP_ENTRY_BUSY = 0x0004
 _MODULE_FROM_ADDRESS = 0x4 | 0x2            # GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | _UNCHANGED_REFCOUNT
 SAMPLES_PER_GROUP = 4
 TOP_GROUPS = 25
+RISING_SIZES = 15
 PREVIEW_BYTES = 48
 #: The first 16 bytes of a PROCESS_HEAP_ENTRY: lpData, cbData, cbOverhead, iRegionIndex, wFlags.
 _ROW = 16
@@ -82,7 +87,8 @@ def module_of(address: int, _k32=None, _cache: dict | None = None) -> str | None
 
 
 class HeapBlockCensus:
-    """Per census point: the default heap's busy blocks; survivors of the blocks new at the previous point."""
+    """Per census point: the default heap's busy blocks, the size populations that grew, and the blocks new at the
+    previous point still found at the same address and size (kept, or reused by a same-size allocation)."""
 
     def __init__(self, *, max_blocks: int = 6_000_000) -> None:
         import numpy as np
@@ -96,6 +102,7 @@ class HeapBlockCensus:
         self._rows = bytearray(max_blocks * _ROW)     # the walk's entries, copied in C (see ``_locked``)
         self._previous = None          # sorted addresses at the previous point
         self._pending = None           # (addresses, sizes) new at the previous point
+        self._population = None        # (sizes, busy counts) at the previous point
         self._modules: dict = {}
 
     def _locked(self, *stages) -> None:
@@ -146,10 +153,14 @@ class HeapBlockCensus:
         row = {"busy_blocks": int(count_busy), "busy_mb": round(float(current_sizes.sum()) / 2**20, 2),
                "new_blocks": int(len(new)), "new_mb": round(float(new_sizes.sum()) / 2**20, 2),
                "truncated": walked >= cap}
+        population = np.unique(current_sizes, return_counts=True)
+        if self._population is not None:
+            row["rising_sizes"] = _rising(np, self._population, population)
         if survivors is not None:
-            row["survivors"] = self._group(survivors, self._read_samples(survivors))
+            row["kept_or_reused"] = self._group(survivors, self._read_samples(survivors))
         self._previous = current_addrs
         self._pending = (new, new_sizes)
+        self._population = population
         return row
 
     def _read_samples(self, survivors) -> list[tuple[int, int, bytes]]:
@@ -195,6 +206,40 @@ class HeapBlockCensus:
                                                for key, (c, b) in sorted(by_module.items(), key=lambda kv: -kv[1][1])[:20]},
                 "top_groups": [{"key": key, "count": g["count"], "mb": round(g["bytes"] / 2**20, 3),
                                 "samples": g["samples"]} for key, g in top]}
+
+
+def _rising(np, before, now) -> list[dict]:
+    """Block sizes whose busy population grew since the previous point, most bytes first."""
+    sizes = np.union1d(before[0], now[0])
+    counts_before = np.zeros(len(sizes), dtype=np.int64)
+    counts_now = np.zeros(len(sizes), dtype=np.int64)
+    counts_before[np.searchsorted(sizes, before[0])] = before[1]
+    counts_now[np.searchsorted(sizes, now[0])] = now[1]
+    grown = (counts_now - counts_before) * sizes.astype(np.int64)
+    order = np.argsort(-grown)[:RISING_SIZES]
+    return [{"size": int(sizes[i]), "before": int(counts_before[i]), "now": int(counts_now[i]),
+             "delta_mb": round(float(grown[i]) / 2**20, 3)} for i in order if grown[i] > 0]
+
+
+def default_heap_summary() -> dict | None:
+    """The default heap's allocated and committed bytes (``HeapSummary``: a few ms, no walk), in MB. Committed minus
+    allocated is free space the allocator keeps; a renewal that frees one generation and builds the next can grow it
+    by fragmentation while the allocated (live) bytes stay flat."""
+    if not available():
+        return None
+
+    class _Summary(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("cbAllocated", ctypes.c_size_t), ("cbCommitted", ctypes.c_size_t),
+                    ("cbReserved", ctypes.c_size_t), ("cbMaxReserve", ctypes.c_size_t)]
+
+    k32 = _kernel32()
+    k32.HeapSummary.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(_Summary)]
+    k32.HeapSummary.restype = wintypes.BOOL
+    summary = _Summary()
+    summary.cb = ctypes.sizeof(_Summary)
+    if not k32.HeapSummary(k32.GetProcessHeap(), 0, ctypes.byref(summary)):
+        return None
+    return {"allocated_mb": round(summary.cbAllocated / 2**20, 2), "committed_mb": round(summary.cbCommitted / 2**20, 2)}
 
 
 def _printable(head: bytes) -> str:

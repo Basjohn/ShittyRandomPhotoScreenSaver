@@ -511,8 +511,10 @@ Checklist
 
 ### Item 4. Settings round-trip native residual
 
-- [ ] About 2.5-6 MB of native heap per open/close, and the Studio's about 1-2 MB per session (measurements and the next
-  step: section 3, "Settings round-trip memory growth").
+- [x] The dialog round trip: +0.02 MB of native heap a trip offscreen with the real dialog (7 Dec); the renewal exit's
+  growth is the default heap's kept free space, allocated bytes flat (L6-r, R-275).
+- [ ] The Studio's about 1-2 MB per session, not re-measured since 7 Nov (section 3, "Settings round-trip memory
+  growth").
 
 ### Item 5. Card/theme legibility beyond item 1.7 (details at section 4)
 
@@ -2017,25 +2019,32 @@ Checklist
   the product and its attributions are superseded (kept below as history, not as open work). What the renewal needs
   instead is L6-r. L6-b holds, reworded. L6-c's concern (a warm-resumed Visualizer settling worse than the original)
   is gone: no warm resume, and the renewed owner is a fresh start's (structurally proven).
-- [ ] L6-r Resource trend over repeated renewal exits (gates A1, A6, A9), once, short: owner and QObject/QML counts,
+- [x] L6-r Resource trend over repeated renewal exits (gates A1, A6, A9), once, short: owner and QObject/QML counts,
   Python and native heap, handles, Beat/Capture instances and GPU bytes through existing counters, frozen and
   unfrozen counts. Gate: no per-exit growth beyond explained caches; retired owners never in the frozen set. The
   structural half (weakref release without a collection, bounded counts over repeated exits, real-collector thaw and
-  re-freeze) is landed in `tests/test_settings_exit_renewal.py`. The native half spends cycles past the exhausted
-  ten-cycle budget: approved (operator, 6 Dec: "fine by me, just don't bloat or over extend it in time duration"),
-  so one short run, few exits, no soak.
-  - [~] Census runs 6-7 Dec (display 1, `settings_l6r_census2`..`census7`): every per-exit retention named is fixed
-    or was the census's own (the Media volume listener's COM class, R-270 findChildren, R-272 fenced deadlines, R-273 pixel-shift cycle, R-274 the census's
-    weakrefs, id() reuse and the outdated frozen gate); guards in `tests/test_lifecycle_hygiene_guards.py`. census7:
-    Python heap after a close (tracked + frozen), product class instances (frozen included), QObjects, timers,
-    handles, threads and GL counters flat across exits. The close collection runs behind the closed gates (94-106 ms,
-    bound 150); a Settings request during the close opens Settings once it completes.
-  - [ ] Native heap residue: the memory map put about +1-10 MB a warm exit in the NT heap (shrinking steps:
-    9.9, 8.1, 1.2, 5.2, 1.6). Ten-exit run with the map (`settings_l6r_census8`) decides bounded (caches filling,
-    closes L6-r) or rising (attribute the native owner). No further runs after it.
-  - [ ] A1's private slope reads private bytes at the census instant, which photo decodes swing by tens of MB with no
-    Settings activity (census7: 1540 -> 1606 -> 1573 and 1574 -> 1896 -> 1577 MB while idle). Judge the resting level
-    (the memory map's heap and arena commit, or the minimum between exits), not one sample.
+  re-freeze) is landed in `tests/test_settings_exit_renewal.py`. The native half spent cycles past the exhausted
+  ten-cycle budget (operator, 6 Dec: "fine by me, just don't bloat or over extend it in time duration"). Closed 7 Dec;
+  no further runs.
+  - [x] Census runs 6-7 Dec (display 1, `settings_l6r_census2`..`census7`): every per-exit retention named is fixed
+    or was the census's own (the Media volume listener's COM class, R-270 findChildren, R-272 fenced deadlines, R-273
+    pixel-shift cycle, R-274 the census's weakrefs, id() reuse and the outdated frozen gate); guards in
+    `tests/test_lifecycle_hygiene_guards.py`. census7: Python heap after a close (tracked + frozen), product class
+    instances (frozen included), QObjects, timers, handles, threads and GL counters flat across exits. The close
+    collection runs behind the closed gates (94-106 ms, bound 150); a Settings request during the close opens Settings
+    once it completes.
+  - [x] Native heap residue (`settings_l6r_census8`, ten exits; `settings_l6r_heap2`, four exits with the default-heap
+    walk): no owner. The default heap's allocated bytes are flat across exits (391.1, 387.5, 388.6, 388.7 MB) while its
+    commit grows (+9.3, +5.6, +1.4, +1.6 MB; census8 +2.6 to +10 MB an exit): kept free space, because each exit
+    frees one renewed generation (about 58 MB of blocks) and builds the next. No retired owner alive at any census, the
+    Qt object tree flat, and offscreen every Quick item an exit creates is destroyed at the next. The walk's "survivors"
+    were the next generation at reused addresses (R-275). Accepted as the allocator's.
+  - [x] Gates (R-275): A1 judges the default heap's allocated bytes per exit (`HeapSummary`, a few ms; the lower of
+    each exit's after-close and the next request's reading, so a decode in flight does not count) and private bytes
+    less the heap's kept free space against the pre-cycle level; raw private is recorded. A9's heap after a close
+    subtracts the runner's own records (about 350 of the 560 objects an exit census8 charged); the remaining ~200
+    builtins an exit, with no product class rising, are inside the gate's tolerance over ten exits. The next Settings
+    live check reports both readings (no run for them alone).
 - [~] L6-a (superseded 6 Dec, history) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
   cycles or soak. Original mixed raw state and failed summary remain under
   `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
@@ -2798,16 +2807,12 @@ Checklist
   Visualizer and Context Menu material in the current display generation (`_configure_quick_auxiliary`), including
   the new global opacity override.
 - [ ] **Settings dialog native heap per open and close (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause
-  is fixed; about 2.5-6 MB of unattributed native heap remains per round trip (the Studio 1-2 MB a session), on Waveform
-  and Spectrum, with the engine worker on and off (evidence
-  `.artifacts/evidence/memory/settings_roundtrip/20261107_settings_roundtrip/`). The memory map puts it in the default
-  native heap: not Python, the QML engine, GL accounting, threads or handles; the suspects left are the Quick window,
-  its GL context and scene graph, and the Visualizer's GL programs per generation. Accepted at about 4 MB a trip unless
-  live settings keep the dialog, which removes the cost; no overnight run and no 30-session comparison. Owner fixes the
-  lead may take at any time: the initial tab's placeholder `QWidget` wrapper that outlives each dialog
-  (`ui/settings_dialog.py` `_build_tab_by_key`), the destroyed-callback `functools.partial` objects the dialog barrier
-  keeps every trip (`engine/runtime_destruction.py:250`), and `QuickSceneFactory`'s docstring (it is per display
-  generation, and its unparented `QQmlComponent`s outlive their engine).
+  is fixed. Re-measured 7 Dec: the real dialog's round trip leaves +0.02 MB of native heap offscreen, and the live
+  renewal exit's growth is the default heap's kept free space with its allocated bytes flat (L6-r, R-275). The 7 Nov
+  owner suspects are settled: the placeholder `QWidget` wrapper is fixed (R-270), and the barrier's partials were the
+  census's own weakrefs (R-274). Left: the Studio's about 1-2 MB a session (not re-measured), and
+  `QuickSceneFactory`'s docstring (it is per display generation, and its unparented `QQmlComponent`s outlive their
+  engine).
 
 #### Environmental test note
 
