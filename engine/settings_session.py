@@ -303,7 +303,7 @@ _serial = 0
 
 
 def use_session_route(engine: ScreensaverEngine) -> bool:
-    """Whether a Settings request takes the live session: the Dashboard build with a live display generation."""
+    """The interactive Dashboard with a live display; restricted/unknown desktops retain their existing route."""
     try:
         from core.dashboard import is_dashboard_build
         if not is_dashboard_build():
@@ -311,7 +311,14 @@ def use_session_route(engine: ScreensaverEngine) -> bool:
     except Exception:
         return False
     manager = getattr(engine, "display_manager", None)
-    return manager is not None and bool(getattr(engine, "_display_initialized", False))
+    if manager is None or not bool(getattr(engine, "_display_initialized", False)):
+        return False
+    from core.windows.desktop_context import is_interactive_user_desktop
+
+    if not is_interactive_user_desktop():
+        logger.info("[SETTINGS_SESSION] Session route refused: restricted or unknown desktop; existing Settings route")
+        return False
+    return True
 
 
 def refocus_session(engine: ScreensaverEngine) -> bool:

@@ -1,7 +1,8 @@
 """Conceal and reveal the originating Settings window without ending its lifetime.
 
-Settings runs inside ``QDialog.exec()`` in the runtime. ``QDialog.hide()`` (any
-``setVisible(False)``) exits that modal loop and so *closes* Settings. The window
+Settings may run in the engine's asynchronous session or the legacy
+``QDialog.exec()`` route. ``QDialog.hide()`` (any ``setVisible(False)``) exits that
+legacy modal loop and so *closes* Settings. The window
 is therefore concealed natively (``ShowWindow(SW_HIDE)``): Qt keeps the same
 dialog object, page, scroll, preset slider and modal loop untouched, and
 ``reveal`` shows exactly that window again.

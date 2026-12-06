@@ -6,7 +6,28 @@ contracts and evidence limits. Use live source before carrying an inventory obse
 `Current_Plan.md` owns remaining tasks; `Live_Settings_L0_Impact_Map.md` is the older baseline and
 `Live_Settings_Transactional_Runtime_2026-11-23.md` the target design. This file is not a second live checklist.
 
-## 1. Today's dialog semantics
+## Current route inventory (6 Dec, source audit)
+
+This table is the L5-a/f/g/h route inventory, not profile promotion or physical acceptance. Runtime requests enter
+`engine.engine_handlers.request_settings_requested`, carrying generation and manager identity to a later GUI turn.
+
+| Route | Current owner and behavior | Remaining proof or gap |
+|---|---|---|
+| Dashboard RUN (`main_dashboard.py`, explicit `/s` or default) | `use_session_route` selects the asynchronous session when a manager and initialized display exist and the canonical desktop authority confirms the interactive desktop. Opening parks the Visualizer and keeps display windows. Close keeps supported changes or uses the existing labelled rebuild. | Restricted/unknown names select the existing legacy handler in focused tests. Physical desktop switching is not claimed. |
+| Standard interactive `/s` (`main.py`) | Same request/admission handler, but `is_dashboard_build()` is false: legacy stop, runtime barrier, modal Settings, dialog barrier, restart. | It does **not** share Dashboard's session admission today. L5-c needs no separate implementation. |
+| Diagnostic (`main_diagnostic.py`) | Diagnostic build activation calls the standard entry point; source Settings profile detection recognizes Screensaver/Dashboard, not a separate Diagnostic settings profile. Ordinary diagnostic launch defaults to RUN. | Retain the standard legacy route; do not invent a profile or promote it. |
+| CONFIG `/c` | `main.run_config_session` constructs Settings without an engine/display generation and runs the application's event loop. Finish & Run deletes the dialog then enters RUN. | Verify session-only Revert visibility and store semantics without a runtime. |
+| PREVIEW `/p <hwnd>` | `main.py` logs that preview is unimplemented and shows no window. | No Settings route exists to promote; preview implementation remains outside this work. |
+| Missing-sources onboarding during RUN launch | `main._run_missing_sources_onboarding` opens Settings before the engine's normal launch; close returns to that launch. | Separate from a Settings session over an existing display generation. |
+| Repeated or targeted request during a session | `request_settings_requested` / `on_settings_requested` call `refocus_session`; the same dialog is raised. A new semantic target is currently dropped. Queued requests reject changed manager/generation, terminal stop and active barriers. | L5-h: decide and prove target routing on the existing dialog; preserve stop rejection. |
+| Visualizer Studios | `open_mode_studio` owns one active `StudioController`; an existing one is raised. `WindowPresence` retains the originating Settings QWidget. The controller conceals it only on `_on_presented`, restores beneath the outgoing surface, then brings it forward after retirement. Mode switching keeps it concealed. | Existing controller/presence/exit tests cover these owners. L5-f needs composition with the asynchronous engine session, not another conceal/restore implementation. |
+| Guided Setup / Quick Start / Arrange | Quick Start calls `run_guided_setup`; the wizard replaces the Settings shell in the same dialog. Entry resolves the Layout Arrange draft and widget-route prompt first. `ArrangePage` projects the canonical layout draft and saves explicitly. | L5-g: compose with runtime Edit cancellation at session entry and prove one active editor; no separate wizard window is needed. |
+
+The selector's current profile condition, not shared input wiring, determines whether RUN takes the new session.
+Restricted-desktop policy remains binding. `tests/test_settings_session_l1.py` drives the handler and canonical
+desktop predicate with Default, Winlogon and unknown-name fakes; this does not establish physical lock/unlock behavior.
+
+## 1. Historical dialog semantics
 
 There is no Save, no Apply and no Cancel button. The dialog has a title-bar close `x` (`ui/settings_dialog.py:180`);
 Enter, Return and Escape all call `close()` (`:2487-2494`), so Escape is a Save-equivalent close. PROVED.

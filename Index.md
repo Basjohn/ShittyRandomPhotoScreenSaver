@@ -7,6 +7,8 @@
 - **Settings editing-path persistence:** [durable ownership contract](Docs/Architecture/Settings_Bucket_Persistence_Contract.md).
   [Live Settings design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) and
   [6 Dec foundations audit](Docs/Audits/Settings_Foundations_2026-12-06.md) distinguish implemented routes from open proof.
+  [Current route inventory](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-route-inventory-6-dec-source-audit)
+  maps profiles, Studios and nested editors to their existing owners.
   [Current Plan](Current_Plan.md) owns remaining work; accepted Settings-window, connector and Visualizer checks live in source control.
 
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;

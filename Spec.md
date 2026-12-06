@@ -1140,6 +1140,9 @@ No-change and supported scoped changes keep the generation; presence changes ret
 unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
 with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
 not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
+Session admission uses the canonical interactive-desktop authority; restricted or unknown desktops retain the
+existing legacy Settings route. The current profile/nested-editor route table is in
+`Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory").
 The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
 SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
 Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser

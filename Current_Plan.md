@@ -2102,14 +2102,14 @@ Context
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Resolve the remaining L3 side-defect claims against live source: late source images, direct overlay options,
-     reconstruction requests during Settings, then the remaining listed routing/admission claims. Reproduce before
-     changing behavior; fix reachable failures and prune disproved or completed claims.
-  2. [ ] Inventory actual profile and nested-editor routes (L5-a/f/g/h): identify current shared routes before
-     promotion; prove same-Settings conceal/restore and one layout editor at a time using existing owners.
-  3. [ ] Run the existing bounded mixed lifecycle check (L6, about ten cycles maximum) after the first two slices;
+  1. [ ] Finish the route-composition proofs (L5-f/g/h) from the current source inventory: same-Settings
+     conceal/restore, one layout editor at a time, and a targeted request on the existing dialog. Reuse the current
+     controller/presence and Arrange/Edit owners; inventory is in the readiness doc, not a new implementation queue.
+  2. [ ] Run the existing bounded mixed lifecycle check (L6, about ten cycles maximum) after those proofs;
      record owner/resource release, recovery reasons and authoritative-frame return. Resolve observed failures.
-  4. [ ] Scope remaining current-product live changes from that evidence. Start with Widget theme handling through
+     First reconcile the harness's actual recipes with the requested mix; its current edit names do not yet drive
+     capability flips, Settings mode changes or runtime Edit. Extend that driver only as necessary, not a second harness.
+  3. [ ] Scope remaining current-product live changes from that evidence. Start with Widget theme handling through
      existing fade/commit owners only where needed (L4); keep SMP and optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
   sequencing, not a second implementation/status inventory.
@@ -2119,9 +2119,9 @@ Context
 - **L5-L7 closure (open boxes below):** first inventory actual profile routes; extend only the current-product routes that need
   it. Use one bounded mixed lifecycle run and existing hidden-host checks. Frozen builds run only on an operator
   request; physical/load checks keep existing authorization holds and do not block independent automated work.
-- Keep existing open defect/check boxes below until reproduced, closed or explicitly deferred. A speculative gap
-  is an investigation, not an automatic feature. In particular, the legacy mode-switch rectangle proposal below
-  needs a current reproduction and a compatibility reason before any geometry or migration change.
+- Keep remaining admission/visual checks below until reproduced, closed or explicitly deferred. A speculative gap
+  is an investigation, not an automatic feature. Completed or disproved side claims are pruned; their disposition
+  and the existing Settings-only legacy geometry migration are recorded in the foundations audit.
 - History audit: `Docs/Audits/Settings_Foundations_2026-12-06.md` records coverage and unresolved concerns. Independent
   audits of new work occur at coherent milestones, not every mechanical edit. Completed proofs belong in focused
   docs/evidence and source control, not this checklist.
@@ -2284,23 +2284,18 @@ Context
 - Remaining admission checks (verify reachability and failure before extending code):
   - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; source reconciliation in
     `Docs/Audits/Settings_Foundations_2026-12-06.md`):
-    - [ ] Not proved: a Media flip with a running Visualizer, network families, two displays failing
-      part-way, pixels; L3-g's stored route for an off widget, duplicates, several moves in one Save.
+    - [ ] Prove a Media flip with a running Visualizer and network-family ownership using test-owned providers;
+      retain native pixel limits. Two-display partial admission failure is already covered by the batch-admission proof.
+    - [ ] Drive L3-g's stored route for an off widget, duplicate entries and several moves in one Save through
+      the existing Edit commit path; compare the resulting store/owner routing with a fresh admission.
   - Not built: L3-h audio source. No current-product selector is required. SMP audio architecture is decided only when SMP is admitted.
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
     rebuild (operator, 5 Dec); it takes the labelled fallback.
 
-- [ ] Side defects (L3-b audits, 6 Dec), none chased:
-  - The `[VIS_ROUTING]` trace is emitted once per generation, so a live admission is not traced there.
-  - A topology change deferred during a session can make the live unit choice differ until the replay rebuilds.
-  - A fresh start while parked would evaluate the expanded restore on a parked owner (start-up route only).
-  - `mode_activation` and `expanded_display_requested` rebuild with a flip although the new owner reads them.
-- [ ] Side defect (L3-d audits): after a Settings switch deferred behind an expanded takeover is refused, the
-  collapse may already be under way before the rebuild. Unchecked on the real coordinator.
-- [ ] Side defect (clock numerals, 5 Dec): at small analogue clock sizes with the real font the Edit box, clamped
-  to the face width, may clip the widest numerals by about 3 px (not measured). The numerals now keep XII's gap
-  from the ring (`tests/test_qtquick_clock_numeral_clearance.py`); widening the clamp may conflict with Arrange
-  containment against the face item.
+- [ ] Measure the clock Edit-box concern before changing geometry: use the real font at small analogue sizes,
+  compare painted numeral bounds and clipping ancestors with `customFaceTarget` and Arrange containment. The
+  approximate 3 px claim is unproved; the Edit target is a selection/containment box, not itself a clipping item.
+  Reuse `tests/test_qtquick_clock_numeral_clearance.py`; change an owner only if actual clipping or unreachable ink is shown.
 #### Live settings L4: rare fades and the explicit generation fallback
 
 - Source: design doc section 6 (L4), gate A5. The least-disruption hierarchy (standing contracts) decides which rung
@@ -2329,23 +2324,20 @@ Context
 - Source: design doc sections 5 and 6 (L5), gate A8. Scope cut (operator, 5 Dec): only the Dashboard and the
   interactive saver are promoted. The Diagnostic profile, a display change and the locked (Winlogon) or unknown
   desktop stay on today's rebuild or legacy route, which is the labelled fallback anyway; none is reported green.
-- [ ] L5-a Inventory of today's routes (S, read-only): what `/s`, `/c`, `/p`, the Dashboard and the Diagnostic profile
-  do on a Settings request today (stop, exit, handoff, modality), on the interactive desktop. Output: a table in the
-  design doc; no behaviour change.
+- Current route inventory: `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current route inventory". Standard
+  `/s` and Diagnostic retain legacy admission; `/p` is unimplemented; CONFIG has no display runtime. Studios and
+  Guided Setup already have owners to compose with the asynchronous session.
 - [ ] L5-b Dashboard promoted (M): the session route is the Dashboard's only route, with the rebuild as the labelled
   fallback. Depends on L3 and L4-d.
-- [ ] L5-c Standard interactive RUN (S): if L5-a shows the `/s` saver already shares the Dashboard's Settings
-  route it is promoted with it; if it has its own route it stays legacy. No separate build for it.
 - [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
-- [ ] L5-e Locked or unknown desktop never takes the session route (S): fakes for Winlogon and an unknown desktop
-  prove a Settings request there goes down the old route unchanged (no new window, browser, account flow, input
-  capture or focus change). One test; no hardware proof, the route does not change.
-- [ ] L5-f Studios over a session, both Studios (L): the conceal and restore contract in "standing contracts"
+- [ ] L5-f Studios over a session (composition proof): existing controller/presence/exit and mode-switch checks
+  pass; connect their real owners to the asynchronous engine session rather than rebuild them. Prove the contract:
   (Settings visible until the Studio's first authoritative frame, concealed for the Studio's whole life, the same
   QWidget restored). Gates A2 and A3. Includes Studio to Studio with no Settings flash and every close path.
-- [ ] L5-g Guided Setup, Quick Start and no-sources over a live generation (M): odd case 3; a nested dialog with its
-  own Arrange and explicit save. One layout editor at a time (odd case 2).
+- [ ] L5-g Guided Setup, Quick Start and no-sources over a live generation (composition proof): Guided Setup
+  replaces the shell inside the same Settings dialog and owns Arrange's explicit save. Prove session entry cancels
+  runtime Edit, pending Layout Arrange is resolved before wizard entry, and only one editor owns a draft at a time.
 - [ ] L5-h Requests from outside during a session (S): S hotkey, PowerToys or media-key Settings requests, a target
   request (today it re-focuses and drops the target), app stop while a Settings-opening callback is queued.
 - [ ] L5-i A display change during a session rebuilds safely (S): a monitor added or removed, lock, sleep or
@@ -2363,19 +2355,21 @@ Context
   cycle counts beyond what shows a trend, each run done once; a count below is a ceiling, not a target.
 - Sized down 5 Dec from seven boxes to three: the cycle driver, the census and the open-session check are parts of
   the one run, not boxes of their own; failure reporting is L4-d's (every rebuild and refusal names its reason).
-- [ ] L6-a One mixed run (M, gates A1, A6, A9): the existing Settings-session live check drives about 10 cycles of
-  each kind (no-change, appearance edit, capability on and off, mode switch, Edit, forced fallback) in one run, one
+- [ ] L6-a One mixed run (M, gates A1, A6, A9): first add only missing recipes to the existing Settings-session
+  driver (current recipes cover appearance/revert/unknown keys, not capability, mode or Edit). Supply a test-owned
+  profile through its existing `appdata_root` preparation seam, exposing a CLI argument if needed; do not copy the
+  operator profile. Then run at most ten completed cycles total, spanning no-change, appearance edit, capability
+  on/off, mode switch, Edit and forced fallback, one
   record per cycle with the counters that already exist (private bytes, GPU memory, thread and QObject counts,
   capture and beat engine instances, display roots). No second harness. Pass: a no-change session keeps
   every owner identity and the store revision; no growth per cycle beyond a bounded, explained cache; a parked
   Visualizer does no work; one capture and one beat engine; no collection of 10 ms or more at frame time beyond the
   baseline, the unfrozen count back at baseline after each close. Negative control: a forced rebuild fails the identity
   gate. The GC part measures what is built (a kept session never thaws or freezes; its close collects the dialog's
-  garbage once while the Visualizer is still parked) and what L3 adds (owners retired inside a frozen generation must
-  not pile up in it). GC baseline for this run: the `[GC_POLICY] heap at reveal` count before and after on the running
-  product (`.artifacts/evidence/performance/native_audit/20261130_operator_session_0449/logs/screensaver.log`, 242,531
-  objects at the second reveal); the operator's condition is that the frozen-GC costs do not return, so compare
-  `[GC_POLICY]` slow collections and freeze ms across these cycles, with no separate run. The same run's trace shows
+  garbage once while the Visualizer is still parked; a deferred first-reveal freeze is separately labelled) and what
+  L3 adds (owners retired inside a frozen generation must not pile up in it). Use this run's warmed baseline, not
+  the old operator session's absolute heap count. The operator's condition is that the frozen-GC costs do not return,
+  so compare `[GC_POLICY]` slow collections and freeze ms across these cycles, with no separate run. The trace shows
   whether the live 64-152 ms spikes at Waveform preset switches are collections. Offscreen part of the same box: a
   session left open keeps the generation unfrozen and accumulates nothing, proved by state after simulated idle
   turns, not by waiting.

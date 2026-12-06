@@ -1,9 +1,10 @@
 # Settings history audit — 6 December 2026
 
 Lead disposition: this records historical triage, not new work admission; `Current_Plan.md` 1B.8 is the only live
-checklist. Preserve the original implementation and its accepted reactivity. The old single-profile rectangle
-proposal requires reproduction and a compatibility reason; no geometry change follows merely from the prior
-lead's decision. The six earlier lead decisions are not blanket authorization for unrelated native or theme work.
+checklist. Preserve the original implementation and its accepted reactivity. The Settings-only single-profile
+rectangle migration already exists in current source and its fresh-start parity/negative-control checks pass;
+the old claim that it remained unbuilt is withdrawn. The six earlier lead decisions are not blanket authorization
+for unrelated native or theme work.
 The November application-service foundation predates this list: retain it. Its empty catalog alone justifies
 neither SMP implementation, lifecycle removal nor a current follow-up task (operator, 6 Dec). Reopen only for a
 concrete defect. The old audio-endpoint-to-PCM assumption is withdrawn in plan 02 and the live plan.
@@ -20,6 +21,33 @@ Scope: light, read-only historical triage at main `36eedd6ac`; current source is
 4. **Stale current contract: corrected 6 Dec.** `Spec.md`, `Docs/Contracts.md`, the Live Settings design/readiness headers and plan now distinguish implemented Dashboard rungs, outstanding profile/fade/resource acceptance and historical inventory. The deferred SMP plan requires a fresh source inventory on re-entry; current work builds no SMP-specific features.
 
 ## Scope and decisions
+
+### Remaining L3 claim disposition
+
+Current source was checked again after the failure fixes. Completed claims are pruned from the live plan:
+
+- Direct overlay events now use the existing full-config publisher; session edits remain held until unpark.
+- Foreground normal/Previous loads and monitor handoffs carry queue identity; failed-candidate replacement cannot
+  advance a successor queue. Explicit Previous navigation retains its bounded viewing history by design.
+- A successful source stage is explicitly acknowledged before later appearance work. Its fallback cannot resurrect
+  an already served change; refusal before the source stage still hands the change on, including observer-only writes.
+- The real failure signal through the engine handler while Settings is open is covered: the session close detects
+  failed activation and rebuilds. No additional reconstruction queue is needed.
+- The generation routing trace remains intentionally bounded; live admission has its own `[SETTINGS_SESSION]`
+  records. A different trace shape alone is not a product defect.
+- Deferred topology changes use the accepted replay rebuild. Temporary selection under the old topology is not a
+  missing live-placement feature. Newly admitted Settings owners evaluate expansion in `finish_live_presence`
+  after unpark; fresh-start restoration is nonanimated. These are different existing routes, not a missing owner.
+- `mode_activation` / `expanded_display_requested` combined with a presence flip still take the labelled rebuild.
+  This is conservative classification, not silent loss or a current mandatory optimization.
+- Every current registered Visualizer descriptor supports expanded display. The hypothesized Settings switch from
+  expanded to an incapable target is not selectable through today's enabled-mode gate. Existing refusal coverage
+  remains; do not build a future-mode feature solely for that synthetic case.
+
+Remaining provider/routing admission proofs and the unmeasured clock Edit-box concern remain actionable in the
+plan. This disposition does not certify native pixels, network-provider retirement or physical topology behavior.
+Independent milestone receipts 12–15 are under `.artifacts/evidence/settings/history_audit/`; receipts distinguish
+focused callback/handler checks from actual event-bus and physical-desktop evidence.
 
 - The older `7b667cb73` is not in this 379-commit list. Its application-service registry has an empty catalog and existing lifecycle hooks. Lead/operator disposition: retain existing foundation; no defect demonstrated and no current follow-up warranted.
 - `395341905` globally sets Qt distance-field antialiasing via `QSG_DISTANCEFIELD_ANTIALIASING` at `rendering/quick/bootstrap.py`; this is an upstream Qt configuration variable, not a newly introduced application configuration channel. It affects all Quick text and should be evaluated against the user's no-environment-variable instruction and visual acceptance; do not claim a visual regression from source alone.

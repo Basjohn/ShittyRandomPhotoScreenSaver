@@ -174,8 +174,36 @@ def test_an_open_and_close_that_writes_nothing_records_no_key(tmp_path):
 
 # --- the route ---------------------------------------------------------------------------------------------------
 
+@pytest.mark.parametrize("desktop", ["Default", "Winlogon", None])
+def test_dashboard_restricted_or_unknown_desktop_retains_the_existing_settings_route(monkeypatch, desktop):
+    import core.dashboard
+    import core.diagnostics.lifecycle_window as lifecycle_window
+    from core.windows import desktop_context
+    from engine import engine_handlers, settings_session
+    import engine.runtime_destruction as destruction
+
+    events = []
+    native_check = desktop_context.is_interactive_user_desktop
+    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop",
+                        lambda: native_check(SimpleNamespace(current_thread_desktop_name=lambda: desktop)))
+    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+    monkeypatch.setattr(settings_session, "open_session", lambda *a, **kw: events.append("session"))
+    monkeypatch.setattr(engine_handlers, "log_lifecycle_resource_snapshot", lambda *a, **kw: None)
+    monkeypatch.setattr(engine_handlers, "_record_diagnostic_stage", lambda *a, **kw: None)
+    monkeypatch.setattr(lifecycle_window, "open_window", lambda *a, **kw: None)
+    monkeypatch.setattr(destruction, "continue_after_runtime_destruction", lambda *a, **kw: events.append("barrier"))
+    manager = SimpleNamespace(cancel_custom_layout_session=lambda: False, wake_media_runtime=lambda: None)
+    engine = SimpleNamespace(display_manager=manager, _display_initialized=True,
+                             _settings_session=None, _settings_dialog_active=False,
+                             _pending_runtime_destruction_barrier=None,
+                             stop=lambda **kw: events.append("stop"))
+    engine_handlers.on_settings_requested(engine)
+    assert events == (["session"] if desktop == "Default" else ["stop", "barrier"])
+
 def test_the_session_route_needs_the_dashboard_build_and_a_live_display_manager(monkeypatch):
     import core.dashboard
+    from core.windows import desktop_context
+    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: True)
     from engine import settings_session
 
     def engine(**kw):
