@@ -329,8 +329,16 @@ def use_session_route(engine: ScreensaverEngine) -> bool:
 
 
 def refocus_session(engine: ScreensaverEngine, *, target: str = "") -> bool:
-    """A second request while a session is open re-focuses the one dialog; never a second Settings window."""
+    """A second request while a session is open re-focuses the one dialog; never a second Settings window. One that
+    arrives while the session closes is kept (the latest wins) and opens Settings once the kept close completes
+    (``replay_deferred_settings_request``): the close's fade-out, renewal and collection take about a second, and a
+    press in it was dropped."""
     session = getattr(engine, "_settings_session", None)
+    if session is not None and session.state == CLOSING:
+        engine._settings_request_after_close = str(target or "")
+        logger.info("[SETTINGS_SESSION] Request during the close serial=%s target=%s: Settings opens once the close "
+                    "completes", session.serial, target or "-")
+        return True
     dialog = getattr(session, "dialog", None)
     if session is None or session.state != OPEN or dialog is None:
         return False
@@ -395,6 +403,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
     if getattr(engine, "_settings_session", None) is not None:
         refocus_session(engine, target=target)
         return
+    engine._settings_request_after_close = None      # this open answers any request kept during an earlier close
     app = QCoreApplication.instance()
     manager = engine.display_manager
     if app is None or manager is None:
@@ -609,6 +618,25 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     replay_deferred_monitor_change(engine)
 
 
+def replay_deferred_settings_request(engine: ScreensaverEngine) -> None:
+    """A Settings request kept during the close (``refocus_session``) goes through the ordinary request path once, now
+    that the kept close is complete."""
+    target = getattr(engine, "_settings_request_after_close", None)
+    engine._settings_request_after_close = None
+    if target is None or getattr(engine, "_settings_session", None) is not None:
+        return
+    from engine import engine_handlers as h
+
+    logger.info("[SETTINGS_SESSION] Opening the Settings request kept during the close target=%s", target or "-")
+    h.request_settings_requested(engine, target=target)
+
+
+def drop_deferred_settings_request(engine: ScreensaverEngine, reason: str) -> None:
+    if getattr(engine, "_settings_request_after_close", None) is not None:
+        logger.info("[SETTINGS_SESSION] Settings request kept during the close dropped: %s", reason)
+    engine._settings_request_after_close = None
+
+
 def replay_deferred_monitor_change(engine: ScreensaverEngine) -> None:
     """A monitor change that arrived during the session runs now, once, on the display generation the session kept."""
     count = getattr(engine, "_deferred_monitor_count", None)
@@ -634,6 +662,7 @@ def abort_session(engine: ScreensaverEngine) -> None:
     # the dialog right after this call (its closeEvent can flush a sources save, which must still be deferred) and then
     # clears both.
     engine._deferred_monitor_count = None       # the process is exiting: no rebuild follows
+    drop_deferred_settings_request(engine, "the process is exiting")
     _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
     try:
@@ -1144,6 +1173,8 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         # Today's full-stop route, unchanged: the session ends first so the replacement generation freezes normally.
         engine._settings_session = None
         engine._deferred_monitor_count = None      # the rebuild reads the current topology itself
+        # The full-stop rebuild refuses Settings requests until its replacement runs (``request_settings_requested``).
+        drop_deferred_settings_request(engine, "the close rebuilds the display generation")
         from core.diagnostics import lifecycle_window
         lifecycle_window.open_window("settings")      # closed by the replacement's reveal
         try:
@@ -1187,6 +1218,7 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     replay_deferred_monitor_change(engine)
     from rendering.runtime_input import suppress_runtime_pointer_input
     suppress_runtime_pointer_input(700, reason="settings_session_close")
+    replay_deferred_settings_request(engine)
     logger.info("[SETTINGS_SESSION] closed serial=%s kept the display generation collect_ms=%s visualizer_resumed=%s "
                 "appearance_applied_in_place=%s",
                 session.serial, "n/a" if collect_ms is None else f"{collect_ms:.1f}", resumed, applied_live is not None)

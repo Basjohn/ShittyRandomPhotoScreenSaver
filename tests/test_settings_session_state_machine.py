@@ -351,14 +351,45 @@ def test_a_second_request_while_opening_opens_nothing(rig):
     assert rig.engine._settings_session.state == s.OPEN
 
 
-def test_a_second_request_while_closing_opens_nothing(rig):
+def _admit_interactive_requests(rig, monkeypatch):
+    """What ``request_settings_requested`` admits on: an interactive desktop, a product build, a running display."""
+    import core.build_profile
+    import core.dashboard
+    from core.windows import desktop_context
+
+    monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
+    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+    native_check = desktop_context.is_interactive_user_desktop
+    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: native_check(
+        SimpleNamespace(current_thread_desktop_name=lambda: "Default")))
+    monkeypatch.setattr(h, "log_lifecycle_resource_snapshot", lambda *a, **kw: None)
+    rig.engine._display_initialized = True
+
+
+def test_a_request_while_closing_opens_settings_once_the_kept_close_completes(rig, monkeypatch):
+    """6 Dec: a press during the close (its fade-out, renewal and collection, about a second) was dropped. It is kept now,
+    the latest wins, and goes through the ordinary request path once when the kept close completes."""
+    _admit_interactive_requests(rig, monkeypatch)
     rig.open()
     rig.dialog.finished.emit(0)
     assert rig.engine._settings_session.state == s.CLOSING
     s.open_session(rig.engine)
-    assert _Dialog.built == 1
+    h.request_settings_requested(rig.engine)
+    assert _Dialog.built == 1 and rig.engine._settings_request_after_close == ""
     rig.drain()
-    assert _Dialog.built == 1
+    assert _Dialog.built == 2 and rig.engine._settings_session.state == s.OPEN
+    assert rig.engine._settings_request_after_close is None
+
+
+def test_a_request_kept_during_a_rebuilding_close_is_dropped_not_replayed_later(rig, monkeypatch):
+    _admit_interactive_requests(rig, monkeypatch)
+    rig.open()
+    rig.observer(["display.mode"])                   # a runtime key: the close takes the rebuild route
+    rig.dialog.finished.emit(0)
+    h.request_settings_requested(rig.engine)
+    assert rig.engine._settings_request_after_close == ""
+    rig.drain()
+    assert rig.stops and rig.engine._settings_request_after_close is None and _Dialog.built == 1
 
 
 # --- close ---------------------------------------------------------------------------------------------------------
