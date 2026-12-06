@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 import math
 import time
+import weakref
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPoint, QRectF, QUrl, Signal, Qt, SIGNAL
@@ -475,8 +476,9 @@ class QuickSceneController(QObject):
         # the shift when Edit ends.
         self._pixel_shift_suspended = False
         # The display's auxiliary owner holds its walk at the origin while Edit suspends the shift, so Edit's end
-        # leaves the cards where Edit showed them (bound by the runtime; ``set_pixel_shift_hold_listener``).
-        self._pixel_shift_hold_listener: Callable[[bool], object] | None = None
+        # leaves the cards where Edit showed them (bound by the runtime; ``set_pixel_shift_hold_target``). Held weakly:
+        # the link keeps no owner alive and needs no teardown step.
+        self._pixel_shift_hold_target: weakref.ReferenceType | None = None
         self._auxiliary_state: QuickAuxiliaryState | None = None
         # Set only when the C++ DisplayScene root dies while this generation is
         # still admitting work. Normal terminal retirement closes admission first.
@@ -870,9 +872,11 @@ class QuickSceneController(QObject):
             owner.note_background_changed()
         return True
 
-    def set_pixel_shift_hold_listener(self, listener: Callable[[bool], object] | None) -> None:
-        """The display's auxiliary owner, told when Edit suspends and releases the shift (``hold_pixel_shift``)."""
-        self._pixel_shift_hold_listener = listener
+    def set_pixel_shift_hold_target(self, target: QObject | None) -> None:
+        """The display's auxiliary owner, told when Edit suspends and releases the shift (``hold_pixel_shift``). Held by
+        weak reference, never a closure: a callback closing over the runtime made a cycle through this controller (the
+        runtime's own Qt child) that kept retired runtimes past their destruction barrier (6 Dec)."""
+        self._pixel_shift_hold_target = None if target is None else weakref.ref(target)
 
     def _suspend_pixel_shift(self, suspended: bool) -> None:
         """Edit's chrome opens or closes on this display (1C.4): the cards move to their unshifted place for Edit and
@@ -890,9 +894,9 @@ class QuickSceneController(QObject):
             for name, value in zip(("pixelShiftX", "pixelShiftY"), shift):
                 if root.property(name) != value:
                     root.setProperty(name, value)
-        listener = self._pixel_shift_hold_listener
-        if listener is not None:
-            listener(suspended)
+        target = self._pixel_shift_hold_target() if self._pixel_shift_hold_target is not None else None
+        if target is not None and _qobject_is_alive(target):
+            target.hold_pixel_shift(suspended)
 
     def _publish_jedi_mode_event(
         self, trigger: str, model_identity: str = "ordinary_widget"

@@ -323,7 +323,7 @@ def test_edit_end_leaves_the_layout_where_edit_showed_it(qt_app, monkeypatch, ho
         scene = runtime.scene_controller
         auxiliary = runtime.auxiliary_controller
         if not hold_bound:
-            scene.set_pixel_shift_hold_listener(None)
+            scene.set_pixel_shift_hold_target(None)
         root = scene.scene_root
         layer = root.findChild(QQuickItem, "pixelShiftLayer")
 
@@ -379,6 +379,34 @@ def test_edit_end_leaves_the_layout_where_edit_showed_it(qt_app, monkeypatch, ho
         dpr = float(runtime.window.effectiveDevicePixelRatio())
         for value, logical in zip(layer_origin(), (1.0, -1.0)):   # whole device pixels (1C.4)
             assert abs(value - logical) * dpr <= 0.5 + 1e-6
+    finally:
+        runtime.close_runtime()
+        factory.deleteLater()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
+def test_the_pixel_shift_links_hold_neither_the_runtime_nor_its_auxiliary(qt_app) -> None:
+    """6 Dec: the hold link was a closure over the runtime stored on its scene controller (the runtime's own Qt child), a
+    cycle that kept retired runtimes past their destruction barrier until a teardown step cleared it. Both links are
+    weak now: no owner is kept alive by them and no teardown step is needed."""
+    import weakref
+
+    from rendering.quick.runtime import QuickDisplayRuntime
+
+    factory = QuickSceneFactory()
+    runtime = QuickDisplayRuntime(screen_index=0, runtime_generation=48, screen=qt_app.primaryScreen(),
+                                  scene_factory=factory,
+                                  window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
+    try:
+        scene, auxiliary = runtime.scene_controller, runtime.auxiliary_controller
+        link = scene._pixel_shift_hold_target
+        assert type(link) is weakref.ReferenceType and link() is auxiliary
+        check = auxiliary._pixel_shift_defer_check
+        cells = [cell.cell_contents for cell in (check.__closure__ or ())]
+        assert not any(value is runtime or value is auxiliary for value in cells)
+        assert any(type(value) is weakref.ReferenceType and value() is runtime for value in cells)
+        assert check() is False                                   # no transition is active
     finally:
         runtime.close_runtime()
         factory.deleteLater()

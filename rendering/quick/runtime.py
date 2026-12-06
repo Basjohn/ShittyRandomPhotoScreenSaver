@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import weakref
 from collections.abc import Callable
 from typing import Any
 
@@ -157,14 +158,19 @@ class QuickDisplayRuntime(QObject):
             )
         )
         self._scene.bind_perf_pacer_state_provider(self._pacer.describe)
-        self._auxiliary.set_pixel_shift_defer_check(
-            lambda: self._transition is not None and self._transition.is_active
-        )
+        # Both links reach this runtime's parts weakly: a closure over ``self`` stored on its own child is a cycle that
+        # keeps a retired runtime past its destruction barrier (reference counting alone) until a teardown step clears it.
+        runtime_ref = weakref.ref(self)
+
+        def _transition_active() -> bool:
+            runtime = runtime_ref()
+            transition = runtime._transition if runtime is not None else None
+            return transition is not None and transition.is_active
+
+        self._auxiliary.set_pixel_shift_defer_check(_transition_active)
         # Edit's suspension of the shift holds this display's walk at the origin (1C.4; operator, 6 Dec: an Edit
         # Save must not jump the whole layout back to an older offset).
-        self._scene.set_pixel_shift_hold_listener(
-            lambda held: self._auxiliary is not None and self._auxiliary.hold_pixel_shift(held)
-        )
+        self._scene.set_pixel_shift_hold_target(self._auxiliary)
         # Exactly one presentation-neutral runtime capability/lifecycle/service
         # owner per display generation (H §7 cardinality). It is constructed
         # hostless; the per-display family presentation binder binds a registry
@@ -757,10 +763,6 @@ class QuickDisplayRuntime(QObject):
     def _on_window_destroyed(self, *_args: object) -> None:
         if self._phase is not QuickRuntimePhase.RETIRING:
             return
-        if self._scene is not None:
-            # The scene controller stays alive as this runtime's Qt child; its hold listener closes over the runtime,
-            # a cycle the destruction barrier (reference counting alone) rightly refuses.
-            self._scene.set_pixel_shift_hold_listener(None)
         self._window = None
         self._scene = None
         self._pacer = None
