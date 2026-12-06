@@ -2486,17 +2486,16 @@ class ScreensaverEngine(QObject):
             self._on_sources_changed()
         elif setting_key in ('widgets', 'widgets.spotify_visualizer') or setting_key.startswith(
                 'widgets.spotify_visualizer.fullscreen_overlays'):
-            # The Fullscreen Visualizer's display style (1D.2): the live display manager hands it to the Visualizer
-            # owner, which retargets an expanded card in place (a no-op when the style is unchanged).
+            # Publish through the same owner/config route as a kept Settings close or a fresh takeover.
             if getattr(self, "_settings_session", None) is not None:
                 # An open Settings session parks the Visualizer: a style fade started now would run on a parked owner
                 # whose transition clock is stopped. The session's close presents the stored overlays itself (L2-b/L2-c:
                 # the Visualizer HUD group after the unpark), or rebuilds.
                 return
             manager = self.display_manager
-            refresh = getattr(manager, "refresh_expanded_display_style", None)
-            if callable(refresh):
-                refresh()
+            publish = getattr(manager, "apply_live_expanded_overlays", None)
+            if callable(publish):
+                publish()
     
     def _on_monitors_changed(self, new_count: int) -> None:
         """Handle monitor configuration change."""

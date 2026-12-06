@@ -188,3 +188,23 @@ def test_negative_control_an_overlays_apply_before_the_unpark_fades_a_parked_own
     finally:
         manager._quick_visualizer_owner = None
         manager._quick_visualizer_unit = None
+
+
+@pytest.mark.parametrize("key", [_OVERLAYS, _SECTION, "widgets"])
+def test_direct_overlay_event_publishes_all_options_without_a_session(real_rig, key):
+    from engine.screensaver_engine import ScreensaverEngine
+
+    rig, manager = real_rig
+    try:
+        owner = _styled_owner(manager, str(rig.manager.get(f"{_SECTION}.mode")),
+                              _fresh_start_overlays(rig)[0])
+        manager._quick_visualizer_owner = owner
+        manager._quick_visualizer_unit = manager.displays[0]
+        overlays = dict(rig.manager.get(_OVERLAYS))
+        rig.manager.set(_OVERLAYS, {**overlays, "font_size": int(overlays["font_size"]) + 3})
+        ScreensaverEngine._on_settings_changed(rig.engine, SimpleNamespace(data={"key": key}))
+        scene = manager.displays[0].runtime.scene_controller
+        assert dict(scene._visualizer_overlay_config) == dict(_fresh_start_overlays(rig)[1])
+    finally:
+        manager._quick_visualizer_owner = None
+        manager._quick_visualizer_unit = None

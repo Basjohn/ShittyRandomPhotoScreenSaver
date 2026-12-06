@@ -2299,9 +2299,7 @@ Context
   - A topology change deferred during a session can make the live unit choice differ until the replay rebuilds.
   - A fresh start while parked would evaluate the expanded restore on a parked owner (start-up route only).
   - `mode_activation` and `expanded_display_requested` rebuild with a flip although the new owner reads them.
-- [ ] Side defects (L3-e and L3-c audits, 6 Dec), none chased:
-  - With no Settings session open, an overlay change passes only the display style on; the other overlay
-    options wait for the next publish (`_on_settings_changed`).
+- [ ] Remaining side defects (L3-e and L3-c audits, 6 Dec):
   - A failed appearance apply after a successful in-place source rebuild rebuilds the sources twice.
   - One image already loading from a removed folder may still present once after the close.
   - A session opened while the engine is stopped with the source flag set: not checked.
