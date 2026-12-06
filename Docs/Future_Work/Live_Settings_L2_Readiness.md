@@ -986,3 +986,12 @@ do not replace them. Independent scoped receipts are
 Current_Plan.md L6 owns remaining actions and limits. The observer itself retains cycle records, census rows and
 retired-generation weakrefs; native frame provenance has its own bounded cache. Source ownership explains possible
 costs, but no unmeasured diagnostic subtraction is treated as a passing resource gate.
+
+Offline attribution (`20261206_settings_l6_mixed/resource_attribution.json`) retains the original failures. Session
+cycle 1 changed unfrozen/frozen counts by +3,983/−2,763 (combined +1,220); cycle 7 by +8,244/−7,245 (combined +999).
+Those offsets do not identify individual objects or pass the unfrozen-return budget. The recovery sample rose from
+889.5 to 954.4 MB, then the next close fell to 903.2 MB; it is not proof of full release. Sampled retired native-object
+counts are zero while invalid QWidget wrappers remain recorded. Retaining roots/bytes for remaining containers,
+allocator high-water retention versus live allocations, total GPU bytes and total Beat/Capture instances cannot be
+recovered from these aggregate records. No extra product repair or change to GC policy is demonstrated by them.
+The focused memory-probe tests cover classification and weak-reference retirement, not product leak acceptance.

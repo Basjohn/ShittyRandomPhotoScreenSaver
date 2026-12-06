@@ -1999,7 +1999,10 @@ Checklist
   `settings_session_reanalysis.json` records explicit recipe corrections. The final two mode cycles passed under
   `20261206_settings_l6_reserved_mode/`: actual request targets/counts observed, both kept generation 0. These are
   scoped mode checks, not a replacement mixed-run resource acceptance.
-  - [ ] Finish attribution of the original unfrozen-return failures without relaxing budgets. Equal-catalogue
+  - [~] Awaiting allocation-root evidence for the remaining object-return failures. Offline aggregate attribution is
+    recorded in the readiness document and `resource_attribution.json`; no additional product leak owner is established.
+    Preserve failed gates without unmeasured subtractions. Future source changes at a named boundary should add focused
+    lifetime proof; no new native cycle/soak is queued. Historical context: Equal-catalogue
     publication is corrected: the warmed reserved cycle's top-type delta has no earlier theme-colour/spec surge.
     Its return is +1,470 session-snapshot objects (+1,463 in the independent census), within the existing 3,000 tolerance. Original
     mixed cycles 1/7 and their warmed baseline excess remain failed evidence. Attribute these against
@@ -2038,9 +2041,12 @@ Checklist
 
 - Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
   file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
-- [ ] Prove Settings Arrange Apply on a parked Visualizer with a changed rectangle, and a mixed move/admission,
-  through `rendering/custom_layout_commit.py`; compare with fresh admission. Preserve Stay/Discard and the one-editor
-  contract already covered by `test_settings_session_editor_composition_l5.py`.
+- [ ] Correct Settings Arrange geometry through the retained runtime: source currently writes the `widgets` root,
+  while the live classifier does not admit layout/position/monitor leaves. Reproduce a real Arrange Apply session that
+  rebuilds, then add the missing scoped retarget/reflow transaction through existing layout/presenter owners.
+  Prove position/size, parked Visualizer rect, repeated moves and mixed admission against fresh placement without
+  changing generation or unrelated owners. Preserve Stay/Discard, Undo and authored payloads; owner failure alone may
+  take logged last-resort recovery. No new layout owner or observer.
 - [ ] Add a focused real-dialog Undo/Redo transaction check combining the Visualizers tab's pending save with a
   Guided Setup Arrange draft; do not duplicate the existing editor ownership proof.
 - [ ] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
