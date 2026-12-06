@@ -3,9 +3,8 @@
 The overlay is a scene layer (``DisplayScene.qml`` ``settingsPausedOverlay``) written frame by frame, never animated in
 QML. The open fades it in FIRST with the start-up reveal's coordinator (operator, 6 Dec: "The pause fade can be first":
 ``DisplayManager.fade_in_settings_paused``), and the session builds and shows its dialog once it is up; a renewed exit
-lifts it with the
-exit's coordinated reveal as the renewed widgets' gate opens (overlay = 1 - gate; that reveal's order and timing are
-stepped in ``tests/test_settings_exit_renewal.py``). Pixels are read from a real composed display drawn by the process's
+holds it while the renewed widgets' gates open behind it and then lifts it (operator, 7 Dec; that reveal's order and
+timing are stepped in ``tests/test_settings_exit_renewal.py``). Pixels are read from a real composed display drawn by the process's
 hidden native host (no window is shown, mapped or grabbed: ``tests.test_settings_live_pixels_l2``'s harness). Gates are
 relations between frames, nothing pinned.
 """
@@ -270,9 +269,10 @@ def test_the_open_session_dims_the_display_behind_a_centred_paused(composed_scen
 
 
 def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_session(composed_scene):
-    """The real hold and length, read on the wallpaper alone (outside the label and every widget: the renewed widgets are
-    hidden through the hold and fade in, darkening their own areas): a frame inside the hold is still paused, frames
-    across the fade brighten monotonically (no snap), and once it ends the frame is the frame before the session."""
+    """The real hold and lengths, read on the wallpaper alone (outside the label and every widget: the renewed widgets are
+    hidden through the hold and fade in, darkening their own areas): a frame inside the hold is still paused, the bare
+    wallpaper stays dimmed while the widgets fade in behind PAUSED and brightens only as PAUSED lifts, monotonically
+    (no snap), and once it ends the frame is the frame before the session."""
     sc = composed_scene
     display = sc.display
     before = display.grab()
@@ -286,12 +286,13 @@ def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_se
     started = time.monotonic()
     levels = [_luma(display.grab())[outside].mean()]
     assert levels[0] <= paused_level + 1.0, "the exit did not hold behind PAUSED"
-    total_s = (dm.SETTINGS_EXIT_FADE_OUT_MS + dm.SETTINGS_EXIT_REVEAL_DELAY_MS + dm.SETTINGS_EXIT_REVEAL_DURATION_MS) / 1000.0
+    total_s = (dm.SETTINGS_EXIT_FADE_OUT_MS + dm.SETTINGS_EXIT_REVEAL_DELAY_MS + dm.SETTINGS_EXIT_REVEAL_DURATION_MS
+               + dm.SETTINGS_EXIT_PAUSED_LIFT_MS) / 1000.0
 
     def running():
         return sc.manager._settings_exit_fade_out is not None or sc.manager._settings_exit_reveal is not None
     while running() and time.monotonic() - started < total_s + 3.0:
-        _wait(sc.app, 0.2)
+        _wait(sc.app, 0.1)          # the wallpaper brightens only in the PAUSED lift: sample it finely
         levels.append(_luma(display.grab())[outside].mean())
     assert not running(), "the exit's fade-out and reveal never ended"
     _wait(sc.app, 0.3)

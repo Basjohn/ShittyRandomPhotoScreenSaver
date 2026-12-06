@@ -1992,7 +1992,7 @@ Checklist
 - Source: design doc section 6 (L4), gate A5. Audited against the current architecture (lead, 6 Dec, operator's
   request): written when a close kept every owner and only discontinuous changes were to fade. Now every kept exit is
   the gentle partial rebuild, whose coordinated exit reveal (the start-up's coordinator, `SETTINGS_EXIT_REVEAL_*`)
-  already fades the renewed widgets, the Visualizer and the PAUSED overlay together. A5's "seamless changes have no fade" is superseded for the
+  already fades the renewed widgets and the Visualizer in behind the held PAUSED overlay, then lifts it. A5's "seamless changes have no fade" is superseded for the
   exit (operator, 6 Dec: every exit fades in gently); it still holds for live edits while Settings is open. Nothing
   here touches refresh, vsync or pacer cadence.
 - [ ] L4-a Classify what still jumps outside the renewal's fade: the compositor-level stages applied at the close
@@ -2001,14 +2001,16 @@ Checklist
   real jump through existing owners. Gate: each exit has exactly the renewal's lane fade and one Visualizer
   activation fade, never a second; a compositor change lands under the hidden lanes/parked Visualizer or is seamless.
   No new fade manager, latch repurposing or recurring observer/timer.
-- [ ] PAUSED and the dim hold until the renewed layer has faded in behind them (operator, 7 Dec: "when exiting
-  settings the PAUSED+DIM should ideally last until the refade in is complete behind it"). Today one scalar opens the
-  reveal gates while PAUSED lifts (overlay = 1 - gate). Becomes two phases on the same start-up coordinator: the
-  renewed widgets and Visualizer fade in under a held PAUSED and dim, then PAUSED and the dim fade out. The re-freeze
-  stays at the end of the whole reveal; a reopen mid-reveal, a start-up reveal still waiting and the abandoned-open
-  path keep their current rules. Proof in `tests/test_settings_paused_overlay.py` and
-  `tests/test_settings_exit_renewal.py` (phase order, PAUSED at full until the gates are open, a negative control),
-  and an offscreen strip over a real wallpaper.
+- [x] PAUSED and the dim hold until the renewed layer has faded in behind them (operator, 7 Dec: "when exiting
+  settings the PAUSED+DIM should ideally last until the refade in is complete behind it"). Two phases on the start-up
+  coordinator: the hold and the gates' 2.5 s under a held PAUSED and dim, then `_start_settings_exit_paused_lift`
+  (`SETTINGS_EXIT_PAUSED_LIFT_MS`, 1.5 s: lifting the dim brightens the whole screen, which the one-phase reveal did
+  over 2.5 s, so gentler than the open's 600 ms). The re-freeze stays at the end of the whole reveal; a reopen during
+  either phase cancels it and brings PAUSED back from where it stands; a start-up reveal still waiting goes from the
+  hold straight to the lift. Proof: `tests/test_settings_exit_renewal.py` (phase order stepped, PAUSED at full through
+  the gates, no freeze inside the lift, a reopen during the lift), the pixel test in
+  `tests/test_settings_paused_overlay.py`; strips over the dark and bright wallpapers:
+  `.artifacts/evidence/settings/paused_overlay/20261207_exit_paused_held_strip/`.
 - [ ] L4-b Interruptions of the renewal's fade (S): Settings reopened mid-fade, display power off or lock mid-fade,
   Edit/Custom Layout or the takeover glyph during the fade, the deferred re-freeze across a reopen or a replacement.
   Gate: never permanently hidden lanes or black, never a double fade, never a freeze while a session is open. Cases
@@ -2171,9 +2173,9 @@ Checklist
   (`_close_gates_for_renewal`; hosts and the Visualizer controller store it, so every renewed root is admitted closed
   and a takeover's uncover at the retirement is never seen); after the unpark and the takeover's restore,
   `_start_settings_exit_reveal` runs the start-up's `QuickStartupRevealCoordinator` (300 ms hold, then 2.5 s
-  InOutCubic): one scalar opens every gate while the PAUSED overlay lifts (overlay = 1 - gate), so nothing fades while
-  the exit's work still runs. A start-up reveal still waiting for its displays keeps the gates (the exit lifts only
-  the overlay); one already running is finished by the exit's reveal, which publishes its completion. A session
+  InOutCubic): one scalar opens every gate behind the held PAUSED dim, so nothing fades while the exit's work still
+  runs, and then PAUSED and the dim lift (operator, 7 Dec; box under L4). A start-up reveal still waiting for its
+  displays keeps the gates (the exit lifts only the overlay); one already running is finished by the exit's reveal, which publishes its completion. A session
   reopened mid-reveal cancels it and snaps the gates open. The re-freeze runs when the reveal ends
   (`DisplayManager.call_after_settings_exit_reveal`), as a fresh start freezes at its reveal's completion; one
   collection only (inside the park), none before the freeze (retired owners die by refcount, proven). Proof:

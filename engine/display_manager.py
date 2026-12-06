@@ -285,10 +285,14 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
 #: the same way.
 SETTINGS_PAUSED_FADE_MS = 600
 #: The Settings exit's reveal is the start-up's (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups,
-#: nice and very gentle"): one shared scalar opens every renewed widget and the Visualizer while the PAUSED overlay
-#: lifts, held after the unpark, then the start-up's easing over its length.
+#: nice and very gentle"): one shared scalar opens every renewed widget and the Visualizer behind the held PAUSED dim,
+#: held after the unpark, then the start-up's easing over its length.
 SETTINGS_EXIT_REVEAL_DELAY_MS = QUICK_STARTUP_REVEAL_DELAY_MS
 SETTINGS_EXIT_REVEAL_DURATION_MS = QUICK_STARTUP_REVEAL_DURATION_MS
+#: Only then do PAUSED and the dim lift (operator, 7 Dec: "the PAUSED+DIM should ideally last until the refade in is
+#: complete behind it"), on the same coordinator. Lifting the dim brightens the whole screen (the one-phase reveal took
+#: 2.5 s over it), so it is gentler than the open's fade in.
+SETTINGS_EXIT_PAUSED_LIFT_MS = 1500
 #: Before that, once the dialog is gone (operator, 6 Dec: "can't the old widgets ... fade out at settings close before
 #: the new ones fade in? Fade out before the dim fades out? Gently."): the old widgets and the parked Visualizer fade out
 #: behind the held PAUSED dim on the same coordinator, nothing else running, and only then does the renewal replace them
@@ -1981,26 +1985,31 @@ class DisplayManager(QObject):
         self._settings_exit_reveal_pending = True
 
     def _start_settings_exit_reveal(self) -> None:
-        """The Settings exit's coordinated reveal, the start-up's (``QuickStartupRevealCoordinator``): once the renewal
-        is admitted and the Visualizer unparked, a hold, then one shared scalar opens every display's reveal gate as
-        the PAUSED overlay lifts (overlay = 1 - gate), so the renewed widgets, the Visualizer and the photo come back
-        together and nothing fades while the exit's work still runs. No-op unless a renewal closed the gates."""
+        """The Settings exit's coordinated reveal, the start-up's (``QuickStartupRevealCoordinator``), in two phases on
+        the same coordinator: once the renewal is admitted and the Visualizer unparked, a hold, then one shared scalar
+        opens every display's reveal gate behind the held PAUSED dim, so the renewed widgets, the Visualizer and the
+        photo come back together and nothing fades while the exit's work still runs; only once the gates are open do
+        PAUSED and the dim lift (``_start_settings_exit_paused_lift``, operator 7 Dec). A start-up reveal still waiting
+        for its displays owns the gates: then the hold leads straight to the lift. No-op unless a renewal closed the
+        gates."""
 
         if not self._settings_exit_reveal_pending or self._retired:
             return
         self._settings_exit_reveal_pending = False
         self._cancel_settings_paused_fade()
         generation = int(self._runtime_generation or 0)
-        opens_gates = bool(self._settings_exit_reveal_opens_gates)
-        paused_from = self._settings_paused_opacity        # 1 unless the session closed before its fade in ended
+        if not self._settings_exit_reveal_opens_gates:
+            logger.info("[SETTINGS_SESSION] Exit reveal started generation=%s hold_ms=%d gates=start-up's", generation,
+                        SETTINGS_EXIT_REVEAL_DELAY_MS)
+            self._start_settings_exit_paused_lift(delay_ms=SETTINGS_EXIT_REVEAL_DELAY_MS)
+            return
         manager_ref = weakref.ref(self)
 
         def _opacity_sink(opacity: float) -> int:
             manager = manager_ref()
             if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
                 return 0
-            manager._project_settings_paused_opacity(paused_from * (1.0 - opacity))
-            return manager._apply_quick_startup_reveal_opacity(opacity) if opens_gates else 0
+            return manager._apply_quick_startup_reveal_opacity(opacity)
 
         coordinator = QuickStartupRevealCoordinator(
             runtime_generation=generation,
@@ -2009,10 +2018,48 @@ class DisplayManager(QObject):
             delay_ms=SETTINGS_EXIT_REVEAL_DELAY_MS,
             parent=self,
         )
+        coordinator.completed.connect(self._on_settings_exit_gates_opened)
+        self._settings_exit_reveal = coordinator
+        logger.info("[SETTINGS_SESSION] Exit reveal started generation=%s hold_ms=%d fade_ms=%d lift_ms=%d",
+                    generation, SETTINGS_EXIT_REVEAL_DELAY_MS, SETTINGS_EXIT_REVEAL_DURATION_MS,
+                    SETTINGS_EXIT_PAUSED_LIFT_MS)
+        coordinator.start()
+
+    def _on_settings_exit_gates_opened(self, generation: int) -> None:
+        coordinator, self._settings_exit_reveal = self._settings_exit_reveal, None
+        if coordinator is not None:
+            coordinator.deleteLater()
+        if self._retired or int(self._runtime_generation or 0) != int(generation):
+            return
+        logger.info("[SETTINGS_SESSION] Exit reveal: gates open, PAUSED lifting generation=%s", generation)
+        self._start_settings_exit_paused_lift(delay_ms=0)
+
+    def _start_settings_exit_paused_lift(self, *, delay_ms: int) -> None:
+        """The exit reveal's second phase: PAUSED and the dim lift from where they stand (1 unless the session closed
+        before its fade in ended), ``SETTINGS_EXIT_PAUSED_LIFT_MS`` eased; its completion ends the exit reveal (the
+        re-freeze and the start-up's completion follow it). It is the exit reveal while it runs, so a session reopened
+        during it cancels it and fades PAUSED back from where it stands."""
+
+        generation = int(self._runtime_generation or 0)
+        paused_from = self._settings_paused_opacity
+        manager_ref = weakref.ref(self)
+
+        def _opacity_sink(value: float) -> int:
+            manager = manager_ref()
+            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
+                return 0
+            manager._project_settings_paused_opacity(paused_from * (1.0 - value))
+            return 1
+
+        coordinator = QuickStartupRevealCoordinator(
+            runtime_generation=generation,
+            opacity_sink=_opacity_sink,
+            duration_ms=SETTINGS_EXIT_PAUSED_LIFT_MS,
+            delay_ms=max(0, int(delay_ms)),
+            parent=self,
+        )
         coordinator.completed.connect(self._on_settings_exit_reveal_finished)
         self._settings_exit_reveal = coordinator
-        logger.info("[SETTINGS_SESSION] Exit reveal started generation=%s hold_ms=%d fade_ms=%d opens_gates=%s",
-                    generation, SETTINGS_EXIT_REVEAL_DELAY_MS, SETTINGS_EXIT_REVEAL_DURATION_MS, opens_gates)
         coordinator.start()
 
     def _settings_gates_open(self) -> bool:
@@ -2028,7 +2075,7 @@ class DisplayManager(QObject):
         """Settings has closed (its dialog is gone): fade the old widgets and the parked Visualizer out behind the held
         PAUSED dim (``SETTINGS_EXIT_FADE_OUT_MS``, the start-up's coordinator, the reveal gates 1 -> 0), holding the
         displays' input, and run ``on_faded`` once they are gone: the session's close then renews behind the closed
-        gates and the exit's reveal brings the new layer in as the dim lifts. False when there is nothing to fade (a
+        gates and the exit's reveal brings the new layer in behind the held dim, then lifts it. False when there is nothing to fade (a
         retired manager, no live display, a fade-out already running, or gates a start-up or exit reveal still owns):
         the caller goes on at once, as before. A cancelled fade-out never calls ``on_faded``."""
 

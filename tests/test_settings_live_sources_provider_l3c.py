@@ -534,7 +534,7 @@ def media_displays(rig, qt_app, settings_manager, monkeypatch, qtbot):  # noqa: 
     # PAUSED, the exit's fade-out and its reveal complete at once (as in the l2c real_rig); their timings are proven,
     # stepped, in tests/test_settings_exit_renewal.py and tests/test_settings_paused_overlay.py.
     for name in ("SETTINGS_PAUSED_FADE_MS", "SETTINGS_EXIT_FADE_OUT_MS", "SETTINGS_EXIT_REVEAL_DELAY_MS",
-                 "SETTINGS_EXIT_REVEAL_DURATION_MS"):
+                 "SETTINGS_EXIT_REVEAL_DURATION_MS", "SETTINGS_EXIT_PAUSED_LIFT_MS"):
         monkeypatch.setattr(dm, name, 0)
     settings_manager.set("widgets.media.enabled", True)
     generator = _two_displays(qt_app, settings_manager, monkeypatch, qtbot, unentried=False)

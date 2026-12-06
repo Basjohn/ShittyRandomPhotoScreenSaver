@@ -12,8 +12,8 @@ unsupported or irrecoverably failed changes use logged destruction-barrier recov
 included, is the gentle partial rebuild (Decided, operator 6 Dec): the compositor (windows, wallpaper, transitions,
 sources, services) stays, and every family instance and the Visualizer are retired and admitted fresh from the store
 while the Visualizer is parked (`DisplayManager.renew_live_presentation`), behind the start-up reveal gate it closes
-first; after the unpark the start-up's coordinator holds, then opens every gate as the PAUSED overlay lifts, one
-scalar. The Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a full dim
+first; after the unpark the start-up's coordinator holds, then opens every gate (one scalar) behind the held PAUSED
+dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`, operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a full dim
 behind a bold centred PAUSED), faded in by the same coordinator after the dialog has shown, never animated in QML.
 GC: thaw before the retirements, one collection after them and before the unpark, freeze when the exit's reveal ends
 (`tests/test_settings_exit_renewal.py`). Geometry edits use existing

@@ -6,7 +6,7 @@ anew from the store through the L3-a/L3-b owners (``DisplayManager.renew_live_pr
 still parked; the display windows, wallpaper, transitions, sources and services stay. The start-up reveal gate closes
 on every display before the retirements, so everything renewed is admitted behind it, and after the unpark the exit's
 coordinated reveal (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups, nice and very gentle")
-holds, then opens every gate as the PAUSED overlay lifts, one scalar. GC: the revealed generation's frozen heap is
+holds, then opens every gate behind the held PAUSED dim (one scalar), and only then lifts PAUSED (operator, 7 Dec). GC: the revealed generation's frozen heap is
 thawed before the retirements, the close's one collection runs after the last retirement and before the unpark, and the
 generation is frozen again once that reveal has ended.
 
@@ -178,14 +178,22 @@ def _held_reveal(m):
 
     m.monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", QUICK_STARTUP_REVEAL_DELAY_MS)
     m.monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", QUICK_STARTUP_REVEAL_DURATION_MS)
-    real = dm.DisplayManager._start_settings_exit_reveal
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", LIFT_MS)
+    real_reveal = dm.DisplayManager._start_settings_exit_reveal
+    real_lift = dm.DisplayManager._start_settings_exit_paused_lift
 
     def start_paused(self):
-        real(self)
+        real_reveal(self)
+        if self._settings_exit_reveal is not None:
+            self._settings_exit_reveal._timeline.pause()
+
+    def lift_paused(self, *, delay_ms):
+        real_lift(self, delay_ms=delay_ms)
         if self._settings_exit_reveal is not None:
             self._settings_exit_reveal._timeline.pause()
 
     m.monkeypatch.setattr(dm.DisplayManager, "_start_settings_exit_reveal", start_paused)
+    m.monkeypatch.setattr(dm.DisplayManager, "_start_settings_exit_paused_lift", lift_paused, raising=False)
     return QUICK_STARTUP_REVEAL_DELAY_MS, QUICK_STARTUP_REVEAL_DURATION_MS
 
 
@@ -210,6 +218,7 @@ def test_the_gates_close_before_the_first_retirement_and_open_after_the_unpark(f
 from engine import display_manager as _dm  # noqa: E402
 
 FADE_OUT_MS = _dm.SETTINGS_EXIT_FADE_OUT_MS
+LIFT_MS = _dm.SETTINGS_EXIT_PAUSED_LIFT_MS          # the product's, read before any rig zeroes the fades
 
 
 def _held_fade_out(m):
@@ -340,7 +349,12 @@ def test_negative_control_without_the_gate_close_the_renewed_widgets_show_at_onc
     assert m.rig.stops == [] and _gates(m) == {1.0}
 
 
-def test_the_exit_reveal_holds_then_lifts_paused_and_opens_every_gate_as_one_scalar(frig):
+def test_the_exit_reveal_holds_opens_every_gate_behind_paused_then_lifts_paused(frig):
+    """Operator, 7 Dec: "the PAUSED+DIM should ideally last until the refade in is complete behind it". The hold, then
+    one scalar opens every gate while PAUSED and the dim stay at full; only then does PAUSED lift. The one-scalar reveal
+    this replaced lifted PAUSED with the gates (its test asserted gate + PAUSED = 1 half way)."""
+    from engine import display_manager as dm
+
     m = frig
     _startup_revealed(m)
     hold, length = _held_reveal(m)
@@ -352,15 +366,41 @@ def test_the_exit_reveal_holds_then_lifts_paused_and_opens_every_gate_as_one_sca
     _step(m, hold - 1)
     assert _gates(m) == {0.0} and _paused(m) == {1.0}            # the hold: nothing fades while the exit's work runs
     _step(m, hold + length // 2)
-    (gate,), (paused,) = _gates(m), _paused(m)
-    assert 0.0 < gate < 1.0 and gate + paused == pytest.approx(1.0, abs=0.002)
-    assert ("freeze",) not in events                             # no freeze lands inside the fade
+    (gate,) = _gates(m)
+    assert 0.0 < gate < 1.0 and _paused(m) == {1.0}              # the widgets fade in behind the held dim
     _step(m, hold + length)
+    assert _gates(m) == {1.0} and _paused(m) == {1.0}            # all in, PAUSED still at full
+    assert ("freeze",) not in events and m.manager._settings_exit_reveal is not None    # the lift is the reveal now
+    lift = dm.SETTINGS_EXIT_PAUSED_LIFT_MS
+    _step(m, lift // 2)
+    (paused,) = _paused(m)
+    assert 0.0 < paused < 1.0 and _gates(m) == {1.0}
+    assert ("freeze",) not in events                             # no freeze lands inside the lift
+    _step(m, lift)
     assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager._settings_exit_reveal is None
     assert events[-1] == ("freeze",)
 
 
+def test_a_session_reopened_while_paused_lifts_brings_paused_back_from_where_it_stands(frig):
+    from engine import display_manager as dm
+
+    m = frig
+    _startup_revealed(m)
+    hold, length = _held_reveal(m)
+    _visit(m)
+    _step(m, hold + length)
+    _step(m, dm.SETTINGS_EXIT_PAUSED_LIFT_MS // 2)
+    (lifting,) = _paused(m)
+    m.rig.open()
+    assert m.manager._settings_exit_reveal is None and _gates(m) == {1.0}
+    assert _paused(m) == {1.0}                                    # back up for the reopened session
+    _close(m.rig)
+    assert m.rig.stops == [] and 0.0 < lifting < 1.0
+
+
 def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_paused_back(frig):
+    from engine import display_manager as dm
+
     m = frig
     _startup_revealed(m)
     hold, length = _held_reveal(m)
@@ -376,6 +416,7 @@ def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_pa
     _close(m.rig)
     assert m.rig.stops == []
     _step(m, hold + length)
+    _step(m, dm.SETTINGS_EXIT_PAUSED_LIFT_MS)
     assert events[-1] == ("freeze",) and _gates(m) == {1.0} and _paused(m) == {0.0}
 
 

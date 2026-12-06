@@ -201,6 +201,7 @@ def scene(composed_scene, monkeypatch):
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_FADE_OUT_MS", 0)
+    monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 0)
     return composed_scene
 
 
