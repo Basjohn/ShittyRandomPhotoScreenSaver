@@ -2105,6 +2105,10 @@ Context
 - [ ] **Bounded source/lifetime checks:** trace the stopped RSS state writer, failed prefetcher replacement and
   failed Visualizer-construction cleanup; reproduce a failure before changing those owners. Existing foundational
   work is retained and is not a follow-up task without a concrete defect.
+- [ ] **Source replacement failure contract:** on a temporary profile, inject prefetch invalidation, cache clear
+  and replacement-build failures through `reinitialize_sources_in_place`; no failed stage may report success or
+  leave a retired prefetcher installed. Prove the Settings close logs the failing stage and takes the existing
+  destruction-barrier recovery, with the source change handed on. No new retry loop, source owner or fallback.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
