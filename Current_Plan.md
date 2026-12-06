@@ -2040,17 +2040,8 @@ Checklist
     attribute it with the round-trip census on (`--roundtrip-memory`: native QObject trees, GL, handles), one short
     run, operator's call; no owner changes until a native category and its owner are named. The close collection
     (thaw plus one full collection over the whole heap) is the operator's to weigh against the 67 ms limit.
-  - [~] Census run (6 Dec, `20261206_settings_l6r_census`, `--roundtrip-memory census,map`): invalid PySide wrappers
-    grew about 1,340 per exit (QQuickItem 682, QObject 391, QQmlComponent 195, QQmlContext 41), beside native QQuickItem
-    +3, QObject +2, QTimer +2, QQmlContext +1 per exit and about 4 MB of NT heap. Attributed offscreen with the live
-    run's families and a Visualizer owner: PySide's `findChildren` re-parents every wrapper it returns under the wrapper
-    it was called on, so the census's own walk from the display windows pinned each walked layer (1,835 per exit
-    offscreen, none without the walk); the product kept one per exit, the Settings dialog's replaced tab placeholder,
-    which awaited `deleteLater` while the shadow pass walked the dialog. Fixed: the dialog deletes it at once; the
-    destruction barriers and the census walk with `qobject_descendants` (`engine/runtime_destruction.py`); proof in
-    `tests/test_settings_session_wrapper_retention.py` and `tests/test_runtime_destruction.py`, each with a negative
-    control; offscreen 0 per exit. The run's driver reopened 2.6 s into each 2.8 s exit reveal, so every reveal but the
-    last was cancelled and the heap re-froze only after the last exit (the driver's cadence; that last reveal re-froze).
+  - [~] Census run (6 Dec): its invalid-wrapper growth was its own `findChildren` walk plus one Settings placeholder
+    per exit, both fixed (R-270); the native residue below is still open.
   - [ ] Rerun the census with the corrected walk and `settle=4500` (each exit's fade-out, hold and reveal finish), same
     short recipe, to measure the native residue (QQuickItem, QObject, QTimer, QQmlContext per exit and the NT heap),
     which did not reproduce offscreen. Blocked: one display connected (6 Dec evening, the TV as primary); runs never use
