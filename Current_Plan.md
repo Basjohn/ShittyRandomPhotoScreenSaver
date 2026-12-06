@@ -2100,15 +2100,12 @@ Context
 - Persistence, L1/L2 and L3-a/b/c/d/e/g are implemented. Their old inventory paragraphs describe the pre-change
   baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
   worker ordering, release or interrupted-session recovery.
-- [ ] **Recovery safety first:** reproduce a refused owner file whose backup cannot be created; require a failed
-  save to preserve the refused bytes and all other owner files, retain dirty state, log the reason and permit retry
-  after the backup destination is repaired. Owner: `core/settings/persistence.py`; temporary profiles only.
 - **L3 parity next (open boxes below):** reproduce overlapping live-admitted cards against a fresh bind at the retained host;
   repair paint and input order at its existing owner. Reject invalid live presenters explicitly. Then verify mixed
   retire/admit ordering, two-phase admission and deferred-delete/GC concerns before broadening admission.
 - [ ] **Bounded source/lifetime checks:** trace the stopped RSS state writer, failed prefetcher replacement and
-  failed Visualizer-construction cleanup; reproduce a failure before changing those owners. Review the older empty
-  application-service catalog for actual consumers before considering removal; it is not an SMP build task.
+  failed Visualizer-construction cleanup; reproduce a failure before changing those owners. Existing foundational
+  work is retained and is not a follow-up task without a concrete defect.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.

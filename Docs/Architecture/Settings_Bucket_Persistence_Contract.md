@@ -195,6 +195,14 @@ cover both owners unchanged. Order: read record, replay in memory (section 2), r
 | record unparseable | ignored and kept as `*.corrupt`; mixed files are then possible only after media corruption (the one residual) |
 | owner "older" than the other | not detectable and not an error: single-owner commits legitimately advance one file; only a record can say a pair must match |
 
+Refused bytes must be preserved before the writer admits a replacement commit. All queued files are copied through
+the shared durable atomic-write helper before any orphan path is removed. A backup-directory, copy or backup-replace
+failure fails the write with a logged reason before any owner or redo record changes. The store retains dirty owners
+and pending quarantine; retry after repair needs no new edit. After all backups succeed, unadopted orphans are removed
+before creating main. If removal fails part-way, the commit is refused and removed orphans remain recoverable in the
+durable backups; retry completes the remaining removals. A corrupt owner being replaced stays at its original path
+until atomic replacement, so a crash cannot turn main into an absent profile.
+
 `read_render_backend_setting` (`render_backend.py:50-60`, key `display.render_backend_mode`, stamp in `metadata`, both
 `main`) keeps its code: it builds the store, so it gets record replay and the same owner-complete load. It parses the
 `visualizer` file too (today's whole-file cost); a main-only load is an optimisation not proposed here.

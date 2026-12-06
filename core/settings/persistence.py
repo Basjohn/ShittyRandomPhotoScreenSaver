@@ -462,18 +462,29 @@ def _write_snapshot(request: _WriteRequest) -> None:
     paths = owner_paths(request.path)
     request.path.parent.mkdir(parents=True, exist_ok=True)
 
-    # A refused file is quarantined best-effort: a move that cannot be made (a locked file, an unwritable backups
-    # folder) is logged and never blocks the profile's saves. A refused owner this commit is about to replace is
-    # copied, not moved: its replace is atomic, and moving a refused ``main`` away first would leave a crash between
-    # the move and the replace with no main file, which load treats as a fresh profile and orphans the intact
-    # Visualizer file.
+    # Preserve refused bytes before admitting a replacement commit. A backup failure fails this request, so the
+    # store retains its dirty owners and pending quarantine for retry; logging and continuing could destroy the
+    # only recoverable authored bytes. Copy ALL queued files before removing any orphan: a later backup can fail.
+    # A refused owner being replaced stays in place until the atomic commit, so a crash cannot orphan intact files.
     replaced = {paths[owner] for owner in owners}
     for move in request.moves:
         try:
-            _move_to_backups(move.path, move.kind, move.sha256,
-                             keep_original=move.kind == "corrupt" and move.path in replaced)
-        except Exception:
-            logger.warning("[SETTINGS_PERSIST] Could not set aside %s file %s", move.kind, move.path, exc_info=True)
+            _move_to_backups(move.path, move.kind, move.sha256, keep_original=True)
+        except Exception as exc:
+            logger.error("[SETTINGS_PERSIST] Refusing settings commit: quarantine failed for %s file %s: %s",
+                         move.kind, move.path, exc)
+            raise OSError(f"quarantine failed for {move.path}: {exc}") from exc
+    # All backups are durable. Retire unadopted orphan paths before creating main, otherwise a crash could make
+    # them appear to belong to the new profile. A retirement failure also fails the request; already removed orphans
+    # remain recoverable in backups, and the store retains the remaining moves for retry.
+    for move in request.moves:
+        if move.path not in replaced and _file_digest(move.path) == move.sha256:
+            try:
+                move.path.unlink()
+            except OSError as exc:
+                logger.error("[SETTINGS_PERSIST] Refusing settings commit: backed-up file retirement failed for %s: %s",
+                             move.path, exc)
+                raise
     own_leftover = _finish_foreign_record(request.path)                                           # C0
 
     payloads = {
@@ -536,7 +547,7 @@ def _move_to_backups(path: Path, kind: str, expected_sha256: Optional[str], *, k
         destination = backups / f"{path.name}.{kind}-{stamp}-{counter}"
         counter += 1
     if keep_original:
-        destination.write_bytes(path.read_bytes())
+        _write_replace(destination, path.read_bytes())
         logger.warning("[SETTINGS_PERSIST] Kept a copy of %s file %s at %s", kind, path, destination)
         return
     os.replace(path, destination)

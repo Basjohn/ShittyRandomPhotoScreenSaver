@@ -415,16 +415,100 @@ def test_a_queued_move_never_touches_the_older_one_file_profile(tmp_path):
     assert not (tmp_path / "backups").exists()
 
 
-def test_a_failing_quarantine_move_must_not_block_every_later_save(tmp_path):
+@pytest.mark.parametrize("owner", OWNERS)
+@pytest.mark.parametrize("failure", ["directory", "write", "replace"])
+def test_failed_quarantine_preserves_owner_bytes_and_retries_without_a_new_edit(tmp_path, monkeypatch, caplog,
+                                                                             owner, failure):
     _seed(tmp_path)
     flush_and_close_settings_persistence(timeout=2.0)
-    vis = owner_paths(_main(tmp_path))[VISUALIZER_OWNER]
-    vis.write_bytes(b"{ broken")
-    (tmp_path / "backups").write_bytes(b"i am a file, so the backups folder cannot be made")
+    refused = owner_paths(_main(tmp_path))[owner]
+    damaged = b"{ broken but potentially recoverable authored settings"
+    refused.write_bytes(damaged)
+    before = _bytes(tmp_path)
+    backups = tmp_path / "backups"
+    if failure == "directory":
+        backups.write_bytes(b"a file prevents creating the backup directory")
+    else:
+        seam_name = "_write_durable_temp" if failure == "write" else "_atomic_replace_durable"
+        real = getattr(persistence_module, seam_name)
+
+        def fail_backup(first, second):
+            if first.parent == backups:
+                raise OSError("injected quarantine failure")
+            return real(first, second)
+
+        monkeypatch.setattr(persistence_module, seam_name, fail_backup)
+    store = _store(tmp_path)
+    assert store.had_load_failure()
+    store.setValue("plain.value", 42)
+    expected = _image(store)
+    assert store.sync(wait=True, timeout=5.0) is False
+    assert _bytes(tmp_path) == before, "no owner may be replaced before refused bytes are safe"
+    assert not record_path(_main(tmp_path)).exists(), "no commit point precedes quarantine"
+    assert "quarantine" in caplog.text.lower()
+    if failure == "directory":
+        backups.unlink()
+    monkeypatch.undo()
+    # No new edit: the failed write must retain its dirty owners and queued quarantine.
+    assert store.sync(wait=True, timeout=5.0) is True
+    assert _image(_store(tmp_path)) == expected
+    copies = list(backups.glob(f"{refused.name}.corrupt-*"))
+    assert len(copies) == 1 and copies[0].read_bytes() == damaged
+
+
+@pytest.mark.parametrize("failure", ["backup", "retirement"])
+def test_second_orphan_failure_keeps_recoverable_bytes_and_retries(tmp_path, monkeypatch, failure):
+    _seed(tmp_path)
+    flush_and_close_settings_persistence(timeout=2.0)
+    paths = owner_paths(_main(tmp_path))
+    paths[MAIN_OWNER].unlink()
+    before = _bytes(tmp_path)
+    orphans = [path for path in paths.values() if path.exists()]
+    assert len(orphans) > 1
     store = _store(tmp_path)
     store.setValue("plain.value", 42)
-    assert store.sync(wait=True, timeout=5.0) is True, "a refused file that cannot be moved blocks the profile's saves"
-    assert _disk_image(tmp_path, tmp_path)["plain.value"] == 42
+    real = persistence_module._write_durable_temp
+    seen = []
+
+    def fail_second_backup(temp, data):
+        if temp.parent == tmp_path / "backups":
+            seen.append(temp)
+            if len(seen) == 2:
+                raise OSError("second orphan backup refused")
+        return real(temp, data)
+
+    if failure == "backup":
+        monkeypatch.setattr(persistence_module, "_write_durable_temp", fail_second_backup)
+    else:
+        real_unlink = Path.unlink
+
+        def fail_second_retirement(path, *args, **kwargs):
+            if path == orphans[1]:
+                raise OSError("second orphan retirement refused")
+            return real_unlink(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "unlink", fail_second_retirement)
+    assert store.sync(wait=True, timeout=5.0) is False
+    if failure == "backup":
+        assert len(seen) == 2
+        assert _bytes(tmp_path) == before
+    else:
+        assert not orphans[0].exists() and orphans[1].read_bytes() == before[next(
+            owner for owner, path in paths.items() if path == orphans[1])]
+        for owner, path in paths.items():
+            if path in orphans:
+                assert any(copy.read_bytes() == before[owner]
+                           for copy in (tmp_path / "backups").glob(f"{path.name}.orphan-*"))
+        assert not _image(_store(tmp_path)), "interrupted retirement must not adopt an orphan"
+    assert not record_path(_main(tmp_path)).exists()
+    monkeypatch.undo()
+    assert store.sync(wait=True, timeout=5.0) is True
+    assert _store(tmp_path).value("plain.value") == 42
+    for owner, path in paths.items():
+        if path in orphans:
+            assert not path.exists(), "unadopted orphan must not become part of the new profile"
+            assert any(copy.read_bytes() == before[owner]
+                       for copy in (tmp_path / "backups").glob(f"{path.name}.orphan-*"))
 
 
 def test_a_refused_main_is_never_moved_away_before_its_replacement_is_durable(tmp_path, monkeypatch):
