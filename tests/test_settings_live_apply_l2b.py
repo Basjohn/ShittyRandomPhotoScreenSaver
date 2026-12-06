@@ -162,8 +162,6 @@ def live_rig(rig):  # noqa: F811
     manager.apply_live_card_chrome = lambda: order.append("chrome")
     manager.apply_live_family_appearance = lambda ids=None, **kw: order.append(("families", None if ids is None else sorted(ids)))
     manager.apply_live_theme_typography = lambda: order.append("typography")
-    manager.request_live_visualizer_reactivation = lambda leaves=None: order.append("activation") or True
-    manager.request_live_visualizer_mode_switch = lambda leaves=None: order.append("mode switch") or True
     # The kept close is the gentle partial rebuild: the renewal replaces every family instance and the Visualizer from
     # the store, so no restyle, activation or mode request is issued for them; `finish` follows the unpark.
     manager.renew_live_presentation = lambda: order.append("renew") or ()
@@ -230,7 +228,6 @@ def test_a_visualizer_look_edit_is_carried_by_the_renewal_and_issues_no_activati
     _close(rig)
     assert rig.stops == []
     assert rig.order == ["park", "snapshot", "renew", "unpark", "finish", "overlays", ("hud", False)]
-    assert "activation" not in rig.order and "mode switch" not in rig.order
 
 
 def test_a_halo_only_session_does_not_refresh_menus(live_rig):
@@ -321,7 +318,6 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
     if where == "renewal":
         assert "presentation renewal" in warnings[0].getMessage()
     # The close issues no Visualizer activation of its own any more: the renewal admits a fresh owner.
-    assert "activation" not in rig.order and "mode switch" not in rig.order
     assert rig.park[-1] is True                               # the last word on the park is "parked", on every path
     assert rig.park == ([True, False, True] if unparked else [True])
     if unparked:

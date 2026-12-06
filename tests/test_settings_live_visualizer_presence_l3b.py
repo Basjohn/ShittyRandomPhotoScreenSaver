@@ -271,7 +271,10 @@ def test_negative_control_without_the_hold_the_owner_is_admitted_while_the_dialo
     _start_off(m)
     monkeypatch.setattr(settings_live_edit, "_holds_presence_for_the_close", lambda *_a: False)
     _session(m, True)
-    assert m.owners != []                           # the per-edit path admitted it under the open dialog
+    # The per-edit path no longer has a presence stage (the close's renewal owns every admission): without the hold it
+    # would count the edit as applied while the display shows nothing of it, the state the hold exists to prevent.
+    session = m.rig.engine._settings_session
+    assert session.live_blocked is None and session.live_applies == 1 and m.owners == []
 
 
 def test_on_off_on_inside_one_session_ends_with_a_fresh_owner_of_the_starting_state(vrig):
@@ -708,29 +711,17 @@ def test_negative_control_s4f_a_presence_stage_after_the_unpark_is_seen(vrig, mo
     assert events.index(("park", False)) < events.index("admit")
 
 
-def _dimming_close_with_a_mismatch(m):
+def test_s4g_a_dimming_only_close_replaces_the_running_owner_from_the_store(vrig):
+    """The close no longer asks the kept owner whether it runs the stored mode: whatever the plan, the renewal replaces
+    the owner with one a fresh start admits (an owner held failed is renewed too, not a rebuild reason)."""
+    m = vrig
     owner = _admit_at_start(m)
-    m.monkeypatch.setattr(type(m.manager), "live_visualizer_store_mismatch", lambda self: "synthetic mismatch")
     m.rig.open()
     m.rig.manager.set("accessibility.dimming.opacity", int(m.rig.manager.get("accessibility.dimming.opacity") or 0) + 1)
     _deliver()
     _close(m.rig)
-    return owner
-
-
-def test_s4g_only_a_presence_plan_is_exempt_from_the_kept_owner_check(vrig):
-    m = vrig
-    _dimming_close_with_a_mismatch(m)
-    assert m.rig.stops == REBUILD
-
-
-def test_negative_control_s4g_an_exemption_for_every_plan_keeps_the_generation(vrig, monkeypatch):
-    from engine import settings_session
-
-    m = vrig
-    monkeypatch.setattr(settings_session, "_plan_replaces_the_visualizer", lambda _plan: True)
-    _dimming_close_with_a_mismatch(m)
-    assert m.rig.stops == []
+    assert owner.is_retired and _running(m) is not owner
+    _assert_the_store_runs(m)
 
 
 @pytest.fixture

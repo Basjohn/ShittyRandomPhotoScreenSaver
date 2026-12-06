@@ -1,8 +1,7 @@
 """L2-b, the REAL bodies of the display manager's live entries, over a real offscreen manager with two displays.
 
 The close-path tests fake the manager; these run `has_visualizer_card`, `apply_live_card_chrome`,
-`apply_live_family_appearance`, `apply_live_hud_presentation`, `apply_live_expanded_overlays` and
-`request_live_visualizer_reactivation` as written. Two Quick units are built from the one offscreen screen (the suite's
+`apply_live_family_appearance`, `apply_live_hud_presentation` and `apply_live_expanded_overlays` as written. Two Quick units are built from the one offscreen screen (the suite's
 screen list is widened to two entries, the way the cutover tests build units); a widget is retired on one of them to
 get "bound on one display only". Values are moved from the canonical defaults, never pinned.
 """
@@ -225,50 +224,10 @@ def _two_modes():
     return first.mode_id, mine, theirs
 
 
-def test_only_a_leaf_of_the_current_mode_activates_it(two_displays):
-    manager = two_displays
-    mode, mine, theirs = _two_modes()
-    requests: list = []
-    manager._quick_visualizer_owner = _owner(mode, requests)
-    assert manager.request_live_visualizer_reactivation(frozenset({theirs})) is True
-    assert requests == []                                                    # another mode's leaf: nothing fades
-    assert manager.request_live_visualizer_reactivation(frozenset({theirs, mine})) is True
-    assert [m for m, _ in requests] == [mode]
-    assert callable(requests[0][1]["on_complete"])
-    assert manager.request_live_visualizer_reactivation(None) is True        # None: activate regardless
-    assert len(requests) == 2
-
-
-def test_the_activation_completion_is_the_ordinary_ones_shared_work_and_announces_to_a_takeover(
-        two_displays, monkeypatch):
-    manager = two_displays
-    mode, mine, _theirs = _two_modes()
-    requests: list = []
-    owner = _owner(mode, requests)
-    manager._quick_visualizer_owner = owner
-    seen: list[str] = []
-    manager._quick_view_orbit_pending = ("x", {"a": 1.0})
-    monkeypatch.setattr(manager, "_refresh_all_quick_context_menus", lambda: seen.append("menus"))
-    monkeypatch.setattr(manager, "_refresh_quick_visualizer_edit_content_envelope", lambda: seen.append("envelope"))
-    monkeypatch.setattr(manager, "_announce_expanded_overlay_preset", lambda: seen.append("announce"))
-    manager._expanded_display_coordinator = SimpleNamespace(mode_activated=lambda: seen.append("mode_activated"))
-    assert manager.request_live_visualizer_reactivation(frozenset({mine})) is True
-    on_complete = requests[0][1]["on_complete"]
-    on_complete(mode)
-    assert manager._quick_view_orbit_pending is None
-    assert seen == ["menus", "envelope", "announce", "mode_activated"]
-    # a completion for another owner or another mode is dropped, not shared
-    seen.clear()
-    manager._quick_visualizer_owner = _owner(mode, [])
-    on_complete(mode)
-    manager._quick_visualizer_owner = owner
-    on_complete("not-the-mode")
-    assert seen == []
-
-
-def test_the_ordinary_completion_uses_the_same_shared_work(two_displays, monkeypatch):
-    """The REAL shared helpers run on both paths; only what they reach (menus, envelope, overlay announce, the
-    coordinator) is recorded, and both completions produce the same work in the same order."""
+def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeover(two_displays, monkeypatch):
+    """The ordinary preset completion's shared helpers run for real; only what they reach (menus, envelope, overlay
+    announce, the coordinator) is recorded. (The Settings close's same-mode activation and its own completion are gone:
+    the close renews the Visualizer instead.)"""
     manager = two_displays
     seen: list[str] = []
     monkeypatch.setattr(manager, "_refresh_all_quick_context_menus", lambda: seen.append("menus"))
@@ -278,10 +237,6 @@ def test_the_ordinary_completion_uses_the_same_shared_work(two_displays, monkeyp
     mode, _mine, _theirs = _two_modes()
     owner = _owner(mode, [])
     manager._quick_visualizer_owner = owner
-    manager._quick_view_orbit_pending = ("x", {"a": 1.0})
-    manager._complete_live_visualizer_reactivation(mode, expected_owner=owner, expected_mode=mode)
-    live_work = list(seen)
-    seen.clear()
     target = SimpleNamespace(mode=mode, visualizer_config={"mode": mode}, custom_presets={}, source_index=0,
                              target_index=0, custom_presets_changed=False)
     persisted: list = []
@@ -289,7 +244,7 @@ def test_the_ordinary_completion_uses_the_same_shared_work(two_displays, monkeyp
     manager._quick_view_orbit_pending = ("x", {"a": 1.0})
     manager._complete_quick_visualizer_preset_change(mode, expected_owner=owner, target=target)
     assert len(persisted) == 1 and manager._quick_view_orbit_pending is None
-    assert live_work and seen == live_work
+    assert seen == ["menus", "envelope", "announce", "mode_activated"]
 
 
 def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(two_displays, settings_manager):

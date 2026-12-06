@@ -446,14 +446,15 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
                           renew: bool = False) -> str | None:
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
-    ``resume`` unparks the Visualizer: called exactly once, after the scene and family entries and before the
-    Visualizer's activation (a request issued while parked would wait on a display clock that is not running). The
-    activation is the last step.
+    ``resume`` unparks the Visualizer: called exactly once, after the scene, family and renewal entries and before
+    ``finish_live_presence``, the overlays and the HUD.
 
     ``renew`` (the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits everything but the compositor
-    with a gentle fade in"): at the presence stage every family instance and the Visualizer are replaced from the
-    snapshot (``manager.renew_live_presentation``). The plan's family restyle, presence and Visualizer activation
-    stages would restyle, admit or re-activate owners it replaces, so they do not run; the scene-level stages do.
+    with a gentle fade in"; the close always passes it): every family instance and the Visualizer are replaced from the
+    snapshot (``manager.renew_live_presentation``), so the plan's family restyle and its presence, Visualizer look and
+    mode groups do not run (a fresh owner reads them from the store); the scene-level stages do. Without ``renew`` (the
+    per-edit drains while Settings is open) the plan never carries presence, Visualizer look or mode, or geometry: those
+    are held for the close.
     """
     from rendering.quick.widgets.family_binder import LiveApplyUnavailable
 
@@ -479,18 +480,10 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if renew:
             stage = "presentation renewal"
             admitted = manager.renew_live_presentation()
-        elif plan.groups & PRESENCE_GROUPS:
-            # L3-b/L3-a: owners turned off are retired and owners turned on admitted, from the snapshot above, while
-            # the Visualizer is still parked (a new owner is built parked; the resume below reaches it).
-            stage = "presence"
-            admitted = manager.apply_live_presence(plan)
-            if VISUALIZER_PRESENCE in plan.groups:
-                # Nothing of the old owner is kept, so the close's check (``live_visualizer_store_mismatch``) has
-                # nothing to ask; a kept owner is asked there for every other plan.
-                plan = without_groups(plan, _CARRIED_BY_A_NEW_VISUALIZER) or LiveApplyPlan(frozenset(), frozenset(), ())
         if GEOMETRY in plan.groups:
             stage = "retained geometry"
-            geometry_admitted = manager.apply_live_geometry(plan, renewed=True) if renew else                 manager.apply_live_geometry(plan)
+            geometry_admitted = (manager.apply_live_geometry(plan, renewed=True) if renew
+                                 else manager.apply_live_geometry(plan))
             if geometry_admitted:
                 admitted = tuple(dict.fromkeys((*(admitted or ()), *geometry_admitted)))
         stage = "unpark"
@@ -504,19 +497,6 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.groups & {HUD_INPUT, HUD_DIMMING, THEME}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
-        # Last on purpose: an admitted activation cannot be withdrawn, so nothing that can still fail runs after it. The
-        # overlays and the HUD read the store (the active preset's name included), never the activation's progress.
-        if VISUALIZER_MODE in plan.groups:
-            # L3-d: the stored mode's activation is resolved from the store, so it carries that mode's edited values;
-            # a separate same-mode activation would be a second fade (the method issues it only when the mode is
-            # unchanged).
-            stage = "visualizer mode switch"
-            if not manager.request_live_visualizer_mode_switch(plan.visualizer_leaves):
-                return "the Visualizer owner refused the mode switch"
-        elif VISUALIZER_LOOK in plan.groups:
-            stage = "visualizer activation"
-            if not manager.request_live_visualizer_reactivation(plan.visualizer_leaves):
-                return "the Visualizer owner refused the same-mode activation"
     except LiveApplyUnavailable as exc:
         return f"{stage}: {exc}"
     except Exception as exc:

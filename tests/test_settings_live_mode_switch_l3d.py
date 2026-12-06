@@ -22,7 +22,6 @@ from __future__ import annotations
 import gc
 import logging
 import weakref
-from copy import deepcopy
 from dataclasses import asdict
 from types import SimpleNamespace
 
@@ -77,15 +76,6 @@ class _Owner:
 
     def request_preset_change(self, target, **kwargs):
         return self._admit("preset", target, kwargs)
-
-    @property
-    def expected_stored_mode(self):
-        """The real owner's rule: a Settings request's target in flight, the outgoing mode under a menu request."""
-        if self.failed:
-            return None
-        if self.pending is not None and self.pending[1].get("rebuild_if_abandoned"):
-            return self.pending[0]
-        return self.controller.mode_id
 
     def commit(self):
         """The fading-in completion: a raising ``on_complete`` is ``_signal_transition_failure("completion_failed")``."""
@@ -393,17 +383,6 @@ def test_negative_control_mode_only_without_the_table_entry_rebuilds(rrig, monke
 
 # --- gate 2: the new mode runs with what a fresh start configures (VisualizerHostBinding.construct) ----------------------
 
-def test_the_close_issues_no_mode_switch_or_same_mode_activation(rrig, monkeypatch):
-    """The superseded close-time requests are never made: the renewal admits the stored mode itself."""
-    m = rrig
-    asked: list = []
-    for name in ("request_live_visualizer_mode_switch", "request_live_visualizer_reactivation"):
-        monkeypatch.setattr(m.manager, name, lambda *_a, _n=name, **_k: asked.append(_n) or True)
-    _mode_only_close(m)
-    _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
-    assert asked == []
-
-
 def test_negative_control_an_owner_admitted_from_the_session_start_snapshot_differs_from_a_fresh_start(rrig, monkeypatch):
     m = rrig
     monkeypatch.setattr(type(m.manager), "replace_widgets_snapshots", lambda self: None)
@@ -587,54 +566,41 @@ def test_a_refused_renewal_is_a_logged_rebuild_from_the_parked_state(rrig, caplo
     assert m.rig.engine._settings_session is None
 
 
-# --- a held failed owner: the close's own check (unchanged) ----------------------------------------------------------------
+# --- a held failed owner is renewed, not rebuilt --------------------------------------------------------------------------
 
 def _held_failed_owner(m):
-    """The real owner as it stands after an abandoned request (the deadline, the worker, the preflight: all end here)."""
-    owner = _use_real_owner(m)
-    owner._mode_transition_phase = "failed"
-    assert owner.expected_stored_mode is None
-    return owner
+    """The owner as it stands after an abandoned request (the deadline, the worker, the preflight: all end held failed)."""
+    m.owner._mode_transition_phase = "failed"
+    return m.owner
 
 
-def test_a_failed_owner_held_through_a_session_makes_its_close_rebuild(mrig, caplog):
-    """The choice for A: an owner held failed takes the rebuild at that session's close (the engine ignores the owner's
-    reconstruction request while Settings owns recreation; the close is the one point that owns it)."""
-    m = mrig
+def test_a_failed_owner_held_through_a_session_is_renewed_by_its_close(rrig):
+    """The close no longer asks the kept owner whether it settles on the stored mode: the renewal replaces any owner,
+    held failed included, with one a fresh start admits. No rebuild."""
+    m = rrig
     _held_failed_owner(m)
-    with caplog.at_level(logging.WARNING):
-        _open(m)
-        _close(m.rig)                                         # the session changed nothing
-    assert m.rig.stops == REBUILD
-    assert any("Visualizer off the stored mode at close" in record.getMessage() for record in caplog.records)
+    m.rig.open()
+    _close(m.rig)                                             # the session changed nothing
+    _assert_the_renewed_owner_runs_a_fresh_start(m, m.running)
 
 
-def test_failure_request_through_engine_during_settings_is_rebuilt_at_close(mrig, caplog):
+def test_failure_request_through_engine_during_settings_is_answered_by_the_close_renewal(rrig, caplog):
     from engine.engine_handlers import on_custom_layout_reload_requested
 
-    m = mrig
+    m = rrig
     m.manager.custom_layout_reload_requested.connect(
         lambda kind, generation, identity: on_custom_layout_reload_requested(
             m.rig.engine, kind, generation, identity))
     with caplog.at_level(logging.INFO):
-        owner = _held_failed_owner(m)
-        _open(m)
+        _held_failed_owner(m)
+        m.rig.open()
         _failure_wiring(m.manager)("synthetic_deadline")
         assert m.rig.stops == []
         _close(m.rig)
     assert any("reload ignored while Settings owns" in r.getMessage() for r in caplog.records)
-    assert m.rig.stops == REBUILD
-    assert m.rig.engine._settings_session is None and owner._mode_transition_phase == "failed"
-
-
-def test_negative_control_without_the_close_check_the_session_keeps_a_failed_owner(mrig, monkeypatch, caplog):
-    m = mrig
-    monkeypatch.setattr(m.manager, "live_visualizer_store_mismatch", lambda: None)
-    owner = _held_failed_owner(m)
-    _open(m)
-    _close(m.rig)
-    assert owner._mode_transition_phase == "failed"
-    assert not (m.rig.stops == [] and m.manager._quick_visualizer_owner is owner)   # kept off the store, never silently
+    assert m.reloads == ["visualizer_activation_failed"]          # asked for, ignored by the engine, answered by the renewal
+    m.reloads.clear()
+    _assert_the_renewed_owner_runs_a_fresh_start(m, m.running)    # renewed from the store: no rebuild, no stale owner
 
 
 # --- B: the Edit-profile preflight refusal (the real owner)---------------------------------------------------------------
@@ -654,43 +620,7 @@ def test_b_a_menu_switch_keeps_its_quiet_restore(mrig):
     assert m.manager._request_quick_visualizer_mode(m.target)
     _refused_preflight(owner)
     assert m.reloads == [] and owner._mode_transition_phase == "idle"
-    assert owner.expected_stored_mode == m.running == m.rig.manager.get(_MODE)
-
-
-def _menu_switch_in_flight_across_an_empty_session(m):
-    owner = _use_real_owner(m)
-    assert m.manager._request_quick_visualizer_mode(m.target)
-    assert owner._mode_transition_phase == "fading_out" and m.rig.manager.get(_MODE) == m.running
-    _open(m)
-    _close(m.rig)                                             # the session changed nothing
-    return owner
-
-
-def test_a_menu_switch_in_flight_at_a_kept_close_is_not_off_the_store(mrig, caplog):
-    """The menu writes the store at its completion: while it is in flight the store still names the outgoing mode,
-    which is what the owner expects, so the close's check passes. (The close then renews: this half-built real owner
-    cannot retire, so the renewal's refusal is the only rebuild reason, never "off the stored mode".)"""
-    m = mrig
-    owner = _use_real_owner(m)
-    assert m.manager._request_quick_visualizer_mode(m.target)
-    assert owner._mode_transition_phase == "fading_out" and m.rig.manager.get(_MODE) == m.running
-    _open(m)
-    assert m.manager.live_visualizer_store_mismatch() is None
-    with caplog.at_level(logging.WARNING):
-        _close(m.rig)
-    assert not any("Visualizer off the stored mode at close" in r.getMessage() for r in caplog.records)
-    assert m.reloads == [] and owner._pending_mode_activation is not None
-    assert owner.expected_stored_mode == m.running == m.rig.manager.get(_MODE)
-
-
-def test_negative_control_counting_a_menu_target_as_expected_rebuilds_the_kept_close(mrig, monkeypatch):
-    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
-
-    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "expected_stored_mode",
-                        property(lambda self: str(self._pending_mode_activation["mode"])))
-    m = mrig
-    _menu_switch_in_flight_across_an_empty_session(m)
-    assert m.rig.stops == REBUILD
+    assert m.running == m.rig.manager.get(_MODE)              # the store still names the outgoing mode
 
 
 # --- C: the owner's abandon paths for a menu switch stay quiet -----------------------------------------------------------
@@ -723,53 +653,6 @@ def test_c_a_menu_switch_on_a_broken_worker_contract_is_held_failed_as_before(mr
     _contract_failure(owner)
     assert m.reloads == [] and owner._mode_transition_phase == "failed"
     assert owner._pending_mode_activation is pending
-
-
-# --- F: legacy geometry claimed by the Settings completion lands where a fresh start would claim it -----------------------
-
-def _legacy_layout(m):
-    from rendering.widget_descriptors import CUSTOM_POSITION_OPTION_LABEL, get_effective_position_settings_key_for_widget
-
-    settings = m.rig.manager
-    key = get_effective_position_settings_key_for_widget("spotify_visualizer", settings.get_widgets_map())
-    settings.set(f"widgets.{key}.position", CUSTOM_POSITION_OPTION_LABEL)
-    payload = {"rect": {"x": 0.1, "y": 0.1, "width": 0.3, "height": 0.2}, "size_payload": {},
-               "resize_mode": "visualizer_rect"}
-    from rendering.custom_layout_contract import CUSTOM_LAYOUT_VERSION
-
-    settings.set("widgets.custom_layout", {"version": CUSTOM_LAYOUT_VERSION,
-                                           "displays": {"l3d-screen": {"spotify_visualizer": {"default": payload}}}})
-
-
-def _promoted(m):
-    return set(m.rig.manager.get("widgets.custom_layout")["displays"]["l3d-screen"]["spotify_visualizer"])
-
-
-def test_f_the_settings_completion_claims_legacy_geometry_for_the_profile_a_fresh_start_does(mrig):
-    from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
-    from rendering.quick.custom_layout_hydration import resolve_visualizer_custom_entry_for_aliases
-
-    m = mrig
-    m.running, m.target = _modes(m.rig.manager, other_profile=True)
-    _legacy_layout(m)
-    m.rig.manager.set(_MODE, m.target)                    # as the Settings session wrote it
-    widgets = m.rig.manager.get_widgets_map()
-    fresh = resolve_visualizer_custom_entry_for_aliases(widgets, ("l3d-screen",), m.target)
-    assert fresh is not None and fresh.geometry_variant == "default"   # a fresh start interprets it for the target
-    m.manager._widgets_config_snapshot = deepcopy(widgets)              # the close's snapshot swap
-    m.manager._complete_settings_visualizer_mode_switch(m.target)
-    assert _promoted(m) == {get_visualizer_layout_profile(m.target)}
-
-
-def test_negative_control_f_the_menu_read_claims_it_for_the_outgoing_profile(mrig):
-    from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
-
-    m = mrig
-    m.running, m.target = _modes(m.rig.manager, other_profile=True)
-    _legacy_layout(m)
-    m.manager._widgets_config_snapshot = deepcopy(m.rig.manager.get_widgets_map())
-    m.manager._complete_quick_visualizer_mode_change(m.target)           # the store still names the outgoing mode
-    assert _promoted(m) != {get_visualizer_layout_profile(m.target)}
 
 
 # --- release: nothing of the session or the renewal outlives the close ---------------------------------------------------

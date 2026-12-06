@@ -318,9 +318,6 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
         def set_settings_session_park(self, parked):
             return True
 
-        def request_live_visualizer_reactivation(self, changed_leaves=None):
-            return True
-
         def _on_image_displayed(self, *a): ...
 
     class Owner(QuickDisplayVisualizerOwner):
@@ -354,7 +351,6 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
         driver.phase = "open"
         Manager().set_settings_session_park(False)
         driver.phase = "closing"
-        Manager().request_live_visualizer_reactivation({"bubble_x"})
         activation = {"settings_model": 1, "resolved_activation": 1, "technical_cache": {},
                       "logical_kwargs": {}, "presentation_kwargs": {}}
         Owner().request_preset_change("bubble", **activation)
@@ -362,10 +358,10 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
         current = driver._current
         assert [(c["parked"], c["phase"]) for c in current["park_calls"]] == [(False, "open")]
         assert [(c["layer"], c["phase"], c["result"]) for c in current["activation_calls"]] == [
-            ("manager", "closing", True), ("owner", "closing", True), ("owner", "closing", True)]
-        assert current["activation_calls"][1]["mode"] == "bubble" and driver._owner_hooked
-        assert current["activation_calls"][2]["mode"] == "target" and driver._mode_owner_hooked
-        assert current["activation_calls"][2]["kind"] == "mode"
+            ("owner", "closing", True), ("owner", "closing", True)]
+        assert current["activation_calls"][0]["mode"] == "bubble" and driver._owner_hooked
+        assert current["activation_calls"][1]["mode"] == "target" and driver._mode_owner_hooked
+        assert current["activation_calls"][1]["kind"] == "mode"
     finally:
         if driver._gc_callback in gc.callbacks:
             gc.callbacks.remove(driver._gc_callback)

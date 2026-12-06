@@ -449,7 +449,7 @@ def test_negative_control_the_presence_stage_skipped_keeps_the_family_under_a_st
 
 # --- gate 3: the hold keeps a presence edit off the open dialog's display ------------------------------------------------
 
-def test_negative_control_without_the_hold_each_edit_replaces_the_family(frig):
+def test_negative_control_without_the_hold_a_presence_edit_counts_as_applied_with_nothing_shown(frig):
     from engine import settings_live_edit
 
     m = frig
@@ -459,7 +459,11 @@ def test_negative_control_without_the_hold_each_edit_replaces_the_family(frig):
     for value in (False, True):
         m.rig.manager.set("widgets.media.enabled", value)
         _deliver()
-    assert not all(a is b for a, b in zip(_bound(m, "media"), before))      # rebuilt under the open dialog
+    # The per-edit path has no presence stage any more: unheld, the edit is counted as applied while the display
+    # shows nothing of it (the state the hold prevents; held, the edit is blocked for the close's renewal).
+    session = m.rig.engine._settings_session
+    assert session.live_blocked is None and session.live_applies >= 1
+    assert all(a is b for a, b in zip(_bound(m, "media"), before))
 
 
 # --- gate 4: a refused admission or retirement is the labelled rebuild -------------------------------------------------------

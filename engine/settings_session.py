@@ -818,8 +818,6 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
             logger.warning("[SETTINGS_SESSION] Appearance plan failed serial=%s: %s; full rebuild", session.serial, exc,
                            exc_info=True)
             session.live_plan, session.live_refusal = None, f"the plan failed: {type(exc).__name__}: {exc}"
-        if session.live_plan is not None or not (reasons or sources_changed):
-            _refuse_a_kept_visualizer_off_the_store(engine, session, reasons)
     finally:
         session.discard_journal()      # the decision is the journal's last use on every path
     return bool(reasons) or sources_changed, sources_changed, reasons
@@ -866,45 +864,6 @@ def _image_sources_changed(engine, session: SettingsSession, net_keys: list[str]
     logger.info("[SETTINGS_SESSION] Deferred source change settled serial=%s: no source key the engine reads is net "
                 "changed", session.serial)
     return False
-
-
-def _refuse_a_kept_visualizer_off_the_store(engine, session: SettingsSession, reasons: list[str]) -> None:
-    """L3-d audit: a close that would keep the generation keeps it only when the Visualizer settles on the stored mode.
-
-    A live switch an earlier close requested can end while this session is open (its deadline fires on the parked
-    owner; the engine ignores the owner's reconstruction request while Settings owns recreation), and a store write can
-    land on a switch still in flight. A plan that switches the mode itself is exempt: the switch
-    (``request_live_visualizer_mode_switch``) owns that decision, refusing an owner held failed or still switching
-    elsewhere (also when the stored mode is back on the running one), so the apply's refusal rebuilds. Anything else that leaves the owner off the store is a reason, so the close rebuilds and
-    the fresh start resolves the stored mode."""
-    from engine.settings_live_apply import VISUALIZER_MODE
-
-    plan = session.live_plan
-    if plan is not None and VISUALIZER_MODE in plan.groups:
-        return
-    if _plan_replaces_the_visualizer(plan):
-        return
-    check = getattr(getattr(engine, "display_manager", None), "live_visualizer_store_mismatch", None)
-    if not callable(check):
-        return
-    try:
-        mismatch = check()
-    except Exception as exc:
-        mismatch = f"the Visualizer could not be compared with the store: {type(exc).__name__}: {exc}"
-    if mismatch is None:
-        return
-    logger.warning("[SETTINGS_SESSION] Visualizer off the stored mode at close serial=%s: %s; full rebuild",
-                   session.serial, mismatch)
-    reasons.append(f"<{mismatch}>")
-    session.live_plan, session.live_refusal = None, mismatch
-
-
-def _plan_replaces_the_visualizer(plan) -> bool:
-    """L3-b: a plan that turns the Visualizer on or off retires the kept owner and admits one from the store (or none),
-    so no kept owner is left to compare with the store."""
-    from engine.settings_live_apply import VISUALIZER_PRESENCE
-
-    return plan is not None and VISUALIZER_PRESENCE in plan.groups
 
 
 def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
@@ -992,17 +951,6 @@ def _collect_closed_dialog(engine) -> float | None:
     return (time.perf_counter() - started) * 1000
 
 
-def _collects_after_the_retire(plan) -> bool:
-    """L3-b audit S2: a plan that retires an owner moves the close's one collection from before the apply to the
-    resume, which the apply calls after the presence stage and while the Visualizer is still parked. The collection then
-    also sees whatever the retire left, before a freeze retry at the end of the close could freeze it for the
-    generation's life. Every other plan keeps the collection first. (The Settings exit's renewal retires every owner,
-    so its close always collects after it.)"""
-    from engine.settings_live_apply import PRESENCE_GROUPS
-
-    return bool(plan.groups & PRESENCE_GROUPS)
-
-
 def _thaw_for_the_renewal(engine) -> bool:
     """The Settings exit's renewal retires the revealed generation's widgets and Visualizer, so the frozen heap goes back
     to the collector first (``thaw_for_runtime_retirement``): their cycles are then collected after the retirements,
@@ -1038,7 +986,6 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
         logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s: the display generation is not the "
                        "session's; full rebuild", session.serial)
         return None
-    after_retire = True                                   # the renewal retires every owner (_collects_after_the_retire)
     collect_ms = None
     if SOURCES in plan.groups and not _reinitialize_sources(engine, session):
         return None
@@ -1047,8 +994,7 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
 
     def resume() -> None:
         nonlocal collect_ms
-        if after_retire:
-            collect_ms = _collect_closed_dialog(engine)     # L3-b audit S2: the same one collection, after the retire
+        collect_ms = _collect_closed_dialog(engine)         # the close's one collection, after the renewal's retirements
         resumed["ran"] = True
         resumed["value"] = bool(manager.set_settings_session_park(False))
 

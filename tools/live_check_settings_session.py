@@ -551,16 +551,7 @@ class SettingsSessionDriver:
             driver._note("park_calls", {"parked": bool(parked), "result": bool(result)})
             return result
 
-        reactivate = manager_class.request_live_visualizer_reactivation
-
-        def recorded_reactivation(manager, changed_leaves=None, *args, **kwargs):
-            result = reactivate(manager, changed_leaves, *args, **kwargs)
-            driver._note("activation_calls", {"layer": "manager", "result": bool(result), "leaves": (
-                None if changed_leaves is None else sorted(str(leaf) for leaf in changed_leaves))})
-            return result
-
-        patches = [(manager_class, "set_settings_session_park", recorded_park),
-                   (manager_class, "request_live_visualizer_reactivation", recorded_reactivation)]
+        patches = [(manager_class, "set_settings_session_park", recorded_park)]
         if owner_class is not None:
             preset_change = owner_class.request_preset_change
 
