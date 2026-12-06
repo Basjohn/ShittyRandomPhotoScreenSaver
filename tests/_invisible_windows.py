@@ -53,6 +53,22 @@ def keep_off_screen(window):
     return window
 
 
+def keep_on_own_screen(window):
+    """Place a not-yet-shown QWindow inside the screen it is bound to; returns it.
+
+    An unplaced top-level gets the OS cascade position, which on a multi-monitor desktop can land on a different
+    screen than the one the runtime window is bound to: Qt then reports a screen change and the runtime window
+    (correctly) declares its binding lost. Pair with :func:`keep_off_screen` (no pixels, no clicks); this only decides
+    which screen the transparent window belongs to, from the window's own screen, so it holds on any topology.
+    """
+    screen = window.screen()
+    if screen is not None:
+        window.setScreen(screen)
+        area = screen.geometry()
+        window.setGeometry(area.x(), area.y(), min(window.width(), area.width()), min(window.height(), area.height()))
+    return window
+
+
 def keep_tk_off_screen(window):
     """Make a Tk top-level (``tk.Tk()``/``tk.Toplevel()``) invisible for the rest of its life; returns it.
 
