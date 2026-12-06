@@ -88,6 +88,8 @@ class QuickVisualizerDoubleClickAdmission:
     visualizer hit region; ``is_active() -> bool`` reports whether the visualizer
     is currently presenting/admitting (a retired or hidden visualizer declines);
     ``cycle_mode() -> None`` performs the Python mode-cycle business action.
+    A refused business request is reported by the manager; ownership of the hit
+    still consumes it so it cannot advance the wallpaper accidentally.
     """
 
     def __init__(

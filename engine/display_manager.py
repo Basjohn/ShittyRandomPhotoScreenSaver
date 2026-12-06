@@ -2439,14 +2439,19 @@ class DisplayManager(QObject):
             # Expanded Visualizer: while expanded the cycle skips modes that cannot be expanded (operator, 7 Nov).
             from rendering.quick.visualizer.double_click_admission import visualizer_mode_cycle_order
 
-            coordinator.mode_cycle_requested(
+            accepted = coordinator.mode_cycle_requested(
                 visualizer_mode_cycle_order(owner.controller.mode_id, mode_activation),
                 lambda target: self._request_quick_visualizer_mode(target, _through_takeover=False),
             )
-            return
-        self._request_quick_visualizer_mode(
-            next_visualizer_mode_id(owner.controller.mode_id, mode_activation)
-        )
+        else:
+            accepted = self._request_quick_visualizer_mode(
+                next_visualizer_mode_id(owner.controller.mode_id, mode_activation)
+            )
+        if not accepted:
+            # The Visualizer still owns this hit: do not turn a refused cycle
+            # into the display's global next-image gesture.
+            logger.info("[SPOTIFY_VIS] Visualizer mode cycle refused current=%s takeover=%s",
+                        owner.controller.mode_id, coordinator is not None)
 
     def _request_quick_visualizer_preset_change(self, direction: int = 1) -> bool:
         """Resolve one detached same-mode preset target on the admitted owner."""

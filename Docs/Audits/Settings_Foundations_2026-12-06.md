@@ -51,6 +51,14 @@ GC collection, worker or retirement bypass. Native and engine-worker failure acc
 
 ## Changelog disposition
 
+6 Dec mode-cycle refusal milestone: the real manager gesture now reports a false ordinary/takeover cycle admission
+once at INFO. The Visualizer continues consuming its owned semantic hit, so a refused mode request cannot become
+wallpaper Next. Two refusal cases failed before repair; ordinary/expanded success/refusal routing now passes.
+The focused gate passed **22 tests**; Terra independently ran the complete request/double-click/coordinator files
+(**80 passed**) and found no must-fix. Receipt: `.artifacts/evidence/settings/history_audit/20261206_milestone6_terra.md`.
+An accepted takeover request remains admission/in-flight, not proof that the target frame completed. No timer, state
+owner, fallback route or per-frame logging was added.
+
 6 Dec test-exit side-defect recheck: the three evaluator/runtime equivalence cases passed in isolation, then all
 **20 tests** in `tests/test_extruded_bubble_studio.py` passed with the suite's real Qt-exit tripwire installed.
 The previously asserted unconditional transient-case exit was not reproduced on current source. No exit stub was

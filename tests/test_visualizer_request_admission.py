@@ -9,6 +9,7 @@ startup resolver, not here.
 from __future__ import annotations
 
 from types import SimpleNamespace
+import logging
 
 import pytest
 
@@ -60,6 +61,41 @@ def test_request_rejects_disabled_mode_without_activation():
     # any activation/model build, and the owner is never asked to change mode.
     assert mgr._request_quick_visualizer_mode("oscilloscope") is False
     assert owner.request_calls == []
+
+
+@pytest.mark.parametrize("expanded", [False, True])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_semantic_cycle_consumes_owned_hit_and_reports_refusal_once(monkeypatch, caplog, expanded, accepted):
+    from rendering.quick.visualizer.double_click_admission import (
+        QuickVisualizerDoubleClickAdmission, compose_semantic_double_click_hit_tests,
+    )
+
+    activation = build_visualizer_mode_activation(("spectrum", "bubble"))
+    owner = _Owner()
+    owner.controller = SimpleNamespace(mode_id="spectrum", settings_model=SimpleNamespace(mode_activation=activation))
+    manager = _make_manager({"mode": "spectrum", "mode_activation": activation}, owner)
+    requested = []
+
+    def request(target, **_kwargs):
+        requested.append(target)
+        return accepted
+
+    monkeypatch.setattr(manager, "_request_quick_visualizer_mode", request)
+    if expanded:
+        manager._expanded_display_coordinator = SimpleNamespace(
+            mode_cycle_requested=lambda order, forward: forward(order[0]))
+    admission = QuickVisualizerDoubleClickAdmission(region_contains=lambda _pos: True,
+                                                     is_active=lambda: True,
+                                                     cycle_mode=manager._cycle_quick_visualizer_mode)
+    next_images = []
+    route = compose_semantic_double_click_hit_tests(admission.handles_semantic_double_click_at,
+                                                   lambda _pos: next_images.append(True) or True)
+    caplog.set_level(logging.INFO)
+    assert route(object()) is True
+    assert requested == ["bubble"]
+    assert next_images == []
+    refusals = [record for record in caplog.records if "mode cycle refused" in record.message]
+    assert len(refusals) == int(not accepted)
 
 
 def test_request_admits_enabled_mode_into_activation(monkeypatch):
