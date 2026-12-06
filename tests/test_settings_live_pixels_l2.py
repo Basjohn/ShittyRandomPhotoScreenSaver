@@ -188,6 +188,7 @@ def scene(composed_scene, monkeypatch):
     monkeypatch.setattr(dm.DisplayManager, "_project_settings_paused_opacity", lambda self, opacity: None)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)
+    monkeypatch.setattr(dm, "SETTINGS_EXIT_FADE_OUT_MS", 0)
     return composed_scene
 
 

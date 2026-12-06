@@ -114,6 +114,8 @@ class SettingsSession:
         # rebuild (None: none, ``live_refusal`` says why), taken from the journal before it is discarded.
         self.live_plan = None
         self.live_refusal = ""
+        # Set once the close's fade-out of the old layer has been asked for (it runs once per close).
+        self.exit_faded_out = False
         self.theme_resolution_failure = ""
         # L2-c, the per-edit apply while the dialog is open (``engine.settings_live_edit``). ``presented``: per key a live
         # apply presented, the stored value the display now shows (a key not in it shows its journal start value).
@@ -1082,18 +1084,26 @@ def _reinitialize_sources(engine, session: SettingsSession) -> bool:
 
 
 def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: float) -> None:
-    """The dialog's tree is gone. Rebuild (today's route) or collect its garbage once and resume the Visualizer."""
+    """The dialog's tree is gone. The old layer fades out behind the PAUSED dim first (``DisplayManager.
+    fade_out_for_settings_exit``, operator 6 Dec: "Fade out before the dim fades out? Gently."), and this runs again once
+    it has: the close is decided then, at the last moment, and renews (or rebuilds) behind the closed gates."""
     from engine import engine_handlers as h
     from engine.runtime_destruction import continue_after_runtime_destruction, qt_replacement_may_run
 
     session = getattr(engine, "_settings_session", None)
-    if session is None or session.serial != serial:
+    if session is None or session.serial != serial or session.state != CLOSING:
         return
     if not qt_replacement_may_run(engine):
         session.end()
         engine._settings_session = None
         engine._settings_dialog_active = False
         return
+    if not session.exit_faded_out:
+        session.exit_faded_out = True
+        manager = getattr(engine, "display_manager", None)
+        fade_out = getattr(manager, "fade_out_for_settings_exit", None) if _manager_is_the_sessions(manager, session) else None
+        if callable(fade_out) and fade_out(partial(_after_dialog_destroyed, engine, serial, exec_ms)):
+            return
     rebuild, sources_changed, reasons = decide_close(engine, session)
     if not rebuild and session.live_plan is None and _manager_is_the_sessions(
             getattr(engine, "display_manager", None), session):

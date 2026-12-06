@@ -200,10 +200,121 @@ def test_the_gates_close_before_the_first_retirement_and_open_after_the_unpark(f
     _visit(m)
     assert m.rig.stops == []
     unpark = events.index(("park", False))
-    opened = [i for i, e in enumerate(events) if e[0] == "gate" and e[1] > 0.0]
+    opened = [i for i, e in enumerate(events) if e[0] == "gate" and e[1] > 0.0 and i > unpark]
     assert events.index(("gate", 0.0)) < _first(events, "retire")
     assert _last(events, "retire") < unpark < min(opened) and events[max(opened)] == ("gate", 1.0)
     assert _gates(m) == {1.0} and _paused(m) == {0.0}
+
+
+#: The product's fade-out length, read before any fixture replaces it (``real_rig`` makes it immediate).
+from engine import display_manager as _dm  # noqa: E402
+
+FADE_OUT_MS = _dm.SETTINGS_EXIT_FADE_OUT_MS
+
+
+def _held_fade_out(m):
+    """The close's fade-out of the old layer at its real length, paused as it starts so the test steps it."""
+    from engine import display_manager as dm
+
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_FADE_OUT_MS", FADE_OUT_MS)
+    real = dm.DisplayManager.fade_out_for_settings_exit
+
+    def start_paused(self, on_faded):
+        started = real(self, on_faded)
+        if started and self._settings_exit_fade_out is not None:
+            self._settings_exit_fade_out._timeline.pause()
+        return started
+
+    m.monkeypatch.setattr(dm.DisplayManager, "fade_out_for_settings_exit", start_paused)
+
+
+def _gates_before_the_renewal(events):
+    return [e[1] for e in events[:_first(events, "retire")] if e[0] == "gate"]
+
+
+def test_the_old_layer_fades_out_behind_the_held_dim_before_anything_is_renewed(frig):
+    """Operator, 6 Dec: "can't the old widgets ... fade out at settings close before the new ones fade in? Fade out before
+    the dim fades out? Gently." Once the dialog is gone the old widgets (and the parked Visualizer) fade out on the
+    start-up's coordinator while PAUSED stays up; nothing is retired until they are gone; then the renewal and the
+    exit's reveal run as before."""
+    m = frig
+    _startup_revealed(m)
+    _held_fade_out(m)
+    events = _record_order(m)
+    _visit(m)
+    fade = m.manager._settings_exit_fade_out
+    session = m.rig.engine._settings_session
+    assert fade is not None and fade.is_started and session is not None and session.state == s.CLOSING
+    assert not [e for e in events if e[0] == "retire"] and _gates(m) == {1.0} and _paused(m) == {1.0}
+    assert m.manager._settings_input_hold is not None                    # no dialog holds the displays now
+    fade._timeline.setCurrentTime(FADE_OUT_MS // 2)
+    (half,) = _gates(m)
+    assert half == pytest.approx(0.5, abs=0.01) and _paused(m) == {1.0}  # eased, one value everywhere, the dim held
+    assert not [e for e in events if e[0] == "retire"]
+    fade._timeline.setCurrentTime(FADE_OUT_MS)
+    assert m.rig.engine._settings_session is None and m.rig.stops == []
+    before = _gates_before_the_renewal(events)
+    assert before == sorted(before, reverse=True) and len(before) > 2 and before[-1] == 0.0
+    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager._settings_input_hold is None
+
+
+def test_negative_control_without_the_fade_out_the_old_layer_drops_in_one_step(frig):
+    from engine.display_manager import DisplayManager
+
+    m = frig
+    _startup_revealed(m)
+    m.monkeypatch.setattr(DisplayManager, "fade_out_for_settings_exit", lambda self, on_faded: False)
+    events = _record_order(m)
+    _visit(m)
+    assert _gates_before_the_renewal(events) == [0.0]                    # the visible step the fade-out removes
+
+
+def test_the_displays_input_is_held_while_the_old_layer_fades_out(frig):
+    from tests.test_settings_paused_overlay import _exit_gestures, _exits
+
+    m = frig
+    _startup_revealed(m)
+    _held_fade_out(m)
+    exits = _exits(m)
+    _visit(m)
+    sent = sum(_exit_gestures(unit.runtime.window) for unit in m.manager.displays)
+    assert exits == [] and m.manager._settings_input_hold.held == sent
+    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    assert m.manager._settings_input_hold is None and m.rig.stops == []
+
+
+def test_a_process_exit_during_the_fade_out_renews_nothing(frig):
+    """The process exit aborts the session (no close decision): the fade-out's continuation finds no session and does
+    nothing, and the manager's cleanup ends a fade-out still running."""
+    m = frig
+    _startup_revealed(m)
+    _held_fade_out(m)
+    events = _record_order(m)
+    _visit(m)
+    fade = m.manager._settings_exit_fade_out
+    s.abort_session(m.rig.engine)
+    fade._timeline.setCurrentTime(FADE_OUT_MS)
+    assert not [e for e in events if e[0] == "retire"] and m.rig.stops == []
+    assert m.manager._settings_exit_fade_out is None and m.manager._settings_input_hold is None
+
+
+def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
+    from tests.test_settings_live_family_presence_l3a import _retire_manager
+
+    m = frig
+    _startup_revealed(m)
+    _held_fade_out(m)
+    _visit(m)
+    fade = m.manager._settings_exit_fade_out
+    finished: list = []
+    fade.completed.connect(lambda *_: finished.append(True))
+    s.abort_session(m.rig.engine)
+    _retire_manager(m.app, m.manager)
+    assert m.manager._settings_exit_fade_out is None and m.manager._settings_input_hold is None
+    import shiboken6
+    if shiboken6.isValid(fade) and shiboken6.isValid(fade._timeline):
+        fade._timeline.setCurrentTime(FADE_OUT_MS)
+    assert finished == []
 
 
 def test_the_renewed_widgets_are_admitted_behind_the_closed_gate(frig):
@@ -223,6 +334,7 @@ def test_negative_control_without_the_gate_close_the_renewed_widgets_show_at_onc
     _startup_revealed(m)
     m.monkeypatch.setattr(DisplayManager, "_close_gates_for_renewal",
                           lambda self: setattr(self, "_settings_exit_reveal_pending", True))
+    m.monkeypatch.setattr(DisplayManager, "fade_out_for_settings_exit", lambda self, on_faded: False)
     m.monkeypatch.setattr(DisplayManager, "_start_settings_exit_reveal", lambda self: None)
     _visit(m)
     assert m.rig.stops == [] and _gates(m) == {1.0}
@@ -523,6 +635,7 @@ def test_negative_control_without_the_gate_close_the_takeovers_uncover_fades_old
     capable["value"] = False
     monkeypatch.setattr(DisplayManager, "_close_gates_for_renewal",
                         lambda self: setattr(self, "_settings_exit_reveal_pending", True))
+    monkeypatch.setattr(DisplayManager, "fade_out_for_settings_exit", lambda self, on_faded: False)
     changes = _record_cover_changes(m, monkeypatch)
     _visit(m)
     assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 1.0)]

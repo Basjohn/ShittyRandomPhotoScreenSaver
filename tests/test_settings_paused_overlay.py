@@ -281,15 +281,19 @@ def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_se
     _paused_in(sc)
     paused_level = _luma(display.grab())[outside].mean()
     _close(sc.rig)
-    assert sc.rig.stops == [] and sc.manager._settings_exit_reveal is not None
+    # The old layer fades out behind the held dim first, then the renewal and the exit's reveal.
+    assert sc.rig.stops == [] and sc.manager._settings_exit_fade_out is not None
     started = time.monotonic()
     levels = [_luma(display.grab())[outside].mean()]
     assert levels[0] <= paused_level + 1.0, "the exit did not hold behind PAUSED"
-    total_s = (dm.SETTINGS_EXIT_REVEAL_DELAY_MS + dm.SETTINGS_EXIT_REVEAL_DURATION_MS) / 1000.0
-    while sc.manager._settings_exit_reveal is not None and time.monotonic() - started < total_s + 3.0:
+    total_s = (dm.SETTINGS_EXIT_FADE_OUT_MS + dm.SETTINGS_EXIT_REVEAL_DELAY_MS + dm.SETTINGS_EXIT_REVEAL_DURATION_MS) / 1000.0
+
+    def running():
+        return sc.manager._settings_exit_fade_out is not None or sc.manager._settings_exit_reveal is not None
+    while running() and time.monotonic() - started < total_s + 3.0:
         _wait(sc.app, 0.2)
         levels.append(_luma(display.grab())[outside].mean())
-    assert sc.manager._settings_exit_reveal is None, "the exit reveal never ended"
+    assert not running(), "the exit's fade-out and reveal never ended"
     _wait(sc.app, 0.3)
     after = display.grab()
     # Every pixel but a sliver: the renewal re-creates each card's images, and a re-created texture can land elsewhere in
@@ -302,6 +306,52 @@ def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_se
     assert min(rising) > -1.0, f"the reveal darkened on the way: {levels}"
     inside = [level for level in levels if paused_level + 2.0 < level < _luma(before)[outside].mean() - 2.0]
     assert len(inside) >= 3, f"no gradual frames between paused and revealed: {levels}"
+
+
+def test_the_old_widgets_fade_out_gradually_behind_the_held_dim(composed_scene, monkeypatch):
+    """Operator, 6 Dec: "can't the old widgets ... fade out at settings close before the new ones fade in? Fade out before
+    the dim fades out? Gently." Stepped on the real coordinator: half way, the widgets' area is the even blend of the
+    dimmed widgets and the dimmed bare wallpaper; the wallpaper around them holds at the paused level throughout; at the
+    end the widgets are gone while PAUSED is still up."""
+    sc = composed_scene
+    display = sc.display
+    real = dm.DisplayManager.fade_out_for_settings_exit
+
+    def start_paused(self, on_faded):
+        started = real(self, on_faded)
+        if started and self._settings_exit_fade_out is not None:
+            self._settings_exit_fade_out._timeline.pause()
+        return started
+
+    monkeypatch.setattr(dm.DisplayManager, "fade_out_for_settings_exit", start_paused)
+    _paused_in(sc)
+    shown = display.grab()
+    widgets = display.widgets_mask(shown.shape) & _outside_label(display, shown.shape)
+    outside = _outside_label(display, shown.shape) & ~display.widgets_mask(shown.shape)
+    _close(sc.rig)
+    fade = sc.manager._settings_exit_fade_out
+    assert fade is not None and sc.manager._settings_exit_reveal is None
+    fade._timeline.setCurrentTime(dm.SETTINGS_EXIT_FADE_OUT_MS // 2)
+    _settle(sc.app)
+    half = display.grab()
+    fade._timeline.setCurrentTime(dm.SETTINGS_EXIT_FADE_OUT_MS - 1)
+    _settle(sc.app)
+    gone = display.grab()
+    assert sc.manager._settings_exit_fade_out is fade and _overlay_of(sc) == {1.0}     # PAUSED still up, nothing renewed
+    a, b, h = (frame[..., :3].astype(float) for frame in (shown, gone, half))
+    moving = widgets & (np.abs(a - b).max(axis=2) > 24)                 # where the widgets differ from the bare wallpaper
+    assert moving.sum() > 2000
+    blend = np.abs(h - (a + b) / 2.0)[moving].mean()
+    assert blend < 0.2 * np.abs(a - b)[moving].mean(), "half way is not the even blend of shown and gone"
+    for frame in (half, gone):
+        assert abs(_luma(frame)[outside].mean() - _luma(shown)[outside].mean()) < 1.0   # the dim holds
+    fade._timeline.setCurrentTime(dm.SETTINGS_EXIT_FADE_OUT_MS)                         # the renewal and the reveal follow
+    assert sc.manager._settings_exit_fade_out is None and sc.manager._settings_exit_reveal is not None
+
+
+def _overlay_of(sc):
+    return {round(float(unit.runtime.scene_controller._scene_root.property("settingsPausedOpacity")), 3)
+            for unit in sc.manager.displays}
 
 
 def test_negative_control_without_the_paused_edge_the_open_frame_is_not_dimmed(composed_scene, monkeypatch):

@@ -289,6 +289,11 @@ SETTINGS_PAUSED_FADE_MS = 600
 #: lifts, held after the unpark, then the start-up's easing over its length.
 SETTINGS_EXIT_REVEAL_DELAY_MS = QUICK_STARTUP_REVEAL_DELAY_MS
 SETTINGS_EXIT_REVEAL_DURATION_MS = QUICK_STARTUP_REVEAL_DURATION_MS
+#: Before that, once the dialog is gone (operator, 6 Dec: "can't the old widgets ... fade out at settings close before
+#: the new ones fade in? Fade out before the dim fades out? Gently."): the old widgets and the parked Visualizer fade out
+#: behind the held PAUSED dim on the same coordinator, nothing else running, and only then does the renewal replace them
+#: behind the closed gates.
+SETTINGS_EXIT_FADE_OUT_MS = 600
 
 #: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
 _SETTINGS_HELD_INPUT = frozenset({
@@ -380,7 +385,9 @@ class DisplayManager(QObject):
     _settings_paused_opacity = 0.0
     _settings_paused_fade = None
     _settings_paused_faded = None
-    _settings_input_hold = None     # _SettingsInputHold while the open's PAUSED fade runs (no modal dialog yet)
+    _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
+    _settings_exit_fade_out = None  # the close's fade-out of the old layer (QuickStartupRevealCoordinator)
+    _settings_exit_faded_out = None
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -2007,6 +2014,77 @@ class DisplayManager(QObject):
         logger.info("[SETTINGS_SESSION] Exit reveal started generation=%s hold_ms=%d fade_ms=%d opens_gates=%s",
                     generation, SETTINGS_EXIT_REVEAL_DELAY_MS, SETTINGS_EXIT_REVEAL_DURATION_MS, opens_gates)
         coordinator.start()
+
+    def _settings_gates_open(self) -> bool:
+        """Every reveal gate is open and owned by nobody: the start-up reveal has completed (none primed, running or late)
+        and no exit reveal is pending or running."""
+
+        startup = self._quick_startup_reveal
+        return bool(self._startup_reveal_emitted and (startup is None or startup.is_completed)
+                    and not self._late_startup_reveals and self._settings_exit_reveal is None
+                    and not self._settings_exit_reveal_pending)
+
+    def fade_out_for_settings_exit(self, on_faded) -> bool:
+        """Settings has closed (its dialog is gone): fade the old widgets and the parked Visualizer out behind the held
+        PAUSED dim (``SETTINGS_EXIT_FADE_OUT_MS``, the start-up's coordinator, the reveal gates 1 -> 0), holding the
+        displays' input, and run ``on_faded`` once they are gone: the session's close then renews behind the closed
+        gates and the exit's reveal brings the new layer in as the dim lifts. False when there is nothing to fade (a
+        retired manager, no live display, a fade-out already running, or gates a start-up or exit reveal still owns):
+        the caller goes on at once, as before. A cancelled fade-out never calls ``on_faded``."""
+
+        if (self._retired or self._settings_exit_fade_out is not None or not self._live_quick_units()
+                or not self._settings_gates_open()):
+            return False
+        generation = int(self._runtime_generation or 0)
+        manager_ref = weakref.ref(self)
+
+        def _opacity_sink(value: float) -> int:
+            manager = manager_ref()
+            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
+                return 0
+            return manager._apply_quick_startup_reveal_opacity(1.0 - value)
+
+        coordinator = QuickStartupRevealCoordinator(
+            runtime_generation=generation,
+            opacity_sink=_opacity_sink,
+            duration_ms=SETTINGS_EXIT_FADE_OUT_MS,
+            delay_ms=0,
+            parent=self,
+        )
+        coordinator.completed.connect(self._on_settings_exit_fade_out_finished)
+        self._settings_exit_fade_out = coordinator
+        self._settings_exit_faded_out = on_faded
+        self._hold_settings_input()
+        logger.info("[SETTINGS_SESSION] Exit fade-out started generation=%s fade_ms=%d", generation,
+                    SETTINGS_EXIT_FADE_OUT_MS)
+        coordinator.start()
+        return True
+
+    def _on_settings_exit_fade_out_finished(self, generation: int) -> None:
+        coordinator, self._settings_exit_fade_out = self._settings_exit_fade_out, None
+        on_faded, self._settings_exit_faded_out = self._settings_exit_faded_out, None
+        if coordinator is not None:
+            coordinator.deleteLater()
+        logger.info("[SETTINGS_SESSION] Exit fade-out complete generation=%s", generation)
+        try:
+            if on_faded is not None:
+                on_faded()          # the renewal, behind the closed gates, and the exit's reveal
+        finally:
+            self._release_settings_input_hold()
+
+    def _cancel_settings_exit_fade_out(self, *, restore: bool) -> None:
+        """End a running fade-out without its continuation; ``restore`` reopens the gates it was closing."""
+
+        coordinator, self._settings_exit_fade_out = self._settings_exit_fade_out, None
+        self._settings_exit_faded_out = None
+        if coordinator is None:
+            return
+        self._release_settings_input_hold()
+        coordinator.cancel()
+        coordinator.deleteLater()
+        if restore and not self._retired:
+            self._apply_quick_startup_reveal_opacity(1.0)
+        logger.info("[SETTINGS_SESSION] Exit fade-out cancelled restore=%s", restore)
 
     def _on_settings_exit_reveal_finished(self, generation: int) -> None:
         coordinator, self._settings_exit_reveal = self._settings_exit_reveal, None
@@ -3638,6 +3716,7 @@ class DisplayManager(QObject):
         self._settings_session_parked = bool(parked)       # recorded like _display_power_on: an owner built later inherits it
         if not self._retired:
             if parked:
+                self._cancel_settings_exit_fade_out(restore=True)
                 self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
                 self._fade_settings_paused(1.0, start=False)    # the session starts it: fade_in_settings_paused
             elif not self._settings_exit_reveal_pending:
@@ -6731,8 +6810,10 @@ class DisplayManager(QObject):
         """Retire every display generation through its authoritative owner."""
         self._cancel_idle_transition_warmup()
         self._cancel_quick_startup_reveal()
-        # A session's PAUSED fade (and its input hold) and the exit's reveal end with the generation they belong to.
+        # A session's PAUSED fade (and its input hold), the exit's fade-out and its reveal end with the generation they
+        # belong to.
         self._cancel_settings_paused_fade()
+        self._cancel_settings_exit_fade_out(restore=False)
         self._cancel_settings_exit_reveal(open_gates=False)
         self._display_startup_generation += 1
         self._display_startup_ready_expected = set()
