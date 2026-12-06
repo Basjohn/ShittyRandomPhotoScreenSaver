@@ -41,8 +41,9 @@ and settled):
 session was open, the policy's post-barrier collection, every collection of 10 ms or more with the phase it ran in, the
 tracked (unfrozen) and frozen counts at each snapshot, gen2 collections per cycle.
 
-**Gates** (``analyse_settings_session``). ``expect=preserved`` (L1 for the Dashboard): A1 (every identity equal across
-the cycle, with the dialog open too; store change marker unchanged; one dialog, no second instance on a repeated
+**Gates** (``analyse_settings_session``). ``expect=preserved`` (L1 for the Dashboard): A1 (every identity equal with
+the dialog open; after the close every identity the exit keeps is equal and the Visualizer owner is a new one, with no
+child processes accumulated: the gentle partial rebuild, operator 6 Dec; store change marker unchanged; one dialog, no second instance on a repeated
 request; bounded private memory; no new windows, widgets or timers; no dialog-generation object left; swaps continue
 while the dialog is open) and A9's no-change half (no freeze while a session is open, no collection of 10 ms or more
 while one is open, the unfrozen tracked count back at its baseline after each close). ``expect=full-stop`` is the same
@@ -1315,33 +1316,66 @@ class SettingsSessionDriver:
 
 # -- parent side -------------------------------------------------------------------------------------------------------
 
-def _display_key(row: dict) -> tuple:
-    """What identifies one display's owners; two snapshots with equal keys saw the same objects."""
-    keys = ("screen_index", "unit", "runtime", "window", "hwnd", "window_object", "scene_controller", "presenter",
-            "visualizer_owner", "runtime_controller", "engine_worker_link")
+#: What the Settings exit's gentle partial rebuild replaces at every kept close (operator, 6 Dec): the Visualizer owner
+#: and what it owns (its controller, its engine-worker link, the worker process it may start again). The compositor,
+#: the windows, the scene and the presenter stay; the families inside the presenter are renewed too.
+RENEWED_DISPLAY_KEYS = frozenset({"visualizer_owner", "runtime_controller", "engine_worker_link"})
+RENEWED_PROCESS_KEYS = frozenset({"engine_worker_retirements", "child_processes"})
+_DISPLAY_KEYS = ("screen_index", "unit", "runtime", "window", "hwnd", "window_object", "scene_controller", "presenter",
+                 "visualizer_owner", "runtime_controller", "engine_worker_link")
+_PROCESS_KEYS = ("engine", "settings_manager", "application_services", "display_manager", "gc_policy", "beat_engine",
+                 "audio_capture_owner", "engine_worker_retirements")
+
+
+def _display_key(row: dict, *, renewal: bool = False) -> tuple:
+    """What identifies one display's owners; two snapshots with equal keys saw the same objects. ``renewal``: only the
+    owners a kept close keeps (not ``RENEWED_DISPLAY_KEYS``)."""
+    keys = tuple(key for key in _DISPLAY_KEYS if not (renewal and key in RENEWED_DISPLAY_KEYS))
     return tuple(row.get(key) for key in keys) + (tuple(row.get("background_items") or ()),)
 
 
-def _process_key(process: dict) -> tuple:
-    keys = ("engine", "settings_manager", "application_services", "display_manager", "gc_policy", "beat_engine",
-            "audio_capture_owner", "engine_worker_retirements")
-    return tuple(process.get(key) for key in keys) + (tuple(map(tuple, process.get("child_processes") or ())),)
+def _process_key(process: dict, *, renewal: bool = False) -> tuple:
+    keys = tuple(key for key in _PROCESS_KEYS if not (renewal and key in RENEWED_PROCESS_KEYS))
+    children = () if renewal else (tuple(map(tuple, process.get("child_processes") or ())),)
+    return tuple(process.get(key) for key in keys) + children
 
 
-def identities_equal(a: dict, b: dict) -> tuple[bool, list[str]]:
-    """Whether two snapshots saw the same displays, windows and owners; the differing parts when not."""
+def visualizer_renewed(a: dict, b: dict) -> tuple[bool, list[str]]:
+    """Across a kept close: every Visualizer owner before it was replaced (the renewal, never a warm resume), one is
+    still admitted, and the process's children did not accumulate (an engine worker started again replaces its
+    predecessor)."""
     differences = []
-    rows_a = {row.get("screen_index"): _display_key(row) for row in a.get("displays", ())}
-    rows_b = {row.get("screen_index"): _display_key(row) for row in b.get("displays", ())}
+    before = {row.get("screen_index"): row.get("visualizer_owner") for row in a.get("displays", ())
+              if row.get("visualizer_owner")}
+    after = {row.get("screen_index"): row.get("visualizer_owner") for row in b.get("displays", ())
+             if row.get("visualizer_owner")}
+    differences += [f"display {screen}: the Visualizer owner was kept through the close"
+                    for screen, owner in before.items() if after.get(screen) == owner]
+    if before and not after:
+        differences.append("no Visualizer owner after the close")
+    count_a = len(a.get("process", {}).get("child_processes") or ())
+    count_b = len(b.get("process", {}).get("child_processes") or ())
+    if count_b > count_a:
+        differences.append(f"child processes {count_a} -> {count_b}")
+    return not differences, differences
+
+
+def identities_equal(a: dict, b: dict, *, renewal: bool = False) -> tuple[bool, list[str]]:
+    """Whether two snapshots saw the same displays, windows and owners; the differing parts when not. ``renewal``
+    compares only what a kept close keeps (``visualizer_renewed`` judges the rest)."""
+    differences = []
+    rows_a = {row.get("screen_index"): _display_key(row, renewal=renewal) for row in a.get("displays", ())}
+    rows_b = {row.get("screen_index"): _display_key(row, renewal=renewal) for row in b.get("displays", ())}
     if not rows_a or not rows_b:
         differences.append("display windows: none present" if not rows_a and not rows_b
                            else f"display windows: {len(rows_a)} then {len(rows_b)}")
     for screen in sorted(set(rows_a) | set(rows_b), key=str):
         if rows_a.get(screen) != rows_b.get(screen):
             differences.append(f"display {screen}: window/owner identities differ")
-    if _process_key(a["process"]) != _process_key(b["process"]):
-        for key in ("engine", "settings_manager", "application_services", "display_manager", "gc_policy", "beat_engine",
-                    "audio_capture_owner", "engine_worker_retirements", "child_processes"):
+    if _process_key(a["process"], renewal=renewal) != _process_key(b["process"], renewal=renewal):
+        for key in (*_PROCESS_KEYS, "child_processes"):
+            if renewal and key in RENEWED_PROCESS_KEYS:
+                continue
             if a["process"].get(key) != b["process"].get(key):
                 differences.append(f"process owner {key} differs")
     counters_a, counters_b = a["counters"], b["counters"]
@@ -1408,13 +1442,15 @@ def _analyse_cycles(state: dict | None, *, spec: dict, returncode: int | None,
     for cycle in completed:
         before, after = cycle["before"], cycle["after"]
         opened = cycle.get("open")
-        same_after, diff_after = identities_equal(before, after)
+        same_after, diff_after = identities_equal(before, after, renewal=True)     # the exit renews the presentation
+        renewed, diff_renewed = visualizer_renewed(before, after)
         same_open, diff_open = (identities_equal(before, opened) if opened else (False, ["no open snapshot"]))
         marker_equal = before["counters"].get("store_change_marker") == after["counters"].get("store_change_marker")
         changed_cycles += 0 if same_after and same_open else 1
         dialog = cycle.get("dialog", {})
         row = {"index": cycle["index"], "identities_equal_after": same_after, "identities_equal_open": same_open,
                "differences_after": diff_after[:6], "differences_open": diff_open[:6],
+               "visualizer_renewed": renewed, "renewal_differences": diff_renewed[:6],
                "store_marker": (before["counters"].get("store_change_marker"), after["counters"].get("store_change_marker")),
                "store_marker_unchanged": marker_equal, "writes": cycle.get("writes", {}),
                "writes_observed": cycle.get("writes_observed", False),
@@ -2026,6 +2062,8 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
             fail(f"cycle {index}: identities differ with the dialog open: {row['differences_open']}")
         if not rebuilding and not row["identities_equal_after"]:
             fail(f"cycle {index}: identities differ after the close: {row['differences_after']}")
+        if not rebuilding and not row["visualizer_renewed"]:
+            fail(f"cycle {index}: the close did not renew the Visualizer: {row['renewal_differences']}")
         # Only a write with a runtime consumer is a failure (core/settings/session_changes.py: the ``ui`` bucket is
         # dialog state). A marker that moved with no observed write cannot be attributed, so it fails too.
         if not edited and row["runtime_writes"]:

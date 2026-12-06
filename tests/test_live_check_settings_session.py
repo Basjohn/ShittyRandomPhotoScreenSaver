@@ -42,8 +42,19 @@ def _census(timers=6):
             "retired_survivors": {}}
 
 
+def _renew(after, index):
+    """The exit's gentle partial rebuild (operator, 6 Dec): the close keeps the compositor and replaces the Visualizer
+    owner, its controller and its engine-worker link (and retires the old link)."""
+    for row in after["displays"]:
+        for key in ("visualizer_owner", "runtime_controller", "engine_worker_link"):
+            row[key] = row[key] + 1_000 * (index + 1)
+    after["process"]["engine_worker_retirements"] += 1
+
+
 def _cycle(index, base_ns, *, change=False, marker_after=(5, 7), private_after=500.0):
     before, after = _snapshot(), _snapshot(token=2 if change else 1, marker=marker_after, private=private_after)
+    if not change:
+        _renew(after, index)
     opened = _snapshot()
     opened["dialogs_alive"] = 1
     opened["windows"] = [{"screen": 0, "native": {"enabled": True}}]
@@ -137,9 +148,8 @@ def _mixed_cycles():
             cycle = _edit_cycle(index, [made], drain=_view(outstanding=["widgets.family_activation"]))
         elif name == "mode":
             made = _made("mode", "widgets.spotify_visualizer.mode", "widgets.spotify_visualizer", old="a", new="b")
-            cycle = _edit_cycle(index, [made], drain=_view(outstanding=["widgets.spotify_visualizer"]),
-                                activations=[{"phase": "closing", "layer": "owner", "result": True, "mode": "b"}])
-            cycle["edits"]["mode_activation_observed"] = True
+            cycle = _edit_cycle(index, [made], drain=_view(outstanding=["widgets.spotify_visualizer"]))
+            cycle["after"]["displays"][0]["render_identity"] = {"mode_id": "b"}      # the renewed owner's mode
         elif name == "forced-rebuild":
             cycle = _rebuild(index)
         else:
@@ -325,7 +335,7 @@ def test_mixed_actions_and_shared_gates_cannot_silently_pass(fault):
     elif fault == "edit-not-canceled":
         cycles[5]["runtime_edit"]["active_at_open"] = True
     elif fault == "mode-wrong-target":
-        cycles[4]["activation_calls"][0]["mode"] = "wrong"
+        cycles[4]["after"]["displays"][0]["render_identity"] = {"mode_id": "wrong"}
     elif fault == "capability-wrong-direction":
         cycles[2]["edits"]["made"][0]["new"] = True
     elif fault == "final-write":
@@ -660,3 +670,21 @@ def test_the_transition_gate_is_off_unless_asked():
     cycles = _clean()
     result = analyse_settings_session(_state(cycles), spec=SPEC, returncode=0, trace_events=_events(cycles), samples=None)
     assert "photo_transition" not in result["gates"]["A1"]
+
+
+@pytest.mark.parametrize("fault", ["kept-owner", "lost-owner", "child-accumulated"])
+def test_a_close_that_does_not_renew_the_visualizer_fails_the_preserved_gate(fault):
+    """The exit renews the Visualizer at every kept close: an owner kept through the close (a warm resume), none after
+    it, or an accumulated child process fails the run, while the kept compositor still compares equal."""
+    cycles = [_cycle(i, i * 10_000 * MS) for i in range(3)]
+    after = cycles[1]["after"]
+    if fault == "kept-owner":
+        after["displays"][0]["visualizer_owner"] = cycles[1]["before"]["displays"][0]["visualizer_owner"]
+    elif fault == "lost-owner":
+        after["displays"][0]["visualizer_owner"] = None
+    else:
+        after["process"]["child_processes"] = [*after["process"]["child_processes"], (901, "worker", 2.0)]
+    failures = analyse_settings_session(_state(cycles), spec=SPEC, returncode=0)["failures"]
+    assert any("cycle 1: the close did not renew the Visualizer" in f for f in failures)
+    assert not any("identities differ after the close" in f for f in failures)
+

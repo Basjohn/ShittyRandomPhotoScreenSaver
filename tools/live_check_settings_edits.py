@@ -37,11 +37,11 @@ cannot be evaluated is "not proven" and fails the run, it never passes):
   pass proves a file was written and nothing about what a widget or dimming edit shows. The pixel proof of those is
   ``tests/test_settings_live_pixels_l2.py`` (a composed display, offscreen).
 
-``expect=live``: decision keep, display identities and generations kept, no activation at close.
-``expect=close-apply``: decision keep, identities kept, one same-mode activation at close for ``look`` (none for
-``otherlook`` alone). ``expect=rebuild``: decision rebuild with the edited key among its reasons and the generation
-replaced. A cycle with ``revert`` is judged as ``live`` whatever ``expect`` says (the display returned, the close keeps
-the generation and activates nothing).
+Every kept close is the gentle partial rebuild (operator, 6 Dec): the compositor's identities and the generation are
+kept, the Visualizer owner is a new one admitted from the store, and nothing is activated on an owner at the close.
+``expect=live`` and ``expect=close-apply`` both judge that; ``close-apply`` with ``mode`` also requires the renewed
+owner to run the edited mode. ``expect=rebuild``: decision rebuild with the edited key among its reasons and the
+generation replaced. A cycle with ``revert`` is judged as ``live`` whatever ``expect`` says.
 """
 from __future__ import annotations
 
@@ -509,14 +509,15 @@ def _generation(snapshot: dict) -> Any:
 
 
 def _judge_close(gates: _Gates, index: int, cycle: dict, record: dict, expect: str, chrome: str | None) -> None:
-    from tools.live_check_settings_session import identities_equal
+    from tools.live_check_settings_session import identities_equal, visualizer_renewed
 
     decision = cycle.get("close_decision")
     if not decision:
         gates.add("close", index, NOT_PROVEN, "no close decision was recorded")
         return
     before, after = cycle["before"], cycle["after"]
-    same, differences = identities_equal(before, after)
+    same, differences = identities_equal(before, after, renewal=True)
+    renewed, renewal_differences = visualizer_renewed(before, after)
     generation = (_generation(before), _generation(after))
     names = [n for n in record.get("names", []) if n != "revert"]
     made = {m["name"]: m for m in record.get("made") or ()}
@@ -557,21 +558,21 @@ def _judge_close(gates: _Gates, index: int, cycle: dict, record: dict, expect: s
         problems.append("the close rebuilt")
     if not same:
         problems.append(f"display identities changed {differences[:3]}")
+    if not renewed:
+        problems.append(f"the close did not renew the Visualizer {renewal_differences[:3]}")
     if generation[0] != generation[1]:
         problems.append("the generation changed")
-    wants_activation = effective == "close-apply" and bool({"look", "mode"} & set(names))
-    if wants_activation and len(admitted) != 1:
-        problems.append(f"expected one admitted same-mode activation at the close, saw {len(admitted)}")
-    if wants_activation and "mode" in made and len(admitted) == 1 and admitted[0].get("mode") != made["mode"]["new"]:
-        problems.append(f"mode activation targeted {admitted[0].get('mode')!r}, expected {made['mode']['new']!r}")
-    if not wants_activation and activations:
-        problems.append(f"{len(activations)} activation(s) at the close, none expected")
-    activation_observed = (record.get("mode_activation_observed", False) if "mode" in names
-                           else record.get("activation_observed", True))
-    if not activation_observed and wants_activation:
-        problems = [p for p in problems if "activation" not in p]
-        gates.add("close", index, NOT_PROVEN, "the activation could not be observed (no owner hook installed)")
-        return
+    if activations:
+        problems.append(f"{len(activations)} activation(s) on an owner at the close, none expected (the renewal "
+                        "admits a fresh owner)")
+    if effective == "close-apply" and "mode" in made:
+        running = {(row.get("render_identity") or {}).get("mode_id") for row in after.get("displays", ())
+                   if row.get("visualizer_owner")} - {None}
+        if not running:
+            gates.add("close", index, NOT_PROVEN, "the renewed owner's mode was not recorded; " + evidence)
+            return
+        if running != {made["mode"]["new"]}:
+            problems.append(f"the renewed Visualizer runs {sorted(map(str, running))}, expected {made['mode']['new']!r}")
     gates.add("close", index, FAIL if problems else PASS, ("; ".join(problems) + "; " if problems else "") + evidence)
 
 

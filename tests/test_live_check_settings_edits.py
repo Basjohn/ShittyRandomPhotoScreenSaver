@@ -435,8 +435,9 @@ def _live(index):
 
 
 def _closeapply(index, **kw):
+    """A held look edit: the close renews the Visualizer (no activation on an owner; a manager-layer call is ignored)."""
     return _edit_cycle(index, [LOOK], drain=_view(outstanding=["widgets.spotify_visualizer"]),
-                       activations=[{"layer": "manager", "phase": "closing", "result": True}, OWNER_AT_CLOSE], **kw)
+                       activations=[{"layer": "manager", "phase": "closing", "result": True}], **kw)
 
 
 def _rebuild(index):
@@ -461,12 +462,20 @@ def test_capability_is_held_while_open_then_keeps_the_generation_without_activat
     assert _statuses(_analyse([cycle], "close-apply", edit="capability"))["while_open"] == "fail"
 
 
-def test_mode_request_evidence_missing_from_an_older_record_is_not_proven():
+def test_a_record_without_the_renewed_owners_mode_is_not_proven():
     mode = _made("mode", "widgets.spotify_visualizer.mode", "widgets.spotify_visualizer", old="a", new="b")
     cycle = _edit_cycle(0, [mode], drain=_view(outstanding=["widgets.spotify_visualizer"]))
     result = _analyse([cycle], "close-apply", edit="mode")
     assert _statuses(result)["close"] == "not_proven"
     assert any("NOT PROVEN close" in failure for failure in result["failures"])
+
+
+@pytest.mark.parametrize("running, status", [("b", "pass"), ("a", "fail")])
+def test_a_mode_edit_passes_only_when_the_renewed_owner_runs_the_new_mode(running, status):
+    mode = _made("mode", "widgets.spotify_visualizer.mode", "widgets.spotify_visualizer", old="a", new="b")
+    cycle = _edit_cycle(0, [mode], drain=_view(outstanding=["widgets.spotify_visualizer"]))
+    cycle["after"]["displays"][0]["render_identity"] = {"mode_id": running}
+    assert _statuses(_analyse([cycle], "close-apply", edit="mode"))["close"] == status
 
 
 def test_a_live_edit_that_was_held_or_failed_while_open_fails():
@@ -502,22 +511,22 @@ def test_chrome_that_shows_nothing_in_the_session_is_not_proven():
     assert _statuses(summary)["while_open"] == "not_proven" and any(f.startswith("NOT PROVEN") for f in summary["failures"])
 
 
-def test_a_close_apply_cycle_passes_with_one_same_mode_activation_at_close():
+def test_a_close_apply_cycle_passes_with_a_renewed_owner_and_no_activation_at_close():
     summary = _analyse(_two(_closeapply), "close-apply", edit="look")
     assert summary["failures"] == [] and set(_statuses(summary).values()) == {"pass"}
 
 
-def test_look_applied_while_open_no_activation_or_two_fail():
-    applied = _edit_cycle(0, [LOOK], drain=_view(["widgets.spotify_visualizer"], applies=1),
-                          activations=[OWNER_AT_CLOSE])
+def test_look_applied_while_open_an_activation_at_close_or_a_kept_owner_fails():
+    applied = _edit_cycle(0, [LOOK], drain=_view(["widgets.spotify_visualizer"], applies=1))
     assert _statuses(_analyse([applied], "close-apply", edit="look"))["while_open"] == "fail"
-    none = _edit_cycle(0, [LOOK], drain=_view(outstanding=["widgets.spotify_visualizer"]))
-    assert _statuses(_analyse([none], "close-apply", edit="look"))["close"] == "fail"
-    twice = _closeapply(0)
-    twice["activation_calls"].append(OWNER_AT_CLOSE)
-    assert _statuses(_analyse([twice], "close-apply", edit="look"))["close"] == "fail"
-    counted = _edit_cycle(0, [LOOK], drain=_view(outstanding=["widgets.spotify_visualizer"], applies=1),
-                          activations=[OWNER_AT_CLOSE])
+    activated = _closeapply(0)
+    activated["activation_calls"].append(OWNER_AT_CLOSE)
+    assert _statuses(_analyse([activated], "close-apply", edit="look"))["close"] == "fail"
+    kept = _closeapply(0)
+    kept["after"]["displays"][0].update({key: kept["before"]["displays"][0][key] for key in
+                                         ("visualizer_owner", "runtime_controller", "engine_worker_link")})
+    assert _statuses(_analyse([kept], "close-apply", edit="look"))["close"] == "fail"       # a warm resume
+    counted = _edit_cycle(0, [LOOK], drain=_view(outstanding=["widgets.spotify_visualizer"], applies=1))
     assert _statuses(_analyse([counted], "close-apply", edit="look"))["while_open"] == "fail"
 
 
@@ -527,11 +536,6 @@ def test_otherlook_passes_with_no_activation_and_fails_with_one():
     assert _analyse([clean], "close-apply", edit="otherlook")["failures"] == []
     noisy = _edit_cycle(0, [OTHER], drain=_view(outstanding=["widgets.spotify_visualizer"]), activations=[OWNER_AT_CLOSE])
     assert _statuses(_analyse([noisy], "close-apply", edit="otherlook"))["close"] == "fail"
-
-
-def test_an_unobserved_activation_is_not_proven_for_a_look_edit():
-    cycle = _edit_cycle(0, [LOOK], drain=_view(outstanding=["widgets.spotify_visualizer"]), observed=False)
-    assert _statuses(_analyse([cycle], "close-apply", edit="look"))["close"] == "not_proven"
 
 
 def test_a_rebuild_cycle_passes_and_fails_when_the_generation_is_kept_or_no_reason_names_the_key():
