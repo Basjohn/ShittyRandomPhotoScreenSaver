@@ -343,3 +343,40 @@ def test_memory_probe_names_a_retired_generation_kept_by_a_cycle_and_what_a_coll
     assert row["collect"]["garbage_qobjects"] == {"_Cycle": 1} and row["collect"]["unreachable"] >= 1
     assert "delta" in row and (tmp_path / "settings_roundtrip_memory.json").exists()
     assert probe._survivors("display:1") == {}                                  # the collection freed it
+
+
+def test_native_census_names_each_qtimers_owner_chain(qt_app):
+    from PySide6.QtCore import QTimer
+
+    holder = QObject(QCoreApplication.instance())
+    holder.setObjectName("census_timer_holder")
+    timer = QTimer(holder)
+    timer.setSingleShot(True)
+    timer.setInterval(250)
+    try:
+        owners = roundtrip.RoundTripMemoryProbe._native_qt_census()["qtimer_owners"]
+        chain = next(key for key in owners if "QObject(census_timer_holder)" in key)
+        assert chain.startswith("QTimer[250ms single] < QObject(census_timer_holder) < ")
+    finally:
+        holder.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_tracemalloc_diffs_each_later_exit_against_the_first_warm_one(tmp_path):
+    import tracemalloc
+
+    started = not tracemalloc.is_tracing()
+    if started:
+        tracemalloc.start(1)
+    try:
+        probe = roundtrip.RoundTripMemoryProbe(("census", "tracemalloc"), out_dir=tmp_path)
+        assert "vs_warm" not in probe._tracemalloc_diff("0:after")             # the first exit warms up
+        assert "vs_warm" not in probe._tracemalloc_diff("1:after")             # the baseline
+        kept = [bytearray(64) for _ in range(2_000)]
+        assert "vs_warm" not in probe._tracemalloc_diff("2:before")
+        rows = probe._tracemalloc_diff("2:after")["vs_warm"]
+        assert any("test_live_check_settings_roundtrip.py" in row["site"] and row["count"] >= 2_000 for row in rows)
+        del kept
+    finally:
+        if started:
+            tracemalloc.stop()

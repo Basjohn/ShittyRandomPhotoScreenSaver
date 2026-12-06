@@ -425,6 +425,33 @@ def test_a_stale_first_frame_after_resume_fails_a1():
     assert any("stale" in f for f in failures)
 
 
+def _with_exit_fade_out(cycles, *, stale_until_ms, finished_ms=600):
+    """Each close fades the old layer out (``fade_out_for_settings_exit``): the parked Visualizer's old revision is drawn
+    from the close until ``stale_until_ms`` after it, the fade-out's end is noted at ``finished_ms``."""
+    events = _events(cycles)
+    for cycle in cycles:
+        close = cycle["close_perf_ns"]
+        cycle["exit_fade_out"] = [{"edge": "start", "result": True, "perf_ns": close + MS},
+                                  {"edge": "finished", "perf_ns": close + finished_ms * MS}]
+        events.extend((ts, 4, 0, 1, 0) for ts in range(close + MS, close + stale_until_ms * MS, 16 * MS))
+    events.sort()
+    return events
+
+
+def test_the_exit_fade_outs_old_frame_is_allowed_until_the_fade_out_ends():
+    cycles = _clean()
+    summary = _run(cycles, trace_events=_with_exit_fade_out(cycles, stale_until_ms=640))
+    assert not [f for f in summary["failures"] if "stale" in f or "current" in f]
+    resume = summary["gates"]["A1"]["resume"][0]
+    assert resume["stale_consumes_in_fade_out"] > 30 and resume["first_current_consume_after_close_ms"] is not None
+
+
+def test_a_stale_frame_after_the_exit_fade_out_ends_fails_a1():
+    cycles = _clean()
+    failures = _run(cycles, trace_events=_with_exit_fade_out(cycles, stale_until_ms=900))["failures"]
+    assert any("after the exit fade-out ended" in f for f in failures)
+
+
 def test_pacing_that_degrades_after_the_cycles_fails_a1():
     cycles = _clean()
     failures = _run(cycles, trace_events=_events(cycles, slow_after=True))["failures"]
@@ -455,6 +482,27 @@ def test_a_freeze_while_open_and_a_slow_collection_fail_a9():
                    events=[{"event": "freeze", "at": 25.0, "session_open": True, "result": True, "phase": "open"}])
     summary = analyse_settings_session(state, spec=SPEC, returncode=0, trace_events=_events(cycles), samples=None)
     assert summary["gates"]["A9"]["failures"] and len(summary["gates"]["A9"]["failures"]) == 2
+
+
+def test_the_reveal_freeze_inside_a_long_settle_is_judged_by_the_dialog_not_the_drivers_window():
+    cycles = _clean()
+    gone = {"session_open": True, "result": True, "phase": "closing", "dialog_alive": False,
+            "engine_dialog_active": False}
+    state = _state(cycles, events=[{"event": "reveal_freeze_edge", "at": 27.7, **gone},
+                                   {"event": "freeze", "at": 27.8, **gone}])
+    summary = analyse_settings_session(state, spec=SPEC, returncode=0, trace_events=_events(cycles), samples=None)
+    assert not [f for f in summary["gates"]["A9"]["failures"] if "freeze" in f]
+    assert summary["gates"]["A9"]["freezes_in_settle_after_the_dialog"] == 2
+
+
+@pytest.mark.parametrize("alive", [{"dialog_alive": True}, {"engine_dialog_active": True}])
+def test_a_freeze_while_the_dialog_can_still_be_alive_fails_a9(alive):
+    cycles = _clean()
+    event = {"event": "freeze", "at": 25.0, "session_open": True, "result": True, "phase": "closing",
+             "dialog_alive": False, "engine_dialog_active": False, **alive}
+    summary = analyse_settings_session(_state(cycles, events=[event]), spec=SPEC, returncode=0,
+                                       trace_events=_events(cycles), samples=None)
+    assert any("GC freeze ran" in f for f in summary["gates"]["A9"]["failures"])
 
 
 def test_the_unfrozen_tracked_count_must_return_after_each_close():

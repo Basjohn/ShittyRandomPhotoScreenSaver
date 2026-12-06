@@ -472,7 +472,7 @@ class SettingsSessionDriver:
 
         def recorded_reveal(engine, *args, **kwargs):
             driver._event("reveal_freeze_edge", generation=getattr(engine, "_runtime_generation", None),
-                          session_open=driver.session_open)
+                          session_open=driver.session_open, **driver._dialog_state())
             try:
                 return reveal(engine, *args, **kwargs)
             finally:
@@ -482,7 +482,8 @@ class SettingsSessionDriver:
 
         def recorded_freeze(policy, *args, **kwargs):
             result = freeze(policy, *args, **kwargs)
-            driver._event("freeze", result=bool(result), session_open=driver.session_open, phase=driver.phase)
+            driver._event("freeze", result=bool(result), session_open=driver.session_open, phase=driver.phase,
+                          **driver._dialog_state())
             return result
 
         thaw = policy_class.thaw_for_runtime_retirement
@@ -555,6 +556,22 @@ class SettingsSessionDriver:
             return result
 
         patches = [(manager_class, "set_settings_session_park", recorded_park)]
+        fade_out = getattr(manager_class, "fade_out_for_settings_exit", None)
+        fade_out_done = getattr(manager_class, "_on_settings_exit_fade_out_finished", None)
+        if callable(fade_out) and callable(fade_out_done):
+            # The close fades the old layer (the parked Visualizer's last frame with it) out before the renewal: the
+            # resume gate allows that frame until the fade-out's end.
+            def recorded_fade_out(manager, *args, **kwargs):
+                result = fade_out(manager, *args, **kwargs)
+                driver._note("exit_fade_out", {"edge": "start", "result": bool(result)})
+                return result
+
+            def recorded_fade_out_done(manager, *args, **kwargs):
+                driver._note("exit_fade_out", {"edge": "finished"})
+                return fade_out_done(manager, *args, **kwargs)
+
+            patches += [(manager_class, "fade_out_for_settings_exit", recorded_fade_out),
+                        (manager_class, "_on_settings_exit_fade_out_finished", recorded_fade_out_done)]
         if owner_class is not None:
             preset_change = owner_class.request_preset_change
 
@@ -610,6 +627,12 @@ class SettingsSessionDriver:
         for owner, name, value in patches:
             setattr(owner, name, value)
         gc.callbacks.append(self._gc_callback)
+
+    def _dialog_state(self) -> dict:
+        """At a GC freeze: can the session's dialog objects still be alive (the dialog's weakref, the engine's flag)?"""
+        engine = self._engine()
+        return {"dialog_alive": bool(self._dialog_ref is not None and self._dialog_ref() is not None),
+                "engine_dialog_active": bool(getattr(engine, "_settings_dialog_active", False))}
 
     def _note(self, kind: str, entry: dict) -> None:
         """One observed call of the product (park edge, activation request) in the running cycle, with the driver's phase
@@ -1713,6 +1736,8 @@ PARK_SETTLE_MS = 700.0
 #: Pacing windows (ns): the baseline before the first request and the window after the last cycle's settle.
 PACING_WINDOW_S = 10.0
 PACING_SKIP_AFTER_SETTLE_S = 1.0
+#: The parked Visualizer's last frame may still be drawn this long after the exit fade-out's end (frames in flight).
+EXIT_FADE_STALE_SLACK_MS = 100
 #: Each post-cycles pacing percentile may exceed the baseline's by this factor plus this many ms (the run's own noise).
 PACING_FACTOR, PACING_SLACK_MS = 1.25, 1.0
 #: Private bytes after the cycles over the run's own pre-cycle level (in-runner readings, MB); the first open pays once.
@@ -1870,6 +1895,15 @@ def _gate_visualizer_park(completed, events, samples, gates, fail) -> None:
     gates["A1"]["visualizer_while_open"] = rows
 
 
+def _freeze_inside_session(event: dict) -> bool:
+    """A GC freeze could capture the session's objects while its dialog lives or the engine still marks it active. The
+    driver's own window (request to settle) judges only state recorded before those fields: a kept close is idle right
+    after its collection, and a long ``settle`` holds the window over the exit reveal's own freeze."""
+    if "dialog_alive" in event:
+        return bool(event["dialog_alive"] or event.get("engine_dialog_active"))
+    return bool(event.get("session_open"))
+
+
 def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
     """A1 (b): the first frame after each close is a current one; settled pacing and memory are within the run's own
     pre-cycle baseline."""
@@ -1884,19 +1918,40 @@ def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
         close = cycle.get("close_perf_ns")
         if close is None:
             continue
-        first = next((entry for entry in consumed if entry[0] >= close), None)
+        end = cycle.get("settled_perf_ns") or float("inf")
+        after = [entry for entry in consumed if close <= entry[0] < end]
+        first = after[0] if after else next((entry for entry in consumed if entry[0] >= close), None)
         if first is None:
             fail(f"cycle {cycle['index']}: no Visualizer frame was consumed after the close (it never resumed)")
             resumes.append({"index": cycle["index"], "first_consumed": None})
             continue
+        # The close's fade-out (``fade_out_for_settings_exit``) draws the parked Visualizer's last frame while the old
+        # layer fades behind the held dim: that frame is stale by design until the fade-out ends; the renewed layer's
+        # first frame must be a current one.
+        fade_end = next((note["perf_ns"] for note in cycle.get("exit_fade_out", []) if note.get("edge") == "finished"),
+                        None)
+        stale_until = fade_end + int(EXIT_FADE_STALE_SLACK_MS * 1e6) if fade_end is not None else close
+        fresh = next((entry for entry in after if entry[2] >= close), None)
+        late_stale = [entry for entry in after if entry[2] < close and entry[0] >= stale_until]
         published_at = first[2]
         entry = {"index": cycle["index"], "first_consume_after_close_ms": round((first[0] - close) / 1e6, 1),
                  "revision_published_after_close": published_at >= close,
-                 "revision_age_ms": round((first[0] - published_at) / 1e6, 1)}
+                 "revision_age_ms": round((first[0] - published_at) / 1e6, 1),
+                 "fade_out_finished_after_close_ms": (round((fade_end - close) / 1e6, 1) if fade_end is not None
+                                                      else None),
+                 "stale_consumes_in_fade_out": sum(1 for e in after if e[2] < close and e[0] < stale_until),
+                 "first_current_consume_after_close_ms": (round((fresh[0] - close) / 1e6, 1) if fresh is not None
+                                                          else None)}
         resumes.append(entry)
-        if published_at < close:
+        if fade_end is None and published_at < close:
             fail(f"cycle {cycle['index']}: the first frame consumed after the close is stale (revision {first[1]} was "
                  f"published {(close - published_at) / 1e6:.0f} ms before the close)")
+        elif fade_end is not None and late_stale:
+            stale = late_stale[0]
+            fail(f"cycle {cycle['index']}: a stale frame was consumed {(stale[0] - fade_end) / 1e6:.0f} ms after the "
+                 f"exit fade-out ended (revision {stale[1]}, published {(close - stale[2]) / 1e6:.0f} ms before the close)")
+        if fresh is None and after:
+            fail(f"cycle {cycle['index']}: no current Visualizer frame was consumed between the close and the settle")
     gates["A1"]["resume"] = resumes
     first_request = min((c["request_perf_ns"] for c in completed if "request_perf_ns" in c), default=None)
     last_settled = max((c["settled_perf_ns"] for c in completed if "settled_perf_ns" in c), default=None)
@@ -2164,8 +2219,11 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
             "slow_collections": [item for i, item in enumerate(state.get("gc_slow_collections", []))
                                  if i in recovery["slow_indices"]],
             "scope": "post-dialog retirement/reveal only; kept close-collection limits are unchanged"}
-    opened_events = [e for i, e in enumerate(state.get("events", [])) if e["event"] in ("freeze", "reveal_freeze_edge")
-                     and e.get("session_open") and e.get("result", True) and i not in recovery["event_indices"]]
+    freezes = [(i, e) for i, e in enumerate(state.get("events", [])) if e["event"] in ("freeze", "reveal_freeze_edge")
+               and e.get("result", True) and i not in recovery["event_indices"]]
+    opened_events = [e for _i, e in freezes if _freeze_inside_session(e)]
+    gates["A9"]["freezes_in_settle_after_the_dialog"] = sum(1 for _i, e in freezes
+                                                             if e.get("session_open") and not _freeze_inside_session(e))
     for event in opened_events:
         a9["failures"].append(f"a GC freeze ran while a Settings session was open ({event['event']} at {event['at']} s, "
                               f"phase {event.get('phase')})")

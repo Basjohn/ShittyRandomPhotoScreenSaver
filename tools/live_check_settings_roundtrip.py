@@ -93,6 +93,21 @@ def _type_name(obj) -> str:
     return f"{getattr(kind, '__module__', '?')}.{kind.__qualname__}"
 
 
+def _timer_owner_chain(timer) -> str:
+    """``QTimer[1000ms single active] < Parent(name) < ...``: which owner keeps a timer (four ancestors at most)."""
+    try:
+        flags = " ".join(flag for flag, on in (("single", timer.isSingleShot()), ("active", timer.isActive())) if on)
+        parts = [f"QTimer[{timer.interval()}ms{' ' + flags if flags else ''}]"]
+        parent = timer.parent()
+        while parent is not None and len(parts) < 5:
+            name = parent.objectName()
+            parts.append(f"{type(parent).__name__}({name})" if name else type(parent).__name__)
+            parent = parent.parent()
+        return " < ".join(parts)
+    except RuntimeError:
+        return "QTimer[deleted]"
+
+
 def _top_deltas(now: dict, before: dict, top: int) -> list:
     keys = set(now) | set(before)
     deltas = [(key, now.get(key, 0) - before.get(key, 0)) for key in keys]
@@ -112,6 +127,7 @@ class RoundTripMemoryProbe:
         self.observations: list[dict] = []
         self._previous: dict | None = None
         self._previous_snapshot = None
+        self._warm_snapshot = None
         self._previous_map = None
         # generation label -> {"python": [(label, weakref)], "native": {token: label}}
         self._generations: dict[str, dict] = {}
@@ -255,7 +271,7 @@ class RoundTripMemoryProbe:
         if self.collect:
             row["collect"] = self._collect(memory)
         if self.tracemalloc:
-            row["tracemalloc"] = self._tracemalloc_diff()
+            row["tracemalloc"] = self._tracemalloc_diff(index)
         if "map" in self.levels:
             row["memory_map"] = self._memory_map(index)
         previous = self._previous
@@ -341,7 +357,10 @@ class RoundTripMemoryProbe:
 
         # Never findChildren here: it re-parents every wrapper it returns under the (long-lived) root, so each widget
         # layer the census walked stayed behind as invalid wrappers once retired (the 6 Dec census's ~1,340 per exit).
+        from PySide6.QtCore import QTimer
+
         children = Counter()
+        timer_owners = Counter()
         seen = set()
         engines = 0
         try:
@@ -360,11 +379,13 @@ class RoundTripMemoryProbe:
                     if key not in seen:
                         seen.add(key)
                         children[type(child).__name__] += 1
+                        if isinstance(child, QTimer):
+                            timer_owners[_timer_owner_chain(child)] += 1
             except RuntimeError:
                 continue
         return {"windows": len(windows), "top_level_widgets": len(widgets), "all_widgets": all_widgets,
                 "app_tree_qobjects": sum(children.values()), "qml_engines_under_windows": engines,
-                "children_by_class": dict(children)}
+                "children_by_class": dict(children), "qtimer_owners": dict(timer_owners)}
 
     @staticmethod
     def _gl_accounting(engine) -> dict:
@@ -435,7 +456,7 @@ class RoundTripMemoryProbe:
                 "private_drop_mb": round(before["private_mb"] - after["private_mb"], 1),
                 "memory_before": before, "memory_after": after}
 
-    def _tracemalloc_diff(self) -> dict:
+    def _tracemalloc_diff(self, index="") -> dict:
         import tracemalloc
 
         if not tracemalloc.is_tracing():
@@ -451,6 +472,16 @@ class RoundTripMemoryProbe:
                          "count": stat.count_diff} for stat in snapshot.compare_to(previous, group)[: self.TOP]]
             result["by_line"] = rows("lineno")
             result["by_file"] = rows("filename")
+        # Steady growth per exit: every later reveal against the first warm one (cycle 1), which the frozen generation
+        # hides from the type census (gc.get_objects never lists frozen objects) but not from tracemalloc.
+        label = str(index)
+        if label.endswith(":after") and not label.startswith("0:"):
+            if self._warm_snapshot is None:
+                self._warm_snapshot = snapshot
+            else:
+                result["vs_warm"] = [{"site": str(stat.traceback), "size_kb": round(stat.size_diff / 1024, 1),
+                                      "count": stat.count_diff}
+                                     for stat in snapshot.compare_to(self._warm_snapshot, "lineno")[: self.TOP * 2]]
         return result
 
     def _memory_map(self, index) -> dict:
