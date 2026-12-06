@@ -86,7 +86,9 @@ def test_hidden_preset_activation_rebases_motion_before_first_target_capture(mon
               reset_floor_state=lambda:None,get_generation_id=lambda:4,get_activation_id=lambda:5)
     controller=NS(mode_id=MODE,ensure_engine=lambda:engine,stop_logical_runtime=lambda:True,
                   record_resolved_activation=lambda _:None,presentation_state=state,
-                  thread_manager=None,process_supervisor=None,playing=True,logical_tick_state=NS())
+                  thread_manager=None,process_supervisor=None,playing=True,logical_tick_state=NS(),
+                  display_motion_span_px=None,set_display_motion_span_px=lambda _:None,
+                  render_bridge=NS(discard_pending=lambda:None))
     owner=QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
     owner._controller=controller
     owner._runtime=NS(bind_visualizer_render_source=lambda *a,**kw:object())

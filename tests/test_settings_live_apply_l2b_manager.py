@@ -36,8 +36,16 @@ def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bo
 
     monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
-    screens = list(QGuiApplication.screens())
-    monkeypatch.setattr(QGuiApplication, "screens", staticmethod(lambda: [screens[0], screens[0]]))
+    real_screens = QGuiApplication.screens
+
+    def two_of_the_first_screen():
+        # Resolved afresh at every call, never captured: both units sit on the one real screen, and a unit's window
+        # closing invalidates the Python wrapper it was handed (the C++ screen lives), so a held wrapper would be dead
+        # for the next unit built (a fresh start after a retirement) once an earlier test left a wrapper to invalidate.
+        first = real_screens()[0]
+        return [first, first]
+
+    monkeypatch.setattr(QGuiApplication, "screens", staticmethod(two_of_the_first_screen))
     settings_manager.set("widgets.clock2.enabled", True)
     if unentried:
         settings_manager.set("widgets.steam.enabled", True)

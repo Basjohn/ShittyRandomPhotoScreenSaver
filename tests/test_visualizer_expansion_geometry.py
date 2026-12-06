@@ -66,6 +66,9 @@ def _ordinary(card: str, display: str, *, mode: str = "extruded_bubble", chrome:
                                 **CHROMES[chrome], **CARDS[card])
 
 
+FRAMELESS_MODES = ("sphere", "extruded_spectrum")
+
+
 def _expanded(card: str, display: str, *, mode: str = "extruded_bubble", chrome: str = "shadow_se"):
     size, dpr = DISPLAYS[display]
     ordinary = _ordinary(card, display, mode=mode, chrome=chrome)
@@ -146,7 +149,7 @@ def test_shell_clip_chrome_and_orientation_are_the_ordinary_records(display):
     assert (expanded.scene_fade, expanded.content_fade) == (ordinary.scene_fade, ordinary.content_fade)
 
 
-@pytest.mark.parametrize("mode", ("sphere", "extruded_spectrum"))
+@pytest.mark.parametrize("mode", FRAMELESS_MODES)
 def test_a_frameless_viewport_mode_keeps_its_own_policy(mode):
     ordinary, expanded = _expanded("canonical", "21x9", mode=mode)
     assert expanded.clip_policy is ordinary.clip_policy is VisualizerClipPolicy.VIEWPORT_RECT
@@ -199,11 +202,15 @@ def test_invalid_inputs_are_refused():
 # ------------------------------------------------------------------------------- the production owner's route
 
 
-def card_inset():
-    """The replay card's chrome (``tools/expanded_visualizer_evidence.CARD``: a border, no shadow) plus the gap."""
+def card_inset(mode="extruded_bubble"):
+    """The replay card's chrome (``tools/expanded_visualizer_evidence.CARD``: a border, no shadow) plus the gap. A
+    frameless viewport mode (Sphere, Extruded Spectrum: wallpaper fullscreen since 7377ce9c8) draws no card chrome, so
+    its expanded rect is inset by the gap alone (``test_a_frameless_viewport_mode_keeps_its_own_policy``)."""
     from tools.expanded_visualizer_evidence import CARD
 
     assert CARD["shadow_enabled"] is False
+    if mode in FRAMELESS_MODES:
+        return EXPANDED_CARD_EDGE_GAP
     return CARD["border_width"] + EXPANDED_CARD_EDGE_GAP
 
 
@@ -275,7 +282,13 @@ def test_published_logical_frames_are_identical_ordinary_and_expanded(qt_app, lo
     ordinary = _replay(qt_app, clip, mode)
     from_first = _replay(qt_app, clip, mode, expand_at=0)
     mid_clip = _replay(qt_app, clip, mode, expand_at=40, collapse_at=260, animate=True)
-    margin = card_inset()
+    margin = card_inset(mode)
+    # Negative control: the frameless list is the product's own shell policy, and a card mode keeps its border.
+    assert (_ordinary("canonical", "21x9", mode=mode).shell_policy is not VisualizerShellPolicy.CARD) == (
+        mode in FRAMELESS_MODES)
+    from tools.expanded_visualizer_evidence import CARD
+
+    assert card_inset("extruded_bubble") == card_inset("sphere") + CARD["border_width"]
     assert from_first["drawn"][0] == (margin, margin, from_first["display"][2] - 2 * margin,
                                       from_first["display"][3] - 2 * margin)
     # The committed metrics in every view (extent, rotations, CUSTOM override) are the ordinary owner's.

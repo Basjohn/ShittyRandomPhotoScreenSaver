@@ -88,6 +88,8 @@ PNG_NOT_EVIDENCE = {
                                     "linux_appimage_package.py (product assets)",
     "tools/live_check_stills.py":"the live check's --stills: PNGs inside the live check's own run folder "
                                   "(artifact_paths.evidence_dir), written in place so a failed run keeps its stills",
+    "tools/live_check_settings_session.py": "only names the still file tools/live_check_stills.py writes (an f-string "
+                                            "in its stills.json entry); the session driver itself saves no image",
 }
 
 # logs/<name> path parts tools may name: the app's own logs and the operator's recordings (both inputs).

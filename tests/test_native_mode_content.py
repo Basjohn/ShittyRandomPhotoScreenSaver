@@ -327,7 +327,10 @@ def test_the_cores_conventions_cover_what_the_python_2d_renderers_take_from_the_
     for name in ("devcurve.py", "bubble.py", "oscilloscope.py"):
         source = (folder / name).read_text(encoding="utf-8")
         taken = card_members(source)
-        assert {"uMatrix"} < taken, name                                    # the scan sees each renderer's card
+        # 5a023f75b (29 Nov) removed the Python draw code: no renderer's values take anything from the frame any more
+        # (the card's layout arrives as ``layout``; the core owns the card members), so the scan finds nothing in the
+        # shipped sources. The scan's sensitivity is therefore proven by the controls below, on the removed spellings.
+        assert taken == set(), name
         assert taken <= set(MODE_CORE_MEMBERS), (name, taken - set(MODE_CORE_MEMBERS))
     # Negative controls: a new member taken from the frame is seen outside the table, in another spelling too (an
     # alias of a frame attribute, a call around it).

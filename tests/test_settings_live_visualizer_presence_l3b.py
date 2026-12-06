@@ -386,7 +386,10 @@ def test_negative_control_a_retained_route_keeps_every_retired_owner(vrig, monke
 
 # --- M1: a leaf the table does not name rebuilds with the flip -----------------------------------------------------------
 
-_UNNAMED_REAL_LEAVES = ("monitor", "position", "mode_activation", "expanded_display_requested")
+_UNNAMED_REAL_LEAVES = ("mode_activation", "expanded_display_requested")
+# Geometry (position, monitor, viewport, Arrange) is never a rebuild class: the table names these as geometry leaves and
+# the retained owner is retargeted, so they join the flip's plan instead of rebuilding.
+_GEOMETRY_REAL_LEAVES = ("monitor", "position")
 
 
 def _moved(value):
@@ -409,6 +412,19 @@ def test_an_unnamed_leaf_changed_with_the_switch_still_rebuilds(real_rig, leaf):
     plan, why = live.classify_changes({_SECTION: (section, {**section, "enabled": False,
                                                            leaf: _moved(section.get(leaf, 0))})})
     assert plan is None and leaf in why
+
+
+@pytest.mark.parametrize("leaf", _GEOMETRY_REAL_LEAVES)
+def test_a_geometry_leaf_changed_with_the_switch_retargets_instead_of_rebuilding(real_rig, leaf):  # noqa: F811
+    rig, _manager = real_rig
+    _capable(rig.manager)
+    section = dict(rig.manager.get(_SECTION))
+    assert live._group_of_leaf(_SECTION, leaf) == live.GEOMETRY
+    plan, why = live.classify_changes({_SECTION: (section, {**section, "enabled": False,
+                                                           leaf: _moved(section.get(leaf, 0))})})
+    assert plan is not None, why
+    assert {live.GEOMETRY, live.VISUALIZER_PRESENCE} <= plan.groups      # the Visualizer's presence is its own group
+    assert "spotify_visualizer" in plan.geometry_instances
 
 
 @pytest.mark.parametrize("leaf", [*_UNNAMED_REAL_LEAVES, "synth_unnamed"])

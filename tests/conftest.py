@@ -411,6 +411,31 @@ def _forget_active_widget_theme():
         module.reset_active_widget_theme()
 
 
+@pytest.fixture(autouse=True)
+def _restore_process_global_theme_catalogues_and_lifecycle_window():
+    """Three more process-wide authorities a test can leave behind for every later test: the Settings and Widget theme
+    catalogues a real dialog replaces (tens of entries read from disk, where a bare process holds the built-in entry),
+    and the lifecycle window a Settings pause or a runtime teardown opens (``core.diagnostics.lifecycle_window``), which
+    silences stall and latency diagnostics until a reveal closes it (``test_tick_pipeline_latency`` read nothing after a
+    Settings round trip). Each test ends on what it began with, restored through the owners' own names."""
+    settings_catalog = sys.modules.get("ui.settings_theme_catalog")
+    widget_catalog = sys.modules.get("ui.widget_theme_catalog")
+    lifecycle = sys.modules.get("core.diagnostics.lifecycle_window")
+    held_settings = None if settings_catalog is None else settings_catalog._current_settings_theme_catalog
+    held_widget = None if widget_catalog is None else widget_catalog.get_current_widget_theme_catalog()
+    held_open = None if lifecycle is None else lifecycle.is_open()
+    yield
+    settings_catalog = sys.modules.get("ui.settings_theme_catalog")
+    if settings_catalog is not None and held_settings is not None:
+        settings_catalog._current_settings_theme_catalog = held_settings
+    widget_catalog = sys.modules.get("ui.widget_theme_catalog")
+    if widget_catalog is not None and held_widget is not None:
+        widget_catalog.set_current_widget_theme_catalog(held_widget)
+    lifecycle = sys.modules.get("core.diagnostics.lifecycle_window")
+    if lifecycle is not None and held_open is False and lifecycle.is_open():
+        lifecycle.close_window()
+
+
 @pytest.fixture(autouse=True, scope="module")
 def _no_studio_worker_outlives_its_module():
     """A module that started a Studio clip worker (``ClipLoadJob``) leaves none running: every job is cancelled or

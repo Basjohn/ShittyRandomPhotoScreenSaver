@@ -249,13 +249,24 @@ def test_the_presence_table_names_exactly_what_the_binder_presents():
     assert set(live.PRESENCE_FAMILY_IDS) == {family.family_id for family in catalog} - {live.VISUALIZER_FAMILY_ID}
 
 
-@pytest.mark.parametrize("leaf", ["position", "monitor", "synth_unnamed"])
-def test_a_leaf_the_table_does_not_name_still_rebuilds_with_the_flip(real_rig, leaf):  # noqa: F811
+def test_a_leaf_the_table_does_not_name_still_rebuilds_with_the_flip(real_rig):  # noqa: F811
+    rig_, _manager = real_rig
+    section = dict(rig_.manager.get(f"widgets.{_INSTANCE}"))
+    moved = {**section, "enabled": not section["enabled"], "synth_unnamed": f"{section.get('synth_unnamed', '')}-synth"}
+    plan, why = live.classify_changes({f"widgets.{_INSTANCE}": (section, moved)})
+    assert plan is None and "synth_unnamed" in why
+
+
+@pytest.mark.parametrize("leaf", ["position", "monitor"])
+def test_a_geometry_leaf_changed_with_the_flip_retargets_instead_of_rebuilding(real_rig, leaf):  # noqa: F811
+    # Geometry (position, monitor, viewport, Arrange) is never a rebuild class: it retargets the retained owner.
     rig_, _manager = real_rig
     section = dict(rig_.manager.get(f"widgets.{_INSTANCE}"))
     moved = {**section, "enabled": not section["enabled"], leaf: f"{section.get(leaf, '')}-synth"}
     plan, why = live.classify_changes({f"widgets.{_INSTANCE}": (section, moved)})
-    assert plan is None and leaf in why
+    assert plan is not None, why
+    assert live.GEOMETRY in plan.groups
+    assert _INSTANCE in plan.geometry_instances and _INSTANCE in plan.presence_instances
 
 
 # --- gate 1: a live enable equals a fresh start ----------------------------------------------------------------------------
