@@ -585,6 +585,19 @@ class VisualizerHostBinding:
                               "discard_unowned_visualizer_admission", None)
             if bound and callable(discard) and getattr(chosen, "visualizer_owner", None) is None:
                 _step("discard_unowned_admission", discard)
+        if not owner.is_retired or getattr(chosen, "visualizer_owner", None) is owner:
+            # Route cleanup must not orphan a failed retirement (including a configure failure before the normal
+            # attach). Keep it in the existing ownership paths so the caller's destruction barrier can retry rather
+            # than lose a live owner, or call retire a second time on a retired-but-still-attached one without routing.
+            _step("retain_failed_owner_record", lambda: services.record_admission(owner, chosen))
+            if not owner.is_retired and getattr(chosen, "visualizer_owner", None) is None:
+                _step("attach_failed_owner", lambda: chosen.attach_visualizer_owner(owner))
+            logger.error(
+                "[SPOTIFY_VIS] Failed construct cleanup incomplete: retired=%s recorded=%s attached=%s; "
+                "existing runtime retirement must resolve ownership",
+                owner.is_retired, services.admitted_owner() is owner,
+                getattr(chosen, "visualizer_owner", None) is owner,
+            )
         if recorded:
             # The menus read the admission record; ``construct`` refreshes them last, so a raise during that refresh
             # (or before it, with the record already made) leaves them unrefreshed for the released state.

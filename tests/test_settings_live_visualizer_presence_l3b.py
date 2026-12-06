@@ -524,6 +524,49 @@ def test_s5_real_owners_retired_live_are_freed_without_a_collection(real_owner_r
         gc.enable()
 
 
+@pytest.mark.parametrize("failure", ["retirement", "detach"])
+@pytest.mark.parametrize("recovery", ["live", "cleanup"])
+def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_rig, monkeypatch, qtbot, failure, recovery):
+    from rendering.quick.display_unit import QuickDisplayUnit
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    m = real_owner_rig
+    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.set_settings_session_park(True)
+
+    def original_failure(*_args, **_kwargs):
+        raise RuntimeError("original construct failure")
+
+    def refuse(*_args, **_kwargs):
+        raise RuntimeError("injected cleanup failure")
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(m.manager, "_refresh_all_quick_context_menus", original_failure)
+            if failure == "retirement":
+                patch.setattr(QuickDisplayVisualizerOwner, "retire", refuse)
+            else:
+                patch.setattr(QuickDisplayUnit, "detach_visualizer_owner", refuse)
+            with pytest.raises(RuntimeError, match="^original construct failure$"):
+                m.manager._admit_quick_visualizer(list(m.manager._live_quick_units()))
+        owner, unit = m.manager._quick_visualizer_owner, m.manager._quick_visualizer_unit
+        assert type(owner) is QuickDisplayVisualizerOwner
+        assert unit is not None and unit.visualizer_owner is owner
+        assert owner.is_retired == (failure == "detach")
+        if recovery == "live":
+            assert m.manager._commit_quick_visualizer_presence(False) is True
+        else:
+            m.manager.cleanup()
+            qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
+            assert m.manager.displays == []
+            assert unit.is_retired
+            assert m.manager._retiring_quick_units == {}
+        assert owner.is_retired and unit.visualizer_owner is None
+        assert m.manager._quick_visualizer_owner is None and m.manager._quick_visualizer_unit is None
+    finally:
+        m.manager.set_settings_session_park(False)
+
+
 def test_negative_control_s5_a_unit_that_keeps_the_detached_real_owner_keeps_it(real_owner_rig, monkeypatch):
     from rendering.quick.display_unit import QuickDisplayUnit
 

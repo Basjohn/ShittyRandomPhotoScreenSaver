@@ -541,6 +541,17 @@ Test gaps:
 
 ## L3-b as built
 
+6 Dec failed-construction correction: `_release_failed_construct` still preserves the original exception and runs
+guarded cleanup, but incomplete retirement or detach now retains the owner in the existing routing record and,
+for an unretired owner not yet attached, the existing unit. Losing those references could leave an unowned logical
+runtime or make unit teardown call `retire` a second time on an already-retired owner. The normal binding retirement
+entry can retry after the cause is removed; successful cleanup still drops both references. Incomplete cleanup is
+logged at ERROR with the actual retired/recorded/attached state, without retaining exception traceback objects.
+Tests cover configure, pre-attach and post-attach failures, retirement refusal/exception, detach failure, and the
+real in-process owner on the real hidden display manager through both live retirement and manager cleanup.
+The display unit recognizes a confirmed retired owner without repeating its retirement; an unretired owner whose
+join fails still blocks display teardown. No second owner registry or retry mechanism is added.
+
 Turning the Visualizer on or off in a Settings session is applied by the close; the generation is kept.
 
 - Classification (`engine/settings_live_apply.py`, its own block): group `VISUALIZER_PRESENCE` for the section's own

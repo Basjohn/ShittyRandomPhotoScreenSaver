@@ -23,7 +23,7 @@ Scope: light, read-only historical triage at main `36eedd6ac`; current source is
 
 - The older `7b667cb73` is not in this 379-commit list. Its application-service registry has an empty catalog and existing lifecycle hooks. Lead/operator disposition: retain existing foundation; no defect demonstrated and no current follow-up warranted.
 - `395341905` globally sets Qt distance-field antialiasing via `QSG_DISTANCEFIELD_ANTIALIASING` at `rendering/quick/bootstrap.py`; this is an upstream Qt configuration variable, not a newly introduced application configuration channel. It affects all Quick text and should be evaluated against the user's no-environment-variable instruction and visual acceptance; do not claim a visual regression from source alone.
-- `762290a7c` lets a stopped RSS coordinator save its entire cache state after replacement; atomic replace prevents tearing, not stale last-writer-wins state. Trace the successor/retirement ordering and state ownership to decide whether a focused concurrency test is needed; no demonstrated loss here.
+- `762290a7c` lets a stopped RSS coordinator save its entire cache state after replacement; atomic replace prevents tearing, not stale last-writer-wins state. **Loss reproduced 6 Dec:** a real pass with an injected offline acquisition callback stops the old coordinator, loads and saves a successor with a new rejected URL, then lets the old pass finish. Reloading the real cache loses the successor's rejection and restores the old snapshot. Temporary-directory proof: `.artifacts/scratch/settings_reconcile/rss_retired_write.py`. The live plan owns the fix and its progress-preservation constraint; no product correction is claimed yet.
 
 6 Dec source-failure milestone: reproduced swallowed prefetch invalidation/cache-clear/replacement errors, direct
 event recovery being lost to the subscriber exception catcher, and bootstrap swallowing a persistent construction
@@ -35,6 +35,18 @@ reload/source lifecycle gate passed **5 tests**. Terra found the direct-event an
 candidates; the final milestone review found no remaining must-fix. Receipt:
 `.artifacts/evidence/settings/history_audit/20261206_milestone3_terra.md`. No render-loop work, timer, recovery owner
 or network request was added. This does not establish real RSS worker or physical first-frame acceptance.
+
+6 Dec failed-construction milestone: retirement refusal/exception and detach failure now retain the existing
+Visualizer owner/unit admission record for normal teardown, preserving the original construction exception.
+Terra found that the first candidate's live-retirement tests missed actual manager cleanup: an already-retired
+attached owner blocked the unit on a second retirement refusal. The unit now recognizes confirmed retirement;
+failed joins remain blocking. Real hidden manager cleanup covers both unretired and retired-attached owners and
+waits for asynchronous runtime retirement. Binding/presence gates passed **75 tests** within the combined run;
+two pre-existing unit snapshot assertions still named a removed `visualizer_render_host` field. Those stale field
+expectations were removed after checking the unchanged HEAD snapshot contract; the unit file then passed **7 tests**.
+Terra independently passed **5** final real-owner/failed-join cases and found no remaining must-fix in scope.
+Receipt: `.artifacts/evidence/settings/history_audit/20261206_milestone4_terra.md`. No new registry, recurring work,
+GC collection, worker or retirement bypass. Native and engine-worker failure acceptance is not claimed.
 - The requested single-owner target appears in current contracts as SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence. The owner-file partitions do not by themselves establish a second semantic store, but the corruption path above needs repair. This light audit cannot certify all mutation, reset, import, or lifetime routes.
 
 ## Changelog disposition

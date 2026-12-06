@@ -391,8 +391,11 @@ class QuickDisplayUnit:
         if self._retired:
             return False
         if self._visualizer_owner is not None:
-            retired = self._visualizer_owner.retire()
-            if not retired:
+            # Failed construction may have joined the owner but failed to
+            # detach it. Its second retire returns False by design; only an
+            # unconfirmed retirement must block this display's teardown.
+            owner = self._visualizer_owner
+            if not owner.is_retired and not owner.retire():
                 raise RuntimeError(
                     "visualizer logical runtime did not join; display retirement blocked"
                 )

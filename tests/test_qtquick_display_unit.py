@@ -103,7 +103,6 @@ def test_unit_assembles_chain_and_binds_families(qt_app) -> None:
             "visualizer_owners": 0,
             "first_frames_ready": 1,
             "visualizer_identities": [],
-            "visualizer_render_host": None,
         }
         qobjects, python_owners = unit.runtime_retirement_roots()
         assert qobjects == (unit.runtime, unit.runtime.window)
@@ -224,7 +223,6 @@ def test_unit_terminal_retirement_breaks_frozen_generation_owner_edges(
             "visualizer_owners": 0,
             "first_frames_ready": 0,
             "visualizer_identities": [],
-            "visualizer_render_host": None,
         }
 
         # Drop every direct test edge. Refcount destruction must suffice even
@@ -286,9 +284,11 @@ def test_unit_visualizer_owner_is_single_and_blocks_runtime_retirement(qt_app) -
         def __init__(self) -> None:
             self.allow_join = False
             self.retire_calls = 0
+            self.is_retired = False
 
         def retire(self) -> bool:
             self.retire_calls += 1
+            self.is_retired = self.allow_join
             return self.allow_join
 
     coord = SharedCtrlCoordinator()

@@ -6,12 +6,11 @@ source now; open acceptance work (mock parity, hardware window checks, further a
 `Docs/Audits/Waveform_Studio_and_Reactivity_Audit_2026-11-05.md` §4; the operator's interface concept is
 `Docs/Audits/SRPSS_Waveform_Studio_Design_Pack_2026-11-03.zip`.
 
-**Planned non-modal Settings lifecycle (operator, 23 Nov; not implemented):**
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`
-specifies the post-M4/Theme Studio/post-Concrete-Rain cross-profile change.
-The description below documents the existing `QDialog.exec()` and
-`WindowPresence` behaviour, which is STILL AUTHORITATIVE until migration.
-The future SettingsSession MUST PRESERVE the current **Settings-concealed-while-Studio-open**
+**Settings lifecycle (6 Dec source reconciliation):** the Dashboard now uses the engine-owned asynchronous
+Settings session; other profiles retain their existing route until promoted. The full target is in
+`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`; remaining nested-Studio and profile checks are
+owned by `Current_Plan.md` L5. References below to `QDialog.exec()` describe the legacy route, not a requirement
+to reintroduce it on the Dashboard. `WindowPresence` and the session must preserve **Settings-concealed-while-Studio-open**
 experience, not display two editor windows simultaneously. Settings
 remains visible until the Studio's FIRST presented frame, then is fully
 concealed/non-interactive for the entire Studio lifetime; mode-to-mode

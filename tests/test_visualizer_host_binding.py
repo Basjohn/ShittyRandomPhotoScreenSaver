@@ -531,6 +531,90 @@ def test_a_raise_after_the_attach_refreshes_the_menus_again_for_the_released_rec
     assert menus == [1, 1]
 
 
+@pytest.mark.parametrize("point", ["configure", "bind_media", "menus"])
+@pytest.mark.parametrize("refusal", ["raises", "unconfirmed"])
+def test_failed_construct_retains_unretired_owner_until_existing_retirement_can_retry(
+        constructed, monkeypatch, point, refusal):
+    from dataclasses import replace
+    import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
+    from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
+
+    host = _StubHost(3)
+    caller = _Caller([host])
+    original = owner_module.QuickDisplayVisualizerOwner
+    retires = []
+    menus = []
+
+    def fail(*_a, **_k):
+        raise RuntimeError("ORIGINAL")
+
+    def menu():
+        menus.append(True)
+        if point == "menus" and len(menus) == 1:
+            fail()
+
+    def build(*args, **kwargs):
+        owner = original(*args, **kwargs)
+        retires.append(owner.retire)
+
+        def refuse():
+            if refusal == "raises":
+                raise RuntimeError("retirement did not complete")
+            return False
+
+        owner.retire = refuse
+        if point == "configure":
+            owner.configure = fail
+        return owner
+
+    monkeypatch.setattr(owner_module, "QuickDisplayVisualizerOwner", build)
+    services = replace(caller.services(), bind_media=fail if point == "bind_media" else lambda _m: None,
+                       media_model_for=lambda _unit: SimpleNamespace(playbackState="paused"),
+                       refresh_context_menus=menu)
+    binding = VisualizerHostBinding(services)
+    with pytest.raises(RuntimeError, match="^ORIGINAL$"):
+        binding.construct(host)
+    (owner,) = constructed
+    assert not owner.is_retired
+    assert (caller.owner, caller.unit) == (owner, host)
+    assert host.visualizer_owner is owner
+    # No new retry mechanism: the normal retirement entry finishes once the fault is removed.
+    owner.retire = retires[0]
+    assert binding.retire() is True
+    assert owner.is_retired and host.visualizer_owner is None
+    assert (caller.owner, caller.unit) == (None, None)
+
+
+def test_failed_construct_retains_record_when_detach_raises_so_retirement_can_retry(constructed, monkeypatch):
+    from dataclasses import replace
+    from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
+
+    host = _StubHost(3)
+    caller = _Caller([host])
+    menus = []
+
+    def menu():
+        menus.append(True)
+        if len(menus) == 1:
+            raise RuntimeError("ORIGINAL")
+
+    binding = VisualizerHostBinding(replace(caller.services(), refresh_context_menus=menu))
+    detach = host.detach_visualizer_owner
+
+    def refuse_detach(_owner):
+        raise RuntimeError("detach did not complete")
+
+    monkeypatch.setattr(host, "detach_visualizer_owner", refuse_detach)
+    with pytest.raises(RuntimeError, match="^ORIGINAL$"):
+        binding.construct(host)
+    (owner,) = constructed
+    assert owner.is_retired and host.visualizer_owner is owner
+    assert (caller.owner, caller.unit) == (owner, host)
+    monkeypatch.setattr(host, "detach_visualizer_owner", detach)
+    assert binding.retire() is True
+    assert host.visualizer_owner is None and (caller.owner, caller.unit) == (None, None)
+
+
 def test_a_failed_retirement_logs_text_never_the_exception_object(constructed, caplog) -> None:
     """A logged exception keeps its traceback, whose frames hold the owner while a handler keeps the record."""
     import logging
