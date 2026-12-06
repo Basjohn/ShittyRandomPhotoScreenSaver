@@ -589,6 +589,15 @@ class SettingsSessionDriver:
 
             patches += [(manager_class, "fade_out_for_settings_exit", recorded_fade_out),
                         (manager_class, "_on_settings_exit_fade_out_finished", recorded_fade_out_done)]
+        reveal_start = getattr(manager_class, "_start_settings_exit_reveal", None)
+        if callable(reveal_start):
+            # The close collection runs between the fade-out's end and this edge, behind the closed gates (A9).
+            def recorded_reveal_start(manager, *args, **kwargs):
+                if getattr(manager, "_settings_exit_reveal_pending", False):
+                    driver._note("exit_reveal", {"edge": "start"})
+                return reveal_start(manager, *args, **kwargs)
+
+            patches.append((manager_class, "_start_settings_exit_reveal", recorded_reveal_start))
         if owner_class is not None:
             preset_change = owner_class.request_preset_change
 
@@ -663,12 +672,13 @@ class SettingsSessionDriver:
 
         def recorded(policy, *args, **kwargs):
             before_phase, driver.phase = driver.phase, name
-            started = time.perf_counter()
+            started, started_ns = time.perf_counter(), time.perf_counter_ns()
             try:
                 return original(policy, *args, **kwargs)
             finally:
                 driver.phase = before_phase
-                driver._event(name, ms=round((time.perf_counter() - started) * 1000.0, 2), session_open=driver.session_open)
+                driver._event(name, ms=round((time.perf_counter() - started) * 1000.0, 2), session_open=driver.session_open,
+                              perf_ns=started_ns, end_perf_ns=time.perf_counter_ns())
         return recorded
 
     def _gc_callback(self, phase: str, info: dict) -> None:
@@ -1742,6 +1752,10 @@ def _gate_full_stop(completed, rows, a1, changed_cycles) -> None:
 #: Frame-trace event kinds (``core.performance.frame_trace.FrameTraceEvent``; the live check reads them as numbers too).
 PLACEHOLDER_SHELLS = 3
 CLOSE_COLLECTION_LIMIT_MS = 67.0         # today's legacy collect_retired_generations; a close above it fails
+#: A kept close's collection behind the closed gates (after the exit fade-out, before the exit reveal) shows nothing: the
+#: old layer is gone, the new one not yet revealed, the PAUSED dim still; it only starts the reveal that much later.
+#: Bounded so it cannot grow unnoticed.
+HIDDEN_CLOSE_COLLECTION_LIMIT_MS = 150.0
 CLOSE_COLLECTION_RULING_MS = 16.0        # one 60 Hz frame: a close at or above it goes to the lead (recorded, not failed)
 EV_PUBLISH, EV_CONSUME, EV_SWAP, EV_RENDER_MODE_BEGIN = 1, 4, 6, 12
 # The native route (Vulkan and OpenGL native modes) records its resolved logical revision at its draw and swap.
@@ -1910,6 +1924,23 @@ def _gate_visualizer_park(completed, events, samples, gates, fail) -> None:
                  f"{ {k: v for k, v in open_counts.items() if v and k != 'total'} } in {seconds:.1f} s "
                  f"(before the request, the same span: {before_counts})")
     gates["A1"]["visualizer_while_open"] = rows
+
+
+def _collection_behind_closed_gates(event: dict, cycles) -> bool:
+    """The kept close's collection ran after its exit fade-out ended and before its exit reveal started (``resume`` in
+    ``engine/settings_session.py``, then ``finish_live_presence``), so a GUI pause there shows nothing. False without
+    both edges (no fade-out, an older state file): the shown limit applies."""
+    start, end = event.get("perf_ns"), event.get("end_perf_ns")
+    if start is None or end is None:
+        return False
+    for cycle in cycles:
+        close, settled = cycle.get("close_perf_ns"), cycle.get("settled_perf_ns")
+        if close is None or not close <= start <= (settled if settled is not None else float("inf")):
+            continue
+        fade_end = next((n["perf_ns"] for n in cycle.get("exit_fade_out", []) if n.get("edge") == "finished"), None)
+        reveal = next((n["perf_ns"] for n in cycle.get("exit_reveal", []) if n.get("edge") == "start"), None)
+        return fade_end is not None and reveal is not None and fade_end <= start and end <= reveal
+    return False
 
 
 def _freeze_inside_session(event: dict) -> bool:
@@ -2249,13 +2280,21 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
     slow_open = [c for i, c in enumerate(state.get("gc_slow_collections", []))
                  if c.get("session_open") and c.get("phase") != "collect_closed_settings_session"
                  and i not in recovery["slow_indices"]]
-    close_ms = [e["ms"] for e in state.get("events", []) if e["event"] == "collect_closed_settings_session"]
+    close_events = [e for e in state.get("events", []) if e["event"] == "collect_closed_settings_session"]
+    close_ms = [e["ms"] for e in close_events]
+    behind = [_collection_behind_closed_gates(e, completed) for e in close_events]
+    gates["A9"]["close_collections_behind_closed_gates"] = behind
     expected_close_collections = len(completed) - len(recovery["cycles"])
     if (mixed or close_ms) and len(close_ms) != expected_close_collections:
         a9["failures"].append(f"{len(close_ms)} close collections for {expected_close_collections} kept closes (one per close)")
-    if close_ms and max(close_ms) >= CLOSE_COLLECTION_LIMIT_MS:
-        a9["failures"].append(f"a close collection took {max(close_ms)} ms (limit {CLOSE_COLLECTION_LIMIT_MS:g}, today's "
+    shown = [ms for ms, hidden in zip(close_ms, behind) if not hidden]
+    if shown and max(shown) >= CLOSE_COLLECTION_LIMIT_MS:
+        a9["failures"].append(f"a close collection took {max(shown)} ms (limit {CLOSE_COLLECTION_LIMIT_MS:g}, today's "
                               f"legacy collect_retired_generations 67 ms)")
+    hidden_ms = [ms for ms, hidden in zip(close_ms, behind) if hidden]
+    if hidden_ms and max(hidden_ms) >= HIDDEN_CLOSE_COLLECTION_LIMIT_MS:
+        a9["failures"].append(f"a close collection behind the closed gates took {max(hidden_ms)} ms "
+                              f"(limit {HIDDEN_CLOSE_COLLECTION_LIMIT_MS:g})")
     gates["A9"]["close_collection_16ms_or_more"] = [ms for ms in close_ms if ms >= CLOSE_COLLECTION_RULING_MS]
     for item in slow_open:
         a9["failures"].append(f"a {item['ms']} ms collection (gen {item['generation']}, phase {item['phase']}) ran "

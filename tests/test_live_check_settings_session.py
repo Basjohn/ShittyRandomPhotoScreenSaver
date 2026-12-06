@@ -766,3 +766,42 @@ def test_identities_are_the_objects_own_serials_never_their_reusable_addresses()
     assert _ident(second) not in (old, id(second)) and old != id(first)
     sentinel = object()                                   # takes no attribute: its address, as before
     assert _ident(sentinel) == id(sentinel)
+
+
+def _kept_close_collections(cycles, *, ms, ends_after_reveal=False):
+    """One close collection per cycle, ``ms`` long, run 315 ms after the exit fade-out ended (as on 6 Dec), with the
+    exit reveal starting 560 ms after the fade-out (or before the collection ends)."""
+    events = []
+    for cycle in cycles:
+        close = cycle["close_perf_ns"]
+        fade_end, start = close + 640 * MS, close + 955 * MS
+        end = start + int(ms * MS)
+        reveal = start + 10 * MS if ends_after_reveal else close + 1_200 * MS
+        cycle["exit_fade_out"] = [{"edge": "start", "perf_ns": close + 25 * MS}, {"edge": "finished", "perf_ns": fade_end}]
+        cycle["exit_reveal"] = [{"edge": "start", "perf_ns": reveal}]
+        events.append({"event": "collect_closed_settings_session", "at": 1.0, "ms": ms, "session_open": True,
+                       "perf_ns": start, "end_perf_ns": end})
+    return events
+
+
+def _a9(cycles, events):
+    summary = analyse_settings_session(_state(cycles, events=events), spec=SPEC, returncode=0,
+                                       trace_events=_with_exit_fade_out(cycles, stale_until_ms=600), samples=None)
+    return summary["gates"]["A9"]
+
+
+def test_a_close_collection_behind_the_closed_gates_is_judged_by_its_own_bound():
+    cycles = _clean()
+    a9 = _a9(cycles, _kept_close_collections(cycles, ms=70.0))
+    assert a9["close_collections_behind_closed_gates"] == [True, True, True]
+    assert not [f for f in a9["failures"] if "close collection" in f]
+
+
+def test_a_shown_close_collection_still_has_the_67_ms_limit_and_a_hidden_one_150():
+    cycles = _clean()
+    shown = _a9(cycles, _kept_close_collections(cycles, ms=70.0, ends_after_reveal=True))
+    assert shown["close_collections_behind_closed_gates"] == [False, False, False]
+    assert any("limit 67" in f for f in shown["failures"])
+    cycles = _clean()
+    long_hidden = _a9(cycles, _kept_close_collections(cycles, ms=160.0))
+    assert any("behind the closed gates took 160.0 ms" in f for f in long_hidden["failures"])
