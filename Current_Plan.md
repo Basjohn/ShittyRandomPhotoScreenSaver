@@ -2214,7 +2214,33 @@ Checklist
 - Reference: `verify_compile.py` and `.github/tools/linux_smoke_dist.py` are retired; caller evidence:
   `Docs/Audits/Workflow_Pins_And_Dead_Tools_2026-12-05.md`. Both stay in git history.
 - The medium and low Tooling.md rows stay unless a caller check proves them dead.
-- No open boxes.
+- Harness and tooling audit (operator asked, 6 Dec; static, nothing run): full table in
+  `.artifacts/audits/tooling_audit_20261206.md`. Every delete or merge removes its Tooling.md row in the same commit
+  (`tests/test_tooling_inventory.py`); `tests/test_artifact_paths_contract.py` lists several of these tools.
+- [ ] Consolidate the four hidden display hosts onto `surface_material_capture.NativeHiddenScene` (built on
+  `bootstrap.native_hidden_host`): `expanded_visualizer_evidence.HiddenDisplayHost` (5 test importers),
+  `onboarding_preview_foundry._HiddenQuickScene` (2 smokes), `native_transition_capture`. Move the display-rect,
+  share and overscan options in first. Highest value, highest risk (test importers).
+- [ ] Merge the five shader bakers (`eb_`, `es_`, `neon_`, `sphere_native_shaders.py`, `waveform_shader_files.py`)
+  into one `--mode X --check/--write` tool (Waveform writes files, not packs: its own branch).
+- [ ] Fold the per-mode music-response scripts (Extruded Bubble, Waveform, Neon Lake) into one, and the eight
+  reactivity audits behind `mode_audit.py` (tooling only; no reactivity change). Fold the EB one-question probes
+  into `extruded_bubble_forensics.py`, the Bubble breathing pair into `bubble_response_comparison`, and the weather
+  and SVG converters into `convert_svg_to_png.py`.
+- [ ] Retire, after a caller check each: `media_key_matrix_harness.py` (broken: requires `DisplayWidget`/GL
+  compositor log lines nothing emits; keep `media_key_reality_harness.py`, retire the other U-05 harnesses once U-05
+  is confirmed closed), `flicker_test.py` + `winprobe_observer.py` (move `_apply_main_py_setup` into
+  `tests/test_qtquick_bootstrap.py` first), `settings_borderless_capture.py` (no callers), the six real-window
+  `qtquick_*_smoke.py` cards covered by `card_surface_capture`/`ordinary_widget_resize_capture`,
+  `tests/_gl_test_utils.py`, `tests/_eb_drift_solver_fp64_baseline.py` (if D4 is accepted),
+  `SRPSS_R80_ABC_Runner_GUI_v2.py`, `gc_gen2_attribution_harness.py`, `viz_logical_gil_contention_harness.py`,
+  `native_schema_check.py`, `check_ui_parity.py`, the three `tools/labs/ribbon_*_probe.py`, the
+  `settings_migration_audit.py` CLI (keep `resolvable_key_gaps`).
+- [ ] Trim the dead record-mode branches of `backdrop_pyramid_check.py`, `transition_route_check.py` and
+  `fullscreen_pass_check.py` (they import deleted modules); keep `transition_references.py` (the frozen oracle).
+- [ ] Fix the stale doc citations: `Spec.md:388` (deleted clip smoke), `Docs/Guides/Visualizer_Labs.md`,
+  `Docs/Reference/Bubble_Gradient.md`, `Tooling.md:446` (deleted gradient mapper lab), the `eb_logical_cost_probe.py`
+  docstring, Tooling.md's claim that every qtquick smoke opens a window, `tests/chunk_duration_baseline.json:614`.
 
 ### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 
