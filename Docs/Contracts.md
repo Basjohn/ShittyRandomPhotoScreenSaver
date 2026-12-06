@@ -8,7 +8,12 @@
 on the confirmed interactive user desktop use the engine-owned asynchronous session in `engine/settings_session.py`, selected by
 `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
 No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
-unsupported or irrecoverably failed changes use logged destruction-barrier recovery. Geometry edits use existing
+unsupported or irrecoverably failed changes use logged destruction-barrier recovery. Every kept exit, a no-change one
+included, is the gentle partial rebuild (Decided, operator 6 Dec): the compositor (windows, wallpaper, transitions,
+sources, services) stays, and every family instance and the Visualizer are retired and admitted fresh from the store
+while the Visualizer is parked (`DisplayManager.renew_live_presentation`); the ordinary lanes hide at once and fade back
+in after the unpark. The Visualizer never resumes warm. GC: thaw before the retirements, one collection after them
+and before the unpark, freeze once the session is gone (`tests/test_settings_exit_renewal.py`). Geometry edits use existing
 retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
 Exhaust safe local recovery before escalating to generation replacement. L1/L2 and L3-a/b/c/d/e/g are implemented,
 with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
