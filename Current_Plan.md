@@ -1831,8 +1831,9 @@ Checklist
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Close remaining direct family typography and display-route gaps, then provider proofs (L3), through existing owners.
-  2. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
+  1. [ ] Reproduce/fix the operator-reported Edit Save shift, then the observed OSD/transition classification gaps.
+  2. [ ] Close remaining direct family typography and display-route gaps, then provider proofs (L3), through existing owners.
+  3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
   L6-a remains awaiting allocation-root evidence from the saved run; offline aggregate attribution is complete.
   Preserve the raw failures. All ten native cycles are used; no further cycle, soak or second harness.
   Keep optional polish deferred.
@@ -2037,6 +2038,24 @@ Checklist
 
 - Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
   file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
+- [ ] **Edit Save shifts the displayed layout (operator run, 6 Dec 05:51:52–06:01:12):** reproduce the small
+  displacement across real Edit Save, including untouched items, at 150% DPR, nonzero monitor origin and R-63 top
+  overscan. Saves at 06:00:57/06:01:04 kept generation 2. Check painted scene/window/screen transforms before,
+  draft, persisted and promoted/overlay-close states, with pixel shift zero and nonzero. The run ends with
+  auxiliary pixel shift (-2,4); screen y=0 and window y=-2. These are hypotheses, not a measured cause.
+  Existing parent rect logs do not record post-close painted positions. Compare no-op Save/repeated Save/Cancel;
+  require unchanged items and the edited final rect to stay aligned. Fix the owning transform only after failing
+  proof; preserve overscan and pixel-shift features, CUSTOM payloads, and retained owners. No rebuild workaround.
+- [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
+  05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
+  Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
+  Settings changes, including pending timeouts/transitions, before admitting the exact keys. Do not blanket-admit.
+- [ ] Correct Settings close decision logging: `-> rebuild live_apply=planned` precedes successful scoped apply
+  (serials 3/5/7/8 in this run). Distinguish candidate/planned action from final outcome; retain actual failure reason
+  and generation evidence. Do not misclassify successful retained theme commits as rebuilds in future attribution.
+- [ ] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
+  1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
+  timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.
 - [ ] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
   between available displays must use the existing retained transfer owner. Hidden Arrange move/size/reset, ordinary
   placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned only by L5-i.

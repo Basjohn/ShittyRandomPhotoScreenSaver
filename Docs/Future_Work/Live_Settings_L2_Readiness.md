@@ -1027,3 +1027,32 @@ counts are zero while invalid QWidget wrappers remain recorded. Retaining roots/
 allocator high-water retention versus live allocations, total GPU bytes and total Beat/Capture instances cannot be
 recovered from these aggregate records. No extra product repair or change to GC policy is demonstrated by them.
 The focused memory-probe tests cover classification and weak-reference retirement, not product leak acceptance.
+
+## Operator run review (6 Dec, 05:51:52–06:01:12)
+
+The existing run was reviewed offline and preserved with SHA-256 manifest under
+`.artifacts/evidence/settings/operator_run_20261206_055152/` before rotating logs can overwrite it.
+There were nine Settings visits: seven retained closes and two actual rebuilds (generation 0→1→2).
+The rebuild refusals name `widgets.system_audio_osd.inactivity_ms` (05:52:54) and `transitions.activation`
+(05:54:25). Family activation and three theme-only closes retained the display; preliminary `-> rebuild` with
+`live_apply=planned` is not the final outcome. All nine opening phases report `open_writes=0`.
+
+The operator reports a small whole-layout shift at Edit Save. Geometry logs place saves at 06:00:57 and 06:01:04;
+no intervening generation replacement is recorded. Screen 1 uses DPR 1.5 and logical origin (2560,0); R-63 native
+overscan is three device pixels at the top. Teardown reports logical window origin (2560,-2) and auxiliary pixel
+shift (-2,4). The logged Visualizer draft parent remains identical before/after the commit attempt, but there is
+no post-overlay-close painted-position receipt for it or untouched cards. Neither overscan nor pixel shift is a
+proven cause. Current_Plan owns the cross-transform reproduction and repair; do not add compensation speculatively.
+
+Memory sampling is useful context, not allocation-root attribution: main private memory was 1050.5 MB at 05:52:10,
+2361.6 MB at 05:55:10, 1460.2 MB at 05:59:10 and 2034.8 MB at 06:00:55. These 15-second samples mix dialog
+construction, rebuilds, provider/cache work and editing; they are not matched settled close samples or a leak slope.
+The fall from the peak rules out a simple monotonic-growth description, not a residual leak. No retaining-root or
+allocation-site snapshot is supplied. Sampled SHM close/unlink failures are zero; worker PIDs change across the two
+actual rebuilds. Qt capture contains four precise-timer downgrade warnings and no Qt errors; native fault capture
+records normal open/close only. Keep timer warnings as a bounded investigation item, not an inferred geometry cause.
+Settings persistence reports 45 writes, zero failures and no timeout; frame tracing reports no dropped records/write
+errors and a clean drain. These observations do not close the earlier mixed-run resource gates.
+
+Visualizer park/resume messages corroborate suspension during Settings. Dimming and the requested fullscreen
+bold centered PAUSED indication remain deferred in Future_Work; remaining commit fades/races are active L4 tasks.

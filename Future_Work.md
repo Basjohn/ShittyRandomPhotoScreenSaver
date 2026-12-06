@@ -5,8 +5,11 @@ The single router for **deferred** work. `Current_Plan.md` owns active sequencin
 
 Nothing in this file is automatically admitted. The operator or `Current_Plan.md` must promote an item before implementation.
 
-Deferred Settings polish: dimming the parked Visualizer's held frame (former live Settings L4-g) needs a concrete
-visual reason and must use the existing park/fade owner. It is not a transaction, recovery or SMP prerequisite.
+Deferred Settings pause presentation (former live Settings L4-g; operator clarified 6 Dec): dim the parked
+Visualizer while Settings is open; fullscreen also shows **PAUSED** in bold centered type. Reuse the existing
+park/presentation/fade owners and compose park reasons; the held native image may remain, with no continuing
+audio/render work merely to paint this indication. Restore presentation on the correct resume edge. This remains
+deferred; it is not a transaction, recovery or SMP prerequisite. Active commit fade/race work remains L4 in Current_Plan.
 
 ## 1. Admission rules
 
