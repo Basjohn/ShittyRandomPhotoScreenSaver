@@ -2292,10 +2292,12 @@ Context
   - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; source reconciliation in
     `Docs/Audits/Settings_Foundations_2026-12-06.md`):
     - [ ] Several admits in one close build and activate one at a time; a fresh bind builds all, then
-      activates all.
+      activates all. Trace `display_presenter.admit_live_family_widget` -> `family_binder.admit_live_widget`
+      against the prior QML-construction/worker-overlap hazard documented in
+      `tests/test_qtquick_family_binder_two_phase.py`. Reproduce on the live multi-admit route with test-owned
+      settings before introducing a batch API; assert actual build/activation order and ownership on failure.
     - [ ] The freeze retry at the end of a kept close can freeze retired widgets before their deferred
       deletes are delivered.
-    - [ ] `_release_failed_construct`: a cleanup step that raises is only warned; the unit can keep an owner.
     - [ ] Not proved: a Media flip with a running Visualizer, network families, two displays failing
       part-way, pixels; L3-g's stored route for an off widget, duplicates, several moves in one Save.
   - Not built: L3-h audio source. No current-product selector is required. SMP audio architecture is decided only when SMP is admitted.
