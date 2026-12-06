@@ -21,13 +21,12 @@ Live, ordered work only.
 
 - The Vulkan-native core and the flip are done (operator, 29 Nov).
 - Order from here: the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase,
-  then Reactive Liquid / Audio Melt Pool and Concrete Rain, **before reconsidering SMP**.
-- SMP is deferred in `Future_Work.md` §2.5 and its complete plan 02; nothing starts merely because NF or a native
-  primitive lands.
+  then Reactive Liquid / Audio Melt Pool and Concrete Rain.
+- Distant SMP work and its foundation re-entry checks live only in
+  `Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md`; no implementation is admitted here.
 - Independent current-product material/theme work, M4 Unified Appearance Theme and Theme Studio stay active.
 - **Current-product live Settings** is promoted now by the latest sequencing above. M4 and Theme Studio retain their
   later QoL place; their older precedence does not block the current Settings closure.
-- Preserve SMP-compatible architecture without allocating SMP implementation work.
 
 ## 0. Scope and rules
 
@@ -133,8 +132,8 @@ Context
 - The older step 6/8 parallel queue resumes after this promoted sequence; their live checklists and proof budgets are
   below.
 - Operator, 29 Nov: "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now
-  are fixes that are needed ... and the optimizations because they are significantly needed. 90% Gpu usage is not a
-  shippable screensaver, dashboard or SMP."
+  are fixes that are needed ... and the optimizations because they are significantly needed." Current-product GPU
+  cost remains an optimization priority.
 - The 29 Nov standing step 6/8 arrangement is side by side: step 8 takes the slots it can use and step 6 and the needed
   fixes (the NF residual defects below, the N5.x residuals that are real faults) take the rest.
 - The 1 Dec promoted sequence supersedes their earlier precedence over step 7; resume the residual parallel queue after
@@ -162,7 +161,7 @@ Steps
 7. **Settings foundations and live Settings closure** (1B.8): resolve demonstrated defects and remaining current-product
    route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
-   focused tests. No SMP implementation and no automatic compiled/visible/load run.
+   focused tests. No automatic compiled/visible/load run.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
    CPU cost (the Performance box), further measured GPU work, the general optimisation gates, the json and per-key
    settings residuals step 7 does not remove.
@@ -188,8 +187,7 @@ Steps
     the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1 surface field), and item 8b's N4 / N6
     integrations once each host mode's native parity and Studio are accepted.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is a
-    large task, and only after step 10's L0-L7 Transactional Live Settings (1B.8, operator, 29 Nov) has landed. Then the
-    operator decides when SMP is considered.
+    large task, and only after the promoted current-product Live Settings closure (1B.8) has landed.
 
 #### Settings window: remaining checks
 
@@ -648,14 +646,12 @@ Checklist
   `Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md` (its 12 Nov addendum says what is superseded).
 - Records: P1 `Native_Core_P1_Spike.md`; P2 `Native_Core_P2_Engine_Design.md`,
   `Native_Core_P2_Phase_Boundary_Audit.md`, `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md`; attribution baseline
-  `tools/baselines/overhead/2026-11-11_4658981b.json`; SMP seam
-  `Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md`.
+  `tools/baselines/overhead/2026-11-11_4658981b.json`.
 - Research outside the repository: `D:\Temp\Scratch\SRPSS\research\20261112\native_core_capability_matrix.md` (which
   mode uses what) and `native_core_qrhi_gaps_and_conventions.md` (every OpenGL dependency with its routes; the
   conventions).
 - Order: section 1's Order is the only global order. N0 to N3 are done but for their leftovers; the boxes below sit in
-  their tracks (modes, background, primitives), and a track's own listing is not a schedule. SMP remains in
-  `Future_Work.md`, not an automatic successor to NF, item 9 or the first new Visualizer.
+  their tracks (modes, background, primitives), and a track's own listing is not a schedule.
 - Status: the Vulkan-native core and the flip to Vulkan as the default are done (operator, 29 Nov); the boxes below
   are residuals, open ports and primitives.
 
@@ -1203,7 +1199,7 @@ Checklist
 #### N6. Primitives planned but never built (native only, on the primitives track)
 
 - [ ] N6.1 Dynamic surface field. **High potential** (water, ripples, pools, melt, any reactive surface; Neon
-  Lake's water and SMP surfaces could use it): a bounded GPU height and velocity grid with impulse injection and
+  Lake's water could use it): a bounded GPU height and velocity grid with impulse injection and
   damping, a displaced mesh with true normals, reflection distortion driven by it (with N4.d).
 - [ ] N6.2 Static scene geometry and materials. **High potential** (what turns a mode into a place: floors,
   walls, wells, simple skyline and tunnel slices, with roughness, bevel and contact shading, built once and
@@ -1475,7 +1471,7 @@ Checklist
   Studio and prove the effect in the native renderer with a genuinely ice-like Bubble
   preset that shows the shape variation, translucency, fragmentation, glow and particles.
 
-### Item 9. After the native core: QoL, then new visualizers; SMP separately deferred
+### Item 9. After the native core: QoL, then new visualizers
 
 **Context**
 
@@ -1523,13 +1519,6 @@ Checklist
   round of product QoL improvements from the remaining current-plan defects and operator priorities.
 - Current-product Live Settings (1B.8) is already promoted to step 7 by the latest operator sequencing. M4 and
   Theme Studio remain later QoL work; they are not prerequisites for that closure.
-- The operator, not an automatically satisfied date, phase counter, or a generic "native flip complete" gate, decides
-  when SMP is considered, after the new modes.
-- No SMP M0-M10, library, audio playback, ZIP skin or desktop-host implementation is active in this plan.
-- Its complete deferred implementation order and contracts live at `Future_Work.md` §2.5 and plan 02.
-- Do not accidentally design out future SMP: `Docs/Guardrails/Presentation_Change_Preflight.md` keeps the small,
-  host-agnostic architectural invariants binding on current work, without requiring speculative SMP features.
-
 #### QoL round, accepted suggestions (operator, 29 Nov; from `Docs/QoLSuggestions.md`):
 
 **Context**
@@ -1752,11 +1741,11 @@ Checklist
 #### M4 Unified Appearance Theme
 
 - [ ] **M4 Unified Appearance Theme (operator, 16 and 23 Nov):** independent current-product QoL, after 1B.8 M3 / 1.7b
-  material-border rendering and its proof; also precedes any eventual SMP M0. Consolidate the separately selected
+  material-border rendering and its proof. Consolidate the separately selected
   Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep
   separate actual native Settings-HWND and Qt Quick rendering projections. Current linked pairs and mirror generation
   are transitional, not the desired permanent architecture.
-  - [ ] Shared semantic roles with independently authored Settings / Widget / optional SMP scopes: surface
+  - [ ] Shared semantic roles with independently authored Settings / Widget scopes: surface
     colour/material, **surface transparency bias** (neutral 0), border-surface colour/material, **border transparency
     bias** (neutral 0), **border thickness** and **four-corner curvature** (correct concentric inner edge), plus
     typography/contrast. The skinning system does not own these global renderers. Neutral user Style Overrides inherit
@@ -1818,28 +1807,25 @@ Checklist
   - [ ] Prove dark/light/material themes, Settings, Context Menu, Media and ordinary widgets; neutral and non-neutral
     surface/border bias, border width/curves, flat/material fallback, DPR 100 and 150%, real bright/dark
     backgrounds, hot selection, legibility and no extra underlay capture. The M3 material-border pass and native
-    corner constraints remain independent renderer contracts. See SMP document 05.
+    corner constraints remain independent renderer contracts.
 
 #### Theme Studio
 
-- [ ] **Theme Studio (operator, 21 and 23 Nov; supersedes "Studio only at SMP M10"):** independent current-product
-  theme authoring, after the native core work, the flip (NF), its follow-ups and M4; do not bring forward SMP M0. One
+- [ ] **Theme Studio (operator, 21 and 23 Nov):** independent current-product theme authoring,
+  after the native core work, the flip (NF), its follow-ups and M4. One
   visual editor for the
   unified Appearance Theme at the quality of the Visualizer Studios: live rendered previews of real Settings, ordinary
   widgets, Media, the Context Menu and fullscreen overlays on light and dark backdrops at real DPR; edits of every
   semantic role and sub-semantic (colours, materials, face and border transparency bias, border thickness, curvature,
   typography, legibility guard) with an inheritance inspector, one-click revert, undo and redo, Save and Cancel, and
   export and import through the production theme loader. It renders through the production theme renderer (no second
-  renderer, no per-frame theme parsing) and edits appearance only. SMP M10 later adds skin authoring and the SMP
-  Full/Compact previews to this same Studio. Design: `Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md` §5.
+  renderer, no per-frame theme parsing) and edits current-product appearance only.
 
 #### Live settings (L0 to L7): rung ladder and standing rulings
 
 **6 Dec source reconciliation (current authority)**
 
 - Current need: reliable, proportional Settings writes and scoped changes for the existing Dashboard and saver.
-  SMP is distant, deferred work: no player, PCM/audio-source selector, library, new service or SMP-only interface is
-  admitted here. Preserve clean existing boundaries; SMP must re-inventory them when separately admitted.
 - Persistence, L1/L2 and L3-a/b/c/d/e/g are implemented. Their old inventory paragraphs describe the pre-change
   baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
   worker ordering, release or interrupted-session recovery.
@@ -1849,7 +1835,7 @@ Checklist
      are used. Preserve the raw failures and acceptance limits; no further cycles, soak or second harness.
   2. [ ] Resolve interactive-saver admission (L5-c), then the provider/route proofs (L3) through existing owners.
   3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
-  Keep SMP and optional polish deferred.
+  Keep optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
   sequencing, not a second implementation/status inventory.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
@@ -1886,7 +1872,9 @@ Checklist
 - Current owners and supported behavior: `Docs/Contracts.md`; detailed rung contracts and evidence limits:
   `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The target design remains
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. No second Settings store, lifecycle owner,
-  fade manager or recurring observer; rebuild is last-resort logged recovery. Revert uses the committed-value journal,
+  fade manager or recurring observer. Live edits, including position, size, viewport, display routing and Arrange,
+  update or retarget retained owners; geometry is never an automatic rebuild class. Escalate only after a demonstrated
+  retained/local recovery failure with a logged owner/reason and strict retirement. Revert uses the committed-value journal,
   while ordinary edits persist through SettingsManager. This does not request new Save/Apply/Cancel controls.
 - Existing Studio conceal/first-frame/restore ownership must compose with the same session; focused composition
   coverage does not establish native focus or pixels. New Theme Studio work reuses that owner when admitted.
@@ -1952,8 +1940,8 @@ Checklist
       retain native pixel limits. Two-display partial admission failure is already covered by the batch-admission proof.
     - [ ] Drive L3-g's stored route for an off widget, duplicate entries and several moves in one Save through
       the existing Edit commit path; compare the resulting store/owner routing with a fresh admission.
-  - L3-f monitor-set changes retain the explicitly accepted structural rebuild; the outstanding safe-retirement proof
-    is L5-i, not an unbuilt live placement feature.
+  - L3-f monitor-set changes must first retain/retarget unaffected owners through the existing display route.
+    The current broad structural recovery needs review under L5-i; a geometry/routing edit alone is insufficient.
 
 - [ ] Measure the clock Edit-box concern before changing geometry: use the real font at small analogue sizes,
   compare painted numeral bounds and clipping ancestors with `customFaceTarget` and Arrange containment. The
@@ -1991,13 +1979,12 @@ Checklist
   open/close and failure routes with hidden fixtures before changing the selector. No second session owner.
 - [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
-- [ ] L5-i A display change during a session rebuilds safely (S): a monitor added or removed, lock, sleep or
-  display power off while Settings is open takes the labelled fallback with its reason logged; no crash, no stuck
-  park, no extra shield or blackout window on an untouched monitor. Rebuilding here is accepted.
+- [ ] L5-i Audit geometry/topology and power/desktop events separately. Prove ordinary placement, viewport and monitor
+  selection use retained retarget/reflow; monitor loss retires only unavailable owners where possible. Power/lock
+  compose existing park reasons. Use full recovery only for a demonstrated device/context/owner incompatibility after
+  local recovery is exhausted, with a logged reason; no unconditional rebuild for geometry or power events.
 - [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen build, once, at the end of
   L5.
-- Note: SMP is a future consumer only (its M8 adds player-specific transactions on this base); no SMP code
-  starts here.
 
 #### Live settings L6: resource and resume checks
 

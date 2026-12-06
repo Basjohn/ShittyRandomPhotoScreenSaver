@@ -8,7 +8,9 @@
 uses the engine-owned asynchronous session in `engine/settings_session.py`, selected by
 `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
 No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
-unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
+unsupported or irrecoverably failed changes use logged destruction-barrier recovery. Geometry edits use existing
+retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
+Exhaust safe local recovery before escalating to generation replacement. L1/L2 and L3-a/b/c/d/e/g are implemented,
 with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
 not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
 The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.

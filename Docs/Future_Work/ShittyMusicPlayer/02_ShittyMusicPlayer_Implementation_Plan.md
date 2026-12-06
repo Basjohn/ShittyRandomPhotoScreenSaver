@@ -35,6 +35,22 @@ The existing Core Audio endpoint-control source is not proof of a decoded-PCM an
 No audio-source selector, PCM adapter, library, player service or speculative SMP interface is a current Settings
 prerequisite. Audio design and its integration are revalidated at SMP M0/M3 using the live source.
 
+### Distant consumer boundaries transferred from the current plan (6 Dec)
+
+This is the sole home for future-player follow-up. Current Settings foundations serve today's Dashboard/saver and
+justify reuse here; they do not allocate player implementation. On renewed admission:
+
+- Re-inventory the accepted settings/session/provider and application-service boundaries; consume existing foundations
+  rather than reimplementing them. M8 adds playback/output-device, decoder, queue/library and SMTC transactions.
+- Revalidate the decoded-PCM/native-core seams in document 03. The endpoint volume/mute owner establishes no PCM
+  selector. No current audio source, decoder, library, player service or speculative interface is required.
+- M10 extends the current-product Theme Studio with skin authoring and Full/Compact previews from document 05;
+  unified theme scopes may then add independently authored player roles. Neither this scope nor future host support
+  blocks current theme work. Existing Media/Now Playing and source/provider ownership remain reusable for current
+  product reasons, without new future-only machinery.
+- Native surface-field primitives may later serve player visuals; that prospective consumer does not justify current
+  work. Native flip, theme unification, a primitive or a date never admits this plan automatically.
+
 ### 0A.1 Prerequisite phases from the architecture checklist (mark: must land before SMP work starts)
 
 | Phase | Checklist item | Must land before | Why |
