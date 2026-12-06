@@ -2047,7 +2047,14 @@ Checklist
   bubble bodies; exact clipping stage and other-mode impact remain unknown. Capture pre-Save draft, post-Save
   override retirement and fresh-start/re-admission with the identical persisted rect/payload. Compare viewport extent,
   camera/aspect/projection, device dimensions, crop/scissor/content bounds and admitted frame identity. Existing
-  GEO_CHILD parent equality and HUD geom=0 do not establish rendered content parity. Use existing native/geometry
+  GEO_CHILD parent equality and HUD geom=0 do not establish rendered content parity. Operator confirms switching
+  to another Visualizer and back repairs the viewport without opening Settings. Compare broken post-Save state
+  against repaired same-mode reinitialization using unchanged stored geometry; verify the switch does not rewrite
+  that geometry. This favors a live invalidation/reinitialization defect but does not identify the stale owner.
+  Evaluate an existing mode/component-local retire/re-admit transaction behind fade-out → authoritative current
+  frame → fade-in, preserving display/compositor/wallpaper and unrelated widgets. Prefer the narrowest coherent
+  update; if a partial reset is required, document why and reuse the proven activation/retirement owner. No forced
+  intermediate-mode switch, whole-display rebuild, or extra owner. Use existing native/geometry
   instrumentation; add the smallest recorded-input geometry reproduction, not a broad mode retune or rebuild workaround.
   Check one other freeform 3D mode and one planar mode only if the shared boundary is implicated. Preserve authored presets.
 - [ ] Resolve the Settings architecture choice before broadening while-open live coverage. Operator proposes full-screen

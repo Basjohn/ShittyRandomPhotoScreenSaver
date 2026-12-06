@@ -1068,8 +1068,12 @@ Settings visits occur later (13:49:08 and 13:49:32) and retain display generatio
 has zero messages; no native crash is recorded. The screenshot establishes a visible content-clipping defect,
 not its introduction commit or ownership. Other modes are unverified. Matching logged parent rects before/after
 commit and a zero geometry-mismatch HUD counter do not prove camera, crop or rendered-body correctness.
-Current_Plan owns reproduction across draft/save/fresh admission and separating persistent state from retained
-projection or stale publication defects. Do not retune EB or invalidate its authored presets to hide this.
+Operator follow-up: switching to another Visualizer and back repairs the viewport; Settings was not opened
+before the defect. This makes reinitialization a concrete positive control. Verify the switch leaves the relevant
+persisted geometry unchanged, then compare broken/repaired camera, viewport, crop and admitted-publication state.
+It favors a live invalidation/reinitialization defect over an inherently unusable saved viewport, but does not yet
+identify the stale state or prove which smallest reset suffices. Current_Plan owns reproduction across draft/save/
+fresh admission and separating persistent state from retained projection or stale publication defects. Do not retune EB or invalidate its authored presets to hide this.
 
 ## Paused commit architecture assessment (6 Dec)
 
@@ -1098,3 +1102,10 @@ incorrectly interpreted persistence; rebuilding can mask the former and reproduc
 using the regression to choose an architecture. No rollback to an older Settings commit is recommended: the
 current store/lifetime/theme/geometry fixes are independently valuable. No architecture implementation or
 retirement-policy change is admitted by this assessment; Current_Plan owns the decision and proof requirements.
+
+The operator clarifies the proposal as a gentle partial teardown/fade path. The mode-away/back recovery provides
+an existing reinitialization behavior to study, without synthesizing a switch through an unrelated mode in product
+code. A mode/component-local reset can be a deliberate transaction behind a held/dimmed compositor, with fade-in
+after a current authoritative frame. It need not restart every widget, provider or display generation. Identify
+which state reinitialization repairs before choosing the reset boundary; preserve unaffected owners and wallpaper.
+This is a stronger concrete case for evaluating that local path, not evidence that every Settings close needs it.
