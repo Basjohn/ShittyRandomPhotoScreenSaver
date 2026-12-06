@@ -66,6 +66,7 @@ import itertools
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
@@ -252,24 +253,24 @@ def display_identities(engine) -> list[dict]:
     manager = getattr(engine, "display_manager", None)
     rows = []
     for unit in list(getattr(manager, "displays", ()) or ()):
-        row: dict = {"screen_index": getattr(unit, "screen_index", None), "unit": id(unit)}
+        row: dict = {"screen_index": getattr(unit, "screen_index", None), "unit": _ident(unit)}
         try:
             runtime = getattr(unit, "_runtime", None)
             window = getattr(runtime, "window", None)
             row["runtime"] = _pointer(runtime)
             row["window"] = _pointer(window)
             row["hwnd"] = int(window.winId()) if window is not None and row["window"] else None
-            row["window_object"] = id(window) if window is not None else None
+            row["window_object"] = _ident(window) if window is not None else None
             row["native"] = _native_window(row["hwnd"] or 0)
             row["scene_controller"] = _pointer(getattr(runtime, "scene_controller", None))
             row["background_items"] = sorted(p for p in (_pointer(i) for i in _find_named(window, "BackgroundRenderItem"))
                                              if p)
-            row["presenter"] = id(getattr(unit, "_presenter", None))
+            row["presenter"] = _ident(getattr(unit, "_presenter", None))
             owner = getattr(unit, "_visualizer_owner", None)
-            row["visualizer_owner"] = id(owner) if owner is not None else None
-            row["runtime_controller"] = id(getattr(owner, "_controller", None)) if owner is not None else None
+            row["visualizer_owner"] = _ident(owner) if owner is not None else None
+            row["runtime_controller"] = _ident(getattr(owner, "_controller", None)) if owner is not None else None
             link = getattr(owner, "_worker", None) if owner is not None else None
-            row["engine_worker_link"] = id(link) if link is not None else None
+            row["engine_worker_link"] = _ident(link) if link is not None else None
             identity = getattr(owner, "render_identity", None) if owner is not None else None
             row["render_identity"] = {key: getattr(identity, key, None) for key in
                                       ("runtime_generation", "engine_generation", "activation_id", "mode_id")}
@@ -281,17 +282,17 @@ def display_identities(engine) -> list[dict]:
 
 def process_identities(engine) -> dict:
     """The owners that outlive a display generation, and the engine worker's process."""
-    result: dict = {"engine": id(engine), "settings_manager": id(getattr(engine, "settings_manager", None)),
-                    "application_services": id(getattr(engine, "application_services", None)),
-                    "display_manager": id(getattr(engine, "display_manager", None)),
-                    "gc_policy": id(getattr(engine, "_gc_policy", None))}
+    result: dict = {"engine": _ident(engine), "settings_manager": _ident(getattr(engine, "settings_manager", None)),
+                    "application_services": _ident(getattr(engine, "application_services", None)),
+                    "display_manager": _ident(getattr(engine, "display_manager", None)),
+                    "gc_policy": _ident(getattr(engine, "_gc_policy", None))}
     try:
         from widgets.spotify_visualizer.beat_engine import BeatEngineRegistry
 
         beat = BeatEngineRegistry.get_instance()._engine
-        result["beat_engine"] = id(beat) if beat is not None else None
+        result["beat_engine"] = _ident(beat) if beat is not None else None
         capture = getattr(beat, "_audio_worker", None)
-        result["audio_capture_owner"] = id(capture) if capture is not None else None
+        result["audio_capture_owner"] = _ident(capture) if capture is not None else None
     except Exception as exc:
         result["beat_engine_error"] = repr(exc)
     try:
@@ -1926,6 +1927,27 @@ def _gate_visualizer_park(completed, events, samples, gates, fail) -> None:
     gates["A1"]["visualizer_while_open"] = rows
 
 
+#: A single-shot timer shorter than this fires before the next exit's census (the cycles are ~9 s apart): one in flight
+#: at a census (a feed's 2.5 s stagger) cannot accumulate across exits and is not counted.
+TRANSIENT_SINGLE_SHOT_MS = 10_000
+_TIMER_HEAD = re.compile(r"QTimer\[(\d+)ms( single)?")
+
+
+def _lasting_qtimers(native: dict) -> int:
+    """QTimers that can outlive an exit: every recurring one and every single shot of ``TRANSIENT_SINGLE_SHOT_MS`` or
+    more (``qtimer_owners``, the census's owner chains); the plain class count for a census without them."""
+    owners = native.get("qtimer_owners")
+    if owners is None:
+        return native.get("children_by_class", {}).get("QTimer", 0)
+    count = 0
+    for chain, number in owners.items():
+        head = _TIMER_HEAD.match(chain)
+        if head and head.group(2) and int(head.group(1)) < TRANSIENT_SINGLE_SHOT_MS:
+            continue
+        count += number
+    return count
+
+
 def _collection_behind_closed_gates(event: dict, cycles) -> bool:
     """The kept close's collection ran after its exit fade-out ended and before its exit reveal started (``resume`` in
     ``engine/settings_session.py``, then ``finish_live_presence``), so a GUI pause there shows nothing. False without
@@ -2241,7 +2263,7 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
             delta = last["native_qt"].get(key, 0) - first["native_qt"].get(key, 0)
             gates["A1"].setdefault("native_qt_delta_first_to_last_warm", {})[key] = delta
         for cls in ("QTimer",):
-            delta = last["native_qt"]["children_by_class"].get(cls, 0) - first["native_qt"]["children_by_class"].get(cls, 0)
+            delta = _lasting_qtimers(last["native_qt"]) - _lasting_qtimers(first["native_qt"])
             gates["A1"].setdefault("native_qt_delta_first_to_last_warm", {})[cls] = delta
             if delta > 0:
                 fail(f"{delta} more {cls} objects after {len(warm)} warm cycles than after the first")

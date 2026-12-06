@@ -805,3 +805,27 @@ def test_a_shown_close_collection_still_has_the_67_ms_limit_and_a_hidden_one_150
     cycles = _clean()
     long_hidden = _a9(cycles, _kept_close_collections(cycles, ms=160.0))
     assert any("behind the closed gates took 160.0 ms" in f for f in long_hidden["failures"])
+
+
+def test_the_identity_rows_never_use_a_bare_id():
+    """The census5 rerun still read a renewed Visualizer owner as kept: ``display_identities`` called ``id()`` itself."""
+    import ast
+    from pathlib import Path
+
+    import tools.live_check_settings_session as tool
+
+    tree = ast.parse(Path(tool.__file__).read_text(encoding="utf-8"))
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    for name in ("display_identities", "process_identities", "counters"):
+        bare = [call.lineno for call in ast.walk(functions[name]) if isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Name) and call.func.id == "id"]
+        assert not bare, f"{name} uses id() at {bare}: identities are _ident serials"
+
+
+def test_a_short_single_shot_in_flight_at_a_census_is_not_qtimer_growth():
+    from tools.live_check_settings_session import _lasting_qtimers
+
+    base = {"QTimer[360000ms single active] < QApplication": 1, "QTimer[50ms active] < EventLoopStallRecorder": 1}
+    assert _lasting_qtimers({"qtimer_owners": {**base, "QTimer[2500ms single active] < QApplication": 1}}) == 2
+    assert _lasting_qtimers({"qtimer_owners": {**base, "QTimer[840807ms single active] < QApplication": 1}}) == 3
+    assert _lasting_qtimers({"children_by_class": {"QTimer": 7}}) == 7          # a census without owner chains
