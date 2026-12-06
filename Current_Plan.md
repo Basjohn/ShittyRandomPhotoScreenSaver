@@ -1831,8 +1831,9 @@ Checklist
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Verify the viewport clipping core fix (Edit Save shift landed dff65e814), then build the decided Settings-exit
-     partial rebuild (box below) before broader live coverage.
+  1. [ ] Build the decided Settings-exit partial rebuild (box below) before broader live coverage. (Edit Save shift
+     landed dff65e814; viewport clipping fixed in the core 141d4c721, verified kept-vs-fresh pixel-identical on the
+     hidden host: `.artifacts/evidence/settings/eb_viewport_shrink_fix_20261206/`.)
      Keep the observed OSD/transition classification gaps queued through existing owners.
   2. [ ] Close remaining direct family typography and display-route gaps, then provider proofs (L3), through existing owners.
   3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
@@ -2040,16 +2041,8 @@ Checklist
 
 - Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
   file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
-- [ ] **Extruded Bubble clips bubbles after viewport Edit Save (operator, 6 Dec):** root cause found and fixed in
-  the core (141d4c721); verify with the GitHub core build. `sceneAnchor` tells every pass its scene target is the item's
-  64 px bucket (`u_target_px`), but `nextAllocation` kept a larger target after a shrink of under two buckets, so the
-  passes drew and read over rows the composite never shows. Hidden-host repro (scratch, one kept route): 900 -> 883
-  shrink and 742 -> 900 -> 883 cut the bubbles and dropped the small ones; grow-only and fresh routes were whole; a
-  same-mode re-activation did NOT repair it (a mode switch, a new allocation, does). An anchored scene's surface-sized
-  targets now take `anchoredAllocation` (the bucket in both directions). Remaining: after the build, re-run the
-  hidden-host kept-vs-fresh capture (shrink and overshoot) and a 3x contact sheet; Neon Lake shares the anchor.
-  The operator confirmed a full reinit repairs it; viewport edits must never need one. Evidence:
-  `.artifacts/evidence/settings/operator_run_20261206_134954_viewport/`.
+- [ ] Side defect (seen 6 Dec, predates 141d4c721): `tests/test_native_mode_content.py::test_the_cores_conventions_cover_what_the_python_2d_renderers_take_from_the_card` fails on `devcurve.py`
+  (its card scan finds no `uMatrix`). Find what moved in that renderer's text before changing the scan.
 - [ ] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec):** "the gentle partial rebuild after
   settings exit, which reinits everything but the compositor with a gentle fade in. The no teardown policy of just
   edits even across the displays unless critical as a fallback remains." Live edits while Settings is open stay
