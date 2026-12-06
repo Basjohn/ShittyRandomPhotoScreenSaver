@@ -14,7 +14,7 @@ import weakref
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QTimer, Signal
 
 from core.settings import SettingsManager
 from engine.screensaver_engine import EngineState, ScreensaverEngine
@@ -76,6 +76,9 @@ def _fake_display_manager_class(engine: ScreensaverEngine, events: list, leases:
 
         def set_control_hint_memory(self, _shown_modes) -> None:
             return None
+
+        def set_settings_session_park(self, _parked) -> bool:
+            return False       # the Settings session parks the Visualizer; no fade here, so the dialog builds at once
 
         def initialize_displays(self) -> int:
             return 1
@@ -142,12 +145,14 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
         engine._transition_state(EngineState.RUNNING)
         return True
 
-    def _settings_exec(dialog):
+    def _settings_show(dialog):
+        # The session shows the dialog modelessly (no nested exec loop): the dialog is never put on a screen here, and
+        # the user's close is its reject one turn later (the session is OPEN by then).
         # The dialog generation leases the same instance through its own lease.
         lease = engine.application_services.lease(STUB, generation=dialog._runtime_generation)
         dialog_leases.append(lease)
         events.append(("dialog_exec", lease is not None and lease.service is built[0]))
-        return 0
+        QTimer.singleShot(0, dialog.reject)
 
     monkeypatch.setattr(
         "engine.screensaver_engine.DisplayManager",
@@ -161,7 +166,7 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
     monkeypatch.setattr(runtime_destruction, "RuntimeDestructionBarrier", _TrackingBarrier)
     monkeypatch.setattr(engine_handlers, "log_lifecycle_resource_snapshot", lambda *_a, **_k: None)
     monkeypatch.setattr(engine_handlers, "suppress_runtime_pointer_input", lambda *_a, **_k: None)
-    monkeypatch.setattr(SettingsDialog, "exec", _settings_exec)
+    monkeypatch.setattr(SettingsDialog, "show", _settings_show)
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: 0)
 
     engine._initialize_application_services()
@@ -187,7 +192,7 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
     # Both barriers (the retiring display generation, the Settings dialog) completed with an empty watch list,
     # and neither ever watched the service: no display-generation object survives, the service is not one.
     assert len(barriers) == 2
-    display_barrier, dialog_barrier = barriers
+    dialog_barrier, display_barrier = barriers      # the session builds the dialog's barrier at open, the display's at close
     assert {"_FakeDisplayManager", "_GenerationConsumer"} <= set(display_barrier.watched)
     assert "SettingsDialog" in dialog_barrier.watched
     for barrier in barriers:

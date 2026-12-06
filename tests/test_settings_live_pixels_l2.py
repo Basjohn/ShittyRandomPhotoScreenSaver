@@ -153,6 +153,18 @@ def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
+    # The widgets lay out on the display's identity (the screen's geometry), the frame on LOGICAL: the display reports
+    # LOGICAL whatever screen this machine has (one TV, two monitors), so the layout and the frame agree.
+    import dataclasses
+    from rendering.quick import window as quick_window
+    real_identity = quick_window.capture_display_identity
+
+    def logical_identity(**kwargs):
+        identity = real_identity(**kwargs)
+        rect = (0, 0, *LOGICAL)
+        return dataclasses.replace(identity, geometry=rect, available_geometry=rect)
+
+    monkeypatch.setattr(quick_window, "capture_display_identity", logical_identity)
     manager = DisplayManager(settings_manager=settings_manager, runtime_generation=812)
     assert manager.initialize_displays() >= 1
     rig.engine.display_manager = manager

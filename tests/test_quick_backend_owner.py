@@ -904,6 +904,7 @@ _HIDDEN_HOST_HARNESSES = frozenset({
     "native/core/python/device_loss_check.py",          # N3.6: its forced losses rebuild a host's own QRhi and device
     "native/core/python/scene_target_check.py",
     "native/core/python/mesh_buffer_check.py",
+    "tools/spectrum_corner_probe.py",                   # loads an explicit old/candidate core (--module-dir): the owner's product core would defeat it
     "tools/visualizer_replay/native_stream_player.py",  # rule (b) harness: replays a take's delivery stream on each backend
     "tools/visualizer_replay/owner_render_parity.py",   # --native --api vulkan: one kept host per process (e7a304d59)
     "native/core/python/post_stage_check.py",
