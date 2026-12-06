@@ -2042,6 +2042,9 @@ Checklist
     (thaw plus one full collection over the whole heap) is the operator's to weigh against the 67 ms limit.
   - [~] Census run (6 Dec): its invalid-wrapper growth was its own `findChildren` walk plus one Settings placeholder
     per exit, both fixed (R-270); the native residue below is still open.
+  - [x] Hygiene sweep (6 Dec): the same defect classes searched across product code. `tests/test_lifecycle_hygiene_guards.py`
+    fails a delayed raw `QTimer.singleShot`, an unnamed or `QObject` `findChildren` (the barriers use `qobject_descendants`)
+    and a token-fenced `single_shot` whose handle is dropped; Weather now cancels its startup and retry deadlines.
   - [ ] Rerun the census with the corrected walk and `settle=4500` (each exit's fade-out, hold and reveal finish), same
     short recipe, to measure the native residue (QQuickItem, QObject, QTimer, QQmlContext per exit and the NT heap),
     which did not reproduce offscreen. Blocked: one display connected (6 Dec evening, the TV as primary); runs never use
