@@ -163,12 +163,9 @@ Steps
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
    **Next, in this order (7 Dec; each line names its box):**
-   1. Arctic Shift's HTTP failure surfaced as a CORE THREADING error with a traceback (operator's run, 7 Dec: HTTP 422
-      for r/SubredditDrama): the side-defect box under "Remaining Settings interaction cases".
-   2. PAUSED and the dim hold until the renewed layer's fade-in has finished behind them (operator, 7 Dec): the
-      box under "Live settings L4".
-   3. L6-b (first authoritative frame after the renewal) with L4-b (interruptions of the renewal's fade): one owner,
-      one test file (`tests/test_settings_exit_renewal.py`).
+   1. Done: Arctic Shift's HTTP failure as an expected outcome (side-defect box).
+   2. Done: PAUSED and the dim hold until the renewed layer's fade-in has finished (box under "Live settings L4").
+   3. L4-b (interruptions of the renewal's fade; L6-b done): `tests/test_settings_exit_renewal.py`.
    4. The two runtime-observed classification gaps (`widgets.system_audio_osd.inactivity_ms`,
       `transitions.activation` force a full rebuild): "Remaining Settings interaction cases".
    5. The four Qt precise-timer downgrade warnings, owners first (same section).
@@ -2108,8 +2105,18 @@ Checklist
     existing counters where possible: total GPU bytes and Beat/Capture instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
   Preserve the already exercised kept-close collection and separate recovery policy; their proof limits are in the
   readiness document. No GC-policy change or gate relaxation is justified by incomplete attribution.
-- [ ] L6-b First authoritative frame after the renewal (S, gate A7): one mode per renderer family, the fresh owner
+- [x] L6-b First authoritative frame after the renewal (S, gate A7): one mode per renderer family, the fresh owner
   built parked and unparked at the close, and after the fallback: no stale frame, bar or geometry under the fade.
+  Held already, no product change (7 Dec). The scene's Visualizer item is kept across the renewal and the renewed
+  owner's identity can equal the retired one's (same mode, fresh engine), so the route alone would keep the retired
+  frame and held history. The host binding's confirmed retirement clears the item's source
+  (`discard_unowned_visualizer_admission`) before the new bind: the route unbinds, hides the card and forgets the held
+  history. Proof: `tests/test_settings_exit_renewal.py` (spectrum, bubble, extruded_bubble on the real owner; the clear
+  precedes the renewed bind and no later sync hands the retired bridge; negative control without the clear binds under
+  the retired identity), `tests/test_native_visualizer_route.py` (a cleared source draws nothing until its own first
+  frame; control: uncleared, the retired frame stays shown; the held history restarts). Geometry: outside CUSTOM the
+  bridge refuses a snapshot of another record (`tests/test_qtquick_visualizer_render_bridge.py`). The fallback is a new
+  runtime (new scene, item and route; `quiesce_for_retirement` clears the old item).
 - [x] L6-c (superseded 6 Dec) settled delivery and dormancy against the original: no warm resume remains to compare;
   a renewed Visualizer is a fresh start's owner. No load run.
 

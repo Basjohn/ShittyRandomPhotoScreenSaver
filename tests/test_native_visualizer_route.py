@@ -8,6 +8,7 @@ and retained-snapshot queries answer for the route. The route's own drawing is p
 """
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
 
 import pytest
@@ -989,6 +990,58 @@ def test_a_card_hidden_with_its_presentation_returns_without_a_second_fade(route
     bridge.snapshots = [_snapshot(presentation, 2)]
     assert _sync(route, bridge, identity, presentation) is True
     assert [entry[2] for entry in _places(core)] == [{"visible": True, "fade_ms": 0}] * 2
+
+
+@dataclasses.dataclass(frozen=True)
+class _Frame:
+    """A snapshot the scene fade can fold (``render_contract.scene_faded_snapshot`` replaces its presentation)."""
+    logical: object
+    presentation: object
+
+
+def _frame(presentation, value: int) -> _Frame:
+    return _Frame(SimpleNamespace(value=value, logical_timestamp=float(value), present_frame=True), presentation)
+
+
+def _retired_then_renewed(route_world, *, released: bool):
+    """One owner's activation drew a frame; it retires (its item's source cleared when ``released``: the host binding's
+    ``discard_unowned_visualizer_admission`` at a confirmed retirement) and the next owner's bridge is bound under the
+    SAME identity (a renewal's same mode on a fresh engine starts its ids where the last one did), nothing published
+    yet, the reveal fading the scene in."""
+    route, core = route_world.make()
+    identity = _identity("spectrum")
+    presentation = route_world.presentation
+    retired = _Bridge()
+    retired.snapshots = [_frame(presentation, 1)]
+    assert _sync(route, retired, identity, presentation) is True
+    retired_frame = route.retained_snapshot(identity)
+    if released:
+        route.sync(bridge=None, identity=None, presentation=None, authority=False)       # the item's clear_render_source
+    mark = len(core.log)
+    renewed = _Bridge()
+    route.sync(bridge=renewed, identity=identity, presentation=presentation, authority=True, scene_opacity=0.5)
+    return route, core, identity, renewed, retired_frame, mark
+
+
+def test_a_cleared_source_draws_nothing_of_the_retired_activation_until_the_new_owners_first_frame(route_world):
+    """A7 (L6-b): the cleared source unbinds the route (the card hidden at once, the held history forgotten), so the
+    renewed owner's activation, under the same identity, draws nothing until a frame of its own is published, which then
+    shows at once (a new activation's fade-in is its card's content fade)."""
+    route, core, identity, renewed, retired_frame, mark = _retired_then_renewed(route_world, released=True)
+    assert _hides(core) and route.retained_snapshot(identity) is None
+    assert not [entry for entry in core.log[mark:] if entry[0] in ("place", "present_raw")]
+    renewed.snapshots = [_frame(route_world.presentation, 2)]
+    assert _sync(route, renewed, identity, route_world.presentation) is True
+    assert route.retained_snapshot(identity).logical.value == 2
+    assert _places(core)[-1][2] == {"visible": True, "fade_ms": 0}
+
+
+def test_control_an_uncleared_source_keeps_the_retired_activations_frame_for_the_same_identity(route_world):
+    """Why the clear matters: without it the route is never unbound (the identity did not change), so the retired
+    owner's last frame stays shown, retained, and is what the reveal would fade in until the new owner's first frame."""
+    route, core, identity, _renewed, retired_frame, _mark = _retired_then_renewed(route_world, released=False)
+    assert not _hides(core) and route.retained_snapshot(identity) is retired_frame
+    assert retired_frame.logical.value == 1
 
 
 @pytest.mark.qt

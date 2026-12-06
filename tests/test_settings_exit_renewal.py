@@ -599,6 +599,80 @@ def _qt_app():
     return QApplication.instance()
 
 
+# --- A7: the renewed owner's first authoritative frame (L6-b) ---------------------------------------------------------------
+
+class _RouteSeam:
+    """The scene item's native route, recorded: what each of the item's syncs hands it (bridge, identity). The offscreen
+    rig hosts no native core, so the real route's drawing is proved on the route itself
+    (``tests/test_native_visualizer_route.py``: a same-identity bind keeps the retired frame; a cleared source draws
+    nothing of it)."""
+
+    def __init__(self) -> None:
+        self.syncs: list = []
+
+    def sync(self, *, bridge, identity, **_kwargs):
+        self.syncs.append((bridge, identity))
+        return False
+
+    def drop(self):
+        self.syncs.append(("drop", None))
+
+    def close(self):
+        pass
+
+
+def _renewed_through_the_seam(m, mode):
+    """The real owner admitted in ``mode`` (one per renderer family), then one exit's renewal, the item's syncs recorded
+    from the renewal on. Returns the seam, the retired owner's bridge and identity, the renewed owner's bridge."""
+    m.rig.manager.set("widgets.spotify_visualizer.mode", mode)
+    _visit(m)
+    old = _running(m)
+    assert m.rig.stops == [] and old is not None and old.controller.mode_id == mode
+    scene = m.manager._quick_visualizer_unit.runtime.scene_controller
+    item = scene._visualizer_item
+    old_bridge, old_identity = item._bridge, item.render_identity
+    assert old_bridge is old.controller.render_bridge and old_identity is not None
+    seam = _RouteSeam()
+    item._native_route = seam
+    try:
+        _visit(m)
+    finally:
+        item._native_route = None
+    new = _running(m)
+    assert m.rig.stops == [] and new is not None and new is not old
+    assert m.manager._quick_visualizer_unit.runtime.scene_controller._visualizer_item is item     # the item is kept
+    return seam, old_bridge, old_identity, new.controller.render_bridge
+
+
+@pytest.mark.parametrize("mode", ["spectrum", "bubble", "extruded_bubble"])     # spectrum, generic, arena
+def test_the_renewed_owner_never_draws_the_retired_owners_frame(real_owner_rig, mode):
+    """A7 (L6-b): the host binding's confirmed retirement clears the kept item's source
+    (``discard_unowned_visualizer_admission``) before the renewed owner binds, so the route unbinds (card hidden, held
+    history forgotten) and draws nothing of the retired activation; the renewed owner's first frame is its own, as on a
+    fresh start. No sync after the clear hands the route the retired bridge. Nothing of the retired owner's history is
+    held: the clear's unbind forgets the held history too (Mirror Faces' wallpaper reflection, proved on the route:
+    ``test_a_display_move_away_and_back_restarts_the_wallpaper_history``)."""
+    seam, old_bridge, _old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, mode)
+    cleared = [i for i, (bridge, identity) in enumerate(seam.syncs) if bridge is None and identity is None]
+    renewed = [i for i, (bridge, _identity) in enumerate(seam.syncs) if bridge is new_bridge]
+    assert cleared and renewed and cleared[0] < renewed[0]
+    assert all(bridge is not old_bridge for bridge, _identity in seam.syncs[cleared[0]:])
+
+
+def test_negative_control_without_the_clear_the_renewed_bridge_binds_under_the_retired_identity(real_owner_rig,
+                                                                                                monkeypatch):
+    """Without the clear the item goes from the retired bridge to the renewed one with no unbind between, under the
+    same identity (the renewal's same mode on a fresh engine starts its ids where the last one did): the route would
+    keep the retired frame (``test_control_an_uncleared_source_keeps_the_retired_activations_frame_...``)."""
+    from rendering.quick.scene_controller import QuickSceneController
+
+    monkeypatch.setattr(QuickSceneController, "discard_unowned_visualizer_admission", lambda self: None)
+    seam, _old_bridge, old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, "spectrum")
+    assert not [i for i, (bridge, identity) in enumerate(seam.syncs) if bridge is None and identity is None]
+    first = next(identity for bridge, identity in seam.syncs if bridge is new_bridge)
+    assert first == old_identity
+
+
 # --- an Expanded Visualizer takeover across the renewal ---------------------------------------------------------------------
 
 def _expanded_start(m, monkeypatch):
