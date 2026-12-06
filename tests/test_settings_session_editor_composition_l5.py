@@ -6,6 +6,10 @@ from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F40
 def test_settings_cancels_runtime_edit_before_layout_or_guided_setup_owns_a_draft(rig, two_displays, monkeypatch):
     from tests.test_arrange_unsaved_prompt import _layout_with_draft, _answer, _drag_first_box
 
+    from engine import display_manager as dm
+
+    # The dialog is built once PAUSED is up (fade-first open); an immediate fade builds it inside rig.open().
+    monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", 0)
     manager = two_displays
     rig.manager.set("display.show_on_monitors", "ALL")
     rig.manager.set("widgets.family_activation.clocks", True)
