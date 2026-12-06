@@ -662,3 +662,35 @@ def test_weather_refresh_cycle_disables_only_automatic_updates(monkeypatch) -> N
     assert single_shots == []
     assert timer_calls == []
     assert manual_calls == [True]
+
+
+def test_weather_stop_cancels_its_pending_deadlines_not_only_fences_them(monkeypatch) -> None:
+    """A fenced single-shot stays pending (a QTimer holding its closure) until it expires; a Settings exit renews the
+    widget inside one generation, so the generation's cancel edge never runs: stop must cancel the handles."""
+
+    class _Handle:
+        def __init__(self) -> None:
+            self.cancelled = False
+
+        def cancel(self) -> bool:
+            self.cancelled = True
+            return True
+
+    handles: list[_Handle] = []
+    monkeypatch.setattr(
+        "widgets.weather_runtime.ThreadManager.single_shot",
+        lambda delay, callback: handles.append(_Handle()) or handles[-1],
+    )
+    owner, _consumer = _service()
+    owner._running = True
+    owner.schedule_retry(delay_ms=60_000)
+    assert len(handles) == 1 and not handles[0].cancelled
+
+    owner.stop()
+    assert handles[0].cancelled
+    assert owner._retry_handle is None
+
+    owner._running = True
+    owner.schedule_retry(delay_ms=60_000)
+    owner.set_location("Somewhere Else")
+    assert handles[1].cancelled

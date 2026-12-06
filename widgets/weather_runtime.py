@@ -79,6 +79,8 @@ class WeatherRuntimeService:
         self._startup_refresh_token = 0
         self._retry_token = 0
         self._retry_pending = False
+        self._startup_handle: Any = None
+        self._retry_handle: Any = None
 
         self._update_timer_handle: Optional[OverlayTimerHandle] = None
 
@@ -131,6 +133,8 @@ class WeatherRuntimeService:
             self._startup_refresh_token += 1
             self._retry_token += 1
             self._retry_pending = False
+            self._cancel_deadline("_startup_handle")
+            self._cancel_deadline("_retry_handle")
         self._location = next_location
         self._cached_data = None
         self._cache_time = None
@@ -354,8 +358,18 @@ class WeatherRuntimeService:
     # ------------------------------------------------------------------ #
     # Refresh cadence / retry                                             #
     # ------------------------------------------------------------------ #
+    def _cancel_deadline(self, attr: str) -> None:
+        """Cancelled, never only fenced: a fenced single-shot stays pending (a QTimer with its closure) until it
+        expires, and a Settings exit that renews the widget within its generation never runs the generation's cancel
+        edge."""
+        handle = getattr(self, attr, None)
+        setattr(self, attr, None)
+        if handle is not None:
+            handle.cancel()
+
     def _stop_refresh_timers(self, *, delete_qtimers: bool) -> None:
         self._startup_refresh_token += 1
+        self._cancel_deadline("_startup_handle")
         handle = self._update_timer_handle
         if handle is not None:
             handle.stop()
@@ -366,6 +380,7 @@ class WeatherRuntimeService:
         # Retry is token-fenced (ThreadManager.single_shot); invalidate pending.
         self._retry_token += 1
         self._retry_pending = False
+        self._cancel_deadline("_retry_handle")
 
     def schedule_refresh_cycle(self) -> None:
         """Schedule startup and steady-state refresh timers (one canonical policy)."""
@@ -400,7 +415,7 @@ class WeatherRuntimeService:
                 owner._on_startup_refresh_timeout(token)
 
         _fire._srpss_runtime_generation = runtime_generation
-        ThreadManager.single_shot(30 * 1000, _fire)
+        self._startup_handle = ThreadManager.single_shot(30 * 1000, _fire)
         logger.info(
             "[CACHE][WEATHER] Startup timer scheduled in 30s (%s%s)",
             decision.reason,
@@ -414,6 +429,7 @@ class WeatherRuntimeService:
             or token != self._startup_refresh_token
         ):
             return
+        self._startup_handle = None
         self.fetch_weather()
 
     def _start_periodic_refresh_timer(self) -> None:
@@ -458,11 +474,12 @@ class WeatherRuntimeService:
             owner._on_retry_timeout(token)
 
         _fire._srpss_runtime_generation = runtime_generation
-        ThreadManager.single_shot(delay_ms, _fire)
+        self._retry_handle = ThreadManager.single_shot(delay_ms, _fire)
 
     def _on_retry_timeout(self, token: int) -> None:
         if self._retired or token != self._retry_token:
             return
+        self._retry_handle = None
         self._retry_pending = False
         if self._running:
             self.fetch_weather()
