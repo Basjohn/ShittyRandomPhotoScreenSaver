@@ -2105,6 +2105,11 @@ Context
 - [ ] **Bounded source/lifetime checks:** trace the stopped RSS state writer and failed Visualizer-construction
   cleanup; reproduce a failure before changing those owners. Existing foundational
   work is retained and is not a follow-up task without a concrete defect.
+- [ ] **Failed construction ownership:** inject retirement refusal/exception before and after unit attachment,
+  and a detach exception. `VisualizerHostBinding` must preserve the original construction error and keep any
+  unretired or still-attached owner reachable through its existing unit/routing record for the destruction barrier.
+  Successful cleanup drops those references. Prove the existing retire entry can retry once the injected fault is
+  removed; no new owner registry, retirement bypass or background retry.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
