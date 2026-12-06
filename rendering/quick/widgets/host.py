@@ -15,7 +15,7 @@ into each item's content area.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from PySide6.QtCore import (
@@ -1029,6 +1029,31 @@ class OrdinaryWidgetPresentationHost:
 
     def model_identities(self) -> tuple[str, ...]:
         return tuple(self._by_model_identity)
+
+    def set_widget_stack_order(self, widget_ids: Sequence[str]) -> None:
+        """Project the binder's order onto retained cards, shadows and semantic input after a live admission.
+
+        No z values or paint layers change: only siblings under the same existing parent are reordered. The host
+        keeps no separate ordering model; ``_live`` remains its creation/retirement and input traversal list.
+        """
+        if self._retired:
+            raise RuntimeError("cannot reorder a retired widget host")
+        rank = {identity: index for index, identity in enumerate(widget_ids)}
+        self._live.sort(key=lambda widget: rank.get(widget.model_identity, len(rank)))
+        # Work backwards so each item is placed before an already ordered suffix. Card and shadow parents, and the
+        # foreground OSD layer, remain independent; stackBefore requires the two items to share a parent.
+        following: dict[QQuickItem, QQuickItem] = {}
+        for widget in reversed(self._live):
+            for item in (widget.item, widget.shadow_item):
+                if item is None:
+                    continue
+                parent = item.parentItem()
+                if parent is None:
+                    continue
+                next_item = following.get(parent)
+                if next_item is not None:
+                    item.stackBefore(next_item)
+                following[parent] = item
 
     def handles_semantic_double_click_at(self, scene_position: QPointF) -> bool:
         """Return whether the topmost retained item owns this double click."""

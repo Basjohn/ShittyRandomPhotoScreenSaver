@@ -412,6 +412,7 @@ class QuickDisplayPresenter:
         self._binder.admit_live_widget(identity, config, shadow_values, geometry)
         if not self._bind_built_widget(identity, config, policies):
             raise LiveApplyUnavailable(f"{identity}: built with no retained overlay to bind")
+        self._runtime.scene_controller.ordinary_widget_host.set_widget_stack_order(self._binder.bound_widget_ids)
         self._last_stack_inputs = None
         self._last_stack_result = None
         if self._stacking_enabled and self._authored_layout_enabled:
@@ -421,8 +422,10 @@ class QuickDisplayPresenter:
     def admitted_widget_ids(self, widgets_config: Mapping[str, object] | None) -> tuple[str, ...]:
         """The instances a fresh bind of ``widgets_config`` admits on this display (the binder's answer)."""
 
-        if self._retired or self._binder is None:
-            return ()
+        from .widgets.family_binder import LiveApplyUnavailable
+
+        if self._retired or self._binder is None or not self._bound_once:
+            raise LiveApplyUnavailable("the display presenter has no live family binder")
         return self._binder.admitted_widget_ids(widgets_config)
 
     def retire_live_family_widget(self, widget_id: str) -> bool:

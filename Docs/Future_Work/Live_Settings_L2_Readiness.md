@@ -1,8 +1,10 @@
-# Live Settings L2 readiness: read-only inventory
+# Live Settings: baseline inventory and implemented rung contracts
 
-Status: static reading, 5 Dec 2026, nothing run. Every claim carries `file:line` (paths from the repo root) and is tagged
-PROVED (read the code) or SUSPECTED (inferred, not traced). Companion to `Live_Settings_L0_Impact_Map.md` (cited as L0) and
-`Live_Settings_Transactional_Runtime_2026-11-23.md` (cited as Plan). Nothing here is a design.
+Reading rule (6 Dec): the opening inventory is the historical pre-L2 baseline from 5 Dec; its line numbers and
+"today"/PROVED labels are not current implementation claims. Later "as built" sections own the implemented rung
+contracts and evidence limits. Use live source before carrying an inventory observation into new work.
+`Current_Plan.md` owns remaining tasks; `Live_Settings_L0_Impact_Map.md` is the older baseline and
+`Live_Settings_Transactional_Runtime_2026-11-23.md` the target design. This file is not a second live checklist.
 
 ## 1. Today's dialog semantics
 
@@ -795,6 +797,16 @@ generation is kept.
   Media model and its admission reads Media's new presence.
 - Any refusal (a build the family refuses, an activation that raises, a retirement the presenter does not confirm)
   raises: the logged rebuild. The store is never written.
+
+6 Dec correction: layout bookkeeping alone did not preserve paint order. A live-admitted card and its external
+shadow were last siblings, and the host's semantic-input list retained creation order. The presenter now projects
+the binder's order through `OrdinaryWidgetPresentationHost.set_widget_stack_order` after admission. It reorders only
+siblings under their existing parent, preserving foreground layers and z values; no render-loop work or stored
+ordering state is added. The L3-a tests compare actual Quick card/shadow sibling order and host input traversal
+against a fresh start, with test-owned presence switches. A retired, missing or unbound live presenter explicitly
+refuses reconciliation instead of silently supplying an empty wanted set. The reconcile's bound set is the
+presenter's geometry-binding list; the binder computes the desired admission set. Native overlap pixels and actual
+pointer delivery remain distinct from this retained-item order proof.
 
 Still a rebuild, and why: the shared Steam switch (`widgets.steam.enabled`, read by the Steam instances' configs and
 runtime services; not classified, so it rebuilds), `spotify_volume` and `mute_button` (drawn by the Media card, not bound instances), any flip together with a

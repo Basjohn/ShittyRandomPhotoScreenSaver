@@ -18,7 +18,7 @@ from PySide6.QtCore import QCoreApplication
 from engine import settings_live_apply as live
 from tests.test_settings_live_apply_l2b import _card_properties
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
-from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
+from tests.test_settings_live_apply_l2b_manager import _two_displays
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
 
 REBUILD = [{"exit_app": False, "reason": "settings"}]
@@ -26,6 +26,21 @@ _INSTANCE = "clock3"
 _SWITCH = f"widgets.{_INSTANCE}.enabled"
 _FAMILY = "widgets.family_activation.clocks"
 _CLOCKS = ("clock", "clock2", "clock3")
+
+
+@pytest.fixture
+def two_displays(qt_app, settings_manager, monkeypatch, qtbot):
+    """Test-owned presence, independent of the operator-editable default switches."""
+    from core.settings.widget_family_catalog import get_widget_family_catalog
+
+    settings_manager.set("widgets.family_activation", {
+        family.family_id: family.family_id in {"clocks", "media"}
+        for family in get_widget_family_catalog()
+    })
+    for widget_id, enabled in {"clock": True, "clock2": True, "clock3": False,
+                               "media": True, "spotify_visualizer": False}.items():
+        settings_manager.set(f"widgets.{widget_id}.enabled", enabled)
+    yield from _two_displays(qt_app, settings_manager, monkeypatch, qtbot, unentried=False)
 
 
 @pytest.fixture
@@ -79,7 +94,25 @@ def _projection(unit):
         shown.append((widget_id, presentation.model.config, getattr(presentation.model, "style", None),
                       _card_properties(presentation),
                       None if geometry is None else (geometry.x, geometry.y, geometry.width, geometry.height)))
-    return shown, list(presenter._stack_order)
+    return shown, list(presenter._stack_order), _paint_and_input_order(unit)
+
+
+def _paint_and_input_order(unit):
+    """Actual Quick sibling order (cards and external shadows), plus the host's semantic-input traversal.
+
+    Equal-z siblings paint in this order and receive pointer delivery in reverse. Layout bookkeeping alone cannot
+    prove it: live-created roots start as the last sibling even when the binder puts their identity earlier.
+    """
+    host = unit.runtime.scene_controller.ordinary_widget_host
+    groups = {}
+    for widget_id in unit.presenter.bound_widget_ids:
+        overlay = host.presentation_for_model_identity(widget_id)
+        for item in (overlay.item, overlay.shadow_item):
+            if item is not None:
+                groups.setdefault(item.parentItem(), {})[item] = widget_id
+    painted = tuple(tuple(items[child] for child in parent.childItems() if child in items)
+                    for parent, items in groups.items())
+    return painted, tuple(widget.model_identity for widget in host._live)
 
 
 def _fresh_start(m):
@@ -297,10 +330,40 @@ def _remains(m, widget_id):
 def test_a_live_disable_leaves_nothing_of_the_family_and_equals_a_fresh_start(frig, key, value, widget_ids):
     m = frig
     assert all(p is not None for w in widget_ids for p in _bound(m, w))
+    # Establish a real per-instance appearance baseline first; without this the presented-input release check
+    # was vacuous because a fresh bind keeps only its shared baseline, not these per-instance records.
+    m.manager.apply_live_family_appearance(widget_ids=widget_ids)
+    assert all(widget_id in unit.presenter._binder._presented_inputs
+               for unit in m.manager.displays for widget_id in widget_ids)
     _session(m, key, value)
     _close(m.rig)
     for widget_id in widget_ids:
         assert _remains(m, widget_id) == [], widget_id
+    _assert_equals_a_fresh_start(m)
+
+
+def test_mixed_retire_and_admit_removes_old_inputs_before_building_the_replacement(frig):
+    from rendering.quick.display_presenter import QuickDisplayPresenter
+
+    m = frig
+    m.manager.apply_live_family_appearance(widget_ids=("clock2",))
+    assert all("clock2" in unit.presenter._binder._presented_inputs for unit in m.manager.displays)
+    admitted = []
+    real = QuickDisplayPresenter.admit_live_family_widget
+
+    def check_retirement(presenter, widget_id, *args):
+        assert presenter.presentation_for_widget_id("clock2") is None
+        assert "clock2" not in presenter._binder._presented_inputs
+        admitted.append((presenter, widget_id))
+        return real(presenter, widget_id, *args)
+
+    m.monkeypatch.setattr(QuickDisplayPresenter, "admit_live_family_widget", check_retirement)
+    m.rig.open()
+    m.rig.manager.set("widgets.clock2.enabled", False)
+    m.rig.manager.set(_SWITCH, True)
+    _deliver()
+    _close(m.rig)
+    assert admitted == [(unit.presenter, _INSTANCE) for unit in m.manager.displays]
     _assert_equals_a_fresh_start(m)
 
 
@@ -363,6 +426,19 @@ def test_a_refused_retirement_is_a_logged_rebuild(frig, caplog):
     with caplog.at_level(logging.INFO):
         _close(m.rig)
     assert m.rig.stops == REBUILD and "was not retired" in caplog.text
+
+
+@pytest.mark.parametrize("attribute, value", [("_retired", True), ("_binder", None), ("_bound_once", False)])
+def test_an_invalid_live_presenter_is_a_logged_rebuild(frig, caplog, attribute, value):
+    m = frig
+    _session(m, _SWITCH, True)
+    presenter = m.manager.displays[0].presenter
+    with m.monkeypatch.context() as patch:
+        patch.setattr(presenter, attribute, value)
+        with caplog.at_level(logging.INFO):
+            _close(m.rig)
+    assert m.rig.stops == REBUILD
+    assert "presence:" in caplog.text and "live family binder" in caplog.text
 
 
 def test_negative_control_a_swallowed_refusal_keeps_the_old_presence_under_the_store(frig):

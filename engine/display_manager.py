@@ -1894,7 +1894,7 @@ class DisplayManager(QObject):
         ones it now admits, through the presenter's Edit-disable route and its one-widget bind
         (``admit_live_family_widget``), then hydrate the admitted ones' committed payloads as a fresh bind does.
 
-        Scoped to the plan's families and instances. The binder is asked for its real bound set (never inferred), and
+        Scoped to the plan's families and instances. The presenter supplies its geometry-bound instance set, and
         a fresh bind's admitted set is computed from the same snapshot (``admitted_widget_ids``). Retirements run before
         admissions on each display. Any refusal raises (``LiveApplyUnavailable`` or ``RuntimeError``): the caller rebuilds.
         """
