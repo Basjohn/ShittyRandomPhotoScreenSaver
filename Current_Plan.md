@@ -1831,7 +1831,8 @@ Checklist
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Reproduce/fix viewport clipping and the Edit Save shift; settle paused-commit architecture before broader live coverage.
+  1. [ ] Verify the viewport clipping core fix (Edit Save shift landed dff65e814), then build the decided Settings-exit
+     partial rebuild (box below) before broader live coverage.
      Keep the observed OSD/transition classification gaps queued through existing owners.
   2. [ ] Close remaining direct family typography and display-route gaps, then provider proofs (L3), through existing owners.
   3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
@@ -2039,46 +2040,37 @@ Checklist
 
 - Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
   file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
-- [ ] **Extruded Bubble clips bubbles after viewport Edit Save (operator, 6 Dec):** preserve and reproduce the
-  screenshot under `.artifacts/evidence/settings/operator_run_20261206_134954_viewport/` (all current logs,
-  frame trace and screenshot with SHA-256 manifest). Save at 13:49:00/01 follows EB activation at 13:48:52;
-  prior saves were 13:48:12 and 13:48:47. All remain display generation 0. Settings opens later at 13:49:08,
-  so do not attribute this to Settings close or assume rolling back Settings fixes it. Screenshot visibly truncates
-  bubble bodies; exact clipping stage and other-mode impact remain unknown. Capture pre-Save draft, post-Save
-  override retirement and fresh-start/re-admission with the identical persisted rect/payload. Compare viewport extent,
-  camera/aspect/projection, device dimensions, crop/scissor/content bounds and admitted frame identity. Existing
-  GEO_CHILD parent equality and HUD geom=0 do not establish rendered content parity. Operator confirms switching
-  to another Visualizer and back repairs the viewport without opening Settings. Compare broken post-Save state
-  against repaired same-mode reinitialization using unchanged stored geometry; verify the switch does not rewrite
-  that geometry. This favors a live invalidation/reinitialization defect but does not identify the stale owner.
-  Evaluate an existing mode/component-local retire/re-admit transaction behind fade-out → authoritative current
-  frame → fade-in, preserving display/compositor/wallpaper and unrelated widgets. Prefer the narrowest coherent
-  update; if a partial reset is required, document why and reuse the proven activation/retirement owner. No forced
-  intermediate-mode switch, whole-display rebuild, or extra owner. Use existing native/geometry
-  instrumentation; add the smallest recorded-input geometry reproduction, not a broad mode retune or rebuild workaround.
-  Check one other freeform 3D mode and one planar mode only if the shared boundary is implicated. Preserve authored presets.
-- [ ] Resolve the Settings architecture choice before broadening while-open live coverage. Operator proposes full-screen
-  dim + bold centered PAUSED in normal/fullscreen, retained wallpaper/compositor, and faded widget replacement on exit.
-  Assessment and recommendation are in readiness → "Paused commit architecture assessment (6 Dec)". Compare close-time
-  batching with retained/scoped owner updates against explicit widget-presentation replacement through existing retirement
-  owners. No-change visits should retain everything. Prove wallpaper/transition continuity, provider/service lifetime,
-  legal Qt/native retirement, first-authoritative-frame reveal and resource bounds before changing ownership contracts.
-  This is a design decision, not authorization to roll back general fixes or implement a second compositor/generation.
-- [ ] **Edit Save shifts the displayed layout (operator run, 6 Dec 05:51:52–06:01:12):** reproduce the small
-  displacement across real Edit Save, including untouched items, at 150% DPR, nonzero monitor origin and R-63 top
-  overscan. Saves at 06:00:57/06:01:04 kept generation 2. Check painted scene/window/screen transforms before,
-  draft, persisted and promoted/overlay-close states, with pixel shift zero and nonzero. The run ends with
-  auxiliary pixel shift (-2,4); screen y=0 and window y=-2. These are hypotheses, not a measured cause.
-  Existing parent rect logs do not record post-close painted positions. Compare no-op Save/repeated Save/Cancel;
-  require unchanged items and the edited final rect to stay aligned. Fix the owning transform only after failing
-  proof; preserve overscan and pixel-shift features, CUSTOM payloads, and retained owners. No rebuild workaround.
+- [ ] **Extruded Bubble clips bubbles after viewport Edit Save (operator, 6 Dec):** root cause found and fixed in
+  the core (141d4c721); verify with the GitHub core build. `sceneAnchor` tells every pass its scene target is the item's
+  64 px bucket (`u_target_px`), but `nextAllocation` kept a larger target after a shrink of under two buckets, so the
+  passes drew and read over rows the composite never shows. Hidden-host repro (scratch, one kept route): 900 -> 883
+  shrink and 742 -> 900 -> 883 cut the bubbles and dropped the small ones; grow-only and fresh routes were whole; a
+  same-mode re-activation did NOT repair it (a mode switch, a new allocation, does). An anchored scene's surface-sized
+  targets now take `anchoredAllocation` (the bucket in both directions). Remaining: after the build, re-run the
+  hidden-host kept-vs-fresh capture (shrink and overshoot) and a 3x contact sheet; Neon Lake shares the anchor.
+  The operator confirmed a full reinit repairs it; viewport edits must never need one. Evidence:
+  `.artifacts/evidence/settings/operator_run_20261206_134954_viewport/`.
+- [ ] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec):** "the gentle partial rebuild after
+  settings exit, which reinits everything but the compositor with a gentle fade in. The no teardown policy of just
+  edits even across the displays unless critical as a fallback remains." Live edits while Settings is open stay
+  teardown-free (L2-c); the full teardown is only the critical fallback. "No warm resumes other than for the
+  compositor": the Visualizer never resumes warm after a Settings park. Same-mode re-activation is not a reinit
+  (it kept Extruded Bubble's poisoned target), so it is not the mechanism.
+  Decided (lead, 6 Dec): the partial rebuild composes the existing owners, no second generation: every family
+  instance on every live display retired and re-admitted from the store's snapshot (`_reconcile_live_families`, the
+  Edit-disable route and the fresh bind's batch) and the Visualizer retired and admitted fresh
+  (`_reconcile_live_visualizer`), Visualizer out first and in last; display windows, wallpaper, photo transitions,
+  image sources/queue and runtime data services stay (sources still rebuild only when they changed, L3-c). Widgets
+  are held hidden through the swap and fade in gently once rebuilt. GC: thaw the revealed generation before the
+  retirements (`thaw_for_runtime_retirement`, else the frozen retired owners' cycles stay pinned), one collection after
+  the retirements and the dialog's barrier, freeze again only after the rebuilt layer's reveal, never while a session
+  is open. A refusal anywhere is the logged full rebuild. Prove: no stale owner kept (weakrefs), resource bounds over
+  repeated exits, first authoritative frame before the fade, no permanent hidden state on failure.
+  Then the presentation polish: full-screen dim + bold centered PAUSED while Settings is open.
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
   Settings changes, including pending timeouts/transitions, before admitting the exact keys. Do not blanket-admit.
-- [ ] Correct Settings close decision logging: `-> rebuild live_apply=planned` precedes successful scoped apply
-  (serials 3/5/7/8 in this run). Distinguish candidate/planned action from final outcome; retain actual failure reason
-  and generation evidence. Do not misclassify successful retained theme commits as rebuilds in future attribution.
 - [ ] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
   1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
   timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.
