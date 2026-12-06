@@ -2259,15 +2259,13 @@ Context
 
 #### L2 leftovers (readiness items and a test side defect)
 
-- [ ] Side defect (5 Dec):
-  `tests/test_extruded_bubble_studio.py::test_evaluator_frames_equal_the_production_runtime[transient]`
-  reaches the real `QCoreApplication.exit`. Give it the suite's exit guard, with the next
-  test-touching agent.
-
 - [ ] The Visualizer double-click admission reports "handled" even when the mode request behind it is refused
   (`_request_quick_visualizer_mode` returns False). Harmless in the product today (the refusing gate cannot trigger
   with the real `SettingsManager`), but it hid a stale test double for five days. Decide: the admission returns the
   request's outcome, or the refusal is logged once.
+  Keep consuming a hit owned by the Visualizer (no accidental wallpaper Next); record one explicit cycle-refusal
+  diagnostic at the existing manager gesture entry, for both ordinary and expanded paths. Cover refusal and success
+  through the real semantic admission before changing this boundary.
 - Rule for test runs (found 5 Dec): never force `QT_QPA_PLATFORM=offscreen` on the suite. It picks its own platform;
   forced offscreen breaks the native hidden host and leaves closed Quick runtimes in their retiring phase, which reads
   as leaked windows and false reds (`tests/test_engine_lifecycle.py`, the Studio scene tests).

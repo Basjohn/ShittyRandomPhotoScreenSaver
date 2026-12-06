@@ -51,6 +51,12 @@ GC collection, worker or retirement bypass. Native and engine-worker failure acc
 
 ## Changelog disposition
 
+6 Dec test-exit side-defect recheck: the three evaluator/runtime equivalence cases passed in isolation, then all
+**20 tests** in `tests/test_extruded_bubble_studio.py` passed with the suite's real Qt-exit tripwire installed.
+The previously asserted unconditional transient-case exit was not reproduced on current source. No exit stub was
+added to hide a fail-closed path. If a larger sequence reaches the tripwire, its exact predecessor sequence is the
+needed evidence; the old instruction to patch this test unconditionally is pruned.
+
 The lead independently resolved all 379 unique listed commits using `git cat-file --batch-check`. The handover,
 including its non-Git findings, remains recoverable at `36eedd6ac:Ifuckeduptodaychangelog.md`. Outstanding L3
 two-phase admission, freeze/deferred deletes, failed construction, RSS/prefetch, topology, mode-switch and evidence
