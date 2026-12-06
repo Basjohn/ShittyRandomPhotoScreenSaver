@@ -1133,13 +1133,14 @@ Slide adds no effect-local timer, clock, worker or resource owner; true Perspect
 
 ## Lifecycle
 
-**Current implementation (source reviewed 6 Dec 2026):** the Dashboard with an initialized display generation
-uses the engine-owned asynchronous session in `engine/settings_session.py`, selected by
+**Current implementation (source reviewed 6 Dec 2026):** the Dashboard and ordinary saver with an initialized display generation
+on the confirmed interactive user desktop use the engine-owned asynchronous session in `engine/settings_session.py`, selected by
 `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
 No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
 unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
 with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
-not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
+not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
+the existing route; CONFIG has no display generation.
 Session admission uses the canonical interactive-desktop authority; restricted or unknown desktops retain the
 existing legacy Settings route. The current profile/nested-editor route table is in
 `Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory").

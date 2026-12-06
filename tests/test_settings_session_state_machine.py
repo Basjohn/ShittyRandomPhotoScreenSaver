@@ -244,6 +244,53 @@ def _pump(qtbot, condition):
 
 # --- open that fails -----------------------------------------------------------------------------------------------
 
+@pytest.mark.parametrize("dashboard", [False, True], ids=["saver", "dashboard"])
+@pytest.mark.parametrize("failure", [False, True], ids=["unchanged-close", "show-failure"])
+def test_interactive_request_uses_the_same_session_and_keeps_display_owners(
+        rig, monkeypatch, caplog, dashboard, failure):
+    """Queued admission reaches the existing open/close/abandon owners for both products."""
+    import core.build_profile
+    import core.dashboard
+    from core.windows import desktop_context
+
+    monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
+    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: dashboard)
+    native_check = desktop_context.is_interactive_user_desktop
+    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: native_check(
+        SimpleNamespace(current_thread_desktop_name=lambda: "Default")))
+    monkeypatch.setattr(h, "log_lifecycle_resource_snapshot", lambda *a, **kw: None)
+    rig.engine._display_initialized = True
+    manager = rig.engine.display_manager
+    generation = manager._runtime_generation
+    engine_generation = rig.engine._runtime_generation
+    if failure:
+        def boom(_dialog):
+            raise RuntimeError("show failed")
+        _HOOKS["show"] = boom
+
+    h.request_settings_requested(rig.engine)
+    assert rig.engine._settings_session is None and rig.dialog is None and not rig.stops
+    assert len(rig.queue) == 1
+    rig.drain()
+    assert _Dialog.built == 1
+    assert rig.engine._pending_settings_request_intent is None
+    if failure:
+        assert rig.dialog.closed == 1 and rig.dialog.deleted == 1
+        assert any("Settings could not open" in r.getMessage() and r.exc_info for r in caplog.records)
+    else:
+        assert rig.engine._settings_session.state == s.OPEN
+        rig.dialog.finished.emit(0)
+        assert rig.engine._settings_session.state == s.CLOSING
+        rig.drain()
+        assert rig.collected == 1
+
+    _assert_fully_ended(rig, [True, False])
+    assert rig.engine.display_manager is manager
+    assert manager._runtime_generation == generation
+    assert rig.engine._runtime_generation == engine_generation
+    assert rig.stops == [] and rig.continued() == []
+
+
 def test_a_dialog_constructor_that_raises_leaves_nothing_behind(rig):
     def boom(_rig):
         raise RuntimeError("constructor failed")

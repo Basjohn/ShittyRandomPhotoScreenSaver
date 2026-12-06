@@ -1,8 +1,9 @@
 """Settings round trips inside the invisible live check (``tools/visualizer_live_check.py --settings-roundtrip``).
 
-At each requested time the runner drives the engine's REAL Settings path, ``engine_handlers.on_settings_requested``:
+At each requested time the runner drives the engine's REAL legacy Settings path, ``engine_handlers.on_settings_requested``:
 the stop with reason ``settings``, the display teardown and its destruction barrier, the dialog generation (the real
 ``SettingsDialog``, built and torn down with its own barrier) and the replacement runtime up to its coordinated reveal.
+Live-session admission is refused before any dialog patch or Settings request; use ``--settings-session`` for it.
 
 * **Never visible:** ``SettingsDialog.exec`` is replaced in the runner process by a short dwell in a local event loop
   that never shows the dialog, and ``StyledPopup.exec`` answers "dismissed" without showing (any popup is recorded
@@ -669,6 +670,15 @@ class SettingsRoundTripDriver:
                 self._waiting.append(index)          # fired at the next reveal
                 self._event("deferred", index=index)
             return
+        from engine.settings_session import use_session_route
+
+        if use_session_route(engine):
+            from core.logging.logger import get_logger
+
+            reason = "--settings-roundtrip cannot drive live Settings admission; use --settings-session"
+            get_logger(__name__).error("[SETTINGS_ROUNDTRIP] %s", reason)
+            self._event("refused", index=index, reason=reason)
+            return
         self.install_dialog_patches()
         record = {
             "index": index, "scheduled_at": self.times[index], "fired_at": self._now(),
@@ -805,12 +815,16 @@ def analyse_settings_roundtrips(state: dict | None, *, times: list[float], retur
         failures.append("the runner left no settings_roundtrip.json (it never armed the round trips)")
         return {"round_trips": [], "failures": failures, "gc_policy_lines": list(gc_lines)}
     events = state.get("events", [])
+    refusals = {event["index"]: event["reason"] for event in events if event["event"] == "refused"}
     by_index = {record["index"]: record for record in state.get("round_trips", [])}
     rows = []
     for index, at in enumerate(times):
         record = by_index.get(index)
         if record is None:
-            failures.append(f"round trip {index} at {at:g}s never started (the process ended or never re-admitted it)")
+            if index in refusals:
+                failures.append(f"round trip {index} at {at:g}s refused: {refusals[index]}")
+            else:
+                failures.append(f"round trip {index} at {at:g}s never started (the process ended or never re-admitted it)")
             continue
         timeouts = [b for b in record.get("barriers", []) if b["outcome"] == "timeout"]
         for barrier in timeouts:

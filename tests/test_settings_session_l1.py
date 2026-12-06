@@ -174,8 +174,12 @@ def test_an_open_and_close_that_writes_nothing_records_no_key(tmp_path):
 
 # --- the route ---------------------------------------------------------------------------------------------------
 
+@pytest.mark.parametrize("dashboard", [False, True], ids=["saver", "dashboard"])
+@pytest.mark.parametrize("diagnostic", [False, True], ids=["release", "diagnostic"])
 @pytest.mark.parametrize("desktop", ["Default", "Winlogon", None])
-def test_dashboard_restricted_or_unknown_desktop_retains_the_existing_settings_route(monkeypatch, desktop):
+def test_interactive_products_share_admission_and_excluded_routes_stay_legacy(
+        monkeypatch, dashboard, diagnostic, desktop):
+    import core.build_profile
     import core.dashboard
     import core.diagnostics.lifecycle_window as lifecycle_window
     from core.windows import desktop_context
@@ -186,7 +190,10 @@ def test_dashboard_restricted_or_unknown_desktop_retains_the_existing_settings_r
     native_check = desktop_context.is_interactive_user_desktop
     monkeypatch.setattr(desktop_context, "is_interactive_user_desktop",
                         lambda: native_check(SimpleNamespace(current_thread_desktop_name=lambda: desktop)))
-    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: dashboard)
+    monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
+    if diagnostic:
+        core.build_profile.activate_diagnostic_build()
     monkeypatch.setattr(settings_session, "open_session", lambda *a, **kw: events.append("session"))
     monkeypatch.setattr(engine_handlers, "log_lifecycle_resource_snapshot", lambda *a, **kw: None)
     monkeypatch.setattr(engine_handlers, "_record_diagnostic_stage", lambda *a, **kw: None)
@@ -198,10 +205,10 @@ def test_dashboard_restricted_or_unknown_desktop_retains_the_existing_settings_r
                              _pending_runtime_destruction_barrier=None,
                              stop=lambda **kw: events.append("stop"))
     engine_handlers.on_settings_requested(engine)
-    assert events == (["session"] if desktop == "Default" else ["stop", "barrier"])
+    assert events == (["session"] if desktop == "Default" and not diagnostic else ["stop", "barrier"])
 
-def test_the_session_route_needs_the_dashboard_build_and_a_live_display_manager(monkeypatch):
-    import core.dashboard
+def test_the_session_route_needs_a_live_display_manager(monkeypatch):
+    import core.build_profile
     from core.windows import desktop_context
     monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: True)
     from engine import settings_session
@@ -211,12 +218,25 @@ def test_the_session_route_needs_the_dashboard_build_and_a_live_display_manager(
         base.update(kw)
         return SimpleNamespace(**base)
 
-    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+    monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
     assert settings_session.use_session_route(engine()) is True
     assert settings_session.use_session_route(engine(display_manager=None)) is False
     assert settings_session.use_session_route(engine(_display_initialized=False)) is False
-    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: False)
-    assert settings_session.use_session_route(engine()) is False        # the saver, CONFIG and Standard stay legacy
+
+
+def test_unreadable_build_flavour_logs_legacy_route_without_admitting(monkeypatch, caplog):
+    from core import build_profile
+    from engine import settings_session
+
+    def broken_identity():
+        raise RuntimeError("flavour unavailable")
+
+    monkeypatch.setattr(build_profile, "is_diagnostic_build", broken_identity)
+    engine = SimpleNamespace(display_manager=SimpleNamespace(), _display_initialized=True)
+    with caplog.at_level("ERROR"):
+        assert not settings_session.use_session_route(engine)
+    failure = next(r for r in caplog.records if "unreadable build flavour" in r.getMessage())
+    assert "existing Settings route" in failure.getMessage() and failure.exc_info
 
 
 def test_abort_without_a_session_is_a_no_op():

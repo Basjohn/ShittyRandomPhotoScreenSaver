@@ -1,6 +1,6 @@
 """The live check's ``--settings-roundtrip`` option: parsing, forwarding, the runner's patches and the verdict.
 
-The round trip below is the engine's real Settings path (``on_settings_requested``: the real stop, the strict display
+The round trip below is Diagnostic's real Settings path (``on_settings_requested``: the real stop, the strict display
 barrier, the real ``SettingsDialog`` with its own barrier, the replacement up to its reveal) driven by the runner's
 driver, with a QObject stand-in for ``DisplayManager`` (as ``tests/test_application_services.py``). The dialog is never
 shown: the driver's own ``exec`` replacement is what closes it.
@@ -107,12 +107,15 @@ def _fake_display_manager_class():
 def test_runner_drives_the_real_settings_path_invisibly_and_records_the_lifecycle(
     monkeypatch, qt_app, qtbot, tmp_path, refreeze,
 ):
+    from core import build_profile
     from core.settings import SettingsManager
     from engine import engine_handlers, runtime_destruction
     from engine.screensaver_engine import EngineState, ScreensaverEngine
     from ui.settings_dialog import SettingsDialog
     from ui.styled_popup import StyledPopup
 
+    monkeypatch.setattr(build_profile, "_DIAGNOSTIC_BUILD", False)
+    build_profile.activate_diagnostic_build()  # The exec-only driver exercises the explicitly retained legacy route.
     engine = ScreensaverEngine()
     engine.settings_manager = SettingsManager(
         organization="Test", application=f"LiveRoundTrip_{uuid.uuid4().hex}", storage_base_dir=tmp_path,
@@ -202,6 +205,34 @@ def test_a_round_trip_due_before_the_generation_revealed_waits_for_its_reveal(mo
     driver._on_reveal(engine, True)      # its reveal admits the waiting round trip
     qtbot.waitUntil(lambda: requests == [engine], timeout=2000)
     assert driver.round_trips[0]["generation_before"] == 0
+
+
+@pytest.mark.parametrize("dashboard", [False, True], ids=["saver", "dashboard"])
+def test_legacy_driver_refuses_live_session_before_patching_or_requesting(monkeypatch, caplog, dashboard):
+    from core import build_profile, dashboard as dashboard_profile
+    from core.windows import desktop_context
+    from engine import engine_handlers
+
+    monkeypatch.setattr(build_profile, "_DIAGNOSTIC_BUILD", False)
+    monkeypatch.setattr(dashboard_profile, "is_dashboard_build", lambda: dashboard)
+    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: True)
+    engine = SimpleNamespace(_get_state=lambda: SimpleNamespace(name="RUNNING"), _runtime_generation=0,
+                             _display_initialized=True, display_manager=SimpleNamespace())
+    driver = roundtrip.SettingsRoundTripDriver([1.0], began=time.monotonic(), memory=lambda: {})
+    driver._engine_ref = lambda: engine
+    driver._revealed_generation = 0
+    monkeypatch.setattr(driver, "install_dialog_patches", lambda: pytest.fail("legacy dialog patches installed"))
+    monkeypatch.setattr(engine_handlers, "on_settings_requested", lambda engine: pytest.fail("Settings requested"))
+    with caplog.at_level("ERROR"):
+        driver.fire(0)
+    assert driver._current is None and driver.round_trips == [] and driver._waiting == []
+    assert not driver._dialog_patched and not build_profile.is_diagnostic_build()
+    refusal = next(e for e in driver.events if e["event"] == "refused")
+    assert "--settings-session" in refusal["reason"] and refusal["index"] == 0
+    assert any(refusal["reason"] in r.getMessage() for r in caplog.records)
+    failures = roundtrip.analyse_settings_roundtrips(driver.state(), times=[1.0], returncode=0)["failures"]
+    assert any(refusal["reason"] in failure for failure in failures)
+    assert not any("never started" in failure for failure in failures)
 
 
 def _state(**record_overrides) -> dict:

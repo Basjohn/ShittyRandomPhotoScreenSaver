@@ -6,7 +6,7 @@ wrappers of their destroyed QObjects, with their dicts, closures and the Python-
 reclaimed only by a deep collection, which the RUN GC thresholds practically never run; each later reveal re-froze it.
 The replacement's construction now collects once, after the barriers have judged (``collect_retired_generations``).
 
-This drives the engine's real Settings path (``on_settings_requested``: the real stop, the strict display barrier, the
+This drives Diagnostic's real Settings path (``on_settings_requested``: the real stop, the strict display barrier, the
 real ``SettingsDialog`` with its own barrier, the replacement through ``_construct_and_start_replacement_runtime`` up
 to the reveal's freeze) with the real ``RuntimeGCPolicy``, and a ``DisplayManager`` stand-in whose Python graph is
 cyclic as the real one's is. Automatic collection is off for the test: under the RUN thresholds no deep collection
@@ -87,6 +87,7 @@ def _cyclic_display_manager_class():
 
 @pytest.mark.qt
 def test_settings_round_trips_leave_no_retired_generation_reachable(monkeypatch, qt_app, qtbot, tmp_path, caplog):
+    from core import build_profile
     from core.performance.gc_policy import RuntimeGCPolicy
     from core.settings import SettingsManager
     from engine import engine_handlers
@@ -94,6 +95,8 @@ def test_settings_round_trips_leave_no_retired_generation_reachable(monkeypatch,
     from ui.settings_dialog import SettingsDialog
     from ui.styled_popup import StyledPopup
 
+    monkeypatch.setattr(build_profile, "_DIAGNOSTIC_BUILD", False)
+    build_profile.activate_diagnostic_build()  # The retained legacy route is what this retirement regression exercises.
     engine = ScreensaverEngine()
     engine.settings_manager = SettingsManager(
         organization="Test", application=f"RetiredGenerations_{uuid.uuid4().hex}", storage_base_dir=tmp_path,

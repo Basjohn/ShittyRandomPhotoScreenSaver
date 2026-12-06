@@ -1831,10 +1831,10 @@ Checklist
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Attribute L6-a's remaining resource failures from existing census/source evidence. All ten native cycles
-     are used. Preserve the raw failures and acceptance limits; no further cycles, soak or second harness.
-  2. [ ] Resolve interactive-saver admission (L5-c), then the provider/route proofs (L3) through existing owners.
-  3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
+  1. [ ] Complete retained Arrange geometry and remaining provider/route proofs (L3) through existing owners.
+  2. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
+  L6-a remains awaiting allocation-root evidence from the saved run; offline aggregate attribution is complete.
+  Preserve the raw failures. All ten native cycles are used; no further cycle, soak or second harness.
   Keep optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
   sequencing, not a second implementation/status inventory.
@@ -1966,17 +1966,13 @@ Checklist
 #### Live settings L5: the Dashboard and the interactive saver
 
 - Source: design doc sections 5 and 6 (L5), gate A8. Scope cut (operator, 5 Dec): only the Dashboard and the
-  interactive saver are promoted. The Diagnostic profile, a display change and the locked (Winlogon) or unknown
-  desktop stay on today's rebuild or legacy route, which is the labelled fallback anyway; none is reported green.
+  interactive saver are promoted. Diagnostic and locked (Winlogon) or unknown desktops retain legacy admission.
+  Geometry and display changes follow retained retarget/reflow first; incompatible owner/device recovery must be justified.
 - Current route inventory: `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current route inventory". Standard
-  `/s` and Diagnostic retain legacy admission; `/p` is unimplemented; CONFIG has no display runtime. Studios and
-  Guided Setup already have owners to compose with the asynchronous session.
+  interactive `/s` and Dashboard share session admission; Diagnostic retains legacy admission. `/p` is unimplemented;
+  CONFIG has no display runtime. Studios and Guided Setup compose with the asynchronous session.
 - [ ] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists;
   do not implement promotion again. Unsupported/restricted requests retain the documented labelled route.
-- [ ] L5-c Admit the standard interactive saver through the existing session selector after a focused route audit.
-  `use_session_route` currently accepts only Dashboard builds. Distinguish ordinary interactive saver admission from
-  Diagnostic, restricted/unknown desktops and missing runtimes; preserve those exclusions. Prove the shared request,
-  open/close and failure routes with hidden fixtures before changing the selector. No second session owner.
 - [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
 - [ ] L5-i Audit geometry/topology and power/desktop events separately. Prove ordinary placement, viewport and monitor

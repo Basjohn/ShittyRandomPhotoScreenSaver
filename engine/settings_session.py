@@ -1,6 +1,6 @@
-"""The Dashboard's live Settings session (plan L1): Settings opens over the running display generation.
+"""The Dashboard and interactive saver's live Settings session: Settings opens over the running display generation.
 
-Today's route (``engine_handlers.on_settings_requested``) stops the engine, destroys every display window, builds
+The legacy route of ``engine_handlers.on_settings_requested`` stops the engine, destroys every display window, builds
 Settings inside ``QDialog.exec()`` and rebuilds the whole runtime at close. A session keeps the display generation
 alive instead:
 
@@ -17,7 +17,8 @@ alive instead:
       destroyed``), unchanged.
 
 One session per engine (``engine._settings_session``), one dialog, one generation key (``dialog_generation``) for its
-callbacks and service leases. Legacy stays for ``/s``, CONFIG and every build that is not the Dashboard.
+callbacks and service leases. Diagnostic and restricted/unknown desktops keep legacy admission. CONFIG has no display
+runtime to host a session.
 """
 from __future__ import annotations
 
@@ -305,12 +306,14 @@ _serial = 0
 
 
 def use_session_route(engine: ScreensaverEngine) -> bool:
-    """The interactive Dashboard with a live display; restricted/unknown desktops retain their existing route."""
+    """A live Dashboard or ordinary saver on the user desktop; Diagnostic keeps its existing route."""
     try:
-        from core.dashboard import is_dashboard_build
-        if not is_dashboard_build():
+        from core.build_profile import is_diagnostic_build
+        if is_diagnostic_build():
+            logger.info("[SETTINGS_SESSION] Session route refused: Diagnostic build; existing Settings route")
             return False
     except Exception:
+        logger.exception("[SETTINGS_SESSION] Session route refused: unreadable build flavour; existing Settings route")
         return False
     manager = getattr(engine, "display_manager", None)
     if manager is None or not bool(getattr(engine, "_display_initialized", False)):
@@ -383,7 +386,7 @@ def _display_owner_window(manager):
 
 
 def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
-    """Open Settings over the running display generation (the Dashboard route of ``on_settings_requested``)."""
+    """Open Settings over the running display generation through ``on_settings_requested``'s session route."""
     from engine import engine_handlers as h
 
     global _serial

@@ -129,7 +129,7 @@ def test_cancel_drops_a_pending_coalesced_widgets_save_and_flush_writes_it(rig):
 # --- the route: the control exists only with a session -----------------------------------------------------------------
 
 def test_without_a_session_the_control_is_absent(settings_manager, tmp_path):
-    """Legacy route (`/s`, CONFIG): nobody calls `attach_session_revert`, the button stays hidden."""
+    """Without a display session (CONFIG or Diagnostic): no attach_session_revert, so the button stays hidden."""
     QApplication.instance() or QApplication([])
     from core.animation import AnimationManager
     settings_manager.set("sources.folders", [str(tmp_path)])

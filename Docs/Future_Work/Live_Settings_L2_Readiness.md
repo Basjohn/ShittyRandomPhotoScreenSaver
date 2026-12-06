@@ -8,13 +8,13 @@ contracts and evidence limits. Use live source before carrying an inventory obse
 
 ## Current route inventory (6 Dec, source audit)
 
-This table is the L5-a/f/g/h route inventory, not profile promotion or physical acceptance. Runtime requests enter
+This table records source admission and nested-route ownership; it does not establish physical acceptance. Runtime requests enter
 `engine.engine_handlers.request_settings_requested`, carrying generation and manager identity to a later GUI turn.
 
 | Route | Current owner and behavior | Remaining proof or gap |
 |---|---|---|
 | Dashboard RUN (`main_dashboard.py`, explicit `/s` or default) | `use_session_route` selects the asynchronous session when a manager and initialized display exist and the canonical desktop authority confirms the interactive desktop. Opening parks the Visualizer and keeps display windows. Close keeps supported changes or uses the existing labelled rebuild. | Restricted/unknown names select the existing legacy handler in focused tests. Physical desktop switching is not claimed. |
-| Standard interactive `/s` (`main.py`) | Same request/admission handler, but `is_dashboard_build()` is false: legacy stop, runtime barrier, modal Settings, dialog barrier, restart. | It does **not** share Dashboard's session admission today. L5-c must audit and extend the existing selector for the admitted ordinary interactive saver while retaining Diagnostic/restricted/unknown-desktop exclusions; no separate session implementation. |
+| Standard interactive `/s` (`main.py`) | Shares Dashboard's asynchronous session through the existing selector when the display is initialized and the canonical desktop authority confirms the interactive desktop. Diagnostic build identity excludes either entry point. | Hidden focused tests prove shared queued admission, retained open/close, show failure and exclusion cases. Native focus, physical desktop switching and frozen acceptance remain open. |
 | Diagnostic (`main_diagnostic.py`) | Diagnostic build activation calls the standard entry point; source Settings profile detection recognizes Screensaver/Dashboard, not a separate Diagnostic settings profile. Ordinary diagnostic launch defaults to RUN. | Retain the standard legacy route; do not invent a profile or promote it. |
 | CONFIG `/c` | `main.run_config_session` constructs Settings without an engine/display generation and runs the application's event loop. Finish & Run deletes the dialog then enters RUN. | Verify session-only Revert visibility and store semantics without a runtime. |
 | PREVIEW `/p <hwnd>` | `main.py` logs that preview is unimplemented and shows no window. | No Settings route exists to promote; preview implementation remains outside this work. |
@@ -23,9 +23,19 @@ This table is the L5-a/f/g/h route inventory, not profile promotion or physical 
 | Visualizer Studios | `open_mode_studio` owns one active `StudioController`; `WindowPresence` retains the originating Settings QWidget. Concealment starts on `_on_presented`; restoration follows surface retirement. Mode switching keeps Settings concealed. | `test_settings_session_studio_composition_l5.py` composes the real controller/presence/surface with the asynchronous session: three close paths and Studio-to-Studio retain the same OPEN session and parked runtime. First-frame signals and native calls are simulated; no pixel/focus acceptance is claimed. |
 | Guided Setup / Quick Start / Arrange | Quick Start calls `run_guided_setup`; the wizard replaces the shell inside the same Settings dialog. Entry resolves the Layout Arrange draft and widget-route prompt first. `ArrangePage` owns explicit save. | `test_settings_session_editor_composition_l5.py` composes real runtime Edit cancellation, Layout Arrange Stay/Discard and the wizard's Arrange draft. Only one editor owns a draft; same session and runtime retained. Hidden two-display fixture, then one physical identity for Arrange inventory. |
 
-The selector's current profile condition, not shared input wiring, determines whether RUN takes the new session.
+The selector uses canonical Diagnostic build identity, runtime readiness and the interactive-desktop authority; it does not create a separate saver session.
 Restricted-desktop policy remains binding. `tests/test_settings_session_l1.py` drives the handler and canonical
 desktop predicate with Default, Winlogon and unknown-name fakes; this does not establish physical lock/unlock behavior.
+
+## Interactive saver admission proof (6 Dec)
+
+The existing selector now admits both ordinary interactive RUN entry points without a new session owner.
+Canonical Diagnostic identity wins over Dashboard identity. Unready runtimes and restricted/unknown desktops
+remain excluded. The production-shaped admission matrix failed four cases before the correction; the final
+L1/state-machine/legacy-driver/retired-generation batch passed 80 tests, and queued hotkey admission passed five.
+The exec-only legacy driver refuses admitted sessions before installing patches or requesting Settings, reports
+an actionable `--settings-session` refusal and never activates Diagnostic implicitly. Legacy fixtures explicitly
+select Diagnostic. Hidden tests establish control flow and retained ownership, not native focus or frozen acceptance.
 
 ## Current fade ownership and Widget theme boundary (6 Dec)
 
@@ -472,8 +482,8 @@ original restriction list; do not reintroduce a constructor-only rebuild from th
   operator's 5 % smaller). Instant apply, Escape and close are unchanged. Disabled until the journal holds a net change; the
   count is changed leaves, without the dialog's own `ui.*` view state and without a derived key whose source changed too
   (`UI_USER_SETTINGS`, `DERIVED_KEYS` in `core/settings/session_changes.py`; `changed_setting_count`).
-- **Route.** Present only on the Dashboard's session route: `_build_and_show` attaches a `SessionRevertLink`. The `/s` legacy
-  route and CONFIG never get a link, so the control is absent there (hidden, like `_session_exit_hook`).
+- **Route.** Present on admitted Dashboard and ordinary interactive saver sessions: `_build_and_show` attaches a
+  `SessionRevertLink`. Diagnostic/other legacy routes and CONFIG never get a link, so the control is absent there.
 - **State.** Follows the store's observer (`observe_store_changes`, every write incl. `emit_change=False`): each write posts one
   queued re-read (bursts coalesce); no timer, no poll; the observer is removed when the link dies. A `'*'` notice (Reset to
   Defaults, Import Settings, clear) stores `WHOLE_STORE_BLOCKER` on `session.revert_blocker`; the button stays disabled and its
