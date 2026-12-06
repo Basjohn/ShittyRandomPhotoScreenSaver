@@ -6653,6 +6653,7 @@ class DisplayManager(QObject):
         self,
     ) -> tuple[list[QObject], list[object]]:
         """Collect exact Quick-generation roots for the replacement barrier."""
+        from engine.runtime_destruction import qobject_descendants
 
         qobjects: list[QObject] = []
         python_owners: list[object] = []
@@ -6670,7 +6671,8 @@ class DisplayManager(QObject):
                 return
             _append_unique(qobjects, candidate)
             try:
-                for child in candidate.findChildren(QObject):
+                # Never findChildren: it re-parents the wrappers it returns, which outlive their objects.
+                for child in qobject_descendants(candidate):
                     _append_unique(qobjects, child)
             except (RuntimeError, TypeError):
                 logger.debug(

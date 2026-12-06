@@ -514,7 +514,7 @@ def _open_settings_after_runtime_destroyed(
         except Exception:
             logger.debug("Settings dialog delete-on-close attribute unavailable", exc_info=True)
 
-        from engine.runtime_destruction import RuntimeDestructionBarrier
+        from engine.runtime_destruction import RuntimeDestructionBarrier, qobject_descendants
 
         if isinstance(dialog, QObject) or isinstance(animations, QObject):
             dialog_barrier = RuntimeDestructionBarrier(
@@ -528,7 +528,7 @@ def _open_settings_after_runtime_destroyed(
                         "SettingsDialog wrapper became invalid before modal execution"
                     )
                 dialog_barrier.watch_qobject(dialog, label="SettingsDialog")
-                for child in dialog.findChildren(QObject):
+                for child in qobject_descendants(dialog):   # never findChildren: it keeps pending-delete wrappers
                     dialog_barrier.watch_qobject(child)
             if isinstance(animations, QObject):
                 if not _qobject_wrapper_is_valid(animations):

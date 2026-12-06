@@ -335,26 +335,33 @@ class RoundTripMemoryProbe:
                 all_widgets = 0
         except ImportError:  # pragma: no cover
             all_widgets = 0
+        from shiboken6 import getCppPointer
+
+        from engine.runtime_destruction import qobject_descendants
+
+        # Never findChildren here: it re-parents every wrapper it returns under the (long-lived) root, so each widget
+        # layer the census walked stayed behind as invalid wrappers once retired (the 6 Dec census's ~1,340 per exit).
         children = Counter()
         seen = set()
+        engines = 0
+        try:
+            from PySide6.QtQml import QQmlEngine
+        except ImportError:  # pragma: no cover
+            QQmlEngine = ()
         for root in [app, *windows, *widgets]:
             if root is None:
                 continue
+            under_window = any(root is window for window in windows)
             try:
-                for child in root.findChildren(QObject):
-                    key = id(child)
+                for child in qobject_descendants(root):
+                    if QQmlEngine and under_window and isinstance(child, QQmlEngine):
+                        engines += 1
+                    key = getCppPointer(child)[0]        # the native address: wrappers are not kept between roots
                     if key not in seen:
                         seen.add(key)
                         children[type(child).__name__] += 1
             except RuntimeError:
                 continue
-        engines = 0
-        try:
-            from PySide6.QtQml import QQmlEngine
-
-            engines = sum(1 for window in windows for _ in window.findChildren(QQmlEngine))
-        except Exception:
-            pass
         return {"windows": len(windows), "top_level_widgets": len(widgets), "all_widgets": all_widgets,
                 "app_tree_qobjects": sum(children.values()), "qml_engines_under_windows": engines,
                 "children_by_class": dict(children)}

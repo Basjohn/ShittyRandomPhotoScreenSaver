@@ -42,6 +42,24 @@ def _qobject_is_valid(obj: QObject) -> bool:
         return False
 
 
+def qobject_descendants(root: QObject) -> list[QObject]:
+    """Every QObject below ``root``, depth first: what ``root.findChildren(QObject)`` lists, without its side effect.
+
+    PySide's ``findChildren`` re-parents each wrapper it returns under the wrapper it was called on. A child already
+    awaiting ``deleteLater`` when the walk runs (the Settings dialog's replaced tab placeholder) then keeps its wrapper
+    after its destruction, never freed: one per Settings exit. A walk from a long-lived root (a display window, the
+    application) pins every returned wrapper for that root's lifetime, so each retired widget layer stays behind as
+    invalid wrappers. ``children()`` hands out the same objects without that bookkeeping.
+    """
+    found: list[QObject] = []
+    pending = list(reversed(root.children()))
+    while pending:
+        child = pending.pop()
+        found.append(child)
+        pending.extend(reversed(child.children()))
+    return found
+
+
 def _safe_class_name(value: object) -> str:
     try:
         return type(value).__name__

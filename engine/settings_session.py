@@ -461,7 +461,7 @@ def _build_after_the_pause_fade(engine: ScreensaverEngine, session: SettingsSess
 
 def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None:
     from engine import engine_handlers as h
-    from engine.runtime_destruction import RuntimeDestructionBarrier
+    from engine.runtime_destruction import RuntimeDestructionBarrier, qobject_descendants
     from ui import settings_owner
 
     SettingsDialog = h._settings_dialog_class()
@@ -497,7 +497,7 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
             if not h._qobject_wrapper_is_valid(dialog):
                 raise RuntimeError("SettingsDialog wrapper became invalid before it was shown")
             barrier.watch_qobject(dialog, label="SettingsDialog")
-            for child in dialog.findChildren(QObject):
+            for child in qobject_descendants(dialog):       # never findChildren: it keeps pending-delete wrappers
                 barrier.watch_qobject(child)
         if isinstance(animations, QObject):
             if not h._qobject_wrapper_is_valid(animations):

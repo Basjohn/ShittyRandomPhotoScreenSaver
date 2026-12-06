@@ -1397,7 +1397,13 @@ class SettingsDialog(QDialog):
         placeholder = self.content_stack.widget(index)
         if placeholder is not None:
             self.content_stack.removeWidget(placeholder)
-            placeholder.deleteLater()
+            # Deleted now, never deferred: a placeholder awaiting deleteLater is still a child, and a findChildren walk
+            # over the dialog meanwhile (the shadow pass, at construction) makes PySide keep its wrapper after the
+            # widget is gone, one per Settings session (tests/test_settings_session_wrapper_retention.py).
+            import shiboken6
+            shiboken6.delete(placeholder)
+            del placeholder
+        self._tab_widgets[key] = widget
         self.content_stack.insertWidget(index, widget)
         self._register_tab_scroll_area(index, widget)
         setattr(self, f"{key}_tab", widget)

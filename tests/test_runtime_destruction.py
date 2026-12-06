@@ -19,6 +19,7 @@ from engine.runtime_destruction import (
     RuntimeDestructionBarrier,
     continue_after_runtime_destruction,
     create_runtime_destruction_barrier,
+    qobject_descendants,
 )
 from widgets.clock_ticker import GlobalClockTicker
 
@@ -642,3 +643,114 @@ def test_five_alternating_recreation_cycles_reach_zero_retired_ownership(
         GlobalClockTicker.reset()
         thread_manager.shutdown(wait=True, timeout=1.0)
         resource_manager.shutdown()
+
+
+# --- qobject_descendants: the barriers' walk without findChildren's wrapper bookkeeping (6 Dec census) -------------------
+
+def _invalid_wrappers() -> set[int]:
+    gc.collect()
+    return {id(o) for o in gc.get_objects() if isinstance(o, QObject) and not is_valid_qobject(o)}
+
+
+def _deferred_deletes(app) -> None:
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    for _ in range(3):
+        app.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_qobject_descendants_lists_what_find_children_lists_in_its_order(qt_app):
+    from PySide6.QtWidgets import QScrollArea, QWidget
+    from shiboken6 import getCppPointer
+
+    root = QWidget()
+    QScrollArea(root)                                        # native children of its own (viewport, scroll bars)
+    QWidget(QWidget(root))
+    try:
+        expected = [getCppPointer(child)[0] for child in root.findChildren(QObject)]
+        assert len(expected) > 4
+        assert [getCppPointer(child)[0] for child in qobject_descendants(root)] == expected
+    finally:
+        root.deleteLater()
+        _deferred_deletes(qt_app)
+
+
+def _dialog_with_a_replaced_page(qt_app, walk):
+    """SettingsDialog's construction: a tab placeholder kept in a dict, replaced (removeWidget + deleteLater) while
+    the dialog is built, then the session barrier's walk over the dialog before the deferred delete has run."""
+    from PySide6.QtWidgets import QDialog, QStackedWidget, QVBoxLayout, QWidget
+
+    dialog = QDialog()
+    dialog.pages = {}
+    stack = QStackedWidget()
+    placeholder = QWidget()
+    stack.addWidget(placeholder)
+    dialog.pages["sources"] = placeholder
+    stack.removeWidget(placeholder)
+    placeholder.deleteLater()
+    stack.insertWidget(0, QWidget())
+    QVBoxLayout(dialog).addWidget(stack)
+    del placeholder, stack
+    found = walk(dialog)
+    del found
+    _deferred_deletes(qt_app)
+    dialog.deleteLater()
+    del dialog
+    _deferred_deletes(qt_app)
+
+
+def test_a_walk_over_a_child_awaiting_delete_later_leaves_no_wrapper(qt_app):
+    before = _invalid_wrappers()
+    for _ in range(3):
+        _dialog_with_a_replaced_page(qt_app, qobject_descendants)
+    assert _invalid_wrappers() - before == set()
+
+
+def test_negative_control_find_children_keeps_the_deleted_pages_wrapper(qt_app):
+    before = _invalid_wrappers()
+    for _ in range(3):
+        _dialog_with_a_replaced_page(qt_app, lambda root: root.findChildren(QObject))
+    assert len(_invalid_wrappers() - before) == 3
+
+
+_CARD_QML = b"import QtQuick\nItem { Item { Item {} } Item {} }"
+
+
+def _retired_cards_under_a_long_lived_root(qt_app, walk) -> int:
+    """host.py's card lifetime under a display that outlives it: QML-created cards adopted with setParent and retired
+    with setParent(None) + deleteLater; a walk (the census's, or a barrier's) runs while each card lives."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+    engine = QQmlEngine()
+    host = QObject()                                         # the display's scene host: alive across the cards
+    for _ in range(3):
+        component = QQmlComponent(engine)
+        component.setData(_CARD_QML, QUrl("file:///card.qml"))
+        card = component.create()
+        assert card is not None and len(card.children()) >= 2  # QML-created children, as a widget card's
+        card.setParent(host)
+        found = walk(host)
+        del found
+        card.setParent(None)
+        card.deleteLater()
+        component.deleteLater()
+        del card, component
+        _deferred_deletes(qt_app)
+    pinned = _invalid_wrappers()
+    host.deleteLater()
+    engine.deleteLater()
+    _deferred_deletes(qt_app)
+    return len(pinned)
+
+
+def test_a_walk_from_a_long_lived_root_pins_no_retired_card(qt_app):
+    before = len(_invalid_wrappers())
+    assert _retired_cards_under_a_long_lived_root(qt_app, qobject_descendants) - before == 0
+
+
+def test_negative_control_find_children_from_a_long_lived_root_pins_each_retired_card(qt_app):
+    before = len(_invalid_wrappers())
+    assert _retired_cards_under_a_long_lived_root(qt_app, lambda root: root.findChildren(QObject)) - before >= 3
+
