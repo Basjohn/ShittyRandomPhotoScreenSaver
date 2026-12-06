@@ -1000,7 +1000,9 @@ def on_sources_changed(engine: ScreensaverEngine) -> None:
     """
     from engine.screensaver_engine import EngineState
 
-    if getattr(engine, "_settings_dialog_active", False) or engine._is_state(EngineState.STOPPED):
+    if (getattr(engine, "_settings_dialog_active", False) or engine._is_state(EngineState.STOPPED)
+            or getattr(engine, "_pending_runtime_destruction_barrier", None) is not None
+            or getattr(engine, "_pending_custom_layout_reload_intent", None) is not None):
         engine._sources_changed_during_settings = True
         logger.info(
             "Sources changed while settings/runtime restart is active; deferring source rebuild until settings close"
@@ -1008,7 +1010,16 @@ def on_sources_changed(engine: ScreensaverEngine) -> None:
         return
 
     logger.info("Sources changed, reinitializing...")
-    reinitialize_sources_in_place(engine)
+    try:
+        applied = reinitialize_sources_in_place(engine)
+    except Exception:
+        # The source method logged its exact failing stage. EventSystem catches subscriber exceptions, so simply
+        # propagating here would leave a partial source generation running without recovery.
+        applied = False
+    if not applied:
+        engine._sources_changed_during_settings = True
+        logger.error("[SOURCES] Source change requires runtime reconstruction; requesting existing lifecycle recovery")
+        on_custom_layout_reload_requested(engine, request_kind="sources_reconfiguration_failed")
 
 
 def _rss_merge_lock(engine: ScreensaverEngine):
@@ -1021,8 +1032,8 @@ def _rss_merge_lock(engine: ScreensaverEngine):
 
 def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
     """Rebuild the image sources, the queue, the prefetcher and the background RSS refresh from the store, on the
-    running generation (no display rebuild). True when the queue was rebuilt; False when it was not (logged), and the
-    caller that needs the store's sources running then takes a rebuild.
+    running generation (no display rebuild). True only when every stage succeeds; False for invalid sources/queue.
+    Owner failures raise with the failing stage logged so the Settings close takes its existing labelled rebuild.
 
     The same steps as a fresh start's source initialisation (``ScreensaverEngine._initialize_image_sources`` with a
     source change pending, then ``_start_rss_background_refresh_if_needed``), so what runs afterwards is what a fresh
@@ -1047,6 +1058,7 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
     if was_running:
         engine._transition_state(EngineState.REINITIALIZING)
     rebuilt = False
+    stage = "prefetch invalidation"
     try:
         # Invalidate prefetch ownership before clearing the cache. A callback that
         # completes on either side of this boundary must be rejected or cleared,
@@ -1054,16 +1066,13 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
         # ``is not None``, never truthiness: ``ImageCache`` has ``__len__``, so an empty cache is falsy (before L3-c the
         # cache this function had just cleared made the prefetcher's replacement below never run).
         if engine._prefetcher is not None:
-            try:
-                engine._prefetcher.clear_inflight()
-            except Exception as e:
-                logger.debug(f"Failed to clear prefetcher inflight: {e}")
+            engine._prefetcher.clear_inflight()
+            engine._prefetcher = None
+        stage = "cache clear"
         if engine._image_cache is not None:
-            try:
-                engine._image_cache.clear()
-                logger.info("Image cache cleared due to source change")
-            except Exception as e:
-                logger.debug(f"Failed to clear image cache: {e}")
+            engine._image_cache.clear()
+            logger.info("Image cache cleared due to source change")
+        stage = "source retirement"
         timer = getattr(engine, "_rss_refresh_timer", None)
         engine._rss_refresh_timer = None
         if timer is not None:
@@ -1078,10 +1087,12 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
                 old_coordinator.request_stop()
         old_queue = getattr(engine, "image_queue", None)
 
+        stage = "source and queue build"
         if not engine._initialize_sources() or not engine._build_image_queue():
             # L3-c audit S3: the old queue is kept (``_build_image_queue`` installs its queue before it can fail), and
             # whatever the failed attempt started is retired the same way. What runs is named: a Settings close takes
-            # the rebuild, whose fresh start decides as at startup; the route without a session runs on like this.
+            # the rebuild, whose fresh start decides as at startup; a direct source event requests the same existing
+            # reconstruction authority on its next GUI turn.
             with _rss_merge_lock(engine):
                 failed_coordinator = engine.rss_coordinator
                 engine.rss_coordinator = None
@@ -1090,21 +1101,23 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
                 engine.image_queue = old_queue
             logger.error("[SOURCES] Source change not applied: no valid source or no queue from the stored sources; "
                          "the previous queue is kept with no folder source, no RSS coordinator and no background "
-                         "refresh (the sources are behind the store until the next source change or start)")
+                         "refresh until the caller's runtime reconstruction")
             return False
         logger.info("Image queue rebuilt with updated sources")
+        stage = "prefetch replacement"
         if engine._image_cache is not None and engine.thread_manager:
-            try:
-                from engine.image_pipeline import build_image_prefetcher
-                engine._prefetcher = build_image_prefetcher(engine)
-                logger.info("Prefetcher restarted with updated queue")
-            except Exception as e:
-                logger.warning(f"Failed to restart prefetcher: {e}")
+            from engine.image_pipeline import build_image_prefetcher
+            engine._prefetcher = build_image_prefetcher(engine)
+            logger.info("Prefetcher restarted with updated queue")
         elif engine._image_cache is None:
             logger.debug("Skipping prefetcher restart — image cache not initialized yet")
+        stage = "RSS refresh admission"
         engine._start_rss_background_refresh_if_needed()
         rebuilt = True
         return True
+    except Exception as exc:
+        logger.error("[SOURCES] Source reconfiguration failed at %s: %s: %s", stage, type(exc).__name__, exc)
+        raise
     finally:
         if was_running:
             engine._transition_state(EngineState.RUNNING)

@@ -495,6 +495,13 @@ delay fresh metadata.
 
 ### Wallpaper image cache and prefetch
 
+Source reconfiguration succeeds only when its affected owners are configured. Failed invalidation, cache clearing,
+prefetch construction or refresh admission is logged by stage and cannot acknowledge a source change. A Settings
+session uses its existing barrier recovery; a direct source event requests the existing generation-checked runtime
+reconstruction on a later GUI turn. Bootstrap must also surface cache/prefetch construction failure, so recovery
+cannot silently complete without the requested owner. The focused as-built contract is in
+`Docs/Future_Work/Live_Settings_L2_Readiness.md`, L3-c.
+
 The wallpaper RSS pool index remains owned by `sources/rss/cache.py`. Each save makes one unique exclusive temporary-file
 creation in its canonical state directory and atomically replaces the index. A filesystem failure logs immediately,
 preserves the last-good index and removes an owned incomplete temporary file; it never retries denied writes or changes

@@ -2102,13 +2102,9 @@ Context
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** verify whether per-widget activation instead of the fresh bind's two-phase
   admission causes a real failure, and check deferred-delete/GC concerns before broadening admission.
-- [ ] **Bounded source/lifetime checks:** trace the stopped RSS state writer, failed prefetcher replacement and
-  failed Visualizer-construction cleanup; reproduce a failure before changing those owners. Existing foundational
+- [ ] **Bounded source/lifetime checks:** trace the stopped RSS state writer and failed Visualizer-construction
+  cleanup; reproduce a failure before changing those owners. Existing foundational
   work is retained and is not a follow-up task without a concrete defect.
-- [ ] **Source replacement failure contract:** on a temporary profile, inject prefetch invalidation, cache clear
-  and replacement-build failures through `reinitialize_sources_in_place`; no failed stage may report success or
-  leave a retired prefetcher installed. Prove the Settings close logs the failing stage and takes the existing
-  destruction-barrier recovery, with the source change handed on. No new retry loop, source owner or fallback.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
@@ -2312,11 +2308,8 @@ Context
 - [ ] Side defects (L3-e and L3-c audits, 6 Dec), none chased:
   - With no Settings session open, an overlay change passes only the display style on; the other overlay
     options wait for the next publish (`_on_settings_changed`).
-  - A source change with no Settings session whose queue build fails runs on with the old queue and no folder
-    source, feed coordinator or refresh (logged as an error); nothing retries it.
   - A failed appearance apply after a successful in-place source rebuild rebuilds the sources twice.
   - One image already loading from a removed folder may still present once after the close.
-  - `build_image_prefetcher` raising keeps the old prefetcher and reports success.
   - A session opened while the engine is stopped with the source flag set: not checked.
 - [ ] Side defect (L3-d audits): a transition failure while Settings is open has its reconstruction request
   ignored by the engine (`engine_handlers.py:817`), leaving the owner failed until the close check rebuilds. The

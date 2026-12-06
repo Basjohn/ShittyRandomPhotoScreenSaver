@@ -654,6 +654,19 @@ control).
 
 ## L3-c as built
 
+6 Dec failure correction: `reinitialize_sources_in_place` reports success only after invalidation, cache clearing,
+source/queue build, prefetch replacement and refresh admission succeed. Invalidation/cache/build exceptions are no
+longer swallowed. The failing stage is logged at ERROR and raised to the existing Settings-close recovery, which
+keeps the pending source change for reconstruction. After successful invalidation the old prefetcher is detached;
+failed invalidation retains its owner reference and does not claim that cancellation succeeded. No new recovery path or retry
+timer is introduced. Tests inject all three formerly swallowed failures and drive a real replacement failure through
+the session close. Direct source events also request the existing generation-checked, later-GUI-turn reconstruction
+with kind `sources_reconfiguration_failed` on refusal or exception; they do not leave recovery to EventSystem's
+exception logger. Source edits arriving while reconstruction is queued are deferred into the current store image.
+The shared cache/prefetch bootstrap also raises its initialization failures at ERROR; a persistent build failure
+cannot be converted into successful startup or replacement with no prefetch owner, or acknowledge a pending source
+change. Initial/replacement engine initialization retains its existing failure/quit policy.
+
 - **Design choice beyond the ruling: the net keys, not the deferral flag, decide a source change.** The engine's source
   route sets `_sources_changed_during_settings` on any `sources` write while Settings is open. With a change record the close
   now decides from the NET changed keys (`settings_session._image_sources_changed`): a reverted folder edit or a dialog-only

@@ -341,6 +341,146 @@ def test_no_valid_source_fails_the_in_place_rebuild(sources_store):
     assert engine.states == ["REINITIALIZING", "RUNNING"]
 
 
+@pytest.mark.parametrize("stage", ["prefetch invalidation", "cache clear", "prefetch replacement"])
+def test_a_source_owner_failure_refuses_success_and_names_the_stage(sources_store, monkeypatch, caplog, stage):
+    import engine.image_pipeline as pipeline
+
+    settings, folders, _tmp_path = sources_store
+    engine = _fresh_start(settings)
+    old_prefetcher, old_queue = engine._prefetcher, engine.image_queue
+    assert old_prefetcher is not None
+    settings.set("sources.folders", [folders[1]])
+
+    def fail(*_args, **_kwargs):
+        raise OSError("injected source owner failure")
+
+    if stage == "prefetch invalidation":
+        monkeypatch.setattr(old_prefetcher, "clear_inflight", fail)
+    elif stage == "cache clear":
+        monkeypatch.setattr(engine._image_cache, "clear", fail)
+    else:
+        monkeypatch.setattr(pipeline, "build_image_prefetcher", fail)
+    with pytest.raises(OSError, match="injected source owner failure"):
+        h.reinitialize_sources_in_place(engine)
+    assert stage in caplog.text and "[SOURCES]" in caplog.text
+    assert engine.states == ["REINITIALIZING", "RUNNING"]
+    if stage == "prefetch invalidation":
+        # A failed invalidation retains the owner reference; this does not claim cancellation succeeded.
+        assert engine._prefetcher is old_prefetcher and engine.image_queue is old_queue
+    else:
+        assert engine._prefetcher is None, "an invalidated old prefetcher must not survive as the installed owner"
+
+
+def test_a_real_prefetch_replacement_failure_takes_the_labelled_settings_rebuild(
+        sources_store, live_rig, monkeypatch, caplog):
+    import engine.image_pipeline as pipeline
+
+    settings, folders, _tmp_path = sources_store
+    source_engine = _fresh_start(settings)
+    rebuild = h.reinitialize_sources_in_place
+
+    def fail(*_args, **_kwargs):
+        raise OSError("injected replacement failure")
+
+    monkeypatch.setattr(pipeline, "build_image_prefetcher", fail)
+    # Drive the actual source method from the actual session close; only the display lifecycle is the existing rig.
+    monkeypatch.setattr(h, "reinitialize_sources_in_place", lambda _engine: rebuild(source_engine))
+    live_rig.open()
+    settings.set("sources.folders", [folders[1]])
+    _deliver()
+    _close(live_rig)
+    assert live_rig.stops == [{"exit_app": False, "reason": "settings"}]
+    assert source_engine._prefetcher is None
+    assert live_rig.engine._sources_changed_during_settings is True
+    (restart,) = live_rig.continued()
+    assert restart.args[-1] is True
+    assert "prefetch replacement" in caplog.text and "full rebuild" in caplog.text
+
+
+@pytest.mark.parametrize("failure", ["prefetch invalidation", "cache clear", "prefetch replacement", "empty queue"])
+def test_direct_source_event_failure_queues_existing_reconstruction_once(
+        sources_store, monkeypatch, caplog, failure):
+    import engine.image_pipeline as pipeline
+    from core.events.event_system import EventSystem
+    from engine.screensaver_engine import ScreensaverEngine
+
+    settings, folders, tmp_path = sources_store
+    engine = _fresh_start(settings)
+    engine.display_manager = SimpleNamespace(_runtime_generation=1)
+    engine._display_initialized = True
+    engine._settings_dialog_active = False
+    engine._pending_runtime_destruction_barrier = None
+    engine._pending_custom_layout_reload_intent = None
+    engine._terminal_shutdown_requested = False
+    engine._on_sources_changed = types.MethodType(ScreensaverEngine._on_sources_changed, engine)
+    scheduled = []
+    stopped = []
+    continuations = []
+    engine.stop = lambda **kwargs: stopped.append(kwargs)
+    monkeypatch.setattr(h.ThreadManager, "single_shot", staticmethod(lambda _ms, cb: scheduled.append(cb)))
+    monkeypatch.setattr(h, "log_lifecycle_resource_snapshot", lambda *_a, **_k: None)
+    monkeypatch.setattr("engine.runtime_destruction.continue_after_runtime_destruction",
+                        lambda _engine, callback: continuations.append(callback))
+
+    def fail(*_args, **_kwargs):
+        raise OSError("injected direct source failure")
+
+    if failure == "prefetch invalidation":
+        monkeypatch.setattr(engine._prefetcher, "clear_inflight", fail)
+    elif failure == "cache clear":
+        monkeypatch.setattr(engine._image_cache, "clear", fail)
+    elif failure == "prefetch replacement":
+        monkeypatch.setattr(pipeline, "build_image_prefetcher", fail)
+    if failure == "empty queue":
+        empty = tmp_path / "synth_empty_direct"
+        empty.mkdir()
+        settings.set("sources.folders", [str(empty)])
+    else:
+        settings.set("sources.folders", [folders[1]])
+    events = EventSystem()
+    events.subscribe("settings.changed", types.MethodType(ScreensaverEngine._on_settings_changed, engine))
+    events.publish("settings.changed", {"key": "sources.folders"})
+    assert len(scheduled) == 1 and not stopped, "never reconstruct inside the Settings event callback"
+    assert scheduled[0].func is h._admit_custom_layout_reload
+    assert engine._pending_custom_layout_reload_intent.request_kind == "sources_reconfiguration_failed"
+    assert engine._sources_changed_during_settings is True
+    assert "[SOURCES]" in caplog.text and "reconstruction" in caplog.text
+    # Another change cannot retry partial work while the same recovery is queued.
+    monkeypatch.setattr(h, "reinitialize_sources_in_place", lambda _engine: pytest.fail("repeated source rebuild"))
+    events.publish("settings.changed", {"key": "sources.local_ratio"})
+    assert len(scheduled) == 1
+    scheduled[0]()
+    assert stopped == [{"exit_app": False, "reason": "custom_edit"}]
+    assert len(continuations) == 1 and continuations[0].func is h._restart_after_custom_runtime_destroyed
+
+
+@pytest.mark.parametrize("replacement", [False, True])
+def test_persistent_prefetch_failure_cannot_be_hidden_by_bootstrap(sources_store, monkeypatch, caplog, replacement):
+    import engine.image_pipeline as pipeline
+
+    settings, folders, _tmp_path = sources_store
+    engine = _fresh_start(settings) if replacement else _engine(settings)
+    if replacement:
+        settings.set("sources.folders", [folders[1]])
+        engine._sources_changed_during_settings = True
+
+    def fail(*_args, **_kwargs):
+        raise OSError("persistent prefetch failure")
+
+    monkeypatch.setattr(pipeline, "build_image_prefetcher", fail)
+    if replacement:
+        with pytest.raises(OSError, match="persistent prefetch failure"):
+            h.reinitialize_sources_in_place(engine)
+        assert engine._prefetcher is None
+    # The real bootstrap seam is used by both initial initialization and replacement display construction.
+    with pytest.raises(OSError, match="persistent prefetch failure"):
+        engine._initialize_image_sources()
+    assert "[CACHE] Cache/prefetch initialization failed" in caplog.text
+    assert engine._prefetcher is None
+    if replacement:
+        assert engine._sources_changed_during_settings is True, "failure must not acknowledge the source change"
+
+
 # --- the Media provider ---------------------------------------------------------------------------------------------
 
 @pytest.fixture

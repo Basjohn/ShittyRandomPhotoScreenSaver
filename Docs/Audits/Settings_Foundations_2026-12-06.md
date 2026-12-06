@@ -24,6 +24,17 @@ Scope: light, read-only historical triage at main `36eedd6ac`; current source is
 - The older `7b667cb73` is not in this 379-commit list. Its application-service registry has an empty catalog and existing lifecycle hooks. Lead/operator disposition: retain existing foundation; no defect demonstrated and no current follow-up warranted.
 - `395341905` globally sets Qt distance-field antialiasing via `QSG_DISTANCEFIELD_ANTIALIASING` at `rendering/quick/bootstrap.py`; this is an upstream Qt configuration variable, not a newly introduced application configuration channel. It affects all Quick text and should be evaluated against the user's no-environment-variable instruction and visual acceptance; do not claim a visual regression from source alone.
 - `762290a7c` lets a stopped RSS coordinator save its entire cache state after replacement; atomic replace prevents tearing, not stale last-writer-wins state. Trace the successor/retirement ordering and state ownership to decide whether a focused concurrency test is needed; no demonstrated loss here.
+
+6 Dec source-failure milestone: reproduced swallowed prefetch invalidation/cache-clear/replacement errors, direct
+event recovery being lost to the subscriber exception catcher, and bootstrap swallowing a persistent construction
+failure. The source method now logs and raises by stage; a successfully invalidated prefetcher is detached. Settings
+close uses its existing rebuild; direct events request the existing generation-checked reconstruction on a later
+GUI turn, carrying pending edits and coalescing subsequent events. Bootstrap raises construction errors before
+acknowledging the source change. The source/provider/audit/RSS-resume gate passed **50 tests**; the existing focused
+reload/source lifecycle gate passed **5 tests**. Terra found the direct-event and bootstrap gaps in earlier
+candidates; the final milestone review found no remaining must-fix. Receipt:
+`.artifacts/evidence/settings/history_audit/20261206_milestone3_terra.md`. No render-loop work, timer, recovery owner
+or network request was added. This does not establish real RSS worker or physical first-frame acceptance.
 - The requested single-owner target appears in current contracts as SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence. The owner-file partitions do not by themselves establish a second semantic store, but the corruption path above needs repair. This light audit cannot certify all mutation, reset, import, or lifetime routes.
 
 ## Changelog disposition

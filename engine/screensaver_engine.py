@@ -981,7 +981,8 @@ class ScreensaverEngine(QObject):
                 self._prefetcher = build_image_prefetcher(self, max_concurrent=max_conc)
             logger.info(f"Image prefetcher initialized (ahead={self._prefetch_ahead}, max_concurrent={max_conc})")
         except Exception as e:
-            logger.debug(f"Prefetcher init failed: {e}")
+            logger.error("[CACHE] Cache/prefetch initialization failed: %s: %s", type(e).__name__, e)
+            raise
 
     def _schedule_prefetch(self) -> None:
         """Delegates to engine.image_pipeline."""
