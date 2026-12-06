@@ -391,11 +391,29 @@ def test_a_session_reopened_while_paused_lifts_brings_paused_back_from_where_it_
     _step(m, hold + length)
     _step(m, dm.SETTINGS_EXIT_PAUSED_LIFT_MS // 2)
     (lifting,) = _paused(m)
+    assert 0.0 < lifting < 1.0 and m.manager._settings_exit_reveal is not None     # mid-lift
     m.rig.open()
     assert m.manager._settings_exit_reveal is None and _gates(m) == {1.0}
     assert _paused(m) == {1.0}                                    # back up for the reopened session
     _close(m.rig)
-    assert m.rig.stops == [] and 0.0 < lifting < 1.0
+    assert m.rig.stops == []
+
+
+def test_a_manager_retired_while_the_gates_open_still_runs_the_reveals_callbacks(frig):
+    """The gates' completion on a retired manager starts no lift, and ends the reveal there: what waits on it (the
+    re-freeze) runs once, never stranded."""
+    m = frig
+    _startup_revealed(m)
+    hold, length = _held_reveal(m)
+    ran: list = []
+    _visit(m)
+    assert m.manager.call_after_settings_exit_reveal(lambda: ran.append(True)) is True
+    m.manager._retired = True
+    try:
+        _step(m, hold + length)
+    finally:
+        m.manager._retired = False                              # the rig's own teardown retires it for real
+    assert ran == [True] and m.manager._settings_exit_reveal is None
 
 
 def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_paused_back(frig):

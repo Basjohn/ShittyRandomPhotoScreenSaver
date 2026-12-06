@@ -2030,6 +2030,7 @@ class DisplayManager(QObject):
         if coordinator is not None:
             coordinator.deleteLater()
         if self._retired or int(self._runtime_generation or 0) != int(generation):
+            self._run_settings_exit_reveal_callbacks()          # the reveal ends here: nothing waits on a lift that never runs
             return
         logger.info("[SETTINGS_SESSION] Exit reveal: gates open, PAUSED lifting generation=%s", generation)
         self._start_settings_exit_paused_lift(delay_ms=0)
