@@ -67,8 +67,8 @@ def test_an_edit_is_applied_on_the_next_gui_turn_and_touches_only_its_family(lri
     assert rig.order == ["park", "snapshot", ("families", ["clock3"])]
     assert rig.engine._settings_session.live_applies == 1
     _close(rig)
-    # The close applies nothing again: the empty plan (snapshot, unpark) keeps the generation.
-    assert rig.stops == [] and rig.order[3:] == ["snapshot", "unpark"]
+    # The close applies nothing again: the empty plan renews the presentation (snapshot, renew, unpark, finish).
+    assert rig.stops == [] and rig.order[3:] == ["snapshot", "renew", "unpark", "finish"]
 
 
 def test_a_write_that_publishes_no_notice_is_applied_too(lrig):
@@ -128,7 +128,7 @@ def test_an_unknown_key_is_not_applied_and_holds_later_edits_until_it_is_reverte
     _deliver()
     assert rig.order == ["park", "snapshot", "chrome", ("families", None)]
     _close(rig)
-    assert rig.stops == [] and rig.order[4:] == ["snapshot", "unpark"]
+    assert rig.stops == [] and rig.order[4:] == ["snapshot", "renew", "unpark", "finish"]
 
 
 def test_an_unknown_key_left_changed_makes_the_close_rebuild(lrig):
@@ -191,7 +191,8 @@ def test_a_frame_edit_reaches_the_visualizer_card_while_parked(lrig):
 
 def test_the_visualizer_stays_parked_and_its_groups_wait_for_the_close(lrig):
     """`PARKED_DEFERRED_GROUPS` / `without_groups` and the no-op resume: no unpark, no activation, no overlays while
-    open; the HUD (dimming, halo, glow: display controllers) is applied while parked."""
+    open; the HUD (dimming, halo, glow: display controllers) is applied while parked. The close's renewal carries the
+    Visualizer look (a fresh owner reads the store): no activation request is issued any more."""
     rig = lrig
     rig.open()
     key, value = _look_edit()
@@ -204,7 +205,7 @@ def test_the_visualizer_stays_parked_and_its_groups_wait_for_the_close(lrig):
     _close(rig)
     assert rig.stops == []
     # The close takes the held groups through L2-b's path, after the unpark, and does not re-apply the HUD.
-    assert rig.order[3:] == ["snapshot", "unpark", "overlays", "activation"]
+    assert rig.order[3:] == ["snapshot", "renew", "unpark", "finish", "overlays"]
 
 
 def test_a_visualizer_only_edit_applies_nothing_while_open(lrig):
@@ -274,7 +275,7 @@ def test_a_planning_error_never_escapes_the_drain_and_forces_nothing(lrig, monke
     assert rig.order == ["park"]
     _close(rig)
     # Nothing was applied, so the close is L2-b's: the edit is applied in place there.
-    assert rig.stops == [] and rig.order[1:] == ["snapshot", ("families", ["clock3"]), "unpark"]
+    assert rig.stops == [] and rig.order[1:] == ["snapshot", "renew", "unpark", "finish"]
 
 
 # --- revert (L2-d's write-back) ------------------------------------------------------------------------------------------
@@ -293,8 +294,8 @@ def test_the_revert_write_back_alone_returns_the_display(lrig):
     assert rig.order[4:] == ["snapshot", ("families", ["clock3"]), ("hud", True)]
     assert session.live_outstanding == set() and session.live_applies == 2
     _close(rig)
-    # Nothing changed, but live applies ran: the close's empty plan (the snapshot from the final store, the unpark).
-    assert rig.stops == [] and rig.order[7:] == ["snapshot", "unpark"]
+    # Nothing changed, but live applies ran: the close's empty plan (the snapshot from the final store, the renewal).
+    assert rig.stops == [] and rig.order[7:] == ["snapshot", "renew", "unpark", "finish"]
 
 
 def test_a_revert_closed_before_its_drain_is_applied_by_the_close(lrig):
@@ -309,7 +310,7 @@ def test_a_revert_closed_before_its_drain_is_applied_by_the_close(lrig):
     _close(rig)                                                            # the drain finds the session closing
     _deliver()
     assert rig.stops == []
-    assert rig.order[3:] == ["snapshot", ("families", ["clock3"]), "unpark"]
+    assert rig.order[3:] == ["snapshot", "renew", "unpark", "finish"]       # the renewal presents the stored values
 
 
 # --- threading and session identity --------------------------------------------------------------------------------------
@@ -685,39 +686,6 @@ def test_the_overlay_notice_does_not_refresh_the_style_while_a_session_is_open(l
     _close(rig)
     _notice(rig.engine, _OVERLAY_KEY)
     assert len(calls) == 4
-
-
-def test_the_overlay_style_at_a_kept_close_is_what_a_fresh_bind_publishes(real_rig):
-    """The second half: the notice is dropped while open, and the close's Visualizer HUD group hands the owner and the
-    scene what `_publish_expanded_overlays` (a takeover's creation) resolves from the final store."""
-    from types import SimpleNamespace
-    from core.settings.fullscreen_overlays import resolve_display_style
-    from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
-    rig, manager = real_rig
-    heard: list = []
-    # The stand-in runs the stored mode (a kept close requires the Visualizer to settle on it: L3-d audit).
-    manager._quick_visualizer_owner = SimpleNamespace(
-        is_retired=False, controller=SimpleNamespace(mode_id=rig.manager.get("widgets.spotify_visualizer.mode")),
-        set_expanded_display_style=lambda style: heard.append(style) or True,
-        set_settings_session_park=lambda parked: heard.append(("park", parked)) or True)
-    manager._quick_visualizer_unit = manager.displays[0]
-    try:
-        rig.open()
-        rig.manager.set(_OVERLAY_KEY, int(require_canonical_default(_OVERLAY_KEY)) + 6)
-        _notice(rig.engine, _OVERLAY_KEY)
-        _deliver()
-        assert heard == [("park", True)]                             # no style call while parked
-        _close(rig)
-        assert rig.stops == []
-        section = rig.manager.get("widgets.spotify_visualizer")
-        styles = [entry for entry in heard if not isinstance(entry, tuple)]
-        assert heard.index(("park", False)) < heard.index(styles[0])     # after the unpark
-        assert styles[-1] == resolve_display_style(section.get("fullscreen_overlays"))
-        scene = manager.displays[0].runtime.scene_controller
-        assert dict(scene._visualizer_overlay_config) == dict(resolve_expanded_overlay_config(section))
-    finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
 
 
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: E402,F401  (fixture)

@@ -47,6 +47,8 @@ def test_linked_selection_survives_real_dialog_destruction(dialog_rig, tmp_path,
     manager.apply_live_family_appearance = lambda *args, **kwargs: order.append("families")
     manager.apply_live_expanded_overlays = lambda: order.append("overlays")
     manager.apply_live_hud_presentation = lambda **kwargs: None
+    manager.renew_live_presentation = lambda: order.append("renew") or ()      # the close renews every family instead
+    manager.finish_live_presence = lambda admitted: order.append("finish")
     try:
         rig.open()
         assert settings_catalog.get_current_settings_theme_catalog().entry_by_id("file:second.srtheme") is not None
@@ -76,7 +78,7 @@ def test_linked_selection_survives_real_dialog_destruction(dialog_rig, tmp_path,
         assert destroyed == ["Second"]
         assert rig.engine._settings_session is None
         assert rig.stops == []
-        assert "typography" in order and "families" in order
+        assert "typography" in order and "renew" in order and "families" not in order
         assert get_active_widget_theme().colors == _light_theme().colors
         remaining = settings_catalog.get_current_settings_theme_catalog()
         assert remaining.entry_by_id("file:second.srtheme") is not None

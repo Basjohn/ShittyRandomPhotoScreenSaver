@@ -269,13 +269,16 @@ class RuntimeGCPolicy:
         return unreachable
 
     def collect_closed_settings_session(self) -> int | None:
-        """Reclaim the closed Settings dialog's cyclic garbage while the runtime it was opened over keeps running.
+        """Reclaim the closed Settings dialog's cyclic garbage, and what the exit's renewal retired, while the runtime it
+        was opened over keeps running.
 
-        The Dashboard keeps its display generation (and its freeze) through a Settings session, so only the dialog's
-        own objects, created after the freeze, can be garbage. A collection skips the frozen set, so it scans the
-        unfrozen heap only. Called once per close, after the dialog's destruction barrier and while the session's
-        Visualizer park still holds, before the resume; never a freeze or thaw. A no-op (``None``) while the policy is
-        inactive. Its cost is logged per close (``[GC_POLICY] ... settings_session ms=``).
+        The Dashboard keeps its display generation through a Settings session. The exit's gentle partial rebuild
+        (operator, 6 Dec) retires every widget and the Visualizer: the session thaws the frozen heap first
+        (``thaw_for_runtime_retirement``) and calls this once, after the dialog's destruction barrier and the last
+        retirement and while the session's Visualizer park still holds, before the resume; the close freezes again once
+        the session is gone (``ScreensaverEngine._freeze_revealed_generation``). This call itself never freezes or
+        thaws. A no-op (``None``) while the policy is inactive. Its cost is logged per close
+        (``[GC_POLICY] ... settings_session ms=``).
         """
         with self._lock:
             if not self._active:

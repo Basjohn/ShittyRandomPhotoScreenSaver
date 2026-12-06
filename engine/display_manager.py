@@ -278,6 +278,21 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
         setter(covered, fade_s=fade_s)
 
 
+#: The Settings exit's renewed ordinary widgets fade in over this long (operator, 6 Dec: "a gentle fade in").
+RENEWAL_FADE_IN_S = 0.6
+
+
+def _hide_ordinary_widgets_for_renewal(unit: Any) -> bool:
+    """Hide a display's ordinary widget lanes at once for a renewal; False when they were already covered (an expanded
+    display's takeover owns that cover and its own uncover) or the scene refused."""
+    controller = unit.runtime.scene_controller
+    root = getattr(controller, "_scene_root", None)
+    if root is not None and bool(root.property("ordinaryWidgetsCovered")):
+        return False
+    setter = getattr(controller, "set_ordinary_widgets_covered", None)
+    return bool(callable(setter) and setter(True, fade_s=0.0))
+
+
 class DisplayManager(QObject):
     """
     Manage authoritative Quick display units across multiple monitors.
@@ -318,6 +333,8 @@ class DisplayManager(QObject):
     _display_power_generation = 0
     # An open Settings session's Visualizer park (set_settings_session_park): new owners inherit it.
     _settings_session_parked = False
+    # The displays whose ordinary widgets a Settings-exit renewal hid (weak references), revealed after the unpark.
+    _renewal_hidden_units: tuple = ()
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -1904,7 +1921,7 @@ class DisplayManager(QObject):
             admitted.append(VISUALIZER_PRESENCE)
         return tuple(admitted)
 
-    def _reconcile_live_families(self, plan: Any) -> None:
+    def _reconcile_live_families(self, plan: Any, *, renew: bool = False) -> None:
         """L3-a: on every live display, retire the plan's instances the snapshot no longer admits there and admit the
         ones it now admits, through the presenter's Edit-disable route and per-display two-phase batch
         (``admit_live_family_widgets``), then hydrate the admitted ones' committed payloads as a fresh bind does.
@@ -1912,16 +1929,19 @@ class DisplayManager(QObject):
         Scoped to the plan's families and instances. The presenter supplies its geometry-bound instance set, and
         a fresh bind's admitted set is computed from the same snapshot (``admitted_widget_ids``). Retirements run before
         admissions on each display. Any refusal raises (``LiveApplyUnavailable`` or ``RuntimeError``): the caller rebuilds.
+
+        ``renew`` (the Settings exit's partial rebuild, ``renew_live_presentation``): every bound instance is retired and
+        every instance the snapshot admits is admitted anew, so nothing of the old presentation is kept (``plan`` unread).
         """
 
         from core.settings.widget_family_catalog import get_family_id_for_widget
 
         snapshot, shadows = self._widgets_config_snapshot, self._shadow_values_snapshot
-        families = set(plan.presence_families)
-        instances = set(plan.presence_instances)
+        families = set() if renew else set(plan.presence_families)
+        instances = set() if renew else set(plan.presence_instances)
 
         def in_scope(widget_id: str) -> bool:
-            return widget_id in instances or get_family_id_for_widget(widget_id) in families
+            return renew or widget_id in instances or get_family_id_for_widget(widget_id) in families
 
         changed = False
         for unit in self._live_quick_units():
@@ -1929,34 +1949,43 @@ class DisplayManager(QObject):
             bound = [widget_id for widget_id in presenter.bound_widget_ids if in_scope(widget_id)]
             wanted = [widget_id for widget_id in presenter.admitted_widget_ids(snapshot) if in_scope(widget_id)]
             for widget_id in bound:
-                if widget_id in wanted:
+                if widget_id in wanted and not renew:
                     continue
                 if not presenter.retire_live_family_widget(widget_id):
                     raise RuntimeError(f"{widget_id} was not retired on screen {unit.screen_index}")
                 changed = True
-                logger.info("[SETTINGS_SESSION] Live family retirement widget=%s screen=%s", widget_id,
-                            unit.screen_index)
-            admitted = [widget_id for widget_id in wanted if widget_id not in bound]
+                if not renew:
+                    logger.info("[SETTINGS_SESSION] Live family retirement widget=%s screen=%s", widget_id,
+                                unit.screen_index)
+            admitted = [widget_id for widget_id in wanted if renew or widget_id not in bound]
             if admitted:
                 presenter.admit_live_family_widgets(admitted, snapshot, shadows)
             for widget_id in admitted:
                 changed = True
-                logger.info("[SETTINGS_SESSION] Live family admission widget=%s screen=%s", widget_id,
-                            unit.screen_index)
+                if not renew:
+                    logger.info("[SETTINGS_SESSION] Live family admission widget=%s screen=%s", widget_id,
+                                unit.screen_index)
             if admitted:
                 apply_quick_committed_payloads(unit, snapshot, widget_ids=admitted)
+            if renew:
+                logger.info("[SETTINGS_SESSION] Presentation renewal screen=%s retired=%s admitted=%s",
+                            unit.screen_index, bound, admitted)
         if changed:
             self._refresh_all_quick_context_menus()
 
-    def apply_live_geometry(self, plan: Any) -> tuple[str, ...]:
-        """Apply Arrange's canonical stored map through the existing admission, payload and layout owners."""
+    def apply_live_geometry(self, plan: Any, *, renewed: bool = False) -> tuple[str, ...]:
+        """Apply Arrange's canonical stored map through the existing admission, payload and layout owners.
+
+        ``renewed``: the Settings exit's renewal has just admitted every instance and the Visualizer from this
+        snapshot, so no instance is reconciled and no Visualizer admission is retried; the payload and layout refresh
+        still run."""
         from dataclasses import replace
 
         snapshot = self._widgets_config_snapshot
         admitted: tuple[str, ...] = ()
         # Routing may remove/admit a copy on a display. Reconcile only changed instances; the shared map can
         # accompany per-section changes, while an unchanged assignment retains every provider/model/item.
-        if plan.geometry_instances:
+        if plan.geometry_instances and not renewed:
             self._reconcile_live_families(replace(plan, presence_families=frozenset(),
                                                 presence_instances=plan.geometry_instances))
         self._set_quick_authored_layout_enabled(False, restore_base=False)
@@ -1976,7 +2005,7 @@ class DisplayManager(QObject):
                 if not self._quick_custom_layout_owner.transfer_visualizer_presentation_to(target):
                     raise RuntimeError("the Visualizer route refused retained display transfer")
                 owner.set_ordinary_presentation_runtime(target.runtime)
-        if owner is None and self._admit_live_visualizer(list(self._live_quick_units())):
+        if owner is None and not renewed and self._admit_live_visualizer(list(self._live_quick_units())):
             from engine.settings_live_apply import VISUALIZER_PRESENCE
 
             admitted = (VISUALIZER_PRESENCE,)
@@ -1987,12 +2016,62 @@ class DisplayManager(QObject):
 
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
-        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running)."""
+        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running). After a
+        renewal (``renew_live_presentation``) the ordinary widgets it hid then fade in, except on the display a
+        restored takeover covers (it took that cover over while the lanes were still hidden: never shown, no snap)."""
 
         from engine.settings_live_apply import VISUALIZER_PRESENCE
 
         if VISUALIZER_PRESENCE in admitted:
             self._expanded_display_ready()
+        self._reveal_renewed_widgets()
+
+    def renew_live_presentation(self) -> tuple[str, ...]:
+        """The Settings exit's gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a
+        gentle fade in"): from the current snapshot, while the Visualizer is still parked, every family instance on
+        every live display is retired and admitted anew (``_reconcile_live_families(renew=True)``) and the Visualizer
+        is retired and admitted fresh, out first and in last (L3-a's order: never bound to a retired Media model). The
+        display windows, wallpaper, photo transitions, image sources and runtime data services stay.
+
+        The ordinary widget lanes are hidden at once on each display not already covered and fade back in from
+        ``finish_live_presence`` after the unpark. Returns what was admitted, for ``finish_live_presence``. Raises when
+        an owner refuses (the caller takes the full rebuild, which replaces whatever was renewed)."""
+
+        from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+        if self._retired:
+            raise RuntimeError("the manager is retired")
+        units = list(self._live_quick_units())
+        self._hide_lanes_for_renewal(units)
+        if self._quick_visualizer_owner is not None and not self._commit_quick_visualizer_presence(False):
+            raise RuntimeError("the Visualizer owner refused its retirement")
+        # The retirement ends an Expanded Visualizer takeover, which uncovers its display with a fade (``RetireTakeover``):
+        # that display is hidden at once too, in this same turn, so its old widgets never show.
+        self._hide_lanes_for_renewal(units)
+        self._reconcile_live_families(None, renew=True)
+        admitted = (VISUALIZER_PRESENCE,) if self._admit_live_visualizer(units) else ()
+        logger.info("[SETTINGS_SESSION] Presentation renewed displays=%d visualizer=%s", len(units),
+                    "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
+        return admitted
+
+    def _hide_lanes_for_renewal(self, units: list[QuickDisplayUnit]) -> None:
+        """Hide at once the lanes of each display in ``units`` the renewal has not hidden yet and nothing covers."""
+
+        held = tuple(ref() for ref in self._renewal_hidden_units)
+        for unit in units:
+            if not any(unit is other for other in held) and _hide_ordinary_widgets_for_renewal(unit):
+                self._renewal_hidden_units = (*self._renewal_hidden_units, weakref.ref(unit))
+
+    def _reveal_renewed_widgets(self) -> None:
+        """Fade back in the ordinary widget lanes a renewal hid (each display it hid, once), except the display an
+        Expanded Visualizer takeover covers again: its cover is the takeover's, and it uncovers by its own edge."""
+
+        hidden, self._renewal_hidden_units = self._renewal_hidden_units, ()
+        takeover = getattr(_takeover_coordinator(self), "covered_unit", None)
+        for ref in hidden:
+            unit = ref()
+            if unit is not None and unit is not takeover:
+                _cover_ordinary_widgets(unit, False, RENEWAL_FADE_IN_S)
 
     def _reconcile_live_visualizer(self) -> bool:
         """Retire the admitted Visualizer (the Edit-disable seam, ``VisualizerHostBinding.retire``), then admit one

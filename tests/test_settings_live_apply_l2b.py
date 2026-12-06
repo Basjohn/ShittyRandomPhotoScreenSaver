@@ -163,6 +163,11 @@ def live_rig(rig):  # noqa: F811
     manager.apply_live_family_appearance = lambda ids=None, **kw: order.append(("families", None if ids is None else sorted(ids)))
     manager.apply_live_theme_typography = lambda: order.append("typography")
     manager.request_live_visualizer_reactivation = lambda leaves=None: order.append("activation") or True
+    manager.request_live_visualizer_mode_switch = lambda leaves=None: order.append("mode switch") or True
+    # The kept close is the gentle partial rebuild: the renewal replaces every family instance and the Visualizer from
+    # the store, so no restyle, activation or mode request is issued for them; `finish` follows the unpark.
+    manager.renew_live_presentation = lambda: order.append("renew") or ()
+    manager.finish_live_presence = lambda admitted: order.append("finish")
     manager.apply_live_expanded_overlays = lambda: order.append("overlays")
     manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
     manager.set_settings_session_park = lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True
@@ -198,21 +203,24 @@ def test_an_appearance_only_session_keeps_the_generation_and_applies_in_order(li
     rig.manager.set("accessibility.dimming.opacity", 44)
     _close(rig)
     assert rig.stops == [] and rig.engine.display_manager is manager        # the same generation, never stopped
-    assert rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark", ("hud", True)]   # dimming: menus refresh
+    # The renewal replaces the families (no restyle stage); the scene stages still run before it; dimming: menus refresh.
+    assert rig.order == ["park", "snapshot", "chrome", "renew", "unpark", "finish", ("hud", True)]
     assert rig.engine._settings_session is None and rig.engine._settings_dialog_active is False
 
 
-def test_a_family_only_session_restyles_only_that_instance_and_skips_the_scene(live_rig):
+def test_a_family_only_session_renews_the_families_and_skips_the_scene(live_rig):
+    """The instance's restyle is carried by the renewal (a fresh instance reads the store): no families stage, no scene."""
     rig = live_rig
     rig.open()
     rig.manager.set("widgets.clock3.bg_color", [*_clock_leaf()[:3], 7])
     _close(rig)
     assert rig.stops == []
-    assert rig.order == ["park", "snapshot", ("families", ["clock3"]), "unpark"]
+    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish"]
 
 
-def test_the_visualizer_activation_is_issued_after_the_unpark_and_after_the_hud_steps(live_rig):
-    """The `resume()` call between the families and the Visualizer in `apply_live_appearance`."""
+def test_a_visualizer_look_edit_is_carried_by_the_renewal_and_issues_no_activation(live_rig):
+    """The renewal admits a fresh Visualizer from the store (look and mode included), so the close issues no same-mode
+    activation; the overlays and the HUD still follow the unpark and the finish."""
     rig = live_rig
     rig.open()
     key, value = _look_edit()
@@ -221,8 +229,8 @@ def test_the_visualizer_activation_is_issued_after_the_unpark_and_after_the_hud_
     rig.manager.set("input.halo_shape", "synth")
     _close(rig)
     assert rig.stops == []
-    assert rig.order == ["park", "snapshot", "unpark", "overlays", ("hud", False), "activation"]
-    assert rig.order.index("unpark") < rig.order.index("activation")    # and the activation is the last word
+    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish", "overlays", ("hud", False)]
+    assert "activation" not in rig.order and "mode switch" not in rig.order
 
 
 def test_a_halo_only_session_does_not_refresh_menus(live_rig):
@@ -230,7 +238,7 @@ def test_a_halo_only_session_does_not_refresh_menus(live_rig):
     rig.open()
     rig.manager.set("input.halo_shape", "synth")
     _close(rig)
-    assert rig.order == ["park", "snapshot", "unpark", ("hud", False)]
+    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish", ("hud", False)]
 
 
 def test_an_unknown_key_rebuilds_and_nothing_is_applied(live_rig):
@@ -279,7 +287,7 @@ def test_changed_sources_beside_an_appearance_change_rebuild_when_the_sources_ca
     assert rig.engine._sources_changed_during_settings is True
 
 
-@pytest.mark.parametrize("where", ["chrome", "families", "activation", "hud"])
+@pytest.mark.parametrize("where", ["chrome", "renewal", "finish", "hud"])
 def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
     """Any exception inside the one apply call, or an owner that refuses, falls back to the full rebuild."""
     from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
@@ -291,10 +299,10 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
 
     if where == "chrome":
         manager.apply_live_card_chrome = boom
-    elif where == "families":
-        manager.apply_live_family_appearance = boom
-    elif where == "activation":
-        manager.request_live_visualizer_reactivation = lambda leaves=None: False     # a refusal, not an exception
+    elif where == "renewal":
+        manager.renew_live_presentation = boom
+    elif where == "finish":
+        manager.finish_live_presence = boom
     else:
         manager.apply_live_hud_presentation = boom
     rig.open()
@@ -309,10 +317,11 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
     # The fallback rebuild starts from the state an ordinary changed close stops in: parked. A failure after the unpark
     # parks again; a failure before it never unparked.
     unparked = "unpark" in rig.order
-    assert unparked == (where in {"activation", "hud"})
-    if where == "hud":
-        # An admitted activation cannot be withdrawn by the re-park, so none is issued before the HUD step has succeeded.
-        assert "activation" not in rig.order
+    assert unparked == (where in {"finish", "hud"})
+    if where == "renewal":
+        assert "presentation renewal" in warnings[0].getMessage()
+    # The close issues no Visualizer activation of its own any more: the renewal admits a fresh owner.
+    assert "activation" not in rig.order and "mode switch" not in rig.order
     assert rig.park[-1] is True                               # the last word on the park is "parked", on every path
     assert rig.park == ([True, False, True] if unparked else [True])
     if unparked:
@@ -342,7 +351,7 @@ def test_a_visualizer_card_accepts_shadow_changes_through_its_refresh_entry(live
     rig.open()
     rig.manager.set("widgets.shadows.blur_radius", 9)
     _close(rig)
-    assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark"]
+    assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", "renew", "unpark", "finish"]
 
 
 def test_the_same_shadow_edit_applies_when_no_visualizer_card_is_admitted(live_rig):
@@ -350,7 +359,7 @@ def test_the_same_shadow_edit_applies_when_no_visualizer_card_is_admitted(live_r
     rig.open()
     rig.manager.set("widgets.shadows.blur_radius", 9)
     _close(rig)
-    assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", ("families", None), "unpark"]
+    assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", "renew", "unpark", "finish"]
 
 
 def test_a_widget_theme_metadata_change_keeps_the_generation_beside_an_appearance_key(live_rig):

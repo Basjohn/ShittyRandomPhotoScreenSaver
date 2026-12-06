@@ -367,6 +367,8 @@ del _descriptor
 PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE, FAMILY_PRESENCE})
 #: Groups an owner built by the presence step already carries (it is constructed from the store): not issued again.
 _CARRIED_BY_A_NEW_VISUALIZER = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE})
+#: What the Settings exit's renewal carries (``apply_live_appearance(renew=True)``): new owners read the store.
+RENEWED_GROUPS = frozenset({*_CARRIED_BY_A_NEW_VISUALIZER, VISUALIZER_PRESENCE, FAMILY_PRESENCE})
 
 
 def _visualizer_switched_on(section: Any) -> bool:
@@ -440,15 +442,23 @@ def presented_value(key: str, baseline: Any, current: Any, held_groups: frozense
     return merged
 
 
-def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[], Any]) -> str | None:
+def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[], Any], *,
+                          renew: bool = False) -> str | None:
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
     ``resume`` unparks the Visualizer: called exactly once, after the scene and family entries and before the
     Visualizer's activation (a request issued while parked would wait on a display clock that is not running). The
     activation is the last step.
+
+    ``renew`` (the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits everything but the compositor
+    with a gentle fade in"): at the presence stage every family instance and the Visualizer are replaced from the
+    snapshot (``manager.renew_live_presentation``). The plan's family restyle, presence and Visualizer activation
+    stages would restyle, admit or re-activate owners it replaces, so they do not run; the scene-level stages do.
     """
     from rendering.quick.widgets.family_binder import LiveApplyUnavailable
 
+    if renew:
+        plan = without_groups(plan, RENEWED_GROUPS) or LiveApplyPlan(frozenset(), frozenset(), ())
     stage = "start"
     try:
         stage = "snapshot"
@@ -459,14 +469,17 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.restyles_scene:
             stage = "scene chrome"
             manager.apply_live_card_chrome()
-        if plan.restyles_families:
+        if plan.restyles_families and not renew:
             stage = "families"
             if THEME in plan.groups:
                 manager.apply_live_family_appearance(plan.target_family_ids, theme_changed=True)
             else:
                 manager.apply_live_family_appearance(plan.target_family_ids)
         admitted = None
-        if plan.groups & PRESENCE_GROUPS:
+        if renew:
+            stage = "presentation renewal"
+            admitted = manager.renew_live_presentation()
+        elif plan.groups & PRESENCE_GROUPS:
             # L3-b/L3-a: owners turned off are retired and owners turned on admitted, from the snapshot above, while
             # the Visualizer is still parked (a new owner is built parked; the resume below reaches it).
             stage = "presence"
@@ -477,7 +490,7 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
                 plan = without_groups(plan, _CARRIED_BY_A_NEW_VISUALIZER) or LiveApplyPlan(frozenset(), frozenset(), ())
         if GEOMETRY in plan.groups:
             stage = "retained geometry"
-            geometry_admitted = manager.apply_live_geometry(plan)
+            geometry_admitted = manager.apply_live_geometry(plan, renewed=True) if renew else                 manager.apply_live_geometry(plan)
             if geometry_admitted:
                 admitted = tuple(dict.fromkeys((*(admitted or ()), *geometry_admitted)))
         stage = "unpark"

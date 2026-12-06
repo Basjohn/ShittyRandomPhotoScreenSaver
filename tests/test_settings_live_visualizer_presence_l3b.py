@@ -65,6 +65,10 @@ def vrig(real_rig, monkeypatch):  # noqa: F811
         def set_edit_orbit_publication_callback(self, _callback):
             return None
 
+        def refresh_stored_layout(self):
+            """The real owner's stored-layout refresh (retained geometry runs it on the renewal's fresh owner)."""
+            return None
+
         def retire(self):
             """The real owner's rule: a second retirement answers False (``QuickDisplayUnit.retire`` then blocks)."""
             if self.is_retired:
@@ -226,7 +230,7 @@ def test_turning_the_visualizer_off_retires_it_and_keeps_the_generation(vrig):
 def test_negative_control_a_retirement_that_keeps_the_owner_off_the_store(vrig, monkeypatch):
     m = vrig
     owner = _admit_at_start(m)
-    monkeypatch.setattr(type(m.manager), "_reconcile_live_visualizer", lambda self: False)
+    monkeypatch.setattr(type(m.manager), "_commit_quick_visualizer_presence", lambda self, enabled: True)
     _session(m, False)
     _close(m.rig)
     assert _running(m) is owner                     # the old presence under a store that names none
@@ -270,7 +274,8 @@ def test_negative_control_without_the_hold_the_owner_is_admitted_while_the_dialo
     assert m.owners != []                           # the per-edit path admitted it under the open dialog
 
 
-def test_on_off_on_inside_one_session_is_the_starting_state(vrig):
+def test_on_off_on_inside_one_session_ends_with_a_fresh_owner_of_the_starting_state(vrig):
+    """The close is a renewal: the net-unchanged presence still replaces the owner, with one a fresh start admits."""
     m = vrig
     owner = _admit_at_start(m)
     m.rig.open()
@@ -279,7 +284,7 @@ def test_on_off_on_inside_one_session_is_the_starting_state(vrig):
     m.rig.manager.set(_SWITCH, True)
     _deliver()
     _close(m.rig)
-    assert _running(m) is owner and len(m.owners) == 1      # no net presence change: nothing replaced
+    assert owner.is_retired and _running(m) is not None and _running(m) is not owner and len(m.owners) == 2
     _assert_the_store_runs(m)
 
 
@@ -314,15 +319,15 @@ def test_negative_control_a_swallowed_refusal_keeps_the_owner_under_a_store_that
     m = vrig
     owner = _admit_at_start(m)
     _unretirable(owner)
-    real = type(m.manager).apply_live_presence
+    real = type(m.manager).renew_live_presentation
 
-    def _swallowing(self, plan):
+    def _swallowing(self):
         try:
-            return real(self, plan)
+            return real(self)
         except RuntimeError:
             return ()
 
-    monkeypatch.setattr(type(m.manager), "apply_live_presence", _swallowing)
+    monkeypatch.setattr(type(m.manager), "renew_live_presentation", _swallowing)
     _session(m, False)
     _close(m.rig)
     assert m.rig.stops == [] and _running(m) is owner and m.rig.manager.get(_SWITCH) is False
@@ -428,7 +433,7 @@ def test_the_overlays_changed_with_the_switch_keep_their_own_group(real_rig):  #
 
 # --- S1: a construct that raises after the attach leaves no owner on the unit --------------------------------------------
 
-def _raise_at(m, point: str):
+def _raise_at(m, point: str, live: bool = False):
     from widgets.spotify_visualizer import visualizer_host_binding as binding_module
 
     def _boom(*_a, **_k):
@@ -438,6 +443,16 @@ def _raise_at(m, point: str):
         m.monkeypatch.setattr(binding_module.VisualizerHostBinding, "install_authored_layout", _boom)
     elif point == "input admissions":
         m.monkeypatch.setattr(binding_module, "install_visualizer_input_admissions", _boom)
+    elif live:
+        # The close's renewal refreshes the menus after its family admissions too: only the Visualizer admission's
+        # refresh (the construct's, after the attach) is the failure under test.
+        armed = []
+        real_admit = m.manager._admit_live_visualizer
+        real_refresh = m.manager._refresh_all_quick_context_menus
+        m.monkeypatch.setattr(m.manager, "_admit_live_visualizer",
+                              lambda units: armed.append(True) or real_admit(units))
+        m.monkeypatch.setattr(m.manager, "_refresh_all_quick_context_menus",
+                              lambda *a, **k: _boom() if armed else real_refresh(*a, **k))
     else:
         m.monkeypatch.setattr(m.manager, "_refresh_all_quick_context_menus", _boom)
 
@@ -468,12 +483,12 @@ def test_s1_a_construct_raising_after_the_attach_releases_the_unit(vrig, point):
 def test_s1_on_the_live_route_it_is_the_labelled_rebuild_with_the_unit_released(vrig, caplog, point):
     m = vrig
     _start_off(m)
-    _raise_at(m, point)
+    _raise_at(m, point, live=True)
     with caplog.at_level(logging.INFO):
         _session(m, True)
         _close(m.rig)
     assert m.rig.stops == REBUILD
-    assert "presence: RuntimeError: synthetic failure" in caplog.text
+    assert "presentation renewal: RuntimeError: synthetic failure" in caplog.text
     assert _attached(m) == [] and all(_unit_retire_would_succeed(unit) for unit in m.manager.displays)
     assert m.manager._quick_visualizer_construct_result == "exception"
 
@@ -588,7 +603,9 @@ def test_negative_control_s5_a_unit_that_keeps_the_detached_real_owner_keeps_it(
 
 def _record_order(m, events: list):
     m.monkeypatch.setattr(m.rig.engine, "_gc_policy",
-                          SimpleNamespace(collect_closed_settings_session=lambda: events.append("collect")),
+                          SimpleNamespace(thaw_for_runtime_retirement=lambda: events.append("thaw") or True,
+                                          collect_closed_settings_session=lambda: events.append("collect"),
+                                          freeze_stable_generation=lambda: events.append("freeze") or True),
                           raising=False)
     manager_type = type(m.manager)
     real_commit, real_park = manager_type._commit_quick_visualizer_presence, manager_type.set_settings_session_park
@@ -598,7 +615,7 @@ def _record_order(m, events: list):
                           lambda self, parked: events.append(("park", parked)) or real_park(self, parked))
 
 
-def test_s2_a_presence_close_collects_once_after_the_retire_and_before_the_unpark(vrig):
+def test_s2_a_presence_close_thaws_first_collects_once_after_the_retire_and_freezes_last(vrig):
     m = vrig
     _admit_at_start(m)
     events: list = []
@@ -608,7 +625,8 @@ def test_s2_a_presence_close_collects_once_after_the_retire_and_before_the_unpar
     _close(m.rig)
     assert m.rig.stops == []
     assert events.count("collect") == 1
-    assert events.index("retire") < events.index("collect") < events.index(("park", False))
+    assert events.index("thaw") < events.index("retire") < events.index("collect") < events.index(("park", False))
+    assert events[-1] == "freeze" and events.count("freeze") == 1       # the renewed owners are frozen after the close
 
 
 def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, monkeypatch):
@@ -618,7 +636,9 @@ def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, m
     _admit_at_start(m)
     events: list = []
     _record_order(m, events)
-    monkeypatch.setattr(settings_session, "_collects_after_the_retire", lambda _plan: False)
+    # The collection moved to the front of the close (before the renewal's retirements), as the pre-S2 order had it.
+    monkeypatch.setattr(settings_session, "_thaw_for_the_renewal",
+                        lambda engine: settings_session._collect_closed_dialog(engine) and False)
     _session(m, False)
     del events[:]
     _close(m.rig)
@@ -678,11 +698,10 @@ def test_negative_control_s4f_a_presence_stage_after_the_unpark_is_seen(vrig, mo
     events: list = []
     _record_presence_order(m, events)
     manager_type = type(m.manager)
-    real_apply, real_finish = manager_type.apply_live_presence, manager_type.finish_live_presence
-    held: list = []
-    monkeypatch.setattr(manager_type, "apply_live_presence", lambda self, plan: held.append(plan) or ())
+    real_renew, real_finish = manager_type.renew_live_presentation, manager_type.finish_live_presence
+    monkeypatch.setattr(manager_type, "renew_live_presentation", lambda self: ())
     monkeypatch.setattr(manager_type, "finish_live_presence",
-                        lambda self, admitted: real_finish(self, real_apply(self, held.pop())))
+                        lambda self, admitted: real_finish(self, real_renew(self)))
     _session(m, True)
     del events[:]
     _close(m.rig)
@@ -769,3 +788,25 @@ def test_negative_control_s4_an_admission_past_the_family_gate_builds_an_owner_t
         monkeypatch.setattr(module, "is_widget_family_effective", lambda _widgets, _family: True)
     _close(m.rig)
     assert _running(m) is not None                    # an owner under a store whose family switch is off
+
+
+def test_the_overlay_config_at_a_kept_close_is_what_a_fresh_bind_publishes(vrig):
+    """The close's Visualizer HUD group (after the renewal and the unpark) hands the scene what
+    `_publish_expanded_overlays` (a takeover's creation) resolves from the final store; the renewal's fresh owner is the
+    one the scene serves. (Moved from the L2-c file: it needs an admitted Visualizer unit, which this rig builds.)"""
+    from core.settings.default_contract import require_canonical_default
+    from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
+
+    m = vrig
+    owner = _admit_at_start(m)
+    key = f"{_SECTION}.fullscreen_overlays.font_size"
+    m.rig.open()
+    m.rig.manager.set(key, int(require_canonical_default(key)) + 6)
+    _deliver()
+    scene = m.manager._quick_visualizer_unit.runtime.scene_controller
+    stale = dict(scene._visualizer_overlay_config)
+    _close(m.rig)
+    assert m.rig.stops == [] and owner.is_retired and _running(m) is not owner
+    section = m.rig.manager.get(_SECTION)
+    assert dict(scene._visualizer_overlay_config) == dict(resolve_expanded_overlay_config(section))
+    assert dict(scene._visualizer_overlay_config) != stale

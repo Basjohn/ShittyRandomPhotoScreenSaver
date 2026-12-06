@@ -121,18 +121,19 @@ def test_resolved_theme_is_held_until_close_and_keeps_the_generation(live_rig, r
     assert live_rig.stops == []
     assert live_rig.engine.display_manager is manager
     assert manager._runtime_generation == generation
-    assert live_rig.order == ["park", "snapshot", "typography", "chrome", ("families", None), "unpark",
+    # The theme's typography and chrome still apply; the families are replaced by the renewal, not restyled.
+    assert live_rig.order == ["park", "snapshot", "typography", "chrome", "renew", "unpark", "finish",
                               "overlays", ("hud", False)]
     assert "activation" not in live_rig.order
 
 
-@pytest.mark.parametrize("stage", ["typography", "chrome", "families"])
+@pytest.mark.parametrize("stage", ["typography", "chrome", "renewal"])
 def test_theme_failure_names_its_stage_and_uses_existing_logged_rebuild(live_rig, restored_theme, caplog, stage):
     def fail(*args, **kwargs):
         raise RuntimeError("injected theme owner failure")
 
     setattr(live_rig.live_manager, {"typography": "apply_live_theme_typography", "chrome": "apply_live_card_chrome",
-                                   "families": "apply_live_family_appearance"}[stage], fail)
+                                   "renewal": "renew_live_presentation"}[stage], fail)
     live_rig.open()
     set_active_widget_theme(_light_theme())
     with caplog.at_level("WARNING"):
@@ -150,7 +151,9 @@ def test_theme_noop_or_return_to_original_does_not_apply_or_fade(live_rig, resto
                             else DEFAULT_DARK_WIDGET_THEME)
     _close(live_rig)
     assert live_rig.stops == []
-    assert live_rig.order == ["park", "unpark"]
+    # No theme projection and no second fade (no typography, chrome, overlays or HUD); the close's renewal replaces the
+    # families from the store, as every kept close does.
+    assert live_rig.order == ["park", "snapshot", "renew", "unpark", "finish"]
 
 
 @pytest.mark.qt
@@ -309,7 +312,7 @@ def test_persisted_link_metadata_without_effective_change_does_not_project_famil
     live_rig.manager.set("widget_theme.keep_synced", not before)
     _close(live_rig)
     assert live_rig.stops == []
-    assert live_rig.order == ["park", "snapshot", "unpark"]
+    assert live_rig.order == ["park", "snapshot", "renew", "unpark", "finish"]       # no family projection of its own
 
 
 def test_a_canonical_resolution_failure_is_logged_and_rebuilds(live_rig, restored_theme, monkeypatch, caplog):

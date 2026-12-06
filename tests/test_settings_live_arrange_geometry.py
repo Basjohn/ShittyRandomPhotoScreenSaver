@@ -12,7 +12,13 @@ from tests.test_settings_session_l2_journal import rig, _close  # noqa: F401
 from tests.test_settings_live_visualizer_presence_l3b import vrig, _admit_at_start  # noqa: F401
 
 
-def test_arrange_apply_keeps_generation_and_retained_cards(frig):
+def _renewed(before):
+    """Every owner of ``before`` was replaced by the close's renewal (a new card, never the retained one)."""
+    return all(unit.presenter.presentation_for_widget_id(wid) not in (None, owner)
+               for (unit, wid), owner in before.items())
+
+
+def test_arrange_apply_keeps_generation_and_renews_the_cards(frig):
     from ui.onboarding.arrange import ArrangePage
 
     m = frig
@@ -33,14 +39,13 @@ def test_arrange_apply_keeps_generation_and_retained_cards(frig):
             _deliver()
         _close(m.rig)
         assert m.rig.stops == []
-        assert all(unit.presenter.presentation_for_widget_id(wid) is owner
-                   for (unit, wid), owner in owners.items())
+        assert _renewed(owners)                     # the close renews every card; each equals a fresh start's
         _assert_equals_a_fresh_start(m)
     finally:
         page.deleteLater()
 
 
-def test_ordinary_position_and_margin_keep_unaffected_owners(frig):
+def test_ordinary_position_and_margin_renew_every_owner_to_a_fresh_starts(frig):
     m = frig
     before = {(u, wid): u.presenter.presentation_for_widget_id(wid)
               for u in m.manager.displays for wid in u.presenter.bound_widget_ids}
@@ -49,11 +54,11 @@ def test_ordinary_position_and_margin_keep_unaffected_owners(frig):
     m.rig.manager.set("widgets.clock.margin", 39)
     _deliver()
     _close(m.rig)
-    assert all(u.presenter.presentation_for_widget_id(wid) is owner for (u, wid), owner in before.items())
+    assert _renewed(before)
     _assert_equals_a_fresh_start(m)
 
 
-def test_geometry_and_presence_admit_only_new_instance(frig):
+def test_geometry_and_presence_admit_the_new_instance_and_renew_the_rest(frig):
     m = frig
     before = {(u, wid): u.presenter.presentation_for_widget_id(wid)
               for u in m.manager.displays for wid in u.presenter.bound_widget_ids}
@@ -62,11 +67,11 @@ def test_geometry_and_presence_admit_only_new_instance(frig):
     m.rig.manager.set("widgets.clock3.position", "Bottom Left")
     _deliver()
     _close(m.rig)
-    assert all(u.presenter.presentation_for_widget_id(wid) is owner for (u, wid), owner in before.items())
+    assert _renewed(before)
     _assert_equals_a_fresh_start(m)
 
 
-def test_unavailable_ordinary_route_retires_only_affected_instance_and_readmits(frig):
+def test_unavailable_ordinary_route_retires_the_affected_instance_and_readmits(frig):
     m = frig
     unrelated = {(u, wid): u.presenter.presentation_for_widget_id(wid)
                  for u in m.manager.displays for wid in u.presenter.bound_widget_ids if wid != "clock2"}
@@ -79,7 +84,7 @@ def test_unavailable_ordinary_route_retires_only_affected_instance_and_readmits(
     m.rig.manager.set("widgets.clock2.monitor", "ALL")
     _close(m.rig)
     assert all(u.presenter.presentation_for_widget_id("clock2") is not None for u in m.manager.displays)
-    assert all(u.presenter.presentation_for_widget_id(wid) is owner for (u, wid), owner in unrelated.items())
+    assert _renewed(unrelated)
     _assert_equals_a_fresh_start(m)
 
 
@@ -149,7 +154,7 @@ def test_geometry_owner_failure_logs_stage_and_uses_existing_recovery(frig, capl
     assert "retained geometry" in caplog.text and "injected retained binding failure" in caplog.text
 
 
-def test_arrange_updates_real_parked_visualizer_rect_without_replacing_engine(frig):
+def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_replacing_the_display(frig):
     from PySide6.QtGui import QGuiApplication
     from tests._visualizer_presentation import make_visualizer_owner
     from tests.test_qtquick_custom_layout_owner import _configure_visualizer, _LiveCommitEngine
@@ -179,7 +184,7 @@ def test_arrange_updates_real_parked_visualizer_rect_without_replacing_engine(fr
     m.monkeypatch.setattr(ArrangePage, "_live_displays", lambda page: live_displays(page)[:1])
     page = ArrangePage(settings)
     try:
-        identities = (owner, owner.controller, owner.controller.engine, unit.runtime, unit.runtime.window)
+        identities = (unit.runtime, unit.runtime.window)
         m.rig.open()
         assert "settings_session" in owner.park_reasons
         item = next(item for item in page.model.session.items() if item.model_identity == "spotify_visualizer")
@@ -188,8 +193,11 @@ def test_arrange_updates_real_parked_visualizer_rect_without_replacing_engine(fr
         assert page.apply()
         _deliver()
         _close(m.rig)
-        assert m.rig.stops == [] and m.manager._quick_visualizer_owner is owner
-        assert (owner, owner.controller, owner.controller.engine, unit.runtime, unit.runtime.window) == identities
+        # The close renews the Visualizer (a fresh owner from the store, unparked); the display's runtime and window stay.
+        renewed = m.manager._quick_visualizer_owner
+        assert m.rig.stops == [] and owner.is_retired and renewed is not None and renewed is not owner
+        assert not renewed.is_retired and "settings_session" not in renewed.park_reasons
+        assert (unit.runtime, unit.runtime.window) == identities
         actual = unit.runtime.scene_controller.visualizer_item.presentation
         # A fresh owner's normal startup hydration is the oracle (planar viewports fit uniformly, so their
         # projected height can differ from the integer persisted rect by more than half a pixel).
@@ -206,8 +214,11 @@ def test_arrange_updates_real_parked_visualizer_rect_without_replacing_engine(fr
             fresh.retire()
     finally:
         page.deleteLater()
-        owner.retire()
-        unit.detach_visualizer_owner(owner)
+        for held in {owner, m.manager._quick_visualizer_owner} - {None}:
+            if not held.is_retired:
+                held.retire()
+            if unit.visualizer_owner is held:
+                unit.detach_visualizer_owner(held)
         m.manager._quick_visualizer_owner = m.manager._quick_visualizer_unit = None
 
 

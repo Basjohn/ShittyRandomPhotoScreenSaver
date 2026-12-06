@@ -284,7 +284,7 @@ def test_a_live_instance_enable_equals_a_fresh_start(frig):
 def test_negative_control_a_close_that_skips_the_admission_differs_from_a_fresh_start(frig):
     m = frig
     _start_without_the_instance(m)
-    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan: None)
+    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan, **_k: None)
     _session(m, _SWITCH, True)
     _close(m.rig)
     with pytest.raises(AssertionError):
@@ -431,31 +431,23 @@ def test_mixed_retire_and_admit_removes_old_inputs_before_building_the_replaceme
     m.rig.manager.set(_SWITCH, True)
     _deliver()
     _close(m.rig)
-    assert admitted == [(unit.presenter, _INSTANCE) for unit in m.manager.displays]
+    # The close's renewal admits every instance the snapshot admits, anew, per display (not only the new one).
+    for unit in m.manager.displays:
+        mine = [widget_id for presenter, widget_id in admitted if presenter is unit.presenter]
+        assert sorted(mine) == sorted(unit.presenter.bound_widget_ids)
+        assert _INSTANCE in mine and "clock2" not in mine
     _assert_equals_a_fresh_start(m)
 
 
 def test_negative_control_the_presence_stage_skipped_keeps_the_family_under_a_store_that_names_none(frig):
     m = frig
-    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan: None)
+    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan, **_k: None)
     _session(m, "widgets.media.enabled", False)
     _close(m.rig)
     assert "family" in _remains(m, "media")
 
 
-# --- gate 3: enable, disable, enable in one session is no change -----------------------------------------------------------
-
-def test_on_off_on_inside_one_session_replaces_nothing(frig):
-    m = frig
-    before = _bound(m, "media")
-    m.rig.open()
-    for value in (False, True):
-        m.rig.manager.set("widgets.media.enabled", value)
-        _deliver()
-    _close(m.rig)
-    assert _bound(m, "media") == before and all(a is b for a, b in zip(_bound(m, "media"), before))
-    assert m.rig.stops == [] and m.reloads == []
-
+# --- gate 3: the hold keeps a presence edit off the open dialog's display ------------------------------------------------
 
 def test_negative_control_without_the_hold_each_edit_replaces_the_family(frig):
     from engine import settings_live_edit
@@ -482,7 +474,7 @@ def test_a_refused_admission_is_a_logged_rebuild(frig, caplog):
     with caplog.at_level(logging.INFO):
         _close(m.rig)
     assert m.rig.stops == REBUILD
-    assert "presence: " in caplog.text and "refused the build" in caplog.text
+    assert "presentation renewal: " in caplog.text and "refused the build" in caplog.text
 
 
 def test_a_refused_retirement_is_a_logged_rebuild(frig, caplog):
@@ -506,7 +498,7 @@ def test_an_invalid_live_presenter_is_a_logged_rebuild(frig, caplog, attribute, 
         with caplog.at_level(logging.INFO):
             _close(m.rig)
     assert m.rig.stops == REBUILD
-    assert "presence:" in caplog.text and "live family binder" in caplog.text
+    assert "presentation renewal:" in caplog.text and "live family binder" in caplog.text
 
 
 def test_negative_control_a_swallowed_refusal_keeps_the_old_presence_under_the_store(frig):
@@ -514,6 +506,15 @@ def test_negative_control_a_swallowed_refusal_keeps_the_old_presence_under_the_s
 
     m = frig
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget", lambda self, widget_id: True)
+    real = type(m.manager).renew_live_presentation
+
+    def _swallowing(self):
+        try:
+            return real(self)          # the retirement that kept the old instances makes the readmission refuse
+        except Exception:
+            return ()
+
+    m.monkeypatch.setattr(type(m.manager), "renew_live_presentation", _swallowing)
     _session(m, "widgets.media.enabled", False)
     _close(m.rig)
     assert m.rig.stops == [] and "family" in _remains(m, "media")      # the ruling's forbidden end state
@@ -579,11 +580,13 @@ def test_negative_control_a_binder_that_keeps_the_retired_presentation_keeps_it(
 
 # --- the close's one collection runs after the retire (L3-b audit S2, reused) ------------------------------------------------
 
-def test_a_family_presence_close_collects_once_after_the_retire(frig):
+def test_a_family_presence_close_thaws_first_collects_once_after_the_retire_and_freezes_last(frig):
     m = frig
     events: list = []
     m.monkeypatch.setattr(m.rig.engine, "_gc_policy",
-                          SimpleNamespace(collect_closed_settings_session=lambda: events.append("collect")),
+                          SimpleNamespace(thaw_for_runtime_retirement=lambda: events.append("thaw") or True,
+                                          collect_closed_settings_session=lambda: events.append("collect"),
+                                          freeze_stable_generation=lambda: events.append("freeze") or True),
                           raising=False)
     from rendering.quick.display_presenter import QuickDisplayPresenter
 
@@ -591,9 +594,11 @@ def test_a_family_presence_close_collects_once_after_the_retire(frig):
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget",
                           lambda self, widget_id: events.append("retire") or real(self, widget_id))
     _session(m, "widgets.media.enabled", False)
+    events.clear()
     _close(m.rig)
-    assert events.count("collect") == 1 and events.index("collect") > max(
-        i for i, e in enumerate(events) if e == "retire")
+    assert events.count("collect") == 1 and events.index("thaw") < events.index("retire")
+    assert events.index("collect") > max(i for i, e in enumerate(events) if e == "retire")
+    assert events[-1] == "freeze" and events.count("freeze") == 1
 
 
 @pytest.mark.parametrize("widget_id", ["clock2", "media"])

@@ -83,7 +83,7 @@ def _source_session(rig_, tmp_path, *, key="sources.folders", value=None):
 def test_a_source_edit_keeps_the_generation_and_rebuilds_the_sources_once_while_parked(srig, tmp_path):
     _source_session(srig, tmp_path)
     assert srig.stops == []
-    assert srig.order == ["park", "sources", "snapshot", "unpark"]
+    assert srig.order == ["park", "sources", "snapshot", "renew", "unpark", "finish"]
     assert srig.engine._sources_changed_during_settings is False
     assert srig.engine._settings_session is None and srig.engine._settings_dialog_active is False
 
@@ -114,7 +114,7 @@ def test_a_failed_in_place_rebuild_is_the_labelled_rebuild_with_the_change_hande
 
 
 def test_appearance_failure_after_source_success_does_not_request_another_source_rebuild(srig, tmp_path, monkeypatch):
-    monkeypatch.setattr(live, "apply_live_appearance", lambda *_args: "synthetic appearance refusal")
+    monkeypatch.setattr(live, "apply_live_appearance", lambda *_args, **_kw: "synthetic appearance refusal")
     _source_session(srig, tmp_path)
     assert srig.stops == [{"exit_app": False, "reason": "settings"}]
     assert srig.order.count("sources") == 1
@@ -608,7 +608,7 @@ def test_audit_s4_a_retired_owner_that_keeps_the_old_provider_fails_the_apply_in
     assert rig_.manager.get("widgets.media.provider") == target                     # the store is not healed back
 
 
-def test_negative_control_without_the_divergence_check_the_retired_owner_is_kept_behind_the_store(
+def test_without_the_divergence_check_the_closes_renewal_still_ends_on_the_stores_provider(
         media_displays, monkeypatch):
     from rendering.quick.widgets.media import MediaPresentationModel
     rig_, manager = media_displays
@@ -616,5 +616,8 @@ def test_negative_control_without_the_divergence_check_the_retired_owner_is_kept
     _retire_the_shared_owner(manager, monkeypatch, start)
     monkeypatch.setattr(MediaPresentationModel, "live_apply_divergence", lambda self: None)
     _start, target = _provider_session(rig_, manager)
+    # Superseded negative control: the close renews every Media model from the store, so a retired owner the per-edit
+    # check no longer catches cannot leave the runtime behind the store (the divergence check still guards the open
+    # session's per-edit apply: the audit S4 test above).
     assert rig_.stops == []
-    assert {row[1] for row in _providers(manager)} == {start} != {target}           # the ruling broken: store names another
+    assert {row[1] for row in _providers(manager)} == {target} != {start}

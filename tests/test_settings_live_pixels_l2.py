@@ -40,6 +40,18 @@ def _settle(app, passes=12):
         time.sleep(0.01)
 
 
+def _settle_the_renewal(app):
+    """The kept close is the gentle partial rebuild: the renewed lanes fade back in over ``RENEWAL_FADE_IN_S``. The frame
+    the open session showed is held once that fade has finished, not on the first frame after the close."""
+    from engine.display_manager import RENEWAL_FADE_IN_S
+
+    deadline = time.monotonic() + RENEWAL_FADE_IN_S + 0.6
+    while time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    _settle(app)
+
+
 class _Display:
     """One display unit of the real manager, drawn without any window: its scene root is the content of the process's
     hidden host of the native core (``bootstrap.native_hidden_host``, the route ``tools/surface_material_capture.py``
@@ -243,13 +255,14 @@ def test_a_clock_colour_edit_kept_at_close_holds_the_frame_that_was_shown_while_
     assert _differs(before, opened, sc.display.rect("clock"))
     _close(sc.rig)
     assert sc.rig.stops == [] and sc.rig.engine.display_manager is sc.manager
+    _settle_the_renewal(sc.app)
     kept = sc.display.grab()
     assert not _differs(opened, kept), "the kept close changed the frame the open session was showing"
 
 
 def test_negative_control_clock_edit_with_the_live_apply_stubbed_out_shows_nothing(scene, monkeypatch):
     """The 'differs while open' gate must fail when nothing is applied (run: stub the one apply function)."""
-    monkeypatch.setattr("engine.settings_live_apply.apply_live_appearance", lambda manager, plan, resume: None)
+    monkeypatch.setattr("engine.settings_live_apply.apply_live_appearance", lambda manager, plan, resume, **kw: None)
     sc = scene
     before, opened = _edit_while_open(sc, "widgets.clock.color", "colour")
     assert not _differs(before, opened, sc.display.rect("clock"))
@@ -260,7 +273,7 @@ def test_negative_control_a_revert_that_applies_nothing_leaves_the_frame_differe
     sc = scene
     before, opened = _edit_while_open(sc, "widgets.clock.color", "colour")
     assert _differs(before, opened, sc.display.rect("clock"))
-    monkeypatch.setattr("engine.settings_live_apply.apply_live_appearance", lambda manager, plan, resume: None)
+    monkeypatch.setattr("engine.settings_live_apply.apply_live_appearance", lambda manager, plan, resume, **kw: None)
     s.revert_session(sc.rig.engine)
     _deliver()
     assert _differs(before, sc.display.grab(), sc.display.rect("clock"))
@@ -302,11 +315,12 @@ def test_a_dimming_edit_kept_at_close_holds_the_darker_frame(scene):
     assert _background_mean(opened, sc.display) < _background_mean(before, sc.display) - 1.0
     _close(sc.rig)
     assert sc.rig.stops == []
+    _settle_the_renewal(sc.app)
     assert not _differs(opened, sc.display.grab())
 
 
 def test_negative_control_dimming_edit_with_the_live_apply_stubbed_out_shows_nothing(scene, monkeypatch):
-    monkeypatch.setattr("engine.settings_live_apply.apply_live_appearance", lambda manager, plan, resume: None)
+    monkeypatch.setattr("engine.settings_live_apply.apply_live_appearance", lambda manager, plan, resume, **kw: None)
     sc = scene
     key = "accessibility.dimming.opacity"
     before = sc.display.grab()

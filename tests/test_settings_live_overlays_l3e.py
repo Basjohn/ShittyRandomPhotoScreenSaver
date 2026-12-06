@@ -24,7 +24,7 @@ from engine import settings_live_apply as live
 from engine import settings_session as s
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
-from tests.test_settings_live_mode_switch_l3d import _real_owner
+from tests.test_settings_live_mode_switch_l3d import _real_owner, rrig  # noqa: F401  (fixture)
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
 
 _SECTION = "widgets.spotify_visualizer"
@@ -42,6 +42,15 @@ def dialog_rig(monkeypatch, settings_manager, tmp_path):
     from tests.test_settings_session_l2d_revert import _never_shown_dialog_class
     from tests.test_settings_session_state_machine import _Rig
 
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    from ui.widget_theme_active import get_active_widget_theme, set_active_widget_theme
+
+    prior_themes = get_active_settings_theme(), get_active_widget_theme()      # the real dialog activates its own
+    from ui import settings_theme_catalog as settings_catalog, widget_theme_catalog as widget_catalog
+
+    # The real dialog replaces the process's theme catalogues; restored with the test (monkeypatch undoes the names).
+    monkeypatch.setattr(settings_catalog, "_current_settings_theme_catalog", settings_catalog.get_current_settings_theme_catalog())
+    monkeypatch.setattr(widget_catalog, "_current_widget_theme_catalog", widget_catalog.get_current_widget_theme_catalog())
     QApplication.instance() or QApplication([])
     built = _Rig(monkeypatch)
     settings_manager.set("sources.folders", [str(tmp_path)])
@@ -54,6 +63,8 @@ def dialog_rig(monkeypatch, settings_manager, tmp_path):
         built.dialog.deleteLater()
     QCoreApplication.processEvents()
     settings_manager.flush(timeout=5.0)
+    set_active_settings_theme(prior_themes[0])
+    set_active_widget_theme(prior_themes[1])
 
 
 def _tab_overlay_edit(dialog_rig):
@@ -113,24 +124,19 @@ def _other_style(current: str) -> str:
     return next(style for style in DISPLAY_STYLES if style != current)
 
 
-def _overlay_session(rig, manager):
-    """Open, move the stored display style and font size, deliver the edits, close. Returns the owner and the styles."""
+def _overlay_session(m):
+    """Open, move the stored display style and font size, deliver the edits, close. Returns the start and target styles."""
     from core.settings.fullscreen_overlays import resolve_display_style
 
-    rig.manager.set(f"{_SECTION}.enabled", True)
-    start = resolve_display_style(rig.manager.get(_OVERLAYS))
-    owner = _styled_owner(manager, str(rig.manager.get(f"{_SECTION}.mode")), start)
-    manager._quick_visualizer_owner = owner
-    manager._quick_visualizer_unit = manager.displays[0]
-    rig.open()
-    assert owner.park_reasons
-    overlays = dict(rig.manager.get(_OVERLAYS))
+    start = resolve_display_style(m.rig.manager.get(_OVERLAYS))
+    m.rig.open()
+    overlays = dict(m.rig.manager.get(_OVERLAYS))
     target = _other_style(start)
-    rig.manager.set(_OVERLAYS, {**overlays, "display_style": target, "font_size": int(overlays["font_size"]) + 3})
+    m.rig.manager.set(_OVERLAYS, {**overlays, "display_style": target, "font_size": int(overlays["font_size"]) + 3})
     _deliver()
-    assert owner.expanded_display_style == start and owner.routes == []     # held while parked
-    _close(rig)
-    return owner, start, target
+    assert m.manager._quick_visualizer_owner is m.owner and m.owner.session_parked      # held while parked
+    _close(m.rig)
+    return start, target
 
 
 def _fresh_start_overlays(rig):
@@ -142,52 +148,49 @@ def _fresh_start_overlays(rig):
     return resolve_display_style(section.get("fullscreen_overlays")), resolve_expanded_overlay_config(section)
 
 
-def test_the_real_owner_ends_in_the_style_a_fresh_start_resolves_after_the_unpark(real_rig):  # noqa: F811
-    rig, manager = real_rig
-    try:
-        owner, start, target = _overlay_session(rig, manager)
-        assert rig.stops == [] and rig.engine.display_manager is manager and manager._quick_visualizer_owner is owner
-        fresh_style, fresh_config = _fresh_start_overlays(rig)
-        assert owner.expanded_display_style == fresh_style == target
-        assert owner._takeover is not None and (owner._takeover.source_style, owner._takeover.target_style) == (
-            start, target)                                                   # the in-place fade-through
-        assert owner.routes == [frozenset()]                                 # begun once, unparked
-        scene = manager.displays[0].runtime.scene_controller
-        assert dict(scene._visualizer_overlay_config) == dict(fresh_config)
-    finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+def test_the_close_admits_a_fresh_owner_that_ends_in_the_style_a_fresh_start_resolves_after_the_unpark(rrig):
+    """The close is a renewal: no in-place style fade-through on the running owner; the fresh owner is handed the stored
+    style, after the unpark, and the scene holds the overlay config a fresh start publishes."""
+    m = rrig
+    styled_at_start = len(m.owner.styles or [])
+    _start, target = _overlay_session(m)
+    new = m.manager._quick_visualizer_owner
+    assert m.rig.stops == [] and m.rig.engine.display_manager is m.manager and new is not m.owner and m.owner.is_retired
+    fresh_style, fresh_config = _fresh_start_overlays(m.rig)
+    assert fresh_style == target
+    assert new.styles and new.styles[-1] == (fresh_style, False)             # the stored style, to an unparked owner
+    scene = m.manager.displays[0].runtime.scene_controller
+    assert dict(scene._visualizer_overlay_config) == dict(fresh_config)
+    assert len(m.owner.styles or []) == styled_at_start                      # the retired owner is never styled
 
 
-def test_negative_control_without_the_overlays_apply_the_owner_keeps_the_old_style(real_rig, monkeypatch):  # noqa: F811
-    rig, manager = real_rig
-    monkeypatch.setattr(manager, "apply_live_expanded_overlays", lambda: None)
-    try:
-        owner, start, target = _overlay_session(rig, manager)
-        assert rig.stops == []
-        fresh_style, _config = _fresh_start_overlays(rig)
-        assert owner.expanded_display_style == start != fresh_style          # the store names another: the ruling broken
-    finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+def test_negative_control_without_any_overlays_publish_the_scene_keeps_the_old_config_and_the_owner_no_style(rrig, monkeypatch):
+    """The renewal's admission and the close's overlays step both publish through ``_publish_expanded_overlays``; with
+    that route gone the scene keeps the old overlay config and the fresh owner is never handed the stored style."""
+    m = rrig
+    monkeypatch.setattr(type(m.manager), "_publish_expanded_overlays", lambda self: None)
+    _start, _target = _overlay_session(m)
+    assert m.rig.stops == []
+    new = m.manager._quick_visualizer_owner
+    _style, fresh_config = _fresh_start_overlays(m.rig)
+    scene = m.manager.displays[0].runtime.scene_controller
+    assert dict(scene._visualizer_overlay_config) != dict(fresh_config)
+    assert not new.styles
 
 
-def test_negative_control_an_overlays_apply_before_the_unpark_fades_a_parked_owner(real_rig, monkeypatch):  # noqa: F811
-    rig, manager = real_rig
-    real_apply = live.apply_live_appearance
+def test_negative_control_an_overlays_publish_before_the_unpark_styles_a_parked_owner(rrig, monkeypatch):
+    m = rrig
+    real_renew = type(m.manager).renew_live_presentation
 
-    def early(manager_, plan, resume):
-        if live.VISUALIZER_HUD in plan.groups:
-            manager_.apply_live_expanded_overlays()
-        return real_apply(manager_, plan, resume)
+    def early(manager_):
+        admitted = real_renew(manager_)
+        manager_._publish_expanded_overlays()                                # before the close's unpark
+        return admitted
 
-    monkeypatch.setattr(live, "apply_live_appearance", early)
-    try:
-        owner, _start, _target = _overlay_session(rig, manager)
-        assert owner.routes and owner.routes[0] != frozenset()               # the fade began on a parked owner
-    finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+    monkeypatch.setattr(type(m.manager), "renew_live_presentation", early)
+    _overlay_session(m)
+    new = m.manager._quick_visualizer_owner
+    assert new.styles and new.styles[0][1] is True                           # the style reached a parked owner
 
 
 @pytest.mark.parametrize("key", [_OVERLAYS, _SECTION, "widgets"])

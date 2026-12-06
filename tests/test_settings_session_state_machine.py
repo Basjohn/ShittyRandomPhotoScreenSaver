@@ -132,7 +132,9 @@ class _Rig:
     def __init__(self, monkeypatch, observes: bool = True):
         self.calls = []
         self.queue = []
+        self.delays = []         # the delay (ms) of every single shot queued
         self.park = []
+        self.stages = []          # the kept close's stages, in the order the manager and the policy saw them
         self.removed = 0
         self.stops = []
         self.freezes = 0
@@ -157,10 +159,16 @@ class _Rig:
         manager = SimpleNamespace(
             displays=[], _runtime_generation=4,
             cancel_custom_layout_session=lambda: False, wake_media_runtime=lambda: None,
-            set_settings_session_park=lambda on: rig.park.append(bool(on)) or True)
+            set_settings_session_park=lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True,
+            # The kept close is the gentle partial rebuild: a snapshot, the renewal, the unpark, then finish.
+            replace_widgets_snapshots=lambda: rig.stages.append("snapshot"),
+            renew_live_presentation=lambda: rig.stages.append("renew") or (),
+            finish_live_presence=lambda admitted: rig.stages.append("finish"))
         policy = SimpleNamespace(
-            collect_closed_settings_session=lambda: setattr(rig, "collected", rig.collected + 1),
-            freeze_stable_generation=lambda: setattr(rig, "freezes", rig.freezes + 1) or True)
+            thaw_for_runtime_retirement=lambda: rig.stages.append("thaw") or True,
+            collect_closed_settings_session=lambda: rig.stages.append("collect") or setattr(
+                rig, "collected", rig.collected + 1),
+            freeze_stable_generation=lambda: rig.stages.append("freeze") or setattr(rig, "freezes", rig.freezes + 1) or True)
         self.engine = SimpleNamespace(
             settings_manager=SimpleNamespace(observe_store_changes=observe), display_manager=manager,
             resource_manager=None, application_services=None, _runtime_generation=1, _gc_policy=policy,
@@ -184,7 +192,8 @@ class _Rig:
         monkeypatch.setattr(h, "AnimationManager", _Animations)
         monkeypatch.setattr(h, "_record_diagnostic_stage", lambda *a, **k: None)
         monkeypatch.setattr(h, "_retire_settings_service_leases", lambda eng, gen: rig.calls.append(("leases", gen)))
-        monkeypatch.setattr(s.ThreadManager, "single_shot", staticmethod(lambda delay, cb: rig.queue.append(cb)))
+        monkeypatch.setattr(s.ThreadManager, "single_shot",
+                            staticmethod(lambda delay, cb: rig.delays.append(delay) or rig.queue.append(cb)))
         monkeypatch.setattr(s.ThreadManager, "cancel_scheduled_single_shots",
                             staticmethod(lambda gen: rig.calls.append(("cancel", gen))))
         from ui import settings_owner
@@ -432,16 +441,23 @@ def test_the_keep_path_retries_the_reveal_freeze_once_when_the_session_skipped_i
     assert rig.freezes == 0                          # an open session never freezes (the existing guard)
     rig.dialog.finished.emit(0)
     rig.drain()
-    assert rig.freezes == 1                          # F: the retry guarded by `_reveal_freeze_skipped_for_session`
+    assert rig.freezes == 1                          # F: the one freeze (the thaw and the skipped flag share it)
     assert rig.engine._reveal_freeze_skipped_for_session is False   # and it ran once: the flag is consumed
 
 
-def test_a_kept_close_that_skipped_no_freeze_runs_none(rig):
+def test_a_kept_close_thaws_collects_after_the_retirements_and_freezes_once(rig):
+    """The kept close is the gentle partial rebuild: the frozen generation thaws first, the one collection runs after the
+    renewal's retirements (inside the unpark), and the freeze takes in the renewed owners, once, after the session, at
+    the end of the renewed layer's fade in (a queued shot of ``RENEWAL_FADE_IN_S``)."""
     rig.open()                                       # the reveal froze before the session (never skipped)
+    rig.stages.clear()
     rig.dialog.finished.emit(0)
     rig.drain()
     assert rig.stops == [] and rig.park == [True, False]
-    assert rig.freezes == 0                          # F: no blanket `freeze_revealed()` call at every kept close
+    from engine.display_manager import RENEWAL_FADE_IN_S
+    assert rig.stages == ["thaw", "snapshot", "renew", "collect", ("park", False), "finish", "freeze"]
+    assert int(round(RENEWAL_FADE_IN_S * 1000.0)) in rig.delays
+    assert rig.freezes == 1                          # F: the freeze guarded by `thawed or _reveal_freeze_skipped_for_session`
 
 
 def test_the_rebuild_path_does_not_retry_the_freeze(rig):
