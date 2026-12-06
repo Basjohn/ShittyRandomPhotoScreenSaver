@@ -594,3 +594,38 @@ def test_a_family_presence_close_collects_once_after_the_retire(frig):
     _close(m.rig)
     assert events.count("collect") == 1 and events.index("collect") > max(
         i for i, e in enumerate(events) if e == "retire")
+
+
+@pytest.mark.parametrize("widget_id", ["clock2", "media"])
+def test_reveal_freeze_retry_does_not_pin_retired_card_after_deferred_delete(frig, widget_id):
+    """Freeze is allowed before Qt delivers deleteLater only if the retired graph still releases by refcount."""
+    m = frig
+    refs, display_refs = [], []
+    for unit in m.manager.displays:
+        presentation = unit.presenter.presentation_for_widget_id(widget_id)
+        overlay = unit.runtime.scene_controller.ordinary_widget_host.presentation_for_model_identity(widget_id)
+        assert presentation is not None and overlay is not None and overlay.item is not None
+        sampled = [weakref.ref(owner) for owner in (presentation, presentation.model, overlay, overlay.item,
+                                                   overlay.shadow_item) if owner is not None]
+        refs.extend(sampled)
+        display_refs.append(sampled)
+        del presentation, overlay
+    freezes = []
+
+    def freeze_revealed():
+        alive = [sum(ref() is not None for ref in sampled) for sampled in display_refs]
+        gc.freeze()
+        freezes.append(alive)
+        m.rig.engine._reveal_freeze_skipped_for_session = False
+
+    m.monkeypatch.setattr(m.rig.engine, "_freeze_revealed_generation", freeze_revealed)
+    m.rig.engine._reveal_freeze_skipped_for_session = True
+    try:
+        _session(m, f"widgets.{widget_id}.enabled", False)
+        _close(m.rig)
+        assert m.rig.stops == [] and len(freezes) == 1
+        assert len(freezes[0]) == len(m.manager.displays) and all(count > 0 for count in freezes[0])
+        _settle(m)
+        assert [ref() for ref in refs] == [None] * len(refs)
+    finally:
+        gc.unfreeze()

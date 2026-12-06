@@ -835,6 +835,15 @@ families remain unchanged. Real hidden two-display Clock admissions with a real 
 a second-display partial build failure reaches the logged rebuild and completes actual manager cleanup. This is
 ordering/ownership proof, not a claim to reproduce or certify the historical native QML hang.
 
+6 Dec freeze-boundary check: on real hidden displays, retiring Clock2 or Media at a Settings close and retrying
+`gc.freeze()` while at least one sampled retired Python owner per display is still alive does not pin the sampled
+graph (presentation/model/overlay/card and any admitted shadow). Some Python QML-item wrappers already disappear
+before freeze; the test does not claim all graph members survive to that point. After Qt delivers deferred deletes, every tracked
+weak reference is gone before any unfreeze or
+additional collection. This establishes reference-count release for these paths and does not justify changing
+the GC schedule. It does not establish release for active network-provider callbacks or engine-worker resources;
+the bounded mixed lifecycle/early-reveal gates retain their separate scope.
+
 6 Dec correction: layout bookkeeping alone did not preserve paint order. A live-admitted card and its external
 shadow were last siblings, and the host's semantic-input list retained creation order. The presenter now projects
 the binder's order through `OrdinaryWidgetPresentationHost.set_widget_stack_order` after admission. It reorders only

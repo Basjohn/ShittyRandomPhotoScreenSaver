@@ -2100,7 +2100,7 @@ Context
 - Persistence, L1/L2 and L3-a/b/c/d/e/g are implemented. Their old inventory paragraphs describe the pre-change
   baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
   worker ordering, release or interrupted-session recovery.
-- **L3 next (open boxes below):** check deferred-delete/GC concerns before broadening admission.
+- **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
@@ -2272,8 +2272,6 @@ Context
 - Remaining admission checks (verify reachability and failure before extending code):
   - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; source reconciliation in
     `Docs/Audits/Settings_Foundations_2026-12-06.md`):
-    - [ ] The freeze retry at the end of a kept close can freeze retired widgets before their deferred
-      deletes are delivered.
     - [ ] Not proved: a Media flip with a running Visualizer, network families, two displays failing
       part-way, pixels; L3-g's stored route for an off widget, duplicates, several moves in one Save.
   - Not built: L3-h audio source. No current-product selector is required. SMP audio architecture is decided only when SMP is admitted.

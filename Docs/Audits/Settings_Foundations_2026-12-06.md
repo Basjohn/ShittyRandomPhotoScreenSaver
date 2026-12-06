@@ -51,6 +51,16 @@ GC collection, worker or retirement bypass. Native and engine-worker failure acc
 
 ## Changelog disposition
 
+6 Dec freeze-boundary milestone: the speculative ordinary-card pinning concern was not reproduced. Real hidden
+two-display Clock2 and Media retirement retries actual `gc.freeze()` while at least one sampled retired Python owner
+on each display still exists; it does not claim every graph member is alive then. All sampled presentation/model/overlay/card
+references, plus shadows where admitted, disappear after
+Qt deferred-delete delivery and before unfreeze. The focused freeze/state-machine gate passed **5 tests**; no GC
+policy or scheduling change was made. The unqualified pinning checklist item is pruned. Active network callbacks,
+worker release, native early-reveal and mixed-lifecycle acceptance remain separate checks. These tests follow the
+repository's existing isolated-freeze test convention and unfreeze in `finally`; they do not run over an intentionally
+pre-frozen production session. Receipt: `.artifacts/evidence/settings/history_audit/20261206_milestone8_terra.md`.
+
 6 Dec live-assembly milestone: two real hidden displays and real Clock activation reproduced interleaved
 build/activation on family re-enable. The sole production single-admit chain is replaced by a per-display batch:
 build and own every new presentation, then activate in fresh-bind order. Partial builds and failed activations stay
