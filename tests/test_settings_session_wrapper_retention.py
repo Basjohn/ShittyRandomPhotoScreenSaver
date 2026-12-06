@@ -26,7 +26,16 @@ def _invalid_wrappers() -> set[int]:
     return {id(o) for o in gc.get_objects() if isinstance(o, QObject) and not shiboken6.isValid(o)}
 
 
+def _settle_earlier_deletes() -> None:
+    """An earlier test's objects still awaiting ``deleteLater`` (a scene factory, whose artwork provider wrapper then
+    turns invalid) are destroyed before the baseline, never inside these round trips."""
+    for _ in range(3):
+        QCoreApplication.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def _round_trips(rig, count: int) -> set[int]:  # noqa: F811
+    _settle_earlier_deletes()
     before = _invalid_wrappers()
     for _ in range(count):
         rig.open()
