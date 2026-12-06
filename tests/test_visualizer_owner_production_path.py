@@ -33,11 +33,17 @@ def test_the_in_process_production_owner_path_ticks_the_offline_replays_frames(q
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay.owner_production_replay import production_owner_replay
     from widgets.spotify_visualizer.feature_replay import offline_activation_request
+    from core.settings.default_contract import require_canonical_default
+    from widgets.spotify_visualizer.visualizer_host_binding import resolve_visualizer_card_shadow_kwargs
 
     clip = evidence.shipped_clip(1.5)
     bar_count = offline_activation_request(mode)["settings_model"].resolve_bar_count(mode)
     production = production_owner_replay(clip, mode)
-    offline = evidence.owner_replay(clip, mode, generation=9001, bar_count=bar_count)["digests"]
+    # Match the binding's real chrome rather than the evidence tool's deliberately
+    # different specimen border. Spectrum's filter measures travel in drawn pixels.
+    card = resolve_visualizer_card_shadow_kwargs({}, require_canonical_default("widgets.shadows"))
+    offline = evidence.owner_replay(clip, mode, generation=9001, bar_count=bar_count,
+                                    card_shadow_kwargs=card)["digests"]
     assert len(production) == len(clip.frames) > 30
     assert production == offline, (mode, next(i for i, (a, b) in enumerate(zip(production, offline)) if a != b))
 

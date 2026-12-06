@@ -51,6 +51,15 @@ GC collection, worker or retirement bypass. Native and engine-worker failure acc
 
 ## Changelog disposition
 
+6 Dec Spectrum parity failure closure: the full production-owner path file reproduced one failure (Spectrum frame
+91) with 17 passing cases. Instrumenting the real motion-span setter showed the product's resolved chrome produced
+390 px while the evidence tool's deliberately different specimen produced 393 px. Publishing geometry earlier did
+not resolve it and was not retained. `owner_replay` now accepts explicit card chrome while preserving its specimen
+default; the parity test supplies the same production chrome resolver as the binding. The full production-owner
+file then passed **18 tests**, including default worker identity cases. No product filter, rendering, golden digest
+or authored value changed. Terra found no must-fix; receipt:
+`.artifacts/evidence/settings/history_audit/20261206_milestone9_terra.md`.
+
 6 Dec freeze-boundary milestone: the speculative ordinary-card pinning concern was not reproduced. Real hidden
 two-display Clock2 and Media retirement retries actual `gc.freeze()` while at least one sampled retired Python owner
 on each display still exists; it does not claim every graph member is alive then. All sampled presentation/model/overlay/card

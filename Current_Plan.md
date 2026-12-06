@@ -2304,9 +2304,6 @@ Context
   close covers it; decide whether the engine should queue that request for the close instead of dropping it.
 - [ ] Side defect (L3-d audits): after a Settings switch deferred behind an expanded takeover is refused, the
   collapse may already be under way before the rebuild. Unchecked on the real coordinator.
-- [ ] Side defect: `tests/test_visualizer_owner_production_path.py` fails for `spectrum` on main (the replay
-  digest differs at frame 91). Likely the production owner and the offline replay
-  (`tools/expanded_visualizer_evidence.py:536`) feed the smoothing filter different motion spans. Not verified.
 - [ ] Side defect (clock numerals, 5 Dec): at small analogue clock sizes with the real font the Edit box, clamped
   to the face width, may clip the widest numerals by about 3 px (not measured). The numerals now keep XII's gap
   from the ring (`tests/test_qtquick_clock_numeral_clearance.py`); widening the clamp may conflict with Arrange

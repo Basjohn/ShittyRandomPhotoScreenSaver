@@ -106,7 +106,8 @@ def fresh_drift_revisions():
 def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None, expand_at: int | None = None,
                  collapse_at: int | None = None, animate: bool = False, generation: int = 9001,
                  committed: tuple[tuple[float, float, float, float], tuple[float, float]] | None = None,
-                 bar_count: int = 32, keep_frames: bool = False) -> dict:
+                 bar_count: int = 32, keep_frames: bool = False,
+                 card_shadow_kwargs: dict[str, Any] | None = None) -> dict:
     """Replay ``clip`` through the production owner's publication path; optionally expand/collapse it.
 
     No cadence thread runs: each recorded frame is accepted, ticked once (the authored step) and published through
@@ -117,6 +118,8 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
     host binding builds them at the mode's resolved bar count (``tools/visualizer_replay/owner_production_replay.py``).
     ``keep_frames``: also return each published logical frame (``frames``) and the record the scene drew after it
     (``presentations``), for checks that measure the frames on the drawn card.
+    ``card_shadow_kwargs``: explicit card chrome for same-input product parity. The default remains the evidence
+    specimen ``CARD``; its border/inset can change Spectrum's physical motion span and therefore filtered frames.
     """
     from PySide6.QtWidgets import QApplication
 
@@ -157,7 +160,8 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
             engine = ReplayBeatEngine(bar_count)
             owner = QuickDisplayVisualizerOwner(
                 runtime, bar_count=bar_count, initial_mode=mode, engine_factory=lambda _count: engine,
-                card_shadow_kwargs=CARD, transition_clock=lambda: clock[0],
+                card_shadow_kwargs=CARD if card_shadow_kwargs is None else card_shadow_kwargs,
+                transition_clock=lambda: clock[0],
             )
             controller = owner.controller
             controller.engine = engine
