@@ -339,10 +339,8 @@ class RSSCoordinator:
             self._set_state(RSSState.ERROR)
         finally:
             self._pass_deadline = None
-            # Saved on every path, a stopped pass included: the index rows of what it fetched, what its session rotation
-            # retired and its rejected addresses. ``_write_state`` replaces the whole file atomically (unique temp,
-            # ``os.replace``): never torn or mixed, the last whole write wins (as before L3-c), and a successor writes its
-            # own at its pass end.
+            # Save progress even after stop: the cache commits this instance's
+            # changes, preserving a successor's unrelated/newer index rows.
             self._cache.save_state()
             self._release_transports()
             self._pass_lock.release()

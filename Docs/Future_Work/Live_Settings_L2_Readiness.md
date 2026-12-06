@@ -762,14 +762,19 @@ tests in the L3-c file). Every gate was also watched failing under a product mut
   Re-check: the first version also skipped `save_state()`, which went too far. `request_stop` is also set at a shutdown and a
   full rebuild, so a stopped pass lost its fetched images' index rows, its rejected addresses, and what its session rotation
   retired. Retired images came back into the pool, and the successor could not rotate again in that process. A stopped pass
-  now saves its state again, as before L3-c. `_write_state` replaces the whole file atomically (unique temp file,
-  `os.replace`): never torn or mixed. The last whole write wins, and a successor writes its own at its pass end. Control:
-  a pass that is not stopped runs both.
+  now saves its progress again. The 6 Dec overlap repair commits only instance-local changes under the cache's stable
+  OS sidecar lock before atomic replacement; a late stopped pass cannot replay its unchanged stale snapshot over a
+  successor. Conflicting current disk rows win with a warning. Real retired-pass and successor completion orders retain
+  URL/title/source, rejected URLs and retirement records. IO workers wait up to the existing three-second disk-lock
+  budget; GUI calls try once. Failed writes keep local changes, with no promise of persistence if the owner exits
+  without a successful save. Corrupt indexes rebuild from retained metadata. Control: a non-stopped pass still also
+  runs cleanup; no network/worker join or new cadence is introduced. See `tests/test_rss_cache_overlap.py`.
 - **S3. The failure comment in `reinitialize_sources_in_place` was false.** `_build_image_queue` installs its queue before it
   can fail, so "the previous queue is kept" was not true. Now it is: the old queue is restored, any coordinator the failed
   attempt started is stopped under the merge lock, and the outcome is logged at error level. What remains running is named
   in the log: the old queue, with no folder source, no RSS coordinator and no background refresh. A Settings close then
-  takes the rebuild; the route without a session runs on like this until the next source change or start. Not built into a
+  takes the rebuild; a direct source event requests the same generation-checked reconstruction on a later GUI turn.
+  Not built into a
   local: `_initialize_sources` and `_build_image_queue` write the engine fields as they go, so a local build would mean
   splitting the fresh start's own methods.
 - **S4. Provider divergence on a retired owner was silent.** `set_provider_runtime` puts the owner's old provider back on the

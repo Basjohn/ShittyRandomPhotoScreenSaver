@@ -11,18 +11,22 @@ Responsibilities:
       size they had) are not fetched again while that still holds.
 
 State lives under ``state/`` so the pool's eviction sweep never touches it.
-Writes are atomic; a malformed state file is replaced by an empty one, never
+Writes commit instance-local changes under a bounded OS lock and atomically
+replace the index. Corrupt state is rebuilt from retained metadata, never
 fatal. Copy-on-write lists keep reads lock-free for the UI thread.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from copy import deepcopy
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import time
+import threading
 import uuid
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
@@ -85,6 +89,7 @@ class RSSCache:
         self._index: Dict[str, dict] = {}
         self._retired: Set[str] = set()
         self._rejected: Dict[str, list] = {}
+        self._saved_inputs = self._state_inputs()
         self._resource_id: Optional[str] = None
         if resource_manager is not None:
             try:
@@ -312,46 +317,123 @@ class RSSCache:
         return self.state_dir / "pool.json"
 
     def _read_state(self) -> None:
-        self._index, self._retired, self._rejected = {}, set(), {}
+        try:
+            self._index, self._retired, self._rejected = self._load_state_inputs()
+        except OSError:
+            logger.warning("[RSS_CACHE] Unreadable pool index replaced")
+            self._index, self._retired, self._rejected = {}, set(), {}
+        self._saved_inputs = self._state_inputs()
+
+    def _load_state_inputs(self, *, for_commit: bool = False) -> tuple[dict, set, dict] | None:
         try:
             payload = json.loads(self._state_file.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return
-        except (OSError, ValueError):
+            return {}, set(), {}
+        except ValueError:
+            if for_commit:
+                logger.warning("[RSS_CACHE] Rebuilding unreadable pool index from retained metadata")
+                return None
             logger.warning("[RSS_CACHE] Unreadable pool index replaced")
-            return
+            return {}, set(), {}
         if not isinstance(payload, dict) or payload.get("version") != _STATE_VERSION:
-            return
+            if for_commit:
+                logger.warning("[RSS_CACHE] Rebuilding unsupported pool index from retained metadata")
+                return None
+            return {}, set(), {}
         index = payload.get("entries")
-        if isinstance(index, dict):
-            self._index = {str(k): v for k, v in index.items() if isinstance(v, dict)}
+        index = {str(k): v for k, v in index.items() if isinstance(v, dict)} if isinstance(index, dict) else {}
         retired = payload.get("retired")
-        if isinstance(retired, list):
-            self._retired = {str(name) for name in retired if isinstance(name, str) and "/" not in name
-                             and "\\" not in name}
+        retired = {name for name in retired if isinstance(name, str) and "/" not in name
+                   and "\\" not in name} if isinstance(retired, list) else set()
         rejected = payload.get("rejected")
-        if isinstance(rejected, dict):
-            self._rejected = {str(k): list(v) for k, v in rejected.items()
-                              if isinstance(v, list) and len(v) == 3}
+        rejected = {str(k): list(v) for k, v in rejected.items()
+                    if isinstance(v, list) and len(v) == 3} if isinstance(rejected, dict) else {}
+        return index, retired, rejected
+
+    def _state_inputs(self) -> tuple[dict, set, dict]:
+        return deepcopy(self._index), set(self._retired), deepcopy(self._rejected)
+
+    @contextmanager
+    def _index_file_lock(self):
+        """Workers wait a bounded disk-commit budget; GUI callers only try once."""
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        # Never unlink this stable sidecar: all product processes must lock the
+        # same inode/file even while pool.json itself is atomically replaced.
+        fd = os.open(self.state_dir / "pool.lock", os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            from core.utils.file_locks import LOCK_WAIT_SECONDS, flock_exclusive
+
+            wait = 0.0 if threading.current_thread() is threading.main_thread() else LOCK_WAIT_SECONDS
+            if os.name == "nt":
+                import msvcrt
+
+                deadline = time.monotonic() + wait
+                while True:
+                    try:
+                        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(0.02)
+            else:
+                flock_exclusive(fd, wait=wait)
+            yield
+        finally:
+            os.close(fd)
+
+    @staticmethod
+    def _merge_changes(baseline: dict, local: dict, latest: dict) -> dict:
+        """Commit changed rows only; a concurrently changed disk row wins a conflict."""
+        merged = dict(latest)
+        absent = object()
+        conflicts = 0
+        for key in baseline.keys() | local.keys():
+            before, after = baseline.get(key, absent), local.get(key, absent)
+            if before == after:
+                continue
+            current = latest.get(key, absent)
+            if current != before and current != after:
+                conflicts += 1
+                continue
+            if after is absent:
+                merged.pop(key, None)
+            else:
+                merged[key] = after
+        if conflicts:
+            logger.warning("[RSS_CACHE] Pool index commit kept %d newer conflicting rows", conflicts)
+        return merged
 
     def _write_state(self) -> None:
         temp = None
         created = False
         try:
-            self.state_dir.mkdir(parents=True, exist_ok=True)
-            payload = {"version": _STATE_VERSION, "entries": self._index,
-                       "retired": sorted(self._retired), "rejected": self._rejected}
-            # Windows tempfile retries PermissionError while os.access says
-            # this directory is writable. A sandbox can deny creation despite
-            # that ACL check, turning an index write into billions of retries.
-            # One exclusive unique create preserves atomic replacement while
-            # surfacing the actual denial immediately, with no alternate path.
-            temp = self.state_dir / f".pool.{uuid.uuid4().hex}.tmp"
-            with temp.open("x", encoding="utf-8") as handle:
-                created = True
-                json.dump(payload, handle, separators=(",", ":"))
-            os.replace(temp, self._state_file)
-            created = False
+            with self._index_file_lock():
+                local = self._state_inputs()
+                latest = self._load_state_inputs(for_commit=True)
+                if latest is None:
+                    # Corrupt cache files are recoverable, but an empty delta
+                    # base would discard intact, unchanged in-memory rows.
+                    latest = local
+                index = self._merge_changes(self._saved_inputs[0], local[0], latest[0])
+                retired = (latest[1] | (local[1] - self._saved_inputs[1])) - (self._saved_inputs[1] - local[1])
+                rejected = self._merge_changes(self._saved_inputs[2], local[2], latest[2])
+                if len(rejected) > MAX_REJECTED_URLS:
+                    keep = sorted(rejected, key=lambda key: rejected[key][2], reverse=True)[:MAX_REJECTED_URLS]
+                    rejected = {key: rejected[key] for key in keep}
+                payload = {"version": _STATE_VERSION, "entries": index,
+                           "retired": sorted(retired), "rejected": rejected}
+                self.state_dir.mkdir(parents=True, exist_ok=True)
+                # One exclusive unique create: no tempfile permission retry loop.
+                temp = self.state_dir / f".pool.{uuid.uuid4().hex}.tmp"
+                with temp.open("x", encoding="utf-8") as handle:
+                    created = True
+                    json.dump(payload, handle, separators=(",", ":"))
+                os.replace(temp, self._state_file)
+                created = False
+                # Track our acknowledged inputs, not merged rows this instance
+                # never loaded. Re-saving it must not replay a discarded conflict.
+                self._saved_inputs = local
         except OSError as e:
             logger.warning(f"[RSS_CACHE] Pool index write failed: {e}")
         finally:

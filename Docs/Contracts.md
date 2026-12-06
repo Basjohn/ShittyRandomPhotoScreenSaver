@@ -507,6 +507,14 @@ creation in its canonical state directory and atomically replaces the index. A f
 preserves the last-good index and removes an owned incomplete temporary file; it never retries denied writes or changes
 storage paths. This keeps cache durability failure bounded during startup (R-107).
 
+Overlapping RSS coordinators commit only rows changed since their own load/successful save. Unchanged stale rows cannot
+overwrite a successor's metadata; a conflicting disk row wins with a warning. Retirement deltas and unrelated rejected
+URLs are retained. A stable `state/pool.lock` serializes the read/merge/replace across threads and product processes;
+only IO workers may wait, bounded by the shared three-second file-lock budget. GUI callers try once. Contention past
+that budget or an IO failure logs and retains local changes for a later save; unsaved cache progress is not guaranteed
+if the owner ends without another successful save. Corrupt/unsupported index files are rebuilt from intact retained
+metadata with a warning. No network request, image probe or worker join occurs inside the index commit lock.
+
 The image cache (`utils/image_cache.py`, bounded by `cache.max_items`/`cache.max_memory_mb`) holds speculative display-ready derivatives until a display consumes them. The parent has no speculative raw-decode producer or Qt scaling path.
 
 The foreground reader and speculative response listener share this cache's short-lived RLock. Membership, LRU order, byte-budget accounting, near-future protection and eviction decisions remain atomic. **Logging and `QImage` last-reference retirement never belong inside this lock.** Evicted/replaced/cleared image references remain temporarily owned until the mutex is released, then retire on the originating thread. Instrumentation cannot hold the cache mutex across formatting/file handlers, and evicting a large derivative must not cause another image selection to wait for its destruction. This changes neither the image owner, budget, protected-key preference nor producer/consumer topology.

@@ -2102,20 +2102,6 @@ Context
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** verify whether per-widget activation instead of the fresh bind's two-phase
   admission causes a real failure, and check deferred-delete/GC concerns before broadening admission.
-- [ ] **Stopped RSS writer (reproduced):** a stopped coordinator's pass-final `RSSCache.save_state()` overwrites
-  a successor's newer whole-file index. Offline deterministic proof:
-  `.artifacts/scratch/settings_reconcile/rss_retired_write.py` (real pass/cache, temporary directory; successor's
-  rejected URL disappears). Establish cache commit ownership at source replacement before fixing it. Preserve
-  downloaded-image URL/title/source metadata and retirement/rejection progress: these currently accumulate in
-  memory until pass-final save, so simply skipping the stopped save loses progress. Cover both old-pass-last and
-  successor-last orderings with a focused no-network regression, including in-flight commit ordering. Keep stop
-  nonblocking on network work and preserve existing workers/refresh cadence; no parallel cache owner or GUI wait.
-  Existing unrelated foundations need no follow-up without a concrete defect.
-  Implementation cut: keep the existing `RSSCache` disk authority and atomic replacement. Serialize only index
-  read/merge/replace within this process, and merge each cache instance's changes against its loaded/saved baseline.
-  Unchanged stale rows never overwrite newer rows; conflicting newer rows win with a warning. Preserve unrelated
-  image metadata, retirement and rejected-URL deltas in either completion order. Verify save failures retain pending
-  changes for retry and stale removals cannot erase changed successor rows. No network/worker join in this lock.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
