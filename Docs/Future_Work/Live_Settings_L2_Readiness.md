@@ -791,14 +791,17 @@ tests in the L3-c file). Every gate was also watched failing under a product mut
     provider generation, and `_handle_dirty_edge` and `_on_observation_established` reject a mismatch, counted in
     `stale_event_rejections`. Control: the owner generation alone admits the left provider's edge.
 
-Recorded, not changed:
+Source ownership corrections (6 Dec):
 
 - A failed appearance apply after a successful source rebuild rebuilds the sources twice: once in place, then in the
   rebuild's fresh start.
-- One in-flight image from a removed folder may still present once. The prefetcher's in-flight work is invalidated, but an
-  image already handed to a display is not recalled.
-- If `build_image_prefetcher` raises, the old prefetcher is kept, still bound to the old queue, and the function returns
-  True. The failure is logged as a warning only.
+- Foreground normal/previous-image jobs and delayed monitor handoffs reject a replaced queue even when the runtime
+  remains. Failed-candidate replacement uses the admitted queue, never its successor. A rejected completion releases
+  its existing image-change claim, a rejected handoff only its monitor's pending work. Already displayed frames stay;
+  explicit Previous still navigates the bounded viewing history. `tests/test_image_pipeline.py` covers worker start,
+  completion, stagger and candidate failure, with unchanged-source controls.
+- Prefetch construction failure now raises with its stage logged, preserving the source-change request for the existing
+  runtime recovery; the invalidated old prefetcher is detached before construction. See the L3-c failure contract above.
 
 ## L3-a as built
 

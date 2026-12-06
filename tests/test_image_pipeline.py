@@ -126,6 +126,7 @@ def test_rejected_display_candidate_uses_bounded_queue_replacement(monkeypatch):
         'smooth',
         False,
         max_replacements=2,
+        source_queue=engine.image_queue,
     )
 
     assert result == {"path": str(good.local_path)}
@@ -160,6 +161,7 @@ def test_same_image_replacement_stays_atomic_across_displays(monkeypatch):
         'smooth',
         False,
         max_replacements=1,
+        source_queue=engine.image_queue,
     )
 
     assert selected is good
@@ -205,6 +207,7 @@ def test_same_image_reuses_identical_transform_processing(monkeypatch):
         meta,
         'smooth',
         False,
+        source_queue=engine.image_queue,
     )
 
     assert selected is meta
@@ -241,6 +244,7 @@ def test_same_image_does_not_reuse_different_dpr_processing(monkeypatch):
         meta,
         'smooth',
         False,
+        source_queue=engine.image_queue,
     )
 
     assert selected is meta
@@ -728,6 +732,98 @@ def test_normal_async_retry_retains_existing_image_change_owner():
     assert threads.callbacks[1][1] == "image.load_and_process"
     assert engine._loading_in_progress is True
     assert pending_calls == []
+
+
+@pytest.mark.parametrize("previous", [False, True])
+@pytest.mark.parametrize("boundary", ["worker_start", "completion", "stagger", "unchanged"])
+def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monkeypatch, previous, boundary):
+    import threading
+    from engine import image_pipeline as pipeline
+    from engine.screensaver_engine import ScreensaverEngine
+
+    display = SimpleNamespace(get_target_size=lambda: QSize(4, 4), display_mode=DisplayMode.FILL)
+    published, pending, signals, scheduled, tasks = [], [], [], [], []
+    manager = SimpleNamespace(
+        snapshot_processing_descriptors=lambda: _processing_targets(display, display),
+        set_transition_work_pending=lambda value, **kw: pending.append((value, kw)),
+        has_transition_work_pending=lambda: True,
+    )
+    threads = SimpleNamespace(
+        submit_compute_task=lambda task, **kw: tasks.append((task, kw["callback"])),
+        run_on_ui_thread=lambda callback: callback(),
+        single_shot=lambda delay, callback: scheduled.append(callback),
+    )
+    engine = SimpleNamespace(
+        display_manager=manager, thread_manager=threads, settings_manager=_prefetch_settings(),
+        image_queue=SimpleNamespace(next=lambda: None), _runtime_generation=1, _shutting_down=False,
+        _loading_in_progress=True, _loading_lock=threading.Lock(), _refresh_transition_gate=None,
+        _process_supervisor=SimpleNamespace(is_running=lambda _: True),
+        image_changed=SimpleNamespace(emit=signals.append), _display_image_history=[],
+    )
+    engine._clear_unaccepted_image_change_work = lambda: ScreensaverEngine._clear_unaccepted_image_change_work(engine)
+    meta = SimpleNamespace(local_path=r"C:\removed\image.jpg", url=None)
+    processed = {i: SimpleNamespace(presentation_image=object(), path=meta.local_path) for i in range(2)}
+    process_calls = []
+
+    def process(*args, **kwargs):
+        process_calls.append(True)
+        return processed
+
+    monkeypatch.setattr(pipeline, "_process_previous_images_with_exact_reuse", process)
+    monkeypatch.setattr(pipeline, "_process_display_with_replacements",
+                        lambda *args, **kwargs: (process()[args[2]], meta))
+    monkeypatch.setattr(pipeline, "_image_batch_display_stagger_ms", lambda _: 30)
+    monkeypatch.setattr(pipeline, "_apply_display_presentation_with_perf",
+                        lambda *args, **kwargs: published.append(kwargs["display_index"]))
+    monkeypatch.setattr(pipeline, "schedule_prefetch", lambda _: None)
+    if previous:
+        assert pipeline.load_and_display_image_async_with_metas(engine, [meta, meta])
+    else:
+        assert pipeline.load_and_display_image_async(engine, meta)
+    task, complete = tasks[0]
+    if boundary in ("worker_start", "completion"):
+        engine.image_queue = object()
+    if boundary == "worker_start":
+        result = task()
+        assert result is None and process_calls == []
+    else:
+        result = {"processed": processed, "same_image": False}
+    complete(SimpleNamespace(success=True, result=result))
+    if boundary in ("worker_start", "completion"):
+        assert published == [] and signals == [] and engine._display_image_history == []
+        assert engine._loading_in_progress is False and pending == [(False, {})]
+    else:
+        assert published == [0] and len(scheduled) == 1
+        if boundary == "stagger":
+            engine.image_queue = object()
+        scheduled[0]()
+        assert published == ([0] if boundary == "stagger" else [0, 1])
+        if boundary == "stagger":
+            assert pending[-1] == (False, {"screen_index": 1})
+
+
+@pytest.mark.parametrize("same_image", [False, True])
+def test_candidate_failure_after_source_replacement_cannot_advance_new_queue(monkeypatch, same_image):
+    old_reads, new_reads = [], []
+    old_queue = SimpleNamespace(next=lambda: old_reads.append(True))
+    new_queue = SimpleNamespace(next=lambda: new_reads.append(True))
+    engine = SimpleNamespace(image_queue=old_queue)
+    meta = SimpleNamespace(local_path=r"C:\removed\bad.jpg", url=None)
+
+    def fail_after_replacement(*args, **kwargs):
+        engine.image_queue = new_queue
+        return None
+
+    monkeypatch.setattr("engine.image_pipeline._process_display_image_candidate", fail_after_replacement)
+    if same_image:
+        result, selected = _process_same_image_with_replacements(
+            engine, [object()], meta, "smooth", False, source_queue=old_queue)
+        assert result == {}
+    else:
+        result, selected = _process_display_with_replacements(
+            engine, object(), 0, meta, "smooth", False, source_queue=old_queue)
+        assert result is None
+    assert selected is None and old_reads == [] and new_reads == []
 
 
 def test_normal_async_quick_handoff_never_materializes_qpixmap_on_ui() -> None:

@@ -502,6 +502,15 @@ reconstruction on a later GUI turn. Bootstrap must also surface cache/prefetch c
 cannot silently complete without the requested owner. The focused as-built contract is in
 `Docs/Future_Work/Live_Settings_L2_Readiness.md`, L3-c.
 
+Foreground normal and previous-image loads also belong to the queue from which they were admitted. An in-place
+source rebuild keeps the display generation but replaces that queue: old work must not publish an image, retry into
+the replacement queue, emit a displayed-image notice or append display history after the replacement. Worker start,
+GUI completion and delayed monitor handoffs check this identity. A rejected completion releases its existing image
+change claim; a rejected delayed handoff releases only that monitor's pending work. The current displayed frame stays.
+Candidate replacement also uses the captured queue, so a retiring worker cannot advance its successor. This fences
+work already in flight; explicit Previous navigation continues to replay the bounded viewing history, which source
+edits do not purge. Such a newly requested replay belongs to the queue current at its admission.
+
 The wallpaper RSS pool index remains owned by `sources/rss/cache.py`. Each save makes one unique exclusive temporary-file
 creation in its canonical state directory and atomically replaces the index. A filesystem failure logs immediately,
 preserves the last-good index and removes an owned incomplete temporary file; it never retries denied writes or changes

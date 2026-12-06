@@ -106,6 +106,14 @@ def _runtime_identity_is_current(
     return current
 
 
+def _source_queue_is_current(engine: "ScreensaverEngine", queue: object | None, *, label: str) -> bool:
+    """A source rebuild can replace the queue while keeping the display generation."""
+    if getattr(engine, "image_queue", None) is queue:
+        return True
+    logger.info("[SOURCES] Rejected image work from a replaced source queue label=%s", label)
+    return False
+
+
 def _schedule_engine_delay(
     engine: "ScreensaverEngine",
     delay_ms: int,
@@ -1194,14 +1202,17 @@ def _image_meta_path(meta: Optional[ImageMetadata]) -> str:
 
 def _next_image_replacement(
     engine: "ScreensaverEngine",
+    source_queue: object | None,
     display_index: int,
     rejected_paths: set[str],
     *,
     queue_attempts: int = 5,
 ) -> Optional[ImageMetadata]:
     """Return a queue candidate not already rejected by this processing pass."""
-    queue = getattr(engine, "image_queue", None)
+    queue = source_queue
     if queue is None:
+        return None
+    if not _source_queue_is_current(engine, queue, label="image_replacement"):
         return None
 
     for attempt in range(max(1, int(queue_attempts))):
@@ -1365,6 +1376,7 @@ def _process_display_with_replacements(
     resample_filter: str,
     sharpen: bool,
     *,
+    source_queue: object | None,
     max_replacements: int = _DISPLAY_IMAGE_REPLACEMENT_LIMIT,
     perf_trace: "ImageChangePerfTrace | None" = None,
 ) -> tuple[Optional[_ProcessedDisplayImage | Dict[str, Any]], Optional[ImageMetadata]]:
@@ -1400,6 +1412,7 @@ def _process_display_with_replacements(
             break
         replacement = _next_image_replacement(
             engine,
+            source_queue,
             display_index,
             rejected_paths,
         )
@@ -1437,6 +1450,7 @@ def _process_same_image_with_replacements(
     resample_filter: str,
     sharpen: bool,
     *,
+    source_queue: object | None,
     max_replacements: int = _DISPLAY_IMAGE_REPLACEMENT_LIMIT,
     perf_trace: "ImageChangePerfTrace | None" = None,
 ) -> tuple[Dict[int, _ProcessedDisplayImage | Dict[str, Any]], Optional[ImageMetadata]]:
@@ -1481,7 +1495,7 @@ def _process_same_image_with_replacements(
             rejected_paths.add(candidate_path)
         if replacement_index >= max_replacements:
             break
-        replacement = _next_image_replacement(engine, -1, rejected_paths)
+        replacement = _next_image_replacement(engine, source_queue, -1, rejected_paths)
         if replacement is None:
             break
         candidate = replacement
@@ -1569,6 +1583,7 @@ def load_and_display_image_async(
         return False
 
     runtime_generation, display_manager = _capture_runtime_identity(engine)
+    source_queue = getattr(engine, "image_queue", None)
     # Every display, the one under the Expanded Visualizer too: its run is a Crossfade (DisplayManager, plan 01 E0 C).
     processing_targets = _snapshot_display_processing_targets(display_manager)
     if not processing_targets:
@@ -1643,6 +1658,8 @@ def load_and_display_image_async(
                 label="image_worker_start",
             ):
                 return None
+            if not _source_queue_is_current(engine, source_queue, label="image_worker_start"):
+                return None
             display_list = list(processing_targets)
             if not display_list:
                 return None
@@ -1656,6 +1673,7 @@ def load_and_display_image_async(
                     image_metas[0],
                     resample_filter,
                     sharpen,
+                    source_queue=source_queue,
                     perf_trace=perf_trace,
                 )
                 if not processed_images or selected_meta is None:
@@ -1676,6 +1694,7 @@ def load_and_display_image_async(
                         initial_meta,
                         resample_filter,
                         sharpen,
+                        source_queue=source_queue,
                         perf_trace=perf_trace,
                     )
                     if processed is None or selected_meta is None:
@@ -1721,6 +1740,11 @@ def load_and_display_image_async(
             display_manager,
             label="image_worker_complete",
         ):
+            return
+        if not _source_queue_is_current(engine, source_queue, label="image_worker_complete"):
+            engine._clear_unaccepted_image_change_work()
+            if perf_trace is not None:
+                perf_trace.finish("source_queue_replaced")
             return
         try:
             if perf_trace is not None:
@@ -1819,6 +1843,11 @@ def load_and_display_image_async(
                         ip=img_path,
                         screen_index=descriptor.screen_index,
                     ):
+                        if not _source_queue_is_current(engine, source_queue, label="image_display_stagger"):
+                            manager.set_transition_work_pending(False, screen_index=screen_index)
+                            if perf_trace is not None:
+                                perf_trace.finish("source_queue_replaced")
+                            return
                         _apply_display_presentation_with_perf(
                             manager,
                             pi,
@@ -1943,6 +1972,7 @@ def load_and_display_image_async_with_metas(
         return False
 
     runtime_generation, display_manager = _capture_runtime_identity(engine)
+    source_queue = getattr(engine, "image_queue", None)
     processing_targets = _snapshot_display_processing_targets(display_manager)
     if not image_processing_authority_available(engine):
         logger.error(
@@ -1961,6 +1991,8 @@ def load_and_display_image_async_with_metas(
                 display_manager,
                 label="previous_image_worker_start",
             ):
+                return None
+            if not _source_queue_is_current(engine, source_queue, label="previous_image_worker_start"):
                 return None
             resample_filter, sharpen = _get_display_quality_settings(engine)
             processed_images = _process_previous_images_with_exact_reuse(
@@ -1988,6 +2020,9 @@ def load_and_display_image_async_with_metas(
             display_manager,
             label="previous_image_worker_complete",
         ):
+            return
+        if not _source_queue_is_current(engine, source_queue, label="previous_image_worker_complete"):
+            engine._clear_unaccepted_image_change_work()
             return
         try:
             authority_error = (
@@ -2044,6 +2079,9 @@ def load_and_display_image_async_with_metas(
                         ip=proc.path,
                         screen_index=descriptor.screen_index,
                     ):
+                        if not _source_queue_is_current(engine, source_queue, label="previous_image_display_stagger"):
+                            manager.set_transition_work_pending(False, screen_index=screen_index)
+                            return
                         _apply_display_presentation_with_perf(
                             manager,
                             pi,

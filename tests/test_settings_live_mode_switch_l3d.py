@@ -632,6 +632,25 @@ def test_a_a_fade_abandoned_while_the_next_session_is_open_rebuilds_at_its_close
     assert any("Visualizer off the stored mode at close" in record.getMessage() for record in caplog.records)
 
 
+def test_failure_request_through_engine_during_settings_is_rebuilt_at_close(mrig, caplog):
+    from engine.engine_handlers import on_custom_layout_reload_requested
+
+    m = mrig
+    m.manager.custom_layout_reload_requested.connect(
+        lambda kind, generation, identity: on_custom_layout_reload_requested(
+            m.rig.engine, kind, generation, identity))
+    with caplog.at_level(logging.INFO):
+        owner = _use_real_owner(m)
+        _mode_only_close(m)
+        _open(m)
+        _fire_deadline(owner)
+        assert m.rig.stops == []
+        _close(m.rig)
+    assert any("reload ignored while Settings owns" in r.getMessage() for r in caplog.records)
+    assert m.rig.stops == REBUILD
+    assert m.rig.engine._settings_session is None
+
+
 def test_negative_control_a_without_the_close_check_the_second_session_keeps_a_failed_owner(mrig, monkeypatch, caplog):
     m = mrig
     monkeypatch.setattr(m.manager, "live_visualizer_store_mismatch", lambda: None)

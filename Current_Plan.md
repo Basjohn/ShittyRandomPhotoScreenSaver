@@ -2300,12 +2300,10 @@ Context
   - A fresh start while parked would evaluate the expanded restore on a parked owner (start-up route only).
   - `mode_activation` and `expanded_display_requested` rebuild with a flip although the new owner reads them.
 - [ ] Remaining side defects (L3-e and L3-c audits, 6 Dec):
-  - A failed appearance apply after a successful in-place source rebuild rebuilds the sources twice.
-  - One image already loading from a removed folder may still present once after the close.
+  - Confirmed duplicate source work: after a successful source apply, the fallback still hands the original
+    `sources_changed=True` to reconstruction when appearance fails. Reproduce success/failure handoff and retain
+    the source helper's acknowledgement when choosing the existing rebuild.
   - A session opened while the engine is stopped with the source flag set: not checked.
-- [ ] Side defect (L3-d audits): a transition failure while Settings is open has its reconstruction request
-  ignored by the engine (`engine_handlers.py:817`), leaving the owner failed until the close check rebuilds. The
-  close covers it; decide whether the engine should queue that request for the close instead of dropping it.
 - [ ] Side defect (L3-d audits): after a Settings switch deferred behind an expanded takeover is refused, the
   collapse may already be under way before the rebuild. Unchecked on the real coordinator.
 - [ ] Side defect (clock numerals, 5 Dec): at small analogue clock sizes with the real font the Edit box, clamped
