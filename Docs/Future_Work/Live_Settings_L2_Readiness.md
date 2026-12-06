@@ -969,3 +969,20 @@ real owner, a real store; the clock is test-routed to the first display). Moved 
 off, nothing of the clock remains on either display. Controls: without the new case the Save asks for `save_continue`
 and the card remains; an inexact move keeps the existing classification. The release count. Watched failing under a
 product mutation (the case disabled): the gate and the release test fail with `save_continue`.
+
+## Bounded native resource evidence
+
+The synthetic-profile evidence is under `.artifacts/evidence/visualizers/spectrum/live_check/`:
+`20261206_settings_l6_mixed/` retains the original eight-cycle record, failed summary and explicitly qualified
+reanalysis; `20261206_settings_l6_reserved_mode/` contains the two subsequent mode checks. Both mode closes kept
+the runtime generation and observed exactly one admitted owner mode request, first Oscilloscope and then Spectrum.
+Implemented mode-edit gates passed and the product exited normally. The later warmed object-return sample is within
+the existing budget and its top-type delta no longer has the catalogue colour/spec surge. It is not a repeated mixed
+run, resource slope acceptance, total GPU accounting or physical theme-pixel proof. All ten authorized cycles are used.
+
+The original whole-run private-memory and unfrozen-return failures remain evidence to attribute; later observations
+do not replace them. Independent scoped receipts are
+`.artifacts/evidence/settings/history_audit/20261206_milestone19_terra.md` and the preceding tool/theme receipts.
+Current_Plan.md L6 owns remaining actions and limits. The observer itself retains cycle records, census rows and
+retired-generation weakrefs; native frame provenance has its own bounded cache. Source ownership explains possible
+costs, but no unmeasured diagnostic subtraction is treated as a passing resource gate.

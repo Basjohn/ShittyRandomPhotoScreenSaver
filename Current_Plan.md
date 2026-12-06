@@ -2097,10 +2097,10 @@ Context
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Resolve the remaining bounded-run evidence in L6-a using the two reserved cycles only where needed.
-     Preserve the raw failures and acceptance limits; no repeated soak or second harness.
-  2. [ ] Attribute remaining resource failures from the existing census, then select the next current-product defect
-     or missing route proof. The theme close commit uses retained owners; its remaining fade cases are L4 below.
+  1. [ ] Attribute L6-a's remaining resource failures from existing census/source evidence. All ten native cycles
+     are used. Preserve the raw failures and acceptance limits; no further cycles, soak or second harness.
+  2. [ ] Select the next current-product defect or missing route proof from that attribution. The theme close
+     commit uses retained owners; its remaining fade cases are L4 below.
      Keep SMP and optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
   sequencing, not a second implementation/status inventory.
@@ -2336,24 +2336,29 @@ Context
   cycle counts beyond what shows a trend, each run done once; a count below is a ceiling, not a target.
 - Sized down 5 Dec from seven boxes to three: the cycle driver, the census and the open-session check are parts of
   the one run, not boxes of their own; failure reporting is L4-d's (every rebuild and refusal names its reason).
-- [ ] L6-a Resolve the bounded mixed run's remaining evidence (gates A1, A6, A9). Eight of the ten total
-  completed-cycle ceiling are used. Do not repeat the mixed run or add a soak. Raw state and original failed summary
-  stay unchanged under `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
-  `settings_session_reanalysis.json` records explicit recipe corrections and current analyzer results.
-  - [ ] Use at most two remaining cycles to verify the real mode-request hook and the equal-catalogue publication
-    correction. Test-owned profile, invisible windows, recorded input and no added load; no operator preset reads.
-  - [ ] Resolve the unfrozen-return failures without relaxing budgets: read-only catalogue publication replaced the
-    startup-frozen immutable graph with equivalent unfrozen colours. The equality guard has focused proof; measure
-    the corrected route. Track frozen, unfrozen and total counts separately, and retain the original failed gate.
+- [ ] L6-a Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
+  cycles or soak. Original mixed raw state and failed summary remain under
+  `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
+  `settings_session_reanalysis.json` records explicit recipe corrections. The final two mode cycles passed under
+  `20261206_settings_l6_reserved_mode/`: actual request targets/counts observed, both kept generation 0. These are
+  scoped mode checks, not a replacement mixed-run resource acceptance.
+  - [ ] Finish attribution of the original unfrozen-return failures without relaxing budgets. Equal-catalogue
+    publication is corrected: the warmed reserved cycle's top-type delta has no earlier theme-colour/spec surge.
+    Its return is +1,470 session-snapshot objects (+1,463 in the independent census), within the existing 3,000 tolerance. Original
+    mixed cycles 1/7 and their warmed baseline excess remain failed evidence. Attribute these against
+    `RoundTripMemoryProbe._generations` (retained weakref tuples), `SettingsSessionDriver.cycles`/census rows and
+    `_NativeTracePublications` (4,096-entry cap, reset on stream change). These are source-proven diagnostic costs,
+    not measured subtractions from the original gate; isolate any remaining product retention before altering owners.
   - [ ] Attribute the whole-run private-memory slope (4.757 MB/cycle) and recovery's 954.4 MB sample. The kept-cycle
     fit (0.174 MB/cycle) is diagnostic only; it does not replace the original 0.3 MB/cycle gate or prove that recovery
-    released its memory. Reconcile bounded cache/driver costs from existing census before changing a runtime owner.
+    released its memory. The reserved run's 867.8 -> 869.6 MB after-close values are two samples with warm-up,
+    not a long-run fit. Reconcile bounded cache/driver costs before changing a runtime owner.
   - [ ] Complete missing resource evidence through existing counters where possible: total GPU bytes and Beat/Capture
     instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
   - [ ] Keep-session GC policy: no freeze/thaw or frame-time collection; one close collection while parked, within
-    the existing limit. Declared full recovery retains its thaw/barrier/collect/freeze route and exact timings.
-    The open-session idle proof uses simulated turns, not a long wait. Resource acceptance remains open until its
-    missing/failed evidence is resolved; two later checks cannot establish a long-run leak trend.
+    the existing limit. Reserved close collections measured 7.81/8.39 ms; declared full recovery retains its separate
+    thaw/barrier/collect/freeze route. The open-session idle proof uses simulated turns. Resource acceptance remains
+    open until missing/failed evidence is resolved; the two reserved checks do not establish a long-run leak trend.
 - [ ] L6-b First frame after a change (S, gate A7): one mode per renderer family after a live change, a
   re-admission and a fallback: no stale frame, bar or geometry.
 - [ ] L6-c Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
