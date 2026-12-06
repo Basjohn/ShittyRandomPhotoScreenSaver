@@ -321,7 +321,7 @@ def use_session_route(engine: ScreensaverEngine) -> bool:
     return True
 
 
-def refocus_session(engine: ScreensaverEngine) -> bool:
+def refocus_session(engine: ScreensaverEngine, *, target: str = "") -> bool:
     """A second request while a session is open re-focuses the one dialog; never a second Settings window."""
     session = getattr(engine, "_settings_session", None)
     dialog = getattr(session, "dialog", None)
@@ -331,12 +331,29 @@ def refocus_session(engine: ScreensaverEngine) -> bool:
     if isinstance(dialog, QObject) and not _qobject_wrapper_is_valid(dialog):
         return False
     try:
+        from ui.studio.controller import StudioController
+
+        studio = StudioController.active()
+        if studio is not None and getattr(studio.presence, "widget", None) is dialog:
+            studio.raise_surface()
+            if target:
+                logger.info("[SETTINGS_SESSION] Target request refused while the owned Studio is active serial=%s "
+                            "target=%s; Studio raised, close it before navigating Settings", session.serial, target)
+                return False
+            logger.info("[SETTINGS_SESSION] Request raised the owned Studio serial=%s; Settings stays concealed",
+                        session.serial)
+            return True
         if dialog.isMinimized():
             dialog.showNormal()
         dialog.raise_()
         dialog.activateWindow()
+        if target and not dialog.navigate_to_launch_target(target):
+            logger.info("[SETTINGS_SESSION] Target request refused by the open dialog serial=%s target=%s",
+                        session.serial, target)
+            return False
     except Exception:
-        logger.debug("[SETTINGS_SESSION] Re-focus failed", exc_info=True)
+        logger.exception("[SETTINGS_SESSION] Request on the open dialog failed serial=%s target=%s",
+                         session.serial, target or "<generic>")
         return False
     logger.info("[SETTINGS_SESSION] Settings request re-focused the open dialog serial=%s", session.serial)
     return True
@@ -369,7 +386,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
 
     global _serial
     if getattr(engine, "_settings_session", None) is not None:
-        refocus_session(engine)
+        refocus_session(engine, target=target)
         return
     app = QCoreApplication.instance()
     manager = engine.display_manager

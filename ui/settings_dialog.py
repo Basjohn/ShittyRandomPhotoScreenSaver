@@ -1765,6 +1765,44 @@ class SettingsDialog(QDialog):
         state = self._tab_state_cache.get(str(tab_key), {}).get("view_state", {})
         return dict(state) if isinstance(state, dict) else None
 
+    def navigate_to_launch_target(self, target_id: str) -> bool:
+        """Navigate an explicit repeat request in this dialog through its existing editing gates."""
+        target = resolve_settings_launch_target(target_id)
+        if target is None or self._closing or self._guided_setup_panel is not None:
+            logger.info("[SETTINGS] Target navigation refused: invalid target, closing or Guided Setup active target=%s",
+                        target_id)
+            return False
+        index = self._tab_index_for_key(target.tab_key)
+        if index < 0 or self._admit_top_level_tab_index(index) != index:
+            logger.info("[SETTINGS] Target navigation refused: unavailable tab target=%s", target_id)
+            return False
+        # A section change inside Widgets also leaves the active widget page. Cross-tab changes already use this
+        # gate (and Layout's Arrange gate) in _switch_tab; do not ask twice for the same navigation.
+        if index == self.content_stack.currentIndex() and not self._resolve_leaving_widget_page():
+            return False
+        previous = self._launch_target
+        self._launch_target = target
+        try:
+            self._switch_tab(index, animate=False)
+            if self.content_stack.currentIndex() != index:
+                self._launch_target = previous
+                return False
+            tab = self._get_tab_instance(target.tab_key)
+            tab.restore_view_state(dict(target.view_state))
+            admitted_view = tab.get_view_state()
+            if any(admitted_view.get(key) != value for key, value in target.view_state.items()):
+                self._launch_target = previous
+                logger.info("[SETTINGS] Target navigation refused by section capability admission target=%s view=%s",
+                            target_id, admitted_view)
+                return False
+            self._apply_initial_launch_target_focus()
+            if target.studio_mode:
+                self.open_initial_studio()
+            return True
+        except Exception:
+            self._launch_target = previous
+            raise
+
     def open_initial_studio(self) -> None:
         """One-shot deferred Studio launch after Settings is visible and the runtime is destroyed."""
         target = self._launch_target

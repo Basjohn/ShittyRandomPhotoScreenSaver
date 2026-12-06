@@ -306,9 +306,11 @@ def test_runtime_settings_request_is_admitted_on_a_real_later_qt_turn(
     assert engine._pending_settings_request_intent is None
 
 
-def test_runtime_settings_admission_rejects_replaced_display_owner(
+@pytest.mark.parametrize("reason", ["replacement", "terminal stop", "active barrier"])
+def test_runtime_settings_admission_rejects_stale_or_stopped_request(
     monkeypatch,
     qt_app,
+    reason,
 ):
     """A queued key event cannot retire a newer runtime generation."""
     from engine import engine_handlers
@@ -337,8 +339,13 @@ def test_runtime_settings_admission_rejects_replaced_display_owner(
     )
 
     engine_handlers.request_settings_requested(engine)
-    engine.display_manager = SimpleNamespace(_runtime_generation=12)
-    engine._runtime_generation = 12
+    if reason == "replacement":
+        engine.display_manager = SimpleNamespace(_runtime_generation=12)
+        engine._runtime_generation = 12
+    elif reason == "terminal stop":
+        engine._terminal_shutdown_requested = True
+    else:
+        engine._pending_runtime_destruction_barrier = object()
     scheduled[0]()
 
     assert admitted == []

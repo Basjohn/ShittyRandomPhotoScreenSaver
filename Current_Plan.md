@@ -2102,14 +2102,11 @@ Context
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Finish the route-composition proofs (L5-f/g/h) from the current source inventory: same-Settings
-     conceal/restore, one layout editor at a time, and a targeted request on the existing dialog. Reuse the current
-     controller/presence and Arrange/Edit owners; inventory is in the readiness doc, not a new implementation queue.
-  2. [ ] Run the existing bounded mixed lifecycle check (L6, about ten cycles maximum) after those proofs;
+  1. [ ] Run the existing bounded mixed lifecycle check (L6, about ten cycles maximum);
      record owner/resource release, recovery reasons and authoritative-frame return. Resolve observed failures.
      First reconcile the harness's actual recipes with the requested mix; its current edit names do not yet drive
      capability flips, Settings mode changes or runtime Edit. Extend that driver only as necessary, not a second harness.
-  3. [ ] Scope remaining current-product live changes from that evidence. Start with Widget theme handling through
+  2. [ ] Scope remaining current-product live changes from that evidence. Start with Widget theme handling through
      existing fade/commit owners only where needed (L4); keep SMP and optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
   sequencing, not a second implementation/status inventory.
@@ -2331,15 +2328,6 @@ Context
   fallback. Depends on L3 and L4-d.
 - [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
-- [ ] L5-f Studios over a session (composition proof): existing controller/presence/exit and mode-switch checks
-  pass; connect their real owners to the asynchronous engine session rather than rebuild them. Prove the contract:
-  (Settings visible until the Studio's first authoritative frame, concealed for the Studio's whole life, the same
-  QWidget restored). Gates A2 and A3. Includes Studio to Studio with no Settings flash and every close path.
-- [ ] L5-g Guided Setup, Quick Start and no-sources over a live generation (composition proof): Guided Setup
-  replaces the shell inside the same Settings dialog and owns Arrange's explicit save. Prove session entry cancels
-  runtime Edit, pending Layout Arrange is resolved before wizard entry, and only one editor owns a draft at a time.
-- [ ] L5-h Requests from outside during a session (S): S hotkey, PowerToys or media-key Settings requests, a target
-  request (today it re-focuses and drops the target), app stop while a Settings-opening callback is queued.
 - [ ] L5-i A display change during a session rebuilds safely (S): a monitor added or removed, lock, sleep or
   display power off while Settings is open takes the labelled fallback with its reason logged; no crash, no stuck
   park, no extra shield or blackout window on an untouched monitor. Rebuilding here is accepted.

@@ -201,7 +201,7 @@ def request_settings_requested(
     if getattr(engine, "_settings_session", None) is not None:
         from engine import settings_session
 
-        settings_session.refocus_session(engine)     # an open session: re-focus its dialog
+        settings_session.refocus_session(engine, target=target)
         return
     if (
         bool(getattr(engine, "_settings_dialog_active", False))
@@ -310,7 +310,7 @@ def on_settings_requested(
     from engine import settings_session
 
     if getattr(engine, "_settings_session", None) is not None:
-        settings_session.refocus_session(engine)     # a second request re-focuses the one open dialog
+        settings_session.refocus_session(engine, target=target)
         return
     if (
         not bool(getattr(engine, "_settings_dialog_active", False))
