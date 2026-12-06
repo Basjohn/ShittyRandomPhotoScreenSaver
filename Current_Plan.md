@@ -2101,6 +2101,18 @@ Context
   baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
+- **Execution order (operator, 6 Dec; detailed gates remain below):**
+  1. [ ] Resolve the remaining L3 side-defect claims against live source: late source images, direct overlay options,
+     reconstruction requests during Settings, then the remaining listed routing/admission claims. Reproduce before
+     changing behavior; fix reachable failures and prune disproved or completed claims.
+  2. [ ] Inventory actual profile and nested-editor routes (L5-a/f/g/h): identify current shared routes before
+     promotion; prove same-Settings conceal/restore and one layout editor at a time using existing owners.
+  3. [ ] Run the existing bounded mixed lifecycle check (L6, about ten cycles maximum) after the first two slices;
+     record owner/resource release, recovery reasons and authoritative-frame return. Resolve observed failures.
+  4. [ ] Scope remaining current-product live changes from that evidence. Start with Widget theme handling through
+     existing fade/commit owners only where needed (L4); keep SMP and optional polish deferred.
+  Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
+  sequencing, not a second implementation/status inventory.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
