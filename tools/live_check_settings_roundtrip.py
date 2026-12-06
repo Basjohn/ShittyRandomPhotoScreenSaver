@@ -39,6 +39,7 @@ import json
 import math
 import time
 import weakref
+from collections import Counter
 from functools import partial
 from pathlib import Path
 
@@ -93,6 +94,17 @@ def _type_name(obj) -> str:
     return f"{getattr(kind, '__module__', '?')}.{kind.__qualname__}"
 
 
+#: Set by ``start_tracing`` (the live runner only).
+_RUNNER_TRACING = {"single_shots": False}
+
+
+def _callback_name(func) -> str:
+    target = getattr(func, "func", func)                     # functools.partial
+    name = getattr(target, "__qualname__", None) or type(target).__qualname__
+    module = getattr(target, "__module__", None) or ""
+    return f"{module}.{name}" if module else name
+
+
 def _timer_owner_chain(timer) -> str:
     """``QTimer[1000ms single active] < Parent(name) < ...``: which owner keeps a timer (four ancestors at most)."""
     try:
@@ -131,10 +143,46 @@ class RoundTripMemoryProbe:
         self._previous_map = None
         # generation label -> {"python": [(label, weakref)], "native": {token: label}}
         self._generations: dict[str, dict] = {}
+        self._single_shots: list = []
+        if _RUNNER_TRACING["single_shots"]:
+            self._watch_single_shots()
+
+    def _watch_single_shots(self) -> None:
+        """Every ``ThreadManager.single_shot`` scheduled from now on (its callback's name, delay and handle), so each
+        census names the deadlines still pending: an uncancelled one is a QTimer below the application whose owner the
+        native census cannot see (a closure). Runner only."""
+        try:
+            from core.threading.manager import ThreadManager
+        except ImportError:  # pragma: no cover
+            return
+        current = ThreadManager.__dict__.get("single_shot")
+        real = current.__func__ if isinstance(current, staticmethod) else current
+        if real is None or getattr(real, "_census_wrapped", False):
+            return
+        records = self._single_shots
+
+        def recorded(delay_ms, func, *args, **kwargs):
+            handle = real(delay_ms, func, *args, **kwargs)
+            records.append((handle, int(delay_ms), _callback_name(func)))
+            return handle
+
+        recorded._census_wrapped = True
+        ThreadManager.single_shot = staticmethod(recorded)
+
+    def _pending_single_shots(self) -> dict:
+        pending, kept = Counter(), []
+        for handle, delay, name in self._single_shots:
+            if getattr(handle, "active", False):
+                kept.append((handle, delay, name))
+                pending[f"{delay}ms {name}"] += 1
+        self._single_shots[:] = kept
+        return dict(pending)
 
     @staticmethod
     def start_tracing(levels) -> None:
-        """At the runner's start, before the application imports (so every allocation site is attributed)."""
+        """At the runner's start, before the application imports (so every allocation site is attributed). The probe
+        a runner then makes also names the pending single-shot callbacks (never in a test's probe: it patches a class)."""
+        _RUNNER_TRACING["single_shots"] = True
         if "tracemalloc" in tuple(levels):
             import tracemalloc
 
@@ -265,6 +313,7 @@ class RoundTripMemoryProbe:
         del objects
         row["qt"] = qt
         row["native_qt"] = self._native_qt_census()
+        row["pending_single_shots"] = self._pending_single_shots()
         row["gl"] = self._gl_accounting(engine)
         row["os"] = self._os_counts()
         row["retired_survivors"] = self._survivors(current)

@@ -380,3 +380,32 @@ def test_tracemalloc_diffs_each_later_exit_against_the_first_warm_one(tmp_path):
     finally:
         if started:
             tracemalloc.stop()
+
+
+def test_runner_probe_names_each_pending_single_shot_until_it_is_cancelled(qt_app, tmp_path, monkeypatch):
+    from core.threading.manager import ThreadManager
+
+    monkeypatch.setattr(ThreadManager, "single_shot", ThreadManager.__dict__["single_shot"])   # restored after
+    monkeypatch.setitem(roundtrip._RUNNER_TRACING, "single_shots", True)
+    probe = roundtrip.RoundTripMemoryProbe(("census",), out_dir=tmp_path)
+
+    def far_deadline():
+        pass
+
+    handle = ThreadManager.single_shot(360_000, far_deadline)
+    QCoreApplication.processEvents()
+    try:
+        pending = probe._pending_single_shots()
+        assert pending == {f"360000ms {__name__}.test_runner_probe_names_each_pending_single_shot_until_it_is_"
+                           f"cancelled.<locals>.far_deadline": 1}
+    finally:
+        handle.cancel()
+    assert probe._pending_single_shots() == {}
+
+
+def test_a_tests_probe_never_patches_single_shot(tmp_path):
+    from core.threading.manager import ThreadManager
+
+    before = ThreadManager.__dict__["single_shot"]
+    roundtrip.RoundTripMemoryProbe(("census",), out_dir=tmp_path)
+    assert ThreadManager.__dict__["single_shot"] is before
