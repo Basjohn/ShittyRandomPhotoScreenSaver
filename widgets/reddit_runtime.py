@@ -167,6 +167,7 @@ class RedditRuntimeService:
         self._accepted_revision = 0
         self._due_token = 0
         self._due_pending = False
+        self._due_handle = None
         self._fetch_in_progress = False
         self._refresh_gate_claim = None
         self._refresh_gate_pending_manual = False
@@ -325,6 +326,15 @@ class RedditRuntimeService:
         self._fetch_request_id += 1
         self._due_token += 1
         self._due_pending = False
+        self._cancel_due_timer()
+
+    def _cancel_due_timer(self) -> None:
+        """Cancelled, never only fenced: a fenced deadline stays pending (a QTimer below the application with its
+        callback) until it expires, and a Settings exit that renews this widget within its generation (whose cancel
+        edge never runs) left one more each time (6 Dec census)."""
+        handle, self._due_handle = self._due_handle, None
+        if handle is not None:
+            handle.cancel()
 
     def _begin_startup_snapshot_load(self) -> None:
         if self._retired or not self._running:
@@ -580,12 +590,13 @@ class RedditRuntimeService:
                 owner._on_due_timeout(token)
 
         _fire._srpss_runtime_generation = runtime_generation
-        ThreadManager.single_shot(delay, _fire)
+        self._due_handle = ThreadManager.single_shot(delay, _fire)
 
     def _on_due_timeout(self, token: int) -> None:
         if self._retired or not self._running or token != self._due_token:
             return
         self._due_pending = False
+        self._due_handle = None
         self._on_periodic_due()
 
     def _on_periodic_due(self) -> None:

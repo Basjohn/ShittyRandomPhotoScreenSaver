@@ -735,3 +735,35 @@ def test_final_lease_clears_private_ids_and_pin_state():
     assert owner._friend_steam_ids == {}  # noqa: SLF001
     assert owner._pinned_fingerprints == frozenset()  # noqa: SLF001
 
+
+
+def test_a_renewed_lease_cancels_the_shared_owners_superseded_deadline():
+    """6 Dec census: a Settings exit renews the widget inside its display generation (whose cancel edge never runs). The
+    shared owner only fenced its 6-minute deadline by token, so each exit left one more pending (a QTimer under the
+    application, holding the owner) until it expired. Superseded deadlines are cancelled now."""
+    manager = _Manager()
+    handles = []
+
+    def scheduled(delay, _callback):
+        handle = SimpleNamespace(cancelled=False, delay=delay)
+        handle.cancel = lambda: setattr(handle, "cancelled", True)
+        handles.append(handle)
+        return handle
+
+    old, fresh = _service(manager, scheduled=scheduled), _service(manager, scheduled=scheduled)
+    old.attach_consumer(_Consumer(9, manager))
+    fresh.attach_consumer(_Consumer(9, manager))
+    old.start()
+    manager.complete(0, _snapshot())
+    manager.complete(1, _snapshot())
+    assert [h.cancelled for h in handles] == [False]
+    old.retire()
+    assert [h.cancelled for h in handles] == [True]
+    fresh.start()
+    index = 2
+    while index < len(manager.tasks):                      # the cache load, then the refresh it queues
+        manager.complete(index, _snapshot())
+        index += 1
+    assert [h.cancelled for h in handles] == [True, False]
+    fresh.retire()
+    assert all(h.cancelled for h in handles)

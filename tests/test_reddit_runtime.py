@@ -662,3 +662,32 @@ def test_reddit_blocked_and_empty_fetches_retain_the_full_reservoir(
     assert len(consumer.errors) == 2
     path = reddit_reservoir_path(tmp_path, "reddit", "python")
     assert read_reddit_post_cache(path, "python") == accepted
+
+
+def test_reddit_stop_cancels_its_pending_due_timer_so_restarts_never_stack_them(monkeypatch) -> None:
+    """6 Dec census: each Settings exit stopped and restarted the service inside its display generation (whose cancel
+    edge never runs). The due timer was only fenced by token, so each exit left one more pending (a QTimer under the
+    application) until it expired. Stop and retire cancel it now."""
+    import widgets.reddit_runtime as runtime_module
+
+    handles = []
+
+    def schedule(_delay, _callback):
+        handle = SimpleNamespace(cancelled=False)
+        handle.cancel = lambda: setattr(handle, "cancelled", True)
+        handles.append(handle)
+        return handle
+
+    monkeypatch.setattr(runtime_module.ThreadManager, "single_shot", staticmethod(schedule))
+    service = _service(_Provider([]))
+    service.set_thread_manager(_ImmediateThreadManager())
+    service._running = True
+    service._schedule_timer()
+    assert [h.cancelled for h in handles] == [False]
+    service.stop()
+    assert [h.cancelled for h in handles] == [True]
+    service._running = True
+    service._schedule_timer()
+    assert [h.cancelled for h in handles] == [True, False]
+    service.retire()
+    assert all(h.cancelled for h in handles)

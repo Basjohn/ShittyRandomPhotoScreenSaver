@@ -139,6 +139,7 @@ class _SharedFriendPulseOwner:
         self._active: weakref.WeakSet[FriendPulseRuntimeService] = weakref.WeakSet()
         self._running = self._retired = False
         self._owner_generation = self._request_id = self._schedule_token = 0
+        self._due_cancel: Callable[[], object] | None = None
         self._in_flight = False
         self._snapshot: FriendPulseSnapshot | None = None
         self._snapshot_revision = self._avatar_epoch = 0
@@ -187,6 +188,7 @@ class _SharedFriendPulseOwner:
         # schedule from its completion edge using the new interval; otherwise
         # establish the replacement deadline now.
         self._schedule_token += 1
+        self._cancel_due()
         if not self._in_flight:
             self._schedule_next()
 
@@ -218,6 +220,7 @@ class _SharedFriendPulseOwner:
         self._running = False
         self._owner_generation += 1
         self._schedule_token += 1
+        self._cancel_due()
         self._in_flight = False
         self._avatar_in_flight = False
         self._avatar_request_id += 1
@@ -235,6 +238,7 @@ class _SharedFriendPulseOwner:
         self._retired = True
         self._owner_generation += 1
         self._schedule_token += 1
+        self._cancel_due()
         self._in_flight = False
         self._avatar_in_flight = False
         self._avatar_request_id += 1
@@ -608,25 +612,39 @@ class _SharedFriendPulseOwner:
         for lease in tuple(self._active):
             lease._running = False
 
+    def _cancel_due(self) -> None:
+        """Cancelled, never only fenced: a fenced deadline stays pending (a QTimer below the application holding its
+        callback) until it expires, and a Settings exit that renews the widget within its generation (whose cancel edge
+        never runs) left one more each time (6 Dec census)."""
+        cancel, self._due_cancel = self._due_cancel, None
+        if cancel is not None:
+            cancel()
+
     def _schedule_next(self) -> None:
         if self._retired or not self._running or not self._active:
             return
+        self._cancel_due()
         self._schedule_token += 1
         token, generation = self._schedule_token, self._owner_generation
+        owner_ref = weakref.ref(self)
 
         def due() -> None:
+            owner = owner_ref()
             if (
-                self._retired
-                or not self._running
-                or token != self._schedule_token
-                or generation != self._owner_generation
+                owner is None
+                or owner._retired
+                or not owner._running
+                or token != owner._schedule_token
+                or generation != owner._owner_generation
             ):
                 return
-            if not self._in_flight:
-                self._submit_refresh()
+            owner._due_cancel = None
+            if not owner._in_flight:
+                owner._submit_refresh()
 
         due._srpss_runtime_generation = self._runtime_generation
-        self._scheduler(self._config.refresh_minutes * 60_000, due)
+        handle = self._scheduler(self._config.refresh_minutes * 60_000, due)
+        self._due_cancel = getattr(handle, "cancel", None)
 
     def avatar_view_changed(self) -> None:
         """Invalidate one visible-only hydration pass without adding cadence."""
