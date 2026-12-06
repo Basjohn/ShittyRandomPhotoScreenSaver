@@ -358,9 +358,9 @@ Checklist
 
 #### Resume here
 
-- [ ] Unrelated test debris: `test_native_mode_content.py:330` scans no card members from `devcurve.py`; the unchanged
-  HEAD renderer reproduces it. Repair that source-scanner contract separately from the native warm policy; do not change
-  renderer behavior to satisfy the scan.
+- [x] Unrelated test debris: `test_native_mode_content.py:330` scans no card members from `devcurve.py`. Stale (6 Dec):
+  5a023f75b removed the Python draw code, so no 2D renderer takes card members from the frame; the shipped sources now
+  scan to the empty set and synthetic spellings prove the scan still sees a member.
 - [ ] Studio trace isolation: attribute and reconcile the five failures in
   `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
   contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink. The route
@@ -1963,8 +1963,8 @@ Checklist
 
 - Source: design doc section 6 (L4), gate A5. Audited against the current architecture (lead, 6 Dec, operator's
   request): written when a close kept every owner and only discontinuous changes were to fade. Now every kept exit is
-  the gentle partial rebuild, which already supplies the close's fade for the widgets (the lanes, `RENEWAL_FADE_IN_S`)
-  and the Visualizer (a fresh owner's activation fade). A5's "seamless changes have no fade" is superseded for the
+  the gentle partial rebuild, whose coordinated exit reveal (the start-up's coordinator, `SETTINGS_EXIT_REVEAL_*`)
+  already fades the renewed widgets, the Visualizer and the PAUSED overlay together. A5's "seamless changes have no fade" is superseded for the
   exit (operator, 6 Dec: every exit fades in gently); it still holds for live edits while Settings is open. Nothing
   here touches refresh, vsync or pacer cadence.
 - [ ] L4-a Classify what still jumps outside the renewal's fade: the compositor-level stages applied at the close
@@ -2078,13 +2078,17 @@ Checklist
 
 - Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
   file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
-- [ ] Side defect (seen 6 Dec, predates this work: 7377ce9c8, 30 Nov):
-  `tests/test_visualizer_expansion_geometry.py::test_published_logical_frames_are_identical_ordinary_and_expanded`
-  [sphere, extruded_spectrum] expects the expanded card at `card_inset()` (5 px); both modes became wallpaper
-  fullscreen modes, which draw at 2 px. Decide which inset is right for wallpaper fullscreen, then fix the test or
-  the owner.
-- [ ] Side defect (seen 6 Dec, predates 141d4c721): `tests/test_native_mode_content.py::test_the_cores_conventions_cover_what_the_python_2d_renderers_take_from_the_card` fails on `devcurve.py`
-  (its card scan finds no `uMatrix`). Find what moved in that renderer's text before changing the scan.
+- [x] Side defect (seen 6 Dec, predates this work: 7377ce9c8, 30 Nov): the expansion-geometry test expected the card
+  inset for Sphere and Extruded Spectrum. Stale: both are frameless viewport modes (no border,
+  `presentation_geometry.py:224`), so their expanded inset is the 2 px gap; the test now derives the frameless list from
+  the product's shell policy and keeps a card mode's border as the control.
+- [x] Side defect (seen 6 Dec): the native-content card scan on `devcurve.py`. Stale, fixed with the debris box above.
+- [x] Order-dependent reds (6 Dec, fixer): the lifecycle window and the Settings/Widget theme catalogues a Settings round
+  trip leaves open are restored after every test (`tests/conftest.py`), the native core a hidden host loads is withheld
+  from the two no-core contract files, and the two-display rig resolves its screen per call (a held QScreen wrapper
+  went invalid after an earlier unit's windows retired; the C++ screen lives, the mechanism is not pinned and no
+  product holder was shown to be reached after its window closes). Camera-activation stand-ins, the owner's
+  framed-view control and the l3a/l3b geometry-leaf premise were stale and are migrated. No product defect found.
 - [ ] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec):** "the gentle partial rebuild after
   settings exit, which reinits everything but the compositor with a gentle fade in. The no teardown policy of just
   edits even across the displays unless critical as a fallback remains." Live edits while Settings is open stay
@@ -2103,23 +2107,32 @@ Checklist
   repeated exits, first authoritative frame before the fade, no permanent hidden state on failure.
   Implemented (6 Dec, uncommitted until the test migration lands): `DisplayManager.renew_live_presentation`,
   `apply_live_appearance(renew=True)` (`RENEWED_GROUPS` skipped; GEOMETRY keeps only its payload/layout refresh), every
-  kept close renews (a no-change visit's empty plan). Lanes hide at once before the retirements and again after the
-  Visualizer's (a takeover's retirement uncovers with its own fade); after the unpark the takeover restores first and
-  the renewal reveals the rest over `RENEWAL_FADE_IN_S` (0.6 s). Decided (lead, 6 Dec, Opus audit): the re-freeze runs
-  at the fade's end (`_freeze_after_the_renewal`, fenced to the generation), as a fresh start freezes at its reveal's
-  completion; one collection only (inside the park), none before the freeze (retired owners die by refcount, proven).
-  Proof: `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a
-  collection, lane/takeover order, real-collector thaw/freeze, refusals before and after the unpark). The superseded
-  close machinery is removed (L7-b).
+  kept close renews (a no-change visit's empty plan). Coordinated exit reveal (operator, 6 Dec, after the first cut
+  stuttered in and out: "Fade's for coming back should be co-ordinated like our co-ordinator does our start ups, nice
+  and very gentle"): the renewal closes the start-up reveal gate on every display before the retirements
+  (`_close_gates_for_renewal`; hosts and the Visualizer controller store it, so every renewed root is admitted closed
+  and a takeover's uncover at the retirement is never seen); after the unpark and the takeover's restore,
+  `_start_settings_exit_reveal` runs the start-up's `QuickStartupRevealCoordinator` (300 ms hold, then 2.5 s
+  InOutCubic): one scalar opens every gate while the PAUSED overlay lifts (overlay = 1 - gate), so nothing fades while
+  the exit's work still runs. A start-up reveal still waiting for its displays keeps the gates (the exit lifts only
+  the overlay); one already running is finished by the exit's reveal, which publishes its completion. A session
+  reopened mid-reveal cancels it and snaps the gates open. The re-freeze runs when the reveal ends
+  (`DisplayManager.call_after_settings_exit_reveal`), as a fresh start freezes at its reveal's completion; one
+  collection only (inside the park), none before the freeze (retired owners die by refcount, proven). Proof:
+  `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a collection,
+  gate order, the stepped hold and one-scalar fade, reopen mid-reveal, start-up interplay, takeover cover changes
+  only behind the closed gate with a negative control, real-collector thaw/freeze, refusals before and after the
+  unpark). The superseded close machinery is removed (L7-b).
   Presentation polish implemented (6 Dec): while Settings is open every display dims (black at 0.45, so edits stay
-  judgeable) behind a bold centred PAUSED in Jost, fading in over `SETTINGS_PAUSED_FADE_IN_S` (0.25 s) at the open and
-  out with the renewal's 0.6 s at the close; driven only by the session's park edges
-  (`DisplayManager._project_settings_paused` -> `QuickSceneController.set_settings_paused` -> `DisplayScene.qml`
-  `settingsPausedOverlay`, input-transparent), so a refusal's re-park shows it again for the fallback. Proof:
-  `tests/test_settings_paused_overlay.py` (edges on the real manager; offscreen pixels: dimmed outside the label,
-  bright strokes inside, the frame after the close equals the frame before, an edit shows through and only on its
-  widget, a negative control). Contact sheet over a real wallpaper:
-  `.artifacts/evidence/settings/paused_overlay/20261206_contact_sheet/`.
+  judgeable) behind a bold centred PAUSED in Jost (`DisplayScene.qml` `settingsPausedOverlay`, input-transparent,
+  written frame by frame through `QuickSceneController.set_settings_paused_opacity`, never animated in QML: no
+  render-thread animator, R-110). The park fades it in with the same coordinator one GUI turn after the park (the
+  dialog builds and shows in the park's turn): `SETTINGS_PAUSED_FADE_DELAY_MS` held, then `SETTINGS_PAUSED_FADE_MS`;
+  the exit's reveal lifts it; an unpark without a renewal (an abandoned open) fades it out alone; a refusal's re-park
+  shows it again for the fallback. Proof: `tests/test_settings_paused_overlay.py` (edges on the real manager, the
+  stepped open fade; offscreen pixels: dimmed outside the label, bright strokes inside, the exit holds behind PAUSED
+  then brightens monotonically to the frame before the session, an edit shows through and only on its widget, a
+  negative control). Contact sheet over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/`.
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
@@ -2156,6 +2169,8 @@ Checklist
   `tools/settings_native_corners.py --window studio`; find whether it is the capture setup or the Studio.
 - [ ] Side defect (red on main before this work): `tests/test_waveform_studio_theme.py::
   test_every_theme_yields_readable_studio_chrome[Matte Graphite [Single]]`, accent-text contrast 2.12 against 4.5.
+  6 Dec: the file passes alone (208); not reproduced in the fixer's combined runs. Next red goes to a fixer with its
+  run order (likely order-dependent, as the theme catalogue leak was).
 - [ ] The lead decides whether `tools/settings_native_corners.py --qt-scale-factor` (it sets Qt's `QT_SCALE_FACTOR`
   inside the tool process to emulate 100% and 200%) stands as a tool-only use under the no-environment-variables rule.
 - [ ] Window border material: the border ring takes 1.7b's border-material treatment (one rule for cards and

@@ -3,10 +3,12 @@
 "the gentle partial rebuild after settings exit, which reinits everything but the compositor with a gentle fade in".
 Every kept close, one that changed nothing included, retires every family instance and the Visualizer and admits them
 anew from the store through the L3-a/L3-b owners (``DisplayManager.renew_live_presentation``), while the Visualizer is
-still parked; the display windows, wallpaper, transitions, sources and services stay. The ordinary lanes are hidden at
-once before the retirements and fade back in after the unpark. GC: the revealed generation's frozen heap is thawed
-before the retirements, the close's one collection runs after the last retirement and before the unpark, and the
-generation is frozen again once the session is gone.
+still parked; the display windows, wallpaper, transitions, sources and services stay. The start-up reveal gate closes
+on every display before the retirements, so everything renewed is admitted behind it, and after the unpark the exit's
+coordinated reveal (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups, nice and very gentle")
+holds, then opens every gate as the PAUSED overlay lifts, one scalar. GC: the revealed generation's frozen heap is
+thawed before the retirements, the close's one collection runs after the last retirement and before the unpark, and the
+generation is frozen again once that reveal has ended.
 
 The real display manager (two offscreen displays, never shown) through the real session over a real store; the
 Visualizer cases use L3-b's stand-in owner (the real ``construct``/``retire``) and, for release, the real owner.
@@ -21,7 +23,6 @@ from types import SimpleNamespace
 import pytest
 
 from engine import settings_session as s
-from engine.display_manager import RENEWAL_FADE_IN_S
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_family_presence_l3a import (  # noqa: F401  (fixtures)
     REBUILD,
@@ -34,8 +35,9 @@ from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (f
 
 
 def _visit(m, key=None, value=None):
-    """One Settings session: open, optionally one write, close."""
+    """One Settings session: open (its PAUSED fade runs one GUI turn later), optionally one write, close."""
     m.rig.open()
+    m.rig.drain()
     if key is not None:
         m.rig.manager.set(key, value)
     _deliver()
@@ -114,17 +116,24 @@ def test_renewed_out_presentations_are_freed_without_a_collection_and_nothing_gr
         gc.enable()
 
 
-# --- the lanes: hidden at once before the retirements, a gentle fade in after the unpark ------------------------------------
+# --- the gates: closed before the retirements, opened by the exit's coordinated reveal after the unpark --------------------
+
+def _startup_revealed(m):
+    """As on a running screensaver: the start-up reveal has completed and every gate is open (the offscreen rig never
+    displays a wallpaper through the engine, so its start-up reveal would otherwise stay primed and own the gates)."""
+    m.manager._cancel_quick_startup_reveal()
+    m.manager._startup_reveal_emitted = True
+    m.manager._apply_quick_startup_reveal_opacity(1.0)
+
 
 def _record_order(m):
     from rendering.quick.display_presenter import QuickDisplayPresenter
-    from rendering.quick.scene_controller import QuickSceneController
 
     events: list = []
-    cover = QuickSceneController.set_ordinary_widgets_covered
-    m.monkeypatch.setattr(QuickSceneController, "set_ordinary_widgets_covered",
-                          lambda self, covered, *, fade_s=0.0: events.append(("cover", bool(covered), float(fade_s)))
-                          or cover(self, covered, fade_s=fade_s))
+    gate = m.manager._apply_quick_startup_reveal_opacity
+    m.monkeypatch.setattr(m.manager, "_apply_quick_startup_reveal_opacity",
+                          lambda opacity, *, screens=None: events.append(("gate", float(opacity)))
+                          or gate(opacity, screens=screens))
     retire = QuickDisplayPresenter.retire_live_family_widget
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget",
                           lambda self, widget_id: events.append(("retire", widget_id)) or retire(self, widget_id))
@@ -142,34 +151,159 @@ def _last(events, kind):
     return max(i for i, e in enumerate(events) if e[0] == kind)
 
 
-def test_the_lanes_hide_before_the_first_retirement_and_fade_in_after_the_unpark(frig):
+def _roots(m):
+    for unit in m.manager.displays:
+        host = unit.runtime.scene_controller.ordinary_widget_host
+        for widget_id in unit.presenter.bound_widget_ids:
+            yield host.presentation_for_model_identity(widget_id).item
+
+
+def _gates(m):
+    """Every ordinary root's reveal gate (the value each display's host stores for later roots included)."""
+    values = {round(float(item.property("startupRevealOpacity")), 3) for item in _roots(m)}
+    values |= {round(unit.runtime.scene_controller.ordinary_widget_host._startup_reveal_opacity, 3)
+               for unit in m.manager.displays}
+    return values
+
+
+def _paused(m):
+    return {round(float(unit.runtime.scene_controller._scene_root.property("settingsPausedOpacity")), 3)
+            for unit in m.manager.displays}
+
+
+def _held_reveal(m):
+    """The exit reveal at its real hold and length (the start-up's), paused as it starts so the test steps it."""
+    from engine import display_manager as dm
+    from rendering.quick.startup_reveal import QUICK_STARTUP_REVEAL_DELAY_MS, QUICK_STARTUP_REVEAL_DURATION_MS
+
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", QUICK_STARTUP_REVEAL_DELAY_MS)
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", QUICK_STARTUP_REVEAL_DURATION_MS)
+    real = dm.DisplayManager._start_settings_exit_reveal
+
+    def start_paused(self):
+        real(self)
+        if self._settings_exit_reveal is not None:
+            self._settings_exit_reveal._timeline.pause()
+
+    m.monkeypatch.setattr(dm.DisplayManager, "_start_settings_exit_reveal", start_paused)
+    return QUICK_STARTUP_REVEAL_DELAY_MS, QUICK_STARTUP_REVEAL_DURATION_MS
+
+
+def _step(m, ms):
+    m.manager._settings_exit_reveal._timeline.setCurrentTime(int(ms))
+
+
+def test_the_gates_close_before_the_first_retirement_and_open_after_the_unpark(frig):
     m = frig
+    _startup_revealed(m)
     events = _record_order(m)
     _visit(m)
     assert m.rig.stops == []
-    displays = len(m.manager.displays)
-    hides = [i for i, e in enumerate(events) if e == ("cover", True, 0.0)]
-    reveals = [i for i, e in enumerate(events) if e == ("cover", False, RENEWAL_FADE_IN_S)]
     unpark = events.index(("park", False))
-    assert len(hides) == displays and len(reveals) == displays
-    assert max(hides) < _first(events, "retire") and _last(events, "retire") < unpark < min(reveals)
-    for unit in m.manager.displays:
-        root = unit.runtime.scene_controller._scene_root
-        assert root.property("ordinaryWidgetsCovered") is False
-        assert root.property("ordinaryWidgetsCoverFadeMs") == int(RENEWAL_FADE_IN_S * 1000)
+    opened = [i for i, e in enumerate(events) if e[0] == "gate" and e[1] > 0.0]
+    assert events.index(("gate", 0.0)) < _first(events, "retire")
+    assert _last(events, "retire") < unpark < min(opened) and events[max(opened)] == ("gate", 1.0)
+    assert _gates(m) == {1.0} and _paused(m) == {0.0}
 
 
-def test_a_display_the_takeover_already_covers_stays_covered(frig):
-    """An expanded display's takeover owns its cover and its uncover: the renewal neither hides nor reveals it."""
+def test_the_renewed_widgets_are_admitted_behind_the_closed_gate(frig):
+    from engine.display_manager import DisplayManager
+
     m = frig
+    _startup_revealed(m)
+    m.monkeypatch.setattr(DisplayManager, "_start_settings_exit_reveal", lambda self: None)
+    _visit(m)
+    assert m.rig.stops == [] and _gates(m) == {0.0} and _paused(m) == {1.0}
+
+
+def test_negative_control_without_the_gate_close_the_renewed_widgets_show_at_once(frig):
+    from engine.display_manager import DisplayManager
+
+    m = frig
+    _startup_revealed(m)
+    m.monkeypatch.setattr(DisplayManager, "_close_gates_for_renewal",
+                          lambda self: setattr(self, "_settings_exit_reveal_pending", True))
+    m.monkeypatch.setattr(DisplayManager, "_start_settings_exit_reveal", lambda self: None)
+    _visit(m)
+    assert m.rig.stops == [] and _gates(m) == {1.0}
+
+
+def test_the_exit_reveal_holds_then_lifts_paused_and_opens_every_gate_as_one_scalar(frig):
+    m = frig
+    _startup_revealed(m)
+    hold, length = _held_reveal(m)
+    events: list = []
+    _gc_policy(m, events)
+    _visit(m)
+    assert m.rig.stops == [] and m.manager._settings_exit_reveal is not None
+    assert _gates(m) == {0.0} and _paused(m) == {1.0}            # the renewed layer waits behind PAUSED
+    _step(m, hold - 1)
+    assert _gates(m) == {0.0} and _paused(m) == {1.0}            # the hold: nothing fades while the exit's work runs
+    _step(m, hold + length // 2)
+    (gate,), (paused,) = _gates(m), _paused(m)
+    assert 0.0 < gate < 1.0 and gate + paused == pytest.approx(1.0, abs=0.002)
+    assert ("freeze",) not in events                             # no freeze lands inside the fade
+    _step(m, hold + length)
+    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager._settings_exit_reveal is None
+    assert events[-1] == ("freeze",)
+
+
+def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_paused_back(frig):
+    m = frig
+    _startup_revealed(m)
+    hold, length = _held_reveal(m)
+    events: list = []
+    _gc_policy(m, events)
+    _visit(m)
+    _step(m, hold + length // 2)
+    m.rig.open()
+    assert m.manager._settings_exit_reveal is None
+    assert _gates(m) == {1.0}                                    # no widget left part-faded behind the session
+    (part,) = _paused(m)
+    assert 0.0 < part < 1.0                                      # PAUSED comes back from where the reveal left it
+    m.rig.drain()
+    assert _paused(m) == {1.0}
+    # The cancelled reveal's freeze meets the open session: skipped and recorded, retried by the next close.
+    assert ("freeze",) not in events and m.rig.engine._reveal_freeze_skipped_for_session is True
+    _close(m.rig)
+    assert m.rig.stops == []
+    _step(m, hold + length)
+    assert events[-1] == ("freeze",) and _gates(m) == {1.0} and _paused(m) == {0.0}
+
+
+def test_a_start_up_reveal_still_waiting_for_its_displays_keeps_the_gates(frig):
+    """No first wallpaper yet: the start-up reveal opens the gates when its displays are ready, never the exit's."""
+    m = frig
+    startup = m.manager._quick_startup_reveal
+    assert startup is not None and not startup.is_started
+    _visit(m)
+    assert m.rig.stops == [] and m.manager._quick_startup_reveal is startup and not startup.is_started
+    assert _gates(m) == {0.0} and _paused(m) == {0.0}
+
+
+def test_a_session_during_the_start_up_reveal_completes_it_with_the_exit_reveal(frig):
+    m = frig
+    startup = m.manager._quick_startup_reveal
+    startup.start()
+    startup._timeline.pause()
+    completed: list = []
+    m.manager.startup_reveal_completed.connect(completed.append)
+    _visit(m)
+    assert m.rig.stops == [] and m.manager._quick_startup_reveal is None
+    assert completed == [int(m.manager._runtime_generation)] and m.manager._startup_reveal_emitted is True
+    assert _gates(m) == {1.0} and _paused(m) == {0.0}
+
+
+def test_a_display_already_covered_stays_covered_and_the_renewal_touches_no_lane(frig, monkeypatch):
+    m = frig
+    _startup_revealed(m)
     covered, other = m.manager.displays[0], m.manager.displays[1]
     assert covered.runtime.scene_controller.set_ordinary_widgets_covered(True, fade_s=0.0) is True
-    events = _record_order(m)
+    changes = _record_cover_changes(m, monkeypatch)
     _visit(m)
     assert m.rig.stops == []
-    assert covered.runtime.scene_controller._scene_root.property("ordinaryWidgetsCovered") is True
-    assert other.runtime.scene_controller._scene_root.property("ordinaryWidgetsCovered") is False
-    assert events.count(("cover", True, 0.0)) == 1 and events.count(("cover", False, RENEWAL_FADE_IN_S)) == 1
+    assert _covered(covered) is True and _covered(other) is False
+    assert all(change == [] for change in changes.values())
 
 
 # --- GC: thaw before the retirements, one collection after them and before the unpark, freeze after the close ---------------
@@ -332,7 +466,7 @@ def _expanded_start(m, monkeypatch):
 
 
 def _record_cover_changes(m, monkeypatch):
-    """Per display, each cover change that took effect: (covered, fade_s)."""
+    """Per display, each cover change that took effect: (covered, fade_s, the display's reveal gate at that moment)."""
     from rendering.quick.scene_controller import QuickSceneController
 
     changes = {id(unit.runtime.scene_controller): [] for unit in m.manager.displays}
@@ -341,7 +475,8 @@ def _record_cover_changes(m, monkeypatch):
     def recording(self, covered, *, fade_s=0.0):
         changed = real(self, covered, fade_s=fade_s)
         if changed and id(self) in changes:
-            changes[id(self)].append((bool(covered), float(fade_s)))
+            gate = round(self._ordinary_widget_host._startup_reveal_opacity, 3)
+            changes[id(self)].append((bool(covered), float(fade_s), gate))
         return changed
 
     monkeypatch.setattr(QuickSceneController, "set_ordinary_widgets_covered", recording)
@@ -352,9 +487,10 @@ def _covered(unit):
     return unit.runtime.scene_controller._scene_root.property("ordinaryWidgetsCovered")
 
 
-def test_a_display_the_takeover_covers_again_is_never_revealed_by_the_renewal(vrig, monkeypatch):
+def test_a_display_the_takeover_covers_again_changes_cover_only_behind_the_closed_gate(vrig, monkeypatch):
     m = vrig
     expanded, _capable = _expanded_start(m, monkeypatch)
+    _startup_revealed(m)
     other = next(unit for unit in m.manager.displays if unit is not expanded)
     changes = _record_cover_changes(m, monkeypatch)
     _visit(m)
@@ -362,40 +498,38 @@ def test_a_display_the_takeover_covers_again_is_never_revealed_by_the_renewal(vr
     coordinator = m.manager._expanded_display_coordinator
     assert coordinator.covered_unit is m.manager._quick_visualizer_unit is expanded
     assert _covered(expanded) is True and _covered(other) is False
-    # The retirement's takeover uncover is hidden again at once; the restored takeover owns the cover from then on.
-    assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25), (True, 0.0)]
-    assert changes[id(other.runtime.scene_controller)] == [(True, 0.0), (False, RENEWAL_FADE_IN_S)]
+    # The retirement's takeover uncover and the restore's cover both happen while the gate is closed: never seen.
+    assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 0.0), (True, 0.0, 0.0)]
+    assert changes[id(other.runtime.scene_controller)] == []
+    assert _gates(m) == {1.0} and expanded.runtime.scene_controller._visualizer_startup_reveal_opacity == 1.0
 
 
-def test_a_display_the_takeover_releases_fades_in_with_the_renewal(vrig, monkeypatch):
+def test_a_display_the_takeover_releases_uncovers_behind_the_gate_and_comes_back_with_the_reveal(vrig, monkeypatch):
     m = vrig
     expanded, capable = _expanded_start(m, monkeypatch)
+    _startup_revealed(m)
     capable["value"] = False                     # the renewed owner's mode no longer takes the display
     changes = _record_cover_changes(m, monkeypatch)
     _visit(m)
     assert m.rig.stops == []
     assert m.manager._expanded_display_coordinator.covered_unit is None
     assert all(_covered(unit) is False for unit in m.manager.displays)
-    assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25), (True, 0.0), (False, RENEWAL_FADE_IN_S)]
+    assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 0.0)]
+    assert _gates(m) == {1.0}
 
 
-def test_negative_control_without_the_second_hide_the_released_display_takes_the_takeovers_fade(vrig, monkeypatch):
+def test_negative_control_without_the_gate_close_the_takeovers_uncover_fades_old_widgets_in(vrig, monkeypatch):
     from engine.display_manager import DisplayManager
 
     m = vrig
     expanded, capable = _expanded_start(m, monkeypatch)
+    _startup_revealed(m)
     capable["value"] = False
-    calls = {"n": 0}
-    real = DisplayManager._hide_lanes_for_renewal
-
-    def first_only(self, units):
-        calls["n"] += 1
-        return real(self, units) if calls["n"] == 1 else None
-
-    monkeypatch.setattr(DisplayManager, "_hide_lanes_for_renewal", first_only)
+    monkeypatch.setattr(DisplayManager, "_close_gates_for_renewal",
+                        lambda self: setattr(self, "_settings_exit_reveal_pending", True))
     changes = _record_cover_changes(m, monkeypatch)
     _visit(m)
-    assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25)]
+    assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 1.0)]
 
 
 # --- the real collector: thawed through the retirements, frozen again after the renewed layer's reveal -----------------------

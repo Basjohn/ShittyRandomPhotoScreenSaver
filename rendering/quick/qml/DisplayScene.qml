@@ -73,19 +73,11 @@ Item {
         }
     }
 
-    // An open Settings session (operator, 6 Dec): the whole display dims behind a bold centred PAUSED while the
-    // Visualizer is parked, fading in at the open and out with the exit's renewal. Set only at the session's park edges
-    // (QuickSceneController.set_settings_paused); nothing is drawn or animated at rest, and it takes no input.
-    property bool settingsPaused: false
-    property int settingsPausedFadeMs: 0
-    property real settingsPausedOpacity: settingsPaused ? 1.0 : 0.0
-    Behavior on settingsPausedOpacity {
-        enabled: displayScene.settingsPausedFadeMs > 0
-        NumberAnimation {
-            duration: displayScene.settingsPausedFadeMs
-            easing.type: Easing.InOutSine
-        }
-    }
+    // An open Settings session (operator, 6 Dec): the whole display dims behind a bold centred PAUSED. Written only by
+    // QuickSceneController.set_settings_paused_opacity, frame by frame from the display manager's coordinated fades
+    // (the start-up reveal's coordinator: a hold, then one eased scalar). Never animated here (no QML animation, no
+    // render-thread animator: R-110); nothing is drawn at rest.
+    property real settingsPausedOpacity: 0.0
 
     // Wall-time wallpaper transitions are rendered by BackgroundRenderItem,
     // not by an animating QML property. FrameAnimation supplies Qt Quick's
@@ -421,13 +413,15 @@ Item {
 
         Text {
             objectName: "settingsPausedLabel"
+            // Outside the font group: letterSpacing bound to font.pixelSize is a binding loop on the group.
+            readonly property int labelPixelSize: Math.max(24, Math.round(settingsPausedOverlay.height * 0.07))
             anchors.centerIn: parent
             text: "PAUSED"
             color: "white"
             font.family: "Jost"
             font.bold: true
-            font.pixelSize: Math.max(24, Math.round(parent.height * 0.07))
-            font.letterSpacing: font.pixelSize * 0.12
+            font.pixelSize: labelPixelSize
+            font.letterSpacing: labelPixelSize * 0.12
             style: Text.Raised
             styleColor: "#66000000"
         }

@@ -437,8 +437,16 @@ def test_an_open_phase_write_is_drained_once_the_session_is_open(lrig):
 # --- the real display manager --------------------------------------------------------------------------------------------
 
 @pytest.fixture
-def real_rig(rig, two_displays):  # noqa: F811
+def real_rig(rig, two_displays, monkeypatch):  # noqa: F811
+    from engine import display_manager as dm
     from engine.display_manager import DisplayManager
+    # The Settings exit's coordinated reveal and the PAUSED fade complete at once here (the fade still one GUI turn
+    # later); their holds and lengths are proven, stepped, in tests/test_settings_exit_renewal.py and
+    # tests/test_settings_paused_overlay.py.
+    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
+    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)
+    monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_DELAY_MS", 0)
+    monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", 0)
     manager = two_displays
     assert isinstance(manager, DisplayManager)
     rig.engine.display_manager = manager

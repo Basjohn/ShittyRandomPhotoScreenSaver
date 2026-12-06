@@ -2867,21 +2867,19 @@ class QuickSceneController(QObject):
             host.set_ordinary_widgets_covered(covered)
         return True
 
-    def set_settings_paused(self, paused: bool, *, fade_s: float = 0.0) -> bool:
-        """Show (or hide) the open Settings session's PAUSED overlay on this display: a full dim behind a bold centred
-        PAUSED (operator, 6 Dec). Purely visual and input-transparent; ``fade_s`` 0 snaps, otherwise QML fades over it.
-        Called by ``DisplayManager.set_settings_session_park`` at the session's park edges only. Returns whether
-        anything changed; a retired or closing scene changes nothing."""
+    def set_settings_paused_opacity(self, opacity: float) -> bool:
+        """The open Settings session's PAUSED overlay on this display at ``opacity`` (operator, 6 Dec: a full dim behind
+        a bold centred PAUSED). Purely visual and input-transparent, with no fade of its own: the display manager's
+        coordinated fades write it frame by frame (``DisplayManager._fade_settings_paused`` and the exit's reveal).
+        Returns whether anything changed; a retired or closing scene changes nothing."""
 
         root = self._scene_root
         if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
             return False
-        paused = bool(paused)
-        if bool(root.property("settingsPaused")) == paused:
+        clamped = max(0.0, min(1.0, float(opacity)))
+        if float(root.property("settingsPausedOpacity") or 0.0) == clamped:
             return False
-        fade = float(fade_s)
-        root.setProperty("settingsPausedFadeMs", int(round(fade * 1000.0)) if math.isfinite(fade) and fade > 0.0 else 0)
-        root.setProperty("settingsPaused", paused)
+        root.setProperty("settingsPausedOpacity", clamped)
         return True
 
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)

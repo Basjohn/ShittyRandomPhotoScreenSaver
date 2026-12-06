@@ -448,15 +448,14 @@ def test_the_keep_path_retries_the_reveal_freeze_once_when_the_session_skipped_i
 def test_a_kept_close_thaws_collects_after_the_retirements_and_freezes_once(rig):
     """The kept close is the gentle partial rebuild: the frozen generation thaws first, the one collection runs after the
     renewal's retirements (inside the unpark), and the freeze takes in the renewed owners, once, after the session, at
-    the end of the renewed layer's fade in (a queued shot of ``RENEWAL_FADE_IN_S``)."""
+    the end of the exit's reveal (here no reveal is pending, so one GUI turn later; the reveal's own order is proven in
+    tests/test_settings_exit_renewal.py)."""
     rig.open()                                       # the reveal froze before the session (never skipped)
     rig.stages.clear()
     rig.dialog.finished.emit(0)
     rig.drain()
     assert rig.stops == [] and rig.park == [True, False]
-    from engine.display_manager import RENEWAL_FADE_IN_S
     assert rig.stages == ["thaw", "snapshot", "renew", "collect", ("park", False), "finish", "freeze"]
-    assert int(round(RENEWAL_FADE_IN_S * 1000.0)) in rig.delays
     assert rig.freezes == 1                          # F: the freeze guarded by `thawed or _reveal_freeze_skipped_for_session`
 
 

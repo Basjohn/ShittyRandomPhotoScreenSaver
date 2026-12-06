@@ -41,15 +41,21 @@ def _settle(app, passes=12):
 
 
 def _settle_the_renewal(app):
-    """The kept close is the gentle partial rebuild: the renewed lanes fade back in over ``RENEWAL_FADE_IN_S``. The frame
-    the open session showed is held once that fade has finished, not on the first frame after the close."""
-    from engine.display_manager import RENEWAL_FADE_IN_S
-
-    deadline = time.monotonic() + RENEWAL_FADE_IN_S + 0.6
+    """The kept close is the gentle partial rebuild: the renewed widgets come back with the exit's coordinated reveal
+    (immediate under ``scene``). The frame the open session showed is held once the renewed layer has drawn."""
+    deadline = time.monotonic() + 0.3
     while time.monotonic() < deadline:
         app.processEvents()
         time.sleep(0.01)
     _settle(app)
+
+
+def _as_after_the_startup_reveal(manager):
+    """As on a running screensaver: the start-up reveal has completed and every gate is open (offscreen no wallpaper is
+    ever displayed through the engine, so the rig's start-up reveal would otherwise stay primed and own the gates)."""
+    manager._cancel_quick_startup_reveal()
+    manager._startup_reveal_emitted = True
+    manager._apply_quick_startup_reveal_opacity(1.0)
 
 
 class _Display:
@@ -137,6 +143,8 @@ def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     settings_manager.set("accessibility.dimming.opacity", 30)
     # The OSD follows the machine's real audio (it reveals and fades on its own), so the frame would not hold still.
     settings_manager.set("widgets.system_audio_osd.enabled", False)
+    # The Visualizer draws continuously once its reveal gate is open (the harness emulates a completed start-up reveal).
+    settings_manager.set("widgets.spotify_visualizer.enabled", False)
     monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
     # One fixed instant for every Clock snapshot: a live apply rebuilds the snapshot from "now", and the minute hand
     # follows the seconds, so without this the hands move between "before" and any later frame (not a live-apply drift).
@@ -148,6 +156,7 @@ def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     manager = DisplayManager(settings_manager=settings_manager, runtime_generation=812)
     assert manager.initialize_displays() >= 1
     rig.engine.display_manager = manager
+    _as_after_the_startup_reveal(manager)
     display = _Display(manager, qt_app)
     assert "clock" in display.unit.presenter.bound_widget_ids
     try:
@@ -170,12 +179,15 @@ def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
 
 @pytest.fixture
 def scene(composed_scene, monkeypatch):
-    """``composed_scene`` without the open session's PAUSED overlay: these gates read the edits' own pixels against the
-    frame before the session. The overlay itself, and an edit seen through it, are proven in
-    ``tests/test_settings_paused_overlay.py``."""
-    from rendering.quick.scene_controller import QuickSceneController
+    """``composed_scene`` without the open session's PAUSED overlay and with the exit's reveal at once: these gates read
+    the edits' own pixels against the frame before the session. The overlay, the reveal's timing and an edit seen
+    through the overlay are proven in ``tests/test_settings_paused_overlay.py``."""
+    from engine import display_manager as dm
 
-    monkeypatch.setattr(QuickSceneController, "set_settings_paused", lambda self, paused, *, fade_s=0.0: False)
+    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target: None)
+    monkeypatch.setattr(dm.DisplayManager, "_project_settings_paused_opacity", lambda self, opacity: None)
+    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
+    monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)
     return composed_scene
 
 

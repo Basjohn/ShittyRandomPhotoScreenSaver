@@ -52,6 +52,7 @@ from rendering.quick.startup_desktop_capture import capture_startup_desktop_pixm
 from rendering.quick.scene_controller import QuickSceneFactory
 from rendering.quick.startup_reveal import (
     QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS,
+    QUICK_STARTUP_REVEAL_DELAY_MS,
     QUICK_STARTUP_REVEAL_DURATION_MS,
     QuickStartupRevealCoordinator,
 )
@@ -278,21 +279,16 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
         setter(covered, fade_s=fade_s)
 
 
-#: The Settings exit's renewed ordinary widgets fade in over this long (operator, 6 Dec: "a gentle fade in").
-RENEWAL_FADE_IN_S = 0.6
-#: The open Settings session's PAUSED overlay fades in over this long; it fades out with the renewal.
-SETTINGS_PAUSED_FADE_IN_S = 0.25
-
-
-def _hide_ordinary_widgets_for_renewal(unit: Any) -> bool:
-    """Hide a display's ordinary widget lanes at once for a renewal; False when they were already covered (an expanded
-    display's takeover owns that cover and its own uncover) or the scene refused."""
-    controller = unit.runtime.scene_controller
-    root = getattr(controller, "_scene_root", None)
-    if root is not None and bool(root.property("ordinaryWidgetsCovered")):
-        return False
-    setter = getattr(controller, "set_ordinary_widgets_covered", None)
-    return bool(callable(setter) and setter(True, fade_s=0.0))
+#: The open Settings session's PAUSED overlay comes in with the start-up reveal's coordinator: started one GUI turn
+#: after the park (the dialog is built and shown in the park's turn), held, then one eased scalar. An unpark without a
+#: renewal (an abandoned open) lifts it the same way.
+SETTINGS_PAUSED_FADE_DELAY_MS = QUICK_STARTUP_REVEAL_DELAY_MS
+SETTINGS_PAUSED_FADE_MS = 1000
+#: The Settings exit's reveal is the start-up's (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups,
+#: nice and very gentle"): one shared scalar opens every renewed widget and the Visualizer while the PAUSED overlay
+#: lifts, held after the unpark, then the start-up's easing over its length.
+SETTINGS_EXIT_REVEAL_DELAY_MS = QUICK_STARTUP_REVEAL_DELAY_MS
+SETTINGS_EXIT_REVEAL_DURATION_MS = QUICK_STARTUP_REVEAL_DURATION_MS
 
 
 class DisplayManager(QObject):
@@ -336,7 +332,16 @@ class DisplayManager(QObject):
     # An open Settings session's Visualizer park (set_settings_session_park): new owners inherit it.
     _settings_session_parked = False
     # The displays whose ordinary widgets a Settings-exit renewal hid (weak references), revealed after the unpark.
-    _renewal_hidden_units: tuple = ()
+    # The Settings exit's coordinated reveal (``_start_settings_exit_reveal``): pending from the renewal's gate close until
+    # it starts after the unpark; callbacks run once it ends or is cancelled (the session's re-freeze).
+    _settings_exit_reveal = None
+    _settings_exit_reveal_pending = False
+    _settings_exit_reveal_callbacks: tuple = ()
+    _settings_exit_reveal_completes_startup = False
+    _settings_exit_reveal_opens_gates = True
+    # The PAUSED overlay: the value last projected on every display, and the open's (or a plain unpark's) fade.
+    _settings_paused_opacity = 0.0
+    _settings_paused_fade = None
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -1877,14 +1882,14 @@ class DisplayManager(QObject):
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
         evaluated after the unpark (a restore issued while parked would wait on a clock that is not running). After a
-        renewal (``renew_live_presentation``) the ordinary widgets it hid then fade in, except on the display a
-        restored takeover covers (it took that cover over while the lanes were still hidden: never shown, no snap)."""
+        renewal (``renew_live_presentation``) the exit's coordinated reveal then starts: a restored takeover has covered
+        its display again behind the closed gate, so its widgets never show."""
 
         from engine.settings_live_apply import VISUALIZER_PRESENCE
 
         if VISUALIZER_PRESENCE in admitted:
             self._expanded_display_ready()
-        self._reveal_renewed_widgets()
+        self._start_settings_exit_reveal()
 
     def renew_live_presentation(self) -> tuple[str, ...]:
         """The Settings exit's gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a
@@ -1893,45 +1898,125 @@ class DisplayManager(QObject):
         is retired and admitted fresh, out first and in last (L3-a's order: never bound to a retired Media model). The
         display windows, wallpaper, photo transitions, image sources and runtime data services stay.
 
-        The ordinary widget lanes are hidden at once on each display not already covered and fade back in from
-        ``finish_live_presence`` after the unpark. Returns what was admitted, for ``finish_live_presence``. Raises when
-        an owner refuses (the caller takes the full rebuild, which replaces whatever was renewed)."""
+        The start-up reveal gate closes first on every display (``_close_gates_for_renewal``), so the renewed widgets and
+        Visualizer are admitted behind it and an Expanded Visualizer takeover's uncover at the retirement never shows;
+        ``finish_live_presence`` opens it with the PAUSED overlay after the unpark. Returns what was admitted, for
+        ``finish_live_presence``. Raises when an owner refuses (the caller takes the full rebuild, which replaces
+        whatever was renewed)."""
 
         from engine.settings_live_apply import VISUALIZER_PRESENCE
 
         if self._retired:
             raise RuntimeError("the manager is retired")
         units = list(self._live_quick_units())
-        self._hide_lanes_for_renewal(units)
+        self._close_gates_for_renewal()
         if self._quick_visualizer_owner is not None and not self._commit_quick_visualizer_presence(False):
             raise RuntimeError("the Visualizer owner refused its retirement")
-        # The retirement ends an Expanded Visualizer takeover, which uncovers its display with a fade (``RetireTakeover``):
-        # that display is hidden at once too, in this same turn, so its old widgets never show.
-        self._hide_lanes_for_renewal(units)
         self._reconcile_live_families(None, renew=True)
         admitted = (VISUALIZER_PRESENCE,) if self._admit_live_visualizer(units) else ()
         logger.info("[SETTINGS_SESSION] Presentation renewed displays=%d visualizer=%s", len(units),
                     "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
         return admitted
 
-    def _hide_lanes_for_renewal(self, units: list[QuickDisplayUnit]) -> None:
-        """Hide at once the lanes of each display in ``units`` the renewal has not hidden yet and nothing covers."""
+    def _close_gates_for_renewal(self) -> None:
+        """Close the start-up reveal gate on every display before the renewal's retirements: each display's host and
+        Visualizer controller store it for roots created later, so everything the renewal admits starts closed. A
+        session opened during the start-up reveal ends it here; the exit's reveal publishes its completion. A start-up
+        reveal still waiting for its displays (no first wallpaper yet) keeps the gates: it opens them when they are
+        ready, and the exit's reveal lifts only the overlay."""
 
-        held = tuple(ref() for ref in self._renewal_hidden_units)
-        for unit in units:
-            if not any(unit is other for other in held) and _hide_ordinary_widgets_for_renewal(unit):
-                self._renewal_hidden_units = (*self._renewal_hidden_units, weakref.ref(unit))
+        self._cancel_settings_exit_reveal(open_gates=False)
+        startup = self._quick_startup_reveal
+        self._settings_exit_reveal_opens_gates = startup is None or startup.is_started
+        if (startup is not None and startup.is_started and not startup.is_completed) or self._late_startup_reveals:
+            self._settings_exit_reveal_completes_startup = not self._startup_reveal_emitted
+            self._cancel_quick_startup_reveal()
+        self._apply_quick_startup_reveal_opacity(0.0)
+        self._settings_exit_reveal_pending = True
 
-    def _reveal_renewed_widgets(self) -> None:
-        """Fade back in the ordinary widget lanes a renewal hid (each display it hid, once), except the display an
-        Expanded Visualizer takeover covers again: its cover is the takeover's, and it uncovers by its own edge."""
+    def _start_settings_exit_reveal(self) -> None:
+        """The Settings exit's coordinated reveal, the start-up's (``QuickStartupRevealCoordinator``): once the renewal
+        is admitted and the Visualizer unparked, a hold, then one shared scalar opens every display's reveal gate as
+        the PAUSED overlay lifts (overlay = 1 - gate), so the renewed widgets, the Visualizer and the photo come back
+        together and nothing fades while the exit's work still runs. No-op unless a renewal closed the gates."""
 
-        hidden, self._renewal_hidden_units = self._renewal_hidden_units, ()
-        takeover = getattr(_takeover_coordinator(self), "covered_unit", None)
-        for ref in hidden:
-            unit = ref()
-            if unit is not None and unit is not takeover:
-                _cover_ordinary_widgets(unit, False, RENEWAL_FADE_IN_S)
+        if not self._settings_exit_reveal_pending or self._retired:
+            return
+        self._settings_exit_reveal_pending = False
+        self._cancel_settings_paused_fade()
+        generation = int(self._runtime_generation or 0)
+        opens_gates = bool(self._settings_exit_reveal_opens_gates)
+        paused_from = self._settings_paused_opacity        # 1 unless the session closed before its fade in ended
+        manager_ref = weakref.ref(self)
+
+        def _opacity_sink(opacity: float) -> int:
+            manager = manager_ref()
+            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
+                return 0
+            manager._project_settings_paused_opacity(paused_from * (1.0 - opacity))
+            return manager._apply_quick_startup_reveal_opacity(opacity) if opens_gates else 0
+
+        coordinator = QuickStartupRevealCoordinator(
+            runtime_generation=generation,
+            opacity_sink=_opacity_sink,
+            duration_ms=SETTINGS_EXIT_REVEAL_DURATION_MS,
+            delay_ms=SETTINGS_EXIT_REVEAL_DELAY_MS,
+            parent=self,
+        )
+        coordinator.completed.connect(self._on_settings_exit_reveal_finished)
+        self._settings_exit_reveal = coordinator
+        logger.info("[SETTINGS_SESSION] Exit reveal started generation=%s hold_ms=%d fade_ms=%d opens_gates=%s",
+                    generation, SETTINGS_EXIT_REVEAL_DELAY_MS, SETTINGS_EXIT_REVEAL_DURATION_MS, opens_gates)
+        coordinator.start()
+
+    def _on_settings_exit_reveal_finished(self, generation: int) -> None:
+        coordinator, self._settings_exit_reveal = self._settings_exit_reveal, None
+        if coordinator is not None:
+            coordinator.deleteLater()
+        logger.info("[SETTINGS_SESSION] Exit reveal complete generation=%s", generation)
+        self._publish_startup_completion_after_exit_reveal()
+        self._run_settings_exit_reveal_callbacks()
+
+    def _cancel_settings_exit_reveal(self, *, open_gates: bool) -> None:
+        """End a pending or running exit reveal (a session reopened during it, or a renewal again): ``open_gates`` snaps
+        every gate open, so no widget stays part-faded behind the session's overlay."""
+
+        was_pending, self._settings_exit_reveal_pending = self._settings_exit_reveal_pending, False
+        coordinator, self._settings_exit_reveal = self._settings_exit_reveal, None
+        if coordinator is None and not was_pending:
+            return
+        if coordinator is not None:
+            coordinator.cancel()
+            coordinator.deleteLater()
+            # Only a reveal that had started opens the gates: one still pending (a refusal re-parking for the fallback
+            # rebuild) keeps the renewal's half-built layer hidden until the rebuild replaces it.
+            if open_gates and self._settings_exit_reveal_opens_gates and not self._retired:
+                self._apply_quick_startup_reveal_opacity(1.0)
+                self._publish_startup_completion_after_exit_reveal()
+        logger.info("[SETTINGS_SESSION] Exit reveal cancelled started=%s open_gates=%s", coordinator is not None, open_gates)
+        self._run_settings_exit_reveal_callbacks()
+
+    def _publish_startup_completion_after_exit_reveal(self) -> None:
+        if self._settings_exit_reveal_completes_startup and not self._retired:
+            self._settings_exit_reveal_completes_startup = False
+            self._on_quick_startup_reveal_finished(int(self._runtime_generation or 0))
+
+    def call_after_settings_exit_reveal(self, callback) -> bool:
+        """Run ``callback`` once the exit's coordinated reveal has ended (or was cancelled); False when none is pending
+        or running (the caller runs it itself)."""
+
+        if self._settings_exit_reveal is None and not self._settings_exit_reveal_pending:
+            return False
+        self._settings_exit_reveal_callbacks = (*self._settings_exit_reveal_callbacks, callback)
+        return True
+
+    def _run_settings_exit_reveal_callbacks(self) -> None:
+        callbacks, self._settings_exit_reveal_callbacks = self._settings_exit_reveal_callbacks, ()
+        for callback in callbacks:
+            try:
+                callback()
+            except Exception:
+                logger.debug("[SETTINGS_SESSION] Exit reveal callback failed", exc_info=True)
 
     def _admit_live_visualizer(self, units: list[QuickDisplayUnit]) -> bool:
         """The start-up admission itself (``_admit_quick_visualizer``: gates, unit choice, ``construct``, the outcome
@@ -3513,7 +3598,11 @@ class DisplayManager(QObject):
         """
         self._settings_session_parked = bool(parked)       # recorded like _display_power_on: an owner built later inherits it
         if not self._retired:
-            self._project_settings_paused(bool(parked))
+            if parked:
+                self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
+                self._fade_settings_paused(1.0)
+            elif not self._settings_exit_reveal_pending:
+                self._fade_settings_paused(0.0)         # no renewal (an abandoned open): the overlay lifts alone
         owner = self._quick_visualizer_owner
         if owner is None or self._retired:
             return False
@@ -3523,19 +3612,69 @@ class DisplayManager(QObject):
             logger.exception("[SETTINGS_SESSION] Visualizer park edge failed parked=%s", parked)
             return False
 
-    def _project_settings_paused(self, paused: bool) -> None:
-        """The session's PAUSED overlay on every live display (operator, 6 Dec): in over ``SETTINGS_PAUSED_FADE_IN_S``,
-        out over ``RENEWAL_FADE_IN_S`` with the exit's renewal. Visual only; a display that refuses is logged."""
+    def _fade_settings_paused(self, target: float) -> None:
+        """Bring the session's PAUSED overlay (operator, 6 Dec) to ``target`` on every live display, from where it stands,
+        with the start-up reveal's coordinator (``SETTINGS_PAUSED_FADE_DELAY_MS`` held, then ``SETTINGS_PAUSED_FADE_MS``
+        eased). It starts one GUI turn after this edge: the open builds and shows its dialog in the park's own turn, so
+        the hold begins once that work has returned. A renewed exit lifts the overlay with its reveal instead."""
 
-        fade = SETTINGS_PAUSED_FADE_IN_S if paused else RENEWAL_FADE_IN_S
+        self._cancel_settings_paused_fade()
+        start = self._settings_paused_opacity
+        target = max(0.0, min(1.0, float(target)))
+        if start == target:
+            return
+        generation = int(self._runtime_generation or 0)
+        manager_ref = weakref.ref(self)
+
+        def _opacity_sink(value: float) -> int:
+            manager = manager_ref()
+            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
+                return 0
+            manager._project_settings_paused_opacity(start + (target - start) * value)
+            return 1
+
+        coordinator = QuickStartupRevealCoordinator(
+            runtime_generation=generation,
+            opacity_sink=_opacity_sink,
+            duration_ms=SETTINGS_PAUSED_FADE_MS,
+            delay_ms=SETTINGS_PAUSED_FADE_DELAY_MS,
+            parent=self,
+        )
+        coordinator.completed.connect(self._on_settings_paused_fade_finished)
+        self._settings_paused_fade = coordinator
+        coordinator_ref = weakref.ref(coordinator)
+
+        def _begin() -> None:
+            manager, fade = manager_ref(), coordinator_ref()
+            if manager is not None and fade is not None and manager._settings_paused_fade is fade:
+                fade.start()
+
+        _begin._srpss_runtime_generation = self._runtime_generation
+        from core.threading.manager import ThreadManager
+
+        (self._thread_manager or ThreadManager).single_shot(0, _begin)
+
+    def _on_settings_paused_fade_finished(self, _generation: int) -> None:
+        fade, self._settings_paused_fade = self._settings_paused_fade, None
+        if fade is not None:
+            fade.deleteLater()
+
+    def _cancel_settings_paused_fade(self) -> None:
+        fade, self._settings_paused_fade = self._settings_paused_fade, None
+        if fade is not None:
+            fade.cancel()
+            fade.deleteLater()
+
+    def _project_settings_paused_opacity(self, opacity: float) -> None:
+        self._settings_paused_opacity = max(0.0, min(1.0, float(opacity)))
         for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_settings_paused", None)
+            setter = getattr(unit.runtime.scene_controller, "set_settings_paused_opacity", None)
             if not callable(setter):
                 continue
             try:
-                setter(paused, fade_s=fade)
+                setter(self._settings_paused_opacity)
             except Exception:
-                logger.debug("[SETTINGS_SESSION] PAUSED overlay edge failed screen=%s", unit.screen_index, exc_info=True)
+                logger.debug("[SETTINGS_SESSION] PAUSED overlay failed screen=%s", unit.screen_index, exc_info=True)
 
     def is_selection_suspended(self) -> bool:
         """No selected physical screen is present in this generation."""

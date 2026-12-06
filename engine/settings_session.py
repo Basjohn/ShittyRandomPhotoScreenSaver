@@ -1014,12 +1014,11 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
 
 
 def _freeze_after_the_renewal(engine, manager) -> None:
-    """Freeze the generation again once the renewed layer's reveal ends: its fade in (``RENEWAL_FADE_IN_S``), as a fresh
-    start freezes at its reveal's completion (``_on_startup_reveal_completed``), so the renewed owners' warm-up is in the
-    frozen set. Fenced to this generation (a replacement freezes at its own reveal). An engine that is not RUNNING then
-    does not freeze; it is recorded like the open-session skip, so the next kept close retries it."""
-    from engine.display_manager import RENEWAL_FADE_IN_S
-
+    """Freeze the generation again once the renewed layer's reveal ends (``DisplayManager.call_after_settings_exit_reveal``:
+    the exit's coordinated reveal), as a fresh start freezes at its reveal's completion (``_on_startup_reveal_completed``),
+    so the renewed owners' warm-up is in the frozen set and no freeze lands inside the fade. Fenced to this generation (a
+    replacement freezes at its own reveal). An engine that is not RUNNING then does not freeze; it is recorded like the
+    open-session skip, so the next kept close retries it. With no reveal pending, one GUI turn later."""
     freeze_revealed = getattr(engine, "_freeze_revealed_generation", None)
     if not callable(freeze_revealed):
         return
@@ -1039,7 +1038,10 @@ def _freeze_after_the_renewal(engine, manager) -> None:
             logger.debug("[SETTINGS_SESSION] Freeze after the renewal failed", exc_info=True)
 
     freeze._srpss_runtime_generation = generation          # cancelled with the generation's scheduled callbacks
-    ThreadManager.single_shot(int(round(RENEWAL_FADE_IN_S * 1000.0)), freeze)
+    after_reveal = getattr(manager, "call_after_settings_exit_reveal", None)
+    if callable(after_reveal) and after_reveal(freeze):
+        return
+    ThreadManager.single_shot(0, freeze)
 
 
 def _reinitialize_sources(engine, session: SettingsSession) -> bool:
