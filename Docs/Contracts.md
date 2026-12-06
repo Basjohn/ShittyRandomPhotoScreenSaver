@@ -12,7 +12,8 @@ unsupported or irrecoverably failed changes use logged destruction-barrier recov
 included, is the gentle partial rebuild (Decided, operator 6 Dec): the compositor (windows, wallpaper, transitions,
 sources, services) stays, and every family instance and the Visualizer are retired and admitted fresh from the store
 while the Visualizer is parked (`DisplayManager.renew_live_presentation`); the ordinary lanes hide at once and fade back
-in after the unpark. The Visualizer never resumes warm. GC: thaw before the retirements, one collection after them
+in after the unpark. The Visualizer never resumes warm. While a session is open every display shows the PAUSED
+overlay (a full dim behind a bold centred PAUSED), set only at the park edges and fading out with the renewal. GC: thaw before the retirements, one collection after them
 and before the unpark, freeze once the session is gone (`tests/test_settings_exit_renewal.py`). Geometry edits use existing
 retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
 Exhaust safe local recovery before escalating to generation replacement. L1/L2 and L3-a/b/c/d/e/g are implemented,

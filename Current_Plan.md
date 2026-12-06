@@ -2111,7 +2111,15 @@ Checklist
   Proof: `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a
   collection, lane/takeover order, real-collector thaw/freeze, refusals before and after the unpark). The superseded
   close machinery is removed (L7-b).
-  Then the presentation polish: full-screen dim + bold centered PAUSED while Settings is open.
+  Presentation polish implemented (6 Dec): while Settings is open every display dims (black at 0.45, so edits stay
+  judgeable) behind a bold centred PAUSED in Jost, fading in over `SETTINGS_PAUSED_FADE_IN_S` (0.25 s) at the open and
+  out with the renewal's 0.6 s at the close; driven only by the session's park edges
+  (`DisplayManager._project_settings_paused` -> `QuickSceneController.set_settings_paused` -> `DisplayScene.qml`
+  `settingsPausedOverlay`, input-transparent), so a refusal's re-park shows it again for the fallback. Proof:
+  `tests/test_settings_paused_overlay.py` (edges on the real manager; offscreen pixels: dimmed outside the label,
+  bright strokes inside, the frame after the close equals the frame before, an edit shows through and only on its
+  widget, a negative control). Contact sheet over a real wallpaper:
+  `.artifacts/evidence/settings/paused_overlay/20261206_contact_sheet/`.
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real

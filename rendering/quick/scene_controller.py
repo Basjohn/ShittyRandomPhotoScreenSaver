@@ -2867,6 +2867,23 @@ class QuickSceneController(QObject):
             host.set_ordinary_widgets_covered(covered)
         return True
 
+    def set_settings_paused(self, paused: bool, *, fade_s: float = 0.0) -> bool:
+        """Show (or hide) the open Settings session's PAUSED overlay on this display: a full dim behind a bold centred
+        PAUSED (operator, 6 Dec). Purely visual and input-transparent; ``fade_s`` 0 snaps, otherwise QML fades over it.
+        Called by ``DisplayManager.set_settings_session_park`` at the session's park edges only. Returns whether
+        anything changed; a retired or closing scene changes nothing."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        paused = bool(paused)
+        if bool(root.property("settingsPaused")) == paused:
+            return False
+        fade = float(fade_s)
+        root.setProperty("settingsPausedFadeMs", int(round(fade * 1000.0)) if math.isfinite(fade) and fade > 0.0 else 0)
+        root.setProperty("settingsPaused", paused)
+        return True
+
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
 
     def _project_visualizer_root_property(self, name: str, value: object) -> None:

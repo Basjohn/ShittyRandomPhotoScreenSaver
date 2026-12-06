@@ -280,6 +280,8 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
 
 #: The Settings exit's renewed ordinary widgets fade in over this long (operator, 6 Dec: "a gentle fade in").
 RENEWAL_FADE_IN_S = 0.6
+#: The open Settings session's PAUSED overlay fades in over this long; it fades out with the renewal.
+SETTINGS_PAUSED_FADE_IN_S = 0.25
 
 
 def _hide_ordinary_widgets_for_renewal(unit: Any) -> bool:
@@ -3510,6 +3512,8 @@ class DisplayManager(QObject):
         Returns whether the Visualizer's state changed (False: no owner, a retired manager, or no change).
         """
         self._settings_session_parked = bool(parked)       # recorded like _display_power_on: an owner built later inherits it
+        if not self._retired:
+            self._project_settings_paused(bool(parked))
         owner = self._quick_visualizer_owner
         if owner is None or self._retired:
             return False
@@ -3518,6 +3522,20 @@ class DisplayManager(QObject):
         except Exception:
             logger.exception("[SETTINGS_SESSION] Visualizer park edge failed parked=%s", parked)
             return False
+
+    def _project_settings_paused(self, paused: bool) -> None:
+        """The session's PAUSED overlay on every live display (operator, 6 Dec): in over ``SETTINGS_PAUSED_FADE_IN_S``,
+        out over ``RENEWAL_FADE_IN_S`` with the exit's renewal. Visual only; a display that refuses is logged."""
+
+        fade = SETTINGS_PAUSED_FADE_IN_S if paused else RENEWAL_FADE_IN_S
+        for unit in self._live_quick_units():
+            setter = getattr(unit.runtime.scene_controller, "set_settings_paused", None)
+            if not callable(setter):
+                continue
+            try:
+                setter(paused, fade_s=fade)
+            except Exception:
+                logger.debug("[SETTINGS_SESSION] PAUSED overlay edge failed screen=%s", unit.screen_index, exc_info=True)
 
     def is_selection_suspended(self) -> bool:
         """No selected physical screen is present in this generation."""

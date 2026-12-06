@@ -129,7 +129,7 @@ class _Display:
 
 
 @pytest.fixture
-def scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
+def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     """The journal rig over the real store, with the real manager composed from that store (analog clock without its
     ticking seconds hand so a frame is stable, dimming on) and the first display ready to read back."""
     settings_manager.set("widgets.clock.show_seconds", False)
@@ -166,6 +166,18 @@ def scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
         if not manager._retired:
             manager.retire_runtime()
         qt_app.processEvents()
+
+
+@pytest.fixture
+def scene(composed_scene, monkeypatch):
+    """``composed_scene`` without the open session's PAUSED overlay: these gates read the edits' own pixels against the
+    frame before the session. The overlay itself, and an edit seen through it, are proven in
+    ``tests/test_settings_paused_overlay.py``."""
+    from rendering.quick.scene_controller import QuickSceneController
+
+    monkeypatch.setattr(QuickSceneController, "set_settings_paused", lambda self, paused, *, fade_s=0.0: False)
+    return composed_scene
+
 
 
 def _another(old, kind):

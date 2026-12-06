@@ -73,6 +73,20 @@ Item {
         }
     }
 
+    // An open Settings session (operator, 6 Dec): the whole display dims behind a bold centred PAUSED while the
+    // Visualizer is parked, fading in at the open and out with the exit's renewal. Set only at the session's park edges
+    // (QuickSceneController.set_settings_paused); nothing is drawn or animated at rest, and it takes no input.
+    property bool settingsPaused: false
+    property int settingsPausedFadeMs: 0
+    property real settingsPausedOpacity: settingsPaused ? 1.0 : 0.0
+    Behavior on settingsPausedOpacity {
+        enabled: displayScene.settingsPausedFadeMs > 0
+        NumberAnimation {
+            duration: displayScene.settingsPausedFadeMs
+            easing.type: Easing.InOutSine
+        }
+    }
+
     // Wall-time wallpaper transitions are rendered by BackgroundRenderItem,
     // not by an animating QML property. FrameAnimation supplies Qt Quick's
     // native animation-driver tick; this per-display gate requests the custom
@@ -388,6 +402,35 @@ Item {
         normalSubmenuSurfaceColor: displayScene.contextSubmenuNormalSurfaceColor
         surfaceBackdrop: displayScene.contextMenuSurfaceBackdrop
         z: 300
+    }
+
+    Item {
+        id: settingsPausedOverlay
+        objectName: "settingsPausedOverlay"
+        anchors.fill: parent
+        opacity: displayScene.settingsPausedOpacity
+        visible: opacity > 0.0
+        enabled: false
+        z: 250
+
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: 0.45                  // live edits stay judgeable behind it (L2-c)
+        }
+
+        Text {
+            objectName: "settingsPausedLabel"
+            anchors.centerIn: parent
+            text: "PAUSED"
+            color: "white"
+            font.family: "Jost"
+            font.bold: true
+            font.pixelSize: Math.max(24, Math.round(parent.height * 0.07))
+            font.letterSpacing: font.pixelSize * 0.12
+            style: Text.Raised
+            styleColor: "#66000000"
+        }
     }
 
     Rectangle {
