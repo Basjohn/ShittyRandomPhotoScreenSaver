@@ -834,7 +834,7 @@ class ThreadManager:
                 logger.warning(
                     "Task %s cancelled by lifecycle: %s (pool=%s category=%s func=%s)",
                     task.task_id,
-                    e,
+                    str(e),     # the text: a handler that keeps its last record must not keep the worker's frames
                     pool_type.value,
                     task.category,
                     _callable_debug_name(task.func),
