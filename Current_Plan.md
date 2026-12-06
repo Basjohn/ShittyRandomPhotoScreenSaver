@@ -162,14 +162,32 @@ Steps
    route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
+   **Next, in this order (7 Dec; each line names its box):**
+   1. Arctic Shift's HTTP failure surfaced as a CORE THREADING error with a traceback (operator's run, 7 Dec: HTTP 422
+      for r/SubredditDrama): the side-defect box under "Remaining Settings interaction cases".
+   2. PAUSED and the dim hold until the renewed layer's fade-in has finished behind them (operator, 7 Dec): the
+      box under "Live settings L4".
+   3. L6-b (first authoritative frame after the renewal) with L4-b (interruptions of the renewal's fade): one owner,
+      one test file (`tests/test_settings_exit_renewal.py`).
+   4. The two runtime-observed classification gaps (`widgets.system_audio_osd.inactivity_ms`,
+      `transitions.activation` force a full rebuild): "Remaining Settings interaction cases".
+   5. The four Qt precise-timer downgrade warnings, owners first (same section).
+   6. L4-a (what still jumps outside the renewal's fade), then L4-d (recovery branches).
+   7. Remaining interaction cases: the parked Visualizer's monitor transfer proof, the typography rebuild class, the
+      real-dialog Undo/Redo check, outside-effect labels.
+   8. L5: L5-b, L5-d, L5-i (the Dashboard's closure).
+   9. L2 leftovers (L2-b..L2-e boxes), the L3 audit findings and the clock Edit-box measurement.
+   10. L7-a, L7-c, then L7-b and L7-d (closure, docs).
+   11. "Settings window: remaining checks" (the lead's real-window pass; the 5 Dec batch's unread failures).
+   Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
    CPU cost (the Performance box), further measured GPU work, the general optimisation gates, the json and per-key
    settings residuals step 7 does not remove.
-   - GPU use per mode at 4K fullscreen is a headline figure here (operator, 29 Nov): on the RTX 4090 Neon Lake about 90
-     %, Bubble 88 %, Extruded Bubble 95 %, Waveform 30-60 %, "absolutely mammoth figures for a 4090".
+   - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
+     optimizations significantly." Waveform on Vulkan and the Vulkan path's per-frame cost lead step 8 (boxes 8.W and
+     8.V); the 29 Nov 4K figures for Bubble (88 %) and Extruded Bubble (95 %) are history.
    - Every take records the saver's GPU % and GPU ms per frame (`usage_sampler`'s engine counters, as `preflip_pack`
-     does) next to fps, and each mode gets a GPU budget box with its own root cause (Bubble's 88 % first: it is the
-     least expected).
+     does) next to fps, and each mode gets a GPU budget box with its own root cause.
    - Operator, 29 Nov: no live or load session now ("pageantry", optimisations are known to be needed); first a targeted
      4K measurement of every mode through the scripts, then the optimisation plan.
    - Each optimisation passes fast checks: its fidelity (native before against after by stored digests, touched layers
@@ -237,7 +255,17 @@ Context
 
 Checklist
 
-- [ ] 8.0 The broad per-frame fault, first (operator, 29 Nov: "There is a broad architectural performance fault. Even
+- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Two halves, cadence untouched: (a) the draw rate, 52.6 a second on
+  Vulkan against 83.6 on OpenGL from the same 90 revisions a second (29 Nov, D1, `anything_mixed2`; Sphere on the same
+  Vulkan loop draws 89.8, so the wait is Waveform's route): step 6's box owns the attribution (UpdateRequest delivery,
+  the native request, swap and next frame-begin), and the fix lands at the route's owner, never by changing the
+  publication rate, swap interval or pacer; (b) its GPU cost, 3.93 ms a frame at 4K expanded (29 Nov survey), then the
+  floor PNG/slope decode off the GUI edge (step 6). Fidelity by stored digests, reactivity by the store compare.
+- [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
+  28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
+  like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
+  per-frame cost outside the mode's passes.
+- [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on Vulkan,
   D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 % (median ~26
   %), dwm.exe 0.2-1.3 % (not composited), the GPU at ~750 MHz and 50-57 W against 36 W idle. About 2.9 ms busy a frame
@@ -324,11 +352,10 @@ Checklist
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
-- [ ] 8.4 Extruded Bubble: shells 3.44 ms, near_defocus 1.13, the backdrop's shafts 0.69. The canary (operator, 30 Nov):
-  at 4K fullscreen on Vulkan it holds the GPU ~86-88 % busy at full clock (2761 MHz, E1's clean takes), before any
-  optimisation. After step 7 Settings passes, ahead of 8.3 round 2 in the remaining GPU
-  queue.
-  - [ ] Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds a
+- [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
+  resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
+  the fused near-lens fade defect below and the near-defocus residual above.
+  - [x] (Superseded, operator 7 Dec.) Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds a
     4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
     saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
     extrusion, near-lens defocus, volumetric shafts, MSAA at 4K, transparency) and the known traps behind each, mapped
@@ -363,6 +390,7 @@ Checklist
   scan to the empty set and synthetic spellings prove the scan still sees a member.
 - [x] Studio trace isolation: `tests/test_studio_frame_trace_isolation.py` passes 6 of 6 (7 Dec); the five failures
   this box named are gone.
+- Resume at step 7's "Next, in this order (7 Dec)" list in section 1's Order: it names each open box in turn.
 - Resume in the latest order: step 7 Settings persistence and live settings (1B.8's live-settings headings own the
   next actions). Reuse accepted reference sets and proof tooling for affected changes only. The lead owns checkpoints
   and next dispatch.
@@ -1973,6 +2001,14 @@ Checklist
   real jump through existing owners. Gate: each exit has exactly the renewal's lane fade and one Visualizer
   activation fade, never a second; a compositor change lands under the hidden lanes/parked Visualizer or is seamless.
   No new fade manager, latch repurposing or recurring observer/timer.
+- [ ] PAUSED and the dim hold until the renewed layer has faded in behind them (operator, 7 Dec: "when exiting
+  settings the PAUSED+DIM should ideally last until the refade in is complete behind it"). Today one scalar opens the
+  reveal gates while PAUSED lifts (overlay = 1 - gate). Becomes two phases on the same start-up coordinator: the
+  renewed widgets and Visualizer fade in under a held PAUSED and dim, then PAUSED and the dim fade out. The re-freeze
+  stays at the end of the whole reveal; a reopen mid-reveal, a start-up reveal still waiting and the abandoned-open
+  path keep their current rules. Proof in `tests/test_settings_paused_overlay.py` and
+  `tests/test_settings_exit_renewal.py` (phase order, PAUSED at full until the gates are open, a negative control),
+  and an offscreen strip over a real wallpaper.
 - [ ] L4-b Interruptions of the renewal's fade (S): Settings reopened mid-fade, display power off or lock mid-fade,
   Edit/Custom Layout or the takeover glyph during the fade, the deferred re-freeze across a reopen or a replacement.
   Gate: never permanently hidden lanes or black, never a double fade, never a freeze while a session is open. Cases
@@ -2176,6 +2212,12 @@ Checklist
   control) and the overlay pixels (the half frame is the even blend of shown and gone over the widgets while the dim
   holds outside). Contact sheets over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/` (the close:
   `20261206_close_fade_out_strip/`).
+- [ ] Side defect (operator's run, 7 Dec): Arctic Shift answered HTTP 422 for r/SubredditDrama (undocumented; its
+  README's documented failure is a query timeout that a retry may clear) and the provider's `RedditProviderHttpError`
+  escaped `RedditRuntimeService.fetch`'s IO task, so ThreadManager logged a CORE THREADING error with a traceback. The
+  chain providers raise `RedditProviderUnavailableError` for remote failures; the standalone Arctic Shift provider
+  must too (the reservoir is kept, the runtime's backoff retries). Tests: 422, 429 and a timeout end as an expected
+  failure; a code fault still reports (control).
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
