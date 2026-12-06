@@ -47,10 +47,10 @@ from __future__ import annotations
 
 from typing import Any
 
-EDIT_NAMES = ("family", "chrome", "dimming", "look", "otherlook", "unknown", "revert")
+EDIT_NAMES = ("family", "chrome", "dimming", "look", "otherlook", "capability", "mode", "unknown", "revert")
 EDIT_EXPECTS = ("live", "close-apply", "rebuild")
 LIVE_NAMES = frozenset({"family", "chrome", "dimming"})
-HELD_NAMES = frozenset({"look", "otherlook", "unknown"})
+HELD_NAMES = frozenset({"look", "otherlook", "capability", "mode", "unknown"})
 #: How long the runner waits (``_later``) for the queued drain after the edits and after the revert.
 DEFAULT_DRAIN_MS = 400
 
@@ -105,10 +105,10 @@ def check_edit_spec(spec: dict) -> None:
         raise ValueError("--settings-session edit=unknown stands alone (it blocks every later edit); only revert may follow")
     reverted = "revert" in names
     if expect == "live" and not reverted and any(name in HELD_NAMES for name in others):
-        raise ValueError("--settings-session expect=live takes family, chrome, dimming (look, otherlook, unknown "
+        raise ValueError("--settings-session expect=live takes family, chrome, dimming (look, otherlook, mode, capability, unknown "
                          "need expect=close-apply or rebuild, or a revert)")
-    if expect == "close-apply" and not reverted and (not others or any(name not in {"look", "otherlook"} for name in others)):
-        raise ValueError("--settings-session expect=close-apply takes look and otherlook")
+    if expect == "close-apply" and not reverted and (not others or any(name not in {"look", "otherlook", "mode", "capability"} for name in others)):
+        raise ValueError("--settings-session expect=close-apply takes look, otherlook, mode and capability")
     if expect == "rebuild" and (reverted or others != ["unknown"]):
         raise ValueError("--settings-session expect=rebuild takes edit=unknown alone")
 
@@ -257,8 +257,28 @@ def plan_unknown(manager) -> dict:
     raise EditUnavailable("no Clock leaf is both consumed at runtime and unknown to the live classifier")
 
 
+def plan_capability(manager) -> dict:
+    key = "widgets.family_activation.clocks"
+    old = _read(manager, key, None)
+    if not isinstance(old, bool):
+        raise EditUnavailable(f"{key} is not a readable boolean")
+    return _plan(key, old, not old, "canonical Clocks family capability")
+
+
+def plan_mode(manager) -> dict:
+    from core.settings.visualizer_mode_registry import resolve_admissible_enabled_modes, is_mode_available_on_backend
+
+    key = f"{_VISUALIZER}.mode"
+    old = _read(manager, key, None)
+    activation = _read(manager, f"{_VISUALIZER}.mode_activation", None)
+    for mode in resolve_admissible_enabled_modes(activation):
+        if mode != old and is_mode_available_on_backend(mode):
+            return {**_plan(key, old, mode, "another admitted mode on the active renderer backend"), "mode": mode}
+    raise EditUnavailable("no other admitted Visualizer mode has a renderer on the active backend")
+
+
 PLANNERS = {"family": plan_family, "chrome": plan_chrome, "dimming": plan_dimming, "look": plan_look,
-            "otherlook": plan_otherlook, "unknown": plan_unknown}
+            "otherlook": plan_otherlook, "capability": plan_capability, "mode": plan_mode, "unknown": plan_unknown}
 
 
 def make_edit(name: str, manager) -> dict:
@@ -425,7 +445,7 @@ def _judge_while_open(gates: _Gates, index: int, record: dict) -> dict:
             gates.add("while_open", index, NOT_PROVEN if state == "unknown" else PASS,
                       f"chrome {edit['key']}: {chrome} (live_applies {view.get('live_applies')}, live_failed "
                       f"{view.get('live_failed')!r})")
-        elif name in {"family", "dimming"}:
+        elif name in LIVE_NAMES:
             if state == "presented" and view.get("live_applies", 0) >= 1:
                 gates.add("while_open", index, PASS, f"{name} {edit['key']} presented live (live_applies {view['live_applies']})")
             elif state in ("held", "failed"):
@@ -539,12 +559,16 @@ def _judge_close(gates: _Gates, index: int, cycle: dict, record: dict, expect: s
         problems.append(f"display identities changed {differences[:3]}")
     if generation[0] != generation[1]:
         problems.append("the generation changed")
-    wants_activation = effective == "close-apply" and "look" in names
+    wants_activation = effective == "close-apply" and bool({"look", "mode"} & set(names))
     if wants_activation and len(admitted) != 1:
         problems.append(f"expected one admitted same-mode activation at the close, saw {len(admitted)}")
+    if wants_activation and "mode" in made and len(admitted) == 1 and admitted[0].get("mode") != made["mode"]["new"]:
+        problems.append(f"mode activation targeted {admitted[0].get('mode')!r}, expected {made['mode']['new']!r}")
     if not wants_activation and activations:
         problems.append(f"{len(activations)} activation(s) at the close, none expected")
-    if not record.get("activation_observed", True) and wants_activation:
+    activation_observed = (record.get("mode_activation_observed", False) if "mode" in names
+                           else record.get("activation_observed", True))
+    if not activation_observed and wants_activation:
         problems = [p for p in problems if "activation" not in p]
         gates.add("close", index, NOT_PROVEN, "the activation could not be observed (no owner hook installed)")
         return

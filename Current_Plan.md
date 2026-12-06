@@ -2102,10 +2102,8 @@ Context
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Run the existing bounded mixed lifecycle check (L6, about ten cycles maximum);
-     record owner/resource release, recovery reasons and authoritative-frame return. Resolve observed failures.
-     First reconcile the harness's actual recipes with the requested mix; its current edit names do not yet drive
-     capability flips, Settings mode changes or runtime Edit. Extend that driver only as necessary, not a second harness.
+  1. [ ] Resolve the remaining bounded-run evidence in L6-a using the two reserved cycles only where needed.
+     Preserve the raw failures and acceptance limits; no repeated soak or second harness.
   2. [ ] Scope remaining current-product live changes from that evidence. Start with Widget theme handling through
      existing fade/commit owners only where needed (L4); keep SMP and optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
@@ -2297,13 +2295,14 @@ Context
 
 - Source: design doc section 6 (L4), gate A5. The least-disruption hierarchy (standing contracts) decides which rung
   a change takes; L4 builds rungs 3 and 4 of it. Nothing here touches refresh, vsync or pacer cadence.
-- [ ] L4-a Route Settings changes through the fades that exist (M, was L): no new fade is built. The Visualizer
-  owner already fades out, commits and fades in on a mode switch, a park and a takeover
-  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`), and the widget layer has its reveal and host
-  fades (`engine/display_manager.py`, `rendering/quick/widgets/host.py`). First a short read-only list of which
-  existing fade owns each region; then a Settings change that cannot be seamless asks that owner for its fade
-  around the commit. Gate: a seamless change shows no fade; a discontinuous one shows exactly one. Build something
-  only where the list shows a region with no fade owner, and say so before building.
+- [ ] L4-a Route Settings changes through the fades that exist (M, was L): the source inventory is in the readiness
+  doc, "Current fade ownership and Widget theme boundary". Establish a coordinated Widget theme commit at the
+  Settings/display owners: constant typography, theme-dependent family geometry and Visualizer-card construction
+  currently force a generation rebuild. Correct these retained-input seams so a supported theme change preserves
+  the display generation; rebuild is recovery only for a failed scoped update (operator, 6 Dec).
+  Reuse the Visualizer transition clock and authored host fades; takeover cover and startup reveal have different
+  owners and cannot become general theme latches. Gate: seamless changes show no fade, discontinuous changes
+  exactly one; no recurring observer/timer or new fade manager.
 - [ ] L4-b Fade cases the existing fades do not already cover (S, was M): only what a Settings session adds, a
   second request while one runs and Settings closing mid-fade. Gate: never a permanent black, never a double fade.
   Cases the owners already test (target loss, scene loss, device loss) are cited, not rebuilt.
@@ -2343,24 +2342,24 @@ Context
   cycle counts beyond what shows a trend, each run done once; a count below is a ceiling, not a target.
 - Sized down 5 Dec from seven boxes to three: the cycle driver, the census and the open-session check are parts of
   the one run, not boxes of their own; failure reporting is L4-d's (every rebuild and refusal names its reason).
-- [ ] L6-a One mixed run (M, gates A1, A6, A9): first add only missing recipes to the existing Settings-session
-  driver (current recipes cover appearance/revert/unknown keys, not capability, mode or Edit). Supply a test-owned
-  profile through its existing `appdata_root` preparation seam, exposing a CLI argument if needed; do not copy the
-  operator profile. Then run at most ten completed cycles total, spanning no-change, appearance edit, capability
-  on/off, mode switch, Edit and forced fallback, one
-  record per cycle with the counters that already exist (private bytes, GPU memory, thread and QObject counts,
-  capture and beat engine instances, display roots). No second harness. Pass: a no-change session keeps
-  every owner identity and the store revision; no growth per cycle beyond a bounded, explained cache; a parked
-  Visualizer does no work; one capture and one beat engine; no collection of 10 ms or more at frame time beyond the
-  baseline, the unfrozen count back at baseline after each close. Negative control: a forced rebuild fails the identity
-  gate. The GC part measures what is built (a kept session never thaws or freezes; its close collects the dialog's
-  garbage once while the Visualizer is still parked; a deferred first-reveal freeze is separately labelled) and what
-  L3 adds (owners retired inside a frozen generation must not pile up in it). Use this run's warmed baseline, not
-  the old operator session's absolute heap count. The operator's condition is that the frozen-GC costs do not return,
-  so compare `[GC_POLICY]` slow collections and freeze ms across these cycles, with no separate run. The trace shows
-  whether the live 64-152 ms spikes at Waveform preset switches are collections. Offscreen part of the same box: a
-  session left open keeps the generation unfrozen and accumulates nothing, proved by state after simulated idle
-  turns, not by waiting.
+- [ ] L6-a Resolve the bounded mixed run's remaining evidence (gates A1, A6, A9). Eight of the ten total
+  completed-cycle ceiling are used. Do not repeat the mixed run or add a soak. Raw state and original failed summary
+  stay unchanged under `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
+  `settings_session_reanalysis.json` records explicit recipe corrections and current analyzer results.
+  - [ ] Use at most two remaining cycles to verify the real mode-request hook and the equal-catalogue publication
+    correction. Test-owned profile, invisible windows, recorded input and no added load; no operator preset reads.
+  - [ ] Resolve the unfrozen-return failures without relaxing budgets: read-only catalogue publication replaced the
+    startup-frozen immutable graph with equivalent unfrozen colours. The equality guard has focused proof; measure
+    the corrected route. Track frozen, unfrozen and total counts separately, and retain the original failed gate.
+  - [ ] Attribute the whole-run private-memory slope (4.757 MB/cycle) and recovery's 954.4 MB sample. The kept-cycle
+    fit (0.174 MB/cycle) is diagnostic only; it does not replace the original 0.3 MB/cycle gate or prove that recovery
+    released its memory. Reconcile bounded cache/driver costs from existing census before changing a runtime owner.
+  - [ ] Complete missing resource evidence through existing counters where possible: total GPU bytes and Beat/Capture
+    instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
+  - [ ] Keep-session GC policy: no freeze/thaw or frame-time collection; one close collection while parked, within
+    the existing limit. Declared full recovery retains its thaw/barrier/collect/freeze route and exact timings.
+    The open-session idle proof uses simulated turns, not a long wait. Resource acceptance remains open until its
+    missing/failed evidence is resolved; two later checks cannot establish a long-run leak trend.
 - [ ] L6-b First frame after a change (S, gate A7): one mode per renderer family after a live change, a
   re-admission and a fallback: no stale frame, bar or geometry.
 - [ ] L6-c Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under

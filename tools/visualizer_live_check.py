@@ -1121,6 +1121,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "back (as tools/d1_run.py --setting); a refused key fails the run (exit 6)")
     parser.add_argument("--no-updates", action="store_true",
                         help="the saver's --noupdates: cached feeds, mail and weather, no live network")
+    parser.add_argument("--profile-source", type=Path, metavar="APPDATA_ROOT",
+                        help="copy profiles from this explicit root instead of the operator's AppData; "
+                             "use a test-owned root for synthetic lifecycle checks (no fallback if missing)")
     parser.add_argument("--no-perf-hud-text", action="store_true",
                         help="suppress PERF HUD text writes for a timing control while retaining PERF sampling")
     parser.add_argument("--process-samples", action="store_true",
@@ -1254,7 +1257,7 @@ def _session_text(spec: dict) -> str:
              "control": "control", "grow": "grow", "variant": "variant", "maps": "maps",
              "hold_ms": "hold", "hold_cycle": "hold_cycle", "transition": "transition",
              "census": "census", "tab_first": "tab_first", "exit": "exit",
-             "edit": "edit", "still": "still", "drain_ms": "drain", "resume_s": "resume"}
+             "edit": "edit", "still": "still", "drain_ms": "drain", "resume_s": "resume", "mix": "mix"}
     return ",".join(f"{names[key]}={value}" for key, value in spec.items())
 
 
@@ -1354,7 +1357,8 @@ def _measure(args, out: Path, clip: Path | None) -> int:
 
     overrides = {key: json.loads(value) for key, value in (item.split("=", 1) for item in args.set)}
     args.setting, overrides = split_mode_settings(args.mode, args.setting, overrides)
-    _prepare_profile(out, None if args.mode == "none" else args.mode, args.preset, overrides)
+    _prepare_profile(out, None if args.mode == "none" else args.mode, args.preset, overrides,
+                     appdata_root=args.profile_source)
     if overrides:
         (out / "applied_overrides.json").write_text(json.dumps(overrides, indent=1), encoding="utf-8")
     load =None if args.load == "none" else _start_load(args.load, args.seconds + 60, out)
@@ -1493,6 +1497,7 @@ def _measure(args, out: Path, clip: Path | None) -> int:
         (out / "summary.json").write_text(json.dumps({
             "kind": "settings_session", "mode": args.mode, "seconds": args.seconds, "expect": session.get("expect"),
             "spec": args.settings_session, "runner_returncode": runner.returncode, "passed": not session["failures"],
+            "acceptance": session.get("acceptance", {"scope": "implemented_gates"}),
             "failures": session["failures"], "gates": session.get("gates"),
             "process_samples": len(power_samples or ()), "detail": "settings_session_summary.json"},
             indent=1, default=str), encoding="utf-8")

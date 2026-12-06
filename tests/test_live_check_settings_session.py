@@ -94,7 +94,8 @@ def _state(cycles, gc_slow=(), events=(), window_swaps="default"):
 
 
 def _run(cycles, spec=None, **kwargs):
-    return analyse_settings_session(_state(cycles, window_swaps=kwargs.get("window_swaps", "default")),
+    events = _mixed_gc_events(cycles) if (spec or {}).get("mix") else ()
+    return analyse_settings_session(_state(cycles, events=events, window_swaps=kwargs.get("window_swaps", "default")),
                                     spec=spec or SPEC, returncode=0,
                                     trace_events=kwargs.get("trace_events", _events(cycles)), samples=None)
 
@@ -108,6 +109,256 @@ def _with_z(cycle, **z):
 
 def _clean():
     return [_cycle(i, 20_000 * MS + i * 8_000 * MS) for i in range(3)]
+
+
+def test_mixed_spec_is_bounded_and_owns_each_recipe():
+    from tools.live_check_settings_session import MIXED_RECIPES
+
+    spec = parse_settings_session("mix=1,still=0")
+    assert spec["cycles"] == len(MIXED_RECIPES) <= 10
+    assert parse_settings_session(f"mix=1,cycles={len(MIXED_RECIPES)}") == parse_settings_session("mix=1")
+    for suffix in ("cycles=10", "negative=rebuild", "edit=look,expect=close-apply", "exit=1", "control=1", "mix=2"):
+        with pytest.raises(ValueError):
+            parse_settings_session("mix=1," + suffix)
+
+
+def _mixed_cycles():
+    from tests.test_live_check_settings_edits import _closeapply, _edit_cycle, _made, _view, _rebuild
+    from tools.live_check_settings_session import MIXED_RECIPES
+
+    cycles = []
+    for index, recipe in enumerate(MIXED_RECIPES):
+        name = recipe["name"]
+        if name == "appearance":
+            cycle = _closeapply(index)
+        elif name.startswith("capability-"):
+            new = name == "capability-on"
+            made = _made("capability", "widgets.family_activation.clocks", "widgets.family_activation", old=not new, new=new)
+            cycle = _edit_cycle(index, [made], drain=_view(outstanding=["widgets.family_activation"]))
+        elif name == "mode":
+            made = _made("mode", "widgets.spotify_visualizer.mode", "widgets.spotify_visualizer", old="a", new="b")
+            cycle = _edit_cycle(index, [made], drain=_view(outstanding=["widgets.spotify_visualizer"]),
+                                activations=[{"phase": "closing", "layer": "owner", "result": True, "mode": "b"}])
+            cycle["edits"]["mode_activation_observed"] = True
+        elif name == "forced-rebuild":
+            cycle = _rebuild(index)
+        else:
+            cycle = _cycle(index, 20_000 * MS + index * 8_000 * MS)
+        cycle["recipe"] = dict(recipe)
+        if recipe["edit"]:
+            cycle["writes_observed"] = True
+            cycle["writes"] = {"open": [key for made in cycle["edits"]["made"] for key in made["observed_keys"]]}
+        if name == "runtime-edit":
+            cycle["runtime_edit"] = {"started": True, "active_before_request": True, "active_at_open": False,
+                                     "owner": 77, "owner_at_open": 77}
+        cycles.append(cycle)
+    return cycles
+
+
+def test_mixed_private_rebuild_diagnostic_does_not_hide_the_whole_run_growth_failure():
+    cycles = _mixed_cycles()
+    cycles[6]["after"]["memory"]["private_mb"] += 700
+    result = _run(cycles, parse_settings_session("mix=1,still=0"))
+    diagnostic = result["gates"]["A1"]["private_diagnostics"]
+    assert diagnostic["kept_slope_mb_per_cycle"] == 0
+    assert result["gates"]["A1"]["private_slope_mb_per_cycle"] > 0.3
+    assert any("private memory grows" in failure for failure in result["failures"])
+
+
+def test_mixed_run_reuses_edit_and_nochange_gates_and_records_honest_resource_gaps():
+    cycles = _mixed_cycles()
+    result = _run(cycles, parse_settings_session("mix=1,still=0"))
+    assert result["failures"] == []
+    assert result["expect"] == "mixed"
+    assert result["acceptance"]["scope"] == "implemented_gates"
+    assert result["acceptance"]["resource_proof"] == "incomplete"
+    assert {"gpu_total_bytes", "beat_engine_instances", "capture_instances"} <= set(result["acceptance"]["missing"])
+    fallback = result["gates"]["recipes"][-2]
+    assert fallback["identity_negative_control"] == {"identities_preserved": False, "detected": True}
+    assert fallback["gates"]["verdicts"]["close"]["status"] == "pass"
+    trend = result["gates"]["resources"]
+    assert trend["warmed"]["tracked"] == cycles[0]["after"]["gc"]["tracked"]
+    assert trend["cycles"][-1]["delta_from_warm"]["tracked"] == 0
+    assert trend["cycles"][-1]["after"]["threads"] is None
+    assert "threads" in trend["cycles"][-1]["missing"]
+    assert trend["cycles"][-1]["instance_count_status"] == "not_proven"
+
+
+@pytest.mark.parametrize("phase", ["requested", "open", "closing"])
+def test_mixed_edited_cycle_rejects_unrelated_runtime_writes_in_every_phase(phase):
+    cycles = _mixed_cycles()
+    # The per-edit observer captured only the declared Visualizer write. The outer cycle observer also sees this.
+    cycles[1]["writes"].setdefault(phase, []).append("accessibility.dimming.opacity")
+    result = _run(cycles, parse_settings_session("mix=1,still=0"))
+    assert any("runtime writes outside the declared recipe edits" in failure and phase in failure
+               for failure in result["failures"])
+    assert result["cycles"][1]["unattributed_runtime_writes"] == {phase: ["accessibility.dimming.opacity"]}
+
+
+def test_mixed_attribution_accepts_canonical_root_and_leaf_notifications_but_requires_outer_observer():
+    cycles = _mixed_cycles()
+    expected_leaf = cycles[1]["edits"]["made"][0]["key"]
+    cycles[1]["writes"] = {"open": [expected_leaf, "widgets.spotify_visualizer", "ui.dialog_geometry"]}
+    assert _run(cycles, parse_settings_session("mix=1,still=0"))["failures"] == []
+    cycles[1]["writes_observed"] = False
+    result = _run(cycles, parse_settings_session("mix=1,still=0"))
+    assert any("NOT PROVEN" in failure and "cycle-wide store observer" in failure for failure in result["failures"])
+    assert result["acceptance"]["resource_proof"] == "incomplete"
+
+
+def test_mixed_warm_cycle_allows_only_runtime_inert_ui_initialization():
+    cycles = _mixed_cycles()
+    cycles[0]["writes"] = {"requested": ["ui.last_tab_key", "ui.last_tab_index"], "closing": ["ui.dialog_geometry"]}
+    cycles[0]["writes_observed"] = True
+    cycles[0]["after"]["counters"]["store_change_marker"] = [8, 9]
+    assert _run(cycles, parse_settings_session("mix=1,still=0"))["failures"] == []
+    cycles[0]["writes"]["requested"].append("widgets.clock")
+    assert any("writes with a runtime consumer" in failure
+               for failure in _run(cycles, parse_settings_session("mix=1,still=0"))["failures"])
+
+
+def test_ui_writes_after_warmup_and_unattributed_warm_revisions_still_fail():
+    cycles = _mixed_cycles()
+    cycles[-1]["writes"] = {"closing": ["ui.dialog_geometry"]}
+    assert _run(cycles, parse_settings_session("mix=1,still=0,browse=0"))["failures"]
+    cycles = _mixed_cycles()
+    cycles[0]["after"]["counters"]["store_change_marker"] = [8, 9]
+    assert any("with no attributed write" in failure
+               for failure in _run(cycles, parse_settings_session("mix=1,still=0"))["failures"])
+
+
+def _mixed_gc_events(cycles):
+    events = []
+    for cycle in cycles:
+        index = cycle["index"]
+        events.extend([{"event": "close_called", "index": index},
+                       {"event": "dialog_close_accepted", "generation": cycle["dialog_at_close"]}])
+        if cycle.get("recipe", {}).get("expect") == "rebuild":
+            events.extend([{"event": "reveal_freeze_edge", "session_open": True, "at": 1.0},
+                           {"event": "freeze", "result": True, "session_open": True, "phase": "closing", "at": 1.1}])
+        else:
+            events.append({"event": "collect_closed_settings_session", "ms": 5.0, "session_open": True})
+        events.append({"event": "cycle_complete", "index": index})
+    return events
+
+
+def _mixed_gc_recovery_state():
+    cycles = _mixed_cycles()
+    events = _mixed_gc_events(cycles)
+    slow = [{"generation": 2, "ms": 77.0, "phase": "collect_retired_generations", "session_open": True,
+             "perf_ns": cycles[6]["close_perf_ns"] + MS}]
+    return _state(cycles, events=events, gc_slow=slow)
+
+
+def test_mixed_declared_rebuild_gc_recovery_is_distinct_from_the_seven_kept_closes():
+    state = _mixed_gc_recovery_state()
+    result = analyse_settings_session(state, spec=parse_settings_session("mix=1,still=0"), returncode=0,
+                                      trace_events=_events(state["cycles"]))
+    assert result["failures"] == []
+    gc_gate = result["gates"]["A9"]
+    assert gc_gate["close_collections_ms"] == [5.0] * 7
+    assert gc_gate["slow_collections_while_open"] == 0
+    assert gc_gate["declared_rebuild_recovery"]["cycles"] == [6]
+    assert gc_gate["declared_rebuild_recovery"]["slow_collections"][0]["ms"] == 77.0
+
+
+@pytest.mark.parametrize("fault", ["freeze-open", "freeze-before-accepted-close", "slow-open", "wrong-slow-phase",
+                                  "kept-freeze", "kept-close-too-slow", "missing-kept-collection", "all-collections-missing",
+                                  "wrong-close-generation"])
+def test_mixed_rebuild_gc_exclusion_cannot_hide_open_gc_or_kept_close_faults(fault):
+    state = _mixed_gc_recovery_state()
+    events, cycles = state["events"], state["cycles"]
+    close = next(i for i, event in enumerate(events) if event["event"] == "close_called" and event["index"] == 6)
+    if fault in ("freeze-open", "freeze-before-accepted-close", "kept-freeze"):
+        position = close if fault == "freeze-open" else close + 1 if fault == "freeze-before-accepted-close" else 2
+        events.insert(position, {"event": "freeze", "result": True, "session_open": True, "at": 0.5,
+                                 "phase": "open" if fault == "freeze-open" else "closing"})
+    elif fault == "slow-open":
+        state["gc_slow_collections"][0]["perf_ns"] = cycles[6]["close_perf_ns"] - MS
+    elif fault == "wrong-slow-phase":
+        state["gc_slow_collections"][0]["phase"] = "open"
+    elif fault == "kept-close-too-slow":
+        from tools.live_check_settings_session import CLOSE_COLLECTION_LIMIT_MS
+        next(event for event in events if event["event"] == "collect_closed_settings_session")["ms"] = CLOSE_COLLECTION_LIMIT_MS
+    elif fault == "missing-kept-collection":
+        events.remove(next(event for event in events if event["event"] == "collect_closed_settings_session"))
+    elif fault == "all-collections-missing":
+        events[:] = [event for event in events if event["event"] != "collect_closed_settings_session"]
+    else:
+        events[close + 1]["generation"] = "wrong-dialog"
+    result = analyse_settings_session(state, spec=parse_settings_session("mix=1,still=0"), returncode=0,
+                                      trace_events=_events(cycles))
+    assert result["gates"]["A9"]["failures"]
+    if fault == "all-collections-missing":
+        assert any("0 close collections for 7 kept closes" in failure for failure in result["gates"]["A9"]["failures"])
+
+
+def test_a_worker_revision_restart_is_attributed_to_its_current_publish():
+    from tools.live_check_settings_session import _gate_resume_and_pacing
+
+    cycles = _clean()
+    events = _events(cycles)
+    reset = cycles[-1]["close_perf_ns"]
+    first_revision = next(rev for ts, kind, _s, rev, *_r in events if kind == 1 and ts >= reset)
+    events = [(ts, kind, screen, rev if ts < reset else rev - first_revision + 1, *rest)
+              for ts, kind, screen, rev, *rest in events]
+    failures, gates = [], {"A1": {}}
+    _gate_resume_and_pacing(cycles, events, [], gates, failures.append)
+    assert failures == []
+    assert all(row["revision_published_after_close"] for row in gates["A1"]["resume"])
+    assert max(publish_to_swap_ms(events, reset, events[-1][0])) == 6.0
+
+
+@pytest.mark.parametrize("fault", ["missing-recipe", "missing-edit", "kept-fallback", "edit-never-active",
+                                  "edit-not-canceled", "mode-wrong-target", "capability-wrong-direction",
+                                  "final-write", "park-broken", "warm-tracked-growth"])
+def test_mixed_actions_and_shared_gates_cannot_silently_pass(fault):
+    cycles = _mixed_cycles()
+    if fault == "missing-recipe":
+        del cycles[1]["recipe"]
+    elif fault == "missing-edit":
+        del cycles[1]["edits"]
+    elif fault == "kept-fallback":
+        cycles[-2]["after"] = copy.deepcopy(cycles[-2]["before"])
+    elif fault == "edit-never-active":
+        cycles[5]["runtime_edit"]["active_before_request"] = False
+    elif fault == "edit-not-canceled":
+        cycles[5]["runtime_edit"]["active_at_open"] = True
+    elif fault == "mode-wrong-target":
+        cycles[4]["activation_calls"][0]["mode"] = "wrong"
+    elif fault == "capability-wrong-direction":
+        cycles[2]["edits"]["made"][0]["new"] = True
+    elif fault == "final-write":
+        cycles[-1]["writes"] = {"open": ["widgets.clock"]}
+    elif fault == "park-broken":
+        cycles[1]["park_calls"].append({"parked": False, "phase": "open"})
+    else:
+        from tools.live_check_settings_session import TRACKED_RETURN_TOLERANCE
+        cycles[-1]["before"]["gc"]["tracked"] += TRACKED_RETURN_TOLERANCE + 1
+        cycles[-1]["after"]["gc"]["tracked"] += TRACKED_RETURN_TOLERANCE + 1
+    assert _run(cycles, parse_settings_session("mix=1,still=0"))["failures"]
+
+
+def test_runtime_edit_recipe_starts_the_display_managers_real_owner_and_records_refusal():
+    from types import SimpleNamespace
+    from tools.live_check_settings_session import SettingsSessionDriver
+
+    owner = SimpleNamespace(is_active=False)
+    seen = []
+    display = object()
+    def start(unit):
+        seen.append(unit)
+        owner.is_active = True
+        return True
+    manager = SimpleNamespace(displays=[display], _quick_custom_layout_owner=owner,
+                              _start_quick_custom_layout_session=start)
+    record = {}
+    SettingsSessionDriver._start_runtime_edit(SimpleNamespace(display_manager=manager), record)
+    assert seen == [display] and record["runtime_edit"]["active_before_request"] is True
+    manager.displays = []
+    record = {}
+    SettingsSessionDriver._start_runtime_edit(SimpleNamespace(display_manager=manager), record)
+    assert "no display" in record["runtime_edit"]["error"]
 
 
 def test_parse_takes_keys_and_rejects_unknown_ones():

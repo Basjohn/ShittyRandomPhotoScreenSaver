@@ -7,6 +7,28 @@ from tools.visualizer_live_check import _prepare_profile, parse_display_off
 from core.settings.visualizer_presets import resolve_visualizer_activation_payload
 
 
+def test_explicit_profile_source_reaches_copy_preparation_before_launch(tmp_path, monkeypatch):
+    from tools import visualizer_live_check as live
+
+    source = tmp_path / "private-profile-root"
+    args = live.build_parser().parse_args(["--mode", "spectrum", "--profile-source", str(source)])
+    calls = []
+    class CopyRefused(Exception):
+        pass
+    def refuse_copy(*positional, **keywords):
+        calls.append(keywords["appdata_root"])
+        raise CopyRefused
+    monkeypatch.setattr(live, "_prepare_profile", refuse_copy)
+    with pytest.raises(CopyRefused):
+        live._measure(args, tmp_path / "run", None)
+    assert calls == [source]
+
+
+def test_missing_explicit_profile_source_is_not_replaced_with_operator_data(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        _prepare_profile(tmp_path / "run", None, None, {}, appdata_root=tmp_path / "missing")
+
+
 def test_display_off_schedule_is_sorted_pairs_and_rejects_overlap_or_nonpositive_times():
     assert parse_display_off("50:10,20:5") == [(20.0, 25.0), (50.0, 60.0)]
     for bad in ("20:0", "0:5", "20:10,25:5", "x:1"):

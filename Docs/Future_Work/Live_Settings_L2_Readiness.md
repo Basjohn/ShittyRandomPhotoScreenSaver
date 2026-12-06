@@ -27,6 +27,20 @@ The selector's current profile condition, not shared input wiring, determines wh
 Restricted-desktop policy remains binding. `tests/test_settings_session_l1.py` drives the handler and canonical
 desktop predicate with Default, Winlogon and unknown-name fakes; this does not establish physical lock/unlock behavior.
 
+## Current fade ownership and Widget theme boundary (6 Dec)
+
+| Region | Existing owner | Settings boundary |
+|---|---|---|
+| Visualizer body / mode | `QuickDisplayVisualizerOwner` mode-transition clock | Mode/look activation already fades out, commits and fades in. Keep that single transaction; parked edits wait for close. |
+| Ordinary widget lanes under Expanded Visualizer | Scene controller `set_ordinary_widgets_covered` and ordinary host | Takeover-only transient cover, including presentation suspension. It excludes OSD and the Visualizer card; it is not a general theme commit gate. |
+| Individual widget / generation reveal | Host `fadeOpacity` / independent `startupRevealOpacity`, DisplayManager startup-reveal coordinator | Authored per-widget fades and generation admission retain their owners. Do not repurpose the startup latch for every Settings change. |
+| Widget theme typography and card construction | Scene-controller-owned `WidgetThemeTypography`, family binding and Visualizer card construction | `light` is constant for the generation. Theme changes block per-edit projection and force the logged close rebuild today. A fade alone cannot make this live. |
+
+The missing seam is a coordinated Widget theme commit that refreshes all theme-dependent retained inputs and geometry,
+including the constant typography input and the Visualizer card. L4 must establish that seam at the existing owners
+before admitting a theme key as live; no additional observer/timer or general fade manager is justified by this inventory.
+Unknown keys continue to use the labelled recovery path. This inventory is scope, not live-theme acceptance.
+
 ## 1. Historical dialog semantics
 
 There is no Save, no Apply and no Cancel button. The dialog has a title-bar close `x` (`ui/settings_dialog.py:180`);

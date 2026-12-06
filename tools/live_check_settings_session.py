@@ -80,7 +80,20 @@ from tools.live_check_settings_edits import (
 DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "first_s": 20.0, "reopen": 0,
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
             "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0,
-            "census": 0, "tab_first": 0, "exit": 0, "edit": "", "still": 1, "drain_ms": DEFAULT_DRAIN_MS, "resume_s": 0.0}
+            "census": 0, "tab_first": 0, "exit": 0, "edit": "", "still": 1, "drain_ms": DEFAULT_DRAIN_MS, "resume_s": 0.0,
+            "mix": 0}
+
+# A bounded script in the existing driver, with a single current-run warm baseline. No profile values are authored here.
+MIXED_RECIPES = (
+    {"name": "warm-nochange", "edit": "", "expect": "preserved"},
+    {"name": "appearance", "edit": "look", "expect": "close-apply"},
+    {"name": "capability-off", "edit": "capability", "expect": "close-apply"},
+    {"name": "capability-on", "edit": "capability", "expect": "close-apply"},
+    {"name": "mode", "edit": "mode", "expect": "close-apply"},
+    {"name": "runtime-edit", "edit": "", "expect": "preserved"},
+    {"name": "forced-rebuild", "edit": "unknown", "expect": "rebuild"},
+    {"name": "final-nochange", "edit": "", "expect": "preserved"},
+)
 #: ``resume=SECONDS`` adds the resume gate (``tools/live_check_resume.py``): a stretch of that length before the first
 #: session and one after the last has settled, frame time, tick-to-publish latency, revisions per second and private
 #: memory compared. It needs ``--process-samples`` for the memory figure and ``first`` and ``--seconds`` long enough for both.
@@ -123,7 +136,8 @@ def parse_settings_session(text: str) -> dict:
              "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
              "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int),
              "edit": ("edit", str), "still": ("still", int), "drain": ("drain_ms", int),
-             "resume": ("resume_s", float)}
+             "resume": ("resume_s", float), "mix": ("mix", int)}
+    supplied = set()
     for part in str(text).split(","):
         if not part.strip():
             continue
@@ -132,7 +146,16 @@ def parse_settings_session(text: str) -> dict:
         if not separator or key not in names:
             raise ValueError(f"--settings-session takes {', '.join(names)} as key=value, got {part!r}")
         field, kind = names[key]
+        supplied.add(key)
         spec[field] = kind(value.strip())
+    if spec["mix"] not in (0, 1):
+        raise ValueError("--settings-session mix takes 0 or 1")
+    if spec["mix"]:
+        if "cycles" in supplied and spec["cycles"] != len(MIXED_RECIPES):
+            raise ValueError(f"--settings-session mix=1 needs exactly {len(MIXED_RECIPES)} cycles")
+        if spec["edit"] or spec["negative"] or spec["variant"] or spec["control"] or spec["exit"] or spec["expect"] != "preserved":
+            raise ValueError("--settings-session mix=1 owns its edit, expect and control recipes")
+        spec["cycles"] = len(MIXED_RECIPES)
     if spec["cycles"] < 1 or spec["dwell_ms"] < 0 or spec["settle_ms"] < 0 or not math.isfinite(spec["first_s"]):
         raise ValueError(f"--settings-session needs positive cycles and times, got {text!r}")
     if spec["variant"] not in VARIANTS:
@@ -408,6 +431,7 @@ class SettingsSessionDriver:
         #: the Visualizer owner's activation entry is observed (``install``).
         self._stills = None
         self._owner_hooked = False
+        self._mode_owner_hooked = False
         self._installed = False
         self._gc_started_ns = 0
 
@@ -548,6 +572,16 @@ class SettingsSessionDriver:
 
             patches.append((owner_class, "request_preset_change", recorded_preset_change))
             self._owner_hooked = True
+            mode_change = getattr(owner_class, "request_mode_change", None)
+            if callable(mode_change):
+                def recorded_mode_change(owner, *args, **kwargs):
+                    result = mode_change(owner, *args, **kwargs)
+                    driver._note("activation_calls", {"layer": "owner", "kind": "mode", "result": bool(result),
+                                                      "mode": str(args[0] if args else kwargs.get("target_mode", ""))})
+                    return result
+
+                patches.append((owner_class, "request_mode_change", recorded_mode_change))
+                self._mode_owner_hooked = True
         if callable(in_place):
             patches.append((session_module, "_apply_appearance_in_place", recorded_in_place))
         patches += [(session_module, "decide_close", recorded_decision),
@@ -738,6 +772,10 @@ class SettingsSessionDriver:
         self.cycles.append(record)
         self._current = record
         self.phase = "idle"
+        if int(self.spec.get("mix", 0)):
+            record["recipe"] = dict(MIXED_RECIPES[index])
+            if record["recipe"]["name"] == "runtime-edit":
+                self._start_runtime_edit(engine, record)
         record["before"] = self._snapshot(engine, f"before{index}")
         record["writes"] = {}
         self._remove_write_observer()
@@ -767,6 +805,22 @@ class SettingsSessionDriver:
         self._flush()
         self._later(int(self.spec["cycle_timeout_s"] * 1000), partial(self._timeout, index))
         self._later(300, partial(self._poll_ready, index, "shown"))
+
+    @staticmethod
+    def _start_runtime_edit(engine, record: dict) -> None:
+        """Start the real runtime Edit owner; Settings entry, rather than the harness, must cancel it."""
+        action = record["runtime_edit"] = {}
+        try:
+            manager = engine.display_manager
+            displays = list(manager.displays)
+            if not displays:
+                raise RuntimeError("no display for runtime Edit")
+            action["started"] = bool(manager._start_quick_custom_layout_session(displays[0]))
+            owner = manager._quick_custom_layout_owner
+            action["owner"] = _ident(owner)
+            action["active_before_request"] = bool(owner is not None and owner.is_active)
+        except Exception as exc:
+            action["error"] = f"{type(exc).__name__}: {exc}"
 
     _write_observer_remove = None
 
@@ -853,6 +907,10 @@ class SettingsSessionDriver:
                             "window_modality": int(dialog.windowModality().value),
                             "native": _native_window(int(dialog.winId()))}
         record["open_perf_ns"] = time.perf_counter_ns()
+        if "runtime_edit" in record:
+            owner = getattr(engine.display_manager, "_quick_custom_layout_owner", None)
+            record["runtime_edit"].update(owner_at_open=_ident(owner), active_at_open=(
+                bool(owner.is_active) if owner is not None else None))
         if self.memory_probe is not None:
             from PySide6.QtCore import QObject
 
@@ -940,7 +998,7 @@ class SettingsSessionDriver:
         if hold > 0 and index == int(self.spec.get("hold_cycle", 1)):
             dwell = hold
             record["hold_ms"] = hold
-        names = parse_edit_names(self.spec.get("edit", ""))
+        names = parse_edit_names(record.get("recipe", self.spec).get("edit", ""))
         if names:
             self._begin_edits(index, names, dwell)
             return
@@ -958,7 +1016,8 @@ class SettingsSessionDriver:
         record, engine = self._current, self._engine()
         if record is None or engine is None or record["index"] != index:
             return
-        edits = {"names": list(names), "made": [], "stills": {}, "activation_observed": self._owner_hooked}
+        edits = {"names": list(names), "made": [], "stills": {}, "activation_observed": self._owner_hooked,
+                 "mode_activation_observed": self._mode_owner_hooked}
         record["edits"] = edits
         for name in names:
             if name != "revert":
@@ -1349,6 +1408,8 @@ def _analyse_cycles(state: dict | None, *, spec: dict, returncode: int | None,
         failures.append(f"a popup was raised ({popup['title']!r})")
     barrier_timeouts = [e for e in state.get("events", []) if e["event"] == "barrier" and e.get("outcome") == "timeout"]
     failures += [f"barrier timeout reason={e['reason']} generation={e['retiring_generation']}" for e in barrier_timeouts]
+    if int(spec.get("mix", 0)):
+        return _analyse_mixed(state, spec, completed, trace_events, samples, failures)
     if expect in EDIT_EXPECTS:
         return analyse_edit_session(state, spec, completed, trace_events, samples, failures)
     rows, a1, a9 = [], {"failures": []}, {"failures": []}
@@ -1417,6 +1478,104 @@ def _analyse_cycles(state: dict | None, *, spec: dict, returncode: int | None,
                    "events": [e for e in state.get("events", []) if e["event"] in
                               ("freeze", "thaw", "reveal_freeze_edge", "collect_retired_generations",
                                "collect_closed_settings_session")]}}
+
+
+def _mixed_resources(cycle: dict) -> dict:
+    """Existing snapshot/census fields only. None means unmeasured, never zero objects or zero GPU memory."""
+    after, census = cycle["after"], cycle.get("census") or {}
+    native, os_counts, gl = (census.get(key) or {} for key in ("native_qt", "os", "gl"))
+    process = after.get("process") or {}
+    return {"private_mb": after.get("memory", {}).get("private_mb"), "threads": os_counts.get("threads"),
+            "qobjects": native.get("app_tree_qobjects"), "timers": native.get("children_by_class", {}).get("QTimer"),
+            "windows": native.get("windows"), "gl_known_bytes": gl.get("gl_known_bytes"),
+            "gl_unknown_resources": gl.get("gl_unknown_resources"),
+            "gpu_total_bytes": None, "beat_engine_instances": None, "capture_instances": None,
+            "beat_engine_owner": process.get("beat_engine"), "capture_owner": process.get("audio_capture_owner"),
+            "display_roots": len(after["displays"]) if "displays" in after else None,
+            "tracked": after.get("gc", {}).get("tracked"), "frozen": after.get("gc", {}).get("frozen"),
+            "tracked_plus_frozen": (after["gc"]["tracked"] + after["gc"]["frozen"]
+                                    if {"tracked", "frozen"} <= after.get("gc", {}).keys() else None),
+            "freeze_duration_ms": after.get("gc", {}).get("freeze_duration_ms")}
+
+
+def _analyse_mixed(state, spec, completed, trace_events, samples, failures) -> dict:
+    # Reuse the row builder and all the existing lifecycle/GC/pacing limits. The full-stop verdict itself is irrelevant
+    # here: each declared recipe below chooses its keep or rebuild judgement.
+    base = _analyse_cycles(state, spec={**spec, "mix": 0, "expect": "full-stop"}, returncode=0)
+    rows = base["cycles"]
+    a1, a9 = {"failures": []}, {"failures": []}
+    values = [r["private_mb"][1] for r in rows if r["private_mb"][1] is not None][WARMUP_CYCLES:]
+    gates = {"A1": {"private_slope_mb_per_cycle": round(_slope(values), 3)}, "A9": {}}
+    kept_private = [row["private_mb"][1] for cycle, row in zip(completed, rows)
+                    if row["index"] > 0 and row["private_mb"][1] is not None
+                    and cycle.get("close_decision", {}).get("decision") == "keep"]
+    gates["A1"]["private_diagnostics"] = {
+        "all_after_warm_mb": values, "kept_after_warm_mb": kept_private,
+        "kept_slope_mb_per_cycle": round(_slope(kept_private), 3),
+        "scope": "diagnostic only; does not replace the whole-run growth gate or prove recovery released its memory"}
+    _gate_preserved(completed, rows, spec, state, a1, a9, round(_slope(values), 3), trace_events, samples, gates)
+    recipe_results = []
+    trend = []
+    warmed = _mixed_resources(completed[0]) if completed and completed[0]["index"] == 0 else None
+    for cycle, row in zip(completed, rows):
+        index = cycle["index"]
+        expected = MIXED_RECIPES[index] if 0 <= index < len(MIXED_RECIPES) else None
+        recipe = cycle.get("recipe")
+        if expected is None or recipe != expected:
+            failures.append(f"cycle {index}: missing or wrong mixed recipe {recipe!r}, expected {expected!r}")
+            continue
+        row["recipe"] = recipe["name"]
+        if recipe["edit"]:
+            result = analyse_edit_session(state, {**spec, **recipe}, [cycle], trace_events, samples, [])
+            if (cycle.get("edits") or {}).get("names") != parse_edit_names(recipe["edit"]):
+                result["failures"].append(f"cycle {index}: recipe edit script was not recorded exactly")
+        else:
+            result = {"gates": {"identities_preserved": row["identities_equal_after"]}, "failures": []}
+            if cycle.get("edits"):
+                result["failures"].append(f"cycle {index}: no-change recipe unexpectedly recorded edits")
+        if recipe["name"] == "runtime-edit":
+            action = cycle.get("runtime_edit") or {}
+            if (action.get("error") or action.get("started") is not True
+                    or action.get("active_before_request") is not True or action.get("active_at_open") is not False
+                    or action.get("owner") is None or action.get("owner_at_open") != action.get("owner")):
+                result["failures"].append(f"cycle {index}: runtime Edit start/cancel was not proven {action}")
+            result["runtime_edit"] = action
+        if recipe["name"].startswith("capability-"):
+            made = (cycle.get("edits") or {}).get("made") or []
+            wanted = recipe["name"] == "capability-on"
+            if not made or made[0].get("new") is not wanted or made[0].get("old") is not (not wanted):
+                result["failures"].append(f"cycle {index}: capability recipe did not toggle to {wanted}")
+        if recipe["expect"] == "rebuild":
+            result["identity_negative_control"] = {"identities_preserved": row["identities_equal_after"],
+                                                   "detected": not row["identities_equal_after"]}
+        failures.extend(result["failures"])
+        recipe_results.append({"index": index, "recipe": recipe["name"], **result})
+        resources = _mixed_resources(cycle)
+        delta = {key: value - warmed[key] if warmed is not None and isinstance(value, (int, float))
+                 and isinstance(warmed.get(key), (int, float)) else None for key, value in resources.items()}
+        # Owner addresses and duration are evidence, not quantities whose numeric difference describes growth.
+        for key in ("beat_engine_owner", "capture_owner", "freeze_duration_ms"):
+            delta.pop(key, None)
+        trend.append({"index": index, "recipe": recipe["name"], "after": resources, "delta_from_warm": delta,
+                      "missing": [key for key, value in resources.items() if value is None],
+                      "instance_count_status": "not_proven", "total_gpu_memory_status": "not_proven"})
+        if recipe["expect"] != "rebuild" and index > 0 and warmed is not None:
+            tracked = delta.get("tracked")
+            if tracked is not None and tracked > TRACKED_RETURN_TOLERANCE:
+                a9["failures"].append(f"cycle {index}: unfrozen tracked count is {tracked} above this run's warm "
+                                      f"baseline (tolerance {TRACKED_RETURN_TOLERANCE})")
+    failures += a1["failures"] + a9["failures"]
+    gates.update(recipes=recipe_results, resources={"baseline": "after warm-nochange in this run", "warmed": warmed,
+                                                   "cycles": trend,
+                  "limits": "existing private slope, Qt/timer growth and tracked-return gates; GL/thread counts recorded",
+                  "count_limitations": "canonical owner identities do not count all instances; tracked GL bytes are not total GPU memory"})
+    gates["A1"]["failures"], gates["A9"]["failures"] = a1["failures"], a9["failures"]
+    return {"expect": "mixed", "cycles": rows, "gates": gates, "failures": failures,
+            "acceptance": {"scope": "implemented_gates", "resource_proof": "incomplete",
+                           "missing": sorted({key for entry in trend for key in entry["missing"]}
+                                             | {"gpu_total_bytes", "beat_engine_instances", "capture_instances"})},
+            "gc": {"events": state.get("events", []), "slow_collections": state.get("gc_slow_collections", []),
+                   "by_phase": state.get("gc_collections_by_phase")}}
 
 
 #: The saver must end this long after the Exit call (the engine's terminal stop, one GUI turn later, then teardown).
@@ -1579,10 +1738,12 @@ def publish_to_swap_ms(events, start_ns: int, stop_ns: int) -> list[float]:
     published, first_swap = {}, {}
     for ts, kind, _screen, revision, *_rest in events:
         if kind == EV_PUBLISH:
-            published.setdefault(revision, ts)
+            published[revision] = ts
         elif kind in SWAP_KINDS and start_ns <= ts < stop_ns and revision in published:
-            first_swap.setdefault(revision, ts)
-    return [(ts - published[revision]) / 1e6 for revision, ts in first_swap.items()]
+            # A rebuilt worker may restart its revisions. Pair each swap with the preceding publish in this stream,
+            # rather than the first occurrence of that revision in an earlier generation.
+            first_swap.setdefault((revision, published[revision]), ts)
+    return [(ts - published_at) / 1e6 for (_revision, published_at), ts in first_swap.items()]
 
 
 def percentiles(values: list[float]) -> dict:
@@ -1683,22 +1844,23 @@ def _gate_visualizer_park(completed, events, samples, gates, fail) -> None:
 def _gate_resume_and_pacing(completed, events, rows, gates, fail) -> None:
     """A1 (b): the first frame after each close is a current one; settled pacing and memory are within the run's own
     pre-cycle baseline."""
-    published = {}
+    published, consumed = {}, []
     for ts, kind, _screen, revision, *_rest in events:
         if kind == EV_PUBLISH:
-            published.setdefault(revision, ts)
+            published[revision] = ts
+        elif kind in CONSUME_KINDS and revision in published:
+            consumed.append((ts, revision, published[revision]))
     resumes = []
     for cycle in completed:
         close = cycle.get("close_perf_ns")
         if close is None:
             continue
-        first = next(((ts, revision) for ts, kind, _s, revision, *_r in events if kind in CONSUME_KINDS and ts >= close
-                      and revision in published), None)
+        first = next((entry for entry in consumed if entry[0] >= close), None)
         if first is None:
             fail(f"cycle {cycle['index']}: no Visualizer frame was consumed after the close (it never resumed)")
             resumes.append({"index": cycle["index"], "first_consumed": None})
             continue
-        published_at = published[first[1]]
+        published_at = first[2]
         entry = {"index": cycle["index"], "first_consume_after_close_ms": round((first[0] - close) / 1e6, 1),
                  "revision_published_after_close": published_at >= close,
                  "revision_age_ms": round((first[0] - published_at) / 1e6, 1)}
@@ -1804,22 +1966,91 @@ def _runtime_writes(writes: dict) -> list[str]:
     return keys_needing_runtime_rebuild(key for keys in writes.values() for key in keys)
 
 
+def _unattributed_runtime_writes(cycle: dict) -> dict:
+    """Cycle-wide notifications must belong to the successfully made edits, including opening and closing writes.
+
+    Observers may name a structured root while the planner names its leaf. Attribution is at that recorded key
+    granularity; a root notification cannot distinguish two writes to separate leaves inside the same root.
+    """
+    allowed = set()
+    for edit in (cycle.get("edits") or {}).get("made") or ():
+        if edit.get("error") or not edit.get("changed"):
+            continue
+        allowed.update(str(key) for key in edit.get("observed_keys") or () if key)
+        if edit.get("key"):
+            allowed.add(str(edit["key"]))
+    return {phase: unrelated for phase, writes in cycle.get("writes", {}).items()
+            if (unrelated := [key for key in _runtime_writes({phase: writes})
+                              if not any(key == known or key.startswith(known + ".") or known.startswith(key + ".")
+                                         for known in allowed)])}
+
+
+def _mixed_rebuild_gc_recovery(completed: list, state: dict) -> dict:
+    """Identify only a completed, declared rebuild's post-dialog retirement/reveal GC.
+
+    Older records have no monotonic timestamp on general events. Their ordered accepted-close and cycle-complete
+    events delimit the same cycle without converting rounded ``at`` or wall-clock values into guessed nanoseconds.
+    Slow collections already carry monotonic timestamps and must name the retirement collection phase.
+    """
+    events = state.get("events", [])
+    event_indices, slow_indices, cycles = set(), set(), []
+    for cycle in completed:
+        index = cycle["index"]
+        if (not 0 <= index < len(MIXED_RECIPES) or cycle.get("recipe") != MIXED_RECIPES[index]
+                or MIXED_RECIPES[index]["expect"] != "rebuild"
+                or (cycle.get("close_decision") or {}).get("decision") != "rebuild"
+                or cycle["before"]["counters"].get("engine_runtime_generation")
+                == cycle["after"]["counters"].get("engine_runtime_generation")):
+            continue
+        cycles.append(index)
+        close_marker = next((i for i, event in enumerate(events)
+                             if event["event"] == "close_called" and event.get("index") == index), None)
+        end_marker = next((i for i, event in enumerate(events)
+                           if event["event"] == "cycle_complete" and event.get("index") == index), None)
+        if close_marker is not None and end_marker is not None:
+            accepted = next((i for i in range(close_marker + 1, end_marker)
+                             if events[i]["event"] == "dialog_close_accepted"
+                             and events[i].get("generation") == cycle.get("dialog_at_close")), None)
+            if accepted is not None:
+                event_indices.update(i for i in range(accepted + 1, end_marker)
+                                     if events[i]["event"] in ("thaw", "reveal_freeze_edge", "freeze",
+                                                               "collect_retired_generations"))
+        close, settled = cycle.get("close_perf_ns"), cycle.get("settled_perf_ns")
+        if close is not None and settled is not None:
+            slow_indices.update(i for i, item in enumerate(state.get("gc_slow_collections", []))
+                                if item.get("phase") == "collect_retired_generations"
+                                and item.get("perf_ns") is not None and close <= item["perf_ns"] <= settled)
+    return {"cycles": cycles, "event_indices": event_indices, "slow_indices": slow_indices}
+
+
 def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, samples, gates) -> None:
     fail = a1["failures"].append
-    for row in rows:
+    mixed = bool(spec.get("mix"))
+    for cycle, row in zip(completed, rows):
         index = row["index"]
+        recipe = cycle.get("recipe", {}) if mixed else {}
+        edited = bool(recipe.get("edit"))
+        rebuilding = recipe.get("expect") == "rebuild"
         if not row["identities_equal_open"]:
             fail(f"cycle {index}: identities differ with the dialog open: {row['differences_open']}")
-        if not row["identities_equal_after"]:
+        if not rebuilding and not row["identities_equal_after"]:
             fail(f"cycle {index}: identities differ after the close: {row['differences_after']}")
         # Only a write with a runtime consumer is a failure (core/settings/session_changes.py: the ``ui`` bucket is
         # dialog state). A marker that moved with no observed write cannot be attributed, so it fails too.
-        if row["runtime_writes"]:
+        if not edited and row["runtime_writes"]:
             fail(f"cycle {index}: writes with a runtime consumer during the session {row['runtime_writes']}")
-        elif not row["store_marker_unchanged"] and not (row["writes_observed"] and row["writes"]):
+        elif not edited and not row["store_marker_unchanged"] and not (row["writes_observed"] and row["writes"]):
             fail(f"cycle {index}: SettingsManager revisions moved {row['store_marker'][0]} -> {row['store_marker'][1]} "
                  f"with no attributed write")
-        if int(spec.get("browse", 0) or 0) == 0 and row["writes"]:
+        if edited:
+            if not row["writes_observed"]:
+                fail(f"NOT PROVEN cycle {index}: no cycle-wide store observer for edit-write attribution")
+            unrelated = _unattributed_runtime_writes(cycle)
+            row["unattributed_runtime_writes"] = unrelated
+            if unrelated:
+                fail(f"cycle {index}: runtime writes outside the declared recipe edits {unrelated}")
+        warm_ui_only = mixed and index == 0 and recipe.get("name") == "warm-nochange" and not row["runtime_writes"]
+        if not edited and not warm_ui_only and int(spec.get("browse", 0) or 0) == 0 and row["writes"]:
             fail(f"cycle {index}: a plain open and close (browse=0) wrote to the store {row['writes']}")
         if row.get("dialogs_alive_open") not in (1, None):
             fail(f"cycle {index}: {row['dialogs_alive_open']} Settings dialogs alive while open")
@@ -1887,18 +2118,29 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
             _gate_photo_transition(completed, state, gates, fail)
         _gate_resume_and_pacing(completed, trace_events, rows, gates, fail)
     # A9: the no-change half.
-    opened_events = [e for e in state.get("events", []) if e["event"] in ("freeze", "reveal_freeze_edge")
-                     and e.get("session_open") and e.get("result", True)]
+    recovery = (_mixed_rebuild_gc_recovery(completed, state) if mixed
+                else {"cycles": [], "event_indices": set(), "slow_indices": set()})
+    if mixed:
+        gates["A9"]["declared_rebuild_recovery"] = {
+            "cycles": recovery["cycles"],
+            "events": [event for i, event in enumerate(state.get("events", [])) if i in recovery["event_indices"]],
+            "slow_collections": [item for i, item in enumerate(state.get("gc_slow_collections", []))
+                                 if i in recovery["slow_indices"]],
+            "scope": "post-dialog retirement/reveal only; kept close-collection limits are unchanged"}
+    opened_events = [e for i, e in enumerate(state.get("events", [])) if e["event"] in ("freeze", "reveal_freeze_edge")
+                     and e.get("session_open") and e.get("result", True) and i not in recovery["event_indices"]]
     for event in opened_events:
         a9["failures"].append(f"a GC freeze ran while a Settings session was open ({event['event']} at {event['at']} s, "
                               f"phase {event.get('phase')})")
     # The ONE collection a close makes (while the park holds, after the dialog's barrier) is the design's, judged by
     # its own per-close gate below; any other collection of 10 ms or more while a session is open fails.
-    slow_open = [c for c in state.get("gc_slow_collections", [])
-                 if c.get("session_open") and c.get("phase") != "collect_closed_settings_session"]
+    slow_open = [c for i, c in enumerate(state.get("gc_slow_collections", []))
+                 if c.get("session_open") and c.get("phase") != "collect_closed_settings_session"
+                 and i not in recovery["slow_indices"]]
     close_ms = [e["ms"] for e in state.get("events", []) if e["event"] == "collect_closed_settings_session"]
-    if close_ms and len(close_ms) != len(completed):
-        a9["failures"].append(f"{len(close_ms)} close collections for {len(completed)} closes (one per close)")
+    expected_close_collections = len(completed) - len(recovery["cycles"])
+    if (mixed or close_ms) and len(close_ms) != expected_close_collections:
+        a9["failures"].append(f"{len(close_ms)} close collections for {expected_close_collections} kept closes (one per close)")
     if close_ms and max(close_ms) >= CLOSE_COLLECTION_LIMIT_MS:
         a9["failures"].append(f"a close collection took {max(close_ms)} ms (limit {CLOSE_COLLECTION_LIMIT_MS:g}, today's "
                               f"legacy collect_retired_generations 67 ms)")
@@ -1908,6 +2150,10 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
                               f"while a Settings session was open")
     returns = []
     for cycle, row in zip(completed, rows):
+        if mixed and cycle.get("recipe", {}).get("expect") == "rebuild":
+            # Replacement deliberately changes frozen/tracked generations; its own edit gate judges the rebuild.
+            # The raw counts remain in the mixed trend. Per-close return and no-freeze gates apply to kept sessions.
+            continue
         extra = row["tracked"][1] - row["tracked"][0]
         returns.append(extra)
         # The first open imports the Settings modules and fills the theme/style caches (warm-up, recorded); every later

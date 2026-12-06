@@ -77,7 +77,7 @@ def test_derive_value_moves_from_the_stored_value_and_never_stays_put():
 
 # --- each named edit against the real manager --------------------------------------------------------------------------
 
-REAL_EDITS = ("family", "chrome", "dimming", "look", "otherlook", "unknown")
+REAL_EDITS = ("family", "chrome", "dimming", "look", "otherlook", "unknown", "capability", "mode")
 
 
 @pytest.mark.parametrize("name", REAL_EDITS)
@@ -104,6 +104,30 @@ def test_family_picks_an_enabled_family_and_fails_closed_when_none_is(settings_m
     refused = edits.make_edit("family", settings_manager)
     assert "no enabled" in refused["error"] and "key" not in refused
     assert settings_manager._store_state_revision() == marker                 # nothing was written
+
+
+def test_mode_edit_uses_canonical_activation_and_backend_admission(settings_manager, monkeypatch):
+    from core.settings import visualizer_mode_registry as registry
+
+    active = [d.mode_id for d in registry.iter_all_visualizer_mode_descriptors() if registry.is_mode_active(d.mode_id)]
+    first, second, third = active[:3]
+    settings_manager.set("widgets.spotify_visualizer.mode", first)
+    settings_manager.set("widgets.spotify_visualizer.mode_activation", registry.build_visualizer_mode_activation([first, second, third]))
+    monkeypatch.setattr(registry, "is_mode_available_on_backend", lambda mode: mode == third)
+    record = edits.make_edit("mode", settings_manager)
+    assert record["new"] == third and record["changed"] and record["revisions_moved"] == 1
+    monkeypatch.setattr(registry, "is_mode_available_on_backend", lambda mode: False)
+    marker = settings_manager._store_state_revision()
+    assert "no other admitted" in edits.make_edit("mode", settings_manager)["error"]
+    assert settings_manager._store_state_revision() == marker
+
+
+def test_capability_toggles_the_canonical_family_switch_twice(settings_manager):
+    first = edits.make_edit("capability", settings_manager)
+    second = edits.make_edit("capability", settings_manager)
+    assert first["key"] == "widgets.family_activation.clocks"
+    assert second["old"] is first["new"] and second["new"] is first["old"]
+    assert first["write_batches"] == second["write_batches"] == 1
 
 
 def test_look_is_a_leaf_of_the_current_mode_and_otherlook_of_another(settings_manager):
@@ -289,6 +313,7 @@ def test_the_driver_takes_no_stills_when_asked_not_to_and_records_a_missing_wind
 
 
 def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     class Manager:
         def set_settings_session_park(self, parked):
             return True
@@ -298,9 +323,12 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
 
         def _on_image_displayed(self, *a): ...
 
-    class Owner:
-        def request_preset_change(self, target_mode, **kw):
-            return True
+    class Owner(QuickDisplayVisualizerOwner):
+        def __init__(self):
+            pass
+
+        def _request_visualizer_activation(self, **kwargs):
+            return kwargs["target_mode"] in ("bubble", "target")
 
     class Engine:
         def initialize(self, *a): ...
@@ -327,12 +355,17 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
         Manager().set_settings_session_park(False)
         driver.phase = "closing"
         Manager().request_live_visualizer_reactivation({"bubble_x"})
-        Owner().request_preset_change("bubble", settings_model=1)
+        activation = {"settings_model": 1, "resolved_activation": 1, "technical_cache": {},
+                      "logical_kwargs": {}, "presentation_kwargs": {}}
+        Owner().request_preset_change("bubble", **activation)
+        Owner().request_mode_change(target_mode="target", **activation)
         current = driver._current
         assert [(c["parked"], c["phase"]) for c in current["park_calls"]] == [(False, "open")]
         assert [(c["layer"], c["phase"], c["result"]) for c in current["activation_calls"]] == [
-            ("manager", "closing", True), ("owner", "closing", True)]
+            ("manager", "closing", True), ("owner", "closing", True), ("owner", "closing", True)]
         assert current["activation_calls"][1]["mode"] == "bubble" and driver._owner_hooked
+        assert current["activation_calls"][2]["mode"] == "target" and driver._mode_owner_hooked
+        assert current["activation_calls"][2]["kind"] == "mode"
     finally:
         if driver._gc_callback in gc.callbacks:
             gc.callbacks.remove(driver._gc_callback)
@@ -422,6 +455,22 @@ def test_a_live_cycle_passes_every_gate_and_records_what_was_made():
     row = summary["cycles"][0]
     assert [e["key"] for e in row["edits"]] == ["widgets.clock.color", "accessibility.dimming.opacity"]
     assert row["after_drain"]["live_applies"] == 1 and row["generation"] == (3, 3)
+
+
+def test_capability_is_held_while_open_then_keeps_the_generation_without_activation():
+    capability = _made("capability", "widgets.family_activation.clocks", "widgets.family_activation", old=True, new=False)
+    cycle = _edit_cycle(0, [capability], drain=_view(outstanding=["widgets.family_activation"]))
+    assert _analyse([cycle], "close-apply", edit="capability")["failures"] == []
+    cycle["edits"]["after_drain"] = _view(["widgets.family_activation"], applies=1)
+    assert _statuses(_analyse([cycle], "close-apply", edit="capability"))["while_open"] == "fail"
+
+
+def test_mode_request_evidence_missing_from_an_older_record_is_not_proven():
+    mode = _made("mode", "widgets.spotify_visualizer.mode", "widgets.spotify_visualizer", old="a", new="b")
+    cycle = _edit_cycle(0, [mode], drain=_view(outstanding=["widgets.spotify_visualizer"]))
+    result = _analyse([cycle], "close-apply", edit="mode")
+    assert _statuses(result)["close"] == "not_proven"
+    assert any("NOT PROVEN close" in failure for failure in result["failures"])
 
 
 def test_a_live_edit_that_was_held_or_failed_while_open_fails():

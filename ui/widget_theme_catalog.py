@@ -110,6 +110,10 @@ def set_current_widget_theme_catalog(catalog: WidgetThemeCatalog) -> None:
     if not isinstance(catalog, WidgetThemeCatalog):
         raise TypeError("catalog must be a WidgetThemeCatalog")
     global _current_widget_theme_catalog
+    # Settings resolves files again to discover real edits. Keep the already-published value-equal metadata when that
+    # discovery is equal, so a read-only open does not replace startup-frozen metadata with equivalent GC work.
+    if catalog == _current_widget_theme_catalog:
+        return
     _current_widget_theme_catalog = catalog
 
 
