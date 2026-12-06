@@ -305,7 +305,7 @@ def test_a_dialog_constructor_that_raises_leaves_nothing_behind(rig):
         raise RuntimeError("constructor failed")
     rig.dialog_hook = boom
     rig.open()
-    _assert_fully_ended(rig, [False])       # never parked; the abandon unpark is the harmless idempotent one
+    _assert_fully_ended(rig, [True, False])  # parked before the build (the PAUSED fade runs first), then the abandon unpark
     assert _Animations.instances[0].cleaned == 1   # H: `_retire_animations(session)` in _abandon_open
 
 

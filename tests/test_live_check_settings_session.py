@@ -237,6 +237,20 @@ def test_ui_writes_after_warmup_and_unattributed_warm_revisions_still_fail():
                for failure in _run(cycles, parse_settings_session("mix=1,still=0"))["failures"])
 
 
+def test_the_first_plain_close_may_save_the_geometry_the_driver_placed_and_nothing_else():
+    """The driver centres the dialog on screen N before its first show, so the first close saves that geometry."""
+    cycles = _mixed_cycles()
+    for cycle in cycles:
+        cycle["writes"] = {}                                  # plain visits: the mixed run's edits are not part of this
+    cycles[0]["writes"] = {"closing": ["ui.dialog_geometry"]}
+    plain = parse_settings_session("cycles=%d,browse=0" % len(cycles))
+    assert not [f for f in _run(cycles, plain)["failures"] if "wrote to the store" in f]
+    cycles[0]["writes"] = {"closing": ["ui.dialog_geometry", "widgets.clock"]}
+    assert any("wrote to the store {'closing': ['widgets.clock']}" in f for f in _run(cycles, plain)["failures"])
+    cycles[0]["writes"], cycles[1]["writes"] = {}, {"closing": ["ui.dialog_geometry"]}
+    assert any("cycle 1:" in f and "ui.dialog_geometry" in f for f in _run(cycles, plain)["failures"])  # the first close only
+
+
 def _mixed_gc_events(cycles):
     events = []
     for cycle in cycles:

@@ -119,6 +119,8 @@ SLOW_GC_MS = 10.0
 #: Private bytes may grow by this much per cycle (a linear fit over the cycles after the warm-up) before A1's memory
 #: bound fails. The legacy route measured about 4 MB a trip on 5 Dec (R-175's known residual); this route must not.
 PRIVATE_SLOPE_LIMIT_MB = 0.3
+#: Store keys the driver's own dialog placement writes at a close (the dialog remembers the geometry it was given).
+DRIVER_PLACED_KEYS = frozenset({"ui.dialog_geometry"})
 #: The unfrozen tracked count after a close may exceed the same cycle's count before the request by this many objects.
 TRACKED_RETURN_TOLERANCE = 3000
 #: A swap gap (ms) the running display may show while a session is open before "the image is healthy" fails.
@@ -2079,8 +2081,14 @@ def _gate_preserved(completed, rows, spec, state, a1, a9, slope, trace_events, s
             if unrelated:
                 fail(f"cycle {index}: runtime writes outside the declared recipe edits {unrelated}")
         warm_ui_only = mixed and index == 0 and recipe.get("name") == "warm-nochange" and not row["runtime_writes"]
-        if not edited and not warm_ui_only and int(spec.get("browse", 0) or 0) == 0 and row["writes"]:
-            fail(f"cycle {index}: a plain open and close (browse=0) wrote to the store {row['writes']}")
+        # The driver itself places the dialog on screen N before its first show (6a9229b43), so the first close saves
+        # that geometry once (``ui.dialog_geometry``): the driver's write, not the session's. Later cycles keep it.
+        exempt = DRIVER_PLACED_KEYS if index == 0 else frozenset()
+        plain_writes = {phase: [key for key in keys if key not in exempt]
+                        for phase, keys in (row["writes"] or {}).items()}
+        plain_writes = {phase: keys for phase, keys in plain_writes.items() if keys}
+        if not edited and not warm_ui_only and int(spec.get("browse", 0) or 0) == 0 and plain_writes:
+            fail(f"cycle {index}: a plain open and close (browse=0) wrote to the store {plain_writes}")
         if row.get("dialogs_alive_open") not in (1, None):
             fail(f"cycle {index}: {row['dialogs_alive_open']} Settings dialogs alive while open")
         reopen = row.get("reopen")

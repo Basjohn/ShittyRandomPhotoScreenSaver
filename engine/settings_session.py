@@ -434,6 +434,23 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
         removed = engine.settings_manager.observe_store_changes(session.record)
         session._remove_observer = removed
         session.observed = removed is not None
+        # Park the Visualizer, then the displays' PAUSED overlay fades in FIRST (operator, 6 Dec: "The pause fade can be
+        # first"): the dialog is built and shown once it is up, so its construction never shares the GUI thread with
+        # the fade. A manager without the fade (or nothing to fade) builds at once.
+        manager.set_settings_session_park(True)
+        fade_in = getattr(manager, "fade_in_settings_paused", None)
+        if not (callable(fade_in) and fade_in(partial(_build_after_the_pause_fade, engine, session))):
+            _build_and_show(engine, session)
+    except Exception:
+        logger.exception("[SETTINGS_SESSION] Settings could not open; the display runtime keeps running")
+        _abandon_open(engine, session)
+
+
+def _build_after_the_pause_fade(engine: ScreensaverEngine, session: SettingsSession) -> None:
+    """The PAUSED overlay is up: build and show the dialog, unless the session ended meanwhile (an abort for exit)."""
+    if getattr(engine, "_settings_session", None) is not session or session.state != OPENING:
+        return
+    try:
         _build_and_show(engine, session)
     except Exception:
         logger.exception("[SETTINGS_SESSION] Settings could not open; the display runtime keeps running")
@@ -489,9 +506,6 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
                 barrier.watch_qobject(timer, label="SettingsAnimationTimer")
     logger.info("Settings dialog instantiated in %.1f ms (%.1f ms since request)",
                 (time.perf_counter() - init_start) * 1000, (time.perf_counter() - session.request_start) * 1000)
-
-    # Park the Visualizer before the dialog shows: nothing the Visualizer does competes with the dialog's first paint.
-    engine.display_manager.set_settings_session_park(True)
 
     # Owned by the display window it opens on (Qt transient parent): above it, no change to the display's native state.
     settings_owner.set_owner_window(_display_owner_window(engine.display_manager))

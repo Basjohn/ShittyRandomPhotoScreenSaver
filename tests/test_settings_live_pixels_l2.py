@@ -184,7 +184,7 @@ def scene(composed_scene, monkeypatch):
     through the overlay are proven in ``tests/test_settings_paused_overlay.py``."""
     from engine import display_manager as dm
 
-    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target: None)
+    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target, *, start: None)
     monkeypatch.setattr(dm.DisplayManager, "_project_settings_paused_opacity", lambda self, opacity: None)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)

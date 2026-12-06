@@ -9,7 +9,7 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from types import MappingProxyType
 from typing import Any, Callable, Iterable, List, Dict, Optional, Set, Mapping
-from PySide6.QtCore import QObject, QPoint, Signal, Slot, QUrl, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, Signal, Slot, QUrl, Qt
 from PySide6.QtGui import QGuiApplication, QScreen, QDesktopServices
 
 from core.logging.logger import (
@@ -279,16 +279,53 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
         setter(covered, fade_s=fade_s)
 
 
-#: The open Settings session's PAUSED overlay comes in with the start-up reveal's coordinator: started one GUI turn
-#: after the park (the dialog is built and shown in the park's turn), held, then one eased scalar. An unpark without a
-#: renewal (an abandoned open) lifts it the same way.
-SETTINGS_PAUSED_FADE_DELAY_MS = QUICK_STARTUP_REVEAL_DELAY_MS
-SETTINGS_PAUSED_FADE_MS = 1000
+#: The open Settings session's PAUSED overlay fades in first (operator, 6 Dec: "The pause fade can be first"): the
+#: start-up reveal's coordinator, one eased scalar with nothing else running, and the session builds and shows its
+#: dialog once it is fully up (``fade_in_settings_paused``). An unpark without a renewal (an abandoned open) lifts it
+#: the same way.
+SETTINGS_PAUSED_FADE_MS = 600
 #: The Settings exit's reveal is the start-up's (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups,
 #: nice and very gentle"): one shared scalar opens every renewed widget and the Visualizer while the PAUSED overlay
 #: lifts, held after the unpark, then the start-up's easing over its length.
 SETTINGS_EXIT_REVEAL_DELAY_MS = QUICK_STARTUP_REVEAL_DELAY_MS
 SETTINGS_EXIT_REVEAL_DURATION_MS = QUICK_STARTUP_REVEAL_DURATION_MS
+
+#: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
+_SETTINGS_HELD_INPUT = frozenset({
+    QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride,
+    QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
+    QEvent.Type.MouseMove, QEvent.Type.Wheel, QEvent.Type.ContextMenu, QEvent.Type.NativeGesture,
+    QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate, QEvent.Type.TouchEnd, QEvent.Type.TouchCancel,
+    QEvent.Type.TabletPress, QEvent.Type.TabletMove, QEvent.Type.TabletRelease,
+})
+
+
+class _SettingsInputHold(QObject):
+    """Holds every display window's input while an opening Settings session's PAUSED fade runs. The dialog is built
+    once the fade is up, so until then nothing holds the displays as its application modality will: an Escape or a
+    click (and, in the saver, any mouse move) would otherwise exit the runtime or act under the opening session.
+    Installed only for the fade, on the windows alive at its start; removed before the manager forgets it."""
+
+    def __init__(self, windows) -> None:
+        super().__init__()
+        self.held = 0
+        self._windows = list(windows)
+        for window in self._windows:
+            window.installEventFilter(self)
+
+    def eventFilter(self, _watched, event) -> bool:  # noqa: N802 (Qt override)
+        if event.type() in _SETTINGS_HELD_INPUT:
+            self.held += 1
+            return True
+        return False
+
+    def release(self) -> None:
+        import shiboken6
+
+        windows, self._windows = self._windows, []
+        for window in windows:
+            if shiboken6.isValid(window):
+                window.removeEventFilter(self)
 
 
 class DisplayManager(QObject):
@@ -342,6 +379,8 @@ class DisplayManager(QObject):
     # The PAUSED overlay: the value last projected on every display, and the open's (or a plain unpark's) fade.
     _settings_paused_opacity = 0.0
     _settings_paused_fade = None
+    _settings_paused_faded = None
+    _settings_input_hold = None     # _SettingsInputHold while the open's PAUSED fade runs (no modal dialog yet)
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -3600,9 +3639,9 @@ class DisplayManager(QObject):
         if not self._retired:
             if parked:
                 self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
-                self._fade_settings_paused(1.0)
+                self._fade_settings_paused(1.0, start=False)    # the session starts it: fade_in_settings_paused
             elif not self._settings_exit_reveal_pending:
-                self._fade_settings_paused(0.0)         # no renewal (an abandoned open): the overlay lifts alone
+                self._fade_settings_paused(0.0, start=True)     # no renewal (an abandoned open): the overlay lifts alone
         owner = self._quick_visualizer_owner
         if owner is None or self._retired:
             return False
@@ -3612,11 +3651,11 @@ class DisplayManager(QObject):
             logger.exception("[SETTINGS_SESSION] Visualizer park edge failed parked=%s", parked)
             return False
 
-    def _fade_settings_paused(self, target: float) -> None:
+    def _fade_settings_paused(self, target: float, *, start: bool) -> None:
         """Bring the session's PAUSED overlay (operator, 6 Dec) to ``target`` on every live display, from where it stands,
-        with the start-up reveal's coordinator (``SETTINGS_PAUSED_FADE_DELAY_MS`` held, then ``SETTINGS_PAUSED_FADE_MS``
-        eased). It starts one GUI turn after this edge: the open builds and shows its dialog in the park's own turn, so
-        the hold begins once that work has returned. A renewed exit lifts the overlay with its reveal instead."""
+        with the start-up reveal's coordinator (``SETTINGS_PAUSED_FADE_MS`` eased). At the open it waits for the
+        session (``fade_in_settings_paused``), which builds its dialog once the fade is up. A renewed exit lifts it with
+        its reveal."""
 
         self._cancel_settings_paused_fade()
         start = self._settings_paused_opacity
@@ -3637,33 +3676,64 @@ class DisplayManager(QObject):
             runtime_generation=generation,
             opacity_sink=_opacity_sink,
             duration_ms=SETTINGS_PAUSED_FADE_MS,
-            delay_ms=SETTINGS_PAUSED_FADE_DELAY_MS,
+            delay_ms=0,
             parent=self,
         )
         coordinator.completed.connect(self._on_settings_paused_fade_finished)
         self._settings_paused_fade = coordinator
-        coordinator_ref = weakref.ref(coordinator)
+        if start:
+            coordinator.start()
 
-        def _begin() -> None:
-            manager, fade = manager_ref(), coordinator_ref()
-            if manager is not None and fade is not None and manager._settings_paused_fade is fade:
-                fade.start()
+    def fade_in_settings_paused(self, on_faded) -> bool:
+        """The open session's PAUSED fade, readied by the park, runs now and ``on_faded`` runs once the overlay is fully
+        up (the session builds and shows its dialog then, so nothing else shares the GUI thread with the fade). False
+        when there is nothing to fade (no live display, the overlay already up, a retired manager): the caller goes on at
+        once. A cancelled fade (an abandoned or aborted open) never calls ``on_faded``."""
 
-        _begin._srpss_runtime_generation = self._runtime_generation
-        from core.threading.manager import ThreadManager
-
-        (self._thread_manager or ThreadManager).single_shot(0, _begin)
+        fade = self._settings_paused_fade
+        if fade is None or fade.is_started or self._retired or not self._live_quick_units():
+            return False
+        self._settings_paused_faded = on_faded
+        self._hold_settings_input()
+        fade.start()
+        return True
 
     def _on_settings_paused_fade_finished(self, _generation: int) -> None:
         fade, self._settings_paused_fade = self._settings_paused_fade, None
+        on_faded, self._settings_paused_faded = self._settings_paused_faded, None
         if fade is not None:
             fade.deleteLater()
+        try:
+            if on_faded is not None:
+                on_faded()          # the session builds and shows its modal dialog: it holds the displays from here
+        finally:
+            self._release_settings_input_hold()
 
     def _cancel_settings_paused_fade(self) -> None:
         fade, self._settings_paused_fade = self._settings_paused_fade, None
+        self._settings_paused_faded = None
+        self._release_settings_input_hold()
         if fade is not None:
             fade.cancel()
             fade.deleteLater()
+
+    def _hold_settings_input(self) -> None:
+        self._release_settings_input_hold()
+        windows = []
+        for unit in self._live_quick_units():
+            try:
+                windows.append(unit.runtime.window)
+            except RuntimeError:
+                continue                                    # a retired window takes no input
+        self._settings_input_hold = _SettingsInputHold(windows)
+        logger.info("[SETTINGS_SESSION] Display input held while PAUSED fades in windows=%d", len(windows))
+
+    def _release_settings_input_hold(self) -> None:
+        hold, self._settings_input_hold = self._settings_input_hold, None
+        if hold is None:
+            return
+        hold.release()
+        logger.info("[SETTINGS_SESSION] Display input released held_events=%d", hold.held)
 
     def _project_settings_paused_opacity(self, opacity: float) -> None:
         self._settings_paused_opacity = max(0.0, min(1.0, float(opacity)))
@@ -6661,6 +6731,9 @@ class DisplayManager(QObject):
         """Retire every display generation through its authoritative owner."""
         self._cancel_idle_transition_warmup()
         self._cancel_quick_startup_reveal()
+        # A session's PAUSED fade (and its input hold) and the exit's reveal end with the generation they belong to.
+        self._cancel_settings_paused_fade()
+        self._cancel_settings_exit_reveal(open_gates=False)
         self._display_startup_generation += 1
         self._display_startup_ready_expected = set()
         self._display_startup_ready_seen = set()

@@ -35,7 +35,7 @@ from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (f
 
 
 def _visit(m, key=None, value=None):
-    """One Settings session: open (its PAUSED fade runs one GUI turn later), optionally one write, close."""
+    """One Settings session: open, optionally one write, close."""
     m.rig.open()
     m.rig.drain()
     if key is not None:
@@ -258,11 +258,7 @@ def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_pa
     _step(m, hold + length // 2)
     m.rig.open()
     assert m.manager._settings_exit_reveal is None
-    assert _gates(m) == {1.0}                                    # no widget left part-faded behind the session
-    (part,) = _paused(m)
-    assert 0.0 < part < 1.0                                      # PAUSED comes back from where the reveal left it
-    m.rig.drain()
-    assert _paused(m) == {1.0}
+    assert _gates(m) == {1.0} and _paused(m) == {1.0}            # no widget left part-faded; PAUSED back up
     # The cancelled reveal's freeze meets the open session: skipped and recorded, retried by the next close.
     assert ("freeze",) not in events and m.rig.engine._reveal_freeze_skipped_for_session is True
     _close(m.rig)

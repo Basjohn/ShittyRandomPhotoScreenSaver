@@ -1,8 +1,9 @@
 """An open Settings session dims every display behind a bold centred PAUSED (operator, 6 Dec).
 
 The overlay is a scene layer (``DisplayScene.qml`` ``settingsPausedOverlay``) written frame by frame, never animated in
-QML. The session's park fades it in with the start-up reveal's coordinator, one GUI turn after the park so the dialog
-has shown (``DisplayManager._fade_settings_paused``: a hold, then one eased scalar); a renewed exit lifts it with the
+QML. The open fades it in FIRST with the start-up reveal's coordinator (operator, 6 Dec: "The pause fade can be first":
+``DisplayManager.fade_in_settings_paused``), and the session builds and shows its dialog once it is up; a renewed exit
+lifts it with the
 exit's coordinated reveal as the renewed widgets' gate opens (overlay = 1 - gate; that reveal's order and timing are
 stepped in ``tests/test_settings_exit_renewal.py``). Pixels are read from a real composed display drawn by the process's
 hidden native host (no window is shown, mapped or grabbed: ``tests.test_settings_live_pixels_l2``'s harness). Gates are
@@ -53,15 +54,15 @@ def _luma(frame):
     return frame[..., :3].astype(float).mean(axis=2)
 
 
-#: The product's values, read before any fixture replaces them (the rigs make both fades immediate).
-PAUSED_FADE_DELAY_MS, PAUSED_FADE_MS = dm.SETTINGS_PAUSED_FADE_DELAY_MS, dm.SETTINGS_PAUSED_FADE_MS
+#: The product's value, read before any fixture replaces it (the rigs make both fades immediate).
+PAUSED_FADE_MS = dm.SETTINGS_PAUSED_FADE_MS
 
 
 def _paused_in(sc):
     """Open the session and let the PAUSED fade run to its end."""
     sc.rig.open()
     sc.rig.drain()
-    _wait(sc.app, (PAUSED_FADE_DELAY_MS + PAUSED_FADE_MS) / 1000.0 + 0.3)
+    _wait(sc.app, PAUSED_FADE_MS / 1000.0 + 0.3)
 
 
 # --- the edges on the real manager -----------------------------------------------------------------------------------------
@@ -75,7 +76,6 @@ def _overlay(m):
 
 
 def _real_paused_fade(m):
-    m.monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_DELAY_MS", PAUSED_FADE_DELAY_MS)
     m.monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", PAUSED_FADE_MS)
 
 
@@ -83,41 +83,154 @@ def test_settings_open_brings_paused_in_on_every_display_and_the_exit_reveal_lif
     m = frig
     assert _overlay(m) == {0.0}
     m.rig.open()
-    assert _overlay(m) == {0.0}                     # nothing in the open's own turn: the dialog builds and shows there
-    m.rig.drain()
     assert _overlay(m) == {1.0}
     _close(m.rig)
     assert m.rig.stops == [] and _overlay(m) == {0.0}
 
 
-def test_the_open_holds_then_fades_paused_in_as_one_eased_scalar(frig):
-    m = frig
+def _opened_fade(m):
     _real_paused_fade(m)
     m.rig.open()
     fade = m.manager._settings_paused_fade
-    assert fade is not None and not fade.is_started
-    m.rig.drain()
-    assert fade.is_started
+    assert fade is not None and fade.is_started
     fade._timeline.pause()
-    fade._timeline.setCurrentTime(PAUSED_FADE_DELAY_MS - 1)
-    assert _overlay(m) == {0.0}                     # the hold
-    fade._timeline.setCurrentTime(PAUSED_FADE_DELAY_MS + PAUSED_FADE_MS // 2)
+    return fade
+
+
+def test_the_pause_fade_runs_first_and_the_dialog_is_built_once_it_is_up(frig):
+    from engine import settings_session as s
+
+    m = frig
+    fade = _opened_fade(m)
+    session = m.rig.engine._settings_session
+    assert session.state == s.OPENING and session.dialog is None          # nothing built while the overlay fades in
+    fade._timeline.setCurrentTime(PAUSED_FADE_MS // 2)
     (half,) = _overlay(m)
     assert half == pytest.approx(0.5, abs=0.01)     # InOutCubic's midpoint: eased, one value on every display
-    fade._timeline.setCurrentTime(PAUSED_FADE_DELAY_MS + PAUSED_FADE_MS)
+    assert session.dialog is None
+    fade._timeline.setCurrentTime(PAUSED_FADE_MS)
     assert _overlay(m) == {1.0} and m.manager._settings_paused_fade is None
+    assert session.state == s.OPEN and session.dialog is not None         # built and shown once PAUSED is up
+    _close(m.rig)
+    assert m.rig.stops == []
+
+
+def test_an_exit_during_the_pause_fade_builds_no_dialog(frig):
+    from engine import settings_session as s
+
+    m = frig
+    fade = _opened_fade(m)
+    session = m.rig.engine._settings_session
+    s.abort_session(m.rig.engine)
+    fade._timeline.setCurrentTime(PAUSED_FADE_MS)
+    assert session.state == s.ABORTED and session.dialog is None and m.rig.engine._settings_session is None
+
+
+def _exit_gestures(window):
+    """What exits the runtime from a display: Escape, a left click, a mouse move past the saver's threshold."""
+    from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+    from PySide6.QtGui import QKeyEvent, QMouseEvent
+
+    def mouse(kind, x, button, buttons):
+        point = QPointF(x, 40.0)
+        return QMouseEvent(kind, point, point, button, buttons, Qt.KeyboardModifier.NoModifier)
+
+    events = [QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier),
+              mouse(QEvent.Type.MouseButtonPress, 40.0, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton),
+              mouse(QEvent.Type.MouseButtonRelease, 40.0, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton)]
+    events += [mouse(QEvent.Type.MouseMove, 40.0 + step * 60.0, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton)
+               for step in range(4)]
+    for event in events:
+        QCoreApplication.sendEvent(window, event)
+    return len(events)
+
+
+def _exits(m):
+    exits: list = []
+    m.manager.exit_requested.connect(lambda: exits.append(True))
+    return exits
+
+
+def test_the_displays_input_is_held_while_the_pause_fade_runs_as_the_modal_dialog_holds_it(frig):
+    """No dialog exists while PAUSED fades in, so nothing modal holds the displays yet: an Escape, a click or (in the
+    saver) a mouse move would exit the runtime under the opening session. The fade holds their input; the hold is gone
+    once the fade has ended and the session built its modal dialog."""
+    from engine import settings_session as s
+
+    m = frig
+    exits = _exits(m)
+    fade = _opened_fade(m)
+    session = m.rig.engine._settings_session
+    windows = [unit.runtime.window for unit in m.manager.displays]
+    sent = sum(_exit_gestures(window) for window in windows)
+    assert exits == [] and m.rig.stops == []
+    assert m.manager._settings_input_hold.held == sent
+    fade._timeline.setCurrentTime(PAUSED_FADE_MS)
+    assert session.state == s.OPEN and session.dialog is not None
+    assert m.manager._settings_input_hold is None                        # the modal dialog holds them from here
+    _close(m.rig)
+    assert m.rig.stops == []
+
+
+def test_an_open_that_fails_to_build_releases_the_displays_input(frig):
+    """The build after the fade raises: the abandoned open unparks, PAUSED lifts and the displays take input again."""
+    from engine import settings_session as s
+
+    m = frig
+    exits = _exits(m)
+    fade = _opened_fade(m)
+
+    def boom(_rig):
+        raise RuntimeError("constructor failed")
+    m.rig.dialog_hook = boom
+    fade._timeline.setCurrentTime(PAUSED_FADE_MS)
+    assert m.rig.engine._settings_session is None and m.manager._settings_input_hold is None
+    _exit_gestures(m.manager.displays[0].runtime.window)
+    assert exits                                                         # the displays take input again
+
+
+def test_the_managers_cleanup_ends_a_running_pause_fade_and_its_hold(frig):
+    """A process exit aborts the session (no close decision) and retires the generation: the fade and the hold end with
+    it, so no coordinator or event filter outlives the windows they served."""
+    from engine import settings_session as s
+
+    m = frig
+    fade = _opened_fade(m)
+    s.abort_session(m.rig.engine)
+    hold = m.manager._settings_input_hold
+    assert hold is not None                                              # a process exit's teardown follows the abort
+    from tests.test_settings_live_family_presence_l3a import _retire_manager
+
+    finished: list = []
+    fade.completed.connect(lambda *_: finished.append(True))
+    _retire_manager(m.app, m.manager)                                    # the teardown's cleanup()
+    assert m.manager._settings_input_hold is None and m.manager._settings_paused_fade is None
+    import shiboken6
+    if shiboken6.isValid(fade) and shiboken6.isValid(fade._timeline):    # deleteLater may already have run
+        fade._timeline.setCurrentTime(PAUSED_FADE_MS)                    # a cancelled coordinator completes nothing
+    assert finished == []
+
+
+def test_negative_control_without_the_hold_an_escape_during_the_pause_fade_exits(frig):
+    m = frig
+    m.monkeypatch.setattr(dm._SettingsInputHold, "eventFilter", lambda self, watched, event: False)
+    exits = _exits(m)
+    fade = _opened_fade(m)
+    _exit_gestures(m.manager.displays[0].runtime.window)
+    assert exits                                                         # the gap the hold closes
+    fade._timeline.setCurrentTime(PAUSED_FADE_MS)
     _close(m.rig)
 
 
 def test_an_unpark_without_a_renewal_lifts_paused_with_its_own_fade(frig):
     """An abandoned open unparks without renewing anything: no exit reveal, the overlay fades out alone."""
     m = frig
+    faded: list = []
     m.manager.set_settings_session_park(True)
-    m.rig.drain()
-    assert _overlay(m) == {1.0}
+    assert _overlay(m) == {0.0} and not m.manager._settings_paused_fade.is_started   # waits for the session
+    assert m.manager.fade_in_settings_paused(lambda: faded.append(True)) is True
+    assert _overlay(m) == {1.0} and faded == [True]
     m.manager.set_settings_session_park(False)
-    assert m.manager._settings_paused_fade is not None
-    m.rig.drain()
     assert _overlay(m) == {0.0}
 
 
@@ -192,7 +305,7 @@ def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_se
 
 
 def test_negative_control_without_the_paused_edge_the_open_frame_is_not_dimmed(composed_scene, monkeypatch):
-    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target: None)
+    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target, *, start: None)
     sc = composed_scene
     before = sc.display.grab()
     _paused_in(sc)
