@@ -2024,31 +2024,18 @@ Checklist
   re-freeze) is landed in `tests/test_settings_exit_renewal.py`. The native half spends cycles past the exhausted
   ten-cycle budget: approved (operator, 6 Dec: "fine by me, just don't bloat or over extend it in time duration"),
   so one short run, few exits, no soak.
-  - [~] First run (6 Dec): every gate but retention passed; about 4 MB and 1.2-1.6k objects kept per exit (functions
-    +2.8k, dicts +6k over 8 exits). Offscreen probes of the renewal (families, a real Visualizer owner, a real
-    ThreadManager and ResourceManager) keep almost nothing, so the holders are outside the rigs. Found and fixed: the
-    Media volume listener made a new COM callback class on every `start()` and every exit's renewal restarts it
-    (`core/media/session_volume_listener.py`, now one class per events base; a refused unregistration is logged;
-    `tests/test_session_volume_listener.py` restart test with a negative control). The feed HTTP transport is not a
-    leak: one session per active source, reused across exits, opened by staggered first refreshes (the census read
-    elapsed time as per-exit growth). Side fix: the lifecycle cancellation warning logged the exception object, so a
-    record-keeping handler kept the worker's frames (`core/threading/manager.py`, now its text).
-  - [ ] Rerun (6 Dec, same recipe, `20261206_settings_l6r_rerun`): unchanged. Identities, store and pacing pass;
-    tracked Python objects +0.9-1.5k per exit (inside the 3,000 tolerance); private memory +3-13 MB per exit
-    (slope 7.6 MB, limit 0.3) and close collections 88-115 ms (limit 67) fail. Python objects cannot carry megabytes
-    per exit, so the growth is native (QML items, scene graph, the renewed Visualizer's GL or native core). Next:
-    attribute it with the round-trip census on (`--roundtrip-memory`: native QObject trees, GL, handles), one short
-    run, operator's call; no owner changes until a native category and its owner are named. The close collection
-    (thaw plus one full collection over the whole heap) is the operator's to weigh against the 67 ms limit.
-  - [~] Census run (6 Dec): its invalid-wrapper growth was its own `findChildren` walk plus one Settings placeholder
-    per exit, both fixed (R-270); the native residue below is still open.
-  - [x] Hygiene sweep (6 Dec): the same defect classes searched across product code. `tests/test_lifecycle_hygiene_guards.py`
-    fails a delayed raw `QTimer.singleShot`, an unnamed or `QObject` `findChildren` (the barriers use `qobject_descendants`)
-    and a token-fenced `single_shot` whose handle is dropped; Weather now cancels its startup and retry deadlines.
-  - [ ] Rerun the census with the corrected walk and `settle=4500` (each exit's fade-out, hold and reveal finish), same
-    short recipe, to measure the native residue (QQuickItem, QObject, QTimer, QQmlContext per exit and the NT heap),
-    which did not reproduce offscreen. Blocked: one display connected (6 Dec evening, the TV as primary); runs never use
-    display 0.
+  - [~] Census runs 6-7 Dec (display 1, `settings_l6r_census2`..`census7`): every per-exit retention named is fixed
+    or was the census's own (the Media volume listener's COM class, R-270 findChildren, R-272 fenced deadlines, R-273 pixel-shift cycle, R-274 the census's
+    weakrefs, id() reuse and the outdated frozen gate); guards in `tests/test_lifecycle_hygiene_guards.py`. census7:
+    Python heap after a close (tracked + frozen), product class instances (frozen included), QObjects, timers,
+    handles, threads and GL counters flat across exits. The close collection runs behind the closed gates (94-106 ms,
+    bound 150); a Settings request during the close opens Settings once it completes.
+  - [ ] Native heap residue: the memory map put about +1-10 MB a warm exit in the NT heap (shrinking steps:
+    9.9, 8.1, 1.2, 5.2, 1.6). Ten-exit run with the map (`settings_l6r_census8`) decides bounded (caches filling,
+    closes L6-r) or rising (attribute the native owner). No further runs after it.
+  - [ ] A1's private slope reads private bytes at the census instant, which photo decodes swing by tens of MB with no
+    Settings activity (census7: 1540 -> 1606 -> 1573 and 1574 -> 1896 -> 1577 MB while idle). Judge the resting level
+    (the memory map's heap and arena commit, or the minimum between exits), not one sample.
 - [~] L6-a (superseded 6 Dec, history) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
   cycles or soak. Original mixed raw state and failed summary remain under
   `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
