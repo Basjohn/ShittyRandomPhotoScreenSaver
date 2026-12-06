@@ -74,6 +74,10 @@ combining (no physics engine, no extra animation clock):
 
 ## 4. Deferred maintenance / product work
 
+- Live Settings independent-family projection while an unrelated unsupported key is held: current blocking protects
+  whole-snapshot consistency. Reopen only for demonstrated usability/cost, with dependency isolation proved first;
+  not a required correctness repair or a reason to weaken unknown-key recovery.
+
 - The process/Studio-local class factories in `rendering/quick/bootstrap.py` and `ui/studio/presence.py` are optional
   cleanup if touched for a real defect. Unlike the repaired per-generation edge receiver, no per-trip growth was
   demonstrated; they are not current Settings blockers.

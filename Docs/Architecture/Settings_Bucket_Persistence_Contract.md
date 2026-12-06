@@ -397,6 +397,17 @@ If any of those requires changing the documented authority chain
 `SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence`, stop and redesign at the lead level instead
 of teaching a local patch around the invariant.
 
+## Scoped camera saves and notice readers
+
+Curated preset saves replace the affected catalogue entry through `replace_preset_from_saved_payload`; whole-mode
+reload remains the existing recovery route when an exact entry replacement cannot be made. Studio view-only commits
+use `write_visualizer_view` through the canonical Visualizer settings store. These are existing owner entries, not parallel persistence paths. The current preset file
+remains operator-authored.
+
+Settings dialog and Themes-tab listeners use `core/settings/notice_keys.py` (`notice_touches`) to read affected leaves,
+rather than copying the entire widgets root for each notice. Preserve one committed change set and exact notice keys
+when changing these paths. Current measurement and UI-validation debt belongs only in `Current_Plan.md`.
+
 ## Coverage
 
 Focused regression coverage lives in `tests/test_settings_active_bucket_path.py`,

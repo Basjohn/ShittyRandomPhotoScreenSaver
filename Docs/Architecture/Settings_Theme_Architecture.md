@@ -51,8 +51,10 @@ theme state. `ui/theme_typography.py` copies authored fonts and adds a real weig
 Jost uses a private variable family with explicit `wght`, retaining the original static family for dark matching;
 other variable families retain their axes, and static families use their nearest stronger installed face.
 Settings applies the reversible policy through existing root/shared/lazy style edges, including tooltips. Quick
-uses the generation-owned typography input and shared text primitives; opening Settings retires the old factory before
-theme changes, so the new runtime receives the new classification. No extra theme watcher or frame-time font scan exists.
+uses the generation-owned notifying typography input and shared text primitives. The retained Dashboard generation
+receives a resolved Widget-theme commit at Settings close through its existing display/scene owners; the legacy route
+still constructs a fresh factory. See `Docs/Contracts.md` and the readiness document's current Widget-theme boundary.
+No extra theme watcher or frame-time font scan exists.
 Repeated projection must not accumulate weight, replace the stored font choice or change dark glyph pixels.
 
 Runtime text/header-logo shadow softness is an explicit global Settings choice,
@@ -62,6 +64,22 @@ profile, applied to half-resolution shadow-only captures; header logos reuse the
 blur foreground text or alter card backgrounds. Dark palettes and an unchecked modifier retain their original hard
 path. Settings-window theme-authored `ShadowStyle` values are unchanged. See the shadow authority in `Docs/Contracts.md`
 and the [bounded native validation record](../Audits/Light_Theme_Legibility_2026-10-26.md).
+
+## Borderless and shared controls
+
+`ui.settings_borderless` is a Settings-window presentation choice, separate from theme file identity. The existing
+Settings shell applies its live transition; no second theme variant or backdrop owner is created. Borderless mode
+retains shadows and opaque no-material body painting while the outside shadow margin stays translucent.
+`core/settings/surface_borders.py` owns corner-radius policy, `ui/settings_surface_composition.py` the shell projection,
+`ui/tabs/shared_styles.py` shared field geometry, and `ui/widgets/control_shadow.py` fitted control casts. Native popup
+composition still requires its own evidence; QWidget captures cannot certify Studio QML or native popups. Judge
+named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before
+claiming the change accepted. Preserve the existing capture/display holds.
+
+Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and
+`widen_popup` for a bounded resting control and a screen-capped list that can show longer entries; models filled later
+must follow their existing change signals, without a timer. `ui/widgets/two_line_button.py` owns the shared two-line
+Borderless button treatment. Current visual acceptance debt is tracked only in `Current_Plan.md`.
 
 ## Schema-v6 contract
 

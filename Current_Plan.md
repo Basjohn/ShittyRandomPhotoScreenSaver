@@ -10,15 +10,11 @@ Live, ordered work only.
 
 **Operator sequencing (latest)**
 
-- The Windows frozen-product native-core packaging closure ordered this plan first (operator, 4 Dec); it passed on 5 Dec
-  and no longer orders anything. The Settings border experiment is decided and built (section 1, "Early decision
-  experiment").
 - The front of the order is **Settings foundations and live Settings closure** (step 7 / 1B.8), then the older
   optimisation queue. Persistence and L1/L2 are landed; the implemented L3 paths need defect closure and validation,
   followed by the remaining L4-L7 work. Read the 6 Dec reconciliation below before using an older rung description.
-- The admitted Linux native-core/WSL2 port slice is complete and no longer orders this plan; residual Linux
-  distribution/provider work remains in `Linux_Plan.md` and cannot displace Settings.
-- Spectrum smoothing and reactivity proofing are accepted (operator, 1 Dec).
+- Residual Linux distribution/provider work is owned by `Linux_Plan.md` and cannot displace Settings.
+- Accepted reactivity stays closed unless the operator reports a new defect; no music-response changes are admitted.
 - Existing live/visible/load holds for other work and the 95% usage checkpoint remain.
 
 **Product sequence (23 Nov, reordered 29 Nov)**
@@ -29,7 +25,8 @@ Live, ordered work only.
 - SMP is deferred in `Future_Work.md` §2.5 and its complete plan 02; nothing starts merely because NF or a native
   primitive lands.
 - Independent current-product material/theme work, M4 Unified Appearance Theme and Theme Studio stay active.
-- **Cross-profile live Settings** is also an admitted **post-Theme-Studio QoL** milestone, not SMP work.
+- **Current-product live Settings** is promoted now by the latest sequencing above. M4 and Theme Studio retain their
+  later QoL place; their older precedence does not block the current Settings closure.
 - Preserve SMP-compatible architecture without allocating SMP implementation work.
 
 ## 0. Scope and rules
@@ -41,8 +38,8 @@ Live, ordered work only.
 - Preserve authored presets (mutable, never test-pinned), BTF, accepted timings, parallel work and strict retirement
   barriers.
 - CLI/sidecars, never environment-variable configuration.
-- Tests: the smallest meaningful focused test per change; the balanced, two-worker chunked suite only at milestones;
-  file-isolated execution is opt-in diagnosis, not a routine agent gate.
+- Tests: the smallest meaningful focused checks; no full suite without an operator request or a major architecture
+  change. File-isolated execution is opt-in diagnosis, not a routine gate.
 - Builds: GitHub native-module builds have standing operator authorization (30 Nov), while frozen product
   builds/installers still need a request.
   - The operator explicitly authorized both Linux frozen product builds on 3 Dec, and subsequently requested a full
@@ -102,48 +99,11 @@ Live, ordered work only.
   worktree, its journal and its unmerged work.
 - Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
-### Reference: packaging closure and build output
+### Packaging: remaining validation
 
-Context
-
-- The Windows frozen-product native-core packaging closure passed on 5 Dec: both frozen products' probe reports
-  `ok`/`frozen`, hashes equal to each job's native manifest, `release/native_module` hidden and restored on the runner,
-  the core loaded from the product's own runtime root. Receipts:
-  `.artifacts/evidence/packaging/20261205_closure_batch/`.
-- Contract that closure established: native placement precedes Nuitka; the product executables are probed with
-  `release/native_module` and the build-tree copy hidden and restored; a core loaded from outside the product's own
-  runtime root is refused; one probe report per product (`native_core_frozen_probe_<product>_<token>.json`);
-  `frozen_build_audit` refuses a missing, stale or planted build-tree copy and a staged core that does not match its
-  manifest; neither installer reads `native_module`.
-- The Screensaver and Dashboard jobs each build their own native core and the two differ by hash, so the build is not
-  byte-reproducible and local `release/native_module` is whichever job published last. Each product embeds and proves
-  its own. No action.
-- The product probe and a concurrent retrieval that swaps `release/native_module` can race: one batch at a time is the
-  rule.
-- Batch receipts live in `build_evidence/` at the repository root (`tools/build_evidence.py` `build_evidence_dir`, one
-  definition). A batch start clears the receipts of the jobs it is about to build only (`clear_job_receipts`, exact
-  names, so `screensaver` never clears `screensaver_installer`); a job not in the batch keeps its last receipt, which
-  the installer guard needs. Operator's condition (5 Dec): "As long as new builds clear the old build logs so we don't
-  have an endless messy build up." Nothing is kept by date or count; no second cleanup owner or timer.
-- The product's fresh-start log clear (`clear_logs_for_fresh_start`) is never taught build file names. The evidence
-  chest's Build profile lists the build evidence folder through `build_evidence_dir`.
-- Installer input guard: before ISCC the installer's input files are hashed against the batch's validated evidence
-  (`published_artifact.sha256`); a mismatch refuses the installer compile.
-- `release/native_module` is published locally only by the native target; a product retrieval keeps its carried copy in
-  the staging artifact and its manifest.
-- `release/gitpack`: after every operation of a batch has finished, the items the operator normally publishes are moved
-  into one flat folder: the Screensaver and Dashboard Windows installer executables, and for Linux the Dashboard's
-  tarball, DEB and AppImage only. The Linux Screensaver is never collected (operator: "I do not publish the linux
-  screensaver because wayland is hostile to screensavers generally"). Nothing else lands there.
-  - One owner: the publication step of Build Runner / `tools/github_remote_build.py`, as its last stage; the set is
-    declared once beside the target definitions, by artifact kind; it runs only after everything else succeeded.
-  - A partial batch moves only what it built and leaves earlier `gitpack` items of other products alone; a replaced item
-    is replaced whole; a failed batch moves nothing. Docs: `Docs/Guides/GitHub_Remote_Build.md` and the Tooling row.
-
-Checklist
-
-- [ ] The `release/gitpack` stage and the receipts folder have not been exercised by a real batch (frozen builds are
-  rare by the operator's rule): the first real batch is the live check.
+- Ownership and build-output rules: `Docs/Guides/GitHub_Remote_Build.md`, including `release/gitpack` and batch receipts.
+- [~] Awaiting requested build: exercise `release/gitpack` and receipt replacement in the next real batch. This does
+  not authorize a build or block Settings; no automatic rebuild just for this check.
 
 ## 1. Order of work (strict)
 
@@ -166,7 +126,8 @@ Checklist
 
 Context
 
-- The remaining promoted order is **step 7 Settings persistence**. Keep the Settings flow contiguous. The admitted Linux port is complete and no longer appears in this order.
+- The promoted order is **step 7 Settings foundations and live Settings closure** (1B.8). Persistence is implemented;
+  only its remaining defects/validation stay under item 6. Keep this Settings work contiguous.
 - The intermittent cursor report is on the Watchlist after its automated fix (operator, 2 Dec). Further mode fixes use
   the accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite.
 - The older step 6/8 parallel queue resumes after this promoted sequence; their live checklists and proof budgets are
@@ -180,17 +141,12 @@ Context
   Settings, with no unrelated work displacing the promoted sequence.
 - No frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
   put off because other load is running: a take under load is the real-life case, recorded with its conditions.
-- Throughout: the primitives track (N4's unconsumed items, N6; N4.f2 then Expanded Visualizer M6) takes a free High slot
-  and never holds the flip; its new primitives all land before step 12.
 - Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes from it only when no step above
   can use that slot (operator, 15 Nov: native core first in every slot); within a backlog section its own internal order
   holds.
 
 Steps
 
-5. Done: the flip (Vulkan the default, OpenGL selectable; the backend setting landed 29 Nov). The Qt 6.12.1 wheels are
-   published; the operator directs the coordinated runtime/SDK bump and deferred Vulkan verification now (N0.6 below),
-   with the remaining desktop validation kept at N0.6.
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed (ABI
    53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits: Shockwave
    Grid's basin mesh, Waveform's floor PNG/slope decode, and Waveform's reduced draw rate. Use
@@ -203,10 +159,10 @@ Steps
      request, swap and next Qt frame-begin, and attribute the wait before any scheduling change (evidence indexed in
      `Docs/Reference/Benchmarks.md`; reference figures under "Resume here"). The first-entry resource work is part of
      it: Waveform's floor PNG/slope decode still runs on the GUI edge and Shockwave Grid builds its basin mesh there.
-7. **Settings persistence in proportion to the change** (item 6's box; the Visualizer in its own file; operator: after
-   the Studio). Designed for L0-L7 from
-   the start (operator, 29 Nov): the store change must not be redone there. It touches every profile: proved by its
-   tests and an invisible saver check; a compiled run only when the operator calls one.
+7. **Settings foundations and live Settings closure** (1B.8): resolve demonstrated defects and remaining current-product
+   route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
+   reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
+   focused tests. No SMP implementation and no automatic compiled/visible/load run.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
    CPU cost (the Performance box), further measured GPU work, the general optimisation gates, the json and per-key
    settings residuals step 7 does not remove.
@@ -224,8 +180,8 @@ Steps
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
-10. **The QoL round** (item 9's QoL paragraph): the remaining operator defects and priorities, with 1B.8's cross-profile
-    Live Settings milestone after M4 / Theme Studio. Operator, 29 Nov: as much as possible lands before the new modes,
+10. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio; current-product
+    Live Settings closure is promoted to step 7 above. Operator, 29 Nov: as much as possible lands before the new modes,
     because each new mode holds whole cycles on its own.
 11. **The other new primitives and the approved integrations**, before or after step 10 as slots allow, always before
     step 12 (8.19 Decay wobble, operator-gated, lands after step 10 and before step 12): N6 and N4's unconsumed items,
@@ -235,57 +191,17 @@ Steps
     large task, and only after step 10's L0-L7 Transactional Live Settings (1B.8, operator, 29 Nov) has landed. Then the
     operator decides when SMP is considered.
 
-#### Early decision experiment: Settings borders (operator, 4 Dec; read-only, no production change)
+#### Settings window: remaining checks
 
-Context
-
-- The experiment rendered four themes (Matte Graphite, MSN Buddy Cloud, Amber Smoke, Alpine Observatory) x baseline /
-  borders removed / subtle (border alpha x 0.3), page Widgets > Steam > Achievement Pulse > Appearance, 1280x760 at
-  ratio 1; `tools/settings_border_experiment.py --label X` reruns it. A sheet, a diff mask and three 3x crops per theme
-  are in `references/settings_border_experiment/` (ignored by git; `README.md` and `report.json` hold the theme ids and
-  overrides). Decision references only, never goldens.
-- Decided (operator, 4 Dec, from the references): "having an optional Borderless Settings button would be valuable. When
-  we do theme unification it will be Borderless Settings and Borderless Widgets. Because they are long names they should
-  be two lines in one button, neatly and stylised."
-- Borderless Settings is built (5 Dec): optional, off by default; stored key `ui.settings_borderless`, projected in
-  `ui/settings_surface_composition.py`; applied live with a fade, never a second theme or a per-theme fork; connector
-  rails on their own role; `ui/widgets/two_line_button.py` is the shared two-line button treatment (the unified page
-  will carry "Borderless Settings" and "Borderless Widgets" side by side, M4 box "Borderless on the one unified theme
-  page").
-- Checks and tools: `tools/settings_borderless_capture.py` over the operator's dark and bright wallpapers; evidence
-  `.artifacts/evidence/settings/borderless_settings/` (`20261205_wallpapers`, `20261205_radius`, `20261205_look2`,
-  `20261205_look2_real_window`, `20261205_look3_fields`, `20261205_look3_dots`) and
-  `.artifacts/evidence/settings/control_widths/20261205_pins/`.
-- Rule (operator, 5 Dec, after the look rounds): every capture is judged at 3x or more on the area the operator named,
-  both modes, both wallpapers, before anything is called done. A popup change is judged on a real window (an offscreen
-  grab has no window backing). A real-window capture must raise its own windows above the operator's installed
-  Dashboard, which can run topmost on Display 1.
-- Operator, 5 Dec: "Drop shadows are valuable but operator gate/verify only when absolutely neccessery": the drop
-  shadows stay when borderless; the lead settles shadow-body questions inside the existing design principles without an
-  operator gate. "We have the entire matching thing being our goal, as long as we don't clip or cause artifacts."
-- Shared sources of the rounder borderless look: `settings_corner_radius` in `core/settings/surface_borders.py`
-  (`BORDERLESS_RADIUS_SCALE` 2.0 is the one number to raise if the operator wants rounder still); `FIELD_RADIUS_PX` in
-  `ui/tabs/shared_styles.py` (`@@fieldradius:` macro and `field_radius_px`); casts from the body's shape in
-  `ui/widgets/control_shadow.py` (`fitted_cast_path`, `fill_band`, `visible_body`); `ComboPopupOutline` and the
-  `@@solid:` macro for the frameless combo list; the resting dot keeps the 3:1 non-text floor against the field fill.
-- Control widths: `StyledComboBox.use_bounded_width` (a fixed 20 characters wide, its list opens wide enough for the
-  longest entry capped at the screen, `widen_popup`) for boxes fed with user data; the whole-dialog guard in
-  `tests/test_control_alignment.py` builds every lazy page and every Visualizer mode body.
-- Tooltip: the two Borderless tooltips are rich text and wrap (239 px); fixed by construction, not shown against the
-  fault (not reproducible offscreen).
-- Borderless "No material (`off`)": the window body paints the shell colour opaque under everything; the shadow margin
-  stays translucent (alpha 255 in the body, 1 in the margin).
-
-Checklist
-
-- [ ] Lead, one real-window pass in Borderless when Display 1 is free (the corners, casts and combo lists were seen on 5
-  Dec): the combo list at 20 characters (the agent viewed 28: 384 px; the width for a long title was measured only at
-  the offscreen screen cap), the tooltip wrap, the opaque Matte window, geometry and colour, and the Studio chrome cast
-  (`ui/studio/chrome.py`, still the unfitted `cast_shadow_path`).
-- [ ] Not run: `tests/test_settings_*` as a whole after this merge (the agent's broad run was stopped at 55 %, its
-  failures unread). With the next chunked suite.
-- [ ] `D:\Temp\Scratch\SRPSS\worktrees` holds five `agent-*` folders of worktrees that no longer exist (not made this
-  session; list and ask before removing).
+- Current borderless/control ownership: `Docs/Architecture/Settings_Theme_Architecture.md`, "Borderless and shared
+  controls". Accepted experiment history stays in source control and `.artifacts/evidence/settings/borderless_settings/`.
+- [~] Awaiting Validation, lead real-window pass under existing display holds: bounded combo-list width with a long
+  title, tooltip wrapping, opaque no-material body, geometry/colour and Studio chrome cast over both wallpapers.
+  Use the existing capture tools; offscreen geometry does not prove native popup composition.
+- [ ] Locate the unread failures from the interrupted 5 Dec Settings batch and reconcile them with current focused
+  receipts. Rerun only an identified affected case; do not queue a blanket Settings suite.
+- [ ] Inventory the five obsolete `agent-*` folders under `D:/Temp/Scratch/SRPSS/worktrees`, preserve evidence and
+  report their contents before removal under the existing operator instruction.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -610,180 +526,31 @@ Checklist
 
 ### Item 6. Hygiene
 
-#### Settings persistence: storage design and rulings (reference)
+#### Settings persistence: remaining defects and validation
 
-Context
-
-- Contract: `Docs/Architecture/Settings_Bucket_Persistence_Contract.md` ("Storage design": partition, S/C crash tables,
-  load table, migration, the ten questions, test table; "Storage change boundary").
-- Evidence and tools: `.artifacts/evidence/settings/write_baseline/` (`20261204_slice1_baseline/` with
-  `owner_inventory.md` and `baseline.json`, `20261205_slice3_audit/`, `20261205_slice4a`, `20261205_slice4a_audit`);
-  `tools/settings_write_baseline.py` reruns the same cases (`--reps 3`).
-- Authority chain: `SettingsManager` semantic/notification owner, `JsonSettingsStore` (`core/settings/json_store.py`)
-  in-memory state and revision, `OrderedSettingsPersistence` ordered/coalesced durable writer. One writer thread, one
-  revision source, no lock file, no timer or poll, no second serialiser, nothing reads the redo record by key.
-- Layout: owners `main`, `visualizer` and `terrain`; files `settings_v3.json`, `settings_v3.visualizer.json`,
-  `settings_v3.terrain.json` and the redo record `settings_v3.commit.json`. `owner_of(key)` and `ChangeSet` (`keys`,
-  `owners`) live in `core/settings/change_set.py`; the owner files and commit in `core/settings/owner_files.py`;
-  `JsonSettingsStore.change_set()` / `last_change_set` / `change_marker()`; `SettingsManager.change_set()` defers
-  notices to the commit; `set_many` and the Visualizers tab save as one set.
-- Migration: a profile with only `settings_v2.json` loads it, marks owners dirty and the first flush writes the v3 set
-  as one cross-owner commit. `settings_v2.json` is never modified or deleted and is ignored once `settings_v3.json`
-  exists (an older build keeps a complete, older profile). `tools/settings_reverse_split.py` writes `settings_v2.json`
-  from the store and removes the v3 set; the installers' reset lines delete the v3 set (proven at the next build the
-  operator calls). `tools/profile_copy.py` gives tools a scratch copy of a profile through a real manager (it leaves out
-  the redo record, accepted).
-- Rulings: unchanged means `same_stored_value` (strict, type-preserving) at every gate, the store's included; no
-  cross-process lock (the stale-view residual is accepted); finishing a foreign redo record (C0) comes before every
-  commit, single-owner ones included. The Studio prerequisite holds nothing (no N5.8 residual touches settings storage,
-  the Studio value cache or the active-path projection). The Custom cache is its own top-level root
-  `visualizer_custom_presets`. The path owner is `determine_storage_path` in `core/settings/json_store.py`.
-- 4b rulings: `_ensure_widgets_defaults` keeps storing as it does (normalising there breaks the test that pins no
-  migration during the default merge, and that test is the contract); `_write_migration_backup` stays on the manager's
-  thread at init (a writer-thread route would be a second writer path); the Dashboard profile's earlier name
-  `Screensaver_MC` is accepted by the profile check.
-- Audit rulings: another profile's older-format `main` at the v3 path refuses `main` only (this profile's Visualizer
-  file is read, never set aside); another profile's v2 file in this folder is left untouched and the profile starts at
-  defaults with an error logged; C6 record removal is best-effort.
-- Standing guard for every later change to the writer: the fault tests (cross-owner and single-owner crash at every
-  step, failed flush visible, coalescing, foreign record, untouched bytes, migration interrupted, owner corrupt, profile
-  isolation). Every crash test raises inside `_atomic_replace_durable` or the temp write and reloads with a fresh store;
-  skipping code to simulate a crash proves nothing. Dispatch gate: the focused settings and persistence test files and
-  `tools/settings_write_baseline.py --reps 3`; no saver run, no build.
-- Strong targets (persistence, crash safety, migration, security, live-settings rungs) get an independent audit
-  before merge.
-- Operator's rule for a launched product in Git Bash: a slash switch such as `/s` needs `MSYS_NO_PATHCONV=1`, or Git
-  Bash rewrites it into a path.
-
-#### Settings persistence: slices 5 and 6 (reference)
-
-Context
-
-- Slice 5, writes in proportion. Measured on the real profile copy: `main` 113 KB (0.7 ms); the Visualizer file was 648
-  KB (about 6 ms a write, every mode switch, preset change, tab save and Studio commit), of which 536 KB was the
-  Shockwave Grid terrain heightmap (`shockwave_grid_terrain`, 268 KB) stored twice, byte-equal, in the section and in
-  the Custom cache. Narrower caller keys buy nothing and splitting `main` is not worth it (lead's ruling).
-- Ruled design, built: a third owner `terrain` (`settings_v3.terrain.json`, same envelope as the Visualizer file, names
-  its owner); `LAYOUT_VERSION` stays 3 (a bump would make every v3 `main` read as a one-file profile and set its
-  Visualizer file aside). It owns one table of exact leaf paths (the carved leaves, in the module that owns `owner_of`):
-  the Shockwave Grid terrain heightmap in the Visualizer section and the same leaf in that mode's Custom cache entry;
-  another large leaf later is one more row.
-  - `split_snapshot` lifts the carved leaves out of the Visualizer payload and `join_snapshot` puts them back; the
-    store's image, readers and notice keys are unchanged.
-  - Dirty rule: `terrain` is owed a write only when a carved leaf's stored value changed (`same_stored_value`), whatever
-    key the caller named. No reference or de-duplication encoding: the two copies are two leaves.
-  - Commit: the record discipline with up to three owners, order `main`, `visualizer`, `terrain`; C0 before every
-    commit.
-  - Load: terrain file missing means those leaves absent (defaults apply); unparseable, wrong owner or wrong profile
-    means that owner refused and at defaults, file queued for `backups/`; a terrain file beside no readable v3 `main` is
-    an orphan; a Visualizer file still holding carved leaves is read as is and `visualizer` plus `terrain` are owed; if
-    both files hold a leaf the terrain file wins (a known limit: a heightmap sculpted in a pre-slice build after a newer
-    build wrote the terrain file is lost; running an older build after a newer one is not a supported path). A one-file
-    profile is owed all three.
-  - The cache row of the carved-leaf table is joined only into an entry that exists; an entry holding only the leaf is
-    kept as an empty entry in the Visualizer file.
-  - `ChangeSet.owners` is by key and has no production reader but the store itself; live routing would want that label
-    anyway. The tab-switch writes (`ui/settings_dialog.py:1698`) are one change set.
-- Measured after slice 5 against the old code (padded profile, 30 runs): an ordinary Visualizer write 9.8-10.0 ms and
-  282,712 bytes before, 7.0-7.1 ms and 56,319 bytes after; a terrain write 226,607 bytes. The value check costs on the
-  GUI thread (median of 200): 5.5 us ordinary key, 68 us a Visualizer key, 301 us when one height changed. On a copy of
-  the real profile the first save from `settings_v2.json` (795,590 B) wrote `settings_v3.json` 113,061 B, the Visualizer
-  file 112,471 B and the terrain file 536,078 B; open 1.7 s, flush 146 ms.
-- Real-window checks run from source on D1 (5 Dec) passed: paused Voxel Sphere Studio `live` 2,187 ms after the open
-  with no seek; the camera save (turn 0.054 to 0.631, tilt 0.13 to 0.474; Studio shows the stored values; publications a
-  steady 90 a second through both drags, publish to GUI wake at most 10.9 ms), evidence
-  `.artifacts/evidence/display/d1_run/20261205_camera_move_live/`; Studio orbit release Neon Lake `endOrbit` 55.7 ms,
-  Extruded Bubble 32.5 ms writing only the Visualizer file, Studio close 48 ms.
-- The frozen second build on D1 (5 Dec, scratch copy of the real profile) ran Dashboard 30 s, Screensaver `/s` 30 s and
-  the Diagnostic screensaver 40 s, exit 0 each, writing the three v3 files beside the untouched `settings_v2.json`.
-- Slice 6, camera save stall (the store write is not the stall; function unchanged). Diagnosis ranked, GUI thread: (1)
-  Save Camera on a curated preset 160 to 600 ms (Shockwave Grid up to 780), `save_changes_to_preset`
-  (`visualizer_preset_file.py:332`) ends in `reload_presets(mode)` (about 600,000 `deepcopy` calls on Shockwave Grid's
-  heightfields); (2) Keep View and a Studio orbit release with "Include current camera view" 80 to 130 ms through the
-  generic tab save (`_save_settings_now`) and a whole-root `widgets` notice; (3) with Settings open, each `widgets.*`
-  leaf notice makes three listeners read `get("widgets")` (4 ms deep copy each; `ui/settings_dialog.py:875` twice,
-  `ui/tabs/themes_tab.py:359`); (4) the writer's `json.dumps` of the Visualizer file holds the GIL 6 to 10 ms per save.
-  Ruled out: the live card's drag-to-orbit and per-step Studio writes.
-- Slice 6 landed ruling: (A) `vp.replace_preset_from_saved_payload` replaces the one catalogue entry after a preset file
-  save (whole-mode reload only as fallback); (B) `VisualizerSettingsStore._commit_view_only` sends a view-keys-only
-  commit to `write_visualizer_view`; (C) `core/settings/notice_keys.notice_touches` and the dialog and Themes tab
-  listeners read leaves, not the root (also L0-L7 groundwork: a listener that copies a root per notice cannot be live).
-  GUI thread, median ms: curated Save Camera 235 to about 71 (Shockwave Grid), 203 to 53 (Extruded Bubble); Keep View 45
-  to 7 and 40 to 5. What is left in curated Save Camera is two `resolve_preset_payload_settings` calls and the preset
-  file's `json.dumps`.
-
-#### Settings persistence: checklist
-
-- [ ] **Settings persistence in proportion to the change (operator, 29 Nov; after N5.8, the Studio's migration).** Every write re-serialises the whole `settings_v2.json` (795 KB, a
-  711-key Visualizer section): the writer's `json.dumps` holds the GIL about 6 ms per write and grows with the file. The
-  store is one encapsulated owner (`core/settings/json_store.py`: keys to values, one writer thread). Keep that
-  authority and its ordered writer; establish the manager/store change-set boundary before splitting persistence by
-  owner and rewriting only the part that changed. The Visualizer gets its own file (operator, 29 Nov): its section lives
-  under the `widgets` root, so a per-root split alone would not isolate it, and its section and Custom cache are written
-  together, so one file keeps that write atomic. Per-mode files only if the measurement asks for them. Carry: the
-  one-file migration both ways, atomicity of a write that spans roots, backups and restore, and the readers of the file
-  itself (`storage_paths.py`, `tools/visualizer_live_check.py`, `tools/settings_window_probe.py`, 16 tests). Measure
-  before and after on a real-sized copy.
-  - [ ] Start with the source inventory and scoped Studio-prerequisite reconciliation, then follow the ordered
-    design/proof slices in [the storage change
-    boundary](Docs/Architecture/Settings_Bucket_Persistence_Contract.md#storage-change-boundary). `set_many` is not
-    currently a single transaction; splitting files alone does not provide a recoverable cross-owner commit. Keep one
-    manager/store/writer authority and preserve the active Studio editing contract.
-    - [ ] Slice 3 leftover: the store lock is held for the whole body of the Visualizers tab save (measure before
-      changing; L0-L7 reworks that save).
-    - **Operator's direction for the Settings work (5 Dec, verbatim):** "Make sure settings is still moving in the
-      overall correct direction where we achieve safe live settings for eventual SMP, minimize teardowns to when
-      strictly needed (visualizer can pause or fade out and fade in), fix pointless writes of huge unrelated sections
-      and of course the root, the camera position saving stall in 3D modes without losing that functionality." Mapping:
-      live settings and teardown are L0-L7 below (its least-disruption hierarchy already names park and fade); the two
-      write items are slices 5 and 6 here. Same day: "Make the best long term architectural decisions for settings, it
-      seems like you are already thinking in good directions." So the lead rules the settings architecture for the long
-      term (L0-L7 and SMP in view), not the cheapest patch.
-    - [ ] Side defect: GUI gaps of 92 to 191 ms during Neon Lake orbit moves in the Studio (not at release);
-      unexplained, measure with L0's tools.
-    - [ ] Side observations to class: "Failed to create a precise timer with interval 20 ms" 36 times in a Settings run;
-      "QWindow-based QOffscreenSurface outside the gui thread" at a Studio mode switch; "QRhiGles2: Failed to make
-      context current" at Studio close; `[FEEDS][DISCOVERY]` fetches in a `--noupdates` Settings run.
-- [ ] Unmeasured by the slice 5 inventory: Studio open and close, saver start and exit, how often Studio commits fire,
-  whether a Studio edit also rewrites the Custom cache.
-- [ ] `get("display")` returns canonical defaults, not the stored `display.*` leaves, so a caller that round-trips it
-  would change `show_on_monitors` and `render_backend_mode` (no product caller seen doing so); check when L0's impact
-  map reaches `display`.
-- [ ] Slice 6 not verified: curated Keep View, Extruded Spectrum, the real profile and drive, the real dialog's listener
-  time (read counts only), the feel on the real Studio (lead, next real-window check).
-- [ ] Not verified for the storage work: an installed older build reading the profile (the downgrade with a real
-  older build), Studio undo through the UI and the installers' v3 reset lines (the next full build; no installer is
-  compiled on GitHub). Real power loss and two real processes are not run: the fault tests inject faults in
-  `_atomic_replace_durable`.
-    - [ ] Slice 1 leftover: confirm whether `_ensure_widgets_defaults` still stores the raw `widgets` root without
-      normalising; fix it there if so.
-  - Preserve and maintain `Spec.md` and its linked visualizer/transition contracts throughout the Settings changes
-    (operator, 2 Dec). Keep canonical keys, units, authoring semantics, capability/schema ownership and implementation
-    guidance coherent with the final store; update affected documentation in the same slice. Storage optimisation must
-    preserve visualizer/transition adjustment and implementation workflows.
-  - Shape it for L0-L7 (operator, 29 Nov: keep the coming changes in mind, for efficiency and to avoid problems;
-    `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`). SettingsManager stays the one source of
-    truth. A write that changes nothing writes nothing and moves no revision (L0-L7's A1 asserts revisions unchanged
-    across no-change Settings cycles). One committed change set is one revision and one atomic write even when it spans
-    owner files (L0-L7's transaction stages a dependency closure under one revision guard). Change events name exact
-    canonical keys, so the planner can classify them without diffing the file. Room for the durable preview/Apply/Cancel
-    record and persisted restart requests (the Graphics Backend row) without a second store. Opening Settings never
-    rewrites defaults, presets or user-authored files. Writes coalesced on the one writer.
-  - **Bounded self-validation ladder for every persistence slice (operator, 4 Dec):** keep this short and mechanical
-    rather than turning each slice into a second project. Before edit, inventory the exact callers/direct file readers
-    and state the one canonical authority chain: `SettingsManager` semantic/notification owner → `JsonSettingsStore`
-    in-memory state+revision → `OrderedSettingsPersistence` ordered/coalesced durable writer. During edit, cross only
-    the boundary named by the slice; no second serializer, writer, revision source, shadow Settings model or per-feature
-    persistence path. Before handoff: inspect the diff, `git diff --check`, search for new direct JSON/file writes and
-    duplicate key ownership, run the slice's focused tests plus negative controls, and give one compact receipt.
-    Required negative classes over the whole milestone are: unchanged set = zero revision/zero bytes written; one
-    committed change set = one revision with exact changed keys; cross-owner fault injection exposes all-old or all-new,
-    never mixed; old-one-file → new layout migration plus bounded reverse/rollback recovery; failed flush/error remains
-    visible; untouched owner bytes remain byte-identical; profile roots remain isolated. Measure the same synthetic
-    real-sized workload before/after. No performance gain may come from weakening atomicity, backups, recovery or
-    notification semantics. Update affected `Spec.md`/architecture/guide text in the same slice. An independent audit
-    rereads this ladder and reruns its negatives before merge. If ownership/semantics are ambiguous, stop that slice
-    with the ambiguity named instead of inventing a repair.
+- Current authority, owner split, migration/recovery and regression bar:
+  `Docs/Architecture/Settings_Bucket_Persistence_Contract.md`. Storage and camera-save implementation are not a new
+  build queue. Preserve `SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence`, authored values and the
+  scoped Studio/view notice path. Same-value writes remain no-ops.
+- [ ] Measure the Visualizers tab's change-set lock scope before changing it; determine whether expensive work inside
+  the save causes a GUI stall. Preserve one transaction and exact notifications.
+- [ ] Attribute the reported 92–191 ms Neon Lake Studio orbit-move gaps (not release) using existing diagnostics;
+  change an owner only after a current reproduction. Do not retune music response.
+- [ ] Classify recorded precise-timer, off-GUI `QOffscreenSurface`, close-time `QRhiGles2` and `--noupdates` FEEDS
+  discovery warnings against current owners/logs; retain genuine defects with their smallest reproduction.
+- [ ] Inventory Studio edit/commit frequency and whether a commit unnecessarily rewrites the Custom cache; use a
+  representative test-owned profile and existing write counters, not mutable operator presets.
+- [ ] Trace callers that round-trip `get("display")` against stored `display.*` leaves. Reproduce a changed route/backend
+  before treating the historical default-return observation as a product defect.
+- [ ] Finish the bounded source audit of direct settings-file readers, `visualizer_presets.py` and
+  `set_spotify_visualizer_settings` callers against the current owner-file/notification contract. Prior technical-key
+  routing proof did not inspect every such reader; do not infer whole-caller acceptance.
+- [~] Awaiting Validation: remaining curated Keep View / Extruded Spectrum and real-dialog listener/interaction checks;
+  use test-owned settings. Earlier read-count proof does not establish perceived Studio response.
+- [~] Awaiting requested build: verify installers' v3 reset lines in the next requested batch. Downgrade to an older
+  executable is unsupported without the documented reverse tool; real power-loss/two-process behavior is not certified
+  by injected fault tests and does not create a new soak/build requirement.
+- [ ] Verify Studio Undo through the real dialog control path where current coverage only calls the save directly.
 
 #### Other hygiene
 
@@ -852,7 +619,6 @@ Context
   its line numbers predate the edits), an agent drafts and the lead decides:
   - [ ] Findings written as boxes (the R-175 block, 7.1's "Open:" lines, 1B.8's theme-authoring numbers): one step each,
     the figures to their evidence document.
-  - [x] "Learned levels still in other modes" (section 3): withdrawn 6 Dec, see there.
   - [ ] 1.7a's first two boxes against M1, M2 and M2b: delete what those landed.
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 
@@ -1016,30 +782,12 @@ Context
   `grabWindow` on Vulkan, grab phases only). C (`toVkAccess(TexColorOutput)` write-only) is avoided by priming targets
   at creation and after every readback and is never excused. Owed:
 
-  - [~] **Qt 6.12.1 bump (operator, 1 Dec: bump now).** All four wheels are published. Upgrade the coordinated
-    runtime pins and repo venv, rebuild the matching native module and run the deferred validation below; preserve
-    the accepted mode references and their affected-layer proof contracts. The existing dashboard must exit before
-    wheel replacement
-    because its worker holds the Qt and Shiboken DLLs.
-    Previous gate: keep runtime and SDK on 6.12.0 until all
-    four matching Python wheels (PySide6, PySide6_Addons, PySide6_Essentials, shiboken6) are on PyPI. The 6.12.1 SDK
-    entry already passed an isolated download, checksum, extraction and layout check
-    (`.artifacts/evidence/native_core/n06/20261123_qt6121_readiness/`). Once wheels publish:
-
-    - [~] Focused native loader, host and composite tests passed (121); one Vulkan live check of a native mode on
-      Display 1 remains Awaiting Validation.
-
-    - Reference: Qt 6.12.1 pins, venv and the matching native module (GitHub run 46638080430) are in place; with A no
-      longer excused, the Vulkan host and composite proof owners passed with validation loaded and zero unexplained
-      errors or warnings (`.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/summary.json`,
-      `.artifacts/evidence/native_core/n2_4/20261201_qt6121_composite/summary.json`); A is closed for those rounds.
-
-    - Existing reactivity P references retain their original Qt 6.12.0 provenance; compare their pixels across Qt
-      patch releases with the same major/minor, and across driver, Windows and ABI updates, under the
-      durable-reference contract in `Fast_Reactivity_Baselines.md` §11. Preserve device/backend checks, each build's
-      internal ABI consistency and exact current-run identity. A Waveform 12-frame P comparison passed
-      byte-identically on 6.12.1; its log is `.artifacts/handover/reactivity_windows/qt6121_waveform_compare.log`. Do
-      not restamp or recapture references.
+  - [~] Awaiting Validation: a Qt 6.12.1 native-mode check on Display 1 with the explicit validation layer under
+    existing live-run holds. Runtime pins, venv and matching native module are already upgraded; no bump or build
+    is pending. Host/composite validation receipts remain under `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`
+    and `n2_4/20261201_qt6121_composite/`. Settings lifecycle runs without the layer do not close this gate.
+    Preserve original accepted reactivity references and compare through `Fast_Reactivity_Baselines.md` §11;
+    do not restamp or recapture them.
 
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
@@ -1773,8 +1521,8 @@ Context
 
 - **The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 10):** a substantial
   round of product QoL improvements from the remaining current-plan defects and operator priorities.
-- **This phase includes the post-M4/Theme Studio cross-profile Live Settings milestone in 1B.8**, never ahead of
-  native/Studio NF.
+- Current-product Live Settings (1B.8) is already promoted to step 7 by the latest operator sequencing. M4 and
+  Theme Studio remain later QoL work; they are not prerequisites for that closure.
 - The operator, not an automatically satisfied date, phase counter, or a generic "native flip complete" gate, decides
   when SMP is considered, after the new modes.
 - No SMP M0-M10, library, audio playback, ZIP skin or desktop-host implementation is active in this plan.
@@ -2099,17 +1847,17 @@ Context
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
   1. [ ] Attribute L6-a's remaining resource failures from existing census/source evidence. All ten native cycles
      are used. Preserve the raw failures and acceptance limits; no further cycles, soak or second harness.
-  2. [ ] Select the next current-product defect or missing route proof from that attribution. The theme close
-     commit uses retained owners; its remaining fade cases are L4 below.
-     Keep SMP and optional polish deferred.
+  2. [ ] Resolve interactive-saver admission (L5-c), then the provider/route proofs (L3) through existing owners.
+  3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
+  Keep SMP and optional polish deferred.
   Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
   sequencing, not a second implementation/status inventory.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
-- **L5-L7 closure (open boxes below):** first inventory actual profile routes; extend only the current-product routes that need
-  it. Use one bounded mixed lifecycle run and existing hidden-host checks. Frozen builds run only on an operator
-  request; physical/load checks keep existing authorization holds and do not block independent automated work.
+- **L5-L7 closure:** the current route inventory is in the readiness document. Extend only the admitted current-product
+  routes with actual gaps. The bounded native run is complete and its cycle budget exhausted; use its evidence and
+  focused hidden-host checks. Frozen/physical/load holds remain separate and do not block independent work.
 - Keep remaining admission/visual checks below until reproduced, closed or explicitly deferred. A speculative gap
   is an investigation, not an automatic feature. Completed or disproved side claims are pruned; their disposition
   and the existing Settings-only legacy geometry migration are recorded in the foundations audit.
@@ -2129,96 +1877,25 @@ Context
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
-- Current sequence: recovery safety and confirmed L3 defects, existing-fade/rebuild consolidation (L4),
-  profile-route and nested-editor closure (L5), bounded resource/resume evidence (L6), then classifier/glue/docs
-  closure (L7). Current-product correctness drives scope. SMP is only an eventual consumer.
 - Historical baseline inventories and completed rung decisions belong in
   `Docs/Future_Work/Live_Settings_L0_Impact_Map.md` and `Live_Settings_L2_Readiness.md`; verify the current source
   before reusing them. Agent roster and provider configuration belong only in the Orchestrator Handbook.
 
-#### Live settings: standing contracts for every rung
+#### Live settings: boundaries and remaining L0/L1 proof
 
-- **Preserve all ownership/resource guarantees or improve them.** No R-49 hide-only half-stop,
-  zombie QObject/GL/QRhi resource, unmanaged callback, leak, duplicate Visualizer/beat engine,
-  orphaned provider/capture/COM subscriber, duplicated GUI owner, hidden timer or new Settings render
-  engine. Keep strict lifecycle barriers, exact generation+manager identity, lazy capability admission,
-  zero-work dormancy and documented close/release order. A disabled capability RETIRES; a temporary
-  pause PARKS, with independently composing park reasons and fresh-frame/clock re-entry.
-- **Least-disruption hierarchy (hard contract):** (1) no interruption for read-only Settings and
-  safe in-place edits; (2) stage and atomically apply a minimal affected-owner transaction with
-  targeted release/re-admission; (3) only when an otherwise safe substantial visual change would
-  jump, the existing compositor fades **OUT -> commits behind the fade -> validates the new
-  authoritative frame -> fades IN** over the smallest affected region; (4) **last resort**
-  complete engine-owned teardown/rebuild only for proven structural incompatibility, device/context
-  failure or irrecoverable owner state, never as a shortcut. Process-global/backend changes may
-  instead require an explicit application restart. No arbitrary "all Settings changes rebuild" rule.
-- **Profiles:** Screensaver RUN/CONFIG, Dashboard and eventual SMP consume the SAME architecture, with their real
-  input/security and source/visualizer policies. Existing Screensaver and Dashboard runtime behaviour remains as-is
-  until its specific gate passes.
-- **Settings conceal/restore for BOTH Studios (mandatory, not optional polish):**
-  keep the existing QWidget Settings alive in the same SettingsSession but
-  **visible only until the Studio presents its FIRST authoritative frame**;
-  then fully CONCEAL Settings for the complete Visualizer Studio or
-  Theme Studio session, with no interactive Settings controls, popups,
-  taskbar minimization, duplicate Settings window or focus rivalry.
-  Restore the SAME Settings QWidget afterward, preserving page/pill,
-  scroll, selected mode/preset, Custom, undo and Settings session.
-  Keep the proven beneath-Studio, non-activating reveal and Win32
-  expose/WM_PAINT workaround; activate Settings only after the Studio
-  disappears. No Settings flash between consecutive Studios/mode switch;
-  handle early presentation failure, scene loss, close, Esc, Alt+F4,
-  Save/Cancel, application shutdown and invalid wrappers. Replace the
-  `QDialog.exec()`-dependent lifecycle with an explicitly owned async
-  session; **asynchronous does NOT mean non-modal, nor leaving Settings
-  visible next to Studio** (modality is per profile, 30 Nov). The session
-  owns real Preview/Apply/Cancel through a revert journal of the changed
-  keys' committed values, never a shadow settings model, and not a fake
-  rollback via the 30-step SettingsUndo. No QML Settings rewrite.
-- **Proof/acceptance:** impact-map every existing settings key/side effect; no-change identity preservation, repeated
-  Settings+Edit+Studio+source/mode/capability cycles, healthy graphics backend and first visible frame, performance
-  p50/p90/p99, CPU/GPU/VRAM, native heap, Python/QObject/QML wrappers, subscriptions/timers/threads/COM, same-profile
-  no-run controls. Existing failure probes R-49, R-53/56/59, R-175, R-22/U-09 and R-80 are essential. Use **synthetic
-  test-owned settings**; never test against mutable operator-authored presets. **AUTOMATED GATES FIRST:** implement the
-  detailed document's A1-A8 executable tests, covering no-change identity, real Studio conceal/restore/first-paint/focus
-  order, precise resource retirement, dormancy, no leaks, first-authoritative frames, minimal fade and profile negative
-  controls. Publish machine-readable evidence; a mock or screenshot without a real GUI execution is not a pass. **No
-  routine operator checks or sign-offs** for measurable behaviour. Reserve human judgement for inherently subjective
-  visuals. Existing permission for agent-started heavy game load remains binding. Do not delete existing R-175
-  memory-attribution work just because unnecessary teardown is later reduced.
-- **SMP handoff stays deferred:** when SMP is separately admitted its M8 adds player-specific
-  output-device, decoder/queue/library/SMTC live-setting transactions on this shared base;
-  SMP playback/Media survive Settings and its Visualizer parks/resumes to zero active work.
-  This common QoL milestone does not start SMP or remove its existing M8 proofs.
-
-#### Live settings L0/L1: remaining investigations
-
-- [ ] Resource baseline and close-collection trend: fold into L6-a's mixed run. Baseline after the first
-  authoritative reveal, initial dialog warm-up and actual worker admission, never a fixed startup sleep. Record
-  worker/process/mapping identities, collection cost and unfrozen counts. The previous collection rose from 9.6
-  to about 35 ms over 50 cycles; identify a repeated trend with at most about 10 cycles before changing GC policy.
-  The historical destructive route is a comparison, not the current Dashboard implementation. Use `--setting`
-  for whole-product source settings (`--set` is Visualizer-only), and keep census to a few diagnostic cycles.
-- [ ] Exercise opening Settings before first reveal in the bounded lifecycle run: prove deferred freeze runs
-  only after the session, without capturing retired objects. Existing unit coverage is not native lifetime proof.
-- [ ] A page visit activating a Widget theme with `persist=False` may still force a close rebuild without saved
-  edits. Reproduce a plain browse on the current session route; if present, fix at the existing theme/session
-  change boundary without treating a preview as a stored edit.
-- Other display-capable diagnostic tools adopt `tools/live_check_display_guard.py` or an existing hidden host
-  before use; they are not all a Settings migration task. No agent takes the primary display. R-175's known
-  memory residual and prior run receipts remain in their focused docs/evidence, not a renewed soak requirement.
-
-#### Live settings L2: inventory, rulings and the rung cut
-
-- Reference: `Docs/Future_Work/Live_Settings_L2_Readiness.md` (today's dialog semantics: when an edit reaches the
-  store, Save, Cancel, `SettingsUndo`; the appearance keys and which already have an owner-scoped live entry; what a
-  revert journal needs from the store; the Studios' launch route). Each L2 build gets an independent audit
-  (live-settings rung).
-- L2 RULINGS (lead, 5 Dec, from `Docs/Future_Work/Live_Settings_L2_Readiness.md`). What the inventory shows: no Save,
-  Apply or Cancel exists and every edit is persisted per gesture (Escape saves); the store's observer has one choke
-  point but hands out no old value; the runtime reads appearance once per generation, and the live entries that exist
-  (five families' `apply_config`, the scene's menu and material entries, the Visualizer's same-mode activation) have
-  no settings-driven caller. L2 is cut into the rungs L2-a to L2-e below.
-- Implemented L1/L2/L3 contracts and proof limits: `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
+- Current owners and supported behavior: `Docs/Contracts.md`; detailed rung contracts and evidence limits:
+  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The target design remains
+  `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. No second Settings store, lifecycle owner,
+  fade manager or recurring observer; rebuild is last-resort logged recovery. Revert uses the committed-value journal,
+  while ordinary edits persist through SettingsManager. This does not request new Save/Apply/Cancel controls.
+- Existing Studio conceal/first-frame/restore ownership must compose with the same session; focused composition
+  coverage does not establish native focus or pixels. New Theme Studio work reuses that owner when admitted.
+- Resource/trend attribution is owned only by L6-a; no additional cycles or renewed soak from an older rung.
+- [~] Awaiting Validation: native opening-before-first-reveal lifetime/freeze behavior. Existing focused deferred-freeze
+  coverage is not native lifetime acceptance; the ten-cycle budget is exhausted, so no new run is queued here.
+- [ ] Exercise a plain Theme-page visit through the real dialog and assert no unintended stored edit or effective
+  theme change. The old unconditional theme-rebuild premise is corrected; only an actual browse regression warrants
+  a product fix. Use focused hidden Qt coverage, not another native lifecycle run.
 
 #### L2-b: appearance applied to the kept generation at close (merged 5 Dec; leftovers)
 
@@ -2231,14 +1908,10 @@ Context
 
 #### L2-c: appearance edits shown while Settings is open (merged 5 Dec; leftovers)
 
-- [ ] L2-c cost on a real profile (lead, measured): a global chrome edit took 26 to 32 ms per drain on two offscreen
-  displays with the default profile, every bound family re-projected on both. Measure a chrome slider drag on the
-  real profile; if the dialog stutters, apply only the families whose projection changes.
-- [ ] L2-c unproven: the overlay style at close with a real Visualizer owner (a stand-in was used); whether the
-  same-mode activation writes to the store when it completes (it would cost one extra drain); a write from another
-  thread racing a drain on a real dialog.
-- [ ] L2-c hold: an unknown key holds every later appearance edit for the rest of the session. Correct but coarse;
-  with L3, let independent families apply while an unrelated key waits.
+- [ ] L2-c cost: reproduce the reported 26–32 ms two-display global chrome drain with a representative test-owned
+  profile and the existing projection path. Measure before adding selective projection; preserve authored values.
+- [ ] L2-c remaining proof: check completion-time store writes from same-mode activation and a background write
+  racing a drain through a real dialog. Existing real-owner overlay close-style parity is covered in L3-e.
 
 #### L2-d: Revert Changes control (merged 5 Dec; leftovers)
 
@@ -2256,8 +1929,8 @@ Context
 
 - [ ] L2-e: a refused Undo or Redo is only a log line (the dialog has no transient notice), so Ctrl+Z appears to do
   nothing. Give the dialog one short notice for it ("changed since", "finish Arrange first"), in the Settings style.
-- [ ] L2-e unproven: a real checkbox click (tests queue the tab save directly); the Visualizers tab's pending save
-  at Undo time; a Guided Setup Arrange draft inside the dialog holding store steps; no live run.
+- [ ] L2-e unproven: a real checkbox click through the control (earlier tests queue tab save directly). The combined
+  pending-save/Arrange transaction is listed only under "Remaining Settings interaction cases" below.
 
 #### L2 leftovers (readiness items and a test side defect)
 
@@ -2279,9 +1952,8 @@ Context
       retain native pixel limits. Two-display partial admission failure is already covered by the batch-admission proof.
     - [ ] Drive L3-g's stored route for an off widget, duplicate entries and several moves in one Save through
       the existing Edit commit path; compare the resulting store/owner routing with a fresh admission.
-  - Not built: L3-h audio source. No current-product selector is required. SMP audio architecture is decided only when SMP is admitted.
-  - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
-    rebuild (operator, 5 Dec); it takes the labelled fallback.
+  - L3-f monitor-set changes retain the explicitly accepted structural rebuild; the outstanding safe-retirement proof
+    is L5-i, not an unbuilt live placement feature.
 
 - [ ] Measure the clock Edit-box concern before changing geometry: use the real font at small analogue sizes,
   compare painted numeral bounds and clipping ancestors with `customFaceTarget` and Arrange containment. The
@@ -2291,23 +1963,17 @@ Context
 
 - Source: design doc section 6 (L4), gate A5. The least-disruption hierarchy (standing contracts) decides which rung
   a change takes; L4 builds rungs 3 and 4 of it. Nothing here touches refresh, vsync or pacer cadence.
-- [ ] L4-a Integrate only the missing coordinated fade cases through existing owners. The retained theme inputs
-  and close commit are implemented; current ownership and proof limits are in the readiness doc, "Current fade
-  ownership and Widget theme boundary". Reuse the Visualizer transition clock and authored host fades; takeover
-  cover and startup reveal have different owners and cannot become general theme latches. Gate: seamless changes
-  show no fade, discontinuous changes exactly one; no recurring observer/timer or new fade manager. Physical
-  pixels/motion remain unvalidated; focused model/geometry parity is not that acceptance.
+- [ ] L4-a Classify remaining discontinuous changes before adding fades. Theme retained-input commits already work;
+  decide which changes visibly jump, then bracket only those commits through existing regional/Visualizer fade owners.
+  Gate: seamless changes do no fade; discontinuous changes exactly one. No startup/takeover latch repurposing,
+  recurring observer/timer or new fade manager. Pixel/motion acceptance remains separate from model/geometry parity.
 - [ ] L4-b Fade cases the existing fades do not already cover (S, was M): only what a Settings session adds, a
   second request while one runs and Settings closing mid-fade. Gate: never a permanent black, never a double fade.
   Cases the owners already test (target loss, scene loss, device loss) are cited, not rebuilt.
-- [ ] L4-c Which changes take the fade (S): a classified list by key, from L3's results. First user: a Widget theme
-  close commit, then a per-mode look edit that would jump. Classify discontinuities from actual retained-owner
-  behavior. Unknown keys take logged rebuild recovery, rather than a fade that conceals an unsupported apply.
-- [ ] L4-d Recovery through the existing rebuild entry (M): the full-engine destruction barrier on a later GUI turn, reached
-  only with a logged owner and reason (classifier unknown, failed live apply, proven structural change). Gate: every
-  rebuild in a session log names its reason; no code path reaches the barrier without one. Preserve and test the
-  existing thaw/barrier/collect/freeze lifecycle and R-49 destruction checks using the current rebuild tests; no
-  duplicate recovery path. The dimmed parked held-frame idea is deferred visual polish in `Future_Work.md`.
+- [ ] L4-d Audit remaining recovery branches against existing tests/receipts (unknown classifier, scoped-apply
+  refusal/failure, structural change). Fill only missing negative controls for a named logged reason, later-turn
+  destruction barrier and fail-closed retirement; do not rebuild the recovery path. Preserve thaw/collect/freeze and
+  R-49 ownership. Forced unknown-key native recovery and focused theme failure recovery are already evidenced.
 
 #### Live settings L5: the Dashboard and the interactive saver
 
@@ -2317,8 +1983,12 @@ Context
 - Current route inventory: `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current route inventory". Standard
   `/s` and Diagnostic retain legacy admission; `/p` is unimplemented; CONFIG has no display runtime. Studios and
   Guided Setup already have owners to compose with the asynchronous session.
-- [ ] L5-b Dashboard promoted (M): the session route is the Dashboard's only route, with the rebuild as the labelled
-  fallback. Depends on L3 and L4-d.
+- [ ] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists;
+  do not implement promotion again. Unsupported/restricted requests retain the documented labelled route.
+- [ ] L5-c Admit the standard interactive saver through the existing session selector after a focused route audit.
+  `use_session_route` currently accepts only Dashboard builds. Distinguish ordinary interactive saver admission from
+  Diagnostic, restricted/unknown desktops and missing runtimes; preserve those exclusions. Prove the shared request,
+  open/close and failure routes with hidden fixtures before changing the selector. No second session owner.
 - [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
 - [ ] L5-i A display change during a session rebuilds safely (S): a monitor added or removed, lock, sleep or
@@ -2355,69 +2025,41 @@ Context
     not a long-run fit. Reconcile bounded cache/driver costs before changing a runtime owner.
   - [ ] Complete missing resource evidence through existing counters where possible: total GPU bytes and Beat/Capture
     instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
-  - [ ] Keep-session GC policy: no freeze/thaw or frame-time collection; one close collection while parked, within
-    the existing limit. Reserved close collections measured 7.81/8.39 ms; declared full recovery retains its separate
-    thaw/barrier/collect/freeze route. The open-session idle proof uses simulated turns. Resource acceptance remains
-    open until missing/failed evidence is resolved; the two reserved checks do not establish a long-run leak trend.
+  Preserve the already exercised kept-close collection and separate recovery policy; their proof limits are in the
+  readiness document. No GC-policy change or gate relaxation is justified by incomplete attribution.
 - [ ] L6-b First frame after a change (S, gate A7): one mode per renderer family after a live change, a
   re-admission and a fallback: no stale frame, bar or geometry.
-- [ ] L6-c Settled performance (S): the L2 resume check's measurement repeated once on the finished route, under
-  load as the performance rules require: delivery p50, p90, p99 and dormancy against the same-profile original.
+- [~] L6-c Awaiting authorized load evidence: settled delivery p50/p90/p99 and dormancy against the same-profile
+  original. No-load pacing already has separate evidence; no new load or lifecycle cycles are authorized here.
 
 #### Live settings L7: key classes, clean-up and docs
 
 - Source: design doc sections 6 (L7) and 6A. No operator sign-off for anything a harness can prove.
-- Sized down 5 Dec from seven boxes to four: the tests of each rung are its gates (no separate one-command
-  evidence set); a profile is promoted inside L5-b when its gates are green, the secure route staying legacy; how
-  the fade and the held frame look goes to the operator's list when the fade is first seen.
-- [ ] L7-a The exact setting impact (M, gate A4): every canonical key has a declared class (live, local retire,
-  fade, rebuild, restart, irreversible) and a test that an unknown key never hot-applies. The classifier table in
-  `engine/settings_live_apply.py` is the one source.
+- [ ] L7-a Reconcile the existing impact inventory and canonical runtime-consumed Settings keys against the one
+  classifier (`engine/settings_live_apply.py`): live, local retirement, fade, structural recovery, restart or
+  irreversible effect. Fill actual coverage/classification gaps; preserve the existing unknown-key refusal tests.
+  No second registry or exhaustive tests pinning authorable leaf values.
 - [ ] L7-b Retire the superseded Settings restart glue (M): only after promotion; the destruction barrier stays for
   recovery; old tests are adapted to prove the fallback.
 - [ ] L7-c Labels for what is not live (S): keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`,
   the start-time graphics keys) and actions with outside effects say so in the dialog (odd case 7).
-- [ ] L7-d Docs from planned to implemented (S): `Spec.md`, `Docs/Contracts.md`, the Studio and theme docs, and the
-  design doc's status, after promotion only.
+- [ ] L7-d At closure, reconcile remaining target-design status with the final admitted routes and evidence limits.
+  Keep `Spec.md`, `Docs/Contracts.md` and owning guides current at each intervening checkpoint; do not defer doc fixes
+  until promotion or turn the plan into a completion diary.
 
-#### Odd cases under a live session
+#### Remaining Settings interaction cases
 
-- [ ] ODD CASES under a live session (operator, 5 Dec: "have we considered how widget arrange in settings
-  will work with live settings? Any other odd cases?"). Neither the design doc nor the L0 map names Arrange.
-  Today every one of these is safe only because any runtime key takes the rebuild at close; each needs a
-  ruling and a test before its rung makes it live. The L2 inventory agent was asked for the facts of 1 to 3.
-  1. Settings Arrange (a draft with Apply, Discard, Stay; `ui/settings_dialog.py`
-     `_resolve_pending_arrange`): Apply must go through the one commit owner the on-display Edit uses
-     (`rendering/custom_layout_commit.py`), never a second route; belongs to L3-g. Open points: Stay
-     cancels a close that the session may already have begun; an Apply moves or resizes a parked
-     Visualizer card whose held frame has the old size; a widget newly placed in Arrange is an admission
-     (L3-a), so Apply can be part live and part admit.
-  2. On-display Edit while Settings is open: can it be entered (hotkey, menu) under the owned dialog? Two
-     editors of one layout must be impossible; one refuses while the other holds the layout.
-  3. The onboarding wizard and Quick Start opened from Settings (their own Arrange, explicit save): a
-     nested dialog over a live generation, same question as the Studios.
-  4. The Media card stays live while the Visualizer is parked: a track change updates the card beside a
-     held frame of the previous track. Cosmetic; the dimmed held frame follow-up should cover it.
-  6. Import, reset to defaults and profile switch reload the whole store: rebuild at close by the
-     `STORE_RELOADED` sentinel. Stays a rebuild; it needs a test that says so.
-  7. Actions with outside effects (cache clear, folder scan, account sign-in): never promised a Cancel;
-     L2's session semantics must label them "applies immediately".
-  8. Already boxed elsewhere: Studio from a session, preview theme activation, a target
-     request during a session, `_on_settings_changed` on the parked generation.
+- Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
+  file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
+- [ ] Prove Settings Arrange Apply on a parked Visualizer with a changed rectangle, and a mixed move/admission,
+  through `rendering/custom_layout_commit.py`; compare with fresh admission. Preserve Stay/Discard and the one-editor
+  contract already covered by `test_settings_session_editor_composition_l5.py`.
+- [ ] Add a focused real-dialog Undo/Redo transaction check combining the Visualizers tab's pending save with a
+  Guided Setup Arrange draft; do not duplicate the existing editor ownership proof.
+- [ ] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
+  "applies immediately"/restart semantics. L7-c owns restart labels; never promise rollback of outside effects.
+- A stale track's parked held frame is cosmetic and deferred in `Future_Work.md`, not an active correctness task.
 
-#### Settings persistence
-
-- Audit result (operator, 5 Dec: "double check that no settings that depended on the old constant rewrite settings are
-  broken, I believe visualizer technical keys used to"; read-only, each route run, not only read): nothing broken. A
-  per-mode technical edit writes only the Visualizer file (the section and the Custom cache in one change set),
-  notifies `widgets` and `visualizer_custom_presets`, reaches the activation payload the worker reads, survives a
-  restart that writes nothing, and a mode switch picks the other mode's own profile. No global mirror of technical
-  keys is left; normalisation runs on every widgets-root write and at load; absent keys are filled and written;
-  retired globals are dropped on load from v2 and from a planted v3 file.
-- Behaviour worth knowing: two processes can pair a newer owner file with an older one (accepted in the contract); the
-  old-geometry migration on a runtime mode switch commits two revisions.
-- Not checked: two live processes, the frozen build, tools that read the files directly, every reader in
-  `visualizer_presets.py`, callers of `set_spotify_visualizer_settings`.
 ### 1B.9 Settings and Studio window corners bleed (continues 1.9)
 
 **Context**
@@ -2954,26 +2596,6 @@ Context
   and Growing Pains on their groove) for a seamless wrap, not at the earlier quiet-to-hot windows. Keep the seam, or
   restore the quiet-to-hot arc?
 
-Decided by the lead from the project and its architecture (6 Dec; operator: "Why do you not make these
-engineering decisions based on the project and architecture?"). The operator may overrule any of them.
-- **Decided:** no DLSS, FSR or VRS row appears before a renderer admits the method. 8.10c already says to expose
-  only admitted methods; a row with nothing behind it is a dead control.
-- **Decided:** the Build Foundry port to PySide6 stays a queued tool box at its place in section 1. It is not on
-  the path of live settings or SMP and does not go ahead of them.
-- **Decided:** N3.9 is built as its box says (a copy through the job thread, Extruded Bubble's drift first), at
-  its place in the native order. Only history whose loss is visible on the move is carried.
-- **Deferred:** L3-h is not current-product work. The saver and Dashboard capture system output. SMP's eventual
-  decoded-PCM source and selector must be designed against its then-current audio/analysis owners; the endpoint
-  volume/mute owner `core/media/audio_shared_source.py` does not establish a PCM-input boundary.
-- **Decided:** the hierarchical sub-semantics stay in the unified theme, on the condition already written in
-  their box: resolved once at theme load and on change into flat per-element values, zero recurring work.
-- **Operator (6 Dec):** music reactivity is not changed or touched; the reactive proofs already exist. The
-  learned-levels box of 7 Nov in section 3 is withdrawn as stale. No reactivity work starts unless the
-  operator asks.
-- **Unverified proposal:** the legacy single-profile rectangle on a Settings mode switch needs a current
-  reproduction and compatibility reason before geometry or migration is changed (investigation in 1B.8).
-- **Decided:** the Preset 4 tag gate (7.1) is a lead look only, never a test. Presets are operator-mutable.
-
 ## 3. Lead and agents: active, paused and queued work
 
 **Context**
@@ -2996,10 +2618,8 @@ engineering decisions based on the project and architecture?"). The operator may
 - The lead decides, and decides no, whether a matched-GPU repeat game60 pair sizes the frame-age gain (§1 8b P2; game60
   is capped and operator-gated; gates 3/4 and their measurement limits are in the design record).
 
-- [x] Withdrawn (6 Dec): "Learned levels still in other modes" was a lead audit of 7 Nov, a month stale.
-  Reactivity has since been accepted on its proofs and is not changed or touched (operator, 6 Dec). Nothing
-  in that list is work. The one tool note kept: `tools/labs/waveform_ribbon_recorded_input.py` no longer
-  matches production (a lab tool, no product effect).
+- [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs;
+  the historical lab mismatch has no demonstrated product effect and admits no reactivity work.
 - [ ] **Vocal-band scorer into the music-response tool (8 Nov):** the PCM vocal-band (300-3400 Hz) series behind the
   mid-led routing evidence and guide §2C lives only in scratch (`lead_audit/vocal_band.py`); add it to
   `tools/visualizer_replay/waveform_music_response.py` as a lane so it survives scratch pruning.
