@@ -361,10 +361,8 @@ Checklist
 - [x] Unrelated test debris: `test_native_mode_content.py:330` scans no card members from `devcurve.py`. Stale (6 Dec):
   5a023f75b removed the Python draw code, so no 2D renderer takes card members from the frame; the shipped sources now
   scan to the empty set and synthetic spellings prove the scan still sees a member.
-- [ ] Studio trace isolation: attribute and reconcile the five failures in
-  `tests/test_studio_frame_trace_isolation.py:72` before using that test as an offline-preview gate. Their traces
-  contain two existing event-79 route-update samples, while the assertion expects an entirely empty live sink. The route
-  instrumentation predates the capture-health receipt; do not hide the samples or relax isolation blindly.
+- [x] Studio trace isolation: `tests/test_studio_frame_trace_isolation.py` passes 6 of 6 (7 Dec); the five failures
+  this box named are gone.
 - Resume in the latest order: step 7 Settings persistence and live settings (1B.8's live-settings headings own the
   next actions). Reuse accepted reference sets and proof tooling for affected changes only. The lead owns checkpoints
   and next dispatch.
@@ -2045,13 +2043,14 @@ Checklist
     subtracts the runner's own records (about 350 of the 560 objects an exit census8 charged); the remaining ~200
     builtins an exit, with no product class rising, are inside the gate's tolerance over ten exits. The next Settings
     live check reports both readings (no run for them alone).
-- [~] L6-a (superseded 6 Dec, history) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
+- [x] L6-a (superseded 6 Dec, history; its questions answered by L6-r) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
   cycles or soak. Original mixed raw state and failed summary remain under
   `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
   `settings_session_reanalysis.json` records explicit recipe corrections. The final two mode cycles passed under
   `20261206_settings_l6_reserved_mode/`: actual request targets/counts observed, both kept generation 0. These are
   scoped mode checks, not a replacement mixed-run resource acceptance.
-  - [~] Awaiting allocation-root evidence for the remaining object-return failures. Offline aggregate attribution is
+  - [x] (Superseded by L6-r, 7 Dec: the probe's generations and the driver's rows are measured and subtracted, R-275.)
+    Awaiting allocation-root evidence for the remaining object-return failures. Offline aggregate attribution is
     recorded in the readiness document and `resource_attribution.json`; no additional product leak owner is established.
     Preserve failed gates without unmeasured subtractions. Future source changes at a named boundary should add focused
     lifetime proof; no new native cycle/soak is queued. Historical context: Equal-catalogue
@@ -2061,12 +2060,14 @@ Checklist
     `RoundTripMemoryProbe._generations` (retained weakref tuples), `SettingsSessionDriver.cycles`/census rows and
     `_NativeTracePublications` (4,096-entry cap, reset on stream change). These are source-proven diagnostic costs,
     not measured subtractions from the original gate; isolate any remaining product retention before altering owners.
-  - [ ] Attribute the whole-run private-memory slope (4.757 MB/cycle) and recovery's 954.4 MB sample. The kept-cycle
+  - [x] (Superseded by L6-r, 7 Dec: the renewal's private slope is the default heap's kept free space with allocated
+    bytes flat, R-275; A1 now judges allocated bytes.) Attribute the whole-run private-memory slope (4.757 MB/cycle) and recovery's 954.4 MB sample. The kept-cycle
     fit (0.174 MB/cycle) is diagnostic only; it does not replace the original 0.3 MB/cycle gate or prove that recovery
     released its memory. The reserved run's 867.8 -> 869.6 MB after-close values are two samples with warm-up,
     not a long-run fit. Reconcile bounded cache/driver costs before changing a runtime owner.
-  - [ ] Complete missing resource evidence through existing counters where possible: total GPU bytes and Beat/Capture
-    instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
+  - [x] (Superseded by L6-r, 7 Dec: Beat/Capture instances are counted by the frozen-inclusive product-instance census,
+    flat across exits; GL counters flat; total GPU bytes have no counter.) Complete missing resource evidence through
+    existing counters where possible: total GPU bytes and Beat/Capture instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
   Preserve the already exercised kept-close collection and separate recovery policy; their proof limits are in the
   readiness document. No GC-policy change or gate relaxation is justified by incomplete attribution.
 - [ ] L6-b First authoritative frame after the renewal (S, gate A7): one mode per renderer family, the fresh owner
@@ -2110,7 +2111,7 @@ Checklist
   went invalid after an earlier unit's windows retired; the C++ screen lives, the mechanism is not pinned and no
   product holder was shown to be reached after its window closes). Camera-activation stand-ins, the owner's
   framed-view control and the l3a/l3b geometry-leaf premise were stale and are migrated. No product defect found.
-- [ ] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec):** "the gentle partial rebuild after
+- [x] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec; landed `ddc2bb8d1`):** "the gentle partial rebuild after
   settings exit, which reinits everything but the compositor with a gentle fade in. The no teardown policy of just
   edits even across the displays unless critical as a fallback remains." Live edits while Settings is open stay
   teardown-free (L2-c); the full teardown is only the critical fallback. "No warm resumes other than for the
@@ -2126,7 +2127,7 @@ Checklist
   the retirements and the dialog's barrier, freeze again only after the rebuilt layer's reveal, never while a session
   is open. A refusal anywhere is the logged full rebuild. Prove: no stale owner kept (weakrefs), resource bounds over
   repeated exits, first authoritative frame before the fade, no permanent hidden state on failure.
-  Implemented (6 Dec, uncommitted until the test migration lands): `DisplayManager.renew_live_presentation`,
+  Implemented (6 Dec): `DisplayManager.renew_live_presentation`,
   `apply_live_appearance(renew=True)` (`RENEWED_GROUPS` skipped; GEOMETRY keeps only its payload/layout refresh), every
   kept close renews (a no-change visit's empty plan). Coordinated exit reveal (operator, 6 Dec, after the first cut
   stuttered in and out: "Fade's for coming back should be co-ordinated like our co-ordinator does our start ups, nice
