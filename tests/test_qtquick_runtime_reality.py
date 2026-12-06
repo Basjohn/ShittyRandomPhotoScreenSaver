@@ -115,6 +115,7 @@ def _visualizer_presentation() -> ResolvedVisualizerPresentation:
 def test_successive_visualizer_revisions_reach_retained_sync_item(
     qt_app,
     qtbot,
+    monkeypatch,
 ) -> None:
     """A healthy logical producer is useless if the retained item syncs once."""
 
@@ -139,6 +140,25 @@ def test_successive_visualizer_revisions_reach_retained_sync_item(
         presentation_resolver=_visualizer_presentation,
     )
     try:
+        # The native core does not host this test's window, so the item would have no route; the route is the seam its sync
+        # reaches (``VisualizerRenderItem.update`` -> ``route.sync``), recorded here as the newest logical revision the
+        # bridge held at each sync.
+        class _RecordingRoute:
+            def __init__(self):
+                self.synced = []
+
+            def sync(self, *, bridge, **_kwargs):
+                self.synced.append(0 if bridge is None else bridge.last_revision)
+                return True
+
+            def close(self):
+                pass
+
+        route = _RecordingRoute()
+        monkeypatch.setattr(
+            "rendering.quick.visualizer.native_route.attach_native_route",
+            lambda item, _host: item.attach_native_route(route) or route,
+        )
         owner.bind(engine_generation=3, activation_id=7)
         # The real runtime window, shown and rendered but never on screen (show_on_screen would place it on a
         # physical display; the conftest display guard refuses that).
@@ -162,14 +182,8 @@ def test_successive_visualizer_revisions_reach_retained_sync_item(
         )
         assert owner.sync_present() is True
         runtime.window.update()
-        qtbot.waitUntil(
-            lambda: runtime.scene_controller.visualizer_telemetry.snapshot().sync_count
-            >= 1,
-            timeout=3000,
-        )
-        first_sync_count = (
-            runtime.scene_controller.visualizer_telemetry.snapshot().sync_count
-        )
+        qtbot.waitUntil(lambda: bool(route.synced) and route.synced[-1] >= 1, timeout=3000)
+        first_revision = route.synced[-1]
 
         # Same presentation geometry, different authored logical revision.
         # The retained item must still become dirty so updatePaintNode consumes
@@ -188,11 +202,7 @@ def test_successive_visualizer_revisions_reach_retained_sync_item(
         assert owner.sync_present() is True
         runtime.window.update()
 
-        qtbot.waitUntil(
-            lambda: runtime.scene_controller.visualizer_telemetry.snapshot().sync_count
-            > first_sync_count,
-            timeout=1500,
-        )
+        qtbot.waitUntil(lambda: route.synced[-1] > first_revision, timeout=1500)
     finally:
         runtime.close_runtime()
         factory.deleteLater()
