@@ -2040,6 +2040,21 @@ Checklist
     attribute it with the round-trip census on (`--roundtrip-memory`: native QObject trees, GL, handles), one short
     run, operator's call; no owner changes until a native category and its owner are named. The close collection
     (thaw plus one full collection over the whole heap) is the operator's to weigh against the 67 ms limit.
+  - [~] Census run (6 Dec, `20261206_settings_l6r_census`, `--roundtrip-memory census,map`): invalid PySide wrappers
+    grew about 1,340 per exit (QQuickItem 682, QObject 391, QQmlComponent 195, QQmlContext 41), beside native QQuickItem
+    +3, QObject +2, QTimer +2, QQmlContext +1 per exit and about 4 MB of NT heap. Attributed offscreen with the live
+    run's families and a Visualizer owner: PySide's `findChildren` re-parents every wrapper it returns under the wrapper
+    it was called on, so the census's own walk from the display windows pinned each walked layer (1,835 per exit
+    offscreen, none without the walk); the product kept one per exit, the Settings dialog's replaced tab placeholder,
+    which awaited `deleteLater` while the shadow pass walked the dialog. Fixed: the dialog deletes it at once; the
+    destruction barriers and the census walk with `qobject_descendants` (`engine/runtime_destruction.py`); proof in
+    `tests/test_settings_session_wrapper_retention.py` and `tests/test_runtime_destruction.py`, each with a negative
+    control; offscreen 0 per exit. The run's driver reopened 2.6 s into each 2.8 s exit reveal, so every reveal but the
+    last was cancelled and the heap re-froze only after the last exit (the driver's cadence; that last reveal re-froze).
+  - [ ] Rerun the census with the corrected walk and `settle=4500` (each exit's fade-out, hold and reveal finish), same
+    short recipe, to measure the native residue (QQuickItem, QObject, QTimer, QQmlContext per exit and the NT heap),
+    which did not reproduce offscreen. Blocked: one display connected (6 Dec evening, the TV as primary); runs never use
+    display 0.
 - [~] L6-a (superseded 6 Dec, history) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
   cycles or soak. Original mixed raw state and failed summary remain under
   `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
@@ -2153,6 +2168,11 @@ Checklist
   The ordinary saver on the user desktop takes this same session route and code (no build-specific branch);
   Winlogon and restricted desktops keep the legacy route (`use_session_route`). The exit's reveal lifts it; an unpark
   without a renewal (an abandoned open) fades it out alone; a refusal's re-park shows it again for the fallback.
+  The close fades the old layer out first (operator, 6 Dec: "Fade out before the dim fades out? Gently."): after the
+  dialog's barrier and before the renewal, `DisplayManager.fade_out_for_settings_exit` runs the same coordinator over
+  every reveal gate (the widgets and the parked Visualizer; `SETTINGS_EXIT_FADE_OUT_MS`, 600 ms, no hold) while PAUSED
+  holds and the displays' input is held; the renewal then runs unseen and the exit's reveal brings the new layer in as
+  the dim lifts. A process exit during it renews nothing; the manager's cleanup and a re-park end it.
   Proof: `tests/test_settings_paused_overlay.py` (edges on the real manager, the stepped fade-first open, an exit
   during it, the input hold with a negative control, a failed build and the cleanup releasing it; offscreen pixels:
   dimmed outside the label, bright strokes inside, the exit holds behind PAUSED then brightens monotonically to the
@@ -2160,8 +2180,11 @@ Checklist
   Visualizer's glyph -> back to live (operator, 6 Dec): `tests/test_settings_session_studio_glyph_roundtrip.py` (real
   manager with the binding stand-in, production dialog and Studio surface never shown: PAUSED first, the Studio opens
   after the build, closes onto the same session, Settings closes into the renewal with no stop, a fresh Visualizer
-  owner, every gate open, no dialog or Studio window left). Contact sheet over a real wallpaper:
-  `.artifacts/evidence/settings/paused_overlay/`.
+  owner, every gate open, no dialog or Studio window left). The close's fade-out: `tests/test_settings_exit_renewal.py`
+  (order before the renewal, the stepped half, input held, a process exit renews nothing, cleanup ends it, a negative
+  control) and the overlay pixels (the half frame is the even blend of shown and gone over the widgets while the dim
+  holds outside). Contact sheets over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/` (the close:
+  `20261206_close_fade_out_strip/`).
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
