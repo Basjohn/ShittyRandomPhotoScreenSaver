@@ -74,10 +74,6 @@ combining (no physics engine, no extra animation clock):
 
 ## 4. Deferred maintenance / product work
 
-- Test reliability: `test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers` uses a fixed
-  `DURATION_MS + 80` wait and failed in the combined Settings/host checks on 6 Dec (lead and independent auditor),
-  while passing alone both times. Attribute the scheduling sensitivity before changing the production clock;
-  a condition-based bounded wait is a candidate test-only repair, not a Settings feature or acceptance gate.
 - The process/Studio-local class factories in `rendering/quick/bootstrap.py` and `ui/studio/presence.py` are optional
   cleanup if touched for a real defect. Unlike the repaired per-generation edge receiver, no per-trip growth was
   demonstrated; they are not current Settings blockers.

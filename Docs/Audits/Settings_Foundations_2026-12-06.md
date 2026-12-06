@@ -51,6 +51,14 @@ GC collection, worker or retirement bypass. Native and engine-worker failure acc
 
 ## Changelog disposition
 
+6 Dec refresh-clock test reliability closure: the recorded combined-run failure used a fixed duration-plus-80ms
+sleep to judge completion of a Qt-driven animation. The test now waits for actual completion with a one-second
+bound, retaining the coalesced epoch, settled phase and next-epoch checks. The production clock and duration are
+unchanged. The complete host/live-family pair passed **49 tests**; Terra independently passed the changed clock
+and final RSS state/failure cases (**9 tests**) and found no must-fix. This establishes bounded functional completion,
+not an animation performance target. Receipt: `.artifacts/evidence/settings/history_audit/20261206_milestone11_terra.md`.
+The completed reliability item is removed from `Future_Work.md`.
+
 6 Dec RSS final-save failure closure: four active/stopped pass fault cases reproduced a false `LOADED` state and
 "Pass complete" message after denied replacement or lock timeout. The existing cache writer now returns a boolean
 acknowledgement; the coordinator stays `LOADING` through final save, moves to `LOADED` only on success, and preserves

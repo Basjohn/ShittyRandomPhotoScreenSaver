@@ -79,7 +79,7 @@ def test_all_shell_primitives_load_through_package_import_path(qt_app) -> None:
 
 
 @pytest.mark.qt
-def test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers(qt_app) -> None:
+def test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers(qt_app, qtbot) -> None:
     """One display epoch absorbs Gmail/Reddit/GYF and any number of Feed edges."""
     clock = RefreshTransitionClock()
     try:
@@ -94,8 +94,9 @@ def test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers(qt_
         assert clock.epoch == epoch
         assert 0.0 <= clock.phase < 1.0
 
-        QTest.qWait(RefreshTransitionClock.DURATION_MS + 80)
-        qt_app.processEvents()
+        # Completion/coalescing is the contract here, not the test process's
+        # ability to deliver Qt animation ticks within an 80 ms scheduling margin.
+        qtbot.waitUntil(lambda: not clock.active, timeout=1000)
         assert clock.active is False
         assert clock.phase == pytest.approx(1.0, abs=1e-6)
 
