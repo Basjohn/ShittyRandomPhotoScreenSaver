@@ -1077,6 +1077,8 @@ fresh admission and separating persistent state from retained projection or stal
 
 ## Paused commit architecture assessment (6 Dec)
 
+**Decided (operator, 6 Dec), superseding the recommendation below:** Settings exit is a gentle partial rebuild that reinitializes everything but the compositor with a fade-in; live edits while open stay teardown-free; the full teardown is only the critical fallback; no warm Visualizer resume. The lead's decision on owners and GC is in Current_Plan.md ("Settings exit is a gentle partial rebuild"). The text below is the pre-decision assessment, kept for its owner inventory.
+
 Recommendation: preserve the current foundations and favor an explicit paused Settings transaction with changes
 batched at close, rather than expanding exhaustive while-open live previews now. Dim the retained display and
 show bold centered PAUSED in normal and fullscreen if this presentation is admitted. The pause overlay is a

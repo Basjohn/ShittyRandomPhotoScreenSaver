@@ -1,5 +1,7 @@
 # Live Settings without global display teardown | cross-profile implementation plan
 
+**Superseded for the close (operator, 6 Dec):** Settings exit is a gentle partial rebuild that reinitializes everything but the compositor with a fade-in (no warm Visualizer resume); live edits while open stay teardown-free and the full teardown is only the critical fallback. Where this document says a close keeps the generation's owners, read Current_Plan.md ("Settings exit is a gentle partial rebuild").
+
 **Current implementation (source reviewed 6 Dec 2026):** the Dashboard with an initialized display generation
 uses the engine-owned asynchronous session in `engine/settings_session.py`, selected by
 `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.

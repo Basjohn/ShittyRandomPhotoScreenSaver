@@ -1858,12 +1858,15 @@ Checklist
 - [ ] **L0-L7 Transactional Live Settings for current-product profiles (original target, 23 Nov;
   within the QoL round, section 1's Order step 10; operator, 29 Nov: before Melt Pool and Concrete Rain):** move from
   unconditional Settings-open display teardown
-  to **unchanged runtime on open/close**, canonical SettingsManager-driven scoped live updates, correct
+  to **unchanged runtime on open** (superseded for the close, operator 6 Dec: the close is the gentle partial rebuild,
+  everything but the compositor reinitialized with a fade-in; see the "Settings exit is a gentle partial rebuild" box),
+  canonical SettingsManager-driven scoped live updates, correct
   capability-local retirement when enabling/disabling whole widget/Visualizer/provider features, and
   bounded re-admission. This is **partially implemented**, with remaining closure below; it is not
   a native-core/Studio/NF gate; it does gate Melt Pool and Concrete Rain (operator, 29 Nov). **The frozen-heap GC
-  policy must remain correct** (operator, 30 Nov): the old destructive visit supplied thaw/collect/re-freeze;
-  a kept session removes that moment and has its own parked close collection (plan section 4A, gate A9). **One complete technical plan:**
+  policy must remain correct** (operator, 30 Nov): the old destructive visit supplied thaw/collect/re-freeze; the
+  partial rebuild at the close supplies them again (thaw before its retirements, one collection after, freeze after
+  the rebuilt layer: the policy's freeze is a no-op while still frozen). **One complete technical plan:**
   `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
   owner map, impact classification, security, test fixtures, proof and failed alternatives).
 
@@ -1891,19 +1894,19 @@ Checklist
 
 #### L2-b: appearance applied to the kept generation at close (merged 5 Dec; leftovers)
 
-- [ ] L2-b still unseen: the same-mode activation's fade and completion after a look edit; a forced failure's
-  rebuild in the real engine.
+- [ ] L2-b still unseen: a forced failure's rebuild in the real engine. (The close's same-mode activation after a
+  look edit is superseded by the partial rebuild's fresh Visualizer; drop its proofs when that lands.)
 - [ ] L2-b coverage gap: the pixel-shift keys have no live entry (rebuild today).
-- [ ] L2-b unproven: a takeover that never emits `mode_activated` after a live same-mode activation (the completion
-  waits on it); a negative control for the fresh-bind auxiliary order (dimming, pixel shift, halo, glow, chrome) and
-  for the orbit reset before the snapshot copy.
+- [ ] L2-b unproven: a negative control for the fresh-bind auxiliary order (dimming, pixel shift, halo, glow, chrome)
+  and for the orbit reset before the snapshot copy. (The takeover-completion case of a close-time same-mode
+  activation is superseded by the partial rebuild.)
 
 #### L2-c: appearance edits shown while Settings is open (merged 5 Dec; leftovers)
 
 - [ ] L2-c cost: reproduce the reported 26–32 ms two-display global chrome drain with a representative test-owned
   profile and the existing projection path. Measure before adding selective projection; preserve authored values.
-- [ ] L2-c remaining proof: check completion-time store writes from same-mode activation and a background write
-  racing a drain through a real dialog. Existing real-owner overlay close-style parity is covered in L3-e.
+- [ ] L2-c remaining proof: a background write racing a drain through a real dialog. (Close-time same-mode
+  activation store writes are superseded by the partial rebuild's fresh Visualizer.) Existing real-owner overlay close-style parity is covered in L3-e.
 
 #### L2-d: Revert Changes control (merged 5 Dec; leftovers)
 
