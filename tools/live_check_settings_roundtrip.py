@@ -796,10 +796,10 @@ class SettingsRoundTripDriver:
         record = self._current if self._current is not None else {}
         visible = bool(dialog.isVisible())
         if self.memory_probe is not None:
-            from PySide6.QtCore import QObject
+            from engine.runtime_destruction import qobject_descendants
 
             self.memory_probe.watch_generation(
-                f"dialog:{getattr(dialog, '_runtime_generation', '?')}", [dialog, *dialog.findChildren(QObject)], [])
+                f"dialog:{getattr(dialog, '_runtime_generation', '?')}", [dialog, *qobject_descendants(dialog)], [])
         started = time.perf_counter()
         loop = QEventLoop()
         QTimer.singleShot(self.dwell_ms, loop, loop.quit)

@@ -157,3 +157,15 @@ def test_token_fenced_single_shot_keeps_its_handle() -> None:
 def test_discarded_handle_allowlist_has_no_stale_entries() -> None:
     stale = sorted(DISCARDED_HANDLE_ALLOWED - _discarded_handles_beside_token_bumps())
     assert not stale, f"allowlisted but no longer matching: {stale}"
+
+
+# The Settings live checks measure lifecycles: a walk that re-parents wrappers creates what they measure (R-270: the
+# census's own walk read as ~1,340 retained objects per exit). They walk with ``qobject_descendants`` only.
+MEASURING_TOOLS = ("tools/live_check_settings_session.py", "tools/live_check_settings_roundtrip.py")
+
+
+def test_the_settings_live_checks_never_walk_with_find_children() -> None:
+    offenders = [f"{rel}:{call.lineno}" for rel in MEASURING_TOOLS
+                 for attr in ("findChildren", "findChild") for call in _calls(_tree(ROOT / rel), attr)]
+    assert not offenders, "a measuring walk must not re-parent wrappers (R-270); use qobject_descendants: " + ", ".join(
+        offenders)

@@ -62,6 +62,7 @@ optionally reverts through the product, and is judged by ``tools/live_check_sett
 from __future__ import annotations
 
 import gc
+import itertools
 import json
 import math
 import os
@@ -237,9 +238,10 @@ def native_z_info(dialog_hwnd: int, display_hwnds: list) -> dict:
 def _find_named(root, class_name: str) -> list:
     found = []
     try:
-        from PySide6.QtCore import QObject
+        from engine.runtime_destruction import qobject_descendants
 
-        found = [child for child in root.findChildren(QObject) if type(child).__name__ == class_name]
+        # Never findChildren: from a long-lived display window it would pin every wrapper it returns (R-270).
+        found = [child for child in qobject_descendants(root) if type(child).__name__ == class_name]
     except Exception:
         pass
     return found
@@ -310,9 +312,24 @@ def process_identities(engine) -> dict:
     return result
 
 
+_IDENT_SERIALS = itertools.count(1)
+
+
 def _ident(value) -> int | None:
-    """``id(value)``, or None for None (``id(None)`` is a real, truthy number)."""
-    return None if value is None else id(value)
+    """A serial stamped on the object at first sight, or None for None. Never a bare ``id()``: CPython reuses a freed
+    object's address, so a renewed Visualizer owner allocated where its predecessor was freed read as "kept through the
+    close" (6 Dec census, one cycle in six), and a replaced window could read as kept the same way. ``id()`` only for
+    objects that take no attribute."""
+    if value is None:
+        return None
+    serial = getattr(value, "_live_check_ident", None)
+    if serial is None:
+        serial = next(_IDENT_SERIALS)
+        try:
+            setattr(value, "_live_check_ident", serial)
+        except (AttributeError, TypeError):
+            return id(value)
+    return serial
 
 
 def counters(engine) -> dict:
@@ -929,9 +946,9 @@ class SettingsSessionDriver:
             record["runtime_edit"].update(owner_at_open=_ident(owner), active_at_open=(
                 bool(owner.is_active) if owner is not None else None))
         if self.memory_probe is not None:
-            from PySide6.QtCore import QObject
+            from engine.runtime_destruction import qobject_descendants
 
-            self.memory_probe.watch_generation(f"dialog:{generation}", [dialog, *dialog.findChildren(QObject)], [])
+            self.memory_probe.watch_generation(f"dialog:{generation}", [dialog, *qobject_descendants(dialog)], [])
         self._event("dialog_shown", index=record["index"], generation=str(generation))
         self._later(400, partial(self._opened, record["index"]))
 

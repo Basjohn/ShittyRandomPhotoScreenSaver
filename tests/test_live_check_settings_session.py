@@ -750,3 +750,19 @@ def test_a_close_that_does_not_renew_the_visualizer_fails_the_preserved_gate(fau
     assert any("cycle 1: the close did not renew the Visualizer" in f for f in failures)
     assert not any("identities differ after the close" in f for f in failures)
 
+
+def test_identities_are_the_objects_own_serials_never_their_reusable_addresses():
+    """6 Dec: identities were ``id()``; a renewed Visualizer owner allocated at its freed predecessor's address read as
+    "kept through the close" in one cycle of six. They are serials stamped on the object at first sight now, so a new
+    object never inherits an old one's identity whatever address it gets; ``id()`` only where no attribute can be set."""
+    from tools.live_check_settings_session import _ident
+
+    class _Owner:
+        pass
+
+    first, second = _Owner(), _Owner()
+    old = _ident(first)
+    assert _ident(first) == old == first._live_check_ident and _ident(None) is None
+    assert _ident(second) not in (old, id(second)) and old != id(first)
+    sentinel = object()                                   # takes no attribute: its address, as before
+    assert _ident(sentinel) == id(sentinel)
