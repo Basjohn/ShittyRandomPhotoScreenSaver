@@ -455,17 +455,26 @@ class ArcticShiftProvider:
         if request.shutdown_event is not None and request.shutdown_event.is_set():
             return RedditProviderResult.skipped("shutdown")
         url = "https://arctic-shift.photon-reddit.com/api/posts/search"
-        response = _reddit_get(
-            url, shutdown_event=request.shutdown_event,
-            params={"subreddit": request.subreddit, "limit": min(100, max(1, request.limit)), "sort": "desc"},
-            timeout=(4, 10),
-        )
-        _raise_for_reddit_http_status(
-            response, provider_id=self.provider_id, subreddit=request.subreddit,
-            url=url, record_blocked=False,
-        )
-        response.raise_for_status()
-        payload = response.json()
+        try:
+            response = _reddit_get(
+                url, shutdown_event=request.shutdown_event,
+                params={"subreddit": request.subreddit, "limit": min(100, max(1, request.limit)), "sort": "desc"},
+                timeout=(4, 10),
+            )
+            _raise_for_reddit_http_status(
+                response, provider_id=self.provider_id, subreddit=request.subreddit,
+                url=url, record_blocked=False,
+            )
+            payload = response.json()
+        except Exception as exc:
+            if not _is_expected_provider_availability_error(exc):
+                raise
+            # A remote failure (an HTTP error such as the undocumented 422 a slow query returns, a timeout, a body
+            # that is not JSON) is the expected outcome the runtime keeps its reservoir for, as the chain providers
+            # report it, not a worker fault. Not a Reddit block: Reddit's shared gate is left alone.
+            raise RedditProviderUnavailableError(
+                str(exc), attempted_sources=(self.provider_id,), blocked=False,
+            ) from exc
         if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
             raise RedditProviderUnavailableError("Arctic Shift returned no data listing")
         posts = _normalize_archive_rows([row for row in payload["data"] if isinstance(row, dict)])

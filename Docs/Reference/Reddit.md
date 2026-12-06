@@ -19,6 +19,11 @@ Primary API contract: [Arctic Shift API](https://github.com/ArthurHeitmann/arcti
 The supplied `/search?fun=posts_search...` address is the human search UI, not
 the JSON endpoint. No uptime guarantee is offered by the service. The new provider
 does not silently switch to another provider; failure retains the existing reservoir.
+A remote failure (any HTTP error, a timeout, a body that is not JSON) is raised as
+`RedditProviderUnavailableError`, the expected outcome the runtime logs as a warning,
+like the chain providers' exhaustion; it is not a Reddit block, so Reddit's shared
+cooldown is untouched. Arctic Shift has answered an undocumented HTTP 422 for a large
+subreddit (7 Dec); its README's documented failure is a query timeout a retry may clear.
 It becomes the canonical default for new profiles, while explicit saved choices
 remain respected.
 

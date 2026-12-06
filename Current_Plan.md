@@ -2212,12 +2212,13 @@ Checklist
   control) and the overlay pixels (the half frame is the even blend of shown and gone over the widgets while the dim
   holds outside). Contact sheets over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/` (the close:
   `20261206_close_fade_out_strip/`).
-- [ ] Side defect (operator's run, 7 Dec): Arctic Shift answered HTTP 422 for r/SubredditDrama (undocumented; its
+- [x] Side defect (operator's run, 7 Dec): Arctic Shift answered HTTP 422 for r/SubredditDrama (undocumented; its
   README's documented failure is a query timeout that a retry may clear) and the provider's `RedditProviderHttpError`
   escaped `RedditRuntimeService.fetch`'s IO task, so ThreadManager logged a CORE THREADING error with a traceback. The
   chain providers raise `RedditProviderUnavailableError` for remote failures; the standalone Arctic Shift provider
   must too (the reservoir is kept, the runtime's backoff retries). Tests: 422, 429 and a timeout end as an expected
-  failure; a code fault still reports (control).
+  failure; a code fault still reports (control). Fixed: `tests/test_reddit_post_provider.py`,
+  `tests/test_reddit_runtime.py` (five fail on the old provider).
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real

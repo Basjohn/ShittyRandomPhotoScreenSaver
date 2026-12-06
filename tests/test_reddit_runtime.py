@@ -487,6 +487,41 @@ def test_expected_reddit_provider_unavailability_is_not_a_failed_thread_task(
     assert service._fetch_in_progress is False
 
 
+def test_an_arctic_shift_http_error_is_not_a_failed_thread_task(monkeypatch, tmp_path) -> None:
+    """The operator's run (7 Dec): Arctic Shift's HTTP 422 escaped the fetch task and ThreadManager logged a CORE
+    THREADING error. The standalone provider's remote failure ends as the expected outcome (reservoir kept)."""
+    import widgets.reddit_runtime as runtime_module
+    from core.reddit_post_provider import ArcticShiftProvider
+
+    monkeypatch.setattr(runtime_module, "_REDDIT_CACHE_DIR", tmp_path)
+    monkeypatch.setattr(runtime_module, "automatic_service_updates_enabled", lambda: False)
+    monkeypatch.setattr("core.reddit_post_provider._reddit_get",
+                        lambda url, **kwargs: SimpleNamespace(status_code=422, json=lambda: {}))
+    failed = []
+
+    class _Threads(_ImmediateThreadManager):
+        def submit_io_task(self, callback_fn, *args, callback=None, **kwargs):
+            try:
+                outcome = SimpleNamespace(success=True, result=callback_fn(*args), error=None)
+            except Exception as exc:
+                failed.append(exc)
+                outcome = SimpleNamespace(success=False, result=None, error=str(exc))
+            if callback is not None:
+                callback(outcome)
+            return "task"
+
+    service = _service(ArcticShiftProvider())
+    service._schedule_timer = lambda: None
+    consumer = _Consumer()
+    service.attach_consumer(consumer)
+    service.set_thread_manager(_Threads())
+    assert service.start()
+    assert service.fetch() is True
+    assert failed == []
+    assert len(consumer.errors) == 1 and "HTTP 422" in consumer.errors[0]
+    assert service._fetch_in_progress is False
+
+
 def test_reddit_fetch_waits_for_transition_and_claims_through_gui_delivery(monkeypatch, tmp_path):
     """No network request starts under transition; completion owns UI publish."""
     from core.threading.refresh_transition_gate import RefreshTransitionGate, install_gate

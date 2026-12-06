@@ -99,9 +99,45 @@ def test_arctic_shift_retirement_and_http_failure_do_not_try_other_sources(monke
     provider = build_reddit_post_provider("arctic_shift")
     assert provider.fetch_posts(RedditFetchRequest("Games", "new", 25, "reddit", retired)).skip_reason == "shutdown"
     assert calls == []
-    with pytest.raises(RedditProviderHttpError):
+    with pytest.raises(RedditProviderUnavailableError) as caught:
         provider.fetch_posts(RedditFetchRequest("Games", "new", 25, "reddit"))
     assert len(calls) == 1
+    assert isinstance(caught.value.__cause__, RedditProviderHttpError) and caught.value.__cause__.status_code == 429
+
+
+@pytest.mark.parametrize("failure", ["http_422", "timeout", "not_json"])
+def test_arctic_shift_remote_failures_are_expected_unavailability_not_worker_faults(monkeypatch, failure):
+    """The operator's run (7 Dec): Arctic Shift answered HTTP 422 for r/SubredditDrama (undocumented; its documented
+    failure is a query timeout) and the provider's HttpError escaped the fetch task, so ThreadManager logged a CORE
+    THREADING error with a traceback. A remote failure is the runtime's expected outcome (reservoir kept), as the chain
+    providers report it; it is not a Reddit block."""
+    import requests
+
+    class _NotJson(_StubResponse):
+        def json(self):
+            raise requests.exceptions.JSONDecodeError("Expecting value", "<html>", 0)
+
+    def get(url, **kwargs):
+        if failure == "timeout":
+            raise requests.exceptions.ReadTimeout("read timed out")
+        return _StubResponse(status_code=422) if failure == "http_422" else _NotJson()
+
+    monkeypatch.setattr("core.reddit_post_provider._reddit_get", get)
+    with pytest.raises(RedditProviderUnavailableError) as caught:
+        build_reddit_post_provider("arctic_shift").fetch_posts(RedditFetchRequest("SubredditDrama", "new", 25, "reddit"))
+    assert caught.value.blocked is False and caught.value.attempted_sources == ("arctic_shift",)
+
+
+def test_arctic_shift_code_fault_still_reports(monkeypatch):
+    """Control: a fault in our own code is not dressed up as remote unavailability."""
+    monkeypatch.setattr("core.reddit_post_provider._reddit_get", lambda url, **kwargs: _StubResponse({"data": []}))
+
+    def broken(rows):
+        raise TypeError("normalizer bug")
+
+    monkeypatch.setattr("core.reddit_post_provider._normalize_archive_rows", broken)
+    with pytest.raises(TypeError, match="normalizer bug"):
+        build_reddit_post_provider("arctic_shift").fetch_posts(RedditFetchRequest("Games", "new", 25, "reddit"))
 
 
 def test_build_reddit_post_provider_uses_configured_provider() -> None:
