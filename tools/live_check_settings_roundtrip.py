@@ -20,7 +20,7 @@ The runner writes its state to ``settings_roundtrip.json`` after every edge, so 
 event carries its wall time as well as its runner time, so the parent's external resource readings
 (``--resource-readings``, ``tools/live_check_resources.py``) are taken a settle after each reveal.
 
-**Memory classification (opt-in, ``--roundtrip-memory census[,collect][,tracemalloc][,map]``):** at every
+**Memory classification (opt-in, ``--roundtrip-memory census[,collect][,tracemalloc][,map][,heap]``):** at every
 coordinated reveal, just before the reveal's GC freeze, ``RoundTripMemoryProbe`` records what one round trip left
 behind, by category: the tracked Python heap by type, live QObject wrappers by class (with shiboken validity) and the
 native QObject trees, the render host's GL accounting, threads/handles/GDI/USER, and which objects of earlier
@@ -30,7 +30,9 @@ and the RSS/private drop it causes; ``tracemalloc`` starts tracemalloc at the ru
 allocation-site diffs between reveals; ``map`` adds the process's native memory map by category
 (``tools/win_memory_map.py``, ~10 s in process); ``referrers`` names, for the first retired generation's surviving QObject wrappers, the
 backward closure of what refers to them and its roots (``referrer_roots``: a class, a module dict, a frame, or nothing the
-collector can see). Each level stalls the reveal it observes, so a run classifies; it does
+collector can see); ``heap`` walks the default heap at each exit's census and names the blocks one exit allocated that
+survived the next by size and by the module their first words point into (``tools/heap_block_census.py``; it holds
+the heap lock for seconds). Each level stalls the reveal it observes, so a run classifies; it does
 not time. Without the option nothing here runs; with it, it runs in the runner only (``settings_roundtrip_memory.json``).
 """
 from __future__ import annotations
@@ -69,11 +71,11 @@ def process_memory() -> dict:
     return {"rss_mb": round(info.rss / 2**20, 1), "private_mb": round(getattr(info, "private", 0) / 2**20, 1)}
 
 
-MEMORY_LEVELS = ("census", "collect", "tracemalloc", "map", "referrers")
+MEMORY_LEVELS = ("census", "collect", "tracemalloc", "map", "referrers", "heap")
 
 
 def parse_roundtrip_memory(text: str) -> tuple[str, ...]:
-    """``census[,collect][,tracemalloc][,map]`` -> the admitted levels (``census`` is implied by the others)."""
+    """``census[,collect][,tracemalloc][,map][,heap]`` -> the admitted levels (``census`` is implied by the others)."""
     levels = {part.strip() for part in str(text).split(",") if part.strip()}
     unknown = levels - set(MEMORY_LEVELS)
     if unknown or not levels:
@@ -176,6 +178,14 @@ class RoundTripMemoryProbe:
         # generation label -> {"python": [(label, weakref)], "native": {token: label}}
         self._generations: dict[str, dict] = {}
         self._single_shots: list = []
+        # ``heap``: the default heap's blocks that survive a further exit, by the module their first words point into
+        # (``tools/heap_block_census.py``; it holds the heap lock seconds at each exit's census: diagnostic runs only).
+        self._heap_census = None
+        if "heap" in self.levels:
+            from tools import heap_block_census
+
+            if heap_block_census.available():
+                self._heap_census = heap_block_census.HeapBlockCensus()
         if _RUNNER_TRACING["single_shots"]:
             self._watch_single_shots()
 
@@ -362,6 +372,13 @@ class RoundTripMemoryProbe:
             row["tracemalloc"] = self._tracemalloc_diff(index)
         if "map" in self.levels:
             row["memory_map"] = self._memory_map(index)
+        if self._heap_census is not None and not str(index).endswith(":before"):
+            heap_started = time.perf_counter()
+            try:
+                row["heap_blocks"] = self._heap_census.observe()
+            except Exception as exc:  # observation only
+                row["heap_blocks"] = {"error": repr(exc)}
+            row["heap_blocks"]["walk_ms"] = round((time.perf_counter() - heap_started) * 1000.0, 1)
         previous = self._previous
         if previous is not None:
             row["delta"] = {

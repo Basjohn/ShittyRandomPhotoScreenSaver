@@ -1149,7 +1149,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="drive the engine's real Settings path (stop, teardown, barriers, dialog, replacement) "
                              "AT s after the runner starts; the dialog never shows. Fails the run on a barrier "
                              "timeout, a reveal without a GC re-freeze or a process exit")
-    parser.add_argument("--roundtrip-memory", metavar="census[,collect][,tracemalloc][,map]", type=parse_roundtrip_memory,
+    parser.add_argument("--roundtrip-memory", metavar="census[,collect][,tracemalloc][,map][,heap]", type=parse_roundtrip_memory,
                         default=(), help="with --settings-roundtrip: classify what each round trip leaves behind "
                                          "at every reveal; with --mode-switch alone, at every completed switch "
                                          "(runner only; settings_roundtrip_memory.json)")

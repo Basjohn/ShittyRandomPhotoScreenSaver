@@ -446,3 +446,20 @@ def test_product_instances_count_the_frozen_heap_and_leave_it_frozen():
     finally:
         gc.unfreeze()
     del kept
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="the Windows heap API")
+def test_the_heap_level_walks_at_each_exits_census_only(qt_app, tmp_path):
+    assert roundtrip.parse_roundtrip_memory("heap") == ("census", "heap")
+
+    class _Manager:
+        def collect_runtime_retirement_roots(self):
+            return [], []
+
+    engine = SimpleNamespace(_runtime_generation=0, display_manager=_Manager())
+    probe = roundtrip.RoundTripMemoryProbe(("census", "heap"), out_dir=tmp_path)
+    memory = lambda: {"rss_mb": 1.0, "private_mb": 1.0}  # noqa: E731
+    assert "heap_blocks" not in probe.observe(engine, index="0:before", memory=memory)
+    first = probe.observe(engine, index="0:after", memory=memory)["heap_blocks"]
+    second = probe.observe(engine, index="1:after", memory=memory)["heap_blocks"]
+    assert first["busy_blocks"] > 0 and "error" not in first and second["survivors"]["blocks"] == 0
