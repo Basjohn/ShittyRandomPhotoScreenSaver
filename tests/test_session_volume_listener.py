@@ -171,3 +171,45 @@ def test_selected_session_discovery_is_admission_only_and_notification_bursts_do
     finally:
         listener.close()
     assert target.unregistrations == 1
+
+
+def test_restarts_reuse_one_callback_class_and_leave_no_callback_registered():
+    """Every Settings exit's renewal stops and starts a Media display's listener. Each restart registers a fresh callback
+    of the SAME class (a class made per start left a type, its methods and comtypes' per-class wrappers behind every
+    time), and each stop unregisters the one it registered."""
+    target = _Session("spotify.exe")
+    listener, updates, _disconnected, bridges = _listener([target])
+    classes, callbacks = set(), []
+    try:
+        for _ in range(4):
+            assert listener.start(("spotify.exe",))
+            classes.add(type(target.callback))
+            callbacks.append(target.callback)
+            listener.stop()
+            assert target.callback is None
+    finally:
+        listener.close()
+    assert len(classes) == 1 and len(set(map(id, callbacks))) == 4
+    assert target.registrations == target.unregistrations == 4
+
+
+def test_negative_control_a_class_made_per_start_is_named_by_the_restart_check(monkeypatch):
+    import core.media.session_volume_listener as module
+
+    real = module._selected_session_events_class
+
+    def per_start(events_factory):
+        module._EVENT_CLASSES.pop(events_factory, None)
+        return real(events_factory)
+    monkeypatch.setattr(module, "_selected_session_events_class", per_start)
+    target = _Session("spotify.exe")
+    listener, *_ = _listener([target])
+    classes = set()
+    try:
+        for _ in range(3):
+            assert listener.start(("spotify.exe",))
+            classes.add(type(target.callback))
+            listener.stop()
+    finally:
+        listener.close()
+    assert len(classes) == 3

@@ -9,8 +9,36 @@ from __future__ import annotations
 import threading
 from typing import Any, Callable
 
+from core.logging.logger import get_logger
 from core.media.audio_event_mailbox import AudioNotification
 from core.media.audio_event_context import is_owned_session_volume_event
+
+logger = get_logger(__name__)
+
+#: One callback class per events base, made once. A class made per ``start()`` (every Settings exit's renewal restarts a
+#: Media display's listener) left a new type, its methods and comtypes' per-class wrappers behind on every restart.
+_EVENT_CLASSES: dict[Any, type] = {}
+
+
+def _selected_session_events_class(events_factory: Any) -> type:
+    events_class = _EVENT_CLASSES.get(events_factory)
+    if events_class is None:
+        class SelectedSessionEvents(events_factory):
+            def __init__(self, mailbox, token) -> None:
+                super().__init__()
+                self._srpss_mailbox = mailbox
+                self._srpss_token = token
+
+            def on_simple_volume_changed(self, new_volume, new_mute, event_context):
+                # The COM callback may run on another thread. Only copy scalars.
+                if not is_owned_session_volume_event(event_context):
+                    self._srpss_mailbox.push_volume(self._srpss_token, float(new_volume), bool(new_mute))
+
+            def on_session_disconnected(self, disconnect_reason, disconnect_reason_id):
+                self._srpss_mailbox.push_device_change()
+
+        events_class = _EVENT_CLASSES[events_factory] = SelectedSessionEvents
+    return events_class
 
 
 class SessionVolumeListener:
@@ -86,19 +114,7 @@ class SessionVolumeListener:
         if selected is None:
             return False
         bridge = self._bridge_factory(self._consume)
-        token = bridge.mailbox.endpoint_token
-        mailbox = bridge.mailbox
-
-        class SelectedSessionEvents(events_factory):
-            def on_simple_volume_changed(self, new_volume, new_mute, event_context):
-                # The COM callback may run on another thread. Only copy scalars.
-                if not is_owned_session_volume_event(event_context):
-                    mailbox.push_volume(token, float(new_volume), bool(new_mute))
-
-            def on_session_disconnected(self, disconnect_reason, disconnect_reason_id):
-                mailbox.push_device_change()
-
-        callback = SelectedSessionEvents()
+        callback = _selected_session_events_class(events_factory)(bridge.mailbox, bridge.mailbox.endpoint_token)
         try:
             selected.register_notification(callback)
         except Exception:
@@ -131,9 +147,9 @@ class SessionVolumeListener:
             try:
                 session.unregister_notification()
             except Exception:
-                # The session may already have disconnected and released its
-                # native control. The callback and mailbox are already fenced.
-                pass
+                # The session may already have disconnected and released its native control. The callback and mailbox
+                # are already fenced; a refused unregistration may keep the callback pinned, so it is recorded.
+                logger.debug("[MEDIA_VOLUME] Session notification unregistration refused", exc_info=True)
 
     def close(self) -> None:
         self._require_owner()

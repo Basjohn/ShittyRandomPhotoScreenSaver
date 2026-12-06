@@ -2024,6 +2024,13 @@ Checklist
   re-freeze) is landed in `tests/test_settings_exit_renewal.py`. The native half spends cycles past the exhausted
   ten-cycle budget: approved (operator, 6 Dec: "fine by me, just don't bloat or over extend it in time duration"),
   so one short run, few exits, no soak.
+  - [~] First run (6 Dec): every gate but retention passed; about 4 MB and 1.2-1.6k objects kept per exit (functions
+    +2.8k, dicts +6k over 8 exits). Offscreen probes of the renewal (families, a real Visualizer owner, a real
+    ThreadManager and ResourceManager) keep almost nothing, so the holders are outside the rigs. Found and fixed: the
+    Media volume listener made a new COM callback class on every `start()` and every exit's renewal restarts it
+    (`core/media/session_volume_listener.py`, now one class per events base; a refused unregistration is logged;
+    `tests/test_session_volume_listener.py` restart test with a negative control); the feed HTTP transport kept about
+    one per three exits (`widgets/feed_runtime.py`, in progress). Then one short rerun to read the trend.
 - [~] L6-a (superseded 6 Dec, history) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
   cycles or soak. Original mixed raw state and failed summary remain under
   `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
@@ -2126,13 +2133,26 @@ Checklist
   Presentation polish implemented (6 Dec): while Settings is open every display dims (black at 0.45, so edits stay
   judgeable) behind a bold centred PAUSED in Jost (`DisplayScene.qml` `settingsPausedOverlay`, input-transparent,
   written frame by frame through `QuickSceneController.set_settings_paused_opacity`, never animated in QML: no
-  render-thread animator, R-110). The park fades it in with the same coordinator one GUI turn after the park (the
-  dialog builds and shows in the park's turn): `SETTINGS_PAUSED_FADE_DELAY_MS` held, then `SETTINGS_PAUSED_FADE_MS`;
-  the exit's reveal lifts it; an unpark without a renewal (an abandoned open) fades it out alone; a refusal's re-park
-  shows it again for the fallback. Proof: `tests/test_settings_paused_overlay.py` (edges on the real manager, the
-  stepped open fade; offscreen pixels: dimmed outside the label, bright strokes inside, the exit holds behind PAUSED
-  then brightens monotonically to the frame before the session, an edit shows through and only on its widget, a
-  negative control). Contact sheet over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/`.
+  render-thread animator, R-110). The open fades it in FIRST (operator, 6 Dec: "The pause fade can be first"; "we want
+  the best architectural choices"): the session parks the Visualizer, `DisplayManager.fade_in_settings_paused` runs the
+  same coordinator (`SETTINGS_PAUSED_FADE_MS`, no hold: nothing else is running), and the dialog is built and shown
+  once PAUSED is up, so its construction never shares the GUI thread with a fade; an abort during the fade builds
+  nothing. While the fade runs no modal dialog exists yet, so the fade holds every display window's input
+  (`_SettingsInputHold`, an event filter on the windows for the fade only, released once the modal dialog is shown,
+  on any cancel, and by `DisplayManager.cleanup`, which also ends a pending exit reveal): without it an Escape or a
+  click, and in the saver any mouse move, reached `_request_exit` and stopped the runtime under the opening session.
+  The ordinary saver on the user desktop takes this same session route and code (no build-specific branch);
+  Winlogon and restricted desktops keep the legacy route (`use_session_route`). The exit's reveal lifts it; an unpark
+  without a renewal (an abandoned open) fades it out alone; a refusal's re-park shows it again for the fallback.
+  Proof: `tests/test_settings_paused_overlay.py` (edges on the real manager, the stepped fade-first open, an exit
+  during it, the input hold with a negative control, a failed build and the cleanup releasing it; offscreen pixels:
+  dimmed outside the label, bright strokes inside, the exit holds behind PAUSED then brightens monotonically to the
+  frame before the session, an edit shows through and only on its widget, a negative control). Live -> Studio by the
+  Visualizer's glyph -> back to live (operator, 6 Dec): `tests/test_settings_session_studio_glyph_roundtrip.py` (real
+  manager with the binding stand-in, production dialog and Studio surface never shown: PAUSED first, the Studio opens
+  after the build, closes onto the same session, Settings closes into the renewal with no stop, a fresh Visualizer
+  owner, every gate open, no dialog or Studio window left). Contact sheet over a real wallpaper:
+  `.artifacts/evidence/settings/paused_overlay/`.
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
