@@ -1494,6 +1494,20 @@ class QuickDisplayVisualizerOwner:
         self._committed_layout_extent = extent
         self._controller.hydrate_committed_layout_metrics(extent, rotations)
 
+    def refresh_stored_layout(self) -> None:
+        """Project Arrange's committed profile through the ordinary route while retaining the parked engine.
+
+        Arrange already committed via custom_layout_commit. Unlike Edit it has no temporary viewport override
+        to promote; use the existing profile resolver and route once, discarding an unread old-geometry snapshot.
+        """
+        if self._retired or not self._started or not self._bound:
+            raise RetainedRuntimeIncoherenceError("stored layout refresh requires a bound running visualizer")
+        if self._controller.has_custom_viewport_override or self._pending_mode_activation is not None:
+            raise RetainedRuntimeIncoherenceError("stored layout refresh conflicts with a live Edit or activation")
+        self._controller.render_bridge.discard_pending()
+        self._activate_committed_layout_profile(self._controller.mode_id)
+        self._reapply_route(request_present=True)
+
     def present_custom_layout_draft(self) -> None:
         """Resolve and commit the current route once at a CUSTOM Save edge, so the drawn record carries the working
         override before ``commit_live_custom_layout`` validates against it.

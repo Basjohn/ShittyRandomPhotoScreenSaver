@@ -55,9 +55,9 @@ def test_an_unknown_leaf_fails_closed():
     assert plan is None and "widgets.clock.timezone" in why
 
 
-def test_geometry_leaves_of_a_family_stay_rebuild():
-    """font_size, font_family and margin move the retained size: not in FAMILY_LEAVES."""
-    for leaf in ("font_size", "font_family", "margin"):
+def test_unadmitted_typography_leaves_of_a_family_stay_rebuild():
+    """Direct typography still needs its own retained config transaction; placement has a binding owner."""
+    for leaf in ("font_size", "font_family"):
         plan, _ = _plan(**{"widgets.media": ({leaf: 1}, {leaf: 2})})
         assert plan is None, leaf
 
@@ -119,7 +119,7 @@ def test_a_visualizer_look_leaf_comes_from_the_registry_and_other_leaves_rebuild
 def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
     groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_MODE,
               live.VISUALIZER_STORE_READ, live.VISUALIZER_HUD, live.HUD_INPUT, live.HUD_DIMMING, live.SOURCES,
-              live.DIALOG_READ, live.VISUALIZER_PRESENCE, live.FAMILY_PRESENCE, live.THEME}
+              live.DIALOG_READ, live.VISUALIZER_PRESENCE, live.FAMILY_PRESENCE, live.THEME, live.GEOMETRY}
     for rules in live.APPEARANCE_TABLE.values():
         assert set(rules.values()) <= groups
     assert set(live.FLAT_APPEARANCE_KEYS.values()) <= groups

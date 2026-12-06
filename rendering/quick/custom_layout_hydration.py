@@ -379,6 +379,8 @@ def apply_quick_committed_payloads(
     unit: Any,
     widgets: Mapping[str, Any],
     widget_ids: Any = None,
+    *,
+    reset_missing: frozenset[str] = frozenset(),
 ) -> None:
     """Hydrate saved family size payloads into already-bound retained items (``widget_ids``: only those, as an
     instance admitted live after the bind takes them; None: every bound one)."""
@@ -401,8 +403,18 @@ def apply_quick_committed_payloads(
             geometry_variant=variant,
         )
         if state is None and entry is None:
-            continue
-        size_payload = dict(entry.size_payload) if entry is not None else state[1]
+            if widget_id not in reset_missing:
+                continue
+            # A retained CUSTOM -> authored transition must undo the payload as well as its outer policy.
+            # Empty payloads clear family-owned content/child extents; Clock also restores its authored font.
+            size_payload = {}
+            if widget_id in {"clock", "clock2", "clock3"}:
+                from rendering.quick.widgets.clock import ClockPresentationConfig
+
+                size_payload["font_size"] = ClockPresentationConfig.from_widgets_mapping(
+                    widget_id, widgets, display_signature=get_screen_signature(screen)).font_size
+        else:
+            size_payload = dict(entry.size_payload) if entry is not None else state[1]
         retained = host.presentation_for_model_identity(widget_id)
         if retained is not None:
             retained.apply_custom_layout_size_payload(size_payload)

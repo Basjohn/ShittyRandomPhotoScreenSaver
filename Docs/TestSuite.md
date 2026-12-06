@@ -46,6 +46,11 @@ Do not record a transient focused-run status or checkpoint-era target count in t
 
 **Evidence rule:** Targeted Windows Qt tests and operator-observed behavior are distinct claims. Unrelated families need not be rerun merely to document another family. A focused green selection establishes only the submitted tests on that exact tree, not full-suite completion, a live-network benchmark or universal physical visual acceptance. For subsequent code changes, execute the affected tests against that changed tree.
 
+`tests/test_settings_live_arrange_geometry.py` crosses real Arrange persistence, the Settings journal and retained
+Quick presenters. It checks placement/payload parity with fresh admission, mixed presence changes, owner identity,
+and fail-closed recovery. Its parked Visualizer case uses a replay engine; it establishes geometry/control ownership,
+not native render fidelity, physical monitor transfer or focus acceptance.
+
 The maintained `destination` profile's status must come from its actual current run, not from piecing together passing focused counts from other checkpoints.
 
 The current agent/container may lack PySide6/OpenGL. In that environment, a collection failure caused by missing runtime dependencies is **ENVIRONMENT BLOCKED**, not a product RED and not a PASS.

@@ -53,6 +53,7 @@ HUD_DIMMING = "hud_dimming"            # dimming
 SOURCES = "sources"                    # L3-c: the engine's image sources, rebuilt in place at the close (not a display key)
 DIALOG_READ = "dialog_read"            # L3-c: read by the Settings dialog or onboarding only; nothing to present
 THEME = "theme"                        # L4: one close-time commit to retained Widget-theme consumers
+GEOMETRY = "geometry"                  # Stored placement/payloads through retained bindings, at the close
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -62,8 +63,7 @@ RESTYLES_SCENE = frozenset({CHROME, CARD_FRAME, SHADOW, THEME})
 #: The five families with a presentation-level ``apply_config`` (clock, media, gmail, reddit, weather).
 FAMILY_INSTANCES = frozenset({"clock", "clock2", "clock3", "media", "gmail", "reddit", "reddit2", "weather"})
 #: Appearance leaves of a family section whose live result equals a fresh bind (the binder checks that equality too).
-#: Not here, so a rebuild: ``font_size``, ``font_family`` and ``margin`` (they change the card's retained size, and the
-#: committed size payload is hydrated after bind), every content key and every other key of the section.
+#: Direct typography is not admitted here; CUSTOM size payloads and placement use the geometry owner below.
 FAMILY_LEAVES = frozenset({
     "color", "bg_color", "bg_opacity", "border_color", "border_opacity", "show_background", "surface_material",
     "header_border_color", "header_fill_color", "header_text_color",
@@ -81,6 +81,8 @@ _VISUALIZER_ROOT = "widgets.spotify_visualizer"
 #: ``{change key: {leaf: group}}`` for the root maps the store names one level down. ``"*"`` stands for every leaf of the
 #: map (``widgets.shadows`` is read whole by ``ShadowSettings``). Leaves in ``INERT_LEAVES`` are left out of the comparison.
 APPEARANCE_TABLE: dict[str, dict[str, str]] = {
+    "widgets.custom_layout": {"version": GEOMETRY, "displays": GEOMETRY},
+    "widgets.custom_layout_restore": {"version": DIALOG_READ, "widgets": DIALOG_READ},
     "widget_theme": {"selected_id": THEME, "keep_synced": THEME, "custom": THEME},
     "widgets.global": {
         "surface_material": CHROME,
@@ -156,6 +158,7 @@ class LiveApplyPlan:
     visualizer_leaves: frozenset[str] = frozenset()    # the changed per-mode look leaves of the Visualizer section
     presence_families: frozenset[str] = frozenset()    # L3-a: families whose activation flipped (``FAMILY_PRESENCE``)
     presence_instances: frozenset[str] = frozenset()   # L3-a: instances whose own ``enabled`` flipped
+    geometry_instances: frozenset[str] = frozenset()  # Empty with GEOMETRY: the shared committed layout map moved
 
     @property
     def restyles_families(self) -> bool:
@@ -240,6 +243,7 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
     visualizer_leaves: set[str] = set()
     presence_families: set[str] = set()
     presence_instances: set[str] = set()
+    geometry_instances: set[str] = set()
     for key, (start, current) in sorted(changes.items()):
         flat = FLAT_APPEARANCE_KEYS.get(key)
         if flat is not None:            # a flat key's group needs no value: the apply re-reads the store
@@ -258,6 +262,10 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
             if group is None:
                 return None, f"{key}.{leaf}: not an appearance leaf the table names"
             groups.add(group)
+            if group == GEOMETRY and key == "widgets.monitor_bindings":
+                geometry_instances.add(leaf)
+            elif group == GEOMETRY and key != "widgets.custom_layout":
+                geometry_instances.add(key.split(".", 1)[1])
             if group == FAMILY:
                 families |= _instances_reached_by(key.split(".", 1)[1]) & FAMILY_INSTANCES
             elif group == VISUALIZER_LOOK and leaf == PRESET_REFERENCES_KEY:
@@ -280,7 +288,8 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
     if not groups:
         return None, "no appearance leaf changed"
     return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes)), frozenset(visualizer_leaves),
-                         frozenset(presence_families), frozenset(presence_instances)), ""
+                         frozenset(presence_families), frozenset(presence_instances),
+                         frozenset(geometry_instances)), ""
 
 
 #: L2-c: groups whose entries need the RUNNING Visualizer (the same-mode activation; the expanded overlays, whose
@@ -292,7 +301,7 @@ PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER
 #: L3-c: what the per-edit drain holds for the close: the parked groups, and the image sources (one rebuild of the
 #: sources and the queue for the session's net change, as the engine's own source route defers while Settings is open,
 #: not one cache clear and folder scan per edit).
-HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME}
+HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME, GEOMETRY}
 
 
 # --- L3-b: the Visualizer on and off ------------------------------------------------------------------------------------
@@ -341,6 +350,17 @@ for _instance in PRESENCE_INSTANCE_IDS:
     APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {})["enabled"] = FAMILY_PRESENCE
 del _instance
 
+# Geometry uses the existing descriptor identities, including non-appearance families. Unknown section leaves
+# still fail closed; a root write is expanded by the store into these exact section keys.
+from rendering.widget_descriptors import get_widget_runtime_descriptors
+for _descriptor in get_widget_runtime_descriptors():
+    APPEARANCE_TABLE.setdefault(f"widgets.{_descriptor.widget_id}", {}).update(
+        {leaf: GEOMETRY for leaf in ("position", "monitor", "margin")})
+APPEARANCE_TABLE["widgets.monitor_bindings"] = {
+    descriptor.widget_id: GEOMETRY for descriptor in get_widget_runtime_descriptors()
+}
+del _descriptor
+
 #: Groups that turn an owner on or off. Applied at the close only, before the unpark (a new owner is built parked, so
 #: the session's resume reaches it); while the dialog is open a presence change blocks the per-edit path like a refused
 #: key (``engine.settings_live_edit``), so no snapshot swap carries an admission the display does not show.
@@ -366,8 +386,9 @@ def _presence_leaf_groups(key: str, start: Any, current: Any, leaves: list[str])
     The Visualizer section whose own switches turn the owner on or off: a changed leaf the table names in a group the
     new owner takes from the store at ``construct`` (``_CARRIED_BY_A_NEW_VISUALIZER``: the mode and the per-mode look)
     is carried by the presence. Every other leaf keeps its own classification (L3-b audit M1): the overlays stay
-    ``VISUALIZER_HUD`` (the scene keeps them), and a leaf the table does not name (``monitor``, ``position``,
-    ``mode_activation``, ``expanded_display_requested``) still rebuilds with the flip. Anything else: nothing."""
+    ``VISUALIZER_HUD`` (the scene keeps them), geometry stays with its retained layout transaction, and a leaf the
+    table does not name (``mode_activation``, ``expanded_display_requested``) still rebuilds with the flip.
+    Anything else: nothing."""
     if key != _VISUALIZER_ROOT or _visualizer_switched_on(start) == _visualizer_switched_on(current):
         return {}
     return {leaf: VISUALIZER_PRESENCE for leaf in leaves
@@ -454,6 +475,11 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
                 # Nothing of the old owner is kept, so the close's check (``live_visualizer_store_mismatch``) has
                 # nothing to ask; a kept owner is asked there for every other plan.
                 plan = without_groups(plan, _CARRIED_BY_A_NEW_VISUALIZER) or LiveApplyPlan(frozenset(), frozenset(), ())
+        if GEOMETRY in plan.groups:
+            stage = "retained geometry"
+            geometry_admitted = manager.apply_live_geometry(plan)
+            if geometry_admitted:
+                admitted = tuple(dict.fromkeys((*(admitted or ()), *geometry_admitted)))
         stage = "unpark"
         resume()
         if admitted is not None:

@@ -103,6 +103,11 @@ class QuickDisplayPresenter:
         return tuple(widget_id for widget_id, _binding in self._geometry_bindings)
 
     @property
+    def custom_widget_ids(self) -> frozenset[str]:
+        """The currently bound CUSTOM placements, for resetting payloads when stored entries disappear."""
+        return frozenset(self._custom_widget_ids)
+
+    @property
     def authored_layout_enabled(self) -> bool:
         """Whether ordinary authored stacking/adjacency may currently project."""
 
@@ -621,6 +626,31 @@ class QuickDisplayPresenter:
         apply_payload(dict(size_payload))
         self._custom_widget_ids.add(identity)
         binding.set_committed_rect(geometry, committed_entry=committed_entry)
+
+    def refresh_live_geometry(self, widgets_config: Mapping[str, object]) -> None:
+        """Re-resolve committed/authored placement without reconnecting or replacing retained families."""
+        if self._retired or self._binder is None:
+            raise RetainedRuntimeIncoherenceError("geometry refresh needs a live family binder")
+        self._widgets_config = widgets_config
+        self._layout_suspended += 1
+        try:
+            policies = {}
+            for widget_id, binding in self._geometry_bindings:
+                self._initial_geometry(widget_id, widgets_config, policies)
+                policy = policies[widget_id]
+                if policy.has_committed_rect:
+                    self._custom_widget_ids.add(widget_id)
+                else:
+                    self._custom_widget_ids.discard(widget_id)
+                family = self.presentation_for_widget_id(widget_id)
+                set_commit = getattr(family, "set_geometry_commit_handler", None)
+                if callable(set_commit):
+                    set_commit(binding.set_committed_rect if policy.has_committed_rect else None)
+                binding.replace_policy(policy)
+        finally:
+            self._layout_suspended = max(0, self._layout_suspended - 1)
+        if self._stacking_enabled and self._authored_layout_enabled:
+            self._reflow_non_custom_layout()
 
     def set_layout_observer(
         self, observer: Callable[[str, OverlayWidgetGeometry], None] | None

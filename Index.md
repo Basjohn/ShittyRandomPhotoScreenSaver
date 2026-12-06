@@ -12,7 +12,7 @@
   [Widget theme/card boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec)
   maps retained theme inputs and their remaining fade proof.
   [Current Plan](Current_Plan.md#live-settings-l0-to-l7-rung-ladder-and-standing-rulings) owns remaining Settings work:
-  resource attribution, current-product route admission and missing validation. Accepted Settings-window, connector
+  retained geometry/provider proofs, resource attribution and missing validation. Accepted Settings-window, connector
   and Visualizer checks live in source control.
 
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;

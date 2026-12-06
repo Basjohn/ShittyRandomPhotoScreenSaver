@@ -1948,6 +1948,43 @@ class DisplayManager(QObject):
         if changed:
             self._refresh_all_quick_context_menus()
 
+    def apply_live_geometry(self, plan: Any) -> tuple[str, ...]:
+        """Apply Arrange's canonical stored map through the existing admission, payload and layout owners."""
+        from dataclasses import replace
+
+        snapshot = self._widgets_config_snapshot
+        admitted: tuple[str, ...] = ()
+        # Routing may remove/admit a copy on a display. Reconcile only changed instances; the shared map can
+        # accompany per-section changes, while an unchanged assignment retains every provider/model/item.
+        if plan.geometry_instances:
+            self._reconcile_live_families(replace(plan, presence_families=frozenset(),
+                                                presence_instances=plan.geometry_instances))
+        self._set_quick_authored_layout_enabled(False, restore_base=False)
+        for unit in self._live_quick_units():
+            apply_quick_committed_payloads(unit, snapshot, reset_missing=unit.presenter.custom_widget_ids)
+            unit.presenter.refresh_live_geometry(snapshot)
+        owner = self._quick_visualizer_owner
+        if owner is not None and not owner.is_retired:
+            from rendering.quick.visualizer_admission import resolve_quick_visualizer_owner_unit
+
+            target = resolve_quick_visualizer_owner_unit(
+                self._resolve_visualizer_requested_screen_index(snapshot), list(self._live_quick_units()))
+            if target is None:
+                if not self._commit_quick_visualizer_presence(False):
+                    raise RuntimeError("the unavailable Visualizer route refused local retirement")
+            elif target is not self._quick_visualizer_unit:
+                if not self._quick_custom_layout_owner.transfer_visualizer_presentation_to(target):
+                    raise RuntimeError("the Visualizer route refused retained display transfer")
+                owner.set_ordinary_presentation_runtime(target.runtime)
+        if owner is None and self._admit_live_visualizer(list(self._live_quick_units())):
+            from engine.settings_live_apply import VISUALIZER_PRESENCE
+
+            admitted = (VISUALIZER_PRESENCE,)
+        elif self._quick_visualizer_owner is not None:
+            owner.refresh_stored_layout()
+        self._set_quick_authored_layout_enabled(self._authored_layout_allowed_by_settings(), restore_base=False)
+        return admitted
+
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
         evaluated after the unpark (a restore issued while parked would wait on a clock that is not running)."""

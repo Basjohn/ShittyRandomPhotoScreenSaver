@@ -37,6 +37,28 @@ The exec-only legacy driver refuses admitted sessions before installing patches 
 an actionable `--settings-session` refusal and never activates Diagnostic implicitly. Legacy fixtures explicitly
 select Diagnostic. Hidden tests establish control flow and retained ownership, not native focus or frozen acceptance.
 
+## Retained stored geometry boundary (6 Dec)
+
+Arrange persists through `rendering/custom_layout_commit.py`; the settings journal receives exact section changes,
+not an unrestricted `widgets` root admission. The close-time GEOMETRY group covers the canonical custom-layout
+map, descriptor-owned position/monitor/margin leaves and per-instance monitor bindings. Restore metadata is dialog-only.
+Unknown roots and section leaves remain refused. Geometry stays held while Settings is open and commits once at close.
+
+`DisplayManager.apply_live_geometry` reconciles changed display assignments through the existing family admission
+owner, hydrates canonical CUSTOM payloads and refreshes the existing presenter geometry bindings. This preserves
+size subscriptions and reuses the authored stacking owner. Removing a prior CUSTOM entry restores its authored
+payload, including Clock font, through canonical projection. Unavailable routes retire only affected owners and
+return through existing local admission, including post-unpark Visualizer completion. The Visualizer uses its committed-profile resolver and
+existing route/transfer owner, retaining its controller and engine for ordinary geometry. No new layout owner,
+observer, timer or native implementation is introduced. A named owner refusal uses the existing logged recovery;
+geometry alone is not a rebuild justification.
+
+The real Arrange Apply regression rebuilt before this change. The final focused geometry/classifier/live-edit/manager
+batch passed 121 tests. Terra reviewed the completed slice and its two reproduced corrections (CUSTOM reset font
+and unavailable Visualizer re-admission) with no remaining must-fix finding. Hidden regression coverage is in
+`tests/test_settings_live_arrange_geometry.py`. Physical topology/hotplug,
+real display transfer pixels and native focus remain distinct acceptance gates in Current_Plan.
+
 ## Current fade ownership and Widget theme boundary (6 Dec)
 
 | Region | Existing owner | Settings boundary |

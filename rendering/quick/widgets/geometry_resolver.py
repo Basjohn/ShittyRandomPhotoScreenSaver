@@ -350,6 +350,15 @@ class OverlayGeometryBinding:
             self._publish_authored_geometry(self._last_content_size)
         return self._reapply()
 
+    def replace_policy(self, policy: OverlayGeometryPolicy) -> None:
+        """Refresh stored placement on the existing size subscription, including CUSTOM -> authored."""
+        if self._retired:
+            raise RuntimeError("cannot refresh a retired geometry binding")
+        self._policy = policy
+        if self._last_content_size is not None:
+            self._publish_authored_geometry(self._last_content_size)
+        self._reapply()
+
     def set_committed_rect(
         self,
         committed_rect: OverlayWidgetGeometry | None,

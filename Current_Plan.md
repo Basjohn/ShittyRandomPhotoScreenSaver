@@ -1831,7 +1831,7 @@ Checklist
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Complete retained Arrange geometry and remaining provider/route proofs (L3) through existing owners.
+  1. [ ] Close remaining direct family typography and display-route gaps, then provider proofs (L3), through existing owners.
   2. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
   L6-a remains awaiting allocation-root evidence from the saved run; offline aggregate attribution is complete.
   Preserve the raw failures. All ten native cycles are used; no further cycle, soak or second harness.
@@ -2037,12 +2037,14 @@ Checklist
 
 - Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
   file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
-- [ ] Correct Settings Arrange geometry through the retained runtime: source currently writes the `widgets` root,
-  while the live classifier does not admit layout/position/monitor leaves. Reproduce a real Arrange Apply session that
-  rebuilds, then add the missing scoped retarget/reflow transaction through existing layout/presenter owners.
-  Prove position/size, parked Visualizer rect, repeated moves and mixed admission against fresh placement without
-  changing generation or unrelated owners. Preserve Stay/Discard, Undo and authored payloads; owner failure alone may
-  take logged last-resort recovery. No new layout owner or observer.
+- [ ] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
+  between available displays must use the existing retained transfer owner. Hidden Arrange move/size/reset, ordinary
+  placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned only by L5-i.
+- [ ] Remove the remaining direct family typography rebuild class (`font_size`/`font_family`, currently refused in
+  `tests/test_settings_live_apply_l2b.py`). Reproduce a real control change, then route through the existing family
+  configuration/typography (`binder.apply_live_appearance` / model `apply_config`) and preferred-size bindings.
+  Reconcile constrained `LIVE_MOVABLE_FIELDS` and CUSTOM `PAYLOAD_OWNED_FIELDS`; preserve authored payloads and compare
+  against fresh admission. Do not blanket-admit typography before the owning consumers/layout update are proved.
 - [ ] Add a focused real-dialog Undo/Redo transaction check combining the Visualizers tab's pending save with a
   Guided Setup Arrange draft; do not duplicate the existing editor ownership proof.
 - [ ] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
