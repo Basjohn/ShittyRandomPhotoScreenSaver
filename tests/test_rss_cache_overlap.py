@@ -284,3 +284,84 @@ def test_gui_commit_does_not_wait_on_a_busy_in_process_worker(tmp_path, monkeypa
     restored = RSSCache(cache_dir=tmp_path)
     restored._read_state()
     assert restored.is_rejected("https://synthetic.invalid/pending.jpg", (1, 1))
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+@pytest.mark.parametrize("failure", ["replace", "lock", "exception"])
+def test_failed_final_save_reports_error_and_releases_pass_without_claiming_success(
+        tmp_path, monkeypatch, caplog, stopped, failure):
+    from contextlib import contextmanager
+    import logging
+    import sources.rss.cache as cache_module
+    from sources.rss.coordinator import RSSState
+
+    coordinator = RSSCoordinator(feed_urls=["https://synthetic.invalid/feed"], cache_dir=tmp_path,
+                                 target_total_images=2)
+    coordinator.warm_cache()
+    last_good = coordinator._cache._state_file.read_bytes()
+    path = tmp_path / "downloaded.jpg"
+    path.write_bytes(b"\xff\xd8" + b"synthetic header" * 16)
+
+    def acquire(*_args, **_kwargs):
+        entry = coordinator._cache.add(path, width=1920, height=1080,
+                                       url="https://synthetic.invalid/downloaded.jpg",
+                                       source="test feed", title="retained metadata")
+        if stopped:
+            coordinator.request_stop()
+        yield entry
+
+    @contextmanager
+    def busy_lock():
+        raise TimeoutError("injected lock timeout")
+        yield  # contextmanager protocol
+
+    def denied_replace(*_args):
+        raise PermissionError("injected disk denial")
+
+    released = []
+    monkeypatch.setattr(coordinator, "_acquire", acquire)
+    monkeypatch.setattr(coordinator, "_release_transports", lambda: released.append(True))
+    if failure == "lock":
+        monkeypatch.setattr(coordinator._cache, "_index_file_lock", busy_lock)
+    elif failure == "exception":
+        monkeypatch.setattr(coordinator._cache, "save_state",
+                            lambda: (_ for _ in ()).throw(RuntimeError("injected unexpected commit failure")))
+    else:
+        monkeypatch.setattr(cache_module.os, "replace", denied_replace)
+    caplog.set_level(logging.INFO)
+    images = coordinator.refresh_next_sources()
+    assert len(images) == 1 and images[0].title == "retained metadata"
+    assert coordinator.state is RSSState.ERROR
+    assert released == [True] and not coordinator._pass_lock.locked()
+    assert coordinator._cache._state_file.read_bytes() == last_good
+    assert "final cache commit failed" in caplog.text
+    assert "Pass complete:" not in caplog.text
+
+
+@pytest.mark.parametrize("saved", [False, True])
+def test_pass_stays_loading_until_final_commit_is_acknowledged(tmp_path, monkeypatch, saved):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from sources.rss.coordinator import RSSState
+
+    coordinator = RSSCoordinator(feed_urls=["https://synthetic.invalid/feed"], cache_dir=tmp_path,
+                                 target_total_images=2)
+    coordinator.warm_cache()
+    entered, release = threading.Event(), threading.Event()
+
+    def held_commit():
+        entered.set()
+        assert release.wait(3)
+        return saved
+
+    monkeypatch.setattr(coordinator._cache, "save_state", held_commit)
+    monkeypatch.setattr(coordinator, "_acquire", lambda *_args, **_kwargs: iter(()))
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(coordinator.refresh_next_sources)
+        try:
+            assert entered.wait(3)
+            assert coordinator.state is RSSState.LOADING
+        finally:
+            release.set()
+        assert result.result(timeout=3) == []
+    assert coordinator.state is (RSSState.LOADED if saved else RSSState.ERROR)

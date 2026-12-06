@@ -769,6 +769,9 @@ tests in the L3-c file). Every gate was also watched failing under a product mut
   budget; GUI calls try once. Failed writes keep local changes, with no promise of persistence if the owner exits
   without a successful save. Corrupt indexes rebuild from retained metadata. Control: a non-stopped pass still also
   runs cleanup; no network/worker join or new cadence is introduced. See `tests/test_rss_cache_overlap.py`.
+  The final save now returns an explicit acknowledgement. State remains `LOADING` through that commit and becomes
+  `LOADED` only on success; denial, timeout or an unexpected save exception leaves `ERROR`, with no success log.
+  Both active and stopped passes release transports and the pass lock while returning any valid acquired images.
 - **S3. The failure comment in `reinitialize_sources_in_place` was false.** `_build_image_queue` installs its queue before it
   can fail, so "the previous queue is kept" was not true. Now it is: the old queue is restored, any coordinator the failed
   attempt started is stopped under the merge lock, and the outcome is logged at error level. What remains running is named

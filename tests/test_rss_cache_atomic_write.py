@@ -23,7 +23,7 @@ def test_pool_state_permission_denial_is_one_create_and_preserves_last_good(tmp_
         return path_open(path, mode, *args, **kwargs)
 
     monkeypatch.setattr(Path, "open", deny_pool_create)
-    cache.save_state()
+    assert cache.save_state() is False
     assert len(attempts) == 1
     assert attempts[0][1] == "x"
     assert cache._state_file.read_text(encoding="utf-8") == original
@@ -43,7 +43,7 @@ def test_pool_state_replacement_failure_removes_owned_temp_and_preserves_last_go
         raise PermissionError("atomic replacement denied")
 
     monkeypatch.setattr("sources.rss.cache.os.replace", fail_replace)
-    cache.save_state()
+    assert cache.save_state() is False
     assert len(attempts) == 1
     assert cache._state_file.read_text(encoding="utf-8") == "last good"
     assert list(cache.state_dir.glob(".pool.*.tmp")) == []
@@ -54,7 +54,7 @@ def test_pool_state_atomic_success_roundtrips_canonical_payload_without_temporar
     cache._index = {"image.jpg": {"width": 3840, "height": 2160, "fetched": 123.0}}
     cache._retired = {"retired.jpg"}
     cache._rejected = {"key": [0, 0, 123.0]}
-    cache.save_state()
+    assert cache.save_state() is True
     payload = json.loads(cache._state_file.read_text(encoding="utf-8"))
     assert payload == {"version": 1, "entries": cache._index,
                        "retired": ["retired.jpg"], "rejected": cache._rejected}

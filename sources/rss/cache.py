@@ -254,8 +254,9 @@ class RSSCache:
             return True
         return not (width >= required[0] and height >= required[1])
 
-    def save_state(self) -> None:
-        self._write_state()
+    def save_state(self) -> bool:
+        """Acknowledge the index commit; failure keeps local changes for a later explicit save."""
+        return self._write_state()
 
     # ------------------------------------------------------------------
     # Eviction (bounded; never touches state/ or retired-but-listed files)
@@ -404,7 +405,7 @@ class RSSCache:
             logger.warning("[RSS_CACHE] Pool index commit kept %d newer conflicting rows", conflicts)
         return merged
 
-    def _write_state(self) -> None:
+    def _write_state(self) -> bool:
         temp = None
         created = False
         try:
@@ -434,8 +435,10 @@ class RSSCache:
                 # Track our acknowledged inputs, not merged rows this instance
                 # never loaded. Re-saving it must not replay a discarded conflict.
                 self._saved_inputs = local
+                return True
         except OSError as e:
             logger.warning(f"[RSS_CACHE] Pool index write failed: {e}")
+            return False
         finally:
             if created and temp is not None:
                 try:

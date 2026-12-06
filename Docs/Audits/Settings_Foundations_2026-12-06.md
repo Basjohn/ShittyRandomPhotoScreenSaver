@@ -51,6 +51,16 @@ GC collection, worker or retirement bypass. Native and engine-worker failure acc
 
 ## Changelog disposition
 
+6 Dec RSS final-save failure closure: four active/stopped pass fault cases reproduced a false `LOADED` state and
+"Pass complete" message after denied replacement or lock timeout. The existing cache writer now returns a boolean
+acknowledgement; the coordinator stays `LOADING` through final save, moves to `LOADED` only on success, and preserves
+`ERROR` on failure/exception without a success log. Acquired images stay usable, the last-good index is preserved,
+and nested finalizers release transports and the pass lock. Tests also cover unexpected save exceptions and a
+concurrent observer while the save is held. Six focused RSS files passed **47 tests**. Terra's final review found
+no must-fix; receipt: `.artifacts/evidence/settings/history_audit/20261206_milestone10_terra.md`. Disk denial and
+timeout are injected recovery cases, not observed filesystem faults on the operator's machine. This fixes false
+success reporting; it does not promise writes to an unavailable filesystem or add alternate storage/retry owners.
+
 6 Dec Spectrum parity failure closure: the full production-owner path file reproduced one failure (Spectrum frame
 91) with 17 passing cases. Instrumenting the real motion-span setter showed the product's resolved chrome produced
 390 px while the evidence tool's deliberately different specimen produced 393 px. Publishing geometry earlier did

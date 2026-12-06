@@ -330,10 +330,8 @@ class RSSCoordinator:
             # its successor may already be indexing the same cache folder. It still saves its state below.
             if not seed and not self._stop.is_set():
                 self._cache.cleanup()
-            self._set_state(RSSState.LOADED)
         except _PassStopped:
             logger.info("[RSS_COORD] Pass stopped (retirement or startup acquisition deadline)")
-            self._set_state(RSSState.LOADED)
         except Exception:
             logger.exception("[RSS_COORD] Pass failed")
             self._set_state(RSSState.ERROR)
@@ -341,10 +339,22 @@ class RSSCoordinator:
             self._pass_deadline = None
             # Save progress even after stop: the cache commits this instance's
             # changes, preserving a successor's unrelated/newer index rows.
-            self._cache.save_state()
-            self._release_transports()
-            self._pass_lock.release()
-        if new_images:
+            try:
+                if not self._cache.save_state():
+                    self._set_state(RSSState.ERROR)
+                    logger.error("[RSS_COORD] Pass final cache commit failed; acquired images remain usable, "
+                                 "pool metadata was not acknowledged")
+                elif self.state is not RSSState.ERROR:
+                    self._set_state(RSSState.LOADED)
+            except Exception:
+                self._set_state(RSSState.ERROR)
+                logger.exception("[RSS_COORD] Pass final cache commit failed unexpectedly")
+            finally:
+                try:
+                    self._release_transports()
+                finally:
+                    self._pass_lock.release()
+        if new_images and self.state is not RSSState.ERROR:
             logger.info("[RSS_COORD] Pass complete: %d new images", len(new_images))
         return new_images
 

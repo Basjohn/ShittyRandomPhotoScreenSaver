@@ -2101,12 +2101,6 @@ Context
   baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
-- [ ] **Failure closure (operator, 6 Dec):** the production-owner parity file reproduces Spectrum divergence at
-  frame 91 (17 other cases pass). Trace the actual motion-span input and admission order on both paths; correct
-  the stale replay setup if proven, without retuning the product or changing expected digests. Also make the RSS
-  final-save result explicit: injected disk refusal must not leave the coordinator claiming a successful persisted
-  pass. Preserve last-good state, bounded lock admission, cleanup and usable acquired images. No alternate storage,
-  indefinite retry or new persistence owner. Recheck the recorded refresh-clock scheduling failure proportionally.
 - **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
   the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
   A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.

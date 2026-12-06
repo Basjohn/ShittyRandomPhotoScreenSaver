@@ -514,6 +514,9 @@ only IO workers may wait, bounded by the shared three-second file-lock budget. G
 that budget or an IO failure logs and retains local changes for a later save; unsaved cache progress is not guaranteed
 if the owner ends without another successful save. Corrupt/unsupported index files are rebuilt from intact retained
 metadata with a warning. No network request, image probe or worker join occurs inside the index commit lock.
+`RSSCache.save_state()` explicitly acknowledges success or failure. A coordinator pass stays `LOADING` until its
+final commit succeeds; a failed or exceptional final commit ends in `ERROR`, never a successful completion log.
+Transport/pass-lock release still runs, and valid acquired images remain usable independently of index durability.
 
 The image cache (`utils/image_cache.py`, bounded by `cache.max_items`/`cache.max_memory_mb`) holds speculative display-ready derivatives until a display consumes them. The parent has no speculative raw-decode producer or Qt scaling path.
 
