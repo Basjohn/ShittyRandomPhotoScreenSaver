@@ -643,6 +643,22 @@ QSize nextAllocation(const QSize &current, const QSize &needed, QString *reason)
     return next;
 }
 
+QSize anchoredAllocation(const QSize &current, const QSize &needed, QString *reason)
+{
+    const QSize bucketed(bucketPixels(needed.width()), bucketPixels(needed.height()));
+    if (current.isEmpty()) {
+        *reason = QStringLiteral("made");
+        return bucketed;
+    }
+    if (bucketed == current) {
+        reason->clear();
+        return current;
+    }
+    *reason = bucketed.width() > current.width() || bucketed.height() > current.height() ? QStringLiteral("grown")
+                                                                                          : QStringLiteral("shrunk");
+    return bucketed;
+}
+
 QSize exactAllocation(const QSize &current, const QSize &needed, QString *reason)
 {
     const QSize exact(qMax(1, needed.width()), qMax(1, needed.height()));
@@ -962,7 +978,7 @@ void SceneTargets::releaseTarget(Target &t)
 }
 
 bool SceneTargets::sync(QRhi *rhi, const QList<TargetDeclaration> &declarations, const QSize &surface, bool *relayout,
-                        QString *error)
+                        QString *error, bool anchored)
 {
     *relayout = false;
     if (m_rhi && m_rhi != rhi) {
@@ -1042,8 +1058,10 @@ bool SceneTargets::sync(QRhi *rhi, const QList<TargetDeclaration> &declarations,
             || (!t.renderPass && t.allocation.isEmpty())
             || (owner && relaid[d.owner]);
         QString reason;
-        QSize allocation = d.exact ? exactAllocation(layoutChanged ? QSize() : t.allocation, needed, &reason) // ABI 33
-                                   : nextAllocation(layoutChanged ? QSize() : t.allocation, needed, &reason);
+        const QSize held = layoutChanged ? QSize() : t.allocation;
+        QSize allocation = d.exact ? exactAllocation(held, needed, &reason) // ABI 33
+                           : anchored && d.surfaceSized() ? anchoredAllocation(held, needed, &reason)
+                                                          : nextAllocation(held, needed, &reason);
         if (owner) {
             // Its owner's allocation (the owner, declared before it, was decided above): a new owner allocation is a new
             // one here, so the borrower's render target is made again over the owner's re-made objects.

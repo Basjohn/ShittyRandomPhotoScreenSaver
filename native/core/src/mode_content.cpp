@@ -8037,8 +8037,9 @@ bool ModeContent::syncTargets(QRhi *rhi, const ColorTarget &target, QString *err
     // ABI 28: a surface-sized scene target of a program with a composite step holds Python's SceneTarget content.
     ModeCard sceneCard;
     QSize sceneSize;
-    sceneAnchor(m_source->drawnProgram(), m_source->drawnCard(), target.texture->pixelSize(), &sceneCard, &sceneSize);
-    bool ok = m_targets.sync(rhi, declared, sceneSize, &relayout, error);
+    const bool anchored = sceneAnchor(m_source->drawnProgram(), m_source->drawnCard(), target.texture->pixelSize(),
+                                      &sceneCard, &sceneSize);
+    bool ok = m_targets.sync(rhi, declared, sceneSize, &relayout, error, anchored);
     if (relayout)
         releasePipelines();                   // before the descriptors they were built over go (allocateStep)
     bool done = m_targets.complete();

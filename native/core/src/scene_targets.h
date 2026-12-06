@@ -198,6 +198,12 @@ int bucketPixels(int pixels);
 QSize nextAllocation(const QSize &current, const QSize &needed, QString *reason);
 // ABI 33: an exact target's next allocation (the needed size itself; `reason` "made", "resized" or "").
 QSize exactAllocation(const QSize &current, const QSize &needed, QString *reason);
+// An anchored scene's surface-sized target (sceneAnchor: Python's SceneTarget, the item's bucket): the needed size's
+// bucket in both directions, never kept larger, as a fresh activation allocates it (`reason` "made", "grown", "shrunk"
+// or ""). Its passes place the scene and read their captures over that bucket (u_target_px), so a larger allocation
+// kept by nextAllocation's shrink rule drew them over rows the composite never shows (operator, 6 Dec: Extruded
+// Bubble's bubbles cut after an Edit shrank its card; a mode switch, a new allocation, repaired it).
+QSize anchoredAllocation(const QSize &current, const QSize &needed, QString *reason);
 // D14 point 2: QRhi's viewport and scissor (x, y from the framebuffer's bottom-left, w, h) of `content` pixels at image
 // rows [H-h, H) and columns [0, w) of an allocation of `allocation` pixels. On a Y-up framebuffer (OpenGL, whose core
 // targets are flipped by F1 so memory row 0 is the image's top) QRhi's y = H - h; elsewhere y = 0.
@@ -404,9 +410,10 @@ public:
     // Render thread, at the record: the program's targets and the surface's pixels. Decides each target's allocation
     // (D14 point 2) and effective samples; makes nothing yet (allocateStep does). `relayout`: a render-pass descriptor
     // will go, so the caller releases the pipelines built over it first. False with the reason for a target that cannot
-    // exist on this device (a size past the device's limit).
+    // exist on this device (a size past the device's limit). `anchored`: `surface` is an anchored scene's
+    // (sceneAnchor), whose surface-sized bucketed targets take anchoredAllocation.
     bool sync(QRhi *rhi, const QList<TargetDeclaration> &declarations, const QSize &surface, bool *relayout,
-              QString *error);
+              QString *error, bool anchored = false);
     // N3.4 (D17 point 3), render thread, before sync: the transparency targets not admitted on this device (bit i: target
     // i), with each one's reason for the state. A dormant target holds no object; a change is a layout edge.
     void setDormant(quint32 mask, const QStringList &reasons);
