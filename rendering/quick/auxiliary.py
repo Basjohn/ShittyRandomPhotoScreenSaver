@@ -66,6 +66,7 @@ class QuickAuxiliaryController(QObject):
         self._pixel_shift_timer.timeout.connect(self._advance_pixel_shift)
         self._paused = True
         self._pixel_shift_defer_check: Callable[[], bool] | None = None
+        self._pixel_shift_held = False
         self._halo_input_active = False
         self._halo_suppressed = False
 
@@ -114,6 +115,23 @@ class QuickAuxiliaryController(QObject):
         check: Callable[[], bool] | None,
     ) -> None:
         self._pixel_shift_defer_check = check
+
+    def hold_pixel_shift(self, held: bool) -> bool:
+        """Edit's chrome holds the walk on this display (1C.4). The cards sit unshifted while Edit frames, snaps and
+        saves them, so the walk restarts from the origin and stays there until Edit ends: releasing it leaves every
+        card where Edit showed it (an Edit Save or Cancel never jumps the whole layout back to an older offset), and
+        the next step comes a full interval later. Returns whether a state was published."""
+        held = bool(held)
+        if held == self._pixel_shift_held:
+            return False
+        self._pixel_shift_held = held
+        if not held:
+            if self._pixel_shift_timer.isActive():
+                self._pixel_shift_timer.start()               # a full interval from Edit's end to the next step
+            return False
+        if not self._state.admission_open:
+            return False
+        return self._publish(pixel_shift_x=0, pixel_shift_y=0)
 
     def apply_input_state(self, state: QuickInputState) -> bool:
         if not isinstance(state, QuickInputState):
@@ -176,6 +194,7 @@ class QuickAuxiliaryController(QObject):
         self._paused = True
         self._pixel_shift_timer.stop()
         self._pixel_shift_defer_check = None
+        self._pixel_shift_held = False
         return self._publish(
             admission_open=False,
             dimming_enabled=False,
@@ -199,6 +218,7 @@ class QuickAuxiliaryController(QObject):
             "pixel_shift": [state.pixel_shift_x, state.pixel_shift_y],
             "shifts_per_minute": state.shifts_per_minute,
             "pixel_shift_timer_active": self._pixel_shift_timer.isActive(),
+            "pixel_shift_held": self._pixel_shift_held,
             "paused": self._paused,
             "halo_enabled": state.halo_enabled,
             "native_cursor_visible": state.native_cursor_visible,
@@ -208,7 +228,7 @@ class QuickAuxiliaryController(QObject):
 
     def _advance_pixel_shift(self) -> None:
         state = self._state
-        if not state.admission_open or not state.pixel_shift_enabled or self._paused:
+        if not state.admission_open or not state.pixel_shift_enabled or self._paused or self._pixel_shift_held:
             return
         defer_check = self._pixel_shift_defer_check
         if defer_check is not None and defer_check():

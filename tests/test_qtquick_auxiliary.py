@@ -300,6 +300,92 @@ def test_edit_suspends_pixel_shift_so_its_frame_sits_on_the_card(qt_app) -> None
 
 
 @pytest.mark.qt
+@pytest.mark.parametrize("hold_bound", [True, False], ids=["runtime", "negative_control_unbound"])
+def test_edit_end_leaves_the_layout_where_edit_showed_it(qt_app, monkeypatch, hold_bound) -> None:
+    """Operator, 6 Dec: an Edit Save shifted the whole layout, untouched cards included. Edit suspends the shift
+    (1C.4) and its end returned the cards to the walk's latest offset ((-2, 4) in that run, 3 and 6 device pixels at
+    150 %). The runtime's auxiliary owner now restarts its walk from the origin and holds it while Edit is open, so
+    Edit's end leaves every card where Edit showed it and the next step is one pixel from there. Negative control: with
+    the runtime's hold unbound the cards jump back to the old offset at Edit's end."""
+    from PySide6.QtCore import QPoint, QRect
+
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+    from rendering.custom_layout_session import CustomLayoutKey, CustomLayoutSession, CustomLayoutSessionItem
+    from rendering.quick.runtime import QuickDisplayRuntime
+    from tests._visualizer_presentation import resolve_presentation
+    from widgets.spotify_visualizer.render_bridge import VisualizerSnapshotBridge
+
+    factory = QuickSceneFactory()
+    runtime = QuickDisplayRuntime(screen_index=0, runtime_generation=47, screen=qt_app.primaryScreen(),
+                                  scene_factory=factory,
+                                  window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
+    try:
+        scene = runtime.scene_controller
+        auxiliary = runtime.auxiliary_controller
+        if not hold_bound:
+            scene.set_pixel_shift_hold_listener(None)
+        root = scene.scene_root
+        layer = root.findChild(QQuickItem, "pixelShiftLayer")
+
+        def layer_origin() -> tuple[float, float]:
+            origin = layer.mapToScene(QPointF(0.0, 0.0))
+            return origin.x(), origin.y()
+
+        steps = iter([(-1, 1), (-2, 2), (-2, 3), (-2, 4)])
+        monkeypatch.setattr(auxiliary, "_next_pixel_shift", lambda _x, _y: next(steps))
+        auxiliary.configure_pixel_shift(True, 1)
+        auxiliary.resume()
+        for _ in range(4):
+            auxiliary._advance_pixel_shift()
+        qt_app.processEvents()
+        assert (auxiliary.state.pixel_shift_x, auxiliary.state.pixel_shift_y) == (-2, 4)
+        before_edit = layer_origin()
+        assert before_edit != (0.0, 0.0)
+
+        presentation = resolve_presentation(policy=get_visualizer_presentation_policy("spectrum"),
+                                            display_size=(1920.0, 1080.0), outer_origin=(207.0, 310.0))
+        bridge = VisualizerSnapshotBridge()
+        scene.set_visualizer_render_source(bridge, bridge.begin_activation(
+            runtime_generation=47, engine_generation=5, activation_id=7, mode_id="spectrum"))
+        scene.apply_visualizer_presentation(presentation)
+        x, y, width, height = presentation.outer_rect
+        session = CustomLayoutSession()
+        session.add_item(CustomLayoutSessionItem(
+            source_key=CustomLayoutKey("spotify_visualizer", "display:a", "default"),
+            model_identity="spotify_visualizer", baseline_global_rect=QRect(int(x), int(y), int(width), int(height)),
+            current_global_rect=QRect(int(x), int(y), int(width), int(height)), baseline_size_payload={},
+            current_size_payload={}, baseline_enabled=True, current_enabled=True, geometry_kind="planar",
+            resize_capable=True))
+        scene.bind_custom_layout_session(session, display_identity="display:a", display_origin=QPoint(0, 0))
+        qt_app.processEvents()
+        assert layer_origin() == (0.0, 0.0)                   # Edit edits the unshifted layout (1C.4)
+        monkeypatch.setattr(auxiliary, "_next_pixel_shift", lambda _x, _y: (1, -1))
+        auxiliary._advance_pixel_shift()                      # a timer step while Edit is open
+        qt_app.processEvents()
+        assert layer_origin() == (0.0, 0.0)
+
+        scene.clear_custom_layout_session()
+        qt_app.processEvents()
+        if not hold_bound:
+            assert layer_origin() != (0.0, 0.0)               # the defect: the whole layout jumps at Edit's end
+            return
+        assert layer_origin() == (0.0, 0.0)                   # no jump at Save/Cancel
+        assert (auxiliary.state.pixel_shift_x, auxiliary.state.pixel_shift_y) == (0, 0)
+        assert auxiliary.describe()["pixel_shift_held"] is False
+        assert auxiliary.describe()["pixel_shift_timer_active"] is True
+        auxiliary._advance_pixel_shift()                      # the walk resumes one pixel from the origin
+        qt_app.processEvents()
+        assert (auxiliary.state.pixel_shift_x, auxiliary.state.pixel_shift_y) == (1, -1)
+        dpr = float(runtime.window.effectiveDevicePixelRatio())
+        for value, logical in zip(layer_origin(), (1.0, -1.0)):   # whole device pixels (1C.4)
+            assert abs(value - logical) * dpr <= 0.5 + 1e-6
+    finally:
+        runtime.close_runtime()
+        factory.deleteLater()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
 def test_quick_window_routes_motion_only_to_native_cursor_owner(qt_app) -> None:
     screen = qt_app.primaryScreen()
     assert screen is not None

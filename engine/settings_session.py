@@ -1083,11 +1083,14 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         engine._settings_dialog_active = False
         return
     rebuild, sources_changed, reasons = decide_close(engine, session)
+    # The candidate route, not the outcome: a planned live apply below usually keeps the generation. The outcome is
+    # logged once it is known ("closed ... kept the display generation", or "outcome=rebuild" with its reason).
+    candidate = "live_apply" if session.live_plan is not None else ("rebuild" if rebuild else "keep")
     logger.info(
         "[SETTINGS_SESSION] close serial=%s open_s=%.2f written=%d (open phase %d) reasons=%s sources_changed=%s "
-        "-> %s written_keys=%s live_apply=%s",
+        "candidate=%s written_keys=%s live_apply=%s",
         session.serial, exec_ms / 1000.0, len(session.all_written_keys()), len(session.writes[PHASE_OPEN]),
-        reasons[:12], sources_changed, "rebuild" if rebuild else "keep",
+        reasons[:12], sources_changed, candidate,
         sorted(session.all_written_keys())[:12],
         "planned" if session.live_plan is not None else (session.live_refusal or "n/a"),
     )
@@ -1106,6 +1109,9 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         sources_changed = sources_changed and not session.sources_applied
 
     if rebuild:
+        logger.info("[SETTINGS_SESSION] close serial=%s outcome=rebuild reason=%s", session.serial,
+                    "live apply refused (logged above)" if session.live_plan is not None
+                    else (session.live_refusal or (reasons[0] if reasons else "unclassified")))
         # Today's full-stop route, unchanged: the session ends first so the replacement generation freezes normally.
         engine._settings_session = None
         engine._deferred_monitor_count = None      # the rebuild reads the current topology itself

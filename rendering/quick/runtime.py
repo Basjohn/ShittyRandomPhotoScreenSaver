@@ -160,6 +160,11 @@ class QuickDisplayRuntime(QObject):
         self._auxiliary.set_pixel_shift_defer_check(
             lambda: self._transition is not None and self._transition.is_active
         )
+        # Edit's suspension of the shift holds this display's walk at the origin (1C.4; operator, 6 Dec: an Edit
+        # Save must not jump the whole layout back to an older offset).
+        self._scene.set_pixel_shift_hold_listener(
+            lambda held: self._auxiliary is not None and self._auxiliary.hold_pixel_shift(held)
+        )
         # Exactly one presentation-neutral runtime capability/lifecycle/service
         # owner per display generation (H §7 cardinality). It is constructed
         # hostless; the per-display family presentation binder binds a registry

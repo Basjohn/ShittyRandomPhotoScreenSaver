@@ -474,6 +474,9 @@ class QuickSceneController(QObject):
         # the cards sit unshifted where Edit frames, snaps and saves them; the last admitted auxiliary state returns
         # the shift when Edit ends.
         self._pixel_shift_suspended = False
+        # The display's auxiliary owner holds its walk at the origin while Edit suspends the shift, so Edit's end
+        # leaves the cards where Edit showed them (bound by the runtime; ``set_pixel_shift_hold_listener``).
+        self._pixel_shift_hold_listener: Callable[[bool], object] | None = None
         self._auxiliary_state: QuickAuxiliaryState | None = None
         # Set only when the C++ DisplayScene root dies while this generation is
         # still admitting work. Normal terminal retirement closes admission first.
@@ -867,21 +870,29 @@ class QuickSceneController(QObject):
             owner.note_background_changed()
         return True
 
+    def set_pixel_shift_hold_listener(self, listener: Callable[[bool], object] | None) -> None:
+        """The display's auxiliary owner, told when Edit suspends and releases the shift (``hold_pixel_shift``)."""
+        self._pixel_shift_hold_listener = listener
+
     def _suspend_pixel_shift(self, suspended: bool) -> None:
         """Edit's chrome opens or closes on this display (1C.4): the cards move to their unshifted place for Edit and
-        back to the latest shift after it. Settings' Arrange never shifts; Edit edits the same unshifted layout."""
+        to the latest admitted shift after it. The bound auxiliary owner restarts its walk from the origin and holds it
+        while Edit is open, so the latest shift at Edit's end is the unshifted place itself: Save or Cancel never jumps
+        the whole layout (operator, 6 Dec). Settings' Arrange never shifts; Edit edits the same unshifted layout."""
 
         suspended = bool(suspended)
         if suspended == self._pixel_shift_suspended:
             return
         self._pixel_shift_suspended = suspended
         root = self._scene_root
-        if root is None or not _qobject_is_alive(root):
-            return
-        shift = _projected_pixel_shift(self._auxiliary_state, self._window, suspended)
-        for name, value in zip(("pixelShiftX", "pixelShiftY"), shift):
-            if root.property(name) != value:
-                root.setProperty(name, value)
+        if root is not None and _qobject_is_alive(root):
+            shift = _projected_pixel_shift(self._auxiliary_state, self._window, suspended)
+            for name, value in zip(("pixelShiftX", "pixelShiftY"), shift):
+                if root.property(name) != value:
+                    root.setProperty(name, value)
+        listener = self._pixel_shift_hold_listener
+        if listener is not None:
+            listener(suspended)
 
     def _publish_jedi_mode_event(
         self, trigger: str, model_identity: str = "ordinary_widget"
