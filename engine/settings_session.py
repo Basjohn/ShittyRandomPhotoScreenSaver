@@ -96,6 +96,7 @@ class SettingsSession:
         self.finished_early = False        # the dialog finished while OPENING: the open ends the session instead
         self.outside_mark = 0              # position in core.settings.session_changes' notes when the session opened
         self.sources_deferred_at_open = False   # L3-c audit M2: the engine's source flag when the session opened
+        self.sources_applied = False           # acknowledged in-place source stage, even if a later appearance fails
         self.writes: dict[str, set[str]] = {PHASE_OPEN: set(), PHASE_SESSION: set()}
         self._remove_observer = None
         # The revert journal: key -> its value when the session began (the FIRST old value handed to ``record``;
@@ -989,6 +990,7 @@ def _reinitialize_sources(engine, session: SettingsSession) -> bool:
                        session.serial, why)
         return False
     engine._sources_changed_during_settings = False
+    session.sources_applied = True
     logger.info("[SETTINGS_SESSION] Sources reinitialized in place serial=%s", session.serial)
     return True
 
@@ -1025,6 +1027,9 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     if session.live_plan is not None:
         applied_live = _apply_appearance_in_place(engine, session)
         rebuild = applied_live is None
+        # A successful source stage already acknowledged the change. A later appearance refusal must not resurrect
+        # that stale request and rescan/recreate the same sources during the display reconstruction.
+        sources_changed = sources_changed and not session.sources_applied
 
     if rebuild:
         # Today's full-stop route, unchanged: the session ends first so the replacement generation freezes normally.

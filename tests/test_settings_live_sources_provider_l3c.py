@@ -113,6 +113,49 @@ def test_a_failed_in_place_rebuild_is_the_labelled_rebuild_with_the_change_hande
     assert any("Sources not reinitialized in place" in r.getMessage() for r in caplog.records)
 
 
+def test_appearance_failure_after_source_success_does_not_request_another_source_rebuild(srig, tmp_path, monkeypatch):
+    monkeypatch.setattr(live, "apply_live_appearance", lambda *_args: "synthetic appearance refusal")
+    _source_session(srig, tmp_path)
+    assert srig.stops == [{"exit_app": False, "reason": "settings"}]
+    assert srig.order.count("sources") == 1
+    (restart,) = srig.continued()
+    assert restart.args[-1] is False
+    assert srig.engine._sources_changed_during_settings is False
+
+
+def test_refusal_before_source_stage_preserves_journaled_change_without_event_flag(srig, tmp_path, monkeypatch):
+    from engine import settings_session as session_module
+
+    apply = session_module._apply_appearance_in_place
+
+    def refuse_changed_manager(engine, session):
+        session.manager_identity = 0
+        return apply(engine, session)
+
+    monkeypatch.setattr(session_module, "_apply_appearance_in_place", refuse_changed_manager)
+    srig.open()
+    srig.manager.set("sources.folders", [str(tmp_path / "new_sources")], emit_change=False)
+    assert not srig.engine._sources_changed_during_settings
+    _close(srig)
+    assert "sources" not in srig.order
+    (restart,) = srig.continued()
+    assert restart.args[-1] is True
+
+
+@pytest.mark.parametrize("waiting_for_first_sources", [False, True])
+def test_stopped_session_preserves_or_serves_the_source_flag_set_before_open(srig, waiting_for_first_sources):
+    srig.engine._running = False
+    srig.engine._image_sources_waiting_for_display = waiting_for_first_sources
+    srig.engine._sources_changed_during_settings = True
+    srig.open()
+    assert srig.engine._settings_session.sources_deferred_at_open
+    _close(srig)
+    assert srig.stops == []
+    assert srig.engine._running is False
+    assert srig.order.count("sources") == (0 if waiting_for_first_sources else 1)
+    assert srig.engine._sources_changed_during_settings is waiting_for_first_sources
+
+
 def test_a_dialog_only_source_key_settles_the_deferral_and_rebuilds_nothing(srig, tmp_path):
     current = srig.manager.get("sources.guided_setup_silenced")
     _source_session(srig, tmp_path, key="sources.guided_setup_silenced", value=not bool(current))

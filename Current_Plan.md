@@ -2290,20 +2290,11 @@ Context
   - Not built: L3-f display placement (which monitors the saver shows on). A display change logically needs a
     rebuild (operator, 5 Dec); it takes the labelled fallback.
 
-- [ ] Investigate before changing geometry (L3-d): after a live mode switch, a custom Visualizer rectangle stored in the old
-  single-profile form stays with the old mode; a restart moves it to the new mode. Not started; only old
-  installs are affected. If built: the Settings switch only, tested against the fresh start; the menu switch
-  keeps its behaviour unless the operator asks.
 - [ ] Side defects (L3-b audits, 6 Dec), none chased:
   - The `[VIS_ROUTING]` trace is emitted once per generation, so a live admission is not traced there.
   - A topology change deferred during a session can make the live unit choice differ until the replay rebuilds.
   - A fresh start while parked would evaluate the expanded restore on a parked owner (start-up route only).
   - `mode_activation` and `expanded_display_requested` rebuild with a flip although the new owner reads them.
-- [ ] Remaining side defects (L3-e and L3-c audits, 6 Dec):
-  - Confirmed duplicate source work: after a successful source apply, the fallback still hands the original
-    `sources_changed=True` to reconstruction when appearance fails. Reproduce success/failure handoff and retain
-    the source helper's acknowledgement when choosing the existing rebuild.
-  - A session opened while the engine is stopped with the source flag set: not checked.
 - [ ] Side defect (L3-d audits): after a Settings switch deferred behind an expanded takeover is refused, the
   collapse may already be under way before the rebuild. Unchecked on the real coordinator.
 - [ ] Side defect (clock numerals, 5 Dec): at small analogue clock sizes with the real font the Edit box, clamped

@@ -793,8 +793,11 @@ tests in the L3-c file). Every gate was also watched failing under a product mut
 
 Source ownership corrections (6 Dec):
 
-- A failed appearance apply after a successful source rebuild rebuilds the sources twice: once in place, then in the
-  rebuild's fresh start.
+- A successful source stage is acknowledged by the session before appearance runs. A later appearance refusal does
+  not request a duplicate source rebuild; refusal before the source stage and failed source stages still hand the
+  change to restart, including journaled writes without an event flag. Stopped sessions serve a pre-existing change
+  once when sources exist, or retain it for first initialization when sources are waiting. Focused proof:
+  `tests/test_settings_live_sources_provider_l3c.py`.
 - Foreground normal/previous-image jobs and delayed monitor handoffs reject a replaced queue even when the runtime
   remains. Failed-candidate replacement uses the admitted queue, never its successor. A rejected completion releases
   its existing image-change claim, a rejected handoff only its monitor's pending work. Already displayed frames stay;
