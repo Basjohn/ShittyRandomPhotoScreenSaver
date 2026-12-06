@@ -1056,3 +1056,45 @@ errors and a clean drain. These observations do not close the earlier mixed-run 
 
 Visualizer park/resume messages corroborate suspension during Settings. Dimming and the requested fullscreen
 bold centered PAUSED indication remain deferred in Future_Work; remaining commit fades/races are active L4 tasks.
+
+## Viewport clipping evidence (6 Dec, 13:47:29–13:49:54)
+
+The complete current log directory and operator screenshot were copied offline to
+`.artifacts/evidence/settings/operator_run_20261206_134954_viewport/`, with per-file SHA-256 manifest.
+Extruded Bubble activates at 13:48:52; its next Edit Save logs parent (3088,219,752,883) at 13:49:00/01.
+Earlier saves log (3088,241,752,861) at 13:48:12 and (3088,360,752,742) at 13:48:47; Waveform Ribbon
+activation is at 13:48:31. These are timestamps, not proof of which earlier mode/viewport was healthy. Both
+Settings visits occur later (13:49:08 and 13:49:32) and retain display generation 0 on theme closes. Qt capture
+has zero messages; no native crash is recorded. The screenshot establishes a visible content-clipping defect,
+not its introduction commit or ownership. Other modes are unverified. Matching logged parent rects before/after
+commit and a zero geometry-mismatch HUD counter do not prove camera, crop or rendered-body correctness.
+Current_Plan owns reproduction across draft/save/fresh admission and separating persistent state from retained
+projection or stale publication defects. Do not retune EB or invalidate its authored presets to hide this.
+
+## Paused commit architecture assessment (6 Dec)
+
+Recommendation: preserve the current foundations and favor an explicit paused Settings transaction with changes
+batched at close, rather than expanding exhaustive while-open live previews now. Dim the retained display and
+show bold centered PAUSED in normal and fullscreen if this presentation is admitted. The pause overlay is a
+presentation policy, independent of whether affected widgets are updated or replaced. The current park reasons,
+Settings journal/persistence/Undo, editor ownership, generation fences and scoped retirement remain valuable.
+
+Retaining the display window/compositor and wallpaper while replacing widget presentations is technically
+plausible: presenter family retirement/admission and Visualizer retirement/admission already exist. It is not
+an existing complete widget-generation transaction. Family models/providers, Visualizer worker/capture, scene
+references, interaction/menu ownership and queued callbacks must be reconciled explicitly; retaining wallpaper
+pixels alone does not prove a legal retained compositor or unchanged transition state. Avoid a second background
+window, screenshot-based substitute, duplicate provider owners or hidden live retired work.
+
+Prefer keeping all owners for unchanged visits and existing proven scoped updates for changes; replace only
+capabilities whose update cannot be made coherent through the existing owners. A uniform presentation replacement
+at changed-close is an alternative to evaluate if it materially reduces complexity, but it introduces broader
+retirement, startup latency and resource churn. Do not assume it is cheaper or safe merely because a fade hides it.
+Fade-in must wait for an authoritative current frame, and failure must not strand a permanent dim/black screen.
+
+The observed viewport saves precede Settings, so rebuilding widgets only on Settings exit would not repair that
+Edit interaction. Fresh admission with the saved geometry distinguishes a retained-state defect from corrupt or
+incorrectly interpreted persistence; rebuilding can mask the former and reproduce the latter. Resolve this before
+using the regression to choose an architecture. No rollback to an older Settings commit is recommended: the
+current store/lifetime/theme/geometry fixes are independently valuable. No architecture implementation or
+retirement-policy change is admitted by this assessment; Current_Plan owns the decision and proof requirements.

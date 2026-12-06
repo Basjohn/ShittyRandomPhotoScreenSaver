@@ -1831,7 +1831,8 @@ Checklist
   worker ordering, release or interrupted-session recovery.
 - **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
 - **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Reproduce/fix the operator-reported Edit Save shift, then the observed OSD/transition classification gaps.
+  1. [ ] Reproduce/fix viewport clipping and the Edit Save shift; settle paused-commit architecture before broader live coverage.
+     Keep the observed OSD/transition classification gaps queued through existing owners.
   2. [ ] Close remaining direct family typography and display-route gaps, then provider proofs (L3), through existing owners.
   3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
   L6-a remains awaiting allocation-root evidence from the saved run; offline aggregate attribution is complete.
@@ -2038,6 +2039,24 @@ Checklist
 
 - Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
   file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
+- [ ] **Extruded Bubble clips bubbles after viewport Edit Save (operator, 6 Dec):** preserve and reproduce the
+  screenshot under `.artifacts/evidence/settings/operator_run_20261206_134954_viewport/` (all current logs,
+  frame trace and screenshot with SHA-256 manifest). Save at 13:49:00/01 follows EB activation at 13:48:52;
+  prior saves were 13:48:12 and 13:48:47. All remain display generation 0. Settings opens later at 13:49:08,
+  so do not attribute this to Settings close or assume rolling back Settings fixes it. Screenshot visibly truncates
+  bubble bodies; exact clipping stage and other-mode impact remain unknown. Capture pre-Save draft, post-Save
+  override retirement and fresh-start/re-admission with the identical persisted rect/payload. Compare viewport extent,
+  camera/aspect/projection, device dimensions, crop/scissor/content bounds and admitted frame identity. Existing
+  GEO_CHILD parent equality and HUD geom=0 do not establish rendered content parity. Use existing native/geometry
+  instrumentation; add the smallest recorded-input geometry reproduction, not a broad mode retune or rebuild workaround.
+  Check one other freeform 3D mode and one planar mode only if the shared boundary is implicated. Preserve authored presets.
+- [ ] Resolve the Settings architecture choice before broadening while-open live coverage. Operator proposes full-screen
+  dim + bold centered PAUSED in normal/fullscreen, retained wallpaper/compositor, and faded widget replacement on exit.
+  Assessment and recommendation are in readiness → "Paused commit architecture assessment (6 Dec)". Compare close-time
+  batching with retained/scoped owner updates against explicit widget-presentation replacement through existing retirement
+  owners. No-change visits should retain everything. Prove wallpaper/transition continuity, provider/service lifetime,
+  legal Qt/native retirement, first-authoritative-frame reveal and resource bounds before changing ownership contracts.
+  This is a design decision, not authorization to roll back general fixes or implement a second compositor/generation.
 - [ ] **Edit Save shifts the displayed layout (operator run, 6 Dec 05:51:52–06:01:12):** reproduce the small
   displacement across real Edit Save, including untouched items, at 150% DPR, nonzero monitor origin and R-63 top
   overscan. Saves at 06:00:57/06:01:04 kept generation 2. Check painted scene/window/screen transforms before,
