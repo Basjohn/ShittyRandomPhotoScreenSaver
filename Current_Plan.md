@@ -2022,7 +2022,8 @@ Checklist
   unfrozen counts. Gate: no per-exit growth beyond explained caches; retired owners never in the frozen set. The
   structural half (weakref release without a collection, bounded counts over repeated exits, real-collector thaw and
   re-freeze) is landed in `tests/test_settings_exit_renewal.py`. The native half spends cycles past the exhausted
-  ten-cycle budget, so it needs the operator's yes.
+  ten-cycle budget: approved (operator, 6 Dec: "fine by me, just don't bloat or over extend it in time duration"),
+  so one short run, few exits, no soak.
 - [~] L6-a (superseded 6 Dec, history) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
   cycles or soak. Original mixed raw state and failed summary remain under
   `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
@@ -2061,10 +2062,11 @@ Checklist
   carried by the exit's renewal (`RENEWED_GROUPS`: no per-key close handling), a compositor stage at the close,
   the full rebuild, restart, or an outside effect. Fill actual coverage/classification gaps; preserve the existing
   unknown-key refusal tests. No second registry or exhaustive tests pinning authorable leaf values.
-- [ ] L7-b Retire superseded code (M). Now: what the renewal made unreachable from the close (the close-time
-  Visualizer mode switch and same-mode activation with `rebuild_if_abandoned` and its escalations, the
-  `live_visualizer_store_mismatch` refusal in `decide_close`, `_collects_after_the_retire`, the non-renew presence,
-  family-restyle and Visualizer stages of `apply_live_appearance`), with their tests adapted or removed. After
+- [ ] L7-b Retire superseded code (M). Done 6 Dec: what the renewal made unreachable from the close is removed (the
+  close-time Visualizer mode switch and same-mode activation, `rebuild_if_abandoned` and its six escalations,
+  `expected_stored_mode`, the `live_visualizer_store_mismatch` refusal in `decide_close` (an owner held failed is now
+  renewed, not rebuilt), `apply_live_presence`, `_reconcile_live_visualizer`, `_collects_after_the_retire`, the
+  non-renew presence and Visualizer stages of `apply_live_appearance`), tests adapted or removed. Left, after
   promotion: the Settings restart glue; the destruction barrier stays for recovery; old tests prove the fallback.
 - [ ] L7-c Labels for what is not live (S): keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`,
   the start-time graphics keys) and actions with outside effects say so in the dialog (odd case 7).
@@ -2107,8 +2109,8 @@ Checklist
   at the fade's end (`_freeze_after_the_renewal`, fenced to the generation), as a fresh start freezes at its reveal's
   completion; one collection only (inside the park), none before the freeze (retired owners die by refcount, proven).
   Proof: `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a
-  collection, lane/takeover order, real-collector thaw/freeze, refusals before and after the unpark). Left: the
-  kept-Visualizer store refusal in `decide_close` is superseded by the renewal (remove with its L3-b/L3-d tests).
+  collection, lane/takeover order, real-collector thaw/freeze, refusals before and after the unpark). The superseded
+  close machinery is removed (L7-b).
   Then the presentation polish: full-screen dim + bold centered PAUSED while Settings is open.
 - [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
