@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gc
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -163,6 +164,8 @@ def test_the_product_start_asks_the_bootstrap_for_the_setting_once_before_the_ap
         "app = QApplication(sys.argv)")
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the failed-Vulkan-start fallback is Windows-only; Linux never "
+                    "changes the selected API (tests/test_linux_native_vulkan_admission.py)")
 def test_a_fallback_keeps_who_asked(tmp_path):
     _write_unfinished = tmp_path / bootstrap.START_RECORD_FOLDER
     _write_unfinished.mkdir(parents=True)
