@@ -217,8 +217,10 @@ Steps
     unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1 surface field), and item
     8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted. Step 10 does not end before
     N6.8's goal is met (operator, 8 Dec: "before Step 10 ends we would have achieved our Mock ... Or done our best to do
-    so or better"): Extruded Bubble's ice preset matches or betters the ice mock, or the lead records, part by part,
-    what was built, what was tried and why a part fell short.
+    so or better"): Parity+ against the ice mock (operator, 8 Dec: "Parity+ is the goal, we always accept uplift but
+    mocks are the bar and this check is particularly harsh when it comes to fidelity"). Every part of the mock at its
+    fidelity or better; a part short of the bar stays open with the lead's record of what was built and tried, and only
+    the operator closes it below the bar.
 11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio. Operator, 29
     Nov: as much as possible lands before the new modes, because each new mode holds whole cycles on its own. 8.19
     Decay wobble (operator-gated) lands after it and before step 12.
@@ -1188,7 +1190,9 @@ Checklist
   harness proof like the other primitives, then the consumer. A step 10 deliverable (operator, 8 Dec; it was "very low
   priority" on 14 Nov, when EB's arctic look had "nothing icey about it"): the work is new EB capabilities plus authoring
   the ice preset with them, judged by the lead against the mock below (4K stills beside it, crops of the frosted shells,
-  the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers.
+  the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers. Parity+ (operator, 8 Dec): the mock is
+  the bar, uplift always welcome, and the fidelity check is harsh: crystal detail in the rime, facets and refraction in
+  the chunks, the wakes, the sheet's broken underside, caustics and shafts each at least as fine as the mock's.
   - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
     `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
     under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
