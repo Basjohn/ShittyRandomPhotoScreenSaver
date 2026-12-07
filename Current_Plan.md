@@ -149,12 +149,14 @@ Steps
    its causes, costs, files and risks: `Docs/Future_Work/Settings_Studio_Motion_Investigation.md`. It runs in the
    operator's Opus agent slot beside steps 6 and 8. Overhead while navigating stays at zero (tab and pill changes are
    untouched); each open, swap or close may cost up to 50 % more time to full visibility.
-   - Decided (lead, 7 Dec; the operator may overrule): the Studio's content-ready reveal is always on (a fix: no
-     shell, no flash), and the toggles cover motion only. The default slide direction is Bottom (free on both of the
-     operator's displays). An edge shared with another monitor falls back to the nearest free edge; the exact-direction
-     clip (the study's rung 6) is not funded. Closing fades too (Settings and the Studio).
+   - Decided (operator, 7 Dec: "Default top direction. Studio should always wait if the wait can be artifact free.
+     Nearest free edge sounds fine. Closing can have a very quick fade or no fade"): the Studio's content-ready reveal
+     is always on, provided the wait shows no artifact (no shell, partial frame, blank or black flash, or Settings
+     flicker); the toggles cover motion only. The default slide direction is Top. An edge shared with another monitor
+     falls back to the nearest free edge; the exact-direction clip (the study's rung 6) is not funded. Closing fades in
+     80 ms (Settings and the Studio; opening about 180 ms); with Fade off it is instant.
    - [ ] 1. Keys and the group: `ui.window_motion.fade` (True), `ui.window_motion.slide` (True),
-     `ui.window_motion.slide_from` ("bottom"; Left, Right, Top, Bottom) as canonical literals, and a "Window Motion"
+     `ui.window_motion.slide_from` ("top"; Left, Right, Top, Bottom) as canonical literals, and a "Window Motion"
      group on Display -> Interaction (circle checkboxes "Fade Settings And Studio Windows" and "Slide Settings Into
      Place", a "Slide In From:" combo enabled only while the slide is on). No behaviour yet. Tests: defaults from the
      canonical literal (as `test_settings_borderless.py`), the tab's load and save round trip.
@@ -163,12 +165,12 @@ Steps
      then retires it; a `[STUDIO] live mode=... N ms after open` line. Tests (hidden host): conceal after live, the
      bound without live, the swap's two windows and the old one's retirement, a close or failure mid-swap revealing
      Settings and retiring both, inspector-only modes at the first frame, reveal a no-op while not concealed.
-   - [ ] 3. Studio fades: the open crossfade over Settings, the swap crossfade, the exit fade-out, through the shell's
+   - [ ] 3. Studio fades: the open crossfade over Settings, the swap crossfade, the exit fade-out (80 ms), through the shell's
      root opacity over a transparent window (never the window's own opacity on Vulkan). `Visualizer_Studio.md`
      section 4 first. Tests: with fade off, the native call order equals today's
      (`test_studio_exit_single_transition.py`'s recorder); with it on, the fade ends at full opacity and the exit keeps
      "bring forward after destroy".
-   - [ ] 4. Settings fade in and out (the window's opacity; an unsaved-changes prompt runs before the fade-out; Linux
+   - [ ] 4. Settings fade in and out (the window's opacity; out in 80 ms; an unsaved-changes prompt runs before the fade-out; Linux
      best effort). Tests: with fade off, today's call order; with it on, opacity ends at 1.0 and a close mid-fade
      closes. The Glass and Acrylic blur during the fade is the lead's Display 1 check.
    - [ ] 5. The slide: from off screen on the chosen edge to the settled rect with a 10 px overshoot and back

@@ -296,7 +296,7 @@ Add one group, **"Window Motion"**, below the Interaction group on the same Inte
 |---|---|---|---|
 | **Fade Settings And Studio Windows** | Circle checkbox | `ui.window_motion.fade` (True) | Instant show, conceal and swap as now |
 | **Slide Settings Into Place** | Circle checkbox | `ui.window_motion.slide` (True) | Settings appears at its place |
-| **Slide In From:** | `StyledComboBox`: Left, Right, Top, Bottom. Enabled only while Slide is on | `ui.window_motion.slide_from` (`"bottom"`, decided 7 Dec) | n/a |
+| **Slide In From:** | `StyledComboBox`: Left, Right, Top, Bottom. Enabled only while Slide is on | `ui.window_motion.slide_from` (`"top"`, the operator, 7 Dec) | n/a |
 
 Proposed tooltips:
 - Fade: "Fades Settings and the Visualizer Studio in and out, and waits for the Studio's scene before showing it."
@@ -380,10 +380,10 @@ Rungs 2 and 3 give the most benefit. Rung 2 alone fixes the "shell → flash" th
 ## Operator decisions
 
 Promoted on 7 Dec: the operator approved rungs 1 to 5 ("Yes, rungs 1-5"); `Current_Plan.md` step 7 holds the boxes.
-The lead decided the four questions (the operator may overrule):
+The operator's answers (7 Dec):
 
-1. The content-ready Studio reveal (rung 2) is always on: a fix with no visual cost. The toggles cover motion only.
-2. The default slide direction is **Bottom** (`"bottom"`): on the operator's two side-by-side displays a vertical edge
-   is shared, so Left or Right would fall back on one of them.
+1. The content-ready Studio reveal (rung 2) is always on, provided the wait is artifact-free ("Studio should always
+   wait if the wait can be artifact free"). The toggles cover motion only.
+2. The default slide direction is **Top** (`"top"`).
 3. Shared edges use the nearest free edge. Rung 6 (the region clip) is not funded.
-4. Closing fades too, for Settings and the Studio (the operator asked for fade outs as well as ins).
+4. Closing has a very quick fade: 80 ms for Settings and the Studio (opening about 180 ms); instant with Fade off.
