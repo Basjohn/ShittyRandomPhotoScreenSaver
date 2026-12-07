@@ -162,19 +162,10 @@ Steps
    route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
-   **Next, in this order (7 Dec; each line names its box):**
-   1. Done: Arctic Shift's HTTP failure as an expected outcome (side-defect box).
-   2. Done: PAUSED and the dim hold until the renewed layer's fade-in has finished (box under "Live settings L4").
-   3. Done: L6-b (first authoritative frame) and L4-b (interruptions of the renewal's fade).
-   4. Done: the two runtime-observed classification gaps.
-   5. Done: the four Qt precise-timer downgrade warnings (owners found; the one product owner fixed).
-   6. Done: L4-a (nothing jumps outside the renewal's fade) and L4-d (recovery branches).
-   7. Done: the remaining interaction cases (outside-effect labels, the parked Visualizer's monitor move, the
-      typography class, the real-dialog Undo/Redo check).
-   8. Done: L5-b, L5-d, L5-i (the Dashboard's closure; L5-j waits for a requested build).
-   9. L2 leftovers (L2-b..L2-e boxes), the L3 audit findings and the clock Edit-box measurement.
-   10. L7-a, L7-c, then L7-b and L7-d (closure, docs).
-   11. "Settings window: remaining checks" (the lead's real-window pass; the 5 Dec batch's unread failures).
+   **Next, in this order:**
+   1. L7-a (the keys that still rebuild at the exit), then L7-c, L7-b and L7-d (box text under 1B.8, "Live settings").
+   2. "Settings window: remaining checks" (the lead's real-window pass, the L2-d visual checks included; the 5 Dec
+      batch's unread failures).
    Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
    CPU cost (the Performance box), further measured GPU work, the general optimisation gates, the json and per-key
@@ -210,6 +201,9 @@ Steps
 - [~] Awaiting Validation, lead real-window pass under existing display holds: bounded combo-list width with a long
   title, tooltip wrapping, opaque no-material body, geometry/colour and Studio chrome cast over both wallpapers.
   Use the existing capture tools; offscreen geometry does not prove native popup composition.
+- [ ] In the same pass, the Revert Changes control: the dimmed text of every disabled secondary/source `OutlinedButton`
+  in both themes; whether its blocked reason as a tooltip only reads differently enough from "nothing changed"; its
+  confirmation over a running display.
 - [ ] Locate the unread failures from the interrupted 5 Dec Settings batch and reconcile them with current focused
   receipts. Rerun only an identified affected case; do not queue a blanket Settings suite.
 - [ ] Inventory the five obsolete `agent-*` folders under `D:/Temp/Scratch/SRPSS/worktrees`, preserve evidence and
@@ -1845,501 +1839,42 @@ Checklist
   export and import through the production theme loader. It renders through the production theme renderer (no second
   renderer, no per-frame theme parsing) and edits current-product appearance only.
 
-#### Live settings (L0 to L7): rung ladder and standing rulings
+#### Live settings (L0 to L7)
 
-**6 Dec source reconciliation (current authority)**
+- Goal (operator, 6 Dec): Settings opens to PAUSED over the running displays, edits show live behind it, and the exit
+  is the gentle partial rebuild (everything but the compositor re-admitted from the store, faded in behind the held
+  PAUSED dim) back to live. The full teardown is only the logged critical fallback. Side defects found on the way are
+  fixed with it; new UI or Edit-layout polish is not this item.
+- Owners: target design `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`; as built, route
+  inventory, evidence and every closed box `Docs/Future_Work/Live_Settings_L2_Readiness.md`; history audit
+  `Docs/Audits/Settings_Foundations_2026-12-06.md`; supported behaviour `Docs/Contracts.md`. Before a box, read its
+  owning section and the existing tests.
+- Standing rulings: no second Settings store, lifecycle owner, fade manager or recurring observer; live edits update
+  or retarget retained owners; escalate only after a demonstrated local failure, with a logged reason. The native
+  cycle budget is exhausted: focused hidden tests only, no native, load or soak run. The frozen-heap GC policy stays
+  as built (thaw before the retirements, one collection, freeze after the exit reveal).
 
-- Current need: reliable, proportional Settings writes and scoped changes for the existing Dashboard and saver.
-- Persistence, L1/L2 and L3-a/b/c/d/e/g are implemented. Their old inventory paragraphs describe the pre-change
-  baseline, not missing implementation. Tests and implementation do not imply acceptance of native pixels/motion,
-  worker ordering, release or interrupted-session recovery.
-- **L3 next (open boxes below):** complete remaining provider, multi-display and route proofs before broadening admission.
-- **Execution order (operator, 6 Dec; detailed gates remain below):**
-  1. [ ] Build the decided Settings-exit partial rebuild (box below) before broader live coverage. (Edit Save shift
-     landed dff65e814; viewport clipping fixed in the core 141d4c721, verified kept-vs-fresh pixel-identical on the
-     hidden host: `.artifacts/evidence/settings/eb_viewport_shrink_fix_20261206/`.)
-     Keep the observed OSD/transition classification gaps queued through existing owners.
-  2. [ ] Close remaining direct family typography and display-route gaps, then provider proofs (L3), through existing owners.
-  3. [ ] Classify and close the remaining L4 fade/race gaps only where a discontinuity is demonstrated.
-  L6-a remains awaiting allocation-root evidence from the saved run; offline aggregate attribution is complete.
-  Preserve the raw failures. All ten native cycles are used; no further cycle, soak or second harness.
-  Keep optional polish deferred.
-  Update the matching gate and remove completed queue entries as each reviewed checkpoint lands. This queue is
-  sequencing, not a second implementation/status inventory.
-- **L4 scope (open boxes below):** inventory existing region fades and the rebuild entry before adding anything;
-  the logged recovery contract includes focused failure/GC checks. No parallel fallback architecture.
-  A parked held frame is optional visual polish, not a prerequisite for correct Settings transactions.
-- **L5-L7 closure:** the current route inventory is in the readiness document. Extend only the admitted current-product
-  routes with actual gaps. The bounded native run is complete and its cycle budget exhausted; use its evidence and
-  focused hidden-host checks. Frozen/physical/load holds remain separate and do not block independent work.
-- Keep remaining admission/visual checks below until reproduced, closed or explicitly deferred. A speculative gap
-  is an investigation, not an automatic feature. Completed or disproved side claims are pruned; their disposition
-  and the existing Settings-only legacy geometry migration are recorded in the foundations audit.
-- History audit: `Docs/Audits/Settings_Foundations_2026-12-06.md` records coverage and unresolved concerns. Independent
-  audits of new work occur at coherent milestones, not every mechanical edit. Completed proofs belong in focused
-  docs/evidence and source control, not this checklist.
-
-- [ ] **L0-L7 Transactional Live Settings for current-product profiles (original target, 23 Nov;
-  within the QoL round, section 1's Order step 10; operator, 29 Nov: before Melt Pool and Concrete Rain):** move from
-  unconditional Settings-open display teardown
-  to **unchanged runtime on open** (superseded for the close, operator 6 Dec: the close is the gentle partial rebuild,
-  everything but the compositor reinitialized with a fade-in; see the "Settings exit is a gentle partial rebuild" box),
-  canonical SettingsManager-driven scoped live updates, correct
-  capability-local retirement when enabling/disabling whole widget/Visualizer/provider features, and
-  bounded re-admission. This is **partially implemented**, with remaining closure below; it is not
-  a native-core/Studio/NF gate; it does gate Melt Pool and Concrete Rain (operator, 29 Nov). **The frozen-heap GC
-  policy must remain correct** (operator, 30 Nov): the old destructive visit supplied thaw/collect/re-freeze; the
-  partial rebuild at the close supplies them again (thaw before its retirements, one collection after, freeze after
-  the rebuilt layer: the policy's freeze is a no-op while still frozen). **One complete technical plan:**
-  `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md` (phases L0-L7,
-  owner map, impact classification, security, test fixtures, proof and failed alternatives).
-
-- Historical baseline inventories and completed rung decisions belong in
-  `Docs/Future_Work/Live_Settings_L0_Impact_Map.md` and `Live_Settings_L2_Readiness.md`; verify the current source
-  before reusing them. Agent roster and provider configuration belong only in the Orchestrator Handbook.
-
-#### Live settings: boundaries and remaining L0/L1 proof
-
-- Current owners and supported behavior: `Docs/Contracts.md`; detailed rung contracts and evidence limits:
-  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The target design remains
-  `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. No second Settings store, lifecycle owner,
-  fade manager or recurring observer. Live edits, including position, size, viewport, display routing and Arrange,
-  update or retarget retained owners; geometry is never an automatic rebuild class. Escalate only after a demonstrated
-  retained/local recovery failure with a logged owner/reason and strict retirement. Revert uses the committed-value journal,
-  while ordinary edits persist through SettingsManager. This does not request new Save/Apply/Cancel controls.
-- Existing Studio conceal/first-frame/restore ownership must compose with the same session; focused composition
-  coverage does not establish native focus or pixels. New Theme Studio work reuses that owner when admitted.
-- Resource/trend attribution is owned only by L6-a; no additional cycles or renewed soak from an older rung.
+- [ ] **L0-L7 Transactional Live Settings for current-product profiles** (gates Melt Pool and Concrete Rain, operator
+  29 Nov). What remains is the boxes below.
 - [~] Awaiting Validation: native opening-before-first-reveal lifetime/freeze behavior. Existing focused deferred-freeze
   coverage is not native lifetime acceptance; the ten-cycle budget is exhausted, so no new run is queued here.
-- [ ] Exercise a plain Theme-page visit through the real dialog and assert no unintended stored edit or effective
-  theme change. The old unconditional theme-rebuild premise is corrected; only an actual browse regression warrants
-  a product fix. Use focused hidden Qt coverage, not another native lifecycle run.
-
-#### L2-b: appearance applied to the kept generation at close (merged 5 Dec; leftovers)
-
-- [ ] L2-b still unseen: a forced failure's rebuild in the real engine. (The close's same-mode activation after a
-  look edit is superseded by the partial rebuild's fresh Visualizer; its proofs go with L7-b.)
-- [ ] L2-b coverage gap: the pixel-shift keys have no live entry (rebuild today).
-- [ ] L2-b unproven: a negative control for the fresh-bind auxiliary order (dimming, pixel shift, halo, glow, chrome)
-  and for the orbit reset before the snapshot copy. (The takeover-completion case of a close-time same-mode
-  activation is superseded by the partial rebuild.)
-
-#### L2-c: appearance edits shown while Settings is open (merged 5 Dec; leftovers)
-
-- [ ] L2-c cost: reproduce the reported 26–32 ms two-display global chrome drain with a representative test-owned
-  profile and the existing projection path. Measure before adding selective projection; preserve authored values.
-- [ ] L2-c remaining proof: a background write racing a drain through a real dialog. (Close-time same-mode
-  activation store writes are superseded by the partial rebuild's fresh Visualizer.) Existing real-owner overlay close-style parity is covered in L3-e.
-
-#### L2-d: Revert Changes control (merged 5 Dec; leftovers)
-
-- [ ] L2-d polish, blast radius: every disabled `OutlinedButton` in the secondary and source roles now dims its text
-  (`control.ghost_action.disabled_text`). Look at the other disabled outlined buttons in Settings once, both themes.
-- [ ] L2-d: the blocked reason is only a tooltip, so "blocked" and "nothing changed" look the same in a still.
-  Lead to judge whether that is enough once seen in the product.
-- [ ] L2-d unseen, for the lead's next real-window look: the confirmation over a running display; the tooltip on
-  the disabled control.
-- [ ] L2-d unproven: the observer posts its queued refresh under the store lock (reasoned safe, untested under a
-  racing background write); a revert writes the journaled `ui.*` view-state keys back (decide whether view state
-  should be left alone).
-
-#### L2-e: Undo covers theme clicks and Arrange Apply (merged 5 Dec; leftovers)
-
-- [ ] L2-e: a refused Undo or Redo is only a log line (the dialog has no transient notice), so Ctrl+Z appears to do
-  nothing. Give the dialog one short notice for it ("changed since", "finish Arrange first"), in the Settings style.
-- [ ] L2-e unproven: a real checkbox click through the control (earlier tests queue tab save directly). The combined
-  pending-save/Arrange transaction is listed only under "Remaining Settings interaction cases" below.
-
-#### L2 leftovers (readiness items and a test side defect)
-
-- Rule for test runs (found 5 Dec): never force `QT_QPA_PLATFORM=offscreen` on the suite. It picks its own platform;
-  forced offscreen breaks the native hidden host and leaves closed Quick runtimes in their retiring phase, which reads
-  as leaked windows and false reds (`tests/test_engine_lifecycle.py`, the Studio scene tests).
-
-#### Live settings L3: implemented admission, remaining defects and checks
-
-**Context**
-
-- L3 is valuable (operator, 5 Dec: "L3 is valuable, I don't like leaving edge or rare cases to chance"): in scope in
-  full; today's rebuild stays only as the labelled fallback.
-- Design-doc gates read against the renewal (lead, 6 Dec): A1 "unchanged Settings preserves owner identities" now
-  means the compositor's identities (windows, scene, wallpaper, transitions, sources, services) are preserved and the
-  families and Visualizer are replaced by owners equal to a fresh start's, the old ones released. A5's no-fade rule
-  holds for live edits while open, not for the exit. A6's cycle counts were cut 5 Dec (L6-r). A2, A3, A7, A8 and A9
-  hold as written (A9 plus the re-freeze at the fade's end).
-
-- Remaining admission checks (verify reachability and failure before extending code):
-  - [ ] L3-a and L3-g audit findings, open (6 Dec; no must-fix; source reconciliation in
-    `Docs/Audits/Settings_Foundations_2026-12-06.md`):
-    - [ ] Prove a Media flip with a running Visualizer and network-family ownership using test-owned providers;
-      retain native pixel limits. Two-display partial admission failure is already covered by the batch-admission proof.
-    - [ ] Drive L3-g's stored route for an off widget, duplicate entries and several moves in one Save through
-      the existing Edit commit path; compare the resulting store/owner routing with a fresh admission.
-  - L3-f monitor-set changes must first retain/retarget unaffected owners through the existing display route.
-    The current broad structural recovery needs review under L5-i; a geometry/routing edit alone is insufficient.
-
-- [ ] Measure the clock Edit-box concern before changing geometry: use the real font at small analogue sizes,
-  compare painted numeral bounds and clipping ancestors with `customFaceTarget` and Arrange containment. The
-  approximate 3 px claim is unproved; the Edit target is a selection/containment box, not itself a clipping item.
-  Reuse `tests/test_qtquick_clock_numeral_clearance.py`; change an owner only if actual clipping or unreachable ink is shown.
-#### Live settings L4: fades and the explicit generation fallback
-
-- Source: design doc section 6 (L4), gate A5. Audited against the current architecture (lead, 6 Dec, operator's
-  request): written when a close kept every owner and only discontinuous changes were to fade. Now every kept exit is
-  the gentle partial rebuild, whose coordinated exit reveal (the start-up's coordinator, `SETTINGS_EXIT_REVEAL_*`)
-  already fades the renewed widgets and the Visualizer in behind the held PAUSED overlay, then lifts it. A5's "seamless changes have no fade" is superseded for the
-  exit (operator, 6 Dec: every exit fades in gently); it still holds for live edits while Settings is open. Nothing
-  here touches refresh, vsync or pacer cadence.
-- [x] L4-a Classify what still jumps outside the renewal's fade: the compositor-level stages applied at the close
-  (theme typography, scene/card chrome, dimming, pixel shift, cursor halo, HUD and expanded overlays, transition
-  settings, sources) and live edits applied while Settings is open (L2-c, seen behind the dialog). Bracket only a
-  real jump through existing owners. Gate: each exit has exactly the renewal's lane fade and one Visualizer
-  activation fade, never a second; a compositor change lands under the hidden lanes/parked Visualizer or is seamless.
-  No new fade manager, latch repurposing or recurring observer/timer.
-  Result: no jump, no product change. Every close-time stage (theme typography, chrome, renewal, geometry, unpark,
-  presence, Expanded overlays, dimming/halo/glow, transition menu) lands with every lane gate and the Visualizer gate
-  closed and PAUSED held: the reveal starts with the presence stage and the later ones run in the same call, inside
-  its 300 ms hold. Dimming is the one stage drawn outside the lanes: per edit it is seen behind the dialog; held for
-  the close (a widget theme or presence change pending stops the per-edit path), it steps once behind the held PAUSED
-  dim, as every dimming change does. The Expanded overlays reach the renewed owner at its admission, so the close's
-  republication retargets nothing (no style fade-through). The sources' in-place rebuild touches no display state and
-  the rotation timer is the running one's. Pixel shift still rebuilds (L7-a). Live edits while open stay steps (A5).
-  Proof: `tests/test_settings_exit_compositor_stages.py` (each stage recorded against the gates and PAUSED at the real
-  hold, with a negative control; the renewed real owner's display style, with a negative control).
-- [x] PAUSED and the dim hold until the renewed layer has faded in behind them (operator, 7 Dec: "when exiting
-  settings the PAUSED+DIM should ideally last until the refade in is complete behind it"). Two phases on the start-up
-  coordinator: the hold and the gates' 2.5 s under a held PAUSED and dim, then `_start_settings_exit_paused_lift`
-  (`SETTINGS_EXIT_PAUSED_LIFT_MS`, 1.5 s: lifting the dim brightens the whole screen, which the one-phase reveal did
-  over 2.5 s, so gentler than the open's 600 ms). The re-freeze stays at the end of the whole reveal; a reopen during
-  either phase cancels it and brings PAUSED back from where it stands; a start-up reveal still waiting goes from the
-  hold straight to the lift. Proof: `tests/test_settings_exit_renewal.py` (phase order stepped, PAUSED at full through
-  the gates, no freeze inside the lift, a reopen during the lift), the pixel test in
-  `tests/test_settings_paused_overlay.py`; strips over the dark and bright wallpapers:
-  `.artifacts/evidence/settings/paused_overlay/20261207_exit_paused_held_strip/`.
-- [x] L4-b Interruptions of the renewal's fade (S): Settings reopened mid-fade, display power off or lock mid-fade,
-  Edit/Custom Layout or the takeover glyph during the fade, the deferred re-freeze across a reopen or a replacement.
-  Gate: never permanently hidden lanes or black, never a double fade, never a freeze while a session is open. Cases
-  the owners already test (target, scene and device loss) are cited, not rebuilt. Held, no product change (7 Dec), in
-  `tests/test_settings_exit_renewal.py`: a request during the fade-out is kept, the close renews once and replays it
-  once onto the reveal, the next close freezes once after its own reveal; display power off during either reveal phase
-  lets it finish behind the dark displays; off during the fade-out, the renewed owner inherits the power park and stays
-  parked until power on (negative control: an owner that ignores the edge runs); Edit entered mid-reveal and its
-  Cancel leave every lane shown; the takeover glyph mid-reveal uncovers with its own fade while the gate rises, and
-  covers again by the takeover. Cited: a reopen during each reveal phase, process exit and cleanup during the fade-out,
-  the freeze fenced to its generation, input held through the fade-out. A lock reaches the saver only as display power.
-- [x] L4-d Audit the remaining recovery branches against existing tests/receipts (unknown classifier, a refusal
-  before or after the unpark, structural change), now including the renewal's own refusal points and the fallback
-  after a thaw (the teardown's thaw is a no-op; the replacement freezes at its reveal). Fill only missing negative
-  controls for a named logged reason, later-turn destruction barrier and fail-closed retirement; do not rebuild the
-  recovery path. Preserve R-49 ownership. Forced unknown-key native recovery and focused theme failure recovery are
-  already evidenced; the renewal's refusals are in `tests/test_settings_exit_renewal.py`.
-  Result (7 Dec, no product change): every stage of the one apply call (snapshot, chrome, renewal, unpark,
-  presence, Expanded overlays, HUD, transition menu) refuses into one warning naming its stage and the close's
-  `outcome=rebuild` line, parked again after the unpark (`tests/test_settings_live_apply_l2b.py`); each refusal
-  decided before the apply (unknown key, outside-store note, unreadable store, another generation) is named in the
-  outcome line; a teardown that raises takes the labelled lifecycle exit with no restart scheduled (R-49). A renewal
-  refused part-way behind its closed gate leaves nothing running after the real cleanup, whose cancel ends its
-  pending reveal (negative control); a refusal after the thaw collects and freezes nothing, leaving the freeze to the
-  replacement (`tests/test_settings_exit_renewal.py`). Cited, not rebuilt: the later-turn destruction barrier is the
-  one every rebuild takes (`tests/test_runtime_destruction.py`, the state-machine tests); the refusal only selects
-  it. Left: "the manager is retired" in the renewal and the retired fence in the Visualizer commit are unreachable
-  from the close (the engine drops its manager reference at retirement); the geometry stage's two refusals are
-  L7-b's.
-
-#### Live settings L5: the Dashboard and the interactive saver
-
-- Source: design doc sections 5 and 6 (L5), gate A8. Audited 6 Dec: unchanged by the renewal (profiles, CONFIG and
-  runtime events are not the exit), except where noted. Scope cut (operator, 5 Dec): only the Dashboard and the
-  interactive saver are promoted. Diagnostic and locked (Winlogon) or unknown desktops retain legacy admission.
-  Geometry and display changes follow retained retarget/reflow first; incompatible owner/device recovery must be justified.
-- Current route inventory: `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current route inventory". Standard
-  interactive `/s` and Dashboard share session admission; Diagnostic retains legacy admission. `/p` is unimplemented;
-  CONFIG has no display runtime. Studios and Guided Setup compose with the asynchronous session.
-- [x] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists;
-  do not implement promotion again. Unsupported/restricted requests retain the documented labelled route.
-  Closed 7 Dec, no product change: L4 and L6 are closed; the open L3 items (step 7 item 9) are not Dashboard gates.
-  What is the Dashboard's own holds through the exit: the renewal keeps the display units (windows, window role,
-  input controllers), the renewed Reddit and Feeds cards come back with the forced Interaction Mode as a fresh
-  Dashboard start's do, and a renewed card's link opens in place with no exit (`tests/test_settings_dashboard_exit_l5b.py`,
-  both profiles; control: the saver's cards admit no pointer and its link hands off and leaves). Cited: shared
-  admission and the excluded routes (`tests/test_settings_session_l1.py`).
-- [x] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
-  dialog works without a display generation and shows no Revert control where there is no session.
-  Done 7 Dec: through the real `main.run_config_session` with the real dialog (never shown) over a test-owned
-  store: no display generation is bound and no session exists, so no Revert control; an edit saves at once and
-  Undo/Redo put it back and forward through the store (`tests/test_settings_config_route_l5d.py`). Cited: the
-  control's absence without a session (`tests/test_settings_session_l2d_revert.py`), Undo on a dialog with no engine
-  (`tests/test_settings_undo.py`).
-- [ ] L5-i Audit geometry/topology and power/desktop events separately. Prove ordinary placement, viewport and monitor
-  selection use retained retarget/reflow; monitor loss retires only unavailable owners where possible. Power/lock
-  compose existing park reasons. Use full recovery only for a demonstrated device/context/owner incompatibility after
-  local recovery is exhausted, with a logged reason; no unconditional rebuild for geometry or power events. A
-  topology change deferred while Settings was open is replayed after the close's renewal: prove the two compose.
-  Closed 7 Dec by audit, no product change and no new work (operator, 7 Dec: the plan is at close-out; no invented
-  items). Power and display-off/lock compose the park reasons and never rebuild (`tests/test_display_power.py`, the
-  renewal's power cases, `tests/test_settings_session_l1.py`). Placement, viewport, widget and Visualizer monitor
-  moves and work-area changes are retained retarget/reflow. Accepted as they are, all working: a monitor added or
-  removed, a resolution, DPI or primary change takes the labelled full rebuild (`monitor_topology`); a
-  `display.show_on_monitors` edit and an Interaction Mode toggle rebuild at the close with the logged refusal. A
-  monitor change deferred while Settings is open is replayed once after the close (state-machine tests); its rebuild
-  starts during the exit's fade-in, so that rare exit's renewal is discarded and the rebuild's own start-up reveal
-  follows; the end state is a fresh start. `PARK_REASON_COVERED` has no production setter (reserved).
-- [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen build, once, at the end of
-  L5.
-
-#### Live settings L6: resource and resume checks
-
-- Source: design doc section 6 (L6), gates A1, A6, A7, A9. Synthetic test-owned settings only; nothing reads an
-  operator-authored preset. Scope (operator, 5 Dec): "accurate and careful but within reason". No long soaks, no
-  cycle counts beyond what shows a trend, each run done once; a count below is a ceiling, not a target.
-- Sized down 5 Dec from seven boxes to three: the cycle driver, the census and the open-session check are parts of
-  the one run, not boxes of their own; failure reporting is L4-d's (every rebuild and refusal names its reason).
-- Audited 6 Dec against the renewal: L6-a's evidence measured a close that KEPT the owners ("kept generation 0",
-  session-snapshot returns, the kept-cycle slope). Every exit now replaces them, so that evidence no longer describes
-  the product and its attributions are superseded (kept below as history, not as open work). What the renewal needs
-  instead is L6-r. L6-b holds, reworded. L6-c's concern (a warm-resumed Visualizer settling worse than the original)
-  is gone: no warm resume, and the renewed owner is a fresh start's (structurally proven).
-- [x] L6-r Resource trend over repeated renewal exits (gates A1, A6, A9), once, short: owner and QObject/QML counts,
-  Python and native heap, handles, Beat/Capture instances and GPU bytes through existing counters, frozen and
-  unfrozen counts. Gate: no per-exit growth beyond explained caches; retired owners never in the frozen set. The
-  structural half (weakref release without a collection, bounded counts over repeated exits, real-collector thaw and
-  re-freeze) is landed in `tests/test_settings_exit_renewal.py`. The native half spent cycles past the exhausted
-  ten-cycle budget (operator, 6 Dec: "fine by me, just don't bloat or over extend it in time duration"). Closed 7 Dec;
-  no further runs.
-  - [x] Census runs 6-7 Dec (display 1, `settings_l6r_census2`..`census7`): every per-exit retention named is fixed
-    or was the census's own (the Media volume listener's COM class, R-270 findChildren, R-272 fenced deadlines, R-273
-    pixel-shift cycle, R-274 the census's weakrefs, id() reuse and the outdated frozen gate); guards in
-    `tests/test_lifecycle_hygiene_guards.py`. census7: Python heap after a close (tracked + frozen), product class
-    instances (frozen included), QObjects, timers, handles, threads and GL counters flat across exits. The close
-    collection runs behind the closed gates (94-106 ms, bound 150); a Settings request during the close opens Settings
-    once it completes.
-  - [x] Native heap residue (`settings_l6r_census8`, ten exits; `settings_l6r_heap2`, four exits with the default-heap
-    walk): no owner. The default heap's allocated bytes are flat across exits (391.1, 387.5, 388.6, 388.7 MB) while its
-    commit grows (+9.3, +5.6, +1.4, +1.6 MB; census8 +2.6 to +10 MB an exit): kept free space, because each exit
-    frees one renewed generation (about 58 MB of blocks) and builds the next. No retired owner alive at any census, the
-    Qt object tree flat, and offscreen every Quick item an exit creates is destroyed at the next. The walk's "survivors"
-    were the next generation at reused addresses (R-275). Accepted as the allocator's.
-  - [x] Gates (R-275): A1 judges the default heap's allocated bytes per exit (`HeapSummary`, a few ms; the lower of
-    each exit's after-close and the next request's reading, so a decode in flight does not count) and private bytes
-    less the heap's kept free space against the pre-cycle level; raw private is recorded. A9's heap after a close
-    subtracts the runner's own records (about 350 of the 560 objects an exit census8 charged); the remaining ~200
-    builtins an exit, with no product class rising, are inside the gate's tolerance over ten exits. The next Settings
-    live check reports both readings (no run for them alone).
-- [x] L6-a (superseded 6 Dec, history; its questions answered by L6-r) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
-  cycles or soak. Original mixed raw state and failed summary remain under
-  `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
-  `settings_session_reanalysis.json` records explicit recipe corrections. The final two mode cycles passed under
-  `20261206_settings_l6_reserved_mode/`: actual request targets/counts observed, both kept generation 0. These are
-  scoped mode checks, not a replacement mixed-run resource acceptance.
-  - [x] (Superseded by L6-r, 7 Dec: the probe's generations and the driver's rows are measured and subtracted, R-275.)
-    Awaiting allocation-root evidence for the remaining object-return failures. Offline aggregate attribution is
-    recorded in the readiness document and `resource_attribution.json`; no additional product leak owner is established.
-    Preserve failed gates without unmeasured subtractions. Future source changes at a named boundary should add focused
-    lifetime proof; no new native cycle/soak is queued. Historical context: Equal-catalogue
-    publication is corrected: the warmed reserved cycle's top-type delta has no earlier theme-colour/spec surge.
-    Its return is +1,470 session-snapshot objects (+1,463 in the independent census), within the existing 3,000 tolerance. Original
-    mixed cycles 1/7 and their warmed baseline excess remain failed evidence. Attribute these against
-    `RoundTripMemoryProbe._generations` (retained weakref tuples), `SettingsSessionDriver.cycles`/census rows and
-    `_NativeTracePublications` (4,096-entry cap, reset on stream change). These are source-proven diagnostic costs,
-    not measured subtractions from the original gate; isolate any remaining product retention before altering owners.
-  - [x] (Superseded by L6-r, 7 Dec: the renewal's private slope is the default heap's kept free space with allocated
-    bytes flat, R-275; A1 now judges allocated bytes.) Attribute the whole-run private-memory slope (4.757 MB/cycle) and recovery's 954.4 MB sample. The kept-cycle
-    fit (0.174 MB/cycle) is diagnostic only; it does not replace the original 0.3 MB/cycle gate or prove that recovery
-    released its memory. The reserved run's 867.8 -> 869.6 MB after-close values are two samples with warm-up,
-    not a long-run fit. Reconcile bounded cache/driver costs before changing a runtime owner.
-  - [x] (Superseded by L6-r, 7 Dec: Beat/Capture instances are counted by the frozen-inclusive product-instance census,
-    flat across exits; GL counters flat; total GPU bytes have no counter.) Complete missing resource evidence through
-    existing counters where possible: total GPU bytes and Beat/Capture instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
-  Preserve the already exercised kept-close collection and separate recovery policy; their proof limits are in the
-  readiness document. No GC-policy change or gate relaxation is justified by incomplete attribution.
-- [x] L6-b First authoritative frame after the renewal (S, gate A7): one mode per renderer family, the fresh owner
-  built parked and unparked at the close, and after the fallback: no stale frame, bar or geometry under the fade.
-  Held already, no product change (7 Dec). The scene's Visualizer item is kept across the renewal and the renewed
-  owner's identity can equal the retired one's (same mode, fresh engine), so the route alone would keep the retired
-  frame and held history. The host binding's confirmed retirement clears the item's source
-  (`discard_unowned_visualizer_admission`) before the new bind: the route unbinds, hides the card and forgets the held
-  history. Proof: `tests/test_settings_exit_renewal.py` (spectrum, bubble, extruded_bubble on the real owner; the clear
-  precedes the renewed bind and no later sync hands the retired bridge; negative control without the clear binds under
-  the retired identity), `tests/test_native_visualizer_route.py` (a cleared source draws nothing until its own first
-  frame; control: uncleared, the retired frame stays shown; the held history restarts). Geometry: outside CUSTOM the
-  bridge refuses a snapshot of another record (`tests/test_qtquick_visualizer_render_bridge.py`). The fallback is a new
-  runtime (new scene, item and route; `quiesce_for_retirement` clears the old item).
-- [x] L6-c (superseded 6 Dec) settled delivery and dormancy against the original: no warm resume remains to compare;
-  a renewed Visualizer is a fresh start's owner. No load run.
-
-#### Live settings L7: key classes, clean-up and docs
-
-- Source: design doc sections 6 (L7) and 6A. No operator sign-off for anything a harness can prove.
-- Audited 6 Dec: L7-a's classes and L7-b's scope change with the renewal; L7-c and L7-d hold.
-- [ ] L7-a Reconcile the existing impact inventory and canonical runtime-consumed Settings keys against the one
-  classifier (`engine/settings_live_apply.py`), in the current classes: applied live while Settings is open (L2-c),
-  carried by the exit's renewal (`RENEWED_GROUPS`: no per-key close handling), a compositor stage at the close,
-  the full rebuild, restart, or an outside effect. Fill actual coverage/classification gaps; preserve the existing
-  unknown-key refusal tests. No second registry or exhaustive tests pinning authorable leaf values.
-- [ ] L7-b Retire superseded code (M). Done 6 Dec: what the renewal made unreachable from the close is removed (the
-  close-time Visualizer mode switch and same-mode activation, `rebuild_if_abandoned` and its six escalations,
-  `expected_stored_mode`, the `live_visualizer_store_mismatch` refusal in `decide_close` (an owner held failed is now
-  renewed, not rebuilt), `apply_live_presence`, `_reconcile_live_visualizer`, `_collects_after_the_retire`, the
-  non-renew presence and Visualizer stages of `apply_live_appearance`), tests adapted or removed. Left, after
-  promotion: the Settings restart glue; the destruction barrier stays for recovery; old tests prove the fallback.
-- [ ] L7-c Labels for what is not live (S): keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`,
-  the start-time graphics keys) and actions with outside effects say so in the dialog (odd case 7).
-- [ ] L7-d At closure, reconcile remaining target-design status with the final admitted routes and evidence limits.
-  Keep `Spec.md`, `Docs/Contracts.md` and owning guides current at each intervening checkpoint; do not defer doc fixes
-  until promotion or turn the plan into a completion diary.
-
-#### Remaining Settings interaction cases
-
-- Existing nested-editor/Studio/target-request ownership and store-reload recovery are documented in the readiness
-  file and covered by focused tests. They are not unimplemented cases merely because an old inventory predates L3.
-- [x] Side defect (seen 6 Dec, predates this work: 7377ce9c8, 30 Nov): the expansion-geometry test expected the card
-  inset for Sphere and Extruded Spectrum. Stale: both are frameless viewport modes (no border,
-  `presentation_geometry.py:224`), so their expanded inset is the 2 px gap; the test now derives the frameless list from
-  the product's shell policy and keeps a card mode's border as the control.
-- [x] Side defect (seen 6 Dec): the native-content card scan on `devcurve.py`. Stale, fixed with the debris box above.
-- [x] Order-dependent reds (6 Dec, fixer): the lifecycle window and the Settings/Widget theme catalogues a Settings round
-  trip leaves open are restored after every test (`tests/conftest.py`), the native core a hidden host loads is withheld
-  from the two no-core contract files, and the two-display rig resolves its screen per call (a held QScreen wrapper
-  went invalid after an earlier unit's windows retired; the C++ screen lives, the mechanism is not pinned and no
-  product holder was shown to be reached after its window closes). Camera-activation stand-ins, the owner's
-  framed-view control and the l3a/l3b geometry-leaf premise were stale and are migrated. No product defect found.
-- [x] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec; landed `ddc2bb8d1`):** "the gentle partial rebuild after
-  settings exit, which reinits everything but the compositor with a gentle fade in. The no teardown policy of just
-  edits even across the displays unless critical as a fallback remains." Live edits while Settings is open stay
-  teardown-free (L2-c); the full teardown is only the critical fallback. "No warm resumes other than for the
-  compositor": the Visualizer never resumes warm after a Settings park. Same-mode re-activation is not a reinit
-  (it kept Extruded Bubble's poisoned target), so it is not the mechanism.
-  Decided (lead, 6 Dec): the partial rebuild composes the existing owners, no second generation: every family
-  instance on every live display retired and re-admitted from the store's snapshot (`_reconcile_live_families`, the
-  Edit-disable route and the fresh bind's batch) and the Visualizer retired and admitted fresh
-  (`_reconcile_live_visualizer`), Visualizer out first and in last; display windows, wallpaper, photo transitions,
-  image sources/queue and runtime data services stay (sources still rebuild only when they changed, L3-c). Widgets
-  are held hidden through the swap and fade in gently once rebuilt. GC: thaw the revealed generation before the
-  retirements (`thaw_for_runtime_retirement`, else the frozen retired owners' cycles stay pinned), one collection after
-  the retirements and the dialog's barrier, freeze again only after the rebuilt layer's reveal, never while a session
-  is open. A refusal anywhere is the logged full rebuild. Prove: no stale owner kept (weakrefs), resource bounds over
-  repeated exits, first authoritative frame before the fade, no permanent hidden state on failure.
-  Implemented (6 Dec): `DisplayManager.renew_live_presentation`,
-  `apply_live_appearance(renew=True)` (`RENEWED_GROUPS` skipped; GEOMETRY keeps only its payload/layout refresh), every
-  kept close renews (a no-change visit's empty plan). Coordinated exit reveal (operator, 6 Dec, after the first cut
-  stuttered in and out: "Fade's for coming back should be co-ordinated like our co-ordinator does our start ups, nice
-  and very gentle"): the renewal closes the start-up reveal gate on every display before the retirements
-  (`_close_gates_for_renewal`; hosts and the Visualizer controller store it, so every renewed root is admitted closed
-  and a takeover's uncover at the retirement is never seen); after the unpark and the takeover's restore,
-  `_start_settings_exit_reveal` runs the start-up's `QuickStartupRevealCoordinator` (300 ms hold, then 2.5 s
-  InOutCubic): one scalar opens every gate behind the held PAUSED dim, so nothing fades while the exit's work still
-  runs, and then PAUSED and the dim lift (operator, 7 Dec; box under L4). A start-up reveal still waiting for its
-  displays keeps the gates (the exit lifts only the overlay); one already running is finished by the exit's reveal, which publishes its completion. A session
-  reopened mid-reveal cancels it and snaps the gates open. The re-freeze runs when the reveal ends
-  (`DisplayManager.call_after_settings_exit_reveal`), as a fresh start freezes at its reveal's completion; one
-  collection only (inside the park), none before the freeze (retired owners die by refcount, proven). Proof:
-  `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a collection,
-  gate order, the stepped hold and one-scalar fade, reopen mid-reveal, start-up interplay, takeover cover changes
-  only behind the closed gate with a negative control, real-collector thaw/freeze, refusals before and after the
-  unpark). The superseded close machinery is removed (L7-b).
-  Presentation polish implemented (6 Dec): while Settings is open every display dims (black at 0.45, so edits stay
-  judgeable) behind a bold centred PAUSED in Jost (`DisplayScene.qml` `settingsPausedOverlay`, input-transparent,
-  written frame by frame through `QuickSceneController.set_settings_paused_opacity`, never animated in QML: no
-  render-thread animator, R-110). The open fades it in FIRST (operator, 6 Dec: "The pause fade can be first"; "we want
-  the best architectural choices"): the session parks the Visualizer, `DisplayManager.fade_in_settings_paused` runs the
-  same coordinator (`SETTINGS_PAUSED_FADE_MS`, no hold: nothing else is running), and the dialog is built and shown
-  once PAUSED is up, so its construction never shares the GUI thread with a fade; an abort during the fade builds
-  nothing. While the fade runs no modal dialog exists yet, so the fade holds every display window's input
-  (`_SettingsInputHold`, an event filter on the windows for the fade only, released once the modal dialog is shown,
-  on any cancel, and by `DisplayManager.cleanup`, which also ends a pending exit reveal): without it an Escape or a
-  click, and in the saver any mouse move, reached `_request_exit` and stopped the runtime under the opening session.
-  The ordinary saver on the user desktop takes this same session route and code (no build-specific branch);
-  Winlogon and restricted desktops keep the legacy route (`use_session_route`). The exit's reveal lifts it; an unpark
-  without a renewal (an abandoned open) fades it out alone; a refusal's re-park shows it again for the fallback.
-  The close fades the old layer out first (operator, 6 Dec: "Fade out before the dim fades out? Gently."): after the
-  dialog's barrier and before the renewal, `DisplayManager.fade_out_for_settings_exit` runs the same coordinator over
-  every reveal gate (the widgets and the parked Visualizer; `SETTINGS_EXIT_FADE_OUT_MS`, 600 ms, no hold) while PAUSED
-  holds and the displays' input is held; the renewal then runs unseen and the exit's reveal brings the new layer in as
-  the dim lifts. A process exit during it renews nothing; the manager's cleanup and a re-park end it.
-  Proof: `tests/test_settings_paused_overlay.py` (edges on the real manager, the stepped fade-first open, an exit
-  during it, the input hold with a negative control, a failed build and the cleanup releasing it; offscreen pixels:
-  dimmed outside the label, bright strokes inside, the exit holds behind PAUSED then brightens monotonically to the
-  frame before the session, an edit shows through and only on its widget, a negative control). Live -> Studio by the
-  Visualizer's glyph -> back to live (operator, 6 Dec): `tests/test_settings_session_studio_glyph_roundtrip.py` (real
-  manager with the binding stand-in, production dialog and Studio surface never shown: PAUSED first, the Studio opens
-  after the build, closes onto the same session, Settings closes into the renewal with no stop, a fresh Visualizer
-  owner, every gate open, no dialog or Studio window left). The close's fade-out: `tests/test_settings_exit_renewal.py`
-  (order before the renewal, the stepped half, input held, a process exit renews nothing, cleanup ends it, a negative
-  control) and the overlay pixels (the half frame is the even blend of shown and gone over the widgets while the dim
-  holds outside). Contact sheets over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/` (the close:
-  `20261206_close_fade_out_strip/`).
-- [x] Side defect (operator's run, 7 Dec): Arctic Shift answered HTTP 422 for r/SubredditDrama (undocumented; its
-  README's documented failure is a query timeout that a retry may clear) and the provider's `RedditProviderHttpError`
-  escaped `RedditRuntimeService.fetch`'s IO task, so ThreadManager logged a CORE THREADING error with a traceback. The
-  chain providers raise `RedditProviderUnavailableError` for remote failures; the standalone Arctic Shift provider
-  must too (the reservoir is kept, the runtime's backoff retries). Tests: 422, 429 and a timeout end as an expected
-  failure; a code fault still reports (control). Fixed: `tests/test_reddit_post_provider.py`,
-  `tests/test_reddit_runtime.py` (five fail on the old provider).
-- [x] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
-  05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
-  Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
-  Settings changes, including pending timeouts/transitions, before admitting the exact keys. Do not blanket-admit.
-  Closed 7 Dec, each key exactly. The OSD timeout's one reader is its instance's model (config from the store at
-  admission, read at each reveal): carried by the renewal (`RENEWED_FAMILY_READ`, held per edit); a deadline pending at
-  the close dies with the retired model. Transition activation is read from the store by every rotation and request
-  (a reserved Random pick only while still pooled; a stale pick fails closed); the context menu's rows are its one
-  presentation (`TRANSITION_MENU`, refreshed per edit and at the close). Proof with negative controls:
-  `tests/test_settings_live_classification_gaps.py`. The section's other keys (the OSD's bar and text position, `transitions.*`
-  besides activation) still rebuild: L7-a.
-  Side defect found and fixed (7 Dec): the held timeout beside a family-restyling edit (any chrome) failed the
-  session into a full rebuild, because the per-edit restyle projects every family from the store's snapshot, which
-  already holds it, and the OSD's guard refuses it. While a renewal-carried family leaf is outstanding, a family
-  restyle now waits for the close (as a pending presence change does); HUD and menu edits still apply. Same file, with
-  a negative control.
-- [x] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
-  1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
-  timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.
-  Owners (7 Dec): 1,770,619 ms is the Weather runtime's refresh (30 minutes less 29 s of its jitter) through
-  `ThreadManager.schedule_recurring`, which made every recurring timer precise; Windows multimedia timers accept no
-  period above 1,000,000 ms, so Qt warned and downgraded it at every start. Fixed: precise up to that bound, coarse
-  beyond (`recurring_timer_type`; what Qt's downgrade gave, without the warning; no deadline affected, the refresh
-  carries its own two minutes of jitter). Test with a control: `tests/test_thread_manager.py`. The 20 ms (twice) and
-  5 ms came at the Settings dialog's show (05:52:04.1-.5, with its geometry restore and glass backdrop): no product
-  timer, QML Timer or QQuickWidget runs at those intervals then (the dialog's AnimationManager is 16 ms and started
-  at 05:52:31), so they are Qt Widgets' own timers inside the dialog (Qt makes a coarse timer of 20 ms or less precise
-  on Windows); a downgrade there only coarsens a dialog animation step. No product contract affected; nothing changed.
-- [x] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
-  between available displays must use the existing retained transfer owner. Hidden Arrange move/size/reset, ordinary
-  placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned only by L5-i.
-  Superseded by the renewal (7 Dec): the close admits a fresh owner on the display the store names (the start-up's
-  unit choice), so no retained transfer runs; proof with a control that the spy sees a transfer when the owner is
-  left on the old display: `tests/test_settings_live_arrange_geometry.py`. `apply_live_geometry`'s non-renewed
-  branches and its transfer/retirement refusals are unreachable from the close (GEOMETRY is held per edit; every
-  close renews): L7-b.
-- [x] Remove the remaining direct family typography rebuild class (`font_size`/`font_family`, currently refused in
-  `tests/test_settings_live_apply_l2b.py`). Reproduce a real control change, then route through the existing family
-  configuration/typography (`binder.apply_live_appearance` / model `apply_config`) and preferred-size bindings.
-  Reconcile constrained `LIVE_MOVABLE_FIELDS` and CUSTOM `PAYLOAD_OWNED_FIELDS`; preserve authored payloads and compare
-  against fresh admission. Do not blanket-admit typography before the owning consumers/layout update are proved.
-  Done 7 Dec, through the renewal instead of an in-place transaction (every exit now re-admits each instance from
-  the store): both leaves of every instance with its own typography are `RENEWED_FAMILY_READ` (read only at
-  admission: the family config and the CUSTOM size hydration), so they are held while open and carried by the close;
-  `LIVE_MOVABLE_FIELDS` is untouched (nothing is moved in place) and a scaled CUSTOM Clock keeps its authored font
-  size. Proof against a fresh start (config, card properties, geometry) for eight families, beside a chrome edit,
-  the scaled Clock, a negative control: `tests/test_settings_live_typography_renewal.py`.
-- [x] Add a focused real-dialog Undo/Redo transaction check combining the Visualizers tab's pending save with a
-  Guided Setup Arrange draft; do not duplicate the existing editor ownership proof.
-  Done 7 Dec, with a defect found and fixed: an Undo while Guided Setup was up put a hidden tab's value back in the
-  store under the draft's recorded `widgets` root, and Finish wrote the stale root over it (the Undo lost silently).
-  Undo and Redo are now held while Guided Setup is up (logged, history kept, they run once it ends), and a tab's
-  coalesced edit still pending at its open is written first. The Visualizers tab builds its sliders per mode page,
-  so the recorded slider is the Widgets tab's (the same coalesced save). Proof with negative controls (the lost Undo
-  reproduced; the late landing reproduced): `tests/test_settings_undo_guided_setup.py`.
-- [x] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
-  "applies immediately"/restart semantics. L7-c owns restart labels; never promise rollback of outside effects.
-  Done 7 Dec: every Settings control whose click acts outside the store (Clear Cache, Clear Selected Caches, Gmail
-  Save & Test, Authorize and Sign Out, Steam Connect ID, Connect API KEY, its key dialog's Save & Test and
-  Disconnect, Save Preset As, Save To <Preset>, Export/Import Visualizers, Export Settings) carries one shared
-  sentence (`ui/settings_outside_effects.py`) in its tooltip or confirmation; Add Folder only edits the store and
-  the check/test controls are read-only (left unlabelled). Proof: `tests/test_settings_outside_effect_wording.py`
-  (real dialog, never shown; negative control). The Studio QML tips and the key dialog are checked as text only.
-- A stale track's parked held frame is cosmetic and deferred in `Future_Work.md`, not an active correctness task.
+- [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen
+  build, once, at the end of L5.
+- [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Reconcile the runtime-consumed
+  Settings keys against the one classifier (`engine/settings_live_apply.py`) in its current classes (live while open,
+  carried by the renewal, a compositor stage at the close, full rebuild, restart, outside effect). Known: the OSD's
+  bar and text position, `transitions.*` besides activation, pixel shift, `input.interaction_mode`; classify
+  `display.show_on_monitors` explicitly (it changes the display windows, the compositor itself). Admit a key only
+  through its existing owner, with a test against a fresh start; keep the unknown-key refusal tests; no second
+  registry and no tests pinning authorable values.
+- [ ] L7-c Labels for what is not live: keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`, the
+  start-time graphics keys) say so in the dialog (odd case 7). Outside-effect labels are done
+  (`ui/settings_outside_effects.py`).
+- [ ] L7-b Retire superseded code: the Settings restart glue after promotion; `apply_live_geometry`'s non-renewed and
+  transfer/retirement branches and the renewal's "manager is retired" check, which the close no longer reaches. The
+  destruction barrier stays for recovery, and the old tests that prove the fallback stay.
+- [ ] L7-d At closure, reconcile the target design's status with the admitted routes and evidence limits; keep
+  `Spec.md`, `Docs/Contracts.md` and the owning guides current at each checkpoint.
 
 ### 1B.9 Settings and Studio window corners bleed (continues 1.9)
 

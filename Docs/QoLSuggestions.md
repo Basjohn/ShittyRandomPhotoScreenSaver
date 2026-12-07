@@ -39,3 +39,15 @@ Area: Build Foundry result presentation; reuse the existing dispatch identity ow
 
 - [ ] Accept
 - [ ] Reject
+
+### 3. Say why a Settings Undo or Redo did nothing
+
+Suggestion: when Ctrl+Z or Ctrl+Y is refused (the settings were changed again since, an Arrange draft is unapplied,
+Guided Setup is open) the dialog only logs it, so the key seems to do nothing. Show one short line at the dialog for a
+few seconds saying why, in the Settings style.
+Area: `ui/settings_undo.py` (`SettingsUndo._step`'s three refusals).
+
+- [ ] Accept
+- [ ] Reject
+
+Comment (optional):

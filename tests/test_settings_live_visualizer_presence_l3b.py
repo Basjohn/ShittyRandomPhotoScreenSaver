@@ -817,3 +817,45 @@ def test_the_overlay_config_at_a_kept_close_is_what_a_fresh_bind_publishes(vrig)
     section = m.rig.manager.get(_SECTION)
     assert dict(scene._visualizer_overlay_config) == dict(resolve_expanded_overlay_config(section))
     assert dict(scene._visualizer_overlay_config) != stale
+
+
+# --- L3 audit finding: a Media flip with the real Visualizer running ---------------------------------------------------
+
+def _media_flip(m, enabled: bool):
+    m.rig.open()
+    m.rig.manager.set("widgets.media.enabled", enabled)
+    _deliver()
+    _close(m.rig)
+    assert m.rig.stops == []
+
+
+def _reaches_the_owner(m, model) -> bool:
+    """Whether a playback edge of ``model`` reaches the running owner (a deleted model reaches nothing)."""
+    owner = _running(m)
+    seen: list = []
+    owner.set_playing = lambda playing, **_kwargs: seen.append(playing)
+    try:
+        model.stateChanged.emit()
+    except RuntimeError:
+        return False
+    finally:
+        del owner.set_playing
+    return bool(seen)
+
+
+def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_a_retired_media_model(real_owner_rig):
+    """The renewal retires the Visualizer before the families and admits it after them (L3-a's order), so the running
+    owner binds the Media model the renewal admitted, never the one it retired; with Media off it binds none."""
+    m = real_owner_rig
+    _media_flip(m, True)
+    first = m.manager._quick_visualizer_media_model
+    assert _running(m) is not None and first is not None
+    assert first is m.manager._resolve_quick_visualizer_media_model(m.manager._quick_visualizer_unit)
+    _media_flip(m, False)
+    assert _running(m) is not None and m.manager._quick_visualizer_media_model is None   # on Media's slot, unbound
+    assert not _reaches_the_owner(m, first)
+    _media_flip(m, True)
+    renewed = m.manager._quick_visualizer_media_model
+    assert renewed is not None and renewed is not first
+    assert renewed is m.manager._resolve_quick_visualizer_media_model(m.manager._quick_visualizer_unit)
+    assert _reaches_the_owner(m, renewed) and not _reaches_the_owner(m, first)       # control: the live route reaches

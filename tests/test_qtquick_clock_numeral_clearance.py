@@ -119,3 +119,47 @@ def test_face_ink_radius_covers_every_numeral_and_its_shadow(qt_app, font_size):
         factory.deleteLater()
         owner.deleteLater()
         qt_app.processEvents()
+
+
+def _scene_rect(item: QQuickItem):
+    a = item.mapToScene(QPointF(0.0, 0.0))
+    b = item.mapToScene(QPointF(item.width(), item.height()))
+    return min(a.x(), b.x()), min(a.y(), b.y()), max(a.x(), b.x()), max(a.y(), b.y())
+
+
+def _overflow(box, rect) -> float:
+    return max(rect[0] - box[0], rect[1] - box[1], box[2] - rect[2], box[3] - rect[3], 0.0)
+
+
+@pytest.mark.parametrize("font_size", [8, 24, 36, 48, 120])
+@pytest.mark.parametrize("show_background", [False, True])
+def test_numeral_ink_is_never_clipped_and_stays_inside_the_faces_containment(qt_app, font_size, show_background):
+    """The clock Edit-box concern, measured (7 Dec): at small sizes the face's Edit target is clamped to the face side,
+    so numeral ink (with its shadow) reaches up to about 8 px past that selection box. That is not clipping: every
+    glyph and shadow stays inside the clipping ancestor, the card and the role's containment item (``analogueFace``,
+    which Arrange contains). The selection box is not a clipping item."""
+    presentation, (owner, factory, context, root, host) = build(font_size, show_background)
+    try:
+        qt_app.processEvents()
+        geo = numeral_geometry(presentation.item)
+        sx, sy = geo["shadow"]
+        ink = [box for (x0, y0, x1, y1) in geo["boxes"]
+               for box in ((x0, y0, x1, y1), (x0 + sx, y0 + sy, x1 + sx, y1 + sy))]
+        bounds = [_scene_rect(presentation.item), _scene_rect(_find_visual_item(presentation.item, "clockAnalogueFace"))]
+        for index in range(12):
+            node = _find_visual_item(presentation.item, f"clockAnalogueNumeralVisible{index}").parentItem()
+            while node is not None:
+                if node.clip():
+                    bounds.append(_scene_rect(node))
+                node = node.parentItem()
+        assert len(bounds) > 2                                      # a clipping ancestor exists and was measured
+        assert max(_overflow(box, rect) for box in ink for rect in bounds) <= 0.5
+    finally:
+        host.retire_all()
+        root.setParentItem(None)
+        root.setParent(None)
+        root.deleteLater()
+        context.deleteLater()
+        factory.deleteLater()
+        owner.deleteLater()
+        qt_app.processEvents()

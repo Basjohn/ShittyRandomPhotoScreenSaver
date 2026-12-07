@@ -430,7 +430,9 @@ Unguarded, it would put a modal dialog on the operator's screen and block the ru
 under the GL-less `offscreen` platform hung its test in the error popup. A test that expects a popup patches
 `StyledPopup.exec` and answers it. Both guards install when their module is first imported, including a lazy import
 inside production code (`tests/test_conftest_guards.py`). Studio tests need GL: never run them with
-`QT_QPA_PLATFORM=offscreen`.
+`QT_QPA_PLATFORM=offscreen`. Never force it on the suite either: forced offscreen breaks the native
+hidden host and leaves closed Quick runtimes in their retiring phase, which reads as leaked windows and false reds
+(found 5 Dec; `tests/test_engine_lifecycle.py`, the Studio scene tests).
 
 ### 3.1 Maintained product gate
 
