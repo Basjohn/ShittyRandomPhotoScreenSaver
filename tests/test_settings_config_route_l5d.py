@@ -20,6 +20,16 @@ from ui.settings_undo import settings_undo_for
 pytestmark = pytest.mark.qt
 
 
+def _wait_for(condition, timeout_ms: int = 10_000) -> None:
+    """Run the event loop until ``condition`` holds (a loaded machine delays the tab's debounced save past any fixed
+    wait); the assertions after it judge the outcome."""
+    import time
+
+    deadline = time.monotonic() + timeout_ms / 1000.0
+    while not condition() and time.monotonic() < deadline:
+        QTest.qWait(20)
+
+
 def _number(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -59,17 +69,17 @@ def test_the_config_route_opens_settings_with_no_display_generation_no_revert_an
             owner = settings_undo_for(page)
             before = store.get("widgets.clock")
             QTest.keyClick(slider, Qt.Key.Key_Right)
-            QTest.qWait(400)
+            _wait_for(lambda: store.get("widgets.clock") != before)     # the tab's debounced save (not a fixed wait)
             edited = store.get("widgets.clock")
             # The tab's save also normalises other leaves; the slider's own leaf is the one number that moved.
             (leaf,) = [name for name, value in edited.items() if _number(value) and _number(before.get(name))
                        and value != before[name]]
             seen["leaf"], seen["edited"] = leaf, edited[leaf]
             seen["undone"] = owner.undo()
-            QTest.qWait(400)
+            _wait_for(lambda: store.get(f"widgets.clock.{leaf}") == before[leaf])
             seen["restored"] = store.get(f"widgets.clock.{leaf}") == before[leaf]
             seen["redone"] = owner.redo()
-            QTest.qWait(400)
+            _wait_for(lambda: store.get(f"widgets.clock.{leaf}") == seen["edited"])
             dialog.close()
             QCoreApplication.processEvents()
             return 0
