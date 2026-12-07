@@ -4,7 +4,7 @@
 
 ## Physical presentation
 
-**Current implementation (source reviewed 6 Dec 2026):** the Dashboard and ordinary saver with an initialized display generation
+**Current implementation (source reviewed 7 Dec 2026):** the Dashboard and ordinary saver with an initialized display generation
 on the confirmed interactive user desktop use the engine-owned asynchronous session in `engine/settings_session.py`, selected by
 `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
 No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
@@ -25,9 +25,15 @@ instance's runtime services retire and are rebuilt with it, and the renewal reti
 any, so a family's shared runtime owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store
 too; an instance's own leaves are carried by the renewal, and leaves no runtime code reads are no change.
 The Visualizer's mode activation and stored Expanded request are read by its admission, so the renewed owner and the
-takeover's readiness run them (a disabled running mode starts its substitute, as at start-up).
-Exhaust safe local recovery before escalating to generation replacement. L1/L2 and L3-a/b/c/d/e/g are implemented,
-with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
+takeover's readiness run them (a disabled running mode starts its substitute, as at start-up). The photo's resample
+filter and sharpening, the hardware gate and 3D Detail are read at use (the next picture, transition or admission).
+Keys read only at the start (`NEXT_START_KEYS`: graphics backend, surface format, workers, image cache, prefetch depth,
+queue history) keep the generation and apply at the next start; the full rebuild re-read the cache and the queue only
+when the sources changed, as the in-place source rebuild at the close still does (the queue history and the cache's
+budget and concurrency). The dialog says so from the same set (`core/settings/session_changes.py`): the Graphics
+Backend row's note, and Import Settings' result when an import changed one.
+Exhaust safe local recovery before escalating to generation replacement. L1 to L6, L7-a and L7-c are implemented,
+with the remaining validation and L7-b/d owned only by `Current_Plan.md` 1B.8. This is partial implementation,
 not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
 the existing route; CONFIG has no display generation.
 The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.

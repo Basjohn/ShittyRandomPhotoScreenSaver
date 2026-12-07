@@ -385,7 +385,9 @@ class DisplayTab(QWidget):
         )
         self.render_backend_combo.currentIndexChanged.connect(self._save_render_backend)
         backend_row.addWidget(self.render_backend_combo)
-        self.render_backend_note = create_inline_label("Applies At Next Start")
+        from ui.settings_outside_effects import NEXT_START_NOTE
+
+        self.render_backend_note = create_inline_label(NEXT_START_NOTE)
         backend_row.addWidget(self.render_backend_note)
         backend_row.addStretch()
 

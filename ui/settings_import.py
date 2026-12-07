@@ -98,6 +98,9 @@ def run_settings_import(parent, settings, path: str | None = None) -> bool:
     if popup.result_value != "import" or not chosen:
         return False
     categories = None if chooser.everything() else chosen
+    from ui.settings_outside_effects import NEXT_START_IMPORT_NOTE, next_start_values
+
+    start_values = next_start_values(settings)
     try:
         ok = bool(settings.import_from_sst(path, merge=True, categories=categories))
     except Exception:
@@ -108,7 +111,10 @@ def run_settings_import(parent, settings, path: str | None = None) -> bool:
         return False
     if categories is None or "theme" in categories:
         _activate_imported_theme(settings)
-    StyledPopup.show_success(parent, "Import Complete", f"Settings imported from:\n{Path(path).name}")
+    message = f"Settings imported from:\n{Path(path).name}"
+    if next_start_values(settings) != start_values:         # L7-c: stored now, run from the next start
+        message = f"{message}\n\n{NEXT_START_IMPORT_NOTE}"
+    StyledPopup.show_success(parent, "Import Complete", message)
     return True
 
 

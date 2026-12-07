@@ -163,7 +163,8 @@ Steps
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
    **Next, in this order:**
-   1. L7-a (the keys that still rebuild at the exit), then L7-c, L7-b and L7-d (box text under 1B.8, "Live settings").
+   1. L7-b, then L7-d (box text under 1B.8, "Live settings"; L7-a and L7-c closed 7 Dec, records in the readiness
+      doc).
    2. "Settings window: remaining checks" (the lead's real-window pass, the L2-d visual checks included; the 5 Dec
       batch's unread failures).
    Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
@@ -1843,7 +1844,8 @@ Checklist
 
 - Goal (operator, 6 Dec): Settings opens to PAUSED over the running displays, edits show live behind it, and the exit
   is the gentle partial rebuild (everything but the compositor re-admitted from the store, faded in behind the held
-  PAUSED dim) back to live. The full teardown is only the logged critical fallback. Side defects found on the way are
+  PAUSED dim) back to live. The full teardown is only for which displays are shown, a key the classifier does not
+  name, or a failed renewal, each logged. Side defects found on the way are
   fixed with it; new UI or Edit-layout polish is not this item.
 - Owners: target design `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`; as built, route
   inventory, evidence and every closed box `Docs/Future_Work/Live_Settings_L2_Readiness.md`; history audit
@@ -1860,23 +1862,6 @@ Checklist
   coverage is not native lifetime acceptance; the ten-cycle budget is exhausted, so no new run is queued here.
 - [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen
   build, once, at the end of L5.
-- [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Measured 7 Dec: every default
-  leaf written once through the real store and classified by `engine/settings_live_apply.py`. Refused today (readers
-  traced 7 Dec):
-  - Read at use, so admissions: `display.resample_filter` and `.sharpen_downscale` (each picture's processing request;
-    the derivative's cache key carries both), `display.hw_accel` (every rotation and request, the menu's transition
-    rows, the C key's cycle), `scene3d.*` (each transition request; the general and Visualizer tiers at the
-    Visualizer's admission).
-  - Read once at the process's or the engine's start: `display.render_backend_mode`, the GL bits, triple buffer,
-    `workers.*`, `cache.*`, `queue.history_size`. The full rebuild applies none of them (it re-reads the cache and
-    queue only with a source change), so its teardown is waste: name them once as restart keys, the close keeps the
-    generation, and L7-c labels them from the same set.
-  Admit a key only through its existing owner, with a test against a fresh start. Done when a guard test writes every
-  default leaf through the real store and each is classified or named as the labelled rebuild or a restart key. Keep
-  the unknown-key refusal tests; no second registry and no tests pinning authorable values.
-- [ ] L7-c Labels for what is not live: keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`, the
-  start-time graphics keys) say so in the dialog (odd case 7). Outside-effect labels are done
-  (`ui/settings_outside_effects.py`).
 - [ ] L7-b Retire superseded code: the Settings restart glue after promotion; `apply_live_geometry`'s non-renewed and
   transfer/retirement branches and the renewal's "manager is retired" check, which the close no longer reaches. The
   destruction barrier stays for recovery, and the old tests that prove the fallback stay.

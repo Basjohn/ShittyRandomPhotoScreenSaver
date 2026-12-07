@@ -1004,8 +1004,10 @@ product mutation (the case disabled): the gate and the release test fail with `s
 
 ## L7-a as built (7 Dec)
 
-Inventory: every default leaf written once through the real store, each reported key classified by
-`classify_changes`; what is still refused is listed in the plan's L7-a box.
+Closed 7 Dec. Every default leaf, written once through the real store, keeps the generation at the exit or is the
+labelled rebuild (which displays are shown); `tests/test_settings_live_every_leaf_l7a.py` holds every leaf to that
+(a leaf whose kind of value the store normalises away is judged by the store key its section reports; a mutation that
+drops a real entry is named).
 
 - The photo rotation's own settings are `PICTURE_ROTATION` (nothing for the close; the generation is kept):
   `timing.interval` (the engine's route sets the rotation timer's interval; a stopped timer stays stopped),
@@ -1045,10 +1047,11 @@ Inventory: every default leaf written once through the real store, each reported
   it (Gmail kept its first config with a warning; System Stats refused a lease with another sample interval, which
   turned the renewal into the full rebuild). Leaves no runtime code reads are `INERT_LEAVES`
   (`core/settings/session_changes.py`): Gmail's `account_slot`, Reddit's `exit_on_click`, the Clock's `shared_tick`,
-  the preferred sizes no card reads. Tests: `tests/test_settings_live_family_leaves_l7a.py` (each instance with every
-  leaf changed in one session against a fresh start; System Stats on two displays with a real ThreadManager, its
-  owner rebuilt at the new interval; every retirement before any admission; the inert leaves; controls and a mutation
-  check: the per-display order fails both ordering tests).
+  the preferred sizes no card reads. Tests: `tests/test_settings_live_family_leaves_l7a.py` (fifteen instances, one of
+  each kind, with every leaf changed in one session against a fresh start; every instance's tabled leaves held to its
+  default section; System Stats on two displays with a real ThreadManager, its owner rebuilt at the new interval; every
+  retirement before any admission; the inert leaves; controls. Mutation check by hand, 7 Dec: the per-display order
+  fails both ordering tests).
 - Transitions: `type`, `random_always` and `pool` join `activation` in `TRANSITION_MENU` (read by every rotation and
   request, `_transition_rotation_pool` and `resolve_quick_transition_spec`; the menu rows rebuilt by the apply).
   `durations` and every transition's own section are `TRANSITION_READ` (read by every request; the idle warm-up and the
@@ -1073,6 +1076,47 @@ Inventory: every default leaf written once through the real store, each reported
   builds over the store, the menu offers the stored activation, the cycle skips the disabled modes; the request both
   ways equals a fresh start's readiness; controls: the session-start snapshot's owner, an owner holding the start's
   activation, a renewal reading the start's request, and without the entries the close rebuilds).
+- Read at use: the resample filter and sharpening are `PICTURE_ROTATION` (each picture's processing request reads them,
+  `image_pipeline._get_display_quality_settings`, and the derivative's cache key carries both, so the next picture is
+  processed with them and nothing prepared before is reused); the hardware gate `display.hw_accel` is `TRANSITION_MENU`
+  (every rotation and request, the menu's Random row, the C key's cycle); 3D Detail: `scene3d.transitions_detail` is
+  `TRANSITION_READ` (every transition request resolves the tier into a 3D transition's `detail`), the general,
+  Visualizers and per-mode tiers `VISUALIZER_ADMISSION_READ` (`_visualizer_presentation_kwargs` at the admission).
+- Read only at the process's or the engine's start (`NEXT_START_KEYS` in `core/settings/session_changes.py`, group
+  `NEXT_START`): the graphics backend and the
+  surface format (read before Qt exists), the worker processes, the image cache's budget and concurrency, the prefetch
+  depth and the queue's history. Traced 7 Dec: the full rebuild applied none of them for their own sake (its fresh start
+  re-reads the cache and the queue only when the sources changed; `workers.image.enabled` is read again when a worker
+  role restarts; `_load_settings`, which reads the prefetch depth, runs only at the engine's start), so its teardown was
+  waste. The close now keeps the generation and the store holds them for the next start; L7-c labels them from the same
+  set. A source change applied in place at the close re-reads the queue's history and the cache's budget and
+  concurrency, as a fresh start's source initialisation does.
+- Side defect fixed with it: the in-place source rebuild (`engine_handlers.reinitialize_sources_in_place`) claimed a fresh
+  start's steps but only cleared the cache and replaced the prefetcher over it, so a cache budget changed with the
+  sources kept the start's (and the new prefetcher's pending-byte budget, derived from the cache's, with it). It now
+  rebuilds both through the fresh start's own construction (`_initialize_cache_prefetcher`). Test:
+  `tests/test_settings_live_sources_provider_l3c.py` (the budget changed with the sources equals a fresh start's;
+  control: the old route keeps the start's budget).
+- Tests: `tests/test_settings_live_display_keys_l7a.py` (the next picture's quality and its cache key, the rotation pool
+  without the gated transitions and the menu rebuilt, the transitions' tier in the next request, a Visualizer tier in
+  the renewed owner against a fresh start, the start keys held with the generation kept; controls without the entries).
+
+## L7-c as built (7 Dec)
+
+Closed 7 Dec. What Settings stores at once but runs only from the next start says so, from the set the exit classifies
+by: `NEXT_START_KEYS` now lives in `core/settings/session_changes.py` (the engine's classifier imports it; the dialog
+reads it there).
+
+- The one control that writes such a key, the Graphics Backend row, carries `NEXT_START_NOTE` ("Applies At Next
+  Start") from `ui/settings_outside_effects.py`; no other Settings control writes one (the GL bits, triple buffer,
+  workers, cache and queue history have no control).
+- Import Settings can change any of them: `run_settings_import` reads `next_start_values` before and after the import
+  and, when they differ, adds `NEXT_START_IMPORT_NOTE` to its result.
+- Reset To Defaults adds nothing: the backend row shows its own note, and no control shows the other keys.
+- Tests: `tests/test_settings_next_start_labels_l7c.py` (the real Display tab's note; the real import flow over a real
+  store with the popup's modal loop stubbed: a start key changed says so; controls: an import that changes none says
+  nothing, and with the key taken out of the set the same import says nothing; every start key is `NEXT_START` at the
+  exit).
 
 ## Bounded native resource evidence
 
