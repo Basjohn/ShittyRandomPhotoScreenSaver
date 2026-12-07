@@ -1019,6 +1019,17 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   is shown once beneath the Studio window, painted while covered, and comes forward exactly once, after the window is
   gone; no opacity change or material re-applied. Negative control: the former reveal in front is named; a window
   whose retirement fails never leaves Settings behind it.
+- `tests/test_studio_content_ready_reveal.py` — the Studio's content-ready reveal (plan step 7 rung 2) on the real
+  controller, presence and Settings link with recording stand-in surfaces (nothing shown, no native core): a window
+  awaiting content is revealed, and Settings concealed, only after its preview drew (also when the draw came before the
+  first frame), at the bound without a draw, at once for an inspector-only mode or a surface that does not await; the
+  `[STUDIO] live` line names why; a mode switch holds the old window (no input) until the next one is revealed, opens
+  the next at its place and then retires it; a close or a failure during the switch retires both and reveals
+  Settings; a close before the reveal finds Settings never concealed (no native show, no reveal). With the native
+  core (skipped without it): the production window's reveal uncloaks only at the second swapped frame after the
+  request, raises and activates it and clears the no-activation show; the held window swallows input but not a close;
+  the hidden host with `await_content` conceals Settings only after the native preview drew.
+  `test_studio_mode_switch_bindings.py` checks the old window stays until the next one's first frame.
 - `tests/test_studio_camera_survives_edits.py` — every Studio with a camera, curated and Custom, view included and
   not: after orbit / zoom / dolly / pan, a slider drag and a switch keep every camera axis (the controller's view,
   the evaluated frame's values, the stored orbit); a camera row applies only its own value. Negative control: the

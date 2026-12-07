@@ -177,8 +177,10 @@ def test_a_mode_switch_never_evaluates_a_shell_with_studio_missing(settings_tab,
     warnings.phase = "switch"
     old_bridge = weakref.ref(controller.bridge)
     _switch_as_the_mode_picker_does(controller, made[0].host.root, SECOND)
-    assert controller.adapter.mode_id == SECOND and len(made) == 2 and made[0]._retired
+    # The old window is held on screen until the next one is revealed (its first frame here: never cloaked).
+    assert controller.adapter.mode_id == SECOND and len(made) == 2 and not made[0]._retired
     made[1].presented.emit()
+    assert made[0]._retired
     warnings.phase = "retiring window destroyed"
     _drain()                                       # the retiring window's hide and destruction run here
     gc.collect()

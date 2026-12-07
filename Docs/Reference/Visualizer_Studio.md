@@ -12,7 +12,8 @@ Settings session; other profiles retain their existing route until promoted. The
 owned by `Current_Plan.md` L5. References below to `QDialog.exec()` describe the legacy route, not a requirement
 to reintroduce it on the Dashboard. `WindowPresence` and the session must preserve **Settings-concealed-while-Studio-open**
 experience, not display two editor windows simultaneously. Settings
-remains visible until the Studio's FIRST presented frame, then is fully
+remains visible until the Studio is revealed (the content-ready reveal, section 4 Lifecycle: its preview has drawn,
+at most 1.5 s after its first frame), then is fully
 concealed/non-interactive for the entire Studio lifetime; mode-to-mode
 Studio changes must not briefly reveal it. On exit restore the SAME
 Settings QWidget with page, scroll, preset and undo unchanged, using the
@@ -92,7 +93,7 @@ high-potential GPU primitives on the parallel track does not block NF.
 | `ui/studio/controller.py` | `StudioController` (single active instance, open → present → retire lifecycle) and `StudioBridge`, the only object QML sees. Bridge slots are plain methods (no `result=`), per the QML signal → result-slot crash rule. The bridge's `values` is a `StudioValueMap` (`QQmlPropertyMap`): each property id notifies on its own, so a changed value re-evaluates only the bindings that read it. |
 | `ui/studio/native_viewport.py` | `NativeStudioViewport`, the Studio's one viewport: each Studio frame is wrapped as the render snapshot the saver's scene hands its route and drawn by the native core through a `StudioVisualizerRoute` (the saver's `NativeVisualizerRoute`; every Studio frame is shown as one instant, a first frame before the framebuffer is shown at once, a reflecting mode's wallpaper is introduced settled). Under the viewport it paints `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the slot composites into a mode's transparent background or translucent edges. Snapshots (tiles, rendered cards, Copy Frame) are drawn by a second route in the process's hidden native host (`NativeFrameCapture`), at most one per frame and only on request. The viewport needs a window the core hosts; a degraded display opens no Studio. |
 | `ui/studio/transport.py` | Play/pause/scrub/loop on the Studio's own time. No timer: it advances on the surface's `afterAnimating` frame start and requests another frame only while playing. |
-| `ui/studio/surface.py` | `StudioShellHost` (QML engine, shell root and viewport in one `QQuickWindow`), `StudioWindowSurface` (visible window) and `HiddenStudioSurface` (the same shell in the native core's hidden host, used by tests and the capture tools). Same shell, same signals (`frameStarted`, `presented`, `closeRequested`, `lost`, `failed`). |
+| `ui/studio/surface.py` | `StudioShellHost` (QML engine, shell root and viewport in one `QQuickWindow`), `StudioWindowSurface` (visible window) and `HiddenStudioSurface` (the same shell in the native core's hidden host, used by tests and the capture tools). Same shell, same signals (`frameStarted`, `presented`, `revealed`, `closeRequested`, `lost`, `failed`); the visible window is shown cloaked and revealed on request (section 4, Content-ready reveal). |
 | `ui/studio/settings_link.py` | `open_mode_studio` and `VisualizerSettingsStore`, the canonical store over the Visualizers tab (see §4), including Save To <Preset>. |
 | `core/settings/visualizer_preset_file.py` | Shape-preserving edits of an authored preset file (section merge, in-place patching, source-like formatting, `save_changes_to_preset`), shared by the preset repair tool and the Studio's Save To <Preset>. |
 | `ui/studio/presence.py` | `WindowPresence`: conceal/reveal the *same* Settings dialog without ending its `QDialog.exec()` loop (native `SW_HIDE` on Windows; zero opacity plus off-screen move elsewhere). |
@@ -679,14 +680,36 @@ control.
   release step). Opened on Custom, the origin is unknown and only Save Preset As… is offered.
 - **Mode switcher.** Switching modes selects that mode's Settings page (as its pill would) and hands the Studio a new
   canonical store; only enabled modes with an adapter are offered.
-- **Lifecycle.** One Studio at a time (`StudioController.active()`; a second open raises the first). Settings stays
-  visible until the Studio has presented its first frame, then is concealed (never `QDialog.hide()`, which would end
-  Settings' modal loop). The Studio window is application-modal.
+- **Lifecycle.** One Studio at a time (`StudioController.active()`; a second open raises the first). The Studio window
+  is application-modal. Settings is concealed when the Studio is revealed (never `QDialog.hide()`, which would end
+  Settings' modal loop).
+- **Content-ready reveal (7 Dec, plan step 7 rung 2; always on, not a Window Motion toggle).** The shell's first
+  frame is chrome around an empty viewport ("Preparing the production scene…") while the native core builds the mode's
+  units; showing it was the operator's "shell then flash". So the production window is shown **cloaked**
+  (`DWMWA_CLOAK`, `core/windows/dwm_cloak.py`) and without activation (`_q_showWithoutActivating`): it renders, DWM
+  composes nothing of it (no shell, no backdrop rectangle), and Settings stays visible and unchanged beneath it. The
+  controller reveals it when its preview has drawn (the viewport's first `rendered`), at its first frame for an
+  inspector-only mode, or at the bound of 1.5 s after that first frame (`StudioController.REVEAL_BOUND_MS`; a cold
+  pipeline compile then shows the Preparing badge, as before). The surface uncloaks at the **next swapped frame**
+  after the request, so the composed picture already holds the drawn preview (never a partial frame), then raises and
+  activates the window and reports `revealed`; only then is Settings concealed and the controller's `presented`
+  emitted. `[STUDIO] live mode=... N ms after open (drawn | inspector | bound)` records it. A window that cannot be
+  cloaked (another platform, a refused DWM call) reveals at its first frame, which is the former behaviour. The
+  hidden host (`HiddenStudioSurface`) is never on screen: it reveals at its first frame unless a test asks it to await
+  content (`await_content=True`). A close or failure before the reveal finds Settings never concealed: its reveal is a
+  no-op, and Settings still comes forward once the Studio window is gone.
+- **Mode switch keeps the old Studio.** The switch settles the draft, cuts off the old bridge and stops its playback,
+  but **holds the old window** (its last frame on screen, its input swallowed by a window event filter, its
+  `closeRequested` still closing the Studio) while the next mode's window is built cloaked on top at the old window's
+  place (geometry and maximised state). At the new window's reveal the old one is retired (queued hide and
+  destruction, as any retirement), so the swap never shows a shell, a gap or Settings. A close or failure during the
+  switch retires both windows and reveals Settings.
 - **Restore guarantee.** Every exit path (Close button, Esc, window X / Alt+F4, surface loss, open/present failure,
   application quit, Settings dialog destruction) reveals and refreshes the *same* Settings window (page, scroll and
   preset slider intact) right after the edit and playback stop, *before* clip jobs, the window and the models are
   retired, and again (idempotently) in a `finally`, so neither a failing nor a hanging teardown step can leave
-  Settings concealed; a mode switch retires without revealing because the next session follows. Open failures show a
+  Settings concealed; a mode switch retires without revealing because the next session follows (the old window stays
+  until the next one is revealed, see Mode switch keeps the old Studio). Open failures show a
   "Studio Unavailable" popup over Settings.
 - **One transition out (8 Nov).** While the Studio window is still on screen (`surface.covering_window()`), the reveal
   shows Settings *beneath* it: natively without activation (`SW_SHOWNOACTIVATE`), z-ordered directly under the Studio

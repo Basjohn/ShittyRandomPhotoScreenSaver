@@ -435,6 +435,17 @@ class WindowPresence:
                 logger.exception("[STUDIO] Reveal input watch unavailable")
         self.repaint_revealed()
 
+    @property
+    def forward_pending(self) -> bool:
+        """Settings waits for a Studio window to go before it comes forward."""
+        return self._forward_pending
+
+    def forward_after_covering(self) -> None:
+        """A Studio closed before it was revealed: Settings was never concealed (``reveal`` is a no-op), but a Studio
+        window on screen covers it, so it still comes forward once that window is gone (``bring_forward``)."""
+        if not self.concealed:
+            self._forward_pending = True
+
     def _end_watch(self) -> None:
         watch, self.watch = self.watch, None
         if watch is not None:
