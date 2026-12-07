@@ -15,8 +15,7 @@ tick; ``*_self`` rows subtract the nested rows. Payload sizes and populations ar
 
 ``--alloc`` instead traces Python/NumPy allocations (tracemalloc; slows every phase, so timings are omitted) and
 reports the peak bytes each tick allocates. ``--profile N`` prints the top N functions by cumulative time under
-cProfile (also slowed; use it to localise, not to rank). ``--set KEY=JSON`` overrides the preset like
-``extruded_bubble_capture.py``. Presets are operator-authored workloads: record which one was used, never pin values.
+cProfile (also slowed; use it to localise, not to rank). ``--set KEY=JSON`` overrides one of the preset's settings. Presets are operator-authored workloads: record which one was used, never pin values.
 
 Scope: CPU work of the logical side only, on one thread, with no render thread competing for the GIL. It cannot show
 GL/driver cost or cross-thread contention; ``tools/extruded_bubble_capture.py --passes`` times the GPU passes.

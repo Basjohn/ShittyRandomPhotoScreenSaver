@@ -63,7 +63,7 @@ Live, ordered work only.
 - The admitted native-core/WSL2 port slice is complete (operator, 4 Dec): the native module, transport and worker were
   verified; the frozen products, DEB/AppImage paths and packaged identity were exercised; and the product ran visibly
   under WSLg/software Vulkan.
-- [`Linux_Plan.md`](Linux_Plan.md#2-ordered-checklist) remains the sole owner of residual Linux distribution and narrow
+- [`Linux_Plan.md`](Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up) remains the sole owner of residual Linux distribution and narrow
   provider/functionality work (for example Flatpak/FUSE/release integration or provider-specific verification); none of
   that is a global gate for Settings.
 - **Windows continuity at every merged checkpoint, including an interrupted task**, remains binding
@@ -343,8 +343,8 @@ Checklist
   near-lens fade (8.4), switch GUI/resource gaps (step 6), then Neon Lake's reflected-sky work (8.3 round 2). Retakes
   requiring real displays retain the existing operator hold.
 - [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
-  replacement store; stale `test_qtquick_runtime_reality` expectation for removed `visualizer_telemetry`. The Python
-  renderer deletion is landed; neither its implementation nor recording recovery remains live work.
+  replacement store. The Python renderer deletion is landed; neither its implementation nor recording recovery remains
+  live work.
 - Working rules (operator, 21 Nov; handbook 7a and section 3-4, proof guide section 3): critical path only; related
   work to the agent that holds it, unrelated to a fresh one; regression guards only after acceptance; unattended runs at
   once; briefs name the owning checklists, merges check the report bullet by bullet against the cited evidence; ABI
@@ -370,8 +370,6 @@ Checklist
     Find the importer; drop it if the product does not need PyOpenGL there.
   - [ ] Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`; kept out of the
     strict warm-unit test); run starts are ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
-  - [ ] Decide on the record-only Python GL code still kept in `fullscreen_pass_check.py:504` and
-    `transition_route_check.py:462/529/1314` (keep as record, or delete).
   - [ ] 16 startup GL program-cache entries match no core program (likely Qt Quick's own): attribute them.
   - [ ] Burn's shipped media strip predates the current Burn transition: regenerate it with
     `tools/native_transition_capture.py`.
@@ -390,11 +388,11 @@ Checklist
   medium findings, then the Build Foundry's port from Tkinter to PySide6.
 - [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`
   leaves only `work/index_<api>.json`, the report and `failing_frames/` in the evidence (no `frames_*.bin`),
-  `owner_render_parity.py --native-only` completes with `_LastFrame`, and `bubble_display_wide_response.py` /
-  `extruded_bubble_music_response.py` publish through `evidence_media`. The judged `--native` run still spills the whole
+  `owner_render_parity.py --native-only` completes with `_LastFrame`, and `extruded_bubble_music_response.py`
+  publishes through `evidence_media`. The judged `--native` run still spills the whole
   take to owner scratch until it exits (transient).
 - [ ] Bubble's fast-proof baseline and record check (found by the C guard, 22 Nov):
-  - [ ] The accepted `native_render_parity.json` used by `--accepted` predates the card quad (ABI 31/32), so no frame
+  - [ ] The accepted `native_render_parity.json` used by `--against` predates the card quad (ABI 31/32), so no frame
     keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main, with input 22's
     tracked exception, and point the guide's Bubble guard command at it.
 - [ ] Defect (operator): in the Dashboard profile, clicking a link kills the cursor halo completely. Root-cause and fix
@@ -441,7 +439,10 @@ Checklist
   type guard.
 - [ ] `test_visualizer_owner_render_parity` (bubble, extruded_spectrum, sphere, shockwave_grid, waveform_ribbon): the
   first pixel differs at frame 1, 7 or 73 in a loaded run, while the logical digests are equal; each passes alone.
-  Attribute it on the native pixel path when it recurs.
+  Recurred in the second 7 Dec run (`logs/pytest_chunked/20261207_151121_7d7c848b/` batch 9: oscilloscope, sphere and
+  extruded_spectrum, first difference at frame 1 or 3, digests equal), so it is due: attribute it on the native pixel
+  path. That run's other reds were a source edit landing mid-run (b73d44b64's `borderless_corner_radius`) and two guard
+  reds (fixed in 4e428eaba).
 
 #### Settings persistence: remaining defects and validation
 
@@ -479,10 +480,9 @@ Checklist
   rejects the physical binding as unavailable; the report then stops at missing worker publications. Include the
   resolved binding and its rejection reason in the receipt so a routing failure can be distinguished from an admitted
   Visualizer that stopped drawing.
-- [ ] Reconcile the raw-thread policy check with the existing PacketMailbox wake thread and its lifecycle owner.
-  `tests/unit/test_policy_compliance.py` flags `core/visualizer_engine/packet_mailbox.py:472`.
-- [ ] Re-baseline after Qt 6.12.0 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
-  baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump. Run it once on main (lead or Medium
+- [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
+  baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump (its `surfaces` and `node_path` cases
+  went with the Python draw at N5.2h). Run it once on main (lead or Medium
   slot; no load), record new baselines with system usage before the next shared-path comparison. N2.3's Spectrum
   per-frame reads and N1.6's GL-call cuts were measured without a 6.12 baseline: compare Spectrum against the new one.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite cleanup,
@@ -520,10 +520,6 @@ Checklist
   begin). (7) The combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail
   actions, Media projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the
   plan is this box.
-- [ ] Layer L declaration for Waveform Ribbon (`UNPROVEN_HERE`; "Milestone reds of 29 Nov"): it leaves at least 31
-  delivered settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds
-  it in `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
-  Cheap or Medium; no long takes.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14, AC-15 and AC-16 (same checklist).
 
@@ -978,7 +974,8 @@ Checklist
     changing either path. Use the proof in `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` and retain the
     operator's intended fullscreen density and breathing improvements.
   - [ ] Ambience-off reads higher than ambience-on at 4K: variant b differs from variant a in many settings, so measure
-    one frame with only the ambience switched (`bubble_check.py` `COST_RUNS`).
+    one frame with only the ambience switched (`bubble_cost_matrix.py`; `bubble_check.py`'s `_VARIANT` has
+    `empty_twice`).
   - [ ] Conditional optimisation gate (operator, 16 Nov; after accepted parity and the per-pass cost check, before
     NF): name the measured Bubble-owned cost and its baseline first; a no-change result closes it. Full text
     (baseline, music matrix, exact-fidelity and speed proofs) in the Backlog section.
@@ -1903,9 +1900,6 @@ Other lead runs:
   `settings_migration_audit.py` CLI (keep `resolvable_key_gaps`).
 - [ ] Trim the dead record-mode branches of `backdrop_pyramid_check.py`, `transition_route_check.py` and
   `fullscreen_pass_check.py` (they import deleted modules); keep `transition_references.py` (the frozen oracle).
-- [ ] Fix the stale doc citations: `Spec.md:388` (deleted clip smoke), `Docs/Guides/Visualizer_Labs.md`,
-  `Docs/Reference/Bubble_Gradient.md`, `Tooling.md:446` (deleted gradient mapper lab), the `eb_logical_cost_probe.py`
-  docstring, Tooling.md's claim that every qtquick smoke opens a window, `tests/chunk_duration_baseline.json:614`.
 
 ### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 
@@ -1936,13 +1930,6 @@ Other lead runs:
   and corrupted-object recovery.
 
 - [ ] The 1.5 s preparation bound on a cold shader cache (34 units land at 1.22-1.28 s warm, close to the bound).
-- [ ] PyOpenGL's `GL_TIMEOUT_IGNORED` has the wrong value (`glWaitSync` rejects it): the move uses the GL spec's
-  value; record it where GL constants are shared so nothing else takes PyOpenGL's.
-
-### 1C.4 Spline Curve's white lines show about one pixel into the card border (R-191, R-192)
-
-- [ ] The tests that open windows were not run on the merge (`test_qtquick_visualizer_clip_smoke.py`, Neon Lake's
-  `actual_neon_qsg_pixels`): run them hidden at the next milestone run.
 
 ### 1C.8 Neon Lake: the water's edge and face lines can be hidden completely
 
@@ -2403,7 +2390,7 @@ Other lead runs:
 #### Engine worker and platform (reopen only on evidence; no simple test exists)
 
 - Linux engine-worker verification from the admitted port is recorded in
-  [`Linux_Plan.md` §2](Linux_Plan.md#2-ordered-checklist): Debian WSL2 transport/worker, packaged identity and
+  [`Linux_Plan.md` §2](Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up): Debian WSL2 transport/worker, packaged identity and
   software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the engine
   worker here only on new product evidence. `--viz-in-process` remains the diagnostic escape. No duplicate Watchlist
   dispatch.
@@ -2423,7 +2410,7 @@ Other lead runs:
 
 **Context**
 
-- `test_neon_lake_renderer.py` (once, pass-5 merge gate) and `test_neon_scene_materials.py` (once, pass-5 branch) failed
+- `test_neon_lake_renderer.py` (once, pass-5 merge gate) failed
   under parallel load and passed alone; the re-run overwrote each log, so the failing test is unknown (most likely a QSG
   clip probe timing out).
 
@@ -3151,10 +3138,6 @@ Other lead runs:
   `tests/test_visualizer_owner_render_parity.py` (the `extruded_spectrum` worker-path case): 160 s isolated timeouts,
   not proven deadlocks; collect the last-test log, faulthandler output and a dump, isolate the parametrization, no
   broad worker rewrite, native worker stays dormant.
-- [ ] `tests/unit/test_policy_compliance.py::TestThreadingPolicyCompliance::test_no_raw_threading_in_production_code`
-  flags the named daemon wake-listener thread in `core/visualizer_engine/packet_mailbox.py`. Decide whether it is a
-  permitted mechanism or a real policy violation (see the Backlog's N5.6 audit lows: `listener_threads.py`) before
-  exempting or refactoring it.
 
 ## Operator execution and evidence rules
 

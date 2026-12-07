@@ -214,7 +214,7 @@ For reactivity regressions, use the durable Bubble/Visualizer contracts and Hist
 
 ## 5. Shell / clip
 
-Current modes are CARD + CARD_INTERIOR. Custom GL stays above card fill, below border and inside the rounded inner path.
+Card modes are CARD + CARD_INTERIOR: their drawing stays above card fill, below border and inside the rounded inner path. Voxel Sphere and Extruded Spectrum are FRAMELESS + VIEWPORT_RECT (`core/settings/visualizer_mode_registry.py`).
 Use the native core's clip; do not revive the failed QSGClipNode handoff or shrink authored
 content geometry to hide bleed.
 

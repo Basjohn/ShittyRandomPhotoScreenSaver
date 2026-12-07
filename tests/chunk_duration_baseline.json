@@ -611,7 +611,6 @@
  "test_qtquick_visualizer_all_five_owner_chain.py": 5.56,
  "test_qtquick_visualizer_all_modes.py": 2.33,
  "test_qtquick_visualizer_bubble.py": 2.33,
- "test_qtquick_visualizer_clip_smoke.py": 108.64,
  "test_qtquick_visualizer_custom_geometry_regressions.py": 2.45,
  "test_qtquick_visualizer_devcurve.py": 2.54,
  "test_qtquick_visualizer_double_click.py": 2.28,
