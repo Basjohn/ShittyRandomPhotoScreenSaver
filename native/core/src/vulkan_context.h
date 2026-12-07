@@ -72,6 +72,8 @@ QByteArray vulkanInstanceCreateJson(bool validation, bool shaderAccesses = false
 // Destroys the process instance; refused while a device lives. Returns the steps and the message counts.
 QByteArray vulkanInstanceDestroyJson();
 bool vulkanInstanceExists();
+// The adopting QVulkanInstance of the process instance (QRhi and Qt Quick see this one); null before it exists.
+QVulkanInstance *processVulkanInstance();
 // The phase the debug messages that follow are counted under (any thread may log; the counters are guarded).
 void vulkanSetPhase(const QString &phase);
 int vulkanLiveDevices();

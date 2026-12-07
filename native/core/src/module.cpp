@@ -32,6 +32,7 @@
 #include "mode_schema.h"
 #include "packet_reader.h"
 #include "pipeline_cache.h"
+#include "pipeline_prime.h"
 #include "process_counters.h"
 #include "rhi_owned.h"
 #include "scene_targets.h"
@@ -1806,6 +1807,29 @@ PyObject *pipeline_cache_self_test(PyObject *, PyObject *args)
     QByteArray result;
     Py_BEGIN_ALLOW_THREADS // its two writer threads replace the file while it reads
     result = srpss_core::pipelineCacheSelfTestJson(dir);
+    Py_END_ALLOW_THREADS
+    return pyJson(result);
+}
+
+// ------------------------------------------------- step 6: first pipeline creates off the render thread (rung 1)
+
+PyObject *pipeline_prime_probe(PyObject *, PyObject *args)
+{
+    const char *vertex = nullptr;
+    Py_ssize_t vertexLength = 0;
+    const char *fragment = nullptr;
+    Py_ssize_t fragmentLength = 0;
+    const char *options = nullptr;
+    Py_ssize_t optionsLength = 0;
+    if (!PyArg_ParseTuple(args, "y#y#s#", &vertex, &vertexLength, &fragment, &fragmentLength, &options,
+                          &optionsLength))
+        return nullptr;
+    const QByteArray vertexQsb(vertex, qsizetype(vertexLength));
+    const QByteArray fragmentQsb(fragment, qsizetype(fragmentLength));
+    const QByteArray optionsJson(options, qsizetype(optionsLength));
+    QByteArray result;
+    Py_BEGIN_ALLOW_THREADS // seconds of driver compiles
+    result = srpss_core::pipelinePrimeProbeJson(vertexQsb, fragmentQsb, optionsJson);
     Py_END_ALLOW_THREADS
     return pyJson(result);
 }
@@ -3753,6 +3777,10 @@ PyMethodDef methods[] = {
       "(directory) -> JSON str: N3.6's GPU-free test of the core's pipeline cache file (the format's accept and every "
       "refusal, the round trip, two writers replacing it while it is read) in directory "
       "(tests/test_native_core_pipeline_cache.py)." },
+    { "pipeline_prime_probe", pipeline_prime_probe, METH_VARARGS,
+      "(vertex_qsb, fragment_qsb, options_json) -> JSON str: step 6 rung 1 (harness only, GPU, Vulkan process "
+      "instance first): whether a pipeline compiled on one QRhi makes its create on another QRhi of the same device "
+      "fast (pipeline_prime.h; native/core/python/pipeline_prime_check.py)." },
     { "pipeline_cache_directory", pipeline_cache_directory, METH_VARARGS,
       "(directory=None) -> str: the core's pipeline cache directory for devices made afterwards; a directory (harness "
       "only) replaces it, an empty string restores Qt Quick's own (<CacheLocation>/qtpipelinecache-<abi>)." },

@@ -108,6 +108,7 @@ set(_sources
     src/post_stages.cpp
     src/job_service.cpp
     src/pipeline_cache.cpp
+    src/pipeline_prime.cpp
     src/rhi_owned.cpp
     src/item_notifier.cpp
     src/program_blocks.cpp

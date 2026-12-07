@@ -755,6 +755,11 @@ bool vulkanInstanceExists()
     return g_instance != nullptr;
 }
 
+QVulkanInstance *processVulkanInstance()
+{
+    return g_instance ? g_instance->adopted.get() : nullptr;
+}
+
 void vulkanSetPhase(const QString &phase)
 {
     if (g_instance)
