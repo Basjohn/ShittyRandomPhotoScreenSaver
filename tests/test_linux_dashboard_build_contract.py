@@ -159,8 +159,32 @@ def test_installing_and_uninstalling_dashboard_preserves_existing_screensaver(tm
     assert shared.is_file(), "uninstalling Dashboard must not wipe the other installed profile's preset tree"
 
 
+def _native_artifact(root: Path) -> Path:
+    """A downloaded native run artifact's layout: the module, its shaders and the run's manifest."""
+    payload = root / "release" / "linux" / "native_module"
+    (payload / "shaders").mkdir(parents=True)
+    (payload / "_srpss_native_core.abi3.so").write_bytes(b"native core stand-in")
+    (payload / "shaders" / "scene.spv").write_bytes(b"shader stand-in")
+    (root / "remote_build_manifest.json").write_text('{"github_run_id": "4242"}', encoding="utf-8")
+    return root
+
+
+def test_linux_build_refuses_a_product_without_an_explicit_native_artifact(tmp_path: Path, monkeypatch) -> None:
+    """The product carries one validated native run: no artifact or receipt, no build and no product folder."""
+    ran = []
+    monkeypatch.setattr(linux_build.subprocess, "run", lambda *args, **kwargs: ran.append(args))
+    with pytest.raises(SystemExit, match="Explicit validated native artifact is required"):
+        linux_build.build(tmp_path, 2, False, "screensaver")
+    assert ran == [] and not list(tmp_path.glob("SRPSS-*"))
+
+
 def test_linux_build_publishes_separate_profile_tarballs_without_interference(tmp_path: Path, monkeypatch) -> None:
-    """Exercise the real build folder/publish/tar logic with a deterministic stand-in for Nuitka."""
+    """Exercise the real build folder/native placement/publish/tar logic with deterministic stand-ins for Nuitka,
+    the native run's validation, the BZip runtime and the packaged probe (each has its own tests). The validated
+    native core and its identity are in the payload before the payload check and the probe, and the archive is
+    written only after both."""
+    from tools import artifact_paths, github_remote_build, linux_product_proof
+
     def fake_nuitka_run(command, *, cwd, check):
         assert check and cwd == linux_build.REPO
         if "nuitka" not in command:
@@ -177,16 +201,52 @@ def test_linux_build_publishes_separate_profile_tarballs_without_interference(tm
     def fake_extras(folder: Path, profile: str):
         (folder / "install.sh").write_text(linux_build.install_script(profile), encoding="utf-8")
 
+    artifact = _native_artifact(tmp_path / "native_artifact")
+    receipt = tmp_path / "native-run-identity.json"
+    receipt.write_text("{}", encoding="utf-8")
+    commit = "a" * 40
+    validated, checked, probed = [], [], []
+
+    def fake_validate(root, native, product_commit, run_id, run_attempt, run_receipt):
+        validated.append((root, native, product_commit, run_id, run_attempt, run_receipt))
+        return {"native_run_id": run_id, "product_commit": product_commit}
+
+    def placed(dist: Path) -> None:
+        native = dist / "rendering" / "native"
+        assert (native / "_srpss_native_core.abi3.so").read_bytes() == b"native core stand-in"
+        assert (native / "shaders" / "scene.spv").is_file()
+        assert (native / "remote_build_manifest.json").is_file()
+        assert '"native_run_id": "4242"' in (native / "product_native_identity.json").read_text(encoding="utf-8")
+        assert (dist / "install.sh").is_file()
+        assert not dist.with_name(dist.name + ".tar.gz").exists()        # checked before anything is published
+
+    def fake_payload_contract(dist: Path, profile: str, proof: Path) -> None:
+        placed(dist)
+        checked.append(profile)
+
+    def fake_probe(binary: Path, report: Path) -> dict:
+        placed(binary.parent)
+        probed.append(binary.name)
+        return {}
+
     monkeypatch.setattr(linux_build.subprocess, "run", fake_nuitka_run)
     monkeypatch.setattr(linux_build, "_write_payload_extras", fake_extras)
+    monkeypatch.setattr(linux_build, "bundle_bzip_runtime", lambda dist: {})
+    monkeypatch.setattr(linux_build, "assert_payload_contract", fake_payload_contract)
+    monkeypatch.setattr(github_remote_build, "validate_linux_product_native", fake_validate)
+    monkeypatch.setattr(linux_product_proof, "run_probe", fake_probe)
+    monkeypatch.setattr(artifact_paths, "evidence_dir", lambda *parts: tmp_path / "evidence" / "_".join(parts))
     outputs = {}
     for profile, binary, suffix in (("screensaver", "srpss-screensaver", "-screensaver"), ("dashboard", "srpss-dashboard", "-dashboard")):
-        product = linux_build.build(tmp_path, 2, False, profile)
+        product = linux_build.build(tmp_path, 2, False, profile, native_artifact=artifact, native_run_id="4242",
+                                    native_run_attempt="1", native_run_receipt=receipt, product_commit=commit)
         assert product.name == f"SRPSS-{linux_build._app_version()}-linux{suffix}-x86_64"
         assert (product / binary).read_bytes() == f"built:{linux_build.PROFILES[profile][0]}".encode()
         archive = product.with_name(product.name + ".tar.gz")
         assert archive.is_file() and archive.stat().st_size > 0
         outputs[profile] = product
+    assert validated == [(linux_build.REPO, artifact, commit, "4242", "1", receipt)] * 2
+    assert checked == ["screensaver", "dashboard"] and probed == ["srpss-screensaver", "srpss-dashboard"]
     assert outputs["screensaver"] != outputs["dashboard"]
     assert (outputs["screensaver"] / "srpss-screensaver").is_file()
     assert (outputs["dashboard"] / "srpss-dashboard").is_file()
@@ -309,7 +369,7 @@ def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, bi
         def kill(self):
             self.returncode = -9
 
-    def install_or_probe(argv, **kwargs):
+    def install(argv, **kwargs):
         assert argv[0] == str(product / "install.sh")
         home = Path(kwargs["env"]["HOME"])
         install_id = next(values[2] for values in linux_build.PROFILES.values() if values[1] == binary)
@@ -330,14 +390,31 @@ def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, bi
                 draw.rectangle((x, 0, x + 8, 179), fill=(x % 170 + 50, 110, 220))
         picture.save(target)
 
+    install_id = next(values[2] for values in linux_build.PROFILES.values() if values[1] == binary)
+    installed = tmp_path / "work" / "home" / ".local" / "opt" / install_id / binary
+    probes, traces = [], []
+
+    def probe(target, report, *, env, launch_path):
+        # The packaged native identity is read from the installed binary through its launch path, never install.sh.
+        assert target == installed and launch_path == installed and target.read_bytes() == b"installed binary"
+        probes.append(report)
+        return {"native_module": "identity stand-in"}
+
+    def draw_proof(trace):
+        traces.append(trace)
+        return {"native_presented_cycles": 2, "completed_transition_runs": [[0, 1]]}
+
     monkeypatch.setattr(smoke.lh, "require_linux", lambda: None)
     monkeypatch.setattr(smoke.lh, "child_env", lambda *args: {"DISPLAY": ":95"})
-    monkeypatch.setattr(smoke.lh, "start_xvfb", lambda *args: SimpleNamespace(terminate=lambda: None))
+    monkeypatch.setattr(smoke.lh, "start_xvfb", lambda *args: SimpleNamespace(terminate=lambda: None,
+                                                                             wait=lambda timeout=None: 0))
     monkeypatch.setattr(smoke.lh, "copy_repo_images", lambda path: None)
     monkeypatch.setattr(smoke.lh, "seed_profile", lambda *args, **kwargs: profiles.append(kwargs["application"]))
     monkeypatch.setattr(smoke.lh, "grab_screen", screenshot)
-    monkeypatch.setattr(smoke.subprocess, "run", install_or_probe)
+    monkeypatch.setattr(smoke.subprocess, "run", install)
     monkeypatch.setattr(smoke.subprocess, "Popen", FakeProcess)
+    monkeypatch.setattr(smoke, "run_probe", probe)
+    monkeypatch.setattr(smoke, "_native_draw_proof", draw_proof)       # its own trace tests: test_build_linux_product_proof
     monkeypatch.setattr(smoke, "_xvfb_gl46_available", lambda env: (True, "OpenGL Core 4.6"))
     monkeypatch.setattr(smoke, "SHOT_SECONDS", (0, 0))
     monkeypatch.setattr(smoke.time, "sleep", lambda seconds: None)
@@ -347,7 +424,11 @@ def test_linux_smoke_uses_pixels_not_frozen_logs(monkeypatch, tmp_path: Path, bi
 
     assert smoke.main([str(product)]) == 0
     assert profiles == ["Dashboard" if binary == "srpss-dashboard" else "Screensaver"]
+    assert probes == [out / "native_probe.json"]
     assert len(screenshots) >= 2
-    assert any("/s" in proc.argv for proc in processes)
+    saver = next(proc for proc in processes if "/s" in proc.argv)
+    assert saver.argv[0] == str(installed) and "--frame-trace" in saver.argv
+    assert traces == [out / "logs" / "screensaver_frame_trace.bin"]
+    assert '"native_module": "identity stand-in"' in (out / "native_acceptance.json").read_text(encoding="utf-8")
     assert any("/c" in proc.argv for proc in processes)
     assert not list(tmp_path.rglob("*.logging.cfg"))
