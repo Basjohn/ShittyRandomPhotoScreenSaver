@@ -704,15 +704,14 @@ bool PrimeBatch::hasPending() const
 void PrimeBatch::finish(qsizetype unit, PrimeState state, qint64 ns)
 {
     m_ns[unit] = ns;                          // before the state's edge (the render thread reads it after)
-    m_states[unit].storeOrdered(int(state));
+    m_states[unit].fetchAndStoreOrdered(int(state));
     if (m_progress) {
         m_progress->edges.fetchAndAddOrdered(1);
         m_progress->running.fetchAndAddOrdered(-1);
     }
     // The render thread named this unit before its last look at the state: it asks for no frame of its own while it
     // waits, so this end asks for its next record (the item's queued update; nothing once the item is gone).
-    if (m_awaited.loadOrdered() == int(unit) && m_awaited.testAndSetOrdered(int(unit), -1) && m_notifier
-        && !released())
+    if (m_awaited.testAndSetOrdered(int(unit), -1) && m_notifier && !released())
         m_notifier->jobFinished();
 }
 

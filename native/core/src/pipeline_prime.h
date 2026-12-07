@@ -146,6 +146,9 @@ public:
     qsizetype usable() const { return m_usable; }
     const PrimeRecipe &recipe(qsizetype unit) const { return m_recipes.at(unit); }
     PrimeState state(qsizetype unit) const { return PrimeState(m_states[unit].loadAcquire()); }
+    // The look after await(): a sequentially consistent read (QAtomicInteger has no ordered load; an ordered
+    // read-modify-write of nothing is one), so it and finish()'s ordered state write and name read are totally ordered.
+    PrimeState stateAfterAwait(qsizetype unit) const { return PrimeState(m_states[unit].fetchAndAddOrdered(0)); }
     qint64 primeNs(qsizetype unit) const { return m_ns[unit]; } // after a terminal state() (written before it)
     bool released() const { return m_released.loadAcquire() != 0; }
 
@@ -159,14 +162,14 @@ public:
     void abandonRest();
 
     // Render thread.
-    void await(qsizetype unit) { m_awaited.storeOrdered(int(unit)); }
+    void await(qsizetype unit) { m_awaited.fetchAndStoreOrdered(int(unit)); }
     bool claim(qsizetype unit);  // Pending -> Abandoned (the in-frame create takes it); false: taken already
     void release();              // the build goes or finished warming: nothing Pending runs any more
 
 private:
     const QList<PrimeRecipe> m_recipes;
     qsizetype m_usable = 0;
-    std::unique_ptr<QAtomicInteger<int>[]> m_states;
+    std::unique_ptr<QAtomicInteger<int>[]> m_states; // mutable through stateAfterAwait's ordered read
     std::unique_ptr<qint64[]> m_ns;
     qsizetype m_next = 0;        // job thread (under the service's lock)
     QAtomicInteger<int> m_awaited { -1 };

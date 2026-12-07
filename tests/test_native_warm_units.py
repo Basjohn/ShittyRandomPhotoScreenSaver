@@ -358,15 +358,16 @@ def _primes_go_with_their_build(cpp: str, prime: str) -> bool:
             and "    if (ok)\n        queuePrimes(rhi);" in cpp
             and "dropPrimes();                             // ABI 59: a previous build's" in cpp
             and "kPrimeWaitNs" in holds and "m_prime->claim(unit);" in holds
-            and holds.find("m_prime->await(unit);") < holds.rfind("m_prime->state(unit)")
-            and finish.find("m_states[unit].storeOrdered(") < finish.find("m_awaited.loadOrdered() == int(unit)"))
+            and 0 <= holds.find("m_prime->await(unit);") < holds.find("m_prime->stateAfterAwait(unit)")
+            and 0 <= finish.find("m_states[unit].fetchAndStoreOrdered(")
+            < finish.find("m_awaited.testAndSetOrdered(int(unit), -1)"))
 
 
 def test_a_builds_primes_go_with_it_and_a_waited_unit_is_never_lost():
     # The batch is released with the build (its units name the build's pipelines), queued only for a build that
     # succeeded, and a unit the warm step waits on is bounded (kPrimeWaitNs, then in-frame). The wake is never lost:
     # the render thread names the unit before its last look at the state, the job thread sets the state before it
-    # reads the name (both sequentially consistent).
+    # takes the name (every one an ordered read-modify-write: QAtomicInteger has no ordered plain load or store).
     cpp, prime = _source("mode_content.cpp"), _source("pipeline_prime.cpp")
     assert _primes_go_with_their_build(cpp, prime)
     # Negative controls: a release that keeps the batch, and a name read before the state is set.
@@ -374,7 +375,7 @@ def test_a_builds_primes_go_with_it_and_a_waited_unit_is_never_lost():
     kept = cpp.replace(release, release.replace("    dropPrimes();", "", 1))
     assert not _primes_go_with_their_build(kept, prime)
     finish = _function(prime, "void PrimeBatch::finish(")
-    racy = finish.replace("    m_states[unit].storeOrdered(int(state));\n", "")
+    racy = finish.replace("    m_states[unit].fetchAndStoreOrdered(int(state));\n", "")
     racy = racy.replace("        m_notifier->jobFinished();", "        m_notifier->jobFinished();\n"
-                        "    m_states[unit].storeOrdered(int(state));")
+                        "    m_states[unit].fetchAndStoreOrdered(int(state));")
     assert not _primes_go_with_their_build(cpp, prime.replace(finish, racy))

@@ -8714,7 +8714,7 @@ bool ModeContent::primeHolds(qsizetype unit)
     // Named before the last look: the job thread's end of this unit either sees the name (and asks for the next
     // record) or ended before this look (which then sees it).
     m_prime->await(unit);
-    state = m_prime->state(unit);
+    state = m_prime->stateAfterAwait(unit);
     return primeTerminal(state) ? counted(state) : true;
 }
 
