@@ -86,9 +86,12 @@ def check_owners():
     scene = (ROOT / "rendering/gl_programs/extruded_bubble_scene.py").read_text(encoding="utf-8")
     spheres = (ROOT / "rendering/gl_programs/scene3d_spheres.py").read_text(encoding="utf-8")
     shaders = (ROOT / "rendering/gl_programs/extruded_bubble_program.py").read_text(encoding="utf-8")
-    renderer = (ROOT / "rendering/quick/visualizer/implementations/extruded_bubble.py").read_text(encoding="utf-8")
+    # The Python renderer is gone (5a023f75b): the native values are the owner of the camera, lens shift and near CoC
+    # (the terms module keeps LENS_SHIFT).
+    renderer = (ROOT / "rendering/native/extruded_bubble_values.py").read_text(encoding="utf-8")
+    terms = (ROOT / "rendering/quick/visualizer/implementations/extruded_bubble.py").read_text(encoding="utf-8")
     assert "FOV_Y_DEGREES = 45.0" in scene
-    # The renderer's camera is the scene's one assembly (``parameter_camera``, N0.4), the physical camera at the
+    # The camera is the scene's one assembly (``parameter_camera``, N0.4), the physical camera at the
     # authored lens with the surface bound from the light type.
     assert 'parameter_camera(parameters, width / height' in renderer
     assert 'fov_y_degrees=float(_p(parameters, "camera_fov")),' in scene
@@ -96,13 +99,13 @@ def check_owners():
     assert 'return physical_camera(' in scene
     assert 'camera_look_pan(' not in renderer
     assert 'uEye' in shaders and 'aSphere.xyz - uEye' in shaders
-    assert 'LENS_SHIFT: tuple[float, float] = (0.0, 0.0)' in renderer and 'shift = LENS_SHIFT' in renderer
+    assert 'LENS_SHIFT: tuple[float, float] = (0.0, 0.0)' in terms and 'shift = tuple(float(v) for v in eb.LENS_SHIFT)' in renderer
     assert "float sceneNearCircle(float frontDepth, float focus, float aperture, float pixelScale)" in spheres
     assert "sceneNearCircle(depth - sphere.w, focus, aperture, circleScale)" in shaders
     assert "ebLens(vec4(centre, aLensRadius), uProjection, uFrameSize," in shaders
     assert "bool near_ = aExtra.y < 0.5 && coc > 1.5;" in shaders
     assert "(coc > 1.5) != (uNearLayer > 0.5)" in shaders  # clusters too
-    assert '"uNearCoc": 22.0 * optical_height / 941.0' in renderer
+    assert 'near_coc, near_max = 22.0 * optical / 941.0' in renderer
 
 
 def inspect(selection: list[tuple[str, int]] | None = None):
