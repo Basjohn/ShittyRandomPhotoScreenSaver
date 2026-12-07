@@ -16,7 +16,9 @@ Display 0 is rare: the lead only, through ``--allow-primary``, never in a test, 
   click, right click, double click at device-pixel client coordinates or at a named item's centre); never global
   input, and the system cursor is never moved; an event filter records what the window received;
 * **logs and the frame trace** (``--frame-trace`` is always on) in the run folder, ``d1_state.json`` (reveal, every
-  step and its result, the self-exit), ``summary.json`` and a verdict.
+  step and its result, the self-exit), ``summary.json`` and a verdict;
+* **cold native pipelines** with ``--salt-packs``: every shader pack the saver hands the native core salted with one
+  salt for the run (``tools/pack_salt.py``, harness only), recorded in ``plan.json`` and ``pack_salt.json``.
 
 Fail closed, everything torn down on every path:
 
@@ -60,7 +62,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from tools import artifact_paths, evidence_media  # noqa: E402
+from tools import artifact_paths, evidence_media, pack_salt  # noqa: E402
 from tools import visualizer_live_check as live_check  # noqa: E402
 from tools.live_check_settings_roundtrip import EXIT_AFTER_REASON  # noqa: E402
 from tools.run_matrix import FAULT_RE, SAFE_FLAGS  # noqa: E402
@@ -1275,11 +1277,20 @@ def _runner(args) -> int:
     driver = D1Driver(args.step, display=args.display, out=out, crops=args.crop, item=args.item,
                       crop_size=args.crop_size, zoom=args.zoom)
     driver.install()
-    with contextlib.ExitStack() as stack:
-        if args.clip != "none":
-            live_check.install_recorded_music(stack, Path(args.clip), clip_start=args.clip_start,
-                                              seconds=args.seconds, app_args=args.app_arg)
-        runpy.run_path(str(ROOT / entry), run_name="__main__")
+    salter = None
+    if getattr(args, "salt_packs", None) is not None:
+        # Step 6 rung 3: every pack this process hands the native core salted (tools/pack_salt.py), before the app.
+        salter, _uninstall = pack_salt.install(args.salt_packs, floats=args.salt_floats,
+                                               record_path=out / pack_salt.RECORD_NAME)
+    try:
+        with contextlib.ExitStack() as stack:
+            if args.clip != "none":
+                live_check.install_recorded_music(stack, Path(args.clip), clip_start=args.clip_start,
+                                                  seconds=args.seconds, app_args=args.app_arg)
+            runpy.run_path(str(ROOT / entry), run_name="__main__")
+    finally:
+        if salter is not None:
+            salter.write(out / pack_salt.RECORD_NAME)
     return 0
 
 
@@ -1301,6 +1312,8 @@ def runner_command(args, out: Path) -> list[str]:
     command += [f"--step={step.text()}" for step in args.step]
     command += [f"--crop={name}" for name in args.crop]
     command += [f"--setting={key}={json.dumps(value)}" for key, value in args.setting]
+    if getattr(args, "salt_packs", None) is not None:
+        command += [f"--salt-packs={args.salt_packs}"] + (["--salt-floats"] if args.salt_floats else [])
     return command
 
 
@@ -1579,6 +1592,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", type=artifact_paths.evidence_arg,
                         help="output folder (default .artifacts/evidence/display/d1_run/<YYYYMMDD>_<label>)")
     parser.add_argument("--label", help="run label for the default output folder")
+    parser.add_argument("--salt-packs", nargs="?", const="random", metavar="SALT",
+                        help="harness (step 6 rung 3): every shader pack the saver hands the native core salted with "
+                             "one salt for the run (default random; or 1..0xFFFFFFFF to repeat one), so its native "
+                             "pipelines are new to every cache (tools/pack_salt.py; the salt is in plan.json and "
+                             "pack_salt.json; the core's built-in shaders, QML's packs and OpenGL are not salted)")
+    parser.add_argument("--salt-floats", action="store_true",
+                        help="with --salt-packs: also flip the low mantissa bit of every float constant (rung 1's "
+                             "third salt; changes the drawn image by one ulp, so only when the first two did not "
+                             "make the pipelines cold)")
     parser.add_argument("--runner", action="store_true", help=argparse.SUPPRESS)
     return parser
 
@@ -1603,6 +1625,13 @@ def parse_args(argv=None):
         parser.error("--with-hidden-display names another display than --display")
     if args.second_display_visible and (args.with_hidden_display is None or not args.allow_primary or args.hidden):
         parser.error("--second-display-visible needs --with-hidden-display and --allow-primary, and not --hidden")
+    if args.salt_floats and args.salt_packs is None:
+        parser.error("--salt-floats needs --salt-packs")
+    if args.salt_packs is not None:
+        try:
+            args.salt_packs = pack_salt.parse_salt(args.salt_packs)     # "random" drawn once, in the parent
+        except ValueError as exc:
+            parser.error(f"--salt-packs: {exc}")
     if not args.updates and not args.runner:
         args.diag.append("--noupdates")          # no live network unless asked: feeds, mail and weather stay cached
     args.diag = list(dict.fromkeys(args.diag))
@@ -1670,6 +1699,7 @@ def main(argv=None) -> int:
                 "steps": [step.text() for step in args.step], "crops": args.crop, "item": args.item,
                 "hidden": args.hidden, "with_hidden_display": args.with_hidden_display,
                 "diag": args.diag, "app_arg": args.app_arg, "clip": args.clip,
+                "salt_packs": args.salt_packs, "salt_floats": args.salt_floats,
                 "destination": str(destination)}
         (out / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
         outcome = supervise(runner_command(args, out), log_path=out / "runner.txt",

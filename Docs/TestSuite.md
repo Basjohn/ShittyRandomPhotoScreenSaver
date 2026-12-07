@@ -983,6 +983,16 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_neon_lake_basin_mesh_bytes.py` — R-281: the basin mesh's float64 vertices and float32 upload bytes
   keep the digests the per-element Python build made, for eleven test-owned lattices (plain, band, painted corners,
   an L, scattered tiles at 60x40 and 180x120), and the marks stay every lattice point row after row.
+- `tests/test_pack_salt.py` — step 6 rung 3's harness salt (`tools/pack_salt.py`, `d1_run --salt-packs`), GPU-free:
+  Neon Lake's basin surface packs (fragment and vertex) salted with two salts are two valid `QShader` packs whose
+  SPIR-V differs from each other and the original; each salted module is the original plus one `OpSourceExtension`
+  and the salt as generator word (every instruction walks to the end), and the pack's serialized stream with the old
+  SPIR-V swapped for the new one is the salted stream byte for byte (reflection, other variants, binding maps kept);
+  the float salt is opt-in; malformed SPIR-V (short, ragged, another magic, a zero or overrunning count, nothing past
+  the head), a pack whose SPIR-V variant is not SPIR-V and non-packs are handed back unchanged; one salt a run
+  (a pack seen twice gets the same bytes; empty, compiled-in and runtime packs counted); the module wrapper salts only
+  `composite_mode_program`, `composite_mode_field` and `composite_spectrum_program` and `install` wraps and restores
+  `loader.checked`; `d1_run` draws `random` once in the parent and forwards it.
 - `tests/test_neon_lake_brush_reach.py` — Neon Lake's brush over the presented frame of every shipped preset: all land
   on the authored grid is paintable; land drawn past the grid (continuation / far hills) is refused today (strict
   xfail on "every visible land point paintable", 1B.5 open).
