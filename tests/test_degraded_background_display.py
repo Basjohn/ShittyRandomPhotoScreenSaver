@@ -4,6 +4,7 @@ can be; the start path runs on the real owner with a loader that fails."""
 from __future__ import annotations
 
 import logging
+import sys
 
 import pytest
 
@@ -28,6 +29,8 @@ def test_an_opengl_start_loads_the_core(qt_app, fresh_owner):
     assert bootstrap.degraded_reason() == ""
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the degraded display is Windows-only; Linux refuses the start "
+                    "(tests/test_linux_native_startup_refusal.py)")
 def test_a_core_that_loads_on_neither_api_degrades_once_with_one_error(qt_app, fresh_owner, caplog):
     with caplog.at_level(logging.ERROR):
         bootstrap.start_quick_backend(load_core=_failing_loader)
