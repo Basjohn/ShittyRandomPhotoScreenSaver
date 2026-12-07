@@ -279,13 +279,18 @@ class WakeOwnershipTests(unittest.TestCase):
 
     def test_wake_gpu_contract_uses_separate_stable_buffer_and_directional_wipe(self):
         shader = (ROOT / 'rendering/gl_programs/extruded_bubble_program.py').read_text()
-        renderer = (ROOT / 'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()
+        # The Python renderer's buffer owner went with it: the native route declares the wakes as a storage stream of
+        # its own (its lifetime is the native core's stream lifetime), fed from the record's wake rows.
+        program = (ROOT / 'rendering/native/extruded_bubble_program.py').read_text()
+        values = (ROOT / 'rendering/native/extruded_bubble_values.py').read_text()
         self.assertIn('EbWakes { float ebWake[]; }', shader)
         self.assertNotIn('EbShells { float ebShell[]; }', shader)
         self.assertIn('retirement - 0.08, retirement + 0.12, tail', shader)
-        self.assertIn('self._wakes.buffer', renderer)
-        self.assertIn('wake_instances(state.wakes)', renderer)
-        self.assertIn('self._wakes.release', renderer)
+        self.assertIn('ModeStream("wakes", "wakes", "storage"', program)       # its own buffer, apart from the shells
+        from rendering.native.extruded_bubble_program import INSTANCE_STREAMS, STORAGE_STREAMS
+        self.assertNotIn('wakes', INSTANCE_STREAMS)
+        self.assertIn('wakes', STORAGE_STREAMS)
+        self.assertIn('wake_instances(state.wakes)', values)
 
     def test_micro_glass_stays_lit_by_scene_without_radius_dependent_random_switch(self):
         shader = (ROOT / 'rendering/gl_programs/extruded_bubble_program.py').read_text()
