@@ -33,10 +33,12 @@ def test_ghost_rainbow_presentation_uses_single_existing_spectrum_runtime():
     assert 'or (extra["spectrum_rainbow_ghost"] and extra["spectrum_ghosting_enabled"])' in cap
     assert 'parameters["extruded_spectrum_rainbow_ghost"]' in cap
     two_d = (root / "rendering/quick/visualizer/implementations/spectrum.py").read_text()
-    three_d = (root / "rendering/quick/visualizer/implementations/extruded_spectrum.py").read_text()
-    # Since N1.6 both renderers write their uniforms into their pass blocks (one value per member, packed per draw).
-    assert 'values["u_rainbow_ghost"]' in two_d
-    assert 'values["uRainbowGhost"]' in three_d
+    # Extruded's values moved to the native route's values module; Spectrum's stay in its implementation module.
+    three_d = (root / "rendering/native/extruded_spectrum_values.py").read_text()
+    # Both write one value per pass-block member from their own mode's setting, never the other's.
+    assert '"u_rainbow_ghost": 1 if bool(inputs["spectrum_rainbow_ghost"]) else 0' in two_d
+    assert '"uRainbowGhost": 1 if bool(parameter(parameters, "extruded_spectrum_rainbow_ghost")) else 0' in three_d
+    assert "extruded_spectrum_rainbow_ghost" not in two_d and '"spectrum_rainbow_ghost"' not in three_d
     source = (root / "rendering/gl_programs/extruded_spectrum_program.py").read_text()
     assert '(uPass == 1 && uRainbowGhost == 1)' in source
 
