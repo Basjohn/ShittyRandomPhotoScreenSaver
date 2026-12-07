@@ -483,8 +483,8 @@ def test_control_a_settings_edit_a_preset_holds_is_refused(coverage_clip, monkey
     at = next(i for i, (k, v) in enumerate(base) if k == "input" and (v.timestamp_us - frames[0].timestamp_us) >= 0.3e6)
     real = gate.activation_inputs
 
-    def held_by_a_preset(widgets, target):
-        found = real(widgets, target)
+    def held_by_a_preset(widgets, target, **kwargs):
+        found = real(widgets, target, **kwargs)
         activation = found["resolved_activation"]
         config = {k: v for k, v in activation.resolved_config.items() if k != "sphere_shadow_softness"}
         return {**found, "resolved_activation": dataclasses.replace(activation, resolved_config=config)}

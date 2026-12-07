@@ -448,6 +448,25 @@ def test_product_instances_count_the_frozen_heap_and_leave_it_frozen():
     del kept
 
 
+def test_a_type_whose_module_is_not_a_string_is_skipped_not_fatal():
+    # 7 Dec: in a full run another test left alive an object whose type's __module__ was a descriptor, and the census
+    # raised on it (an order-dependent red in three tests). Such a type is not the product's; the product's still count.
+    from core.visualizer_engine.extruded_bubble_native_schema import DriftStream
+
+    class Odd:
+        pass
+
+    Odd.__module__ = property(lambda self: "engine.odd")      # not a string on the type itself
+    odd = Odd()
+    name = f"{DriftStream.__module__}.{DriftStream.__qualname__}"
+    before = roundtrip.product_instances().get(name, 0)
+    kept = DriftStream()
+    counts = roundtrip.product_instances()
+    assert counts.get(name, 0) == before + 1
+    assert not [key for key in counts if key.endswith(".Odd")]
+    del odd, kept
+
+
 @pytest.mark.skipif(__import__("sys").platform != "win32", reason="the Windows heap API")
 def test_the_heap_level_walks_at_each_exits_census_only(qt_app, tmp_path):
     assert roundtrip.parse_roundtrip_memory("heap") == ("census", "heap")

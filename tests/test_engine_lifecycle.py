@@ -85,6 +85,11 @@ def test_settings_handler_cleans_dialog_animation_manager_before_runtime_restart
             events.append(("engine_start", None))
             return True
 
+    from engine import settings_session
+
+    # The stop-and-restart route (Diagnostic builds, restricted desktops, a display not yet initialized); the
+    # interactive desktop's session route has its own tests (tests/test_settings_session_l1.py).
+    monkeypatch.setattr(settings_session, "use_session_route", lambda _engine: False)
     monkeypatch.setattr(engine_handlers, "AnimationManager", _Animations)
     monkeypatch.setattr(engine_handlers, "_settings_dialog_class", lambda: _Dialog)
     monkeypatch.setattr(

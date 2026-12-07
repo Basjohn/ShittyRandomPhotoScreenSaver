@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.settings.visualizer_mode_settings import Choice, Toggle, iter_mode_settings, require_mode_settings
+from core.settings.visualizer_mode_settings import Choice, Custom, Toggle, iter_mode_settings, require_mode_settings
 
 SPECS = [spec.mode_id for spec in iter_mode_settings()]
 
@@ -20,6 +20,18 @@ def _terms(condition):
 
 def _values(value):
     return value if isinstance(value, tuple) else (value,)
+
+
+def _driver(spec, key):
+    """The control a condition names, or the ``Custom`` entry that owns the key (Spectrum's Extra Calm follows the
+    smoothing switch its Custom row owns since 1 Dec, 685fd21fd; the Studio edits it as a switch)."""
+    try:
+        return spec.control(key)
+    except KeyError:
+        owners = [entry for entry in spec.entries if isinstance(entry, Custom) and key in entry.keys]
+        if not owners:
+            raise
+        return owners[0]
 
 
 def _holdable(control, value) -> bool:
@@ -38,7 +50,7 @@ def test_every_condition_names_a_control_of_its_mode_and_a_value_it_can_hold(mod
     for control in spec.controls:
         for attribute in ("when", "enabled_when"):
             for key, value in _terms(getattr(control, attribute, ())):
-                driver = spec.control(key)                         # KeyError: a condition on a control that does not exist
+                driver = _driver(spec, key)                        # KeyError: a condition on a control that does not exist
                 assert all(_holdable(driver, v) for v in _values(value)), (control.key, attribute, key, value)
 
 

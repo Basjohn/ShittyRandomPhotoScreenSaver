@@ -154,8 +154,10 @@ def product_instances() -> dict[str, int]:
         counts: Counter = Counter()
         for obj in gc.get_objects():
             kind = type(obj)
-            module = getattr(kind, "__module__", None) or ""
-            if module.partition(".")[0] in PRODUCT_PACKAGES:
+            module = getattr(kind, "__module__", None)
+            # Not every type's __module__ is a string (an extension or metaclass type may expose a descriptor
+            # there); such a type is not the product's.
+            if isinstance(module, str) and module.partition(".")[0] in PRODUCT_PACKAGES:
                 counts[f"{module}.{kind.__qualname__}"] += 1
         return dict(counts)
     finally:

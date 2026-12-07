@@ -83,6 +83,7 @@ def test_settings_backdrop_is_native_dwm_without_an_underlay(monkeypatch, window
     class DialogStub:
         _apply_native_backdrop_theme = SettingsDialog._apply_native_backdrop_theme
         _apply_material_underlay = SettingsDialog._apply_material_underlay
+        _opaque_body_underlay = staticmethod(SettingsDialog._opaque_body_underlay)
 
         def __init__(self) -> None:
             self._backdrop_applied = False
@@ -103,7 +104,8 @@ def test_settings_backdrop_is_native_dwm_without_an_underlay(monkeypatch, window
 
     assert dialog._apply_native_backdrop_theme(theme) is True
     assert calls == [4242]
-    assert dialog._material_underlay is None and dialog.updates == 0
+    # No underlay; one repaint drops an Off theme's opaque body if one was painted before (bba5a0b56).
+    assert dialog._material_underlay is None and dialog.updates == 1
 
 
 @pytest.mark.parametrize("is_windows", (True, False))

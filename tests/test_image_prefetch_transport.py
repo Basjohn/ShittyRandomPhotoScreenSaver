@@ -89,10 +89,16 @@ def test_production_has_one_prefetch_constructor_and_both_routes_use_it():
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "ImagePrefetcher":
                     calls.append(path.relative_to(ROOT).as_posix())
     assert calls == ["engine/image_pipeline.py"]
-    for filename in ("engine/screensaver_engine.py", "engine/engine_handlers.py"):
-        tree = ast.parse((ROOT / filename).read_text(encoding="utf-8-sig"))
-        assert any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                   and node.func.id == "build_image_prefetcher" for node in ast.walk(tree))
+    engine_tree = ast.parse((ROOT / "engine/screensaver_engine.py").read_text(encoding="utf-8-sig"))
+    assert any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+               and node.func.id == "build_image_prefetcher" for node in ast.walk(engine_tree))
+    # The in-place source rebuild runs the start's own construction (7 Dec: a new cache and a prefetcher over it,
+    # through _initialize_cache_prefetcher), so it reaches the one constructor through the same method.
+    handlers_tree = ast.parse((ROOT / "engine/engine_handlers.py").read_text(encoding="utf-8-sig"))
+    assert any(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+               and node.func.attr == "_initialize_cache_prefetcher" for node in ast.walk(handlers_tree))
+    assert not any(isinstance(node, ast.Name) and node.id == "build_image_prefetcher"
+                   for node in ast.walk(handlers_tree))
 
 
 def test_requests_wait_while_the_prefetch_child_is_unavailable_and_run_once_it_is():
