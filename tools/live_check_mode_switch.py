@@ -12,7 +12,8 @@ takeover when one is active), and records its completion where production persis
   expanded the next one that can be expanded), the mode that completed and when (runner time, wall time and
   ``perf_counter_ns``, the frame trace's clock, so the parent's readings can align with it), and on the native route
   the bound content's warm-up reading at the completion (``native_warm_reading``: the build's units, its pipeline
-  creates, fast creates and longest create, the records it spent warming; ABI 53).
+  creates, fast creates and longest create, the records it spent warming; ABI 53; the units primed on the job thread,
+  their compile time there, the waits, fallbacks and skipped; ABI 59).
 * **Read by the parent** (``analyse_mode_switches`` with the trace's swaps): each switch's largest swap gap between
   its fire and its completion beside its warm reading.
 * **Fails the run** (``analyse_mode_switches``): a switch that never completed within ``COMPLETION_TIMEOUT_MS``, one
@@ -80,6 +81,8 @@ def native_warm_reading(owner) -> dict | None:
             "fast": status.fast_creates, "create_ms": round(status.create_ns / 1e6, 3),
             "max_create_ms": round(status.max_create_ns / 1e6, 3),
             "total_created": status.total_created, "total_create_ms": round(status.total_create_ns / 1e6, 3),
+            "primed": status.primed, "prime_ms": round(status.prime_ns / 1e6, 3), "prime_waits": status.prime_waits,
+            "prime_fallbacks": status.prime_fallbacks, "prime_skipped": status.prime_skipped,
             "drawn": status.binds > 0 and status.drawn_bind == status.binds, "failing": bool(status.failing)}
 
 

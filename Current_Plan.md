@@ -142,28 +142,6 @@ Steps
      request, swap and next Qt frame-begin, and attribute the wait before any scheduling change (evidence indexed in
      `Docs/Reference/Benchmarks.md`; reference figures under "Resume here"). The first-entry resource work is part of
      it: Waveform's floor PNG/slope decode still runs on the GUI edge and Shockwave Grid builds its basin mesh there.
-   - [ ] First pipeline creates off the render thread (operator, 7 Dec: "Reopen it"; "This can improve Vulkan/Native
-     performance across the board for similiar situations"). R-281: a Neon Lake preset switch whose pipelines were new
-     to the caches held Qt Quick's render thread 8.2 s in one warm unit (14.6 s over the activation, 177 units), and
-     the GUI waited in its next sync (every display's GUI with it); once cached, 10.4 ms. Every native mode's warm
-     units (its passes, compute, post stages) go the same way, and a native transition's program switch (N5.2a's
-     leftover) is the next consumer. The vehicle is D9 point 2, consumer (b), on the job service (the N3.8 box this
-     replaces): only the admitted activation's own units, never speculative variants (Performance contract, "exactly
-     the active mode"). Rungs:
-     - Rung 1 (7 Dec, `native/core/python/pipeline_prime_check.py`, FEASIBLE): the driver carries a compile across
-       QRhis of one device. Neon Lake's basin surface (x4, RGBA8 and RGBA16F) cold 3.4-3.8 s on the job queue's
-       QRhi, then 22-27 ms on queue 0's (control: 3.5 s cold there); its marks 0.9 s, then 15-17 ms. The shipped
-       pack under the probe's own state was cold too (3.1-3.4 s): the driver keys the whole pipeline, so the
-       mirror is the render thread's exact state.
-     - [ ] 2. The warm-up job class: each warm unit's pipeline mirrored on the job QRhi (the same shader stages and
-       state, a layout-equal binding set over job-owned stand-ins, a render pass from the target's formats, samples and
-       depth); the warm step creates a unit only after its prime completed, or in-frame after the prime's deadline
-       (D9's in-frame form); the activation's liveness (`_SLOW_TARGET_DEADLINE_EXTENSIONS`) counts a prime running on
-       the job thread; the job QRhi's blob is saved in `srpss_core_vulkan`. Stats beside ABI 53's: primed units, prime
-       time, in-frame fallbacks. OpenGL unchanged (its program binary cache, R-180).
-     - [ ] 3. Proof: a cold switch (harness-salted packs) on Display 1 with recorded music: the longest native record
-       under one frame's budget while the prime runs, the GUI live (no stall sample), the reveal after the prime; warm
-       switches unchanged; validation clean on the job path.
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
    further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
@@ -3097,7 +3075,9 @@ Other lead runs:
 - [ ] N5.7b leftovers (the native backdrop pyramid, D7 "as built (N5.7b)"):
   - [ ] The slower-device fallback (D7 point 3's minimum build interval) is not built; Vulkan follows every layer frame.
 - [ ] N5.2a leftovers (the seven transitions drawn on Vulkan from their own product fragments):
-  - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured).
+  - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured). The
+    vehicle for a cold compile is the job thread's warm-up class (Native_Core_P3_Decisions.md D9, "As built: point
+    2 (b)"; step 6's box, landed 7 Dec: a cold Neon Lake switch primed 12.1 s off the render thread).
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`
     reports no failure, so the layer's fade-out on failure would not trigger; report it and fail closed.
 

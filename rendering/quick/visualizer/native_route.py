@@ -39,7 +39,7 @@ from typing import Any, Callable, NamedTuple
 
 from PySide6.QtCore import QObject
 
-from core.logging.logger import get_logger
+from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
@@ -876,6 +876,19 @@ FAILURE_FADE_MS = round(ACTIVATION_SCENE_FADE_DURATION_S * 1000.0)
 REFUSED_RUN_FADE = 30
 
 
+def _log_warm_up(identity: Any, status: Any) -> None:
+    """``--viz`` only, once per activation at its first drawn frame: its build's warm-up (step 6, ABI 53 and 59): the
+    units, the render thread's creates (all, fast, longest) and the records spent warming, then the units primed on the
+    job thread, their compile time there, the waits, the in-frame fallbacks after the wait's bound and the skipped."""
+    logger.info(
+        "[VISUALIZER][NATIVE] Warm-up of mode=%s activation=%s: build %d, %d unit(s), %d record(s) warming; created "
+        "%d (%d fast) in %.1f ms, longest %.1f ms; primed %d in %.1f ms on the job thread, waits %d, fallbacks %d, "
+        "skipped %d", getattr(identity, "mode_id", "?"), getattr(identity, "activation_id", "?"), status.warm_build,
+        status.build_units, status.warm_records, status.pipelines_created, status.fast_creates, status.create_ns / 1e6,
+        status.max_create_ns / 1e6, status.primed, status.prime_ns / 1e6, status.prime_waits, status.prime_fallbacks,
+        status.prime_skipped)
+
+
 class NativeVisualizerRoute:
     """One Visualizer item's native drawing: a native item in ``content_host`` and the frame stream it reads."""
 
@@ -912,6 +925,7 @@ class NativeVisualizerRoute:
         self._placed: tuple | None = None
         self._snapshot: Any = None
         self._faded_out = False       # faded out within an activation: its next showing fades back in
+        self._prepared_reported = False   # --viz: the bound activation's warm-up line was written
         self._late: Any = None        # the identity whose first frame comes late (a failure, a wait): it fades in (M2)
         self._failure: tuple | None = None   # the inputs a failed sync had (nothing is retried until they change)
         self._core_failure: str | None = None   # the core's content failing (M4, M5): the item faded out until it draws
@@ -982,7 +996,12 @@ class NativeVisualizerRoute:
         status = content.composite.content_status()
         if status is None or status.failing:
             return True
-        return status.binds > 0 and status.drawn_bind == status.binds
+        prepared = status.binds > 0 and status.drawn_bind == status.binds
+        if prepared and not self._prepared_reported:
+            self._prepared_reported = True
+            if is_viz_diagnostics_enabled():
+                _log_warm_up(identity, status)
+        return prepared
 
     def renderer_preparation_progress(self, identity: Any) -> int:
         """The warm units the bound content has run (ABI 53) and its prime edges (ABI 59: each take and each end of a
@@ -1084,6 +1103,7 @@ class NativeVisualizerRoute:
         self._card = self._placed = self._settings = None
         self._snapshot = None
         self._faded_out = False       # a new activation: its card's content fade brings it in
+        self._prepared_reported = False
 
     def take_history(self) -> CarriedHistory | None:
         """A display move's source, before its source is cleared (the scene's transfer): the bound activation's held

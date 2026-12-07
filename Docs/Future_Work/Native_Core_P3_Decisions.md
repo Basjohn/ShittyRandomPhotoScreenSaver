@@ -790,6 +790,21 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
 5. *Release and teardown.* A batch is released with its build (and once every unit was created): nothing pending
    runs, a unit in flight ends unheard. The service's stop abandons every pending unit (point 6) and waits for the
    unit in flight: one compile at most, which a driver call cannot cancel (the audit of 7 Dec).
+6. *Measured (rung 3, 7 Dec, Display 1 at 90 Hz, recorded music, Neon Lake preset switches with every shader pack
+   salted by `tools/d1_run.py --salt-packs`, so no cache had seen the pipelines).*
+   - The cold switch: 19 units primed in 12.1 s of job-thread compile, 0 fallbacks, 0 skipped. The old preset played
+     on and the GUI stayed live (no stall sample), and the reveal came after the last prime, 13-16 s after the
+     request. Before rung 2 the same compile held the render thread (8.2 s in one unit, R-281).
+   - The render thread's cost is the carried create of each primed unit: 19 creates in 168 ms, 10 of them under 2 ms,
+     the longest 43.5 ms. One runs a record, so the switch's longest native record was 63 ms at the reveal and 22 ms
+     while the primes ran, over one 90 Hz frame (11.1 ms) for a few records. That is the driver's own cache hit on Qt
+     Quick's QRhi (rung 1: 15-27 ms), not a compile; the two QRhis keep separate pipeline caches.
+   - A warm switch is unchanged: 17 units primed in 2.1 ms, created in 7.2 ms; an unsalted run's longest native
+     record after startup was 10.2 ms (the unsalted run before rung 2: 147 ms) and each switch landed in about 1 s.
+   - Validation on the job path: clean (`generic_mode_check.py --apis vulkan --rounds draw framebuffer uv` with the
+     layer: 0 errors, 0 warnings, its units primed with 0 fallbacks).
+   - `--viz` writes each activation's warm-up at its first drawn frame (`[VISUALIZER][NATIVE] Warm-up of`: units,
+     creates, the longest, the primed, their compile time, the waits, fallbacks and skipped).
 OpenGL is unchanged (its program binary cache, R-180), and so is a device whose family has one queue (no service).
 
 ## D10. The Vulkan rehearsal path and the flip gate (decided 12 Nov 2026)

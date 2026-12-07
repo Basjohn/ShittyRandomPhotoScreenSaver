@@ -734,7 +734,8 @@ def round_draw(core, engine, app, host, api: str, folder: Path, out: Path) -> di
         stream.publish(raw if raw is not None else pr.record(values), float(step[0]))
         step[0] += 1
         scene.mode.update()
-        return scene.read()
+        pixels = scene.read()
+        return scene.read() if host_check.settle_build(app, host, scene.mode.composite) else pixels
 
     try:
         base = pr.passes(folder / "draw_base")
@@ -1052,6 +1053,7 @@ def content_failure(core, engine, app, host, folder: Path, api: str, frames: int
         stream.publish(pr.record(values), float(frames))
         scene.mode.update()
         host.frames(1)
+        host_check.settle_build(app, host, scene.mode.composite)
         drawn = scene.mode.state()
         drawn_pixels = scene.read()
         status_drawn = scene.mode.composite.content_status()
@@ -1060,12 +1062,14 @@ def content_failure(core, engine, app, host, folder: Path, api: str, frames: int
         stream.publish(pr.record(values), float(frames + 1))
         scene.mode.update()
         host.frames(1)
+        host_check.settle_build(app, host, scene.mode.composite)    # its units' creates fail once their primes end (ABI 59)
         kept_pixels = scene.read()
         status_broken = scene.mode.composite.content_status()
         scene.mode.program(good)
         stream.publish(pr.record(values), float(frames + 2))
         scene.mode.update()
         host.frames(1)
+        host_check.settle_build(app, host, scene.mode.composite)
         status_again = scene.mode.composite.content_status()
         facts["broken_program"] = {"status": None if status_broken is None else status_broken._asdict(),
                                    "after_a_good_one": None if status_again is None else status_again._asdict(),
@@ -1391,6 +1395,8 @@ def round_uv(core, engine, app, api: str, folder: Path, out: Path) -> dict:
                                flags=FLAG_PRESENT_FRAME, mode_code=UV_MODE_CODE, **IDENTITY)
                 mode.update()
                 rows = frame_rows(asdict(host.read()))
+                if host_check.settle_build(app, host, mode.composite):
+                    rows = frame_rows(asdict(host.read()))
                 result = uv_compare(rows, card, window_pixels)
                 target_rect = [round(v * dpr, 3) for v in geometry.rect]
                 result.update({"target_rect_device": target_rect,

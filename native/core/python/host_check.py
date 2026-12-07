@@ -324,6 +324,37 @@ def _wait_until(app, condition, timeout: float = WAIT_S) -> bool:
     return bool(condition())
 
 
+SETTLE_S = 10.0          # a build's primes and creates (ABI 59), longest under validation
+
+
+def build_warming(composite) -> bool:
+    """Whether the content's current build still has a unit queued or priming on the job thread, or not created yet
+    (ABI 59, step 6 rung 2): its records draw nothing until the last unit is made. A failed build leaves none (its
+    units go with it); ``failing`` is not read, as it stays up from an earlier failure until a record draws."""
+    status = composite.content_status()
+    return bool(status is not None and (status.prime_unfinished > 0 or status.warm_pending > 0))
+
+
+def settle_build(app, host, composite) -> bool:
+    """Every native harness, after a frame that applied a program or settings change: renders frames while the build warms (its units are
+    primed on the job thread before the render thread creates them, so the first records after a build draw nothing,
+    as the product's prepared reveal waits for), for at most ``SETTLE_S``. The GUI's events are delivered before each
+    frame: a prime's end asks for the next record through the item's queued update (the product's event loop runs;
+    this harness drives frames itself). True when frames were rendered; a frame with no build behind it adds none."""
+    rendered = False
+    deadline = time.monotonic() + SETTLE_S
+    while build_warming(composite) and time.monotonic() < deadline:
+        time.sleep(0.002)
+        app.processEvents()
+        host.frames(1)
+        rendered = True
+    if rendered:
+        # The record that made the last unit drew nothing; it asked for the next record (a queued update), which draws.
+        app.processEvents()
+        host.frames(1)
+    return rendered
+
+
 def _flush_deletes(app) -> None:
     from PySide6.QtCore import QCoreApplication, QEvent
 

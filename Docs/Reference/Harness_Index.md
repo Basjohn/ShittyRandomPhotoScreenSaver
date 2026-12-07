@@ -720,6 +720,13 @@ python native/core/python/host_check.py --module-dir release/native_module --req
     [--apis opengl vulkan d3d11 d3d12] [--rounds hidden window lifecycle] [--cycles 16] [--label n22_hosts]
 ```
 
+**A build's first frames (ABI 59, step 6 rung 2):** on Vulkan a mode content's pipelines are primed on the job thread
+before the render thread creates them, so the frame that applies a program or settings change draws nothing, and the
+prime's end asks for the next record through a queued update on the GUI thread. A harness that reads the change right
+after its frame calls `host_check.settle_build(app, host, composite)`, which delivers the GUI's events and renders
+frames while the build warms (at most `SETTLE_S`, 10 s), then renders the drawing frame. A frame with no build behind
+it renders nothing extra. `generic_mode_check.py` uses it (its draw and uv rounds).
+
 Tests: `tests/test_native_core_host.py` (no build: shaders bake with the include, the build lists every source, no STL
 DLL types, the probe analysis and validation rule with their controls, the Python face), `tests/test_native_core_module.py`
 (the built module: the window host entry and the hidden round on OpenGL; skipped without a build).
