@@ -1187,6 +1187,17 @@ Checklist
   harness proof like the other primitives, then the consumer. Very low priority (operator, 14 Nov: EB's arctic look has
   "nothing icey about it"): the work is new EB capabilities plus authoring the arctic preset with them, judged by the
   lead on showcase WebPs over bright and dark wallpapers.
+  - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
+    `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
+    under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
+    rime and frost crystals grown over one side of the shell (the large foreground bubble heavily, small ones barely);
+    flat faceted ice chunks drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust and
+    microbubbles. The research names which parts are compositions (EB's shafts and stream, N4.d refraction, N6.1's
+    surface for the sheet) and which need new primitives (the frost growth on a shell, the faceted chunk), more than one
+    if needed.
+  - **Every effect customizable (operator, 8 Dec)**, spec-declared in `visualizer_mode_settings.py` like EB's other
+    controls: freeze direction (the side the frost grows from), freeze speed, freeze amount; chunk count, chunk size,
+    chunk reactivity and chunk speed in the form of EB's Stream Speed (chunks ride the stream).
 - [ ] N6.7 Dense procedural geometry route (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not
   merely speed). **Two distinct consumers, with different compatibility contracts:**
   - **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL ->
