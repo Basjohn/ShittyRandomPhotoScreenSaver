@@ -32,8 +32,8 @@ queue history) keep the generation and apply at the next start; the full rebuild
 when the sources changed, as the in-place source rebuild at the close still does (the queue history and the cache's
 budget and concurrency). The dialog says so from the same set (`core/settings/session_changes.py`): the Graphics
 Backend row's note, and Import Settings' result when an import changed one.
-Exhaust safe local recovery before escalating to generation replacement. L1 to L6, L7-a and L7-c are implemented,
-with the remaining validation and L7-b/d owned only by `Current_Plan.md` 1B.8. This is partial implementation,
+Exhaust safe local recovery before escalating to generation replacement. L1 to L7 are implemented, with the
+remaining validation owned only by `Current_Plan.md` 1B.8. This is partial implementation,
 not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
 the existing route; CONFIG has no display generation.
 The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.

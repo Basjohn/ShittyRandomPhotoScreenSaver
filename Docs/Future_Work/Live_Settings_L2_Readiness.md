@@ -2,7 +2,9 @@
 
 Reading rule (6 Dec): the opening inventory is the historical pre-L2 baseline from 5 Dec; its line numbers and
 "today"/PROVED labels are not current implementation claims. Later "as built" sections own the implemented rung
-contracts and evidence limits. Use live source before carrying an inventory observation into new work.
+contracts and evidence limits. Records of rungs built before the exit's renewal (6 Dec) describe close stages the
+renewal replaced; "L7-b as built" names what was retired. Use live source before carrying an inventory observation
+into new work.
 `Current_Plan.md` owns remaining tasks; `Live_Settings_L0_Impact_Map.md` is the older baseline and
 `Live_Settings_Transactional_Runtime_2026-11-23.md` the target design. This file is not a second live checklist.
 
@@ -893,8 +895,8 @@ generation is kept.
 - Classification (`engine/settings_live_apply.py`, its own block): group `FAMILY_PRESENCE` for
   `widgets.family_activation.<family>` (every catalog family but the Visualizer's, `PRESENCE_FAMILY_IDS`) and
   `widgets.<instance>.enabled` (every instance an ordinary adapter presents, `PRESENCE_INSTANCE_IDS`). Both lists are plain
-  data held to the catalog and the adapters by a test. The plan carries `presence_families` and `presence_instances`, so
-  the stage touches only what flipped. A Media flip (the family or the instance) also adds `VISUALIZER_PRESENCE`: the
+  data held to the catalog and the adapters by a test. The plan carried `presence_families` and `presence_instances`, so
+  the stage touched only what flipped (retired by L7-b: the renewal replaces every instance). A Media flip (the family or the instance) also adds `VISUALIZER_PRESENCE`: the
   Visualizer requires the Media family and binds the Media model. Every other leaf keeps its own class, so a leaf the
   table does not name (position, monitor, anything unknown) still rebuilds with the flip.
 - While the dialog is open the hold is L3-b's (`PRESENCE_GROUPS` now names both groups): nothing is admitted or retired
@@ -1117,6 +1119,43 @@ reads it there).
   store with the popup's modal loop stubbed: a start key changed says so; controls: an import that changes none says
   nothing, and with the key taken out of the set the same import says nothing; every start key is `NEXT_START` at the
   exit).
+
+## L7-b as built (7 Dec)
+
+Closed 7 Dec. Code the exit's renewal made unreachable is retired; the routes that still run are kept.
+
+- Every kept close carries a plan (a no-change close its empty one) and applies it with `renew`, and the per-edit path
+  holds presence, geometry and what the renewal carries. So nothing reached: the plan-scoped family reconciliation
+  (`DisplayManager._reconcile_live_families` is now the renewal's retire-all, admit-all only), the geometry stage's
+  instance reconciliation, Visualizer admission retry, display transfer and local retirement (`apply_live_geometry`
+  now only refreshes the stored payloads and layout: the renewal admits the Visualizer through the start-up's own unit
+  choice over the same snapshot), the plan's per-owner fields (`presence_families`, `presence_instances`,
+  `geometry_instances`, `visualizer_leaves` and its `_preset_reference_leaves`), the renewal's "manager is retired"
+  check (the close applies only to the session's own generation, and a retired manager is dropped from the engine in
+  the same call), and the kept close's plain unpark (`settings_session._after_dialog_destroyed`: without a plan the
+  generation is not the session's, which stays logged critical).
+- Kept, not superseded: the Settings restart glue (stop, open, restart after the dialog) is the existing route for
+  Diagnostic builds, restricted or unknown desktops and a display not yet initialized (`use_session_route`, Contracts),
+  and the full rebuild's restart after a close is the logged recovery; the destruction barrier stays with both.
+- Tests adapted to the retired scoping, with controls: the geometry stage alone moves no owner (the renewal places
+  it), a binding-only change and the switches classify to their groups, a preset reference change is a look change the
+  renewal carries (control: without its table entry it rebuilds), and the stage-skipping controls patch the new
+  signature (`tests/test_settings_live_arrange_geometry.py`, `..._family_presence_l3a.py`,
+  `..._visualizer_presence_l3b.py`, `..._mode_switch_l3d.py`, `..._apply_l2b.py`).
+
+## L7-d (7 Dec)
+
+Closed 7 Dec. The target design's status now states the admitted routes (Dashboard and ordinary saver on the interactive
+user desktop), what keeps the stop-and-restart route (Diagnostic, restricted or unknown desktops, a display not yet
+initialized; CONFIG has no generation) and the evidence limits (hidden focused tests against a fresh start; no
+physical-display, native-lifetime or frozen-build acceptance yet). `Spec.md` (Lifecycle, the wallpaper coordinator),
+`Docs/Contracts.md`, `Docs/Architecture/Compositor_Architecture.md` (display power across the renewal),
+`Settings_Theme_Architecture.md`, `Docs/Reference/Wallpaper_Pool_Selection.md` and `Architecture_Checklist.md` were
+checked against the source and corrected where they described the close before the renewal.
+
+The interrupted 5 Dec Settings batch's unread failures could not be located (no log, scratch file or transcript keeps
+them); 7 Dec's runs of every Settings suite with the window and hygiene guards (121 files, 2927 passed, 1 skipped)
+supersede them.
 
 ## Bounded native resource evidence
 

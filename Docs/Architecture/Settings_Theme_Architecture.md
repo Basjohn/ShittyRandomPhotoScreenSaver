@@ -51,9 +51,10 @@ theme state. `ui/theme_typography.py` copies authored fonts and adds a real weig
 Jost uses a private variable family with explicit `wght`, retaining the original static family for dark matching;
 other variable families retain their axes, and static families use their nearest stronger installed face.
 Settings applies the reversible policy through existing root/shared/lazy style edges, including tooltips. Quick
-uses the generation-owned notifying typography input and shared text primitives. The retained Dashboard generation
-receives a resolved Widget-theme commit at Settings close through its existing display/scene owners; the legacy route
-still constructs a fresh factory. See `Docs/Contracts.md` and the readiness document's current Widget-theme boundary.
+uses the generation-owned notifying typography input and shared text primitives. The retained display generation
+(Dashboard and ordinary saver) receives a resolved Widget-theme commit at the Settings exit through its scene owners, and
+the exit's renewal admits the family cards fresh with it; the older stop-and-restart route still constructs a fresh
+factory. See `Docs/Contracts.md` and the readiness document's current Widget-theme boundary.
 No extra theme watcher or frame-time font scan exists.
 Repeated projection must not accumulate weight, replace the stored font choice or change dark glyph pixels.
 

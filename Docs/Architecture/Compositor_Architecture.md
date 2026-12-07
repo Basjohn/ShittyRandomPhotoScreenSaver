@@ -357,8 +357,10 @@ simulation state stays warm, and the runtime resumes on a fresh deadline sequenc
 skipped deadlines). The clock ticks at once, then every second; rotation restarts from a full interval (a fresh hold,
 never a catch-up). Pure wall-time functions (Auto Rotate pose, shader time) simply read the current time.
 
-**Interactions.** A generation built while off (topology rebuild, Settings return) inherits the state: new units suspend
-their pacer, the Visualizer owner parks before `start`, and `engine.start()` leaves rotation waiting. Exit while off
+**Interactions.** A generation built while off (topology rebuild, a Settings rebuild) inherits the state: new units suspend
+their pacer, the Visualizer owner parks before `start`, and `engine.start()` leaves rotation waiting. The Settings exit's
+renewal does the same for the owners it admits into the kept generation: a renewed Visualizer owner inherits the power
+park and stays parked until power on (`tests/test_settings_exit_renewal.py`). Exit while off
 retires normally (`stop()` releases a parked loop). Dashboard (windowed) and the secure-desktop run use the same engine path.
 
 **Limit.** Windows exposes the console (session) display state, not per-monitor power. A monitor switched off at its own

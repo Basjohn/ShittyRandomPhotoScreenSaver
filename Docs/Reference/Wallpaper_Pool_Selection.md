@@ -88,14 +88,17 @@ reveal watchdog pauses only after display construction; the same watchdog rearms
 There is no GUI polling or second startup state machine. Shutdown rejects both acquisition and queued publication.
 
 Runtime teardown stops the coordinator and its existing refresh timer. Startup/background IO jobs carry the submitting
-runtime generation, including their result publication, so the existing destruction barrier drains them before Settings
-or a replacement can acquire the same disk-cache writer. Late results require the same live coordinator, queue and
+runtime generation, including their result publication, so the existing destruction barrier drains them before a
+replacement (or, on the older stop-and-restart route, Settings) can acquire the same disk-cache writer. Late results require the same live coordinator, queue and
 generation. The barrier timeout is unchanged; slow status/header trickle remains the shared HTTP limitation documented
 in `Future_Work.md`, rather than a claimed hard cancellation guarantee.
 
-After Settings, positive-display admission constructs a fresh coordinator; it never revives a stopped one. Unchanged
-sources retain queue identity/history, folder objects, decoded cache and prefetcher. Changed sources use the existing
-rebuild path, invalidating prefetch before clearing decoded cache and replacing queue membership. Source-change and
+After a Settings visit that keeps the display generation, unchanged sources keep their coordinator, queue
+identity/history, folder objects, decoded cache and prefetcher. Changed sources are rebuilt in place from the store
+(`engine_handlers.reinitialize_sources_in_place`): prefetch is invalidated before the decoded cache is cleared, the old
+coordinator is stopped and never revived, a fresh one is built, and the queue, the cache and the prefetcher are rebuilt
+from the stored values. When the generation is rebuilt (the older route, a change of which displays are shown, or a
+failed renewal), positive-display admission constructs a fresh coordinator. Source-change and
 pending-admission flags are consumed only after successful admission, so zero-display suspension and another Settings
 visit cannot lose pending changes. The existing background cadence is restored once, with no new scheduler.
 

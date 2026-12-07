@@ -657,6 +657,7 @@ backoff and fair source rotation. They add no playback shuffle or scheduler. Pro
 migration and the focused verification contract live in `Docs/Reference/Wallpaper_Pool_Selection.md`.
 Settings/runtime replacement retires generation-owned wallpaper jobs before re-admitting a fresh coordinator at
 positive-display admission; unchanged queue/history/cache survive, and pending source edits remain deferred with no live display.
+A Settings exit that keeps the generation replaces the coordinator in place only when the sources changed.
 Settings offers one finite background cache seed for committed online sources on first show/enablement: at most
 five usable cached images in total, through the same coordinator, pacing/backoff and display-size admission.
 Existing sufficient cache causes no listing/image requests. Draft Guided Setup choices do not download, and
@@ -1133,13 +1134,15 @@ Slide adds no effect-local timer, clock, worker or resource owner; true Perspect
 
 ## Lifecycle
 
-**Current implementation (source reviewed 6 Dec 2026):** the Dashboard and ordinary saver with an initialized display generation
+**Current implementation (source reviewed 7 Dec 2026):** the Dashboard and ordinary saver with an initialized display generation
 on the confirmed interactive user desktop use the engine-owned asynchronous session in `engine/settings_session.py`, selected by
 `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
-No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
-unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
-with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
-not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
+While Settings is open every display shows PAUSED and edits apply live through their owners. Every kept exit is the
+gentle partial rebuild: the compositor stays, every family instance and the Visualizer are admitted fresh from the
+store, and one coordinated reveal fades them in behind the held PAUSED dim. Only which displays are shown, a key the
+classifier does not name or a failed renewal take the logged destruction-barrier rebuild; keys read only at the start
+apply at the next start, and the dialog says so. L1 to L7 are implemented, with the remaining validation owned only by
+`Current_Plan.md` 1B.8. This is partial implementation, not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
 the existing route; CONFIG has no display generation.
 Session admission uses the canonical interactive-desktop authority; restricted or unknown desktops retain the
 existing legacy Settings route. The current profile/nested-editor route table is in

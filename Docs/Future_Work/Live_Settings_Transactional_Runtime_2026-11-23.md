@@ -2,15 +2,27 @@
 
 **Superseded for the close (operator, 6 Dec):** Settings exit is a gentle partial rebuild that reinitializes everything but the compositor with a fade-in (no warm Visualizer resume); live edits while open stay teardown-free and the full teardown is only the critical fallback. Where this document says a close keeps the generation's owners, read Current_Plan.md ("Settings exit is a gentle partial rebuild").
 
-**Current implementation (source reviewed 6 Dec 2026):** the Dashboard with an initialized display generation
-uses the engine-owned asynchronous session in `engine/settings_session.py`, selected by
-`engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
-No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
-unsupported or failed changes use the destruction-barrier rebuild. L1/L2 and L3-a/b/c/d/e/g are implemented,
-with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
-not cross-profile or physical acceptance. Other profiles retain their existing route until explicitly promoted.
-The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
-SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
+**Current implementation (source reviewed 7 Dec 2026; L1 to L7 built):** the Dashboard and the
+ordinary saver with an initialized display generation on the confirmed interactive user desktop use the engine-owned
+asynchronous session in `engine/settings_session.py` (`use_session_route`). Canonical SettingsManager remains the value
+authority. While Settings is open every display shows PAUSED; edits apply live through the owner each key names, and
+what the close must carry is held for it. Every kept exit is the gentle partial rebuild: the compositor (windows,
+wallpaper, transitions, the image sources, rebuilt in place only when they changed, and the data services) stays,
+every family instance and the Visualizer are retired and admitted fresh from the store, and one coordinated reveal
+fades them in behind the held PAUSED dim. Every default leaf is classified (`engine/settings_live_apply.py`, held by
+`tests/test_settings_live_every_leaf_l7a.py`): only which displays are shown, a key the classifier does not name or a
+failed renewal take the full rebuild, each logged, through the destruction barrier. Keys read only at the start keep
+the generation and the dialog says so (L7-c).
+
+**Not admitted (the existing stop-and-restart route):** Diagnostic builds, restricted or unknown desktops (secure
+desktop, Winlogon) and a display not yet initialized; CONFIG has no display generation. SMP remains deferred: no
+player/audio-source/library work is admitted by these foundations.
+
+**Evidence limits:** hidden, focused tests on the real owners (offscreen displays, a real store, the real session),
+each against a fresh start's result with negative controls. No physical-display, native-lifetime or frozen-build
+acceptance yet: `Current_Plan.md` 1B.8 owns the native opening-before-first-reveal check, L5-j's GitHub-built frozen
+build and the lead's real-window pass. As built, route inventory and evidence:
+`Docs/Future_Work/Live_Settings_L2_Readiness.md`.
 Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser
 flows remain binding. Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
 
@@ -188,7 +200,8 @@ handoff, retain it there until a safe replacement is independently proven.
 ## 6. Staged implementation, measurable gates and backout
 
 **Audited against the renewal (lead, 6 Dec, operator's request):** L4-L7 and gates A1, A5 and A6 below were written for a
-close that kept every owner. Current_Plan.md's L4-L7 boxes and its gates note own their current reading (A1: the
+close that kept every owner. The readiness document's L4-L7 records (`Live_Settings_L2_Readiness.md`, L6-r for the
+gates) own their current reading (A1: the
 compositor's identities kept, families and Visualizer replaced by fresh-start-equal owners; A5: no fade for live
 edits while open, the exit always fades; L6's kept-close resource attribution superseded by one renewal trend).
 

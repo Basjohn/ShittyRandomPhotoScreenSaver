@@ -11,8 +11,8 @@ Live, ordered work only.
 **Operator sequencing (latest)**
 
 - The front of the order is **Settings foundations and live Settings closure** (step 7 / 1B.8), then the older
-  optimisation queue. Persistence and L1/L2 are landed; the implemented L3 paths need defect closure and validation,
-  followed by the remaining L4-L7 work. Read the 6 Dec reconciliation below before using an older rung description.
+  optimisation queue. Persistence and L1 to L7 are landed; what remains of step 7 is its validation. Read the 6 Dec
+  reconciliation below before using an older rung description.
 - Residual Linux distribution/provider work is owned by `Linux_Plan.md` and cannot displace Settings.
 - Accepted reactivity stays closed unless the operator reports a new defect; no music-response changes are admitted.
 - Existing live/visible/load holds for other work and the 95% usage checkpoint remain.
@@ -162,11 +162,8 @@ Steps
    route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
-   **Next, in this order:**
-   1. L7-b, then L7-d (box text under 1B.8, "Live settings"; L7-a and L7-c closed 7 Dec, records in the readiness
-      doc).
-   2. "Settings window: remaining checks" (the lead's real-window pass, the L2-d visual checks included; the 5 Dec
-      batch's unread failures).
+   **Next:** "Settings window: remaining checks" (the lead's pass, the L2-d visual checks included). L0 to L7 closed
+   7 Dec (records in the readiness doc).
    Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
    CPU cost (the Performance box), further measured GPU work, the general optimisation gates, the json and per-key
@@ -205,10 +202,9 @@ Steps
 - [ ] In the same pass, the Revert Changes control: the dimmed text of every disabled secondary/source `OutlinedButton`
   in both themes; whether its blocked reason as a tooltip only reads differently enough from "nothing changed"; its
   confirmation over a running display.
-- [ ] Locate the unread failures from the interrupted 5 Dec Settings batch and reconcile them with current focused
-  receipts. Rerun only an identified affected case; do not queue a blanket Settings suite.
-- [ ] Inventory the five obsolete `agent-*` folders under `D:/Temp/Scratch/SRPSS/worktrees`, preserve evidence and
-  report their contents before removal under the existing operator instruction.
+- [ ] The seven obsolete `agent-*` folders under `D:/Temp/Scratch/SRPSS/worktrees` (inventoried 7 Dec: no git
+  worktree, no junction, 0.5 MB in four files: two probe profiles, one card capture, and an N5.6 agent journal, now
+  kept at `.artifacts/evidence/native_core/n56_eb_port/20261129_agent_journal/`): removal on the operator's yes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -1857,16 +1853,12 @@ Checklist
   as built (thaw before the retirements, one collection, freeze after the exit reveal).
 
 - [ ] **L0-L7 Transactional Live Settings for current-product profiles** (gates Melt Pool and Concrete Rain, operator
-  29 Nov). What remains is the boxes below.
+  29 Nov). L0 to L7 are built (records in the readiness doc); what remains is the validation below and "Settings
+  window: remaining checks".
 - [~] Awaiting Validation: native opening-before-first-reveal lifetime/freeze behavior. Existing focused deferred-freeze
   coverage is not native lifetime acceptance; the ten-cycle budget is exhausted, so no new run is queued here.
 - [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen
   build, once, at the end of L5.
-- [ ] L7-b Retire superseded code: the Settings restart glue after promotion; `apply_live_geometry`'s non-renewed and
-  transfer/retirement branches and the renewal's "manager is retired" check, which the close no longer reaches. The
-  destruction barrier stays for recovery, and the old tests that prove the fallback stay.
-- [ ] L7-d At closure, reconcile the target design's status with the admitted routes and evidence limits; keep
-  `Spec.md`, `Docs/Contracts.md` and the owning guides current at each checkpoint.
 
 ### 1B.9 Settings and Studio window corners bleed (continues 1.9)
 

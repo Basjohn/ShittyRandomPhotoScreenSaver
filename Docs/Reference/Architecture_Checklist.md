@@ -51,7 +51,9 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
   idle IMAGE / IMAGE_PREFETCH workers 10x/s (`POLL_TIMEOUT_S = 0.1`) and `core/process/supervisor.py:281` the listener
   4x/s, displays off included; `engine/display_manager.py:5923` schedules the one untagged, owner-less lambda (Dashboard
   Reddit flush). Cancellation note: `_prune_cancelled_single_shot_generation` (`manager.py:125-133`) forgets a
-  cancelled generation once its timers drain, and Settings cancels only single-shots (`engine_handlers.py:572`); a
+  cancelled generation once its timers drain, and Settings cancels only single-shots (the dialog generation's
+`cancel_scheduled_single_shots`: `engine_handlers._open_settings_after_runtime_destroyed` on the older route, and
+`settings_session._abandon_open`, `abort_session` and `_finish_close`); a
   late single-shot from a closed Settings generation is admitted unless it is parented to the dialog (today they are,
   through `_schedule_runtime_single_shot`). The AC-03 service tier's rule (`Spec.md` → Lifecycle): a retired
   generation's leases are revoked at the same edge and it can never lease again, so such a late callback still cannot
