@@ -19,6 +19,7 @@ from core.feeds.source import FeedRefreshCancelled
 from core.task_control import ExpectedTaskCancellation
 from core.feeds.news import NewsFeedConfig, NewsProvider, merge_news_results
 from core.logging.logger import get_logger, is_perf_metrics_enabled
+from core.logging.tags import PERF_NOTICE_EXTRA
 
 _logger = get_logger(__name__)
 
@@ -717,7 +718,7 @@ class _FeedFamilyOwner:
                                 _logger.warning(
                                     "[PERF][FEED_GUI_DELIVERY] source=%s phase=%s duration_ms=%.2f",
                                     cache_key, ("cache" if cache_only else "artwork" if artwork_only else "refresh"),
-                                    elapsed_ms,
+                                    elapsed_ms, extra=PERF_NOTICE_EXTRA,
                                 )
 
             def _deliver() -> None:

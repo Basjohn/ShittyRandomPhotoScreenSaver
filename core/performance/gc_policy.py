@@ -36,6 +36,7 @@ import time
 from typing import Any
 
 from core.logging.logger import get_logger
+from core.logging.tags import PERF_NOTICE_EXTRA
 
 logger = get_logger(__name__)
 
@@ -349,6 +350,7 @@ class RuntimeGCPolicy:
                 tuple(round(v, 2) for v in snapshot.duration_max_ms),
                 snapshot.collected,
                 snapshot.uncollectable,
+                extra=PERF_NOTICE_EXTRA,
             )
         return not unfreeze_failed
 

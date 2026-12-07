@@ -24,6 +24,7 @@ from core.logging.tags import (
     KNOWN_LOG_FAMILIES,
     LOG_FAMILY_FIELD,
     LOG_SIDECAR_ONLY_FIELD,
+    PERF_NOTICE_EXTRA,
 )
 from core.task_control import ExpectedTaskCancellation
 from core.threading.listener_threads import snapshot as _listener_snapshot
@@ -343,6 +344,7 @@ def _run_tracked_ui_callable(
             logger.warning(
                 "[PERF][UI_CALLBACK] duration_ms=%.2f callback=%s generation=%s queued=%s failed=%s",
                 duration_ms, label, generation_key, was_queued, failed,
+                extra=None if failed else PERF_NOTICE_EXTRA,      # a callback that raised stays central
             )
 
 
@@ -1890,6 +1892,7 @@ class ThreadManager:
                             gap_ms,
                             active_interval_ms,
                             _describe_timer_callable_context(target),
+                            extra=PERF_NOTICE_EXTRA,
                         )
                 _last_invoke_ts[0] = now
                 target(

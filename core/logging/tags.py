@@ -10,6 +10,7 @@ Usage:
 
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Iterable
 
 
@@ -35,6 +36,11 @@ LOG_FAMILY_CACHE = "cache"
 LOG_FAMILY_STEAM = "steam"
 LOG_FAMILY_FEEDS = "feeds"
 LOG_FAMILY_STUDIO = "studio"
+
+#: ``extra`` for a ``[PERF]`` threshold notice (slow callback, delivery, timer gap, GC summary): a perf-mode diagnostic,
+#: not product degradation, so it lives in the perf sidecar and stays out of main and the console while that sidecar is
+#: active (``Docs/Guides/Logging_Guide.md``, Main Contract). Read-only: logging copies it into each record.
+PERF_NOTICE_EXTRA = MappingProxyType({LOG_FAMILY_FIELD: (LOG_FAMILY_PERF,), LOG_SIDECAR_ONLY_FIELD: True})
 
 KNOWN_LOG_FAMILIES = frozenset(
     {

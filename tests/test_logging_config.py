@@ -597,3 +597,22 @@ def test_sidecar_only_warning_falls_back_to_main_if_sidecar_is_disabled(tmp_path
 
     assert "evidence must not disappear" in (tmp_path / "screensaver.log").read_text(encoding="utf-8")
     assert not (tmp_path / "screensaver_feeds.log").exists()
+
+
+def test_perf_threshold_notices_live_in_the_perf_sidecar_not_main(tmp_path, monkeypatch):
+    """[PERF] threshold notices (PERF_NOTICE_EXTRA) are perf-mode diagnostics: the perf sidecar keeps them, main and
+    verbose do not (Logging_Guide, Main Contract; operator, 7 Dec)."""
+    from core.logging.tags import PERF_NOTICE_EXTRA
+
+    monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", tmp_path)
+    monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)
+    monkeypatch.setattr(logger_mod, "_LOGGING_DISABLED", False)
+    logger_mod.setup_logging(debug=True, verbose=True, perf=True)
+
+    logging.getLogger("core.threading.manager").warning(
+        "[PERF][UI_CALLBACK] duration_ms=%.2f callback=%s", 41.0, "fixture", extra=PERF_NOTICE_EXTRA)
+    logger_mod.flush_and_close_logging()
+
+    assert "callback=fixture" in (tmp_path / "screensaver_perf.log").read_text(encoding="utf-8")
+    assert "callback=fixture" not in (tmp_path / "screensaver.log").read_text(encoding="utf-8")
+    assert "callback=fixture" not in (tmp_path / "screensaver_verbose.log").read_text(encoding="utf-8")

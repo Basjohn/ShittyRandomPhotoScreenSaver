@@ -1206,3 +1206,29 @@ def test_a_recurring_timer_past_the_multimedia_maximum_is_coarse_and_draws_no_do
     # Control: the same interval forced precise draws Qt's downgrade warning.
     _type, warnings = _recurring_timer_warnings(qt_app, 1_770_619, Qt.TimerType.PreciseTimer)
     assert warnings and "1770619" in warnings[0]
+
+
+def test_a_slow_ui_callback_notice_is_a_perf_sidecar_diagnostic(qt_app, monkeypatch, caplog):
+    """Operator, 7 Dec: every run's main log was [PERF] cards while everything worked. A slow callback's notice carries
+    the perf family and the sidecar-only marker (screensaver_perf.log only); a callback that raised stays central."""
+    from core.logging.tags import LOG_FAMILY_FIELD, LOG_FAMILY_PERF, LOG_SIDECAR_ONLY_FIELD
+
+    monkeypatch.setattr(manager_module, "is_perf_metrics_enabled", lambda: True)
+
+    def slow():
+        time.sleep(0.03)
+
+    def slow_failure():
+        time.sleep(0.03)
+        raise RuntimeError("fixture failure")
+
+    with caplog.at_level(logging.WARNING, logger=manager_module.logger.name):
+        manager_module._run_tracked_ui_callable(slow, (), {}, was_queued=False)
+        with pytest.raises(RuntimeError):
+            manager_module._run_tracked_ui_callable(slow_failure, (), {}, was_queued=False)
+    notices = [record for record in caplog.records if "[PERF][UI_CALLBACK]" in record.getMessage()]
+    assert len(notices) == 2, [record.getMessage() for record in notices]
+    ok, failed = notices
+    assert getattr(ok, LOG_SIDECAR_ONLY_FIELD, False) is True
+    assert getattr(ok, LOG_FAMILY_FIELD, ()) == (LOG_FAMILY_PERF,)
+    assert "failed=True" in failed.getMessage() and not getattr(failed, LOG_SIDECAR_ONLY_FIELD, False)
