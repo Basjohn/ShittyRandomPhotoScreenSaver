@@ -387,8 +387,9 @@ start | now):**
   hyper focused"):** from every direction the camera can orbit to or travel through, the preset reads as one continuous
   world: water, light, shafts, bubbles and particles fill the view with no empty side, no lighting or band that exists
   only for the default view, and no edge where the world visibly stops. Judged from stills at the default view and from
-  at least the four sides, above, below and a travelled position. New presets meet it; the existing ones are not
-  rewritten without the operator's word.
+  at least the four sides, above, below and a travelled position. New presets meet it; the existing ones get their gaps
+  filled in the QoL round (operator, 8 Dec), and only where their default view keeps its fidelity, activity and
+  busyness ("their default positions must not lose fidelity/activity/busyness").
 
 ## 9. Settings and presets (EB2 design, operator 2026-10-18)
 
