@@ -55,6 +55,8 @@ class _RuntimeManager:
 class _Retained:
     def __init__(self, widget_id: str, log: list[tuple[str, str]]) -> None:
         self.widget_id = widget_id
+        # The product records the presented config from the retained presentation's model.
+        self.model = type("_Model", (), {"config": {"widget_id": widget_id}})()
         self._log = log
         self.activate_calls = 0
         self.retire_calls = 0
