@@ -459,6 +459,15 @@ Checklist
 
 ### Item 1. Operator-reported defects first
 
+- [ ] Defect (operator, 8 Dec, a dual-display run, logs of 01:25): "Opening settings and going to visualizers never put
+  me in the mode and preset that was open." The Visualizers tab opens on the live mode and its preset (the Settings
+  entry's own path). Root-cause from that run's logs at the owner, fix, and prove through the real dialog on two
+  displays (hidden), with a test.
+- [ ] Defect (operator, 8 Dec, same run): "The floor of waveform has degraded in fidelity tremendously when fullscreen
+  (and it switched to the wrong display in that wrong)." Two faults: (a) Waveform's floor in Fullscreen is blocky and
+  smeared (the operator's still); find when it changed and restore the floor's fidelity at Fullscreen's size; (b)
+  Fullscreen went to the other display: Fullscreen opens on the display it was asked from. Each with a test; (a)
+  judged on stills against an earlier build's, at Fullscreen on D1.
 - [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high and
   medium findings, then the Build Foundry's port from Tkinter to PySide6.
 - [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`
