@@ -1528,9 +1528,10 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   without a renewal (an abandoned open) fades it out alone; a refusal's re-park shows it again for the fallback.
   The close fades the old layer out first (operator, 6 Dec: "Fade out before the dim fades out? Gently."): after the
   dialog's barrier and before the renewal, `DisplayManager.fade_out_for_settings_exit` runs the same coordinator over
-  every reveal gate (the widgets and the parked Visualizer; `SETTINGS_EXIT_FADE_OUT_MS`, 600 ms, no hold) while PAUSED
-  holds and the displays' input is held; the renewal then runs unseen and the exit's reveal brings the new layer in as
-  the dim lifts. A process exit during it renews nothing; the manager's cleanup and a re-park end it.
+  every reveal gate (the widgets and the parked Visualizer; `SETTINGS_EXIT_FADE_OUT_MS`, 800 ms, operator 7 Dec: 200 ms
+  gentler; no hold) while PAUSED holds and the displays' input is held; the renewal then runs unseen and the exit's
+  reveal brings the new layer in as the dim lifts. A process exit during it renews nothing; the manager's cleanup and
+  a re-park end it.
   Proof: `tests/test_settings_paused_overlay.py` (edges on the real manager, the stepped fade-first open, an exit
   during it, the input hold with a negative control, a failed build and the cleanup releasing it; offscreen pixels:
   dimmed outside the label, bright strokes inside, the exit holds behind PAUSED then brightens monotonically to the

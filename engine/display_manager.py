@@ -296,8 +296,8 @@ SETTINGS_EXIT_PAUSED_LIFT_MS = 1500
 #: Before that, once the dialog is gone (operator, 6 Dec: "can't the old widgets ... fade out at settings close before
 #: the new ones fade in? Fade out before the dim fades out? Gently."): the old widgets and the parked Visualizer fade out
 #: behind the held PAUSED dim on the same coordinator, nothing else running, and only then does the renewal replace them
-#: behind the closed gates.
-SETTINGS_EXIT_FADE_OUT_MS = 600
+#: behind the closed gates. 800 ms (operator, 7 Dec: 200 ms gentler than the first 600).
+SETTINGS_EXIT_FADE_OUT_MS = 800
 
 #: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
 _SETTINGS_HELD_INPUT = frozenset({
