@@ -56,6 +56,7 @@ def test_inconsistent_edit_specs_are_refused(text):
 
 @pytest.mark.parametrize("text", [
     "edit=family+chrome+dimming,expect=live", "edit=look+otherlook,expect=close-apply", "edit=unknown,expect=rebuild",
+    "edit=modepill,expect=close-apply",
     "edit=look+revert,expect=close-apply", "edit=unknown+revert,expect=live", "edit=family+revert,expect=live",
 ])
 def test_the_consistent_edit_specs_parse(text):
@@ -476,6 +477,54 @@ def test_a_mode_edit_passes_only_when_the_renewed_owner_runs_the_new_mode(runnin
     cycle = _edit_cycle(0, [mode], drain=_view(outstanding=["widgets.spotify_visualizer"]))
     cycle["after"]["displays"][0]["render_identity"] = {"mode_id": running}
     assert _statuses(_analyse([cycle], "close-apply", edit="mode"))["close"] == status
+
+
+def _pill_cycle(index, *, stored, chosen, view=None, preset_row=1, stored_preset=1, running=None,
+                before=(1, [10.0, 20.0, 300.0, 60.0]), after=(1, [10.0, 20.0, 300.0, 60.0])):
+    """A ``modepill`` cycle: the visit's entry view over the stored mode, the pill's choice, the renewed owner and the
+    Visualizer's display and card geometry before the session and after the close."""
+    pill = _made("modepill", "widgets.spotify_visualizer.mode", "widgets.spotify_visualizer", old=stored, new=chosen,
+                 mode=chosen, entry={"stored_mode": stored, "stored_preset": stored_preset, "preset_row": preset_row,
+                                     "view": view if view is not None else {"page": "mode", "mode_id": stored}})
+    cycle = _edit_cycle(index, [pill], drain=_view(outstanding=["widgets.spotify_visualizer"]))
+    for side, (screen, geometry) in (("before", before), ("after", after)):
+        row = cycle[side]["displays"][0]
+        row["screen_index"], row["visualizer_card"] = screen, {"geometry": geometry}
+    cycle["after"]["displays"][0]["render_identity"] = {"mode_id": running or chosen}
+    return cycle
+
+
+def test_a_pill_choice_passes_with_the_entry_view_the_renewed_mode_and_the_placement_kept():
+    """Operator, 8 Dec: Settings opens on the live mode and preset; another mode chosen there runs after the close at
+    the same placement; the next visit opens on the choice."""
+    cycles = [_pill_cycle(0, stored="shockwave_grid", chosen="waveform_ribbon"),
+              _pill_cycle(1, stored="waveform_ribbon", chosen="bubble")]
+    statuses = _statuses(_analyse(cycles, "close-apply", edit="modepill"))
+    assert {statuses[g] for g in ("entry_view", "placement", "close", "edits_made")} == {"pass"}
+
+
+@pytest.mark.parametrize("change, gate", [
+    ({"view": {"page": "mode", "mode_id": "bubble"}}, "entry_view"),       # the 8 Dec defect: another mode's page
+    ({"preset_row": 0}, "entry_view"),                                      # the preset row is not the stored one
+    ({"running": "shockwave_grid"}, "close"),                               # the renewal kept the old mode
+    ({"after": (0, [10.0, 20.0, 300.0, 60.0])}, "placement"),               # another display
+    ({"after": (1, [0.0, 20.0, 300.0, 60.0])}, "placement"),                # another rect
+])
+def test_a_pill_cycle_fails_its_gate_on_each_fault(change, gate):
+    cycle = _pill_cycle(0, stored="shockwave_grid", chosen="waveform_ribbon", **change)
+    assert _statuses(_analyse([cycle], "close-apply", edit="modepill"))[gate] == "fail"
+
+
+def test_a_later_visit_must_find_the_previous_choice_stored():
+    cycles = [_pill_cycle(0, stored="shockwave_grid", chosen="waveform_ribbon"),
+              _pill_cycle(1, stored="shockwave_grid", chosen="bubble")]     # the choice did not survive the close
+    assert _statuses(_analyse(cycles, "close-apply", edit="modepill"))["entry_view"] == "fail"
+
+
+def test_a_pill_cycle_without_a_recorded_placement_is_not_proven():
+    cycle = _pill_cycle(0, stored="shockwave_grid", chosen="waveform_ribbon")
+    cycle["after"]["displays"][0]["visualizer_card"] = None
+    assert _statuses(_analyse([cycle], "close-apply", edit="modepill"))["placement"] == "not_proven"
 
 
 def test_a_live_edit_that_was_held_or_failed_while_open_fails():

@@ -76,7 +76,8 @@ from pathlib import Path
 
 from tools import live_check_display_guard
 from tools.live_check_settings_edits import (
-    DEFAULT_DRAIN_MS, EDIT_EXPECTS, analyse_edit_session, check_edit_spec, make_edit, parse_edit_names, print_edit_session,
+    DEFAULT_DRAIN_MS, EDIT_EXPECTS, analyse_edit_session, check_edit_spec, make_edit, make_pill_edit, parse_edit_names,
+    print_edit_session,
     revert_edit, session_view,
 )
 
@@ -253,6 +254,33 @@ def _find_named(root, class_name: str) -> list:
     return found
 
 
+def _rect(value) -> list | None:
+    try:
+        return [round(float(value.x()), 2), round(float(value.y()), 2), round(float(value.width()), 2),
+                round(float(value.height()), 2)]
+    except Exception:
+        return None
+
+
+def visualizer_card(window) -> dict | None:
+    """The Visualizer card's placement in a display window: the scene's presentation loader (its geometry is the card's
+    Custom Layout rect, display-local) and the drawn card it publishes (``drawnCardRect``). None when the scene has none."""
+    try:
+        from engine.runtime_destruction import qobject_descendants
+
+        loader = next((child for child in qobject_descendants(window.contentItem())
+                       if child.objectName() == "visualizerPresentationLoader"), None)
+        if loader is None:
+            return None
+        root = loader.property("item")
+        return {"active": bool(loader.property("active")), "visible": bool(loader.isVisible()),
+                "geometry": [round(float(loader.x()), 2), round(float(loader.y()), 2), round(float(loader.width()), 2),
+                             round(float(loader.height()), 2)],
+                "drawn": _rect(root.property("drawnCardRect")) if root is not None else None}
+    except Exception as exc:  # observation only
+        return {"error": repr(exc)}
+
+
 def display_identities(engine) -> list[dict]:
     """One row per display unit of the engine's display manager (empty while the manager does not exist)."""
     manager = getattr(engine, "display_manager", None)
@@ -279,6 +307,7 @@ def display_identities(engine) -> list[dict]:
             identity = getattr(owner, "render_identity", None) if owner is not None else None
             row["render_identity"] = {key: getattr(identity, key, None) for key in
                                       ("runtime_generation", "engine_generation", "activation_id", "mode_id")}
+            row["visualizer_card"] = visualizer_card(window) if window is not None and owner is not None else None
         except Exception as exc:  # observation only: the record names what it could not read
             row["error"] = repr(exc)
         rows.append(row)
@@ -1070,7 +1099,10 @@ class SettingsSessionDriver:
                  "mode_activation_observed": self._mode_owner_hooked}
         record["edits"] = edits
         for name in names:
-            if name != "revert":
+            if name == "modepill":
+                dialog = self._dialog_ref() if self._dialog_ref is not None else None
+                edits["made"].append(make_pill_edit(dialog, engine.settings_manager))
+            elif name != "revert":
                 edits["made"].append(make_edit(name, engine.settings_manager))
         self._event("edits_made", index=index, names=names)
         self._later(int(self.spec["drain_ms"]), partial(self._edits_drained, index, dwell))

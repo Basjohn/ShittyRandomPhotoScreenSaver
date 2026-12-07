@@ -15,6 +15,13 @@ store's observer saw, the store revisions it moved). ``revert`` is not a write: 
 * ``dimming``: ``accessibility.dimming.opacity``.
 * ``look``: a float look leaf of the CURRENT Visualizer mode (``widgets.spotify_visualizer.mode``).
 * ``otherlook``: the same for another registered mode.
+* ``mode``: another admitted mode written to ``widgets.spotify_visualizer.mode``.
+* ``modepill``: the operator's own path (8 Dec: "select another visualizer while in settings ... make sure it loads into
+  the correct mode and geometry placement"): the dialog visits the Visualizers tab (its entry rule runs), the entry page
+  and preset row are recorded against the stored mode and preset, and another admitted mode's pill is clicked (the
+  tab's own save writes the mode). Gates ``entry_view`` (the visit opened the stored mode's page on its stored preset;
+  a later cycle's stored mode is the earlier cycle's choice) and ``placement`` (after the close the Visualizer runs on
+  the same display with the same card geometry as before the session), beside ``close``'s renewed-mode check.
 * ``unknown``: a boolean leaf of the Clock section that has a runtime consumer and that the live classifier does not name
   (chosen by asking ``engine.settings_live_apply.classify_changes`` and ``keys_needing_runtime_rebuild`` themselves).
 * ``revert``: always last, whatever its place in the spec.
@@ -47,10 +54,10 @@ from __future__ import annotations
 
 from typing import Any
 
-EDIT_NAMES = ("family", "chrome", "dimming", "look", "otherlook", "capability", "mode", "unknown", "revert")
+EDIT_NAMES = ("family", "chrome", "dimming", "look", "otherlook", "capability", "mode", "modepill", "unknown", "revert")
 EDIT_EXPECTS = ("live", "close-apply", "rebuild")
 LIVE_NAMES = frozenset({"family", "chrome", "dimming"})
-HELD_NAMES = frozenset({"look", "otherlook", "capability", "mode", "unknown"})
+HELD_NAMES = frozenset({"look", "otherlook", "capability", "mode", "modepill", "unknown"})
 #: How long the runner waits (``_later``) for the queued drain after the edits and after the revert.
 DEFAULT_DRAIN_MS = 400
 
@@ -107,8 +114,8 @@ def check_edit_spec(spec: dict) -> None:
     if expect == "live" and not reverted and any(name in HELD_NAMES for name in others):
         raise ValueError("--settings-session expect=live takes family, chrome, dimming (look, otherlook, mode, capability, unknown "
                          "need expect=close-apply or rebuild, or a revert)")
-    if expect == "close-apply" and not reverted and (not others or any(name not in {"look", "otherlook", "mode", "capability"} for name in others)):
-        raise ValueError("--settings-session expect=close-apply takes look, otherlook, mode and capability")
+    if expect == "close-apply" and not reverted and (not others or any(name not in {"look", "otherlook", "mode", "modepill", "capability"} for name in others)):
+        raise ValueError("--settings-session expect=close-apply takes look, otherlook, mode, modepill and capability")
     if expect == "rebuild" and (reverted or others != ["unknown"]):
         raise ValueError("--settings-session expect=rebuild takes edit=unknown alone")
 
@@ -314,6 +321,66 @@ def make_edit(name: str, manager) -> dict:
     record["stored_after"] = stored
     record["changed"] = not same_stored_value(plan["old"], stored)
     record["observed_keys"] = sorted({key for keys in seen for key in keys})
+    record["write_batches"] = len(seen)
+    record["revisions_moved"] = (after[0] - marker[0]) if marker is not None and after is not None else None
+    return record
+
+
+def _stored_preset(manager, mode_id: str) -> int | None:
+    from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping
+
+    try:
+        return int(resolve_preset_index_from_mapping(mode_id, _section(manager, _VISUALIZER)))
+    except Exception:
+        return None
+
+
+def make_pill_edit(dialog, manager) -> dict:
+    """``modepill``: the Visualizers tab's real visit, its entry view recorded, then another admitted mode's pill clicked
+    (the tab's own save writes the mode). Never raises; what could not be done is the record's ``error``."""
+    from core.settings.stored_values import same_stored_value
+    from core.settings.visualizer_mode_registry import is_mode_available_on_backend
+
+    key = f"{_VISUALIZER}.mode"
+    record: dict = {"name": "modepill", "key": key}
+    if dialog is None:
+        record["error"] = "no open Settings dialog to visit"
+        return record
+    seen: list[list[str]] = []
+    remove = None
+    try:
+        old = _read(manager, key, None)
+        index = dialog._tab_index_for_key("visualizers")
+        dialog._switch_tab(index, animate=False)                 # a visit: the tab's entry rule chooses its page
+        tab = dialog.visualizers_tab
+        view = tab.get_view_state()
+        shown = str(view.get("mode_id") or "")
+        slider = tab._get_visualizer_preset_slider(shown) if shown else None
+        record["entry"] = {"stored_mode": old, "stored_preset": _stored_preset(manager, str(old)),
+                           "view": dict(view), "preset_row": slider.preset_index() if slider is not None else None}
+        choices = [mode for mode in tab._mode_pills if mode != old and mode in tab._vis_body_host.enabled_modes
+                   and mode not in tab._modes_without_renderer and is_mode_available_on_backend(mode)]
+        if not choices:
+            record["error"] = "no other admitted Visualizer mode has a pill and a renderer"
+            return record
+        target = choices[0]
+        record.update(old=old, new=target, mode=target, note="the Visualizers tab's pill (the tab's own save)")
+        observe = getattr(manager, "observe_store_changes", None)
+        remove = observe(lambda keys, _previous=None: seen.append(sorted(str(k) for k in keys))) if callable(observe) else None
+        marker = getattr(manager, "_store_state_revision", lambda: None)()
+        tab._mode_pills[target].click()
+        after = getattr(manager, "_store_state_revision", lambda: None)()
+        record["view_after"] = tab.get_view_state()
+    except Exception as exc:
+        record["error"] = f"{type(exc).__name__}: {exc}"
+        return record
+    finally:
+        if callable(remove):
+            remove()
+    stored = _read(manager, key, None)
+    record["stored_after"] = stored
+    record["changed"] = not same_stored_value(record["old"], stored) and stored == record["new"]
+    record["observed_keys"] = sorted({k for keys in seen for k in keys})
     record["write_batches"] = len(seen)
     record["revisions_moved"] = (after[0] - marker[0]) if marker is not None and after is not None else None
     return record
@@ -565,15 +632,54 @@ def _judge_close(gates: _Gates, index: int, cycle: dict, record: dict, expect: s
     if activations:
         problems.append(f"{len(activations)} activation(s) on an owner at the close, none expected (the renewal "
                         "admits a fresh owner)")
-    if effective == "close-apply" and "mode" in made:
+    mode_edit = made.get("mode") or made.get("modepill")
+    if effective == "close-apply" and mode_edit:
         running = {(row.get("render_identity") or {}).get("mode_id") for row in after.get("displays", ())
                    if row.get("visualizer_owner")} - {None}
         if not running:
             gates.add("close", index, NOT_PROVEN, "the renewed owner's mode was not recorded; " + evidence)
             return
-        if running != {made["mode"]["new"]}:
-            problems.append(f"the renewed Visualizer runs {sorted(map(str, running))}, expected {made['mode']['new']!r}")
+        if running != {mode_edit["new"]}:
+            problems.append(f"the renewed Visualizer runs {sorted(map(str, running))}, expected {mode_edit['new']!r}")
     gates.add("close", index, FAIL if problems else PASS, ("; ".join(problems) + "; " if problems else "") + evidence)
+
+
+def _judge_entry_view(gates: _Gates, index: int, record: dict, previous_choice: str | None) -> None:
+    """``modepill``: the visit opened the stored mode's page with its preset row on the stored preset; a cycle after an
+    earlier choice finds that choice stored (the renewal kept it) and opened on it."""
+    edit = next((m for m in record.get("made") or () if m.get("name") == "modepill"), None)
+    entry = (edit or {}).get("entry")
+    if not entry:
+        gates.add("entry_view", index, NOT_PROVEN, f"no entry view was recorded ({(edit or {}).get('error')})")
+        return
+    stored, view = entry.get("stored_mode"), entry.get("view") or {}
+    problems = []
+    if view != {"page": "mode", "mode_id": stored}:
+        problems.append(f"the visit opened {view}, the stored mode is {stored!r}")
+    if entry.get("preset_row") != entry.get("stored_preset"):
+        problems.append(f"the preset row shows {entry.get('preset_row')}, the stored preset is {entry.get('stored_preset')}")
+    if previous_choice is not None and stored != previous_choice:
+        problems.append(f"the stored mode is {stored!r}, the previous cycle chose {previous_choice!r}")
+    detail = f"opened {view} over stored {stored!r} preset {entry.get('stored_preset')}" + (
+        f", after the previous cycle chose {previous_choice!r}" if previous_choice is not None else "")
+    gates.add("entry_view", index, FAIL if problems else PASS, "; ".join(problems) if problems else detail)
+
+
+def _visualizer_placement(snapshot: dict) -> list:
+    return [(row.get("screen_index"), (row.get("visualizer_card") or {}).get("geometry"))
+            for row in snapshot.get("displays", ()) if row.get("visualizer_owner")]
+
+
+def _judge_placement(gates: _Gates, index: int, cycle: dict) -> None:
+    """``modepill``: after the close the Visualizer runs on the display it ran on before the session, at the same card
+    geometry (the Custom Layout rect the scene's loader takes, display-local)."""
+    before, after = _visualizer_placement(cycle.get("before") or {}), _visualizer_placement(cycle.get("after") or {})
+    if not before or not after or any(geometry is None for _screen, geometry in before + after):
+        gates.add("placement", index, NOT_PROVEN, f"the Visualizer's placement was not recorded (before {before}, after {after})")
+    elif before != after:
+        gates.add("placement", index, FAIL, f"before the session {before}, after the close {after}")
+    else:
+        gates.add("placement", index, PASS, f"display and card geometry kept {after}")
 
 
 def _judge_stills(gates: _Gates, index: int, record: dict, stills: list, wanted: bool) -> None:
@@ -606,6 +712,7 @@ def analyse_edit_session(state: dict, spec: dict, completed: list, trace_events,
     rows = []
     wanted_stills = bool(int(spec.get("still", 1) or 0))
     stills = list(state.get("stills") or [])
+    previous_choice = None
     for cycle in completed:
         index = cycle["index"]
         record = cycle.get("edits")
@@ -623,9 +730,15 @@ def analyse_edit_session(state: dict, spec: dict, completed: list, trace_events,
             _judge_close(gates, index, cycle, record, expect, verdict["chrome"])
         else:
             gates.add("close", index, NOT_PROVEN, "the edits were not made, so the close cannot be judged")
+        if "modepill" in record.get("names", []):
+            _judge_entry_view(gates, index, record, previous_choice)
+            _judge_placement(gates, index, cycle)
+            pill = next((m for m in record.get("made") or () if m.get("name") == "modepill"), {})
+            previous_choice = pill.get("new") if pill.get("changed") else None
         _judge_stills(gates, index, record, stills, wanted_stills)
         rows.append({"index": index, "names": record.get("names"), "edits": [
-            {k: m.get(k) for k in ("name", "key", "old", "new", "changed", "observed_keys", "revisions_moved", "error", "note")}
+            {k: m.get(k) for k in ("name", "key", "old", "new", "changed", "observed_keys", "revisions_moved", "error", "note",
+                                   "entry", "view_after")}
             for m in record.get("made") or ()],
                      "after_drain": record.get("after_drain"), "revert": record.get("revert"),
                      "after_revert": record.get("after_revert"), "chrome_outcome": verdict["chrome"],
