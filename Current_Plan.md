@@ -150,11 +150,11 @@ Steps
      leftover) is the next consumer. The vehicle is D9 point 2, consumer (b), on the job service (the N3.8 box this
      replaces): only the admitted activation's own units, never speculative variants (Performance contract, "exactly
      the active mode"). Rungs:
-     - [ ] 1. Feasibility, a harness self-test in the core (GPU, hidden): a never-seen pipeline (a real Neon Lake
-       pack, its SPIR-V salted) created cold on a second QRhi on the same device and queue family (the job QRhi's
-       form), then the same pipeline on another QRhi with its own empty pipeline cache; control: a second salt made
-       cold on that QRhi directly. Fast second create (the driver's own cache serves it): rung 2. Slow: parked with
-       the figures.
+     - Rung 1 (7 Dec, `native/core/python/pipeline_prime_check.py`, FEASIBLE): the driver carries a compile across
+       QRhis of one device. Neon Lake's basin surface (x4, RGBA8 and RGBA16F) cold 3.4-3.8 s on the job queue's
+       QRhi, then 22-27 ms on queue 0's (control: 3.5 s cold there); its marks 0.9 s, then 15-17 ms. The shipped
+       pack under the probe's own state was cold too (3.1-3.4 s): the driver keys the whole pipeline, so the
+       mirror is the render thread's exact state.
      - [ ] 2. The warm-up job class: each warm unit's pipeline mirrored on the job QRhi (the same shader stages and
        state, a layout-equal binding set over job-owned stand-ins, a render pass from the target's formats, samples and
        depth); the warm step creates a unit only after its prime completed, or in-frame after the prime's deadline

@@ -900,6 +900,11 @@ refusals). Since N3.8 its `Scene.settle()` waits for a texture's upload jobs (a 
 # flight: nothing left); Vulkan validated
 python native/core/python/job_service_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis opengl vulkan] [--rounds swap lifetime] [--photos A.jpg B.jpg ...] [--label n38_job_service]
+# Step 6 rung 1 (first pipeline creates off the render thread): whether the driver carries a compile across QRhis of
+# one device (no window, no validation; the probe's own device and two QRhis, the job queue's and queue 0's): Neon
+# Lake's basin surface and marks with glow, RGBA8 and RGBA16F x4, every SPIR-V salted so no cache has seen it; each
+# create timed alone. Verdict FEASIBLE / NOT CARRIED / INCONCLUSIVE (7 Dec, a17bbbdbd: FEASIBLE)
+python native/core/python/pipeline_prime_check.py --module-dir release/native_module [--label rung1]
 # N3.6, the device-loss rebuild: the hidden host's harness-only forced loss (HiddenHost.force_device_loss, no env flag)
 # on the Crossfade item at progress 0.5, twice in a row: rebuild (nothing published, the textures' lost edge sent again
 # by the owner, the frame after equal to the one before; Vulkan: a new device given from sceneGraphInvalidated on the
