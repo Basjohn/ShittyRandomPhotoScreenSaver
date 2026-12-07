@@ -10,12 +10,14 @@ Live, ordered work only.
 
 **Operator sequencing (latest)**
 
-- The front of the order is **Settings foundations and live Settings closure** (step 7 / 1B.8), then the older
-  optimisation queue. Persistence and L1 to L7 are landed; what remains of step 7 is its validation. Read the 6 Dec
-  reconciliation below before using an older rung description.
-- Residual Linux distribution/provider work is owned by `Linux_Plan.md` and cannot displace Settings.
+- Step 7 (Settings foundations and live Settings) closed 7 Dec; what only a visible native window can show is in 1B.14's
+  D1 session. Step 8's optimisations lead (8.W Waveform on Vulkan, then 8.V the Vulkan path's own cost), step 6 beside
+  them.
+- Residual Linux distribution/provider work is owned by `Linux_Plan.md`.
 - Accepted reactivity stays closed unless the operator reports a new defect; no music-response changes are admitted.
-- Existing live/visible/load holds for other work and the 95% usage checkpoint remain.
+- An open question a test can answer is a box naming that test; one no test can answer is a Watchlist entry (section
+  5), never a box. Only Winlogon is out of agent reach (operator, 7 Dec).
+- Existing live/visible/load holds and the 95% usage checkpoint remain.
 
 **Product sequence (23 Nov, reordered 29 Nov)**
 
@@ -24,9 +26,7 @@ Live, ordered work only.
   then Reactive Liquid / Audio Melt Pool and Concrete Rain.
 - Distant SMP work and its foundation re-entry checks live only in
   `Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md`; no implementation is admitted here.
-- Independent current-product material/theme work, M4 Unified Appearance Theme and Theme Studio stay active.
-- **Current-product live Settings** is promoted now by the latest sequencing above. M4 and Theme Studio retain their
-  later QoL place; their older precedence does not block the current Settings closure.
+- M4 Unified Appearance Theme and Theme Studio keep their QoL place.
 
 ## 0. Scope and rules
 
@@ -39,12 +39,8 @@ Live, ordered work only.
 - CLI/sidecars, never environment-variable configuration.
 - Tests: the smallest meaningful focused checks; no full suite without an operator request or a major architecture
   change. File-isolated execution is opt-in diagnosis, not a routine gate.
-- Builds: GitHub native-module builds have standing operator authorization (30 Nov), while frozen product
-  builds/installers still need a request.
-  - The operator explicitly authorized both Linux frozen product builds on 3 Dec, and subsequently requested a full
-    background GitHub Windows build plus Linux products changed since their previous build.
-  - This authorizes that batch and its existing installer pipeline; it does not authorize visible/load runs or
-    publication.
+- Builds: GitHub native-module builds have standing operator authorization (30 Nov); frozen product builds/installers
+  still need a request.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
 
@@ -85,12 +81,9 @@ Live, ordered work only.
 
 ### Architecture checklist
 
-- `Docs/Reference/Architecture_Checklist.md` (the 6 Nov audit, verified against source on 7 Nov: 16 items with severity,
-  reward, effort, owning boundary, fix, regression bar).
-- Its Tier 1 (AC-01 Settings tab registry, AC-02 Visualizer host binding, AC-03 application-service tier) is the
-  prerequisite work for step 7 below (AC-01's contract: `Docs/Architecture/Settings_Bucket_Persistence_Contract.md`,
-  "Tabs and pills: one registry").
-- The items promoted to run soon are in §3. Nothing else in it is admitted until it appears here.
+- `Docs/Reference/Architecture_Checklist.md` (the 6 Nov audit, verified against source on 7 Nov): AC-01 to AC-12 are
+  landed; the AC-13 remainder and AC-14 to AC-16 are boxes in item 6. Nothing else in it is admitted until it appears
+  here.
 
 ### If you are the lead (orchestrator)
 
@@ -98,11 +91,10 @@ Live, ordered work only.
   worktree, its journal and its unmerged work.
 - Agents read `Docs/Guardrails/Agent_Worktree_Rules.md`, then their item here.
 
-### Packaging: remaining validation
+### Packaging
 
 - Ownership and build-output rules: `Docs/Guides/GitHub_Remote_Build.md`, including `release/gitpack` and batch receipts.
-- [~] Awaiting requested build: exercise `release/gitpack` and receipt replacement in the next real batch. This does
-  not authorize a build or block Settings; no automatic rebuild just for this check.
+  What the next requested batch checks is in section 5's frozen release gate.
 
 ## 1. Order of work (strict)
 
@@ -125,24 +117,15 @@ Live, ordered work only.
 
 Context
 
-- The promoted order is **step 7 Settings foundations and live Settings closure** (1B.8). Persistence is implemented;
-  only its remaining defects/validation stay under item 6. Keep this Settings work contiguous.
-- The intermittent cursor report is on the Watchlist after its automated fix (operator, 2 Dec). Further mode fixes use
-  the accepted reactivity reference sets for affected-case comparisons. Step 7 retains its Studio prerequisite.
-- The older step 6/8 parallel queue resumes after this promoted sequence; their live checklists and proof budgets are
-  below.
 - Operator, 29 Nov: "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now
   are fixes that are needed ... and the optimizations because they are significantly needed." Current-product GPU
   cost remains an optimization priority.
-- The 29 Nov standing step 6/8 arrangement is side by side: step 8 takes the slots it can use and step 6 and the needed
-  fixes (the NF residual defects below, the N5.x residuals that are real faults) take the rest.
-- The 1 Dec promoted sequence supersedes their earlier precedence over step 7; resume the residual parallel queue after
-  Settings, with no unrelated work displacing the promoted sequence.
+- Side by side: step 8 takes the slots it can use, and step 6 and the needed fixes (the NF residual defects below, the
+  N5.x residuals that are real faults) take the rest.
 - No frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
   put off because other load is running: a take under load is the real-life case, recorded with its conditions.
 - Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes from it only when no step above
-  can use that slot (operator, 15 Nov: native core first in every slot); within a backlog section its own internal order
-  holds.
+  can use that slot (operator, 15 Nov); within a backlog section its own internal order holds.
 
 Steps
 
@@ -158,17 +141,19 @@ Steps
      request, swap and next Qt frame-begin, and attribute the wait before any scheduling change (evidence indexed in
      `Docs/Reference/Benchmarks.md`; reference figures under "Resume here"). The first-entry resource work is part of
      it: Waveform's floor PNG/slope decode still runs on the GUI edge and Shockwave Grid builds its basin mesh there.
-7. **Settings foundations and live Settings closure** (1B.8): resolve demonstrated defects and remaining current-product
-   route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
-   reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
-   focused tests. No automatic compiled/visible/load run.
-   **Next:** "Settings window: remaining checks" holds the native window pass (the offscreen pass closed 7 Dec),
-   and R-279's native confirmation.
-   L0 to L7 closed 7 Dec (records in the readiness doc).
-   Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
-8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
-   CPU cost (the Performance box), further measured GPU work, the general optimisation gates, the json and per-key
-   settings residuals step 7 does not remove.
+   - [ ] Neon Lake preset switches freeze the GUI (operator's run, 7 Dec 15:40:41-15:41:09: Custom, Silver Inlet, Red
+     Sun Desert, Aurora Fjord). (1) Each switch rebuilds the basin mesh in Python on the GUI thread
+     (`shockwave_grid_program.meshes` -> `basin_mesh_vertices`, the painted-reach path); every preset has its own mesh
+     key, so the rebuild is due, its cost is not: alone at 180x120 cells, Red Sun Desert 1.5 s (121 painted tiles,
+     20.6 MB), Aurora Fjord 0.55 s, Silver Inlet 0.43 s; the stall sampler caught 0.2-1.8 s stalls in it. Candidates
+     (none chosen): the build vectorised (the same float32 bytes), or made off the GUI thread. (2) An 8.2 s freeze from
+     15:40:47 to 15:40:55, right after the switch to Custom: the GUI thread in native code (no Python frame), no
+     main-process log line, the worker process unaffected, GC ruled out (longest 162 ms). Cause unknown: a native-stack
+     capture while the switch is reproduced.
+7. **Settings foundations and live Settings** (1B.8): closed 7 Dec (L0 to L7 records in the readiness doc); what only a
+   visible native window can show is in 1B.14's D1 session.
+8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
+   further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
      optimizations significantly." Waveform on Vulkan and the Vulkan path's per-frame cost lead step 8 (boxes 8.W and
      8.V); the 29 Nov 4K figures for Bubble (88 %) and Extruded Bubble (95 %) are history.
@@ -183,44 +168,14 @@ Steps
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
-10. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio; current-product
-    Live Settings closure is promoted to step 7 above. Operator, 29 Nov: as much as possible lands before the new modes,
-    because each new mode holds whole cycles on its own.
+10. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio. Operator, 29
+    Nov: as much as possible lands before the new modes, because each new mode holds whole cycles on its own.
 11. **The other new primitives and the approved integrations**, before or after step 10 as slots allow, always before
     step 12 (8.19 Decay wobble, operator-gated, lands after step 10 and before step 12): N6 and N4's unconsumed items,
     the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1 surface field), and item 8b's N4 / N6
     integrations once each host mode's native parity and Studio are accepted.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is a
-    large task, and only after the promoted current-product Live Settings closure (1B.8) has landed.
-
-#### Settings window: remaining checks
-
-- Current borderless/control ownership: `Docs/Architecture/Settings_Theme_Architecture.md`, "Borderless and shared
-  controls". Accepted experiment history stays in source control and `.artifacts/evidence/settings/borderless_settings/`.
-- [~] Awaiting Validation, native only: what an offscreen render shows passed 7 Dec (combo-list width, tooltips,
-  Revert Changes' states and confirmation; the disabled-text defect fixed; record "Settings window checks" in the
-  readiness doc). Left for a visible native window under existing display holds: native popup composition (DWM shadow,
-  material), the opaque no-material body, Studio chrome cast over both wallpapers, and the Revert confirmation over a
-  running display.
-- [~] R-279, awaiting the operator's native confirmation: in the saver, Settings opened behind the topmost display
-  windows (operator's run, 7 Dec). A session now moves the display windows out of the topmost band and back at its end
-  (operator's choice: the option best architecturally and least likely to cause issues), so Settings, the Studio and
-  Gmail's Authorize browser come over the paused displays; the taskbar may show over them while Settings is open.
-  `tests/test_settings_owner_band.py` proves it on real Win32 windows kept off screen, with negative controls.
-- [~] Settings' and the Studios' taskbar button, awaiting the operator's native confirmation (operator, 7 Dec: owned by
-  a display window they had none, and with the displays out of the topmost band a lost one could not be reached; the
-  saver itself never has one). `own_window` gives them `WS_EX_APPWINDOW` at every show; tool windows never take it.
-  To confirm: Settings and a Studio opened from the paused saver each show a taskbar button with the SRPSS icon, the
-  displays none.
-- [ ] Neon Lake preset switches freeze the GUI (operator's run, 7 Dec 15:40:41-15:41:09: Custom, Silver Inlet, Red Sun
-  Desert, Aurora Fjord). (1) Each switch rebuilds the basin mesh in Python on the GUI thread
-  (`shockwave_grid_program.meshes` -> `basin_mesh_vertices`, the painted-reach path); every preset has its own mesh key,
-  so the rebuild is due, its cost is not: alone at 180x120 cells, Red Sun Desert 1.5 s (121 painted tiles, 20.6 MB),
-  Aurora Fjord 0.55 s, Silver Inlet 0.43 s; the stall sampler caught 0.2-1.8 s stalls in it. Candidates (none
-  chosen): the build vectorised (the same float32 bytes), or made off the GUI thread. (2) An 8.2 s freeze from 15:40:47
-  to 15:40:55, right after the switch to Custom: the GUI thread in native code (no Python frame), no main-process log
-  line, the worker process unaffected, GC ruled out (longest 162 ms). Cause unknown: needs a native-stack capture
-  while the switch is reproduced.
+    large task.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -243,7 +198,7 @@ Context
 - Gates for every box: an exact optimisation passes its touched layers' stored digests and the reactivity store compare
   unchanged; a lossy one (render scale, fewer samples) is shown to the operator with stills before it lands. Each box
   records GPU ms, GPU %, clock and fps before and after on D1, under whatever load runs.
-- Settings persistence (step 7) comes first; the boxes below then follow reward.
+- The boxes below follow reward, 8.W and 8.V first.
 - **Accepted reactivity references (operator, 1 Dec; not live work):** use the eight protected High/Vulkan L/P sets and
   accepted proofing in `Docs/Guides/Fast_Reactivity_Baselines.md`; routine verification selects affected
   mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading replacement follows section 11.1.
@@ -282,8 +237,8 @@ Checklist
     output covers opaquely (exact), fold static layers, drop clears a pass fully overwrites (exact); (c) any further
     provably exact Devcurve per-pixel cut after the landed shared-lobe sampling; a 2x2 lobe skip is lossy and waits for
     8.9. No mode is "too complex" for a 4090: every figure is our code's.
-  - [~] Composite zero-texel discard is built and merged with step 6; Awaiting Validation: native_stream_player identity
-    and a live A/B when the operator admits that run. No new build is needed for this candidate.
+  - [ ] Composite zero-texel discard (built, merged with step 6): its `native_stream_player` identity run; the live A/B
+    goes with 8.0's next D1 take.
   - [ ] Lever (c), the mode straight into Qt's pass instead of through the 4K RGBA8 surface (a rounding change that
     removes an 8-bit quantisation, the Vulkan uplift rule: stills and a diff map to the operator at merge):
     evaluate against `composite.h`'s reasons; step 6 is merged. Dimming folded into the background draw:
@@ -330,7 +285,6 @@ Checklist
     versus tier-derived sample requests, compare 2x against 4x for the operator, and preserve exact old Auto behaviour
     before any default change. Switching methods preserves the user's last subordinate choice for each method but never
     makes Native MSAA and temporal reconstruction simultaneously effective on the same scene input.
-    (decision in section 2)
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
     route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
     lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial
@@ -339,14 +293,12 @@ Checklist
     admitted for that mode; otherwise the row reports a concise unavailable reason while preserving the stored VRS
     choice. On OpenGL or unsupported Vulkan hardware likewise retain the stored choice and report the effective
     unavailable/off reason; never manufacture an OpenGL VRS twin.
-    (decision in section 2)
   - [ ] **8.10e Later quality controls use the same registry path only when they matter** (reflection, shadow,
     volumetric/atmosphere, soft-layer resolution, surface quality, later per-mode reconstruction where separately
     admitted). **Frame Generation is not part of this quality architecture** and 3D Transitions do not gain
     DLSS/FSR/reconstruction controls without a newly measured transition-specific problem and operator approval. Mesh
     shaders, subgroup operations, raw Vulkan, descriptor indexing, attachment load/store policy and other implementation
     mechanisms are **not** user controls merely because they exist.
-    (decision in section 2)
 - [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and depth):
   split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). With it the
   63 fps draw rate (N5.5's box).
@@ -358,11 +310,6 @@ Checklist
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
-  - [x] (Superseded, operator 7 Dec.) Deep research round 2 first (operator, 30 Nov: "earlier research concluded too easily"): why one 3D mode holds a
-    4090 at ~88 % at 4K. Profile it before theorising (Nsight Graphics / GPU Trace frame capture of the live Vulkan
-    saver, per-pass and per-draw cost, occupancy, bandwidth, overdraw), then the literature on its techniques (shell
-    extrusion, near-lens defocus, volumetric shafts, MSAA at 4K, transparency) and the known traps behind each, mapped
-    to our passes with measured shares, not estimates. The literature is cheap work; the capture needs the lead or a strong agent.
   - [ ] Defect (operator, 30 Nov, Vulkan, E1's D1 run): a bubble near the lens should blur and fade out, but when it has
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
@@ -388,21 +335,9 @@ Checklist
 
 #### Resume here
 
-- [x] Unrelated test debris: `test_native_mode_content.py:330` scans no card members from `devcurve.py`. Stale (6 Dec):
-  5a023f75b removed the Python draw code, so no 2D renderer takes card members from the frame; the shipped sources now
-  scan to the empty set and synthetic spellings prove the scan still sees a member.
-- [x] Studio trace isolation: `tests/test_studio_frame_trace_isolation.py` passes 6 of 6 (7 Dec); the five failures
-  this box named are gone.
-- Resume at step 7's "Next, in this order (7 Dec)" list in section 1's Order: it names each open box in turn.
-- Resume in the latest order: step 7 Settings persistence and live settings (1B.8's live-settings headings own the
-  next actions). Reuse accepted reference sets and proof tooling for affected changes only. The lead owns checkpoints
-  and next dispatch.
-  - Roster and audit choice: the Orchestrator Handbook, section 1. At most three agents at once, not counting one
-    that only runs or captures.
-  - Usage: check allowance before each dispatch; lean on agents from 75 % of the 5-hour window, brakes at 85 % and
-    90 %. Recording/replay wall time is separate from usage allowance; do not stop a useful capture merely because it
-    takes time.
-- After step 7 Settings passes, use the native Vulkan audit's latest
+- Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
+  and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
+- Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. Remaining: EB visible/hidden attribution and fused
   near-lens fade (8.4), switch GUI/resource gaps (step 6), then Neon Lake's reflected-sky work (8.3 round 2). Retakes
@@ -417,9 +352,9 @@ Checklist
   minor side feature; turned cards get a visual look for gross defects (placement, rotation, missing content, broken
   geometry), not parity scrutiny.
 - [ ] Waveform follow-ups:
-  - [ ] Watch: one GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught
+  - [ ] One GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught
     no message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
-  - [ ] Watch: the quiet-GPU `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks
+  - [ ] The quiet-GPU `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks
     before and after, margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now
     drawing natively. Awaiting Validation before a Waveform consumer: the available-GPU proof validates the harness, not
     quiet-GPU performance admission.
@@ -437,7 +372,7 @@ Checklist
     strict warm-unit test); run starts are ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
   - [ ] Decide on the record-only Python GL code still kept in `fullscreen_pass_check.py:504` and
     `transition_route_check.py:462/529/1314` (keep as record, or delete).
-  - [ ] Watch: 16 startup GL program-cache entries match no core program (likely Qt Quick's own).
+  - [ ] 16 startup GL program-cache entries match no core program (likely Qt Quick's own): attribute them.
   - [ ] Burn's shipped media strip predates the current Burn transition: regenerate it with
     `tools/native_transition_capture.py`.
 - [ ] Performance (every port has landed; now section 1's step 8). Inside a run, the saver's CPU on native Vulkan
@@ -447,27 +382,12 @@ Checklist
   figures included idle time between runs). Not one transition's own: it is the Vulkan path. Root cause (the present
   path, the frame driver, the trace and sampler on that path) at its owner, through the scripts (step 8); evidence
   `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
-- [~] `--perf` overlay on Vulkan (operator, 21 Nov): the Visualizer's overlay showed no fps, rev or age when the saver
-  ran on Vulkan (`--vulkan`). Step 4 (29 Nov): the live check reads the HUD text on Vulkan for Waveform and Sphere
-  (`perf_hud_text`, HUD age 13.3 ms median; `[PERF_HUD]` lines in `screensaver_perf.log`). Left: the lead's look at
-  the overlay on Vulkan, closing it on that readback.
 - The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
-
-#### Open work by slot
-
-- The latest sequence above owns dispatch: step 7 Settings persistence.
-- The lead audits every slice; an independent audit only for strong targets.
-
-### Item 0. Operator defects of 11 Nov: section 1B (backlog; its own internal order; see section 1's Order)
 
 ### Item 1. Operator-reported defects first
 
-- [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it, for the operator's
-  pick: its remaining high and medium findings and the Build Foundry's port from Tkinter to PySide6.
-  (decision in section 2: the Build Foundry port)
-- [~] Defect (operator, 14 Nov): a Studio window's taskbar icon in frozen builds is Windows' default box. The static
-  cause is unproven (likely an icon Qt could not decode). Lead: check the next GitHub frozen build's `[ICON]` startup
-  line, any no-icon warning for a shown Studio window, and the taskbar.
+- [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high and
+  medium findings, then the Build Foundry's port from Tkinter to PySide6.
 - [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`
   leaves only `work/index_<api>.json`, the report and `failing_frames/` in the evidence (no `frames_*.bin`),
   `owner_render_parity.py --native-only` completes with `_LastFrame`, and `bubble_display_wide_response.py` /
@@ -479,34 +399,10 @@ Checklist
     tracked exception, and point the guide's Bubble guard command at it.
 - [ ] Defect (operator): in the Dashboard profile, clicking a link kills the cursor halo completely. Root-cause and fix
   at the halo's owner, with a test.
-- [ ] Material density, composed-stack readability and Studio surfaces: section 1A, item 1.7 (with 1.7a, 1.7b).
-- [ ] Native Settings corners: section 1A, item 1.9. Keep their acceptance and reversible checkpoints separate.
-- [ ] Studio stall, clip selection and sidecar log (contract: `Docs/Reference/Visualizer_Studio.md`; the control-hints
-  test runs on a never-shown window), D1 run (1B.14 harness) with the lead's checks:
+- [ ] Studio stall, clip selection and sidecar log (contract: `Docs/Reference/Visualizer_Studio.md`), proved in a
+  hidden Studio test (the control-hints pattern, a never-shown window):
   - [ ] Edit Reaction Mode while Waveform plays (the Studio keeps responding; the sidecar log shows the replay).
   - [ ] Pick Human once (the clip selection lands once, with its sidecar log line).
-
-### Item 2. §7.1 Waveform Ribbon reactivity (operator, 7 Nov night: "Adaptivity is the enemy")
-
-Context
-
-- Contract: `Docs/Guides/Visualizer_Reactivity_Authoring.md` (§2B, §2C, §13D).
-- Evidence: `.artifacts/evidence/visualizers/waveform_ribbon/memoryless_reactivity/` (`20261107_lead/`,
-  `20261107_bands/`) and `.artifacts/webp/visualizers/waveform_ribbon/memoryless_reactivity/`.
-
-Checklist
-
-- [~] Lead review on a rendered showcase WebP on recorded music: Frozen Past (Preset 5), live.
-- [~] Lead review on rendered Studio frames (D1 run, 1B.14 harness): Pulse Count, Pulse Falloff and Freeze Deflate in
-  the Studio.
-- [ ] Vocals first, remainder: a kick inside sustained bass raises the swell 21% less (median .058 -> .046; those kicks
-  also reach Kick Accent now); check it on the operator's look before tuning Pulse Strength's mid-led routing further.
-- [ ] Breathing as a swell and release with proper motion (operator: 2D Bubble's breathing is the reference; guide
-  §13A). Breathing is now only a faster release in soft passages.
-- [ ] The onset reward is still sized by the bus's adaptive flux threshold (about 1 s of context: the same kick right
-  after a dense passage scores .22 against .61); size it on the fixed scale.
-- [ ] Group Wave's separation from Travelling Pulse and the pulse bands' colour edges: their boxes are in section 7.1,
-  "Reaction: travelling energy pulse".
 
 ### Item 3. Expanded Visualizer M2 onward (plan 01; operator's M1 amendment: a mode switch never re-expands)
 
@@ -522,28 +418,12 @@ Checklist
   rule is built (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, round(1.2 x) bars, cap 64, resampled by the
   renderer); the width-ratio DSP recompute of plan 01 M2b stays open and needs the hidden activation transaction (an
   engine bar-count change bumps its generation). Spectrum's own edge fade is part of it.
-- [ ] Expanded Visualizer on D1 (1B.14 harness), lead review of grabbed frames: the expanded card's inset (operator, 7
-  Nov night: "Don't reach nearly close enough to the screen borders") and the ordinary widgets and their shadows fading
-  out with it (operator: "Don't really hide/disable the widgets underneath"; 14 logical px at 2560 x 1440 was 30).
-  Complex transitions under the takeover are M4.
 - [ ] Bright-area text switch (operator's long-term item, plan 01 §G): overlay text white with a soft shadow should
   sampling the already-rendered frame, or a tiny luminance probe only while an overlay shows). Not built.
-- [ ] Now Playing on D1 (1B.14 harness), drag and hover driven by messages, lead review of the frame trace and grabbed
-  frames: Show On Hover (`now_playing.hover_reveal`) and Now Playing's parts as the block's children in Fullscreen Edit
-  (`now_playing.child_geometry`): the child lock, a part drag and the hover re-fade on the real display.
 - [ ] M4 (plan 01 `02_E0_Covered_Display_Admission.md`): the GPU/render-thread measurement with photo changes on the
   other display.
 - [ ] M4: the two-monitor look, as a D1 run (1B.14 harness, Expanded Visualizer on D1 with a hidden D0-side owner); what
   truly needs both displays visible is listed in that report, not assumed.
-
-**Next (admitted, in this order):**
-
-### Item 4. Settings round-trip native residual
-
-- [x] The dialog round trip: +0.02 MB of native heap a trip offscreen with the real dialog (7 Dec); the renewal exit's
-  growth is the default heap's kept free space, allocated bytes flat (L6-r, R-275).
-- [ ] The Studio's about 1-2 MB per session, not re-measured since 7 Nov (section 3, "Settings round-trip memory
-  growth").
 
 ### Item 5. Card/theme legibility beyond item 1.7 (details at section 4)
 
@@ -582,11 +462,8 @@ Checklist
 - [ ] Finish the bounded source audit of direct settings-file readers, `visualizer_presets.py` and
   `set_spotify_visualizer_settings` callers against the current owner-file/notification contract. Prior technical-key
   routing proof did not inspect every such reader; do not infer whole-caller acceptance.
-- [~] Awaiting Validation: remaining curated Keep View / Extruded Spectrum and real-dialog listener/interaction checks;
-  use test-owned settings. Earlier read-count proof does not establish perceived Studio response.
-- [~] Awaiting requested build: verify installers' v3 reset lines in the next requested batch. Downgrade to an older
-  executable is unsupported without the documented reverse tool; real power-loss/two-process behavior is not certified
-  by injected fault tests and does not create a new soak/build requirement.
+- [ ] The remaining Keep View / Extruded Spectrum and real-dialog listener/interaction checks, with test-owned settings;
+  earlier read-count proof does not establish perceived Studio response.
 - [ ] Verify Studio Undo through the real dialog control path where current coverage only calls the save directly.
 
 #### Other hygiene
@@ -647,16 +524,9 @@ Checklist
   delivered settings unclassified and 63 of a half's 168 frames undrawn, so `tests/test_native_record_identity.py` holds
   it in `UNPROVEN_HERE`. Classify every delivered setting and draw every declared pass, then remove it from the set.
   Cheap or Medium; no long takes.
-- [ ] Studio failing-teardown abort (29 Nov): `test_studio_exit_every_mode[waveform_ribbon]` aborted once under load
-  ("Cannot make QOpenGLContext current in a different thread"). The test now releases the surface and evaluator on the
-  GUI thread. Cause unproved: the next full isolated suite confirms or reopens it.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14, AC-15 and AC-16 (same checklist).
-- [ ] The rest of the plan staleness audit of 12 Nov (`D:\Temp\Scratch\SRPSS\research\20261112\plan_staleness_audit.md`;
-  its line numbers predate the edits), an agent drafts and the lead decides:
-  - [ ] Findings written as boxes (the R-175 block, 7.1's "Open:" lines, 1B.8's theme-authoring numbers): one step each,
-    the figures to their evidence document.
-  - [ ] 1.7a's first two boxes against M1, M2 and M2b: delete what those landed.
+
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 
 **Context**
@@ -779,8 +649,6 @@ Checklist
   processes, was taken with the displays asleep and the Visualizer parked).
 - [ ] L4 residual: a blocked cadence thread fails its session closed at the worker's heartbeat, but the thread
   itself stays in the worker until it returns.
-- [~] D1 run (1B.14 harness), lead review of grabbed frames: a mode switch on the engine worker leaves no ghost
-  of the outgoing mode after its fade-out (R-184: Sphere, Extruded Spectrum, Waveform Ribbon switches).
 - [ ] **"Visualizer swaps are pretty bad into 3D modes (they fade back in long before they are ready to show frames)"**
   (operator, 22 Nov). Obey the fade: the incoming mode's fade-in starts on its first drawn frame (a completion edge from
   the renderer, Python and native alike), never on the swap; until then the outgoing mode holds (fade, never vanish).
@@ -817,7 +685,7 @@ Checklist
   `grabWindow` on Vulkan, grab phases only). C (`toVkAccess(TexColorOutput)` write-only) is avoided by priming targets
   at creation and after every readback and is never excused. Owed:
 
-  - [~] Awaiting Validation: a Qt 6.12.1 native-mode check on Display 1 with the explicit validation layer under
+  - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer under
     existing live-run holds. Runtime pins, venv and matching native module are already upgraded; no bump or build
     is pending. Host/composite validation receipts remain under `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`
     and `n2_4/20261201_qt6121_composite/`. Settings lifecycle runs without the layer do not close this gate.
@@ -971,11 +839,6 @@ Checklist
     OpenGL stops being the default.
 - [ ] N3.7 The orientation and quarter-turn contract (the scene frame's rotation in the composite) and the
   Expanded Visualizer's display-size targets at 4K (the M6 budget).
-- [~] R-280, awaiting the operator's native confirmation: inside Edit, a mode switch from a planar card to a framed 3D
-  mode drew nothing until the activation deadline rebuilt the runtime (the operator's run, 7 Dec: Extruded Spectrum
-  after the small card's arrow move). Edit's working stage was reused with the outgoing card's shell; it is now reused
-  only with the mode's own shell. To confirm: Extruded Spectrum (or Sphere) chosen inside Edit after an arrow move
-  fades in on the card.
 
 #### N4. Shared primitives (each against its Python harness, ported just before its first consumer)
 
@@ -1693,12 +1556,6 @@ Checklist
 - [ ] Side defect: when a hovered QML item is destroyed or left, the saver window can keep the hand or arrow
   instead of the Halo until the Halo next re-applies it.
 
-### 1B.4 Shape instrument for Spectrum and Neon Lake (contract: Visualizer_Studio.md)
-
-- [~] `fft_to_bars` has two helper calls per tick (`shape_bar_profile`, `lane_sample_positions`): the lead
-  confirms both are in the overhead baseline `tools/baselines/overhead/2026-11-11_4658981b.json` (Spectrum case),
-  then deletes this box.
-
 ### 1B.5 Neon Lake: all visible land is brush-editable
 
 - Contract: `Docs/Reference/Neon_Lake_Basin.md`.
@@ -1712,9 +1569,6 @@ Checklist
 - Contract and measurements: `Docs/Reference/Neon_Lake_Basin.md`. The lead decides when the reactivity is good enough
   (operator, 11 Nov).
 
-- [~] Lead's reactivity verdict: watch `indents_p1_heavy1.webp` and one driven showcase per preset with Growth
-  and Indents on, beside the music envelope (`tools/visualizer_replay/neon_lake_music_response.py --continuous`);
-  write the verdict here (good enough, or the one thing that is still weak) before any further reaction work.
 - [ ] Side defect: `tools/visualizer_replay/waveform_music_response.py:63` silently skips recordings without PCM
   (heavy1, quiet_intro*, balanced*) and the report drops those songs without saying so: name them in the report.
 
@@ -1757,9 +1611,6 @@ Checklist
   Nov follow-ups with their evidence folders).
 
 **Open work**
-
-- [ ] Watch: the "three failures in one long run" were never reproduced in any order of that run's 21 files;
-  reopen only if they recur.
 
 - [ ] **Fullscreen Now Playing vs Context Menu underlays (operator, 19 Nov):** the shared wallpaper/dimming material
   backdrop cannot represent the foreground of an active fullscreen Visualizer. The ordinary Media Control Bar's theme
@@ -1822,7 +1673,6 @@ Checklist
   - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
     border: colour, thickness, surface) has an overarching semantic, and each element (a widget's border, the volume
     child's outline) may carry an optional sub-semantic that takes authority for that element when provided.
-    (decision in section 2)
     - [ ] Design check first: resolve the hierarchy once, at theme load and on change, into flat per-element values,
       so drawing reads one value with no per-frame lookup chain. Record the cost (zero recurring work) and the
       precedence: element sub-semantic, then role semantic, then theme default, then user Style Override where exposed.
@@ -1866,27 +1716,12 @@ Checklist
 
 #### Live settings (L0 to L7)
 
-- Goal (operator, 6 Dec): Settings opens to PAUSED over the running displays, edits show live behind it, and the exit
-  is the gentle partial rebuild (everything but the compositor re-admitted from the store, faded in behind the held
-  PAUSED dim) back to live. The full teardown is only for which displays are shown, a key the classifier does not
-  name, or a failed renewal, each logged. Side defects found on the way are
-  fixed with it; new UI or Edit-layout polish is not this item.
-- Owners: target design `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`; as built, route
-  inventory, evidence and every closed box `Docs/Future_Work/Live_Settings_L2_Readiness.md`; history audit
-  `Docs/Audits/Settings_Foundations_2026-12-06.md`; supported behaviour `Docs/Contracts.md`. Before a box, read its
-  owning section and the existing tests.
-- Standing rulings: no second Settings store, lifecycle owner, fade manager or recurring observer; live edits update
-  or retarget retained owners; escalate only after a demonstrated local failure, with a logged reason. The native
-  cycle budget is exhausted: focused hidden tests only, no native, load or soak run. The frozen-heap GC policy stays
-  as built (thaw before the retirements, one collection, freeze after the exit reveal).
-
-- [ ] **L0-L7 Transactional Live Settings for current-product profiles** (gates Melt Pool and Concrete Rain, operator
-  29 Nov). L0 to L7 are built (records in the readiness doc); what remains is the validation below and "Settings
-  window: remaining checks".
-- [~] Awaiting Validation: native opening-before-first-reveal lifetime/freeze behavior. Existing focused deferred-freeze
-  coverage is not native lifetime acceptance; the ten-cycle budget is exhausted, so no new run is queued here.
-- [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen
-  build, once, at the end of L5.
+- Closed 7 Dec. Owners: target design `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`; as built,
+  route inventory, evidence and every closed box `Docs/Future_Work/Live_Settings_L2_Readiness.md`; supported behaviour
+  `Docs/Contracts.md`. Standing rulings: no second Settings store, lifecycle owner, fade manager or recurring observer;
+  live edits update or retarget retained owners; escalate only after a demonstrated local failure, with a logged
+  reason; the frozen-heap GC policy stays as built (thaw before the retirements, one collection, freeze after the exit
+  reveal). Its native checks are in 1B.14's D1 session, its frozen-build check in section 5's release gate.
 
 ### 1B.9 Settings and Studio window corners bleed (continues 1.9)
 
@@ -1901,10 +1736,6 @@ Checklist
 
 - [ ] Side defect: the Studio window shows only blur (no title bar or content) in native captures by
   `tools/settings_native_corners.py --window studio`; find whether it is the capture setup or the Studio.
-- [ ] Side defect (red on main before this work): `tests/test_waveform_studio_theme.py::
-  test_every_theme_yields_readable_studio_chrome[Matte Graphite [Single]]`, accent-text contrast 2.12 against 4.5.
-  6 Dec: the file passes alone (208); not reproduced in the fixer's combined runs. Next red goes to a fixer with its
-  run order (likely order-dependent, as the theme catalogue leak was).
 - [ ] The lead decides whether `tools/settings_native_corners.py --qt-scale-factor` (it sets Qt's `QT_SCALE_FACTOR`
   inside the tool process to emulate 100% and 200%) stands as a tool-only use under the no-environment-variables rule.
 - [ ] Window border material: the border ring takes 1.7b's border-material treatment (one rule for cards and
@@ -1954,16 +1785,6 @@ Checklist
     layer's transport owner. These controls are a separate post-port deliverable from the
     speed-swing investigation.
 
-### 1B.12 Fullscreen glyphs relative to the Visualizer's display (contract: plan 01 M3c)
-
-- [ ] The Reset Camera glyph (a font character) shows coloured edge fringes in off-screen crops; confirm on a
-  real display and paint it as a path like the arrows if it does there too.
-
-### 1B.13 Hold right-click to pan the live Visualizer (contract: Spec.md / Contracts.md input)
-
-- [~] Native pointer capture on a real foreground window (tests use a stand-in capture): 1B.14's held-right pan
-  box.
-
 ### 1B.14 Lead verification runs (operator, 11 Nov: "why can you not make tests that exercise these?")
 
 **Context**
@@ -1975,22 +1796,64 @@ Checklist
   `--allow-primary`, never in a test, recipe or automated run; agents never take it); builds run only through GitHub's
   workflows.
 - Agents build harnesses and prove them hidden; each visible run is short, bounded, fails closed and tears down.
-- Every `[~]` box in this plan that says "D1 run", "Studio run on D1" or "Frozen run" is run in these sessions.
+- Every check in this plan that needs a visible native window, Display 1 or the real product is a box here; visible
+  runs wait for the existing hold (section 0) to lift, and none holds a step open.
 
-- [~] Cursor after exit (R-183) on D1 with `tools/cursor_exit_observer.py`: key, click, mouse-move, link click
-  (browser launch stubbed), Settings and Dashboard exits, the pointer placed over the saver on D1 for the
-  run and put back after; a verdict per path. Then R-183 is accepted, or the failing path is fixed at the
-  retire owner and re-run.
-- [~] Held-right pan on D1: real pointer capture on a foreground window (press, drag, release; a click still
-  opens the menu on release; focus loss mid-pan releases the capture).
-- [~] Expanded Visualizer on D1: expand, collapse, the fullscreen arrows offered for the real arrangement, the
-  move toward D1 from a hidden D0-side owner where that can be driven without showing anything on D0; frames
-  grabbed and reviewed by the lead. What truly needs both displays visible is listed in the report, not assumed.
-- [~] Settings and Studio windows on D1: corner drag and resize from each corner by messages (the alpha-1 corner pixels
-  keep input); the Studio's corners captured natively; the themed scrollbars (every Settings tab's scroll area, the
-  theme and Sources lists, the Studio's QML bars; the Sources and Themes lists showed unthemed black native bars in
-  off-screen renders) on a real Windows 11 hover, the theme filter's popup and autocomplete captured (theme them through
-  `shared_styles` if they are native bars there).
+D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallpapers):
+
+- [ ] Cursor after exit (R-183) with `tools/cursor_exit_observer.py`: key, click, mouse-move, link click (browser launch
+  stubbed), Settings and Dashboard exits, the pointer placed over the saver on D1 for the run and put back after; a
+  verdict per path. Then R-183 is accepted, or the failing path is fixed at the retire owner and re-run.
+- [ ] Held-right pan: real pointer capture on a foreground window (press, drag, release; a click still opens the menu on
+  release; focus loss mid-pan releases the capture).
+- [ ] Expanded Visualizer: expand, collapse, the fullscreen arrows offered for the real arrangement, the move toward D1
+  from a hidden D0-side owner where that can be driven without showing anything on D0; the expanded card's inset
+  (operator, 7 Nov: "Don't reach nearly close enough to the screen borders") and the ordinary widgets and their shadows
+  fading out with it (operator: "Don't really hide/disable the widgets underneath"). What truly needs both displays
+  visible is listed in the report, not assumed.
+- [ ] Now Playing, drag and hover driven by messages: Show On Hover (`now_playing.hover_reveal`) and its parts as the
+  block's children in Fullscreen Edit (`now_playing.child_geometry`): the child lock, a part drag and the hover
+  re-fade.
+- [ ] Settings and Studio windows: corner drag and resize from each corner by messages (the alpha-1 corner pixels keep
+  input); the Studio's corners captured natively; the themed scrollbars (every Settings tab's scroll area, the theme
+  and Sources lists, the Studio's QML bars; the Sources and Themes lists showed unthemed black native bars in
+  off-screen renders) on a real Windows 11 hover; the theme filter's popup and autocomplete (theme them through
+  `shared_styles` if they are native bars there); native popup composition (DWM shadow, material), the opaque
+  no-material body, the Studio chrome cast over both wallpapers and the Revert confirmation over a running display.
+- [ ] The paused saver's windows (R-279, the taskbar button): Settings and a Studio opened from the paused saver come
+  over the displays and each shows a taskbar button with the SRPSS icon; the displays show none.
+- [ ] Live Settings natively: the opening before the first reveal (lifetime, freeze); live Style Overrides and theme
+  changes reach the Visualizer and Context Menu material in the current display generation
+  (`_configure_quick_auxiliary`), the global opacity override included.
+- [ ] Mode switches: on the engine worker no ghost of the outgoing mode after its fade-out (R-184: Sphere, Extruded
+  Spectrum, Waveform Ribbon); inside Edit after the small card's arrow move, Extruded Spectrum (or Sphere) fades in on
+  the card (R-280).
+- [ ] Rotate: one mode per family (a bar mode, a ring or curve mode, a 3D mode) in ordinary and fullscreen Edit; the
+  rectangle/quarter-turn glyph against Reset Camera as zoomed crops; the Studio's Rotate control per family, upright
+  handle labels and the rotated brush/drag feel (the drag lands where the pointer is).
+- [ ] Fullscreen overlays: Media Bar and Floating Glyphs styles, long metadata fitting, multiline Edit boxes and the
+  optional album with Save/Cancel; the Reset Camera glyph's coloured edge fringes seen in off-screen crops (paint it as
+  a path like the arrows if they show); R-221, Fullscreen Hide Borders with pixel shift stepping, and whether the
+  operator's lavender edge colour came from the shift.
+- [ ] Widgets: Achievement Pulse child placement with `--geo` after Settings/fullscreen return (replaying the saved
+  payload on Edit entry must not change the canvas; disabled provider fields must not count as painted capsule rows);
+  Gmail and Reddit column gestures by messages (top grips reorder; solid-span endpoints change start/width and
+  truncation); the volume child's drop shadow with a copy of the operator's profile, a 4x crop of the volume bar
+  (R-187); the RSS Pools marks with real stored health after a real fetch.
+- [ ] Materials: the supplied widget material screenshots beside current cards on both wallpapers (the good
+  Glass/Frosted volume surfaces, Glass inset/distortion, Studio panels/tabs/headers/wells), the inner rim, transport,
+  mute and volume, dark and light palettes and the linked material choice; Settings Opacity Adjust and Widget Opacity
+  Adjust in Style Overrides (-1..1, neutral 0); live Studio material switching, snap and resize.
+- [ ] Studio, driven by messages: the shared semantic material on panels, workspace tabs, section headers, tools and
+  instrument wells; native snap/resize/maximise; light-theme shadows; the drag feel with `tools/studio_drag_profile.py`
+  (per move on the 0.07 ms scale of `Docs/Reference/Visualizer_Studio.md` "Drags are batched"); orbit, then drag
+  sliders (the view stays); close by every path (one clean change to Settings, no swap); a slider drag holds through a
+  vertical wobble on every mode; the no-automatic-Custom prompt's wording and buttons over a real Studio; the terrain
+  brush (strokes posted by messages).
+- [ ] First reveal on the worker, one heavy mode, without load: the time from activation to the first drawn frame.
+
+Other lead runs:
+
 - [ ] Frozen build: `tools/github_remote_build.py` on the pushed commit (the lead's standing permission).
   - [ ] From the artifact: the engine worker's import closure is QtCore only and the image worker's Qt
     dependencies are the expected ones (the oracle of `tests/test_visualizer_engine_import_weight.py`, run
@@ -2005,13 +1868,9 @@ Checklist
   device-change path with one default-device change to the other endpoint (the notification delivered with its real id;
   no system setting changed) and capture resuming on it; it skips cleanly with a stated reason where the machine has no
   second endpoint.
-- [ ] First reveal on the worker, one heavy mode, without load on D1: the time from activation to the first drawn frame.
 - [ ] `tools/d1_run.py` hands `screen.grabWindow(0)`, a `QPixmap`, to its writer thread (`_write_frame`; 12 Nov night
   audit, low 1). It works only because Windows' platform reports threaded pixmaps: convert with `.toImage()` on the
   GUI thread (one frame's copy) so the tool does not depend on it.
-- [~] Carried from section 1A's former "Awaiting Validation" list, in the D1 sessions: the changed glyphs as
-  zoomed crops; camera and child placement round trips; long fullscreen metadata and controls; material
-  comparisons on native pixels.
 
 ### 1B.16 Tooling (Docs/Reference/Tooling.md)
 
@@ -2080,24 +1939,10 @@ Checklist
 - [ ] PyOpenGL's `GL_TIMEOUT_IGNORED` has the wrong value (`glWaitSync` rejects it): the move uses the GL spec's
   value; record it where GL constants are shared so nothing else takes PyOpenGL's.
 
-### 1C.3 Fullscreen Now Playing: one Edit contract with the Media widget (R-189)
-
-**Context**
-
-- Contract: plan 01 M3c; evidence `.artifacts/evidence/visualizers/shared/expanded_now_playing/20261112_1c3_after/`.
-
-- [ ] Side defect (watch): `tests/test_visualizers_fullscreen_mode_pill.py` crashed once with an access violation
-  when run after overlay_settings, fullscreen_edit and overlays in one process (not reproduced with two files).
-
 ### 1C.4 Spline Curve's white lines show about one pixel into the card border (R-191, R-192)
 
 - [ ] The tests that open windows were not run on the merge (`test_qtquick_visualizer_clip_smoke.py`, Neon Lake's
   `actual_neon_qsg_pixels`): run them hidden at the next milestone run.
-
-### 1C.5 Volume child control: its drop shadow was cut off sharply (R-187)
-
-- [ ] The agent could not reproduce the cut at the operator's stored Media layout (no volume edits in their
-  settings): a D1 run with a copy of the operator's profile (1B.14), a 4x crop of the volume bar, lead review.
 
 ### 1C.8 Neon Lake: the water's edge and face lines can be hidden completely
 
@@ -2210,22 +2055,7 @@ Checklist
   session; lead pixel review. If the analytic edge cannot be made to look right, stop and report with the
   renders rather than shipping rocks without a shoreline.
 
-### 1C.9 Sources: RSS Pools shows which pools are active and valid
-
-**Context**
-
-- Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (the shared list style and the Sources pool rows).
-
-- [ ] The marks seen with real stored health once (a D1 or frozen run of 1B.14 after a real fetch), lead review.
-
 ## 1D. Operator requests (12 Nov, evening)
-
-### 1D.13 Side defects found at its merge (15 Nov)
-
-- [ ] Watch for recurrence of the Oscilloscope reflow clip-smoke red; retain captures and owner-resolved vertical
-  geometry before judging the thresholded lit-row oracle. Protected QSG/clip implementation stays unchanged.
-- [ ] Lead, Display 1: confirm R-221 in the product, Fullscreen Hide Borders with pixel shift stepping, and check
-  whether the operator's lavender edge colour came from the shift.
 
 ### 1D.10 Audit of 13 Nov: what is left after its merge (14 Nov)
 
@@ -2256,49 +2086,13 @@ Checklist
 - [ ] Unproven, best effort, with the next native Linux session (`Linux_Plan.md`): a real keyring (locked,
   unlocked, absent) and the cross-process `flock`.
 
-### 1D.2 Fullscreen Visualizer display styles
-
-- [ ] Watch R-192's enclosed axis. A monitor with no exterior edge on an axis whose extent is not whole at its
-  DPR (the middle of three in a row; the centre of a 3 x 3 grid) keeps Qt Quick's stretch there, and Borders To
-  Edge's frame shows it. `test_the_enclosed_axis_stretch_is_recorded_not_hidden` records it.
-
 ## 1A. Fullscreen, Rotate, material and corner items (1.0 to 1.9)
-
-### 1.0 Rotate in ordinary and fullscreen Edit
-
-- [~] Lead review of rendered frames (off-screen for ordinary Edit, D1 run of 1B.14 for fullscreen Edit): Rotate in
-  one mode per family (a bar mode, a ring or curve mode, a 3D mode), in ordinary and in fullscreen Edit.
-- [~] Lead review of zoomed glyph crops: the rectangle/quarter-turn glyph against Reset Camera.
-
-### 1.0b Studio Rotate control
-
-**Context**
-
-- Preview orientation is per-open state, separate from camera/artwork and desktop CUSTOM orientation; Copy Frame
-  captures it.
-
-- [~] Studio run (D1, 1B.14 harness), lead review of grabbed frames: Studio's Rotate control in one mode per
-  family.
-- [~] Same run: upright handle labels.
-- [~] Same run, drags posted by messages: rotated brush/drag feel (the drag lands where the pointer is).
 
 ### 1.1 Mode switch with no direct cause (Awaiting Logs)
 
 - [ ] No direct mode-switch cause in the supplied archive. On recurrence, correlate the reported time, prior/result
   mode, selected preset and runtime generation with the existing mode-transition owner and frame trace.
 - [ ] Distinguish explicit selection, enabled-mode normalization and Settings restoration first.
-
-### 1.4-1.5 Remaining fullscreen visual acceptance
-
-- [~] Fullscreen run on D1 (1B.14 harness), lead review of grabbed frames: Media Bar and Floating Glyphs styles.
-- [~] Same run: long metadata fitting.
-- [~] Same run: multiline Edit boxes and optional album, including Save/Cancel.
-
-### 1.6 Achievement Pulse child placement
-
-- [~] D1 run (1B.14 harness) with `--geo`: check child placement after Settings/fullscreen return (replaying the
-  saved payload on Edit entry must not change the canvas; disabled provider fields must not count as painted capsule
-  rows).
 
 ### 1.7a Studio legibility follow-up
 
@@ -2316,13 +2110,6 @@ Checklist
 - Final native checks use both operator wallpapers under `C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET`; Studio
   renders have no DWM proof.
 
-- [~] Lead review of side-by-side renders (the supplied widget material screenshots beside current cards, both operator
-  wallpapers): especially the good Glass/Frosted volume surfaces, Glass inset/distortion, and Studio
-  panels/tabs/headers/wells; and, in the running app on D1, the inner rim, transport, mute and volume, dark and light
-  palettes, and the linked material choice.
-- [~] D1 run (1B.14 harness), lead review of grabbed frames: exercise Settings Opacity Adjust and Widget Opacity
-  Adjust in Style Overrides (-1..1, neutral 0).
-- [~] Studio run on D1 (1B.14 harness): live Studio material switching, snap and resize, driven by messages.
 - [ ] The remaining unsampled control/delegate inks.
 
 ### 1.7b Material-aware widget border (near-term, independent material slice; 10 Nov)
@@ -2394,11 +2181,6 @@ Checklist
   inside the card), and shared-backdrop updates and transitions. Confirm the border never inherits the card's legibility
   guard, and no flat outline overpaints active material borders.
 
-### 1.8 Gmail and Reddit/Reddit2 column gestures
-
-- [~] D1 run (1B.14 harness), gestures posted by messages: top grips reorder.
-- [~] Same run: solid-span endpoints change start/width and truncation.
-
 ### 1.9 Settings native corner clipping (next step is 1B.9: the operator's +2 px border allowance)
 
 **Context**
@@ -2420,37 +2202,11 @@ Checklist
 
 ## 2. Awaiting the operator (decisions only; details stay at the item)
 
-**Context**
-
-- One line each; the detail and evidence live in the section named.
-- Nothing here holds a phase open, and nothing here is an operator look: looks, listens and feels are the lead's proofs
-  (1B.14), and what has no simple test is a Watchlist entry (operator, 11 Nov).
-
-- [~] **Framed aperture on the saver card (8 Nov, decision):** with R-181's absolute uniform-scale minimum, the saver
-  card still lacks its 45° look: the 592x592 card holds a 1480x1480 world (0.4 px per world unit, aperture 5.29), still
-  at the 90° x
-  90° cap and visually the same as before (`.artifacts/evidence/architecture/framed_camera/20261108_scale_repair/`).
-  45° on that card needs about 2.11 px per world unit (a 280-unit world). Decide: bound the framed aperture (or the
-  vertical view) as well, or leave it to Edit (Restore Size, wheel up, side drag back to the wanted width).
-- [~] **Decision, Waveform Preset 4 (the reference):** sign off the fixed-scale v7 trade-offs against main and the
-  "floor first" lift (`TROUGH_LIFT_MAX` 1.5 -> 3: Preset 4's ribbon rides about .7 higher at p90 and stops dipping
-  into the floor, operator: "rather it goes a bit higher when it has to than clips"), or ask for the tag's exact
-  Preset 4 dynamics (numbers at 7.1, "Fixed-scale rework v7").
-- [~] **Decision, Waveform on a small 640x560 card:** Presets 5 and 6 cannot fit it either way: crests now graze the top
-  on 14-47% of frames, against floor contact before (an authoring choice; no reaction was shrunk). Sign off, or ask
-  for taller-body authoring.
-- [~] **Decision, expanded card's hover Edit lane (plan 01 M3c):** the lane (Restore Widget Size, the transfer arrows)
-  stays withdrawn on the display-wide card outside Edit, because each edits the ordinary card's layout, which
-  that view does not draw (its Rotate glyph turns the expanded card outside Edit and saves at once). Return it,
-  and what should each do while expanded?
-- [~] **Decision, overlays on pause:** a pause does nothing to them (by the spec, not built): Now Playing is event-only
-  and has already faded after its window; with Always Show it stays up by definition. Add a fade-out on pause?
-- [~] **Decision, Audio Analysis group in the Spline Curve and Oscilloscope Studios (section 9):** keep it or hide it?
-  Every offered control moves the frame (Spline Curve's; Oscilloscope's Flare and Drive, and Tone for Bar Count, Block
-  Size and Input Gain), though the Oscilloscope's trace itself is the raw capture.
-- [~] **Decision, Studio clip loops (section 9):** the clips now start and end mid-song at the chosen loop points (Human
-  and Growing Pains on their groove) for a seamless wrap, not at the earlier quiet-to-hot windows. Keep the seam, or
-  restore the quiet-to-hot arc?
+- Nothing awaits the operator. Decided 7 Dec (lead; current behaviour kept, nothing to build): the framed aperture on
+  the saver card is left to Edit (Restore Size, wheel up, side drag); the expanded card's hover Edit lane stays
+  withdrawn outside Edit; overlays do nothing on pause (Now Playing is event-only, Always Show stays up); the Audio
+  Analysis group stays in the Spline Curve and Oscilloscope Studios; Studio clips keep their seamless loops. Waveform
+  Preset 4's v7 trade-offs and the small-card fit are closed by the accepted reactivity references (1 Dec).
 
 ## 3. Lead and agents: active, paused and queued work
 
@@ -2470,9 +2226,6 @@ Checklist
 - **Dispatch guard:** decomposition is part of the brief, not left for the implementer to infer. For a risky task,
   the lead records one owner/invariant set and one acceptance receipt per slice.
 - This is intentionally lean: existing focused tests and contracts remain the proof, not a new bureaucracy layer.
-
-- The lead decides, and decides no, whether a matched-GPU repeat game60 pair sizes the frame-age gain (§1 8b P2; game60
-  is capped and operator-gated; gates 3/4 and their measurement limits are in the design record).
 
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs;
   the historical lab mismatch has no demonstrated product effect and admits no reactivity work.
@@ -2495,9 +2248,6 @@ Checklist
 
 - [ ] Repair the shared Achievement Pulse mock field IDs (`build_mock_steam_view_model`): it emits rarity/session,
   while the card accepts total/latest/playtime/previous/source/selected. Existing fixtures can test impossible rows.
-- [~] **D1 run (1B.14 harness), lead review of grabbed frames:** live Style Overrides/theme changes must reach
-  Visualizer and Context Menu material in the current display generation (`_configure_quick_auxiliary`), including
-  the new global opacity override.
 - [ ] **Settings dialog native heap per open and close (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause
   is fixed. Re-measured 7 Dec: the real dialog's round trip leaves +0.02 MB of native heap offscreen, and the live
   renewal exit's growth is the default heap's kept free space with its allocated bytes flat (L6-r, R-275). The 7 Nov
@@ -2514,13 +2264,10 @@ Checklist
 
 #### Side defects (Studio stall / clip selection)
 
-- [ ] Bubble, Sphere and Extruded Bubble replay a change in one GUI-thread evaluation (no frame budget). While playing,
-  the pass restarts, so the replay is short. Paused, an edit 6 s into Human costs one evaluation of about 1.5 s
-  (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov without load. The lead decides now: give them the
-  frame budget (`ExactReplay`) or accept the cost.
-- [ ] A restart still replays the clip's 2 s analysis lead-in (`clip_loop.PREROLL_S`) under the 8 ms budget, holding the
-  preview for about 0.7 s (Waveform) or 1 s (DevCurve), shown as "Updating...". The lead decides now whether a larger
-  budget for that one replay is worth it.
+- [ ] Bubble, Sphere and Extruded Bubble replay a Studio change in one GUI-thread evaluation (no frame budget): paused,
+  an edit 6 s into Human costs about 1.5 s (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov without
+  load. Decided 7 Dec: give them the frame budget (`ExactReplay`) as Waveform has. The 2 s analysis lead-in replay
+  under the 8 ms budget (about 0.7 s on Waveform, 1 s on DevCurve, "Updating...") stays as it is.
 - [ ] `tests/test_visualizer_control_hints.py::test_lazy_visualizer_root_retains_initial_hint_capability` still
   builds a `QuickDisplayWindow` (it is never shown), which the probe rule forbids. Move it to the render-control
   pattern.
@@ -2557,16 +2304,6 @@ Checklist
 
 - [ ] Side defect: a prefetch batch asked for before the optional image_prefetch child is ready fails as "not
   running" (a logged `[PREFETCH]` error); that batch is not retried.
-
-#### Spline Curve (`devcurve`) "more alive while keeping the flow" (second cut; awaiting lead review)
-
-**Context**
-
-- Contract: guide section 13D -> DevCurve.
-- Evidence: `.artifacts/evidence/visualizers/devcurve/reactivity/20261105_reactivity/`.
-
-- [~] Lead review on the rendered before/after WebPs (loud end and a quiet passage, P1/P6): the second cut reads
-  more alive while keeping the flow.
 
 #### Widget theme legibility (open)
 
@@ -2606,6 +2343,27 @@ Checklist
 - Every entry is an observation or a fix owed on evidence; delete an item when its evidence closes it. The frozen
   release gate is the only box here.
 
+#### Test reds seen once, never reproduced
+
+- Three failures in one long 21-file run (the 1B.8 material track; none in any order of its files); an access
+  violation in `tests/test_visualizers_fullscreen_mode_pill.py` after overlay_settings, fullscreen_edit and overlays in
+  one process; `test_waveform_studio_theme.py`'s Matte Graphite accent text at 2.12 against 4.5 (passes alone); the
+  Oscilloscope reflow clip-smoke red (keep captures and the owner-resolved vertical geometry before judging the lit-row
+  oracle; the protected QSG/clip implementation stays). A recurrence goes to a fixer with its run order.
+
+#### UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56, Extruded Bubble, Wine Ice Acrylic)
+
+- Not reproducible offscreen; the incident, its cause and the remedy are in `Docs/Reference/Visualizer_Studio.md`
+  section 4 ("Repaint at the reveal"). On a recurrence read the `[STUDIO] after reveal` lines (`presence.RevealWatch`,
+  one-shot, removed at the first input to Settings: which window Windows sent the clicks to and the state at each step;
+  "repaint since reveal: none" is the takes-input-but-never-repaints signature), then fix the owner they show, proven
+  on the real SettingsDialog path.
+
+#### R-192's enclosed axis (physical topology)
+
+- A monitor with no exterior edge on an axis whose extent is not whole at its DPR (the middle of three in a row; the
+  centre of a 3 x 3 grid) keeps Qt Quick's stretch there, and Borders To Edge's frame shows it;
+  `test_the_enclosed_axis_stretch_is_recorded_not_hidden` records it.
 #### Freeform fullscreen shell composition (Sphere / Extruded Spectrum)
 
 **Context**
@@ -2814,6 +2572,12 @@ Checklist
 - [ ] Settings/widgets/cache/audio and installer behaviour.
 - [ ] Installer logs and obsolete-file removal in both curated theme/preset trees. Both sources declare whole-tree
   replacement; verify Diagnostic now reads that installed theme tree too.
+- [ ] The Studio and Settings taskbar icon (Windows' default box in frozen builds, 14 Nov; `ui/app_icon.py` now falls
+  back to the executable's icon resource): the build's `[ICON]` startup line, no no-icon warning for a shown Studio,
+  the SRPSS icon on the taskbar.
+- [ ] `release/gitpack` and receipt replacement; the installers' v3 reset lines (downgrade to an older executable stays
+  unsupported without the documented reverse tool; injected fault tests do not certify real power loss).
+- [ ] L5-j: the promoted live-Settings profiles, once.
 
 #### Conditional evidence only
 
@@ -2883,17 +2647,6 @@ Checklist
   bake-off `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` section 5.1.
 - Keep C-primary elastic response and A's accumulated twisting.
 
-#### Reactivity milestone baseline (operator, 5 Nov): tag `waveform-baseline-2026-11-05` (= `e598155d`)
-
-**Context**
-
-- Pulse and Centre Out "like night and day"; logical cadence survives heavy game load; **Preset 4 is the reference**
-  ("let us not lose this").
-- Preset 4 keeps Breathing 0 (exactly the baseline dynamics).
-
-- [ ] Every later dynamics change shows, on the recorded clips, that Preset 4 is unchanged against this tag (or names
-  the improvement for operator sign-off); a lead look, never a test (decision in section 2).
-
 #### Operator-selected recovery baseline (3 Nov)
 
 **Context**
@@ -2905,63 +2658,6 @@ Checklist
   reference before further work.
 - [ ] Floor brightness is provisionally approved, not the entire floor/atmosphere.
 - [ ] Remaining lumps and reactive detail still need improvement.
-
-#### Fixed-scale rework v7 (operator sign-off owed on Preset 4 and the trade-offs)
-
-**Context**
-
-- No adaptive memory (the Adaptive Response toggle is retired), Kick Accent bounded at 15% of the roll (Preset 4 ships
-  0), the floor lift bounded by the card's top edge.
-- Lessons of the rejected v4: `Docs/Guides/Visualizer_Reactivity_Authoring.md`; measurements: Migration Plan section 8.
-
-Trade-offs against main, for the operator's sign-off or a request for the tag's exact Preset 4 dynamics (the decision is
-in section 2):
-
-- Preset 4 visible amplitude p10/p50/p90 -4/+4/+5% and 3 s contrast +4.5% against the tag (inside the +-10% gate).
-- Preset 7 roll 1.12x; P7 saturation higher on two songs (10.2% / 6.8% against 3.4%).
-- Kick peaks 1.6-6.4% under main in 6 of 16 song-time bins (worst P7 0-15 s) and 6-11% over it in sustained loud
-  bins.
-- Quieter-after-loud kicks 8-27% under main by design (a quieter passage is no longer re-normalised up).
-- Top-row spark density up to about 2x main.
-- **Floor first (7 Nov, operator: "rather it goes a bit higher when it has to than clips"; supersedes top edge
-  first): Preset 4 change for sign-off.** `TROUGH_LIFT_MAX` 1.5 -> 3, `TOP_GIVE_BACK` 1.5; Floor Give (P2) and Static
-  Height keep 1.5. Preset 4's lift p50/p90 .75/1.48 -> 1.01/2.19 at 1282x1005 (the ribbon rides ~.7 world units higher
-  at p90, at most 1.5 higher, in loud passages) and no longer dips into the floor (7.8% -> .1%).
-
-- [~] Lead review on the music-vs-response traces (`waveform_music_response.py`; chain7, two presets and two Reaction
-  Modes; 7 Nov):
-  - [ ] Group Wave registers single kicks least: P7 as authored born rise .03-.06 per kick, P7 forced to Travelling
-    Pulse .16-.30, and 46% of P7's kicks raise its born swell by under 1% of its range (Travelling Pulse 25%).
-  - [ ] Whole Swell plateaus in flat loud songs (P6 song 2 saturated 20%, ws_P1 15%): the music's RMS is flat there and
-    beats ripple the plateau, so it reads as sustained, not pinned.
-  - [ ] Song 1's sparse intro (big isolated kicks in the PCM) barely moves any preset while the carry-over from song 0
-    decays (re-scale gap .37-.50 on most presets).
-
-#### Preset 7 and the other reaction modes
-
-**Context**
-
-- Operator log `logse7a84d332e.zip`, Rag Doll; awaiting the lead's review
-
-- Complaints: no decay/breathing in soft passages, sustained passages with changes read almost flat, a swell to full
-  power as the song got QUIETER.
-- Preset 7 is Group Wave (song 31-123 s in the log; the recorded clip is song 70-130 s).
-- Evidence `reactivity_preset7/20261107_reactivity_preset7/`.
-
-- [~] Lead review on a rendered showcase WebP and the music-response trace of Preset 7 (bodies are smaller in loud
-  passages now that the uniform inflation is gone: sustained-loud visible amplitude 6.4 -> 5.4).
-- [~] Lead review on rendered Whole Swell (Preset 6) strips: it sits at its soft bound in all music by design (one
-  global level; de-saturating it barely changed the visible body, so it was left).
-
-#### Breathing + anchored history ends (awaiting the lead's review)
-
-**Context**
-
-- Evidence `.artifacts/evidence/visualizers/waveform_ribbon/breathing/20261105_breathing/`.
-
-- [~] Invisible run on recorded music and lead review of the animated WebP: soft passages let go between swells (0.7
-  in every preset but 4) and a quieter passage after a loud one stays quieter.
-- [~] Lead review on a rendered side-angle WebP: the tail no longer staggers at side angles.
 
 #### Four-ribbon maximum and Preset 3 (Awaiting Validation)
 
@@ -2980,21 +2676,6 @@ in section 2):
 - [ ] The recorded draft still needs visual correction: white/rope-like overlaps, repeated continuation, weak/dark
   atmosphere and a poor floor/contact strip remain rejected.
 - [ ] Do not equate source tests, particle/root counts or larger amplitude with reference fidelity.
-
-#### Reaction: travelling energy pulse + four Reaction Modes (awaiting the lead's review)
-
-**Context**
-
-- Design: Migration Plan "Current reaction model"; decision record in the audit doc, decisions 7+; evidence
-  `.artifacts/evidence/visualizers/waveform_ribbon/studio_20261105/modes/`.
-
-- [~] Lead review on rendered strips and music-response traces: Travelling Pulse (default), Frozen Past, Whole Swell
-  and Group Wave read right on recorded music (flow-rule and twitch tests exist for every mode).
-- [ ] Group Wave still reads close to Travelling Pulse on rendered strips (it keeps the summed travelling field; its
-  sets need their own pass), and its Pulse Width is not yet the band core the other two modes use (operator: "a
-  relatively small horizontal width and the full vertical width").
-- [ ] Pulse bands' colour edges read crisp at Pulse Falloff below ~1 on wide bands (Preset 5's vertical colour
-  columns); judge on the operator's look whether the light's falloff should follow the geometry's broader envelope.
 
 #### Particles (candidate)
 
@@ -3031,30 +2712,6 @@ in section 2):
 - [ ] Wide sheets (P2) still graze the floor on ~60% of ticks: optional Floor Give (below) lets the wet floor dent
   under them instead.
 
-#### Fixed response, break-proof Breathing, Kick Accent
-
-**Context**
-
-- Operator, 6 Nov: "when it went suddenly quiet everything become more reactive ... Adaptive is a very problematic
-  approach"; "many sustained kicks ignored"; awaiting the lead's review
-
-- Geometry drives are a fixed function of the real-music scale (the Adaptive Response toggle is retired).
-- Preset 4 differs from the tag only through it, Kick Accent and the floor lift: compare against the tag with Kick
-  Accent 0.
-- Range audit:
-  `.artifacts/evidence/visualizers/waveform_ribbon/reactivity_preset7/20261107_reactivity_preset7/rangeaudit_*.txt`.
-
-- [~] Invisible run on recorded music and lead review of the music-response traces: the fixed response, Breathing
-  and Kick Accent.
-- [ ] Rotation's drive is never above .36 on any recording (its Peak handle is never reached).
-- [ ] Light/Colour/Sparkle/Highlights, Width and Lift never reach .8 on three or four of five songs: those
-  calibrations (not the response gain) are the remaining Range losses.
-- [ ] The music's return after a break still dips for about a second while the shared passage level climbs back
-  (return window 12-55% of the unbroken clip on every arm, main included).
-- [ ] Preset 3's quieter-after-loud kicks are 4% under main's (every time bin is above).
-- [ ] Soft passages swing less in absolute terms (3 s contrast .21 vs the adaptive gain's .30) and loud ones .11 vs
-  .16.
-
 #### Floor Give
 
 **Context**
@@ -3081,18 +2738,6 @@ in section 2):
 - [~] Lead review on rendered strips: the rims (line and rim glow) brighten on the pulse with the field's own smooth
   falloff, in every Reaction Mode and both Travel Directions.
 
-#### Swells reach the Preset camera already faded (Presets 1-3; awaiting the lead's review)
-
-**Context**
-
-- Evidence `reactivity_preset7/20261107_reactivity_preset7/` (`visibility_tag_vs_final.txt`, `kicks4_table.txt`,
-  `sheets/*_p1..3_*`); design in the Migration Plan.
-
-- [~] Lead review on the rendered sheets of Presets 1-3: edge swells arrive in view at strength.
-- [ ] Open: on Presets 1/3 the rim's swell-to-elsewhere contrast (1.11/1.17) is still below Preset 4's (1.27).
-- [ ] Open: the no-twitch probe's .02/.01 bounds only held because its swells never reached the cloth (in-view
-  .028/.012).
-
 #### Travel Direction
 
 **Context**
@@ -3107,30 +2752,12 @@ in section 2):
 - [~] Lead review on rendered strips: Left To Right mirrors history, pulses, held swells, Tilt Shift, sparks,
   strands and floor give.
 
-#### Dense highlights, moving colour and rim glow
-
-- [ ] Playback still lacks rewarded high-energy density and glow: verify local crest/high-power colour, bright
-  tunable rim/glow and denser highlights against actual music, including quiet/loud differences.
-- [ ] Consumer reachability does not establish visible strength. Keep both range handles effective.
-
 #### Idle and first-play blackout
 
 - [ ] Keep subtle low-energy body motion and the same ready scene on first play; no blackout, re-priming or scene
   reset.
 - [ ] Test cold playing-before-start, silence, pause/resume and source changes.
 - [ ] Idle must not emit fake musical hits or particles.
-
-#### Dynamic Floor independence
-
-**Context**
-
-- The operator found floor ON more responsive.
-- Controlled full PCM now proves identical body/birth packets and typed events OFF/ON on four clips.
-
-- [ ] Prove lively OFF response by ear/eye against the guide's standard; raw parity alone does not establish musical
-  response.
-- [ ] Preserve the existing FFT/bus raw-reference policy, mode-switch/reset and stale-compute fences, plus accepted
-  Bubble/EB behavior.
 
 #### Grounded camera, near-flat tilt and infinite view
 
@@ -3355,9 +2982,9 @@ in section 2):
   reworked reactivity.
 - [~] Lead review on the rendered Studio frames: the Layers workspace (one panel per layer).
 
-- Whether the Audio Analysis group earns its place is a decision in section 2: it is re-analysed from PCM through the
-  production DSP, every offered control moves Spline Curve's frame; AGC Strength and Output Lift read nothing and are
-  now hidden (`Docs/Reference/Visualizer_Reference.md` -> Audio Analysis controls per mode).
+- The Audio Analysis group stays (decided 7 Dec): it is re-analysed from PCM through the production DSP and every
+  offered control moves Spline Curve's frame; AGC Strength and Output Lift read nothing and are hidden
+  (`Docs/Reference/Visualizer_Reference.md` -> Audio Analysis controls per mode).
 
 #### Oscilloscope Studio: awaiting the lead's acceptance review
 
@@ -3373,9 +3000,8 @@ in section 2):
   read the beam.
 - [~] Lead review on the rendered Studio frames: the three workspaces.
 
-- Whether the Audio Analysis group earns its place is a decision in section 2: it is re-analysed from PCM through the
-  production DSP, every offered control moves Flare and Drive, and Bar Count, Block Size and Input Gain also move Tone
-  (the trace itself is the raw capture, but the beam's reactions are not; `Docs/Reference/Visualizer_Reference.md` ->
+- The Audio Analysis group stays (decided 7 Dec): every offered control moves Flare and Drive, and Bar Count, Block Size
+  and Input Gain also move Tone (the trace itself is the raw capture; `Docs/Reference/Visualizer_Reference.md` ->
   Audio Analysis controls per mode).
 
 #### Open Studio and Save To (Edit Preset's replacement)
@@ -3401,76 +3027,6 @@ in section 2):
   - [~] Review a rendered loop WebP of each of the three clips across the wrap (end of the 13 s timeline): the
     preview should not jump, empty, or re-start its motion.
   - [ ] Rag Doll has no steady beat, so its seam is the least certain: judge it first.
-  - [ ] The clips now start and end mid-song at the loop points chosen (Human and Growing Pains on their groove), not
-    at the earlier quiet-to-hot windows. Whether the quiet-to-hot arc matters more than the seam is a decision in
-    section 2.
-
-#### Studio chrome: Awaiting Validation
-
-**Context**
-
-- Active material work is section 1A, item 1.7; rounded native corners remain open at item 1.9.
-- Contract: `Docs/Reference/Visualizer_Studio.md` (Chrome and theme).
-- Off-screen Studio evidence cannot establish native DWM composition; preview-overlay backing stays cheap and scene
-  colours stay independent of chrome.
-
-- [~] Studio run on D1 (1B.14 harness), lead review of grabbed frames: the shared semantic material on panels,
-  workspace tabs, section headers, tools and instrument wells.
-- [~] Same run, driven by messages: native snap/resize/maximise.
-- [~] Same run on a light theme: light-theme shadows.
-
-#### Studio drag lag: awaiting the lead's drag check
-
-**Context**
-
-- Contract: `Docs/Reference/Visualizer_Studio.md` "Drags are batched" (per move 56 ms -> 0.07 ms on Waveform).
-
-- [~] Studio run on D1 (1B.14 harness), drags posted by messages with `tools/studio_drag_profile.py`: the feel of
-  drags (per move on the 0.07 ms scale of the evidence above).
-
-#### UI frozen after closing a Studio, recovered by itself
-
-**Context**
-
-- Operator 6 Nov 21:56, Extruded Bubble, Wine Ice Acrylic: owner found in source, awaiting a field log.
-
-- Not reproducible offscreen.
-- The incident, its cause and the remedy are in `Docs/Reference/Visualizer_Studio.md` section 4 ("Repaint at the
-  reveal").
-
-- [ ] Open until a field log shows a paint right after the reveal and `first Paint after the first input` within a
-  frame or two (the `[STUDIO] after reveal` lines, `presence.RevealWatch`, one-shot, removed at the first input to
-  Settings, name which window Windows sent the clicks to and the state at each step; "repaint since reveal: none" is
-  the takes-input-but-never-repaints signature).
-- [ ] Acceptance needs the operator's field log plus a fix proven on the real SettingsDialog path, never a stand-in
-  only. If the lines show another owner, fix that owner from them.
-
-#### Camera reset on every edit and the exit double flicker (operator 8 Nov): awaiting the lead's D1 run
-
-**Context**
-
-- Contract: `Docs/Reference/Visualizer_Studio.md` section 4 ("One transition out" and the camera round trip).
-
-- [~] Studio run on D1 (1B.14 harness), lead review of grabbed frames: orbit, then drag sliders (the view stays).
-- [~] Same run: close the Studio by every path (one clean change to Settings, no swap).
-
-#### Slider drags let go mid-motion (operator 6 Nov): awaiting the lead's drag check
-
-**Context**
-
-- Contract: `Docs/Reference/Visualizer_Studio.md` "Drags are batched"; guard `tests/test_studio_drag_coalescing.py`.
-
-- [~] Studio run on D1 (1B.14 harness), a drag with a vertical wobble posted by messages: a slider drag holds
-  through a wobble on every mode.
-
-#### No automatic switch to Custom (operator 6 Nov): awaiting the lead's review
-
-**Context**
-
-- Spec: `Docs/Reference/Visualizer_Studio.md` section 4 "Canonical save"; tests
-  `tests/test_studio_preset_row_and_save_to_preset.py`.
-
-- [~] Lead review of a grabbed frame (D1 run, 1B.14 harness): the prompt's wording and buttons over a real Studio.
 
 #### Neon Lake: drag the Sun/Moon in the Studio preview
 
@@ -3478,18 +3034,11 @@ in section 2):
   drag). Give the Studio preview a direct drag for it: the same pick
   through the production camera as the terrain brush, one undoable commit on release.
 
-#### Lead review: the Studio terrain brush
-
-**Context**
-
-- Brush button or B in the viewport toolbar; Raise, Lower, Flatten, Water; left-drag paints, right/middle drag pans.
-- Evidence `.artifacts/evidence/studio/completion/20261106_completion/brush/`.
-
-- [~] Studio run on D1 (1B.14 harness), strokes posted by messages, lead review of grabbed frames: the terrain brush
-  in the Studio.
-
 ## Backlog (parked; agents are not briefed on this section; the lead promotes an item back by plan box)
 
+- Reactivity records on hold (operator, 6 Dec: reactivity is not changed unless the operator asks): Waveform Ribbon's
+  former item 2 and section 7.1's reaction boxes, Neon Lake's 1B.6 verdict and Spline Curve's second cut, removed 7 Dec;
+  their text is in git (`git show ba17f5d62:Current_Plan.md`). Reopen only on the operator's request.
 - [ ] N5.6 audit lows: per-family bank sizes (about 41 MB per arena today; needs a new
   `native/core/src/geometry_arena.h` layout); release the arena on the worker path while EB isn't the active mode;
   fade the drift out on a failed compute key instead of holding it; name `core/threading/listener_threads.py` as a
