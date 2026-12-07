@@ -352,7 +352,8 @@ class BubbleViewportScalingTests(unittest.TestCase):
 class RetainedPresentationCoherenceTests(unittest.TestCase):
     def test_geometry_mismatch_keeps_last_valid_visualizer_pixels(self):
         bridge = (ROOT / "widgets/spotify_visualizer/render_bridge.py").read_text()
-        item = (ROOT / "rendering/quick/visualizer/item.py").read_text()
+        # The item draws nothing (5a023f75b): the native route takes the snapshot and asks the bridge for it.
+        item = (ROOT / "rendering/quick/visualizer/native_route.py").read_text()
         self.assertIn("required_presentation", bridge)
         self.assertIn("self._presentation_mismatch_count += 1", bridge)
         self.assertIn("required_presentation=presentation", item)
