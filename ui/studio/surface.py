@@ -396,12 +396,17 @@ class StudioWindowSurface(QObject):
         if not self._cloaked:
             window.requestActivate()
 
-    def reveal(self) -> None:
-        """Put the window on screen: at once when it is not cloaked, else at a frame swapped after this request."""
+    def reveal(self, *, force: bool = False) -> None:
+        """Put the window on screen: at once when it is not cloaked, else at the second frame swapped after this
+        request. ``force`` (the controller's bound and ceiling) uncloaks now, without waiting for any swap."""
         if self._retired:
             return
         if not self._cloaked:
             self.revealed.emit()
+            return
+        if force:
+            self._reveal_swaps = 0
+            self._uncloak()
             return
         if self._reveal_swaps == 0:
             self._reveal_swaps = self.REVEAL_AFTER_SWAPS
@@ -410,7 +415,11 @@ class StudioWindowSurface(QObject):
     def _uncloak(self) -> None:
         from core.windows.dwm_cloak import set_cloaked
         window = self.window
-        set_cloaked(int(window.winId()), False)
+        if not set_cloaked(int(window.winId()), False):
+            # Never leave an invisible modal window: the failure path retires it and reveals Settings.
+            logger.warning("[STUDIO] DWM refused to uncloak the Studio window: it is closed")
+            self.failed.emit("the Studio window could not be uncloaked")
+            return
         self._cloaked = False
         window.setProperty("_q_showWithoutActivating", False)
         window.raise_()
@@ -615,8 +624,8 @@ class HiddenStudioSurface(QObject):
     def raise_(self) -> None:
         return None
 
-    def reveal(self) -> None:
-        """Nothing to put on screen: revealed at once."""
+    def reveal(self, *, force: bool = False) -> None:
+        """Nothing to put on screen: revealed at once (``force`` changes nothing)."""
         if not self._retired:
             self.reveal_requests += 1
             self.revealed.emit()

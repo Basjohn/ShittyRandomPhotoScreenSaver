@@ -1025,10 +1025,17 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   first frame), at the bound without a draw, at once for an inspector-only mode or a surface that does not await; the
   `[STUDIO] live` line names why; a mode switch holds the old window (no input) until the next one is revealed, opens
   the next at its place and then retires it; a close or a failure during the switch retires both and reveals
-  Settings; a close before the reveal finds Settings never concealed (no native show, no reveal). With the native
-  core (skipped without it): the production window's reveal uncloaks only at the second swapped frame after the
-  request, raises and activates it and clears the no-activation show; the held window swallows input but not a close;
-  the hidden host with `await_content` conceals Settings only after the native preview drew.
+  Settings; a close before the reveal finds Settings never concealed (no native show, no reveal); a reveal that never
+  completes (a stalled swap) is forced by the bound, and one whose first frame never comes by the 5 s ceiling; a switch
+  during an unrevealed switch keeps the held window, retires only the unrevealed one and builds the latest pick; a
+  `rendered` of the old viewport already queued when the switch happens never reveals the next window; a refused
+  uncloak retires the Studio and reveals Settings. With the native core (skipped without it): the real
+  `StudioWindowSurface.show()` cloaks through `dwm_cloak.set_cloaked` (recorded, the window's own `show` stubbed so
+  nothing is shown) without activation, and a refused cloak activates at once; the production window's reveal
+  uncloaks only at the second swapped frame after the request, raises and activates it and clears the no-activation
+  show; a forced reveal uncloaks with no swap; a refused uncloak emits `failed` and never `revealed`; the held window
+  swallows input but not a close; the hidden host with `await_content` conceals Settings only after the native
+  preview drew.
   `test_studio_mode_switch_bindings.py` checks the old window stays until the next one's first frame.
 - `tests/test_studio_camera_survives_edits.py` — every Studio with a camera, curated and Custom, view included and
   not: after orbit / zoom / dolly / pan, a slider drag and a switch keep every camera axis (the controller's view,

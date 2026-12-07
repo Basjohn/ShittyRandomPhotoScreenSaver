@@ -690,20 +690,31 @@ control.
   composes nothing of it (no shell, no backdrop rectangle), and Settings stays visible and unchanged beneath it. The
   controller reveals it when its preview has drawn (the viewport's first `rendered`), at its first frame for an
   inspector-only mode, or at the bound of 1.5 s after that first frame (`StudioController.REVEAL_BOUND_MS`; a cold
-  pipeline compile then shows the Preparing badge, as before). The surface uncloaks at the **next swapped frame**
+  pipeline compile then shows the Preparing badge, as before). The surface uncloaks at the **second swapped frame**
   after the request, so the composed picture already holds the drawn preview (never a partial frame), then raises and
   activates the window and reports `revealed`; only then is Settings concealed and the controller's `presented`
-  emitted. `[STUDIO] live mode=... N ms after open (drawn | inspector | bound)` records it. A window that cannot be
-  cloaked (another platform, a refused DWM call) reveals at its first frame, which is the former behaviour. The
+  emitted. `[STUDIO] live mode=... N ms after open (drawn | inspector | bound | ceiling | first frame)` records it.
+  Only the current window's viewport counts as drawn: `rendered` is accepted by sender identity
+  (`sender() is self.viewport`), so a draw of a retired window still queued when a switch happens never reveals the
+  next one. **The reveal is guaranteed:** the bound stays armed until `revealed` (a requested reveal does not stop it),
+  and when it fires it uncloaks at once without waiting for swaps (`reveal(force=True)`); a ceiling of 5 s from
+  `show()` (`StudioController.REVEAL_CEILING_MS`) does the same however far the window got, even before its first
+  frame. Showing the shell late is the last fallback; a cloaked application-modal window is never left on screen. A
+  refused uncloak (`DwmSetWindowAttribute` fails) logs a warning and takes the Studio's failure path (`failed`), so
+  the window is retired and Settings revealed. A window that cannot be cloaked (another platform, a refused DWM call
+  at the show) reveals at its first frame, which is the former behaviour. The
   hidden host (`HiddenStudioSurface`) is never on screen: it reveals at its first frame unless a test asks it to await
   content (`await_content=True`). A close or failure before the reveal finds Settings never concealed: its reveal is a
-  no-op, and Settings still comes forward once the Studio window is gone.
+  no-op, and Settings still comes forward once the Studio window is gone. The cloaked window's taskbar button may
+  appear before the reveal: hiding it cleanly needs either a style toggle (a visible flicker) or `ITaskbarList`
+  `DeleteTab`/`AddTab` around the reveal (a COM owner for one button), so it is left as is.
 - **Mode switch keeps the old Studio.** The switch settles the draft, cuts off the old bridge and stops its playback,
   but **holds the old window** (its last frame on screen, its input swallowed by a window event filter, its
   `closeRequested` still closing the Studio) while the next mode's window is built cloaked on top at the old window's
   place (geometry and maximised state). At the new window's reveal the old one is retired (queued hide and
-  destruction, as any retirement), so the swap never shows a shell, a gap or Settings. A close or failure during the
-  switch retires both windows and reveals Settings.
+  destruction, as any retirement), so the swap never shows a shell, a gap or Settings. A switch requested while the
+  next window is still unrevealed **coalesces**: the held old window stays, only the unrevealed one is retired, and the
+  latest pick is built (latest wins). A close or failure during the switch retires both windows and reveals Settings.
 - **Restore guarantee.** Every exit path (Close button, Esc, window X / Alt+F4, surface loss, open/present failure,
   application quit, Settings dialog destruction) reveals and refreshes the *same* Settings window (page, scroll and
   preset slider intact) right after the edit and playback stop, *before* clip jobs, the window and the models are

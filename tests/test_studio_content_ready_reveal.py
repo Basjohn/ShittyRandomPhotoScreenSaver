@@ -86,6 +86,9 @@ class StandInSurface(QObject):
         self.retired = False
         self.held = False
         self.placed_like = None
+        self.stall = False               # a reveal request never completes (its swaps never come) unless forced
+        self.refuse_uncloak = False      # DWM refuses the uncloak: the production window reports ``failed``
+        self.forced = False
 
     def _note(self, what: str) -> None:
         self.log.append((self.number, what))
@@ -95,8 +98,16 @@ class StandInSurface(QObject):
         self.on_screen = True
         self._note("shown cloaked" if self.cloaked else "shown")
 
-    def reveal(self) -> None:
+    def reveal(self, *, force: bool = False) -> None:
         if self.retired:
+            return
+        if self.stall and not force:
+            self._note("reveal requested")
+            return
+        self.forced = self.forced or force
+        if self.refuse_uncloak:
+            self._note("uncloak refused")
+            self.failed.emit("the Studio window could not be uncloaked")
             return
         self.cloaked = False
         self._note("revealed")
@@ -151,6 +162,7 @@ def settings_side(qt_app, tmp_path, monkeypatch):
     from ui.styled_popup import StyledPopup
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: 0)        # the failure's "Studio Unavailable", never shown
     monkeypatch.setattr(StudioController, "REVEAL_BOUND_MS", 40)
+    monkeypatch.setattr(StudioController, "REVEAL_CEILING_MS", 400)
     manager = SettingsManager(organization="SRPSSFocusedTests", application="StudioContentReadyReveal",
                               storage_base_dir=tmp_path / "profile")
     manager.set("widgets", {"spotify_visualizer": {
@@ -337,6 +349,88 @@ def test_reveal_is_a_no_op_while_settings_is_not_concealed(settings_side):
     controller.close_from("close button")
 
 
+def _wait_until(condition, seconds: float = 5.0) -> None:
+    import time
+    deadline = time.monotonic() + seconds
+    while not condition() and time.monotonic() < deadline:
+        QCoreApplication.processEvents()
+        time.sleep(0.005)
+
+
+def test_a_reveal_whose_swaps_never_come_is_forced_by_the_bound(settings_side, caplog):
+    tab, _native = settings_side
+    caplog.set_level(logging.INFO)
+    controller, made, log = _open(tab)
+    made[0].stall = True
+    made[0].presented.emit()
+    made[0].viewport.rendered.emit(1)
+    _turn()
+    assert not controller.revealed and log[-1] == (1, "reveal requested")      # requested, never completed
+    _wait_until(lambda: controller.revealed)
+    assert controller.revealed and made[0].forced and controller.presence.concealed
+    assert _live_lines(caplog)[-1].endswith("(drawn, forced at the bound)")
+
+
+def test_the_ceiling_reveals_a_window_whose_first_frame_never_came(settings_side, caplog):
+    tab, _native = settings_side
+    caplog.set_level(logging.INFO)
+    controller, made, _log = _open(tab)
+    _wait_until(lambda: controller.revealed)
+    assert controller.revealed and made[0].forced and not made[0].cloaked and controller.presence.concealed
+    assert _live_lines(caplog)[-1].endswith("(ceiling)")
+    made[0].presented.emit()                                 # a late first frame changes nothing
+    _turn()
+    assert controller.state == "presented" and len(_live_lines(caplog)) == 1
+
+
+def test_a_refused_uncloak_takes_the_failure_path_and_reveals_settings(settings_side):
+    tab, native = settings_side
+    controller, made, _log = _revealed_first(tab)
+    controller.request_mode_switch(SECOND)
+    made[1].refuse_uncloak = True
+    made[1].presented.emit()
+    native.clear()
+    made[1].viewport.rendered.emit(1)
+    _turn()
+    assert controller.state == "closed" and not controller.revealed
+    assert made[0].retired and made[1].retired                # nothing invisible (or held) is left
+    assert not controller.presence.concealed and native and native[0][0] in ("beneath", "restore")
+
+
+def test_a_switch_during_an_unrevealed_switch_coalesces_to_the_latest_pick(settings_side):
+    tab, native = settings_side
+    controller, made, log = _revealed_first(tab)
+    native.clear()
+    controller.request_mode_switch(SECOND)
+    made[1].presented.emit()                                 # still cloaked, waiting for its preview
+    assert not controller.revealed and made[0].held
+    controller.request_mode_switch(FIRST)                     # the operator picks again: latest wins
+    assert controller.adapter.mode_id == FIRST and len(made) == 3
+    assert made[1].retired and not made[0].retired and made[0].on_screen    # the held window stays
+    assert made[2].placed_like is made[0] and made[2].cloaked
+    assert log.count((1, "held")) == 1
+    made[2].presented.emit()
+    made[2].viewport.rendered.emit(1)
+    _turn()
+    assert controller.revealed and made[0].retired and not made[2].retired
+    assert native == [] and controller.presence.concealed     # Settings never shown through either switch
+
+
+def test_a_draw_of_the_old_window_queued_before_the_switch_never_reveals_the_next(settings_side):
+    tab, _native = settings_side
+    controller, made, _log = _revealed_first(tab)
+    made[0].viewport.rendered.emit(7)                        # queued: delivered only after the switch
+    controller.request_mode_switch(SECOND)
+    _turn()                                                   # the stale draw is delivered now
+    assert not controller._content_drawn
+    made[1].presented.emit()
+    _turn()
+    assert not controller.revealed and not made[0].retired    # the next window still waits for its own draw
+    made[1].viewport.rendered.emit(1)
+    _turn()
+    assert controller.revealed and made[0].retired
+
+
 # ------------------------------------------------------------------------------------- with the native core
 
 def _surface_owner():
@@ -346,33 +440,102 @@ def _surface_owner():
     return SimpleNamespace(adapter=create_adapter(FIRST), bridge=QObject())
 
 
+class _ShownWindow:
+    """The production ``StudioWindowSurface.show()`` run for real, with the native calls that would put anything on
+    screen recorded instead: the window's own ``show`` / ``raise_`` / ``requestActivate``, the backdrop, and DWM's
+    cloak (``answers``: what ``set_cloaked`` returns for cloak and for uncloak)."""
+
+    def __init__(self, monkeypatch, *, cloak: bool = True, uncloak: bool = True) -> None:
+        from core import platform_paths
+        from core.windows import dwm_cloak
+        from ui.studio.surface import StudioWindowSurface
+        self.dwm: list = []
+        self.window_calls: list = []
+        self.seen: list = []
+        monkeypatch.setattr(platform_paths, "IS_WINDOWS", True)
+        monkeypatch.setattr(dwm_cloak, "set_cloaked",
+                            lambda hwnd, cloaked: self.dwm.append(cloaked) or (cloak if cloaked else uncloak))
+        self.surface = StudioWindowSurface(_surface_owner())
+        window = self.surface.window
+        for name in ("show", "raise_", "requestActivate"):
+            setattr(window, name, lambda *_a, n=name: self.window_calls.append(n))
+        self.surface.apply_backdrop = lambda: True
+        self.surface.revealed.connect(lambda: self.seen.append("revealed"))
+        self.surface.failed.connect(lambda message: self.seen.append(f"failed: {message}"))
+        self.surface.show()
+
+    def close(self) -> None:
+        self.surface.retire()
+        _turn()
+
+
+def test_the_production_show_cloaks_without_activation(qt_app, native_core_loaded, monkeypatch):
+    shown = _ShownWindow(monkeypatch)
+    try:
+        surface = shown.surface
+        assert shown.dwm == [True] and shown.window_calls == ["show"]                # cloaked, never activated
+        assert surface.awaits_content and surface.window.property("_q_showWithoutActivating") is True
+        assert surface.covering_window() is None                                     # a cloaked window covers nothing
+    finally:
+        shown.close()
+
+
+def test_a_refused_cloak_shows_and_activates_at_once(qt_app, native_core_loaded, monkeypatch):
+    shown = _ShownWindow(monkeypatch, cloak=False)
+    try:
+        surface = shown.surface
+        assert shown.dwm == [True] and shown.window_calls == ["show", "requestActivate"]
+        assert not surface.awaits_content and surface.window.property("_q_showWithoutActivating") is False
+        surface.reveal()
+        assert shown.seen == ["revealed"] and shown.dwm == [True]                   # nothing to uncloak
+    finally:
+        shown.close()
+
+
 def test_the_production_window_uncloaks_at_the_second_swap_after_the_request(qt_app, native_core_loaded,
                                                                              monkeypatch):
-    """Never shown: the window is marked cloaked as ``show`` would leave it, and the swaps are driven by hand."""
-    from core.windows import dwm_cloak
-    from ui.studio.surface import StudioWindowSurface
-    calls: list = []
-    monkeypatch.setattr(dwm_cloak, "set_cloaked", lambda hwnd, cloaked: calls.append(cloaked) or True)
-
-    surface = StudioWindowSurface(_surface_owner())
+    """Shown cloaked by the real ``show()``; the swaps are driven by hand."""
+    shown = _ShownWindow(monkeypatch)
     try:
-        surface._cloaked = True
-        surface.awaits_content = True
-        surface.window.setProperty("_q_showWithoutActivating", True)
-        seen: list = []
-        surface.revealed.connect(lambda: seen.append("revealed"))
-        assert surface.covering_window() is None             # a cloaked window covers nothing
+        surface = shown.surface
         surface.reveal()
         surface._on_swapped()                                # may be a frame queued before the request
-        assert seen == [] and calls == []
+        assert shown.seen == [] and shown.dwm == [True]
         surface._on_swapped()
-        assert seen == ["revealed"] and calls == [False]
+        assert shown.seen == ["revealed"] and shown.dwm == [True, False]
+        assert shown.window_calls == ["show", "raise_", "requestActivate"]
         assert surface.window.property("_q_showWithoutActivating") is False
         surface._on_swapped()
-        assert seen == ["revealed"]                          # once
+        assert shown.seen == ["revealed"]                    # once
     finally:
-        surface.retire()
-        _turn()
+        shown.close()
+
+
+def test_a_forced_reveal_uncloaks_with_no_swap(qt_app, native_core_loaded, monkeypatch):
+    shown = _ShownWindow(monkeypatch)
+    try:
+        surface = shown.surface
+        surface.reveal()                                     # the stalled request: no swap ever comes
+        assert shown.seen == []
+        surface.reveal(force=True)                           # the controller's bound or ceiling
+        assert shown.seen == ["revealed"] and shown.dwm == [True, False]
+        surface._on_swapped()
+        surface._on_swapped()
+        assert shown.seen == ["revealed"]
+    finally:
+        shown.close()
+
+
+def test_a_refused_uncloak_reports_failed_never_revealed(qt_app, native_core_loaded, monkeypatch, caplog):
+    caplog.set_level(logging.WARNING)
+    shown = _ShownWindow(monkeypatch, uncloak=False)
+    try:
+        shown.surface.reveal(force=True)
+        assert shown.seen == ["failed: the Studio window could not be uncloaked"]
+        assert shown.window_calls == ["show"]                 # never raised or activated while invisible
+        assert any("refused to uncloak" in r.getMessage() for r in caplog.records)
+    finally:
+        shown.close()
 
 
 def test_the_held_window_swallows_input_but_not_a_close(qt_app, native_core_loaded):
@@ -409,6 +572,7 @@ def test_the_hidden_host_awaiting_content_conceals_settings_after_the_native_dra
 
     controller = open_mode_studio(tab, FIRST, adapter=light_adapter(FIRST), surface_factory=factory)
     controller._reveal_bound.setInterval(60_000)            # this test is about the draw, never the bound
+    controller._reveal_ceiling.stop()                        # nor the ceiling
     surfaces[0].pump(1)
     assert controller.state == "presented"
     drawn_first = controller._content_drawn
