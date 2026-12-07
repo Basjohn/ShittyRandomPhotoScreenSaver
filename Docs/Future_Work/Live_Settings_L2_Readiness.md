@@ -740,9 +740,9 @@ control).
   without the entry (both gates fail: refusal and rebuild), the overlays apply skipped (the owner keeps the old style under a
   store naming another), the apply moved before the unpark (the fade begins on a parked owner).
 - **Not proved.** The real fade-through's frames, the QML overlay drawing, and a display-wide card on a real display.
-- **Side defect (not chased).** Without a session, `ScreensaverEngine._on_settings_changed` hands the owner only the display
-  style on a `fullscreen_overlays` change; the other options reach the scene only at the next publish (a takeover's creation,
-  a re-admission, a transfer, a Fullscreen Edit Save).
+- **Side defect, fixed 6 Dec (`aa407b412`).** Without a session, `ScreensaverEngine._on_settings_changed` handed the owner
+  only the display style on a `fullscreen_overlays` change; it now publishes every option through
+  `DisplayManager.apply_live_expanded_overlays`, the route a takeover's creation uses.
 
 ## L3-c as built
 
