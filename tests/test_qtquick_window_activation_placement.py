@@ -56,6 +56,7 @@ _BORROWED = (
     "_apply_native_compat_geometry",
     "_native_rects_expected",
     "_fullscreen_compat_geometry",
+    "_uses_wayland_fullscreen",
 )
 _OPTIONAL = ("_placement_is_current",)
 

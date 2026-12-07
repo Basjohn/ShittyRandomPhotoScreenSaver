@@ -364,9 +364,9 @@ def _the_process_application_stays_the_qapplication(request):
     destroyed that one, and every later Qt test in the process would then fail far from the cause.
     """
     yield
-    from PySide6.QtCore import QCoreApplication
-
-    app = QCoreApplication.instance()
+    # Through the module-level QApplication, not a fresh ``from PySide6.QtCore import``: a test may hold a stub
+    # PySide6.QtCore in sys.modules (test_qt_message_capture_contract) while this teardown runs.
+    app = QApplication.instance()
     if app is not None and not isinstance(app, QApplication):
         pytest.exit(
             f"{request.node.nodeid} left a {type(app).__name__} as this process's Qt application instead of "
@@ -394,8 +394,10 @@ def _forget_idle_generation_cancellations():
     """
     yield
     manager = sys.modules.get("core.threading.manager")
-    if manager is not None:
-        manager.forget_idle_generation_cancellations_for_tests()
+    # A test may hold a stub module under this name (test_refresh_transition_gate): it has no cancellations to forget.
+    forget = getattr(manager, "forget_idle_generation_cancellations_for_tests", None)
+    if forget is not None:
+        forget()
 
 
 @pytest.fixture(autouse=True)
