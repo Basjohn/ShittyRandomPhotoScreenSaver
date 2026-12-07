@@ -40,7 +40,7 @@ def host(qt_app):
         display.close()
 
 
-def _records(style: str, dpr: float = 1.25):
+def _records(style: str, dpr: float = 1.25, card: dict | None = None):
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from widgets.spotify_visualizer.presentation_geometry import (
         resolve_expanded_visualizer_presentation,
@@ -48,7 +48,8 @@ def _records(style: str, dpr: float = 1.25):
     )
 
     ordinary = resolve_visualizer_presentation(policy=get_visualizer_presentation_policy("devcurve"),
-                                               display_size=DISPLAY, outer_origin=(24.0, 300.0), dpr=dpr, **CARD)
+                                               display_size=DISPLAY, outer_origin=(24.0, 300.0), dpr=dpr,
+                                               **(CARD if card is None else card))
     return ordinary, resolve_expanded_visualizer_presentation(ordinary, display_size=DISPLAY, dpr=dpr,
                                                               display_style=style)
 
@@ -124,6 +125,28 @@ def test_negative_control_overlay_cards_following_the_frame_lose_the_widget_chro
     facts = _facts(host)
     assert facts["card_chrome"] == (0.0, 0.0, False)
     assert facts["card_chrome"] != (ordinary.border_width, float(ordinary.shell_style["corner_radius"]), True)
+
+
+@pytest.mark.parametrize("style", DISPLAY_STYLES)
+@pytest.mark.parametrize("borderless_by", ["no width", "no border colour"])
+def test_an_overlay_card_that_draws_no_border_is_rounder(host, style, borderless_by):
+    """Widget Themes' Borderless hands the card no border. The overlays' own card (Now Playing, the preset name) is
+    then ``BORDERLESS_RADIUS_SCALE`` times rounder, as Settings is under Borderless Settings; the frame the style
+    draws keeps its corner. Read from the card the slot draws. Control: the same card with its border keeps the
+    widget chrome's corner (the bar of the test above)."""
+    from PySide6.QtQuick import QQuickItem
+
+    from core.settings.surface_borders import BORDERLESS_RADIUS_SCALE
+
+    shut = dict(CARD, border_width=0.0) if borderless_by == "no width" else dict(CARD, border_color=(230, 234, 240, 0))
+    ordinary, record = _records(style, card=shut)
+    _show(host, record)
+    stage = host.scene._expanded_overlay_stage()
+    card = stage.findChild(QQuickItem, "expandedOverlayPreset").findChild(QQuickItem, "expandedOverlayCard").property("item")
+    widget_corner = float(ordinary.shell_style["corner_radius"])
+    assert widget_corner > 0.0
+    assert float(card.property("cornerRadius")) == pytest.approx(widget_corner * BORDERLESS_RADIUS_SCALE)
+    assert float(host.scene._visualizer_root.property("cardCornerRadius")) == float(record.shell_style["corner_radius"])
 
 
 def test_the_neighbour_displays_pixels_never_change_with_the_style(host):

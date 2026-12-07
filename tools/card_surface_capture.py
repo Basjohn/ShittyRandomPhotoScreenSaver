@@ -208,6 +208,9 @@ def apply_borderless() -> None:
         return widgets
 
     foundry._preview_widgets = borderless_widgets
+    # Media has its own borderless seam in the foundry (config, border width and corner as the binder draws them).
+    preview_media = foundry._preview_media
+    foundry._preview_media = lambda scene, art: preview_media(scene, art, borderless=True)
 
     def wrap_config(cls):
         source = cls.from_widgets_mapping.__func__

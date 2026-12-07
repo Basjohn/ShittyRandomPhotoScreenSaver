@@ -832,7 +832,10 @@ count (`tests/test_spectrum_expanded_bar_count.py`). The DSP recompute below rem
   shadow (`ShadowedText`'s soft profile). Artwork square (as tall as the text beside it), framed with the card's own
   chrome (border colour, the AC-09 width, the card radius) on a concentric mask; missing art shows the card surface
   with a quiet note glyph. Card wraps an overlay in `OverlayCard` (the widget cards' own card: theme border, surface,
-  material via the shared backdrop, card shadow). Media Controls are the one Media transport bar,
+  material via the shared backdrop, card shadow). A card that draws no border (Widget Themes' Borderless, no width or
+  no border alpha) takes Settings' borderless corner, `BORDERLESS_RADIUS_SCALE` times the card radius, from
+  `core/settings/surface_borders.borderless_corner_radius` (operator, 7 Dec: "very sharp when borders are not drawn");
+  the expanded card's frame and the ordinary widget cards keep theirs. Media Controls are the one Media transport bar,
   `MediaTransportBar.qml`, which the Media card (`MediaPresentation.qml`, at the card's size, its mute button a child)
   also draws: the rounded bar with its outline and shadow, previous | play-pause | next in three segments split by
   thin separators, `MediaTransportGlyph` (pause while playing), the card's dim, hover and press. Its look is the

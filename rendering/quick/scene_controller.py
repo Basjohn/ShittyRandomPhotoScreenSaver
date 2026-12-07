@@ -18,6 +18,7 @@ from shiboken6 import isValid as _is_valid_qobject
 
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace
 from core.logging.logger import get_logger, is_perf_metrics_enabled
+from core.settings.surface_borders import borderless_corner_radius
 from core.settings.visualizer_mode_registry import VisualizerShellPolicy
 from rendering.custom_layout_session import (
     CustomLayoutSession,
@@ -2793,8 +2794,14 @@ class QuickSceneController(QObject):
         # The full-display overlays' own cards (1D.2): the widget cards' chrome, which a display style may have kept
         # out of the frame (``overlay_chrome``); otherwise the frame's own, exactly as before.
         chrome = presentation.overlay_chrome
-        root.setProperty("overlayCardBorderWidth", float(chrome.get("border_width", presentation.border_width)))
-        root.setProperty("overlayCardCornerRadius", float(chrome.get("corner_radius", style["corner_radius"])))
+        overlay_border_width = float(chrome.get("border_width", presentation.border_width))
+        root.setProperty("overlayCardBorderWidth", overlay_border_width)
+        # An overlay card that draws no border (Widget Themes' Borderless) is rounder, as Settings is under Borderless
+        # Settings: one source, ``borderless_corner_radius``. The card's own frame keeps its corner.
+        overlay_borderless = (overlay_border_width <= 0.0
+                              or self._color_from_style(style["border_color"]).alpha() == 0)
+        root.setProperty("overlayCardCornerRadius", borderless_corner_radius(
+            float(chrome.get("corner_radius", style["corner_radius"])), overlay_borderless))
         root.setProperty("overlayCardShadowEnabled", bool(chrome.get("shadow_enabled", style["shadow_enabled"])))
         root.setProperty("overlayCardShadowBlur", float(chrome.get("shadow_blur", style["shadow_blur"])))
         overlay_offset = chrome.get("shadow_offset", shadow_offset)

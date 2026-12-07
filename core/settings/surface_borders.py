@@ -34,21 +34,28 @@ def project_settings_borderless(value: object) -> bool:
     return True
 
 
-# Borderless Settings rounds what lost its border (and is not already a pill) by this factor. It is the ONE source of
-# the borderless corner: every renderer that has such a corner asks ``settings_corner_radius`` for it, whether it is
-# a style sheet, a painted outline or a shadow cast, so they always agree and the bordered state is untouched.
+# A surface that lost its border (and is not already a pill) is rounder by this factor. It is the ONE source of the
+# borderless corner, in Settings and on the fullscreen overlays' cards (Now Playing, the preset name): every renderer
+# that has such a corner asks ``borderless_corner_radius`` for it (Settings through ``settings_corner_radius``),
+# whether it is a style sheet, a painted outline or a shadow cast, so they always agree and the bordered state is
+# untouched. The ordinary widget cards and the Visualizer's own frame keep their corner.
 BORDERLESS_RADIUS_SCALE = 2.0
 
 
-def settings_corner_radius(radius: float, cap: float | None = None) -> float:
-    """``radius`` as the Settings window draws it now: unchanged when bordered, ``BORDERLESS_RADIUS_SCALE`` times
-    rounder when borderless. ``cap`` is the most the surface can show (half its least height): a style sheet cannot
-    clamp a radius itself (one beyond half the height draws a square corner), so a surface whose height is known
-    passes it. Never cuts a bordered radius."""
-    if not _settings_borderless:
+def borderless_corner_radius(radius: float, borderless: bool, cap: float | None = None) -> float:
+    """``radius`` unchanged for a surface that draws its border, ``BORDERLESS_RADIUS_SCALE`` times rounder for one
+    that does not. ``cap`` is the most the surface can show (half its least height): a style sheet cannot clamp a
+    radius itself (one beyond half the height draws a square corner), so a surface whose height is known passes it.
+    Never cuts a bordered radius."""
+    if not borderless:
         return radius
     rounder = radius * BORDERLESS_RADIUS_SCALE
     return rounder if cap is None else max(radius, min(rounder, cap))
+
+
+def settings_corner_radius(radius: float, cap: float | None = None) -> float:
+    """``radius`` as the Settings window draws it now (``borderless_corner_radius`` under Borderless Settings)."""
+    return borderless_corner_radius(radius, _settings_borderless, cap)
 
 
 def settings_borderless_only_corner_px(radius: float) -> str:
