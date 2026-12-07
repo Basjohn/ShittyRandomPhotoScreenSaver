@@ -168,7 +168,7 @@ Steps
    3. Done: L6-b (first authoritative frame) and L4-b (interruptions of the renewal's fade).
    4. Done: the two runtime-observed classification gaps.
    5. Done: the four Qt precise-timer downgrade warnings (owners found; the one product owner fixed).
-   6. L4-a (what still jumps outside the renewal's fade), then L4-d (recovery branches).
+   6. Done: L4-a (nothing jumps outside the renewal's fade). Next: L4-d (recovery branches).
    7. Remaining interaction cases: the parked Visualizer's monitor transfer proof, the typography rebuild class, the
       real-dialog Undo/Redo check, outside-effect labels.
    8. L5: L5-b, L5-d, L5-i (the Dashboard's closure).
@@ -1991,12 +1991,22 @@ Checklist
   already fades the renewed widgets and the Visualizer in behind the held PAUSED overlay, then lifts it. A5's "seamless changes have no fade" is superseded for the
   exit (operator, 6 Dec: every exit fades in gently); it still holds for live edits while Settings is open. Nothing
   here touches refresh, vsync or pacer cadence.
-- [ ] L4-a Classify what still jumps outside the renewal's fade: the compositor-level stages applied at the close
+- [x] L4-a Classify what still jumps outside the renewal's fade: the compositor-level stages applied at the close
   (theme typography, scene/card chrome, dimming, pixel shift, cursor halo, HUD and expanded overlays, transition
   settings, sources) and live edits applied while Settings is open (L2-c, seen behind the dialog). Bracket only a
   real jump through existing owners. Gate: each exit has exactly the renewal's lane fade and one Visualizer
   activation fade, never a second; a compositor change lands under the hidden lanes/parked Visualizer or is seamless.
   No new fade manager, latch repurposing or recurring observer/timer.
+  Result: no jump, no product change. Every close-time stage (theme typography, chrome, renewal, geometry, unpark,
+  presence, Expanded overlays, dimming/halo/glow, transition menu) lands with every lane gate and the Visualizer gate
+  closed and PAUSED held: the reveal starts with the presence stage and the later ones run in the same call, inside
+  its 300 ms hold. Dimming is the one stage drawn outside the lanes: per edit it is seen behind the dialog; held for
+  the close (a widget theme or presence change pending stops the per-edit path), it steps once behind the held PAUSED
+  dim, as every dimming change does. The Expanded overlays reach the renewed owner at its admission, so the close's
+  republication retargets nothing (no style fade-through). The sources' in-place rebuild touches no display state and
+  the rotation timer is the running one's. Pixel shift still rebuilds (L7-a). Live edits while open stay steps (A5).
+  Proof: `tests/test_settings_exit_compositor_stages.py` (each stage recorded against the gates and PAUSED at the real
+  hold, with a negative control; the renewed real owner's display style, with a negative control).
 - [x] PAUSED and the dim hold until the renewed layer has faded in behind them (operator, 7 Dec: "when exiting
   settings the PAUSED+DIM should ideally last until the refade in is complete behind it"). Two phases on the start-up
   coordinator: the hold and the gates' 2.5 s under a held PAUSED and dim, then `_start_settings_exit_paused_lift`
