@@ -145,7 +145,7 @@ def test_light_position_and_ray_endpoints_are_real_scene_knobs():
 
 def test_ray_shader_uses_physical_path_and_bounded_opaque_proxy():
     shader = (ROOT/'rendering/gl_programs/extruded_bubble_program.py').read_text()
-    render = (ROOT/'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()
+    render = (ROOT/'rendering/native/extruded_bubble_values.py').read_text()   # the native route's values: the owner of the ray uniforms
     for uniform in ('uRaySource', 'uRayEnd', 'uBlock0', 'uParticleAtten'):
         assert uniform in shader and (uniform in render or (uniform == 'uBlock0' and 'f"uBlock{i}"' in render))
     assert 'acceptedBeamExtent(p)' in shader and 'sceneTransmittance' in shader
