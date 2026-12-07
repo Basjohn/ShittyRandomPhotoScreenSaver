@@ -10,10 +10,11 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
-#include <QtCore/QMap>
+#include <QtCore/QHash>
 #include <QtCore/QRandomGenerator>
 #include <QtGui/QVulkanInstance>
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 
@@ -219,7 +220,7 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
         QShaderDescription::VariableType type = QShaderDescription::Unknown;
         int count = 1;
     };
-    QMap<int, Entry> entries;
+    QHash<int, Entry> entries; // never QMap: Qt 6's QMap is std::map (the core imports no STL DLL)
     auto collect = [&](const QShaderDescription &d, QRhiShaderResourceBinding::StageFlag stage) {
         for (const auto &block : d.uniformBlocks()) {
             Entry &e = entries[block.binding];
@@ -255,8 +256,10 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
     QList<QRhiShaderResourceBinding> bindings;
     // An array binding's entries, kept while the set is made (the binding reads them at create()).
     QList<QList<QRhiShaderResourceBinding::TextureAndSampler>> arrays;
-    for (auto it = entries.cbegin(); it != entries.cend(); ++it) {
-        const Entry &e = it.value();
+    QList<int> numbers = entries.keys();
+    std::sort(numbers.begin(), numbers.end());
+    for (const int number : numbers) {
+        const Entry e = entries.value(number);
         if (e.kind == 1) {
             const int bytes = (qMax(e.size, 16) + 255) / 256 * 256;
             QRhiBuffer *buffer = s->own(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, bytes));
@@ -264,14 +267,14 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
                 *error = QStringLiteral("a stand-in uniform buffer could not be created");
                 return false;
             }
-            bindings.append(QRhiShaderResourceBinding::uniformBuffer(it.key(), e.stages, buffer));
+            bindings.append(QRhiShaderResourceBinding::uniformBuffer(number, e.stages, buffer));
         } else if (e.kind == 3) {
             QRhiBuffer *buffer = s->own(rhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::StorageBuffer, e.size));
             if (!buffer->create()) {
                 *error = QStringLiteral("a stand-in storage buffer could not be created");
                 return false;
             }
-            bindings.append(QRhiShaderResourceBinding::bufferLoadStore(it.key(), e.stages, buffer));
+            bindings.append(QRhiShaderResourceBinding::bufferLoadStore(number, e.stages, buffer));
         } else {
             QRhiTexture::Flags flags;
             const QSize side(1, 1);
@@ -282,7 +285,7 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
             } else if (e.type == QShaderDescription::Sampler2DArray) {
                 flags |= QRhiTexture::TextureArray;
             } else if (e.type != QShaderDescription::Sampler2D) {
-                *error = QStringLiteral("binding %1: %2 is not laid out here").arg(it.key()).arg(typeName(e.type));
+                *error = QStringLiteral("binding %1: %2 is not laid out here").arg(number).arg(typeName(e.type));
                 return false;
             }
             QRhiTexture *texture = flags.testFlag(QRhiTexture::ThreeDimensional)
@@ -295,11 +298,11 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
                 return false;
             }
             if (e.count == 1) {
-                bindings.append(QRhiShaderResourceBinding::sampledTexture(it.key(), e.stages, texture, sampler));
+                bindings.append(QRhiShaderResourceBinding::sampledTexture(number, e.stages, texture, sampler));
             } else {
                 arrays.append(QList<QRhiShaderResourceBinding::TextureAndSampler>(
                     e.count, QRhiShaderResourceBinding::TextureAndSampler{ texture, sampler }));
-                bindings.append(QRhiShaderResourceBinding::sampledTextures(it.key(), e.stages, e.count,
+                bindings.append(QRhiShaderResourceBinding::sampledTextures(number, e.stages, e.count,
                                                                            arrays.last().constData()));
             }
         }
