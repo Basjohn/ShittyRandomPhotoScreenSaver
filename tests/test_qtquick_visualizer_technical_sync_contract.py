@@ -7,6 +7,7 @@ the same resolved presentation consumed by the retained Quick render item.
 
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -343,14 +344,16 @@ def _no_native_core_runs_here(monkeypatch):
     """These contracts are written for a display with no native core (the item has no route until a test gives it
     one). A module before this one in the process may have loaded the core (the first hidden host loads it and it stays
     with the process), after which every display unit attaches a real route and the contracts read another display. The
-    owner's core is withheld for the test and restored after. Only on Windows: Linux has no core-less display (an
-    unhosted window is refused), so there the contracts run on the hosted one."""
-    import sys
-
+    owner's core is withheld for the test and restored after."""
     from rendering.quick import bootstrap
 
-    if sys.platform == "win32":
-        monkeypatch.setattr(bootstrap._owner, "core", None)
+    monkeypatch.setattr(bootstrap._owner, "core", None)
+
+
+#: The display runtime's contracts read a core-less display (no route on the item): Windows' degraded display. Linux
+#: has none (an unhosted window is refused; hosted, the item carries the native route).
+_CORE_LESS_DISPLAY = pytest.mark.skipif(sys.platform != "win32", reason="reads Windows' core-less display; Linux "
+                                        "refuses an unhosted window")
 
 
 def _make_runtime(qt_app, generation: int):
@@ -434,6 +437,7 @@ def _quiet(monkeypatch) -> None:
     monkeypatch.setattr(tick_pipeline, "record_tick_perf", lambda _owner, _now: None)
 
 
+@_CORE_LESS_DISPLAY
 @pytest.mark.qt
 def test_sync_commits_same_presentation_to_retained_item_and_item_consumes_snapshot(
     qt_app,
@@ -513,6 +517,7 @@ def _publish(state) -> None:
     raise AssertionError("no logical publication")
 
 
+@_CORE_LESS_DISPLAY
 @pytest.mark.qt
 def test_quick_sync_consumes_the_newest_logical_revision_not_the_gui_snapshot_it_waited_with(
     qt_app,
