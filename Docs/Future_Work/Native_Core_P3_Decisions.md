@@ -2105,8 +2105,9 @@ compute; N0.7's edge field ran one as a job, one QRhi compute pass per dispatch,
   captures its storage buffers at the record after `composite_mode_storage_capture` (a buffers-only readback in its own
   slot, never the harness readback's). It is asked as the move's fade-out begins, while the source still draws. The
   fullscreen moves and the small card's arrow swaps run that fade-through. The arrow swaps hopped at full opacity
-  until 7 Dec, with no fade-out to capture in, so they lost the drift. A drag across the seam captures nothing
-  (Current_Plan N3.9).
+  until 7 Dec, with no fade-out to capture in, so they lost the drift. A drag across the seam captures nothing, by
+  decision (plan 01's "other paths": the capture's frame cost while the card is visible, and a capture the core cannot
+  drop after a drag that turns back).
   Vulkan completes it at a later frame, never waited on; OpenGL reads it when its batch runs, a stall at this
   lifecycle edge, as G's check. At the hop, `composite_mode_storage_carry` hands the landed capture to the target's
   composite as a seed. The core keeps a seed on a composite's mode source, which its first program or bind makes, so

@@ -1355,7 +1355,10 @@ can most geometry normally."
       Visualizer that is not running hops at once.
     - *A drag across the seam*: retargets at full opacity, with the working card following the gesture. The neighbour
       is prepared as the drag nears the seam (1C.2). Nothing captures the GPU-held history, so Extruded Bubble's drift
-      restarts there (Current_Plan N3.9).
+      restarts there, by decision (operator, 7 Dec: capture only if it is cheap and holds no risk). A capture asked as
+      the drag nears the seam was judged risky on two counts. First, it costs the source's frame 4 to 7 ms, a
+      synchronous stall on OpenGL, while the card is visible and moving under the pointer. Second, a drag that turns
+      back would leave the landed capture (11.7 MB) on the source, which the core cannot drop.
     - *A display arrangement change, a display added or removed, the owning display lost*: rebuild, by design. The
       monitor reconcile replaces the generation whenever the screen signature (identity and geometry) changes: every
       display window is replaced, and the Visualizer owner is generation-owned work behind the hard retirement
