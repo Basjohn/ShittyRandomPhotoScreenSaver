@@ -169,6 +169,7 @@ def live_rig(rig):  # noqa: F811
     manager.finish_live_presence = lambda admitted: order.append("finish")
     manager.apply_live_expanded_overlays = lambda: order.append("overlays")
     manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
+    manager.apply_live_context_menus = lambda: order.append("menus")
     manager.set_settings_session_park = lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True
     rig.order = order
     rig.live_manager = manager
@@ -285,42 +286,70 @@ def test_changed_sources_beside_an_appearance_change_rebuild_when_the_sources_ca
     assert rig.engine._sources_changed_during_settings is True
 
 
-@pytest.mark.parametrize("where", ["chrome", "renewal", "finish", "hud"])
-def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, where):
-    """Any exception inside the one apply call, or an owner that refuses, falls back to the full rebuild."""
-    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+#: Each stage of the one apply call and the name its refusal is logged under (the stages after the unpark re-park).
+_FAILING_STAGE = {"snapshot": "snapshot", "chrome": "scene chrome", "renewal": "presentation renewal",
+                  "unpark": "unpark", "finish": "presence after the unpark",
+                  "overlays": "visualizer hud", "hud": "hud presentation", "menus": "transition menu"}
+
+
+def _every_close_stage_edits(rig):
+    """Edits whose plan runs every stage: chrome, a HUD leaf, a look leaf, the Expanded overlays, transition activation."""
+    from core.settings.capability_activation import DEFAULT_RECOVERY_TRANSITION
+
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    rig.manager.set("input.halo_shape", "synth")
+    rig.manager.set(*_look_edit())
+    overlays = dict(rig.manager.get("widgets.spotify_visualizer.fullscreen_overlays") or {})
+    overlays["display_style"] = "hide_borders" if overlays.get("display_style") != "hide_borders" else "default"
+    rig.manager.set("widgets.spotify_visualizer.fullscreen_overlays", overlays)
+    activation = dict(rig.manager.get("transitions.activation"))
+    activation[next(k for k, v in activation.items() if v and k != DEFAULT_RECOVERY_TRANSITION)] = False
+    rig.manager.set("transitions.activation", activation)
+
+
+@pytest.mark.parametrize("where", list(_FAILING_STAGE))
+def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, monkeypatch, where):
+    """Any exception inside the one apply call, or an owner that refuses, falls back to the full rebuild, logged once
+    under its stage's name; the close's outcome line names the refusal."""
     rig = live_rig
     manager = rig.engine.display_manager
 
     def boom(*_a, **_k):
         raise RuntimeError("synth failure")
 
-    if where == "chrome":
-        manager.apply_live_card_chrome = boom
-    elif where == "renewal":
-        manager.renew_live_presentation = boom
-    elif where == "finish":
-        manager.finish_live_presence = boom
+    def park_refusing_the_unpark(on):
+        if not on:
+            raise RuntimeError("synth failure")
+        rig.order.append("park")
+        rig.park.append(True)
+        return True
+
+    if where == "unpark":
+        manager.set_settings_session_park = park_refusing_the_unpark
     else:
-        manager.apply_live_hud_presentation = boom
+        attribute = {"snapshot": "replace_widgets_snapshots", "chrome": "apply_live_card_chrome",
+                     "renewal": "renew_live_presentation", "finish": "finish_live_presence",
+                     "overlays": "apply_live_expanded_overlays", "hud": "apply_live_hud_presentation",
+                     "menus": "apply_live_context_menus"}[where]
+        setattr(manager, attribute, boom)
     rig.open()
-    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
-    rig.manager.set("input.halo_shape", "synth")
-    rig.manager.set(*_look_edit())
-    with caplog.at_level("WARNING"):
+    _every_close_stage_edits(rig)
+    with caplog.at_level("INFO"):
         _close(rig)
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]
-    warnings = [r for r in caplog.records if "not applied in place" in r.getMessage()]
-    assert len(warnings) == 1
+    warnings = [r.getMessage() for r in caplog.records if "not applied in place" in r.getMessage()]
+    assert len(warnings) == 1 and f": {_FAILING_STAGE[where]}: " in warnings[0]
+    assert any("outcome=rebuild reason=live apply refused" in r.getMessage() for r in caplog.records)
     # The fallback rebuild starts from the state an ordinary changed close stops in: parked. A failure after the unpark
-    # parks again; a failure before it never unparked.
+    # parks again; a failure before it never unparked; an unpark that raised is parked again (it may have run).
     unparked = "unpark" in rig.order
-    assert unparked == (where in {"finish", "hud"})
-    if where == "renewal":
-        assert "presentation renewal" in warnings[0].getMessage()
+    assert unparked == (where in {"finish", "overlays", "hud", "menus"})
     # The close issues no Visualizer activation of its own any more: the renewal admits a fresh owner.
     assert rig.park[-1] is True                               # the last word on the park is "parked", on every path
-    assert rig.park == ([True, False, True] if unparked else [True])
+    if where == "unpark":
+        assert rig.park == [True, True]
+    else:
+        assert rig.park == ([True, False, True] if unparked else [True])
     if unparked:
         assert rig.order[-1] == "park" and rig.order.index("unpark") < len(rig.order) - 1
 
@@ -381,6 +410,64 @@ def test_a_generation_that_is_not_the_sessions_is_not_applied_to(live_rig):
     rig.engine.display_manager._runtime_generation = 99
     _close(rig)
     assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+
+
+def test_a_rebuild_whose_teardown_raises_ends_in_the_labelled_lifecycle_exit(live_rig, monkeypatch, caplog):
+    """R-49: no half-retired generation can be proven gone, so a teardown that raises is never continued into a
+    replacement; the process takes the labelled lifecycle exit and no restart is scheduled."""
+    from engine import engine_handlers as h
+    from engine import runtime_destruction
+
+    rig = live_rig
+    exits: list = []
+    restarts: list = []
+    monkeypatch.setattr(h, "_exit_after_lifecycle_failure", lambda engine, reason: exits.append(reason))
+    monkeypatch.setattr(runtime_destruction, "continue_after_runtime_destruction",
+                        lambda engine, then: restarts.append(then))
+
+    def raising_stop(**_kw):
+        raise RuntimeError("synth teardown failure")
+
+    rig.open()
+    rig.manager.set("widgets.clock.timezone", "synth/zone")              # unknown: the close rebuilds
+    monkeypatch.setattr(rig.engine, "stop", raising_stop)
+    with caplog.at_level("CRITICAL"):
+        _close(rig)
+    assert exits == ["settings_teardown_failed"] and restarts == []
+    assert rig.engine._settings_dialog_active is False and rig.engine._settings_session is None
+    assert "Settings close aborted because runtime teardown failed" in caplog.text
+
+
+@pytest.mark.parametrize("refusal", ["unknown key", "outside note", "unreadable store", "other generation"])
+def test_each_refusal_before_the_apply_names_its_reason_in_the_close_outcome(live_rig, caplog, refusal):
+    """L4-d: a refusal decided before the apply is named in the close's ``outcome=rebuild`` line (or, for a display
+    generation that is not the session's, in its own warning the outcome line points to); nothing is applied."""
+    from core.settings import session_changes
+
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    if refusal == "unknown key":
+        rig.manager.set("widgets.clock.timezone", "synth/zone")
+        named = "reason=widgets.clock.timezone"
+    elif refusal == "outside note":
+        session_changes.note_runtime_state_changed_outside_store("synth preset file")
+        named = "reason=a reason other than a changed store key: "
+    elif refusal == "unreadable store":
+        rig.engine.settings_manager.peek_store_key = None
+        named = "reason=the store cannot be read for the current values"
+    else:
+        rig.engine.display_manager._runtime_generation = 99
+        named = "reason=live apply refused (logged above)"
+    with caplog.at_level("INFO"):
+        _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+    outcome = [r.getMessage() for r in caplog.records if "outcome=rebuild" in r.getMessage()]
+    assert len(outcome) == 1 and named in outcome[0], outcome
+    if refusal == "outside note":
+        assert "synth preset file" in outcome[0]
+    if refusal == "other generation":
+        assert "the display generation is not the session's; full rebuild" in caplog.text
 
 
 # --- the five families, real presentations offscreen ------------------------------------------------------------------------

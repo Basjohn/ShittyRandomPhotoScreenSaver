@@ -141,6 +141,71 @@ def test_unavailable_visualizer_route_retires_locally_and_return_readmits_after_
     assert m.rig.stops == [] and ready == [False]
 
 
+def _record_transfers(m, *, run=True):
+    """The retained transfer owner's calls (``run``: pass each on; the stand-in owner cannot be moved for real)."""
+    owner = m.manager._quick_custom_layout_owner
+    transfers: list = []
+    real = owner.transfer_visualizer_presentation_to
+    m.monkeypatch.setattr(owner, "transfer_visualizer_presentation_to",
+                          lambda target: transfers.append(target) or (real(target) if run else True))
+    return transfers
+
+
+def _distinct_screens(m):
+    """The rig's two displays stand on one physical screen, so both carry its signature and a numbered route bound to
+    it matches twice (unresolved). The second display gets its own identity; the first keeps the real one, so every
+    stored binding to it still resolves."""
+    from core.settings import monitor_routes
+
+    real = monitor_routes.current_screen_identities()
+    m.monkeypatch.setattr(monitor_routes, "current_screen_identities", lambda: (real[0], "rig:second-display"))
+
+
+def _visualizer_on(m, index):
+    m.rig.manager.set("widgets.spotify_visualizer.monitor", str(index + 1))
+    m.rig.manager.set("widgets.media.monitor", str(index + 1))      # outside CUSTOM the Visualizer follows Media's route
+
+
+def test_a_parked_visualizer_moved_to_another_display_is_renewed_there_with_no_retained_transfer(vrig):
+    """The box's "retained transfer" premise predates the renewal: the close admits a fresh owner on the stored display
+    (the start-up's unit choice), so the geometry stage after it finds the owner where the store puts it."""
+    m = vrig
+    _distinct_screens(m)
+    old = _admit_at_start(m)
+    first = m.manager._quick_visualizer_unit
+    other = next(unit for unit in m.manager.displays if unit is not first)
+    transfers = _record_transfers(m)
+    m.rig.open()
+    _visualizer_on(m, other.screen_index)
+    _deliver()
+    assert m.manager._quick_visualizer_owner is old and old.session_parked     # held for the close, parked
+    _close(m.rig)
+    new = m.manager._quick_visualizer_owner
+    assert m.rig.stops == [] and m.reloads == [] and transfers == []
+    assert old.is_retired and new is not None and new is not old and not new.session_parked
+    assert m.manager._quick_visualizer_unit is other and other.visualizer_owner is new
+    assert first.visualizer_owner is None
+
+
+def test_control_the_geometry_stage_transfers_an_owner_left_on_the_old_display(vrig):
+    """The spy sees a transfer: with the owner left where it was (as no renewal), the stage moves it through the retained
+    transfer owner."""
+    from engine.settings_live_apply import LiveApplyPlan, GEOMETRY
+
+    m = vrig
+    _distinct_screens(m)
+    _admit_at_start(m)
+    first = m.manager._quick_visualizer_unit
+    other = next(unit for unit in m.manager.displays if unit is not first)
+    transfers = _record_transfers(m, run=False)
+    m.monkeypatch.setattr(m.manager._quick_visualizer_owner, "set_ordinary_presentation_runtime",
+                          lambda runtime: None, raising=False)
+    _visualizer_on(m, other.screen_index)
+    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.apply_live_geometry(LiveApplyPlan(frozenset({GEOMETRY}), frozenset(), ()), renewed=True)
+    assert transfers == [other]
+
+
 def test_geometry_owner_failure_logs_stage_and_uses_existing_recovery(frig, caplog):
     m = frig
     m.rig.open()

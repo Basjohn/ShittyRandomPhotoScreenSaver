@@ -168,9 +168,9 @@ Steps
    3. Done: L6-b (first authoritative frame) and L4-b (interruptions of the renewal's fade).
    4. Done: the two runtime-observed classification gaps.
    5. Done: the four Qt precise-timer downgrade warnings (owners found; the one product owner fixed).
-   6. Done: L4-a (nothing jumps outside the renewal's fade). Next: L4-d (recovery branches).
-   7. Remaining interaction cases: the parked Visualizer's monitor transfer proof, the typography rebuild class, the
-      real-dialog Undo/Redo check, outside-effect labels.
+   6. Done: L4-a (nothing jumps outside the renewal's fade) and L4-d (recovery branches).
+   7. Remaining interaction cases: the typography rebuild class, the real-dialog Undo/Redo check, outside-effect
+      labels (the parked Visualizer's monitor move: done).
    8. L5: L5-b, L5-d, L5-i (the Dashboard's closure).
    9. L2 leftovers (L2-b..L2-e boxes), the L3 audit findings and the clock Edit-box measurement.
    10. L7-a, L7-c, then L7-b and L7-d (closure, docs).
@@ -2028,12 +2028,24 @@ Checklist
   Cancel leave every lane shown; the takeover glyph mid-reveal uncovers with its own fade while the gate rises, and
   covers again by the takeover. Cited: a reopen during each reveal phase, process exit and cleanup during the fade-out,
   the freeze fenced to its generation, input held through the fade-out. A lock reaches the saver only as display power.
-- [ ] L4-d Audit the remaining recovery branches against existing tests/receipts (unknown classifier, a refusal
+- [x] L4-d Audit the remaining recovery branches against existing tests/receipts (unknown classifier, a refusal
   before or after the unpark, structural change), now including the renewal's own refusal points and the fallback
   after a thaw (the teardown's thaw is a no-op; the replacement freezes at its reveal). Fill only missing negative
   controls for a named logged reason, later-turn destruction barrier and fail-closed retirement; do not rebuild the
   recovery path. Preserve R-49 ownership. Forced unknown-key native recovery and focused theme failure recovery are
   already evidenced; the renewal's refusals are in `tests/test_settings_exit_renewal.py`.
+  Result (7 Dec, no product change): every stage of the one apply call (snapshot, chrome, renewal, unpark,
+  presence, Expanded overlays, HUD, transition menu) refuses into one warning naming its stage and the close's
+  `outcome=rebuild` line, parked again after the unpark (`tests/test_settings_live_apply_l2b.py`); each refusal
+  decided before the apply (unknown key, outside-store note, unreadable store, another generation) is named in the
+  outcome line; a teardown that raises takes the labelled lifecycle exit with no restart scheduled (R-49). A renewal
+  refused part-way behind its closed gate leaves nothing running after the real cleanup, whose cancel ends its
+  pending reveal (negative control); a refusal after the thaw collects and freezes nothing, leaving the freeze to the
+  replacement (`tests/test_settings_exit_renewal.py`). Cited, not rebuilt: the later-turn destruction barrier is the
+  one every rebuild takes (`tests/test_runtime_destruction.py`, the state-machine tests); the refusal only selects
+  it. Left: "the manager is retired" in the renewal and the retired fence in the Visualizer commit are unreachable
+  from the close (the engine drops its manager reference at retirement); the geometry stage's two refusals are
+  L7-b's.
 
 #### Live settings L5: the Dashboard and the interactive saver
 
@@ -2267,9 +2279,14 @@ Checklist
   timer, QML Timer or QQuickWidget runs at those intervals then (the dialog's AnimationManager is 16 ms and started
   at 05:52:31), so they are Qt Widgets' own timers inside the dialog (Qt makes a coarse timer of 20 ms or less precise
   on Windows); a downgrade there only coarsens a dialog animation step. No product contract affected; nothing changed.
-- [ ] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
+- [x] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
   between available displays must use the existing retained transfer owner. Hidden Arrange move/size/reset, ordinary
   placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned only by L5-i.
+  Superseded by the renewal (7 Dec): the close admits a fresh owner on the display the store names (the start-up's
+  unit choice), so no retained transfer runs; proof with a control that the spy sees a transfer when the owner is
+  left on the old display: `tests/test_settings_live_arrange_geometry.py`. `apply_live_geometry`'s non-renewed
+  branches and its transfer/retirement refusals are unreachable from the close (GEOMETRY is held per edit; every
+  close renews): L7-b.
 - [ ] Remove the remaining direct family typography rebuild class (`font_size`/`font_family`, currently refused in
   `tests/test_settings_live_apply_l2b.py`). Reproduce a real control change, then route through the existing family
   configuration/typography (`binder.apply_live_appearance` / model `apply_config`) and preferred-size bindings.

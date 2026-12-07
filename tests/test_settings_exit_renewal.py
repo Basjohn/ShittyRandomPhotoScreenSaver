@@ -540,6 +540,79 @@ def test_a_refused_renewal_retirement_is_a_logged_rebuild(frig, caplog):
     assert m.rig.stops == REBUILD and "presentation renewal: " in caplog.text and "was not retired" in caplog.text
 
 
+def _refuse_the_second_displays_renewal(m, thread_manager):
+    """The renewal refuses part-way, behind its closed gates: the first display's clocks are renewed, the second's
+    build is refused. Returns the first display's renewed presentations."""
+    from rendering.quick.widgets.family_binder import ClockFamilyAdapter
+
+    for unit in m.manager.displays:
+        m.monkeypatch.setattr(unit.presenter._binder, "_thread_manager", thread_manager)
+    first, second = m.manager.displays
+    host = second.runtime.scene_controller.ordinary_widget_host
+    build = ClockFamilyAdapter.build
+    m.monkeypatch.setattr(ClockFamilyAdapter, "build",
+                          lambda adapter, **kwargs: None if kwargs["host"] is host else build(adapter, **kwargs))
+    _visit(m)
+    assert m.rig.stops == REBUILD
+    renewed = [first.presenter.presentation_for_widget_id(widget_id) for widget_id in first.presenter.bound_widget_ids]
+    renewed = [p for p in renewed if p is not None and hasattr(p.model, "is_active")]
+    assert renewed and all(p.model.is_active for p in renewed)
+    assert m.manager._settings_exit_reveal_pending and _gates(m) == {0.0}       # refused behind the closed gate
+    return renewed
+
+
+def test_a_refused_renewal_leaves_nothing_running_after_the_real_teardown(frig, thread_manager, qtbot):
+    """R-49: the refusal reaches the real cleanup (the rig's stop only records it). The renewal's partial owners end with
+    the manager, and its pending reveal never starts on the retired displays."""
+    m = frig
+    _startup_revealed(m)
+    _held_reveal(m)                                     # a reveal that started would still be running: seen
+    renewed = _refuse_the_second_displays_renewal(m, thread_manager)
+    m.manager.cleanup()
+    qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
+    assert m.manager.displays == [] and not any(p.model.is_active for p in renewed)
+    m.manager.finish_live_presence(())                  # a late presence stage of the refused close
+    assert m.manager._settings_exit_reveal is None and m.manager._settings_exit_fade_out is None
+
+
+def test_negative_control_without_the_cleanups_cancel_the_refused_renewals_reveal_starts_on_torn_down_displays(
+        frig, thread_manager, qtbot):
+    """The cleanup's cancel is what ends the refused renewal's pending reveal (the teardown's ``retire_runtime``, run
+    right after it, adds the retired fence)."""
+    from engine.display_manager import DisplayManager
+
+    m = frig
+    _startup_revealed(m)
+    _held_reveal(m)
+    _refuse_the_second_displays_renewal(m, thread_manager)
+    m.monkeypatch.setattr(DisplayManager, "_cancel_settings_exit_reveal", lambda self, *, open_gates: None)
+    m.manager.cleanup()
+    qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
+    m.manager.finish_live_presence(())
+    reveal = m.manager._settings_exit_reveal
+    assert reveal is not None
+    reveal.cancel()
+    reveal.deleteLater()
+    m.manager._settings_exit_reveal = None
+
+
+def test_a_refusal_after_the_thaw_leaves_the_freeze_to_the_replacement(frig):
+    """The fallback after a thaw: the refused close collects nothing and schedules no freeze of the retiring generation
+    (its teardown's own thaw is a no-op); the replacement freezes at its own reveal, as a fresh start does."""
+    from rendering.quick.widgets import family_binder
+
+    m = frig
+    events = _record_order(m)
+    _gc_policy(m, events)
+    m.monkeypatch.setattr(family_binder.ClockFamilyAdapter, "build", lambda self, **_k: None)
+    _visit(m)
+    _deliver()
+    assert m.rig.stops == REBUILD
+    kinds = [e[0] for e in events]
+    assert kinds.count("thaw") == 1 and "collect" not in kinds and "freeze" not in kinds
+    assert not getattr(m.rig.engine, "_reveal_freeze_skipped_for_session", False)
+
+
 # --- the Visualizer: a new owner every exit, built parked, resumed by the close -------------------------------------------
 
 from tests.test_settings_live_visualizer_presence_l3b import (  # noqa: E402,F401  (fixtures)
