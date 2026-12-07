@@ -343,10 +343,14 @@ def _no_native_core_runs_here(monkeypatch):
     """These contracts are written for a display with no native core (the item has no route until a test gives it
     one). A module before this one in the process may have loaded the core (the first hidden host loads it and it stays
     with the process), after which every display unit attaches a real route and the contracts read another display. The
-    owner's core is withheld for the test and restored after."""
+    owner's core is withheld for the test and restored after. Only on Windows: Linux has no core-less display (an
+    unhosted window is refused), so there the contracts run on the hosted one."""
+    import sys
+
     from rendering.quick import bootstrap
 
-    monkeypatch.setattr(bootstrap._owner, "core", None)
+    if sys.platform == "win32":
+        monkeypatch.setattr(bootstrap._owner, "core", None)
 
 
 def _make_runtime(qt_app, generation: int):
