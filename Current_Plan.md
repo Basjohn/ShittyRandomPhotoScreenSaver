@@ -1860,13 +1860,30 @@ Checklist
   coverage is not native lifetime acceptance; the ten-cycle budget is exhausted, so no new run is queued here.
 - [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen
   build, once, at the end of L5.
-- [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Reconcile the runtime-consumed
-  Settings keys against the one classifier (`engine/settings_live_apply.py`) in its current classes (live while open,
-  carried by the renewal, a compositor stage at the close, full rebuild, restart, outside effect). Known: the OSD's
-  bar and text position, `transitions.*` besides activation, pixel shift, `input.interaction_mode`; classify
-  `display.show_on_monitors` explicitly (it changes the display windows, the compositor itself). Admit a key only
-  through its existing owner, with a test against a fresh start; keep the unknown-key refusal tests; no second
-  registry and no tests pinning authorable values.
+- [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Measured 7 Dec: every default
+  leaf written once through the real store and classified by `engine/settings_live_apply.py`. Refused today:
+  - Family leaves the renewal re-admits but the table does not name: every leaf of Abandonment Issues, Achievement
+    Pulse, Friend Pulse, Games You Follow (`steam_progress`), the Feeds instances and the System Audio OSD; the
+    non-appearance leaves of the named instances (Clock mode, format, seconds, date, timezone, numerals, separator,
+    calendar; Gmail; Media; Reddit). The renewal re-admits every family from the snapshot but keeps the runtime data
+    services, so a leaf read only at admission is carried like typography (`RENEWED_FAMILY_READ`), while a provider
+    leaf (subreddit, provider, limit, feed URL, Gmail's account and query leaves) needs its service owner retargeted
+    or keeps the labelled rebuild.
+  - Read at use or applied live by the engine's own `settings.changed` notice while the dialog is open, so the exit's
+    rebuild for them is waste: `timing.interval`, `display.mode` (the photo scaling, Fill/Fit/Shrink, read per image
+    through `processing_descriptor`), `queue.shuffle` (the image order); and, readers still to verify,
+    `transitions.*` besides activation (type, durations, random_always, pool, each transition's section) and
+    `display.same_image_all_monitors`.
+  - `widgets.global.stacking_enabled` and `.child_collision_enabled`, `widgets.layout_slots`, `widgets.steam`,
+    `widgets.feeds`, the Visualizer's `mode_activation` and `expanded_display_requested`, `input.interaction_mode`,
+    pixel shift.
+  - Start-time keys (`display.hw_accel`, `.render_backend_mode`, the GL bits, triple buffer, resample and sharpen,
+    `scene3d.*`, `cache.*`, `queue.history_size`): L7-c's restart labels, not admissions.
+  - `display.show_on_monitors` and `display.monitor_bindings` change the display windows, the compositor: name them
+    explicitly as the labelled rebuild.
+  Admit a key only through its existing owner, with a test against a fresh start. Done when a guard test writes every
+  default leaf through the real store and each is classified or named as the labelled rebuild or a restart key. Keep
+  the unknown-key refusal tests; no second registry and no tests pinning authorable values.
 - [ ] L7-c Labels for what is not live: keys that need a restart (`cache.*`, `queue.history_size`, `workers.*`, the
   start-time graphics keys) say so in the dialog (odd case 7). Outside-effect labels are done
   (`ui/settings_outside_effects.py`).

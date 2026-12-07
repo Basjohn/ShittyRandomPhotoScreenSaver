@@ -5,8 +5,9 @@ Hand-built stubs went stale every time ``DisplayManager`` started reading one mo
 Visualizer glyph neighbours (32279216) reached ``self.displays`` on a manager built with ``__new__``. These doubles
 follow the real surfaces instead of a copied list:
 
-* ``bare_display_manager``: ``DisplayManager.__new__`` (no Qt, resource or display construction) carrying every
-  plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source.
+* ``bare_display_manager``: ``DisplayManager.__new__`` (no resource or display construction; only its plain QObject
+  base, which the manager parents its own children to, e.g. the PAUSED fade's coordinator since dc21cf797) carrying
+  every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
   invents a member.
@@ -70,9 +71,12 @@ def _display_manager_plain_defaults() -> tuple[tuple[str, Any], ...]:
 
 def bare_display_manager(**attributes: Any):
     """A ``DisplayManager`` built with ``__new__`` plus every plain ``__init__`` default; ``attributes`` override."""
+    from PySide6.QtCore import QObject
+
     from engine.display_manager import DisplayManager
 
     manager = DisplayManager.__new__(DisplayManager)
+    QObject.__init__(manager)             # the manager is a QObject: what it parents to itself needs a live base
     for name, builder in _display_manager_plain_defaults():
         setattr(manager, name, builder())
     for name, value in attributes.items():
