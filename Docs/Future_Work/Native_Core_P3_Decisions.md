@@ -2106,14 +2106,25 @@ compute; N0.7's edge field ran one as a job, one QRhi compute pass per dispatch,
   slot, never the harness readback's). It is asked as the move's fade-out begins, while the source still draws.
   Vulkan completes it at a later frame, never waited on; OpenGL reads it when its batch runs, a stall at this
   lifecycle edge, as G's check. At the hop, `composite_mode_storage_carry` hands the landed capture to the target's
-  composite as a seed. The bytes stay in the core's implicitly shared arrays, so Python copies nothing (about 11.7 MB
-  for Extruded Bubble at its canonical maximum). The target's next storage sync whose program declares a buffer of
+  composite as a seed. The core keeps a seed on a composite's mode source, which its first program or bind makes, so
+  the route carries in the same GUI-thread call that applies the target's pending bind (program, bind, carry), before
+  the record that dispatches; carried at the adopt instead, a target that had never drawn the mode refused it and a
+  first move restarted the drift (found by the built proof). The bytes stay in the core's implicitly shared arrays, so
+  Python copies nothing (11,681,760 bytes, ten buffers, for Extruded Bubble at its canonical maximum). The target's next storage sync whose program declares a buffer of
   the seed uploads each buffer of the same name and size whole before any pass, and drops the edge's zeroing of it.
   Its compute entries over seeded buffers alone are marked as having dispatched over them, so they are not fresh,
   and no lost edge is sent. The drift's header names the step it last applied, so the target's next dispatch applies
   the window's steps after it, as the source would have; a gap past the window restarts it there, as any render gap
   does. A seed the target did not bind for (a refused hop, another activation) is withdrawn at the route's next bind.
   Storage images are not carried (made zeroed: Waveform's fog), as the operator scoped it.
+  Built proof (`storage_carry_check.py`, 7 Dec, both backends, Vulkan under validation, clean): Extruded Bubble's first
+  404 drawn inputs of human_heavy1 (tier 1 fixture, 4x), two hidden hosts, the capture asked at input 200 and the move
+  at 220. Every storage buffer at the end byte-equal to the run that never moved; the frames from the move byte-equal on
+  Vulkan, and on OpenGL three frames one level off in one or two pixels (its multisampled run-to-run noise). Control:
+  without the carry the drift restarts (four state buffers differ, every frame after the move, up to 244 levels). The
+  capture landed at the record that served it (no hold) and cost that record of the source 4 to 7 ms (12.6 against
+  8.3 ms on Vulkan, 13.5 against 6.1 ms on OpenGL); the seed adds nothing measurable to the target's first frame,
+  which builds its renderer (65 to 160 ms, seeded or not). Evidence: `.artifacts/evidence/native_core/n3_9/`.
 - J. Group counts: a number, a name (record or settings), or `"over"` a resource (point 1).
 - K. Not built here; compute runs in the frame (D9 point 2c). A job's output handed to Qt's QRhi is a texture:
   `QRhiBuffer` has no `createFrom` in 6.12 (D15 point 2).

@@ -1030,6 +1030,15 @@ python native/core/python/compute_pass_check.py --module-dir release/native_modu
 # check initial residency, repeats, capacity growth, rebase and activation replacement on the native reader.
 python native/core/python/eb_core_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis opengl vulkan] [--rounds limits skip readback geometry probe compute_bindings geometry_projection] [--label n56_core]
+# N3.9: a display move's GPU-held history (a mode's storage buffers, Extruded Bubble's drift) carried inside the core.
+# A recorded delivery stream (native_record_identity.py --deliveries) played with native_stream_player's pieces on two
+# hidden hosts of one size: reference (one host throughout), carry (capture asked at --capture, the move at --hop, the
+# target given the source's capture after its program and bind, as the route does), and the control without the carry
+# run before and after it. Judged: every storage buffer at the end byte-equal to the reference's, the frames from the hop
+# equal (OpenGL multisampled: within a second reference's floor or one level), the control's drift and frames differ;
+# the capture's wait and source frame, the target's first frames with and without the seed.
+python native/core/python/storage_carry_check.py --deliveries <delivery folder> [--capture 200 --hop 220]
+    --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--label n39_carry]
 # N3.4 (D17): the shared stages on the harness scenes native/core/python/post_stages/ (eb: Extruded Bubble's shape with
 # transparency, defocus, bloom and the HDR composite; osc: the Oscilloscope's MAX blends and glow; tiles: an opaque scene
 # with glow; solo: a one-attachment owner for the sorted fallback), hidden hosts only: parity (rule (a) against the Python

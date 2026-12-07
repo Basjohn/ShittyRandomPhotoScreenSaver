@@ -960,13 +960,9 @@ Checklist
 - [~] N3.9 A display move keeps a mode's GPU-held history (1C.2, plan 01 M3c "Display moves retarget the live
   owner"; the operator, 7 Dec: flipping the Visualizer between displays keeps its history, Settings generations do
   not; Extruded Bubble needs its drift, Waveform its pulse position, which the logical side already carries). Built
-  in code, ABI 58 (D16 I's "As built (N3.9)"): the source's storage buffers captured as the move's fade-out begins,
-  carried to the target's composite inside the core at the hop, put over its buffers before its first dispatch.
-  - [ ] The ABI 58 core built on GitHub and published.
-  - [ ] Proof: a carried drift equal to an uninterrupted run (Extruded Bubble's drift on a recorded take, two hidden
-    hosts, both backends), with its control (no carry: the drift restarts); the capture's and the seed's cost.
-  - [ ] The operator's native confirmation: Extruded Bubble flipped to the other display (Expanded) and back keeps its
-    drift.
+  (ABI 58, published) and proved on both backends (D16 I's "As built (N3.9)": the drift after a move byte-equal to an
+  uninterrupted run; the control restarts it). Awaiting the operator's native confirmation: Extruded Bubble flipped to
+  the other display (Expanded) and back keeps its drift.
 
 #### N4. Shared primitives (each against its Python harness, ported just before its first consumer)
 
@@ -1130,11 +1126,15 @@ Checklist
     the long takes; the five named approximations (a rebase's old steps at the smaller capacity, the `drift_out`
     relayout edge, the probe cube with no depth, a held geometry key leaving draws reading stale `drift_out`, the
     near layer's edge with no shells); whether to omit the scene depth and resolve in both renderers.
-  - [ ] N3.9 for Extruded Bubble: its drift across a display move is carried (N3.9's box holds its proof); nothing
-    registers `on_state_lost` for it.
+  - [ ] Nothing registers `on_state_lost` for Extruded Bubble (a content made again starts its drift from zeroed
+    storage; a display move carries it, N3.9).
   - [ ] The coverage alternates: two whole-take references, one 30 s take each (audio block size 2 on ragdoll; drift
-    direction 4 on human_heavy1). EB has no native stream player, so the ABI 42 draw skip with drift from the cold start
-    is not exercised natively.
+    direction 4 on human_heavy1). The ABI 42 draw skip with drift from the cold start is not judged natively yet (the
+    native stream player plays EB through `eb_stream_check.py`).
+  - [ ] The cross-API judge (rule (b), explicit only) fails on the first 6 s of human_heavy1 with the tier 1 fixture
+    (7 Dec, seen while proving N3.9): 402 of 404 frames, up to 213 levels, against `VULKAN_RULE_B`'s one masked level
+    (`.artifacts/evidence/native_core/n3_9/20261207_lens_output_before/`). Find whether the drift, the multisampling or
+    a defect differs between the backends before judging it; Vulkan's own P stays the acceptance.
 - [ ] N5.5 Neon Lake residuals (the mode is native and registered on Vulkan; the lower strictness of the proof
   guide's section 5 applied).
   - [ ] Neon Lake draws 63.1 a second on Vulkan (Display 1, no load, 12.63 ms swap gap median, p90 22.52, no
