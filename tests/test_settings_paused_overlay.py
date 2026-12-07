@@ -264,6 +264,10 @@ def test_the_open_session_dims_the_display_behind_a_centred_paused(composed_scen
     dimmed = _luma(opened)[outside].mean()
     assert dimmed < _luma(before)[outside].mean() * 0.7, "the display is not dimmed while Settings is open"
     assert (_luma(opened)[y0:y1, x0:x1] > dimmed + 80).mean() > 0.05, "no bright PAUSED strokes in the label"
+    # The label at 90 % (operator, 7 Dec): its strokes are 0.9 white over the dimmed scene (at most 0.55 of 255
+    # behind them), so under 244, never full white; at 100 % the stroke centres were 255.
+    brightest = float(opened[y0:y1, x0:x1, :3].max())
+    assert 0.9 * 255 - 4 <= brightest <= 0.9 * 255 + 0.1 * 0.55 * 255 + 1, brightest
     _close(sc.rig)
     assert sc.rig.stops == []
 

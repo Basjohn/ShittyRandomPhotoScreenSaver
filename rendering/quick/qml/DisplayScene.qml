@@ -418,6 +418,7 @@ Item {
             anchors.centerIn: parent
             text: "PAUSED"
             color: "white"
+            opacity: 0.9                   // under the overlay's fade (operator, 7 Dec)
             font.family: "Jost"
             font.bold: true
             font.pixelSize: labelPixelSize
