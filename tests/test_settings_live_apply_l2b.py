@@ -152,7 +152,7 @@ def test_a_visualizer_leaf_belongs_to_exactly_the_mode_whose_prefix_it_has():
     assert live.visualizer_leaf_belongs_to_mode(f"preset_{first.mode_id}", first.mode_id)
     assert not live.visualizer_leaf_belongs_to_mode(f"preset_{first.mode_id}", second.mode_id)
     plan, _ = _plan(**{"widgets.spotify_visualizer": ({mine: 1}, {mine: 2})})
-    assert plan.visualizer_leaves == frozenset({mine})
+    assert plan.groups == {live.VISUALIZER_LOOK}
 
 
 # --- the close path ------------------------------------------------------------------------------------------------------

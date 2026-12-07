@@ -499,33 +499,31 @@ def _section_change(settings, **moved):
     return {_SECTION: (start, {**start, **moved})}
 
 
-def test_a_preset_reference_change_is_a_look_change_of_the_moved_mode_only(real_rig):  # noqa: F811
-    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
-
-    rig, _manager = real_rig
-    running, target = _modes(rig.manager)
-    references = rig.manager.get(f"{_SECTION}.{PRESET_REFERENCES_KEY}")
-    references = dict(references) if isinstance(references, dict) else {}
-    moved = {**references, target: {"l3d_moved": not bool(references.get(target))}}
-    plan, why = live.classify_changes(_section_change(rig.manager, **{PRESET_REFERENCES_KEY: moved}))
-    assert why == "" and plan.groups == {live.VISUALIZER_LOOK}
-    assert plan.visualizer_leaves == {f"preset_{target}"}
-    assert live.visualizer_leaf_belongs_to_mode(f"preset_{target}", target)
-    assert not live.visualizer_leaf_belongs_to_mode(f"preset_{target}", running)   # the running mode does not fade
-    # not two maps: every mode's reference counts as moved
-    plan, _why = live.classify_changes(_section_change(rig.manager, **{PRESET_REFERENCES_KEY: None}))
-    assert {f"preset_{mode}" for mode in (running, target)} <= plan.visualizer_leaves
-
-
-def test_negative_control_the_references_as_one_leaf_reach_no_mode(real_rig, monkeypatch):  # noqa: F811
+def test_a_preset_reference_change_is_a_look_change_the_renewal_carries(real_rig):  # noqa: F811
+    """Any mode's moved reference, or references that are not a map, are a look change: the exit's renewal admits the
+    owner from the store, so no mode is singled out (L7-b retired the per-mode look leaves the same-mode activation
+    read)."""
     from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
 
     rig, _manager = real_rig
     _running, target = _modes(rig.manager)
-    monkeypatch.setattr(live, "_preset_reference_leaves", lambda _start, _current: {PRESET_REFERENCES_KEY})
-    moved = {target: {"l3d_moved": True}}
-    plan, _why = live.classify_changes(_section_change(rig.manager, **{PRESET_REFERENCES_KEY: moved}))
-    assert plan.visualizer_leaves != {f"preset_{target}"}
+    references = rig.manager.get(f"{_SECTION}.{PRESET_REFERENCES_KEY}")
+    references = dict(references) if isinstance(references, dict) else {}
+    moved = {**references, target: {"l3d_moved": not bool(references.get(target))}}
+    plan, why = live.classify_changes(_section_change(rig.manager, **{PRESET_REFERENCES_KEY: moved}))
+    assert why == "" and plan.groups == {live.VISUALIZER_LOOK} and live.VISUALIZER_LOOK in live.RENEWED_GROUPS
+    plan, why = live.classify_changes(_section_change(rig.manager, **{PRESET_REFERENCES_KEY: None}))
+    assert why == "" and plan.groups == {live.VISUALIZER_LOOK}
+
+
+def test_negative_control_without_the_references_entry_a_reference_change_rebuilds(real_rig, monkeypatch):  # noqa: F811
+    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
+
+    rig, _manager = real_rig
+    _running, target = _modes(rig.manager)
+    monkeypatch.delitem(live.APPEARANCE_TABLE[_SECTION], PRESET_REFERENCES_KEY)
+    plan, why = live.classify_changes(_section_change(rig.manager, **{PRESET_REFERENCES_KEY: {target: {"l3d_moved": True}}}))
+    assert plan is None and PRESET_REFERENCES_KEY in why
 
 
 def test_the_rainbow_mirrors_classify_as_the_mode_group(real_rig):  # noqa: F811
@@ -534,7 +532,7 @@ def test_the_rainbow_mirrors_classify_as_the_mode_group(real_rig):  # noqa: F811
         value = rig.manager.get(f"{_SECTION}.{leaf}")
         moved = (not value) if isinstance(value, bool) or value is None else value + 1
         plan, why = live.classify_changes(_section_change(rig.manager, **{leaf: moved}))
-        assert why == "" and plan.groups == {live.VISUALIZER_MODE} and plan.visualizer_leaves == frozenset()
+        assert why == "" and plan.groups == {live.VISUALIZER_MODE}
     # control: a section leaf the table does not name still rebuilds
     plan, why = live.classify_changes(_section_change(rig.manager, synth_unnamed_leaf=True))
     assert plan is None and "synth_unnamed_leaf" in why

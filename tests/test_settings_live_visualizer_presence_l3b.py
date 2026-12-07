@@ -438,7 +438,6 @@ def test_a_geometry_leaf_changed_with_the_switch_retargets_instead_of_rebuilding
                                                            leaf: _moved(section.get(leaf, 0))})})
     assert plan is not None, why
     assert {live.GEOMETRY, live.VISUALIZER_PRESENCE} <= plan.groups      # the Visualizer's presence is its own group
-    assert "spotify_visualizer" in plan.geometry_instances
 
 
 @pytest.mark.parametrize("leaf", ["synth_unnamed"])

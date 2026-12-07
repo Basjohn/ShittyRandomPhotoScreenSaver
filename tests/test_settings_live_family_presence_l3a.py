@@ -218,10 +218,10 @@ def test_family_and_instance_switches_classify_as_presence(real_rig):  # noqa: F
     rig_, _manager = real_rig
     activation = dict(rig_.manager.get("widgets.family_activation"))
     plan, why = live.classify_changes({"widgets.family_activation": (activation, {**activation, "clocks": False})})
-    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE} and plan.presence_families == {"clocks"}, why
+    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE}, why
     section = dict(rig_.manager.get(f"widgets.{_INSTANCE}"))
     plan, why = live.classify_changes({f"widgets.{_INSTANCE}": (section, {**section, "enabled": not section["enabled"]})})
-    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE} and plan.presence_instances == {_INSTANCE}, why
+    assert plan is not None and plan.groups == {live.FAMILY_PRESENCE}, why
     media = dict(rig_.manager.get("widgets.media"))
     plan, why = live.classify_changes({"widgets.media": (media, {**media, "enabled": not media["enabled"]})})
     assert plan is not None and plan.groups == {live.FAMILY_PRESENCE, live.VISUALIZER_PRESENCE}, why
@@ -265,8 +265,7 @@ def test_a_geometry_leaf_changed_with_the_flip_retargets_instead_of_rebuilding(r
     moved = {**section, "enabled": not section["enabled"], leaf: f"{section.get(leaf, '')}-synth"}
     plan, why = live.classify_changes({f"widgets.{_INSTANCE}": (section, moved)})
     assert plan is not None, why
-    assert live.GEOMETRY in plan.groups
-    assert _INSTANCE in plan.geometry_instances and _INSTANCE in plan.presence_instances
+    assert {live.GEOMETRY, live.FAMILY_PRESENCE} <= plan.groups
 
 
 # --- gate 1: a live enable equals a fresh start ----------------------------------------------------------------------------
@@ -295,7 +294,7 @@ def test_a_live_instance_enable_equals_a_fresh_start(frig):
 def test_negative_control_a_close_that_skips_the_admission_differs_from_a_fresh_start(frig):
     m = frig
     _start_without_the_instance(m)
-    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan, **_k: None)
+    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self: None)
     _session(m, _SWITCH, True)
     _close(m.rig)
     with pytest.raises(AssertionError):
@@ -452,7 +451,7 @@ def test_mixed_retire_and_admit_removes_old_inputs_before_building_the_replaceme
 
 def test_negative_control_the_presence_stage_skipped_keeps_the_family_under_a_store_that_names_none(frig):
     m = frig
-    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self, plan, **_k: None)
+    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self: None)
     _session(m, "widgets.media.enabled", False)
     _close(m.rig)
     assert "family" in _remains(m, "media")

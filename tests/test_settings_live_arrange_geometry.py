@@ -88,13 +88,13 @@ def test_unavailable_ordinary_route_retires_the_affected_instance_and_readmits(f
     _assert_equals_a_fresh_start(m)
 
 
-def test_binding_only_change_scopes_reconciliation_to_changed_instances():
+def test_a_binding_only_change_is_geometry_the_renewal_carries():
     from engine.settings_live_apply import classify_changes, GEOMETRY
     before = {"clock": {"monitor": "1", "screen": "screen:a"}}
     after = {"clock": {"monitor": "1", "screen": "screen:b"}}
     plan, why = classify_changes({"widgets.monitor_bindings": (before, after)})
     assert plan is not None, why
-    assert plan.groups == {GEOMETRY} and plan.geometry_instances == {"clock"}
+    assert plan.groups == {GEOMETRY}
 
 
 def test_reset_scaled_custom_clock_restores_authored_payload_and_fresh_geometry(frig):
@@ -187,23 +187,21 @@ def test_a_parked_visualizer_moved_to_another_display_is_renewed_there_with_no_r
     assert first.visualizer_owner is None
 
 
-def test_control_the_geometry_stage_transfers_an_owner_left_on_the_old_display(vrig):
-    """The spy sees a transfer: with the owner left where it was (as no renewal), the stage moves it through the retained
-    transfer owner."""
-    from engine.settings_live_apply import LiveApplyPlan, GEOMETRY
-
+def test_control_the_geometry_stage_alone_moves_no_owner_the_renewal_places_it(vrig):
+    """Control: with the owner left on the old display (as without the renewal) and the store naming the other, the
+    geometry stage leaves it there and transfers nothing (L7-b retired its transfer and retirement branches, which only
+    an owner kept through the close needed): placing the owner on the stored display is the renewal's alone."""
     m = vrig
     _distinct_screens(m)
-    _admit_at_start(m)
+    owner = _admit_at_start(m)
     first = m.manager._quick_visualizer_unit
     other = next(unit for unit in m.manager.displays if unit is not first)
     transfers = _record_transfers(m, run=False)
-    m.monkeypatch.setattr(m.manager._quick_visualizer_owner, "set_ordinary_presentation_runtime",
-                          lambda runtime: None, raising=False)
     _visualizer_on(m, other.screen_index)
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
-    m.manager.apply_live_geometry(LiveApplyPlan(frozenset({GEOMETRY}), frozenset(), ()), renewed=True)
-    assert transfers == [other]
+    m.manager.apply_live_geometry()
+    assert transfers == [] and m.manager._quick_visualizer_owner is owner
+    assert m.manager._quick_visualizer_unit is first and first.visualizer_owner is owner
 
 
 def test_geometry_owner_failure_logs_stage_and_uses_existing_recovery(frig, caplog):

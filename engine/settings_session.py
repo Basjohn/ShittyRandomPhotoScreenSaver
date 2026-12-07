@@ -1190,24 +1190,19 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         )
         return
 
-    # Nothing with a runtime consumer changed (or the appearance was applied in place): the display generation was never
-    # replaced. One collection of the dialog's cycles while the park still holds, then the Visualizer resumes (a fade, no
-    # stale frame: the owner's wake). An in-place apply has done both already, in its own order.
+    # The generation was kept: the renewal applied in place (it collected and unparked in its own order). Every close on
+    # the session's own generation carries a plan (the empty one above), so without one the generation is not the
+    # session's: deferred rebuilds make that unreachable; if it ever happens the new generation was never parked by us.
     manager = getattr(engine, "display_manager", None)
     resumed = thawed = False
-    if applied_live is not None:
-        collect_ms, resumed, thawed = applied_live
-    else:
-        collect_ms = _collect_closed_dialog(engine)
     try:
         if applied_live is not None:
-            pass
-        elif manager is not None and not _manager_is_the_sessions(manager, session):
-            # Deferred rebuilds make this unreachable; if it ever happens the new generation was never parked by us.
-            logger.critical("[SETTINGS_SESSION] The display generation changed during the session serial=%s; not unparking "
-                            "a manager the session never parked", session.serial)
-        elif manager is not None:
-            resumed = manager.set_settings_session_park(False)
+            collect_ms, resumed, thawed = applied_live
+        else:
+            collect_ms = _collect_closed_dialog(engine)
+            if manager is not None:
+                logger.critical("[SETTINGS_SESSION] The display generation changed during the session serial=%s; not "
+                                "unparking a manager the session never parked", session.serial)
     finally:
         engine._settings_session = None
         engine._settings_dialog_active = False

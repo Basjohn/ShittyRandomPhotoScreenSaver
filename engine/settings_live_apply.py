@@ -132,7 +132,7 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
     **{f"widgets.{widget_id}": {leaf: FAMILY for leaf in FAMILY_LEAVES | FAMILY_RUNTIME_LEAVES.get(widget_id, frozenset())}
        for widget_id in sorted(FAMILY_INSTANCES)},
     # plus the registry's look leaves; ``mode`` and the active-mode mirrors a mode write moves (no activation reads them);
-    # the preset references are a look change of each mode whose entry moved (``_preset_reference_leaves``)
+    # the preset references (``PRESET_REFERENCES_KEY``) are a look change
     _VISUALIZER_ROOT: {"fullscreen_overlays": VISUALIZER_HUD, "mode": VISUALIZER_MODE,
                        **{leaf: VISUALIZER_MODE for leaf in ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS},
                        PRESET_REFERENCES_KEY: VISUALIZER_LOOK,
@@ -246,15 +246,14 @@ def table_names_key(key: str) -> bool:
 
 @dataclass(frozen=True)
 class LiveApplyPlan:
-    """What a classified appearance-only close asks of the kept generation (plain data)."""
+    """What a classified change asks of the kept generation (plain data): its groups, the family instances a per-edit
+    ``FAMILY`` restyle reaches, and the keys it covers. It names no instance for what the exit's renewal carries
+    (presence, the Visualizer's look and mode, geometry): the renewal replaces every owner from the store (L7-b retired
+    the per-owner scoping those applies needed before it)."""
 
     groups: frozenset[str]
     family_ids: frozenset[str]          # instances a FAMILY change reaches (the section's own and the ones inheriting it)
     keys: tuple[str, ...]               # the net changed store keys it covers
-    visualizer_leaves: frozenset[str] = frozenset()    # the changed per-mode look leaves of the Visualizer section
-    presence_families: frozenset[str] = frozenset()    # L3-a: families whose activation flipped (``FAMILY_PRESENCE``)
-    presence_instances: frozenset[str] = frozenset()   # L3-a: instances whose own ``enabled`` flipped
-    geometry_instances: frozenset[str] = frozenset()  # Empty with GEOMETRY: the shared committed layout map moved
 
     @property
     def restyles_families(self) -> bool:
@@ -286,15 +285,6 @@ def visualizer_leaf_belongs_to_mode(leaf: str, mode_id: str) -> bool:
     return any(descriptor.mode_id == mode_id
                and (leaf == f"preset_{mode_id}" or any(leaf.startswith(prefix) for prefix in descriptor.setting_prefixes))
                for descriptor in iter_all_visualizer_mode_descriptors())
-
-
-def _preset_reference_leaves(start: Any, current: Any) -> set[str]:
-    """``preset_<mode>`` for every mode whose stored preset reference moved (its look leaf, so the running mode
-    re-activates only when its own reference moved). Not two maps: every mode's."""
-    if not (isinstance(start, Mapping) and isinstance(current, Mapping)):
-        return {f"preset_{mode_id}" for mode_id in VISUALIZER_MODE_IDS}
-    return {f"preset_{mode}" for mode in set(start) | set(current)
-            if not same_stored_value(start.get(mode, ABSENT), current.get(mode, ABSENT))}
 
 
 def _instances_reached_by(section: str) -> set[str]:
@@ -336,10 +326,6 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
     """
     groups: set[str] = set()
     families: set[str] = set()
-    visualizer_leaves: set[str] = set()
-    presence_families: set[str] = set()
-    presence_instances: set[str] = set()
-    geometry_instances: set[str] = set()
     for key, (start, current) in sorted(changes.items()):
         rebuild = LABELLED_REBUILD_KEYS.get(key)
         if rebuild is not None:
@@ -361,34 +347,16 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
             if group is None:
                 return None, f"{key}.{leaf}: not an appearance leaf the table names"
             groups.add(group)
-            if group == GEOMETRY and key == "widgets.monitor_bindings":
-                geometry_instances.add(leaf)
-            elif group == GEOMETRY and key != "widgets.custom_layout":
-                geometry_instances.add(key.split(".", 1)[1])
             if group == FAMILY:
                 families |= _instances_reached_by(key.split(".", 1)[1]) & FAMILY_INSTANCES
-            elif group == VISUALIZER_LOOK and leaf == PRESET_REFERENCES_KEY:
-                visualizer_leaves |= _preset_reference_leaves(start.get(leaf), current.get(leaf))
-            elif group == VISUALIZER_LOOK:
-                visualizer_leaves.add(leaf)
-            elif group == FAMILY_PRESENCE:
-                # L3-a: a family's activation (a leaf of ``widgets.family_activation``) or an instance's own switch.
-                if key == _FAMILY_ACTIVATION_ROOT:
-                    presence_families.add(leaf)
-                    replaces_visualizer = leaf in FAMILIES_THE_VISUALIZER_REQUIRES
-                else:
-                    instance = key.split(".", 1)[1]
-                    presence_instances.add(instance)
-                    replaces_visualizer = instance in INSTANCES_THE_VISUALIZER_BINDS
-                if replaces_visualizer:
-                    # The Visualizer's effectiveness, its Media binding and its docking read this family: the presence
-                    # stage retires the Visualizer before the family and admits it after, as a fresh start would.
-                    groups.add(VISUALIZER_PRESENCE)
+            elif group == FAMILY_PRESENCE and (leaf in FAMILIES_THE_VISUALIZER_REQUIRES if key == _FAMILY_ACTIVATION_ROOT
+                                               else key.split(".", 1)[1] in INSTANCES_THE_VISUALIZER_BINDS):
+                # L3-a: a family's activation (a leaf of ``widgets.family_activation``) or an instance's own switch that
+                # the Visualizer's effectiveness, its Media binding and its docking read: its presence too.
+                groups.add(VISUALIZER_PRESENCE)
     if not groups:
         return None, "no appearance leaf changed"
-    return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes)), frozenset(visualizer_leaves),
-                         frozenset(presence_families), frozenset(presence_instances),
-                         frozenset(geometry_instances)), ""
+    return LiveApplyPlan(frozenset(groups), frozenset(families), tuple(sorted(changes))), ""
 
 
 #: L2-c: groups whose entries need the RUNNING Visualizer (the same-mode activation and the mode request; the expanded
@@ -611,15 +579,13 @@ def renewed_family_read_key(changes: Mapping[str, tuple[Any, Any]]) -> str | Non
 
 
 def without_groups(plan: LiveApplyPlan, groups: frozenset[str]) -> LiveApplyPlan | None:
-    """``plan`` without ``groups`` (None: nothing is left to apply). The Visualizer look leaves go with
-    ``VISUALIZER_LOOK``."""
+    """``plan`` without ``groups`` (None: nothing is left to apply)."""
     from dataclasses import replace
 
     kept = plan.groups - groups
     if not kept:
         return None
-    return replace(plan, groups=frozenset(kept),
-                   visualizer_leaves=plan.visualizer_leaves if VISUALIZER_LOOK in kept else frozenset())
+    return replace(plan, groups=frozenset(kept))
 
 
 def presented_value(key: str, baseline: Any, current: Any, held_groups: frozenset[str]) -> Any:
@@ -692,12 +658,9 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if renew:
             stage = "presentation renewal"
             admitted = manager.renew_live_presentation()
-        if GEOMETRY in plan.groups:
+        if GEOMETRY in plan.groups:      # held per edit (``HELD_FOR_CLOSE_GROUPS``): only after the renewal
             stage = "retained geometry"
-            geometry_admitted = (manager.apply_live_geometry(plan, renewed=True) if renew
-                                 else manager.apply_live_geometry(plan))
-            if geometry_admitted:
-                admitted = tuple(dict.fromkeys((*(admitted or ()), *geometry_admitted)))
+            manager.apply_live_geometry()
         stage = "unpark"
         resume()
         if admitted is not None:
