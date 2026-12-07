@@ -135,14 +135,11 @@ Steps
    Grid's basin mesh (83 ms at most since 7 Dec, R-281), Waveform's floor PNG/slope decode, and Waveform's reduced
    draw rate. Use `Docs/Future_Work/Native_Core_Vulkan_Audit.md`, the operator-session I/G6 findings, and N5.4's
    timing box below.
-   - [ ] Reproduce the remaining swap gap with the same recording/settings; separate GUI resource work, route wait and
-     native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched. Method
-     (N5.4's Layer T, `7b0663cf5`): the 23 Nov comparison measured 50.0 / 77.2 / 51.4 draws per second across
-     Vulkan/OpenGL/Vulkan with the same settings and recording, Vulkan beginning about 51 Qt cycles per second from
-     about 90 GUI requests; trace delivery of `QEvent.UpdateRequest` to the same `QQuickWindow` beside the native item's
-     request, swap and next Qt frame-begin, and attribute the wait before any scheduling change (evidence indexed in
-     `Docs/Reference/Benchmarks.md`; reference figures under "Resume here"). The first-entry resource work is part of
-     it: Waveform's floor PNG/slope decode still runs on the GUI edge and Shockwave Grid builds its basin mesh there.
+   - The swap gap no longer reproduces at idle (7 Dec, D1, the same recording and settings: Waveform 86.6 draws a
+     second, Neon Lake 89.6; step 8's attribution); under a game's load it is 8.W (c).
+   - [ ] The first-entry resource work on the GUI edge: Waveform's floor PNG/slope decode and Shockwave Grid's basin mesh
+     (83 ms at most, R-281). Move each off the GUI edge at its owner and prove the switch's longest GUI stall before and
+     after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched.
 7. **Window motion for Settings and the Studio** (operator, 7 Dec: "low cost improved settings and studio
    summonings/creations"; "Gentle project like fade out and ins"; the slide "with a slight gently wobble of 10px extra
    then 10px back"; "optional but defaulted on. Current behaviour as the features off"; "Yes, rungs 1-5"). The study,
