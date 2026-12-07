@@ -132,6 +132,37 @@ class _Tap:
         self._memory.close()
 
 
+def offline_spectrum_view() -> dict:
+    """The ``VIS_SET_VIEW`` payload of the canonical offline card: the drawn card's motion span the Spectrum display
+    filter needs before capture. The product's owner declares it from the drawn route before its worker session's first
+    step (``QuickDisplayVisualizerOwner._start_logical_runtime``, and ahead of a switch to Spectrum); a rig that has no
+    owner declares the code-owned offline card the same way (as ``live_engine_cost`` does)."""
+    from core.framed_view import VIEW_MESSAGE_VERSION
+    from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+    from widgets.spotify_visualizer.feature_replay import offline_canonical_presentation
+
+    card = offline_canonical_presentation("spectrum")
+    return {"version": VIEW_MESSAGE_VERSION, "extent": card.viewport_extent, "rotations": {},
+            "display_motion_span_px": resolve_spectrum_motion_span_px(card)}
+
+
+def declare_card(session, mode: str, script=()) -> None:
+    """Declare the offline card to an in-process session that runs (or switches to) Spectrum."""
+    if mode == "spectrum" or any(kind == "mode" and value == "spectrum" for kind, value in script):
+        session.set_view(**offline_spectrum_view())
+
+
+def declare_card_to_worker(supervisor, mode: str, script=()) -> None:
+    """The same declaration as a ``VIS_SET_VIEW`` to the configured worker session."""
+    from core.process.types import MessageType, WorkerType
+
+    if mode == "spectrum" or any(kind == "mode" and value == "spectrum" for kind, value in script):
+        viewed = supervisor.send_request_and_await_response(WorkerType.VISUALIZER, MessageType.VIS_SET_VIEW,
+                                                            offline_spectrum_view(), timeout_ms=30_000)
+        if viewed is None or not viewed.success:
+            raise RuntimeError(f"view: {viewed and viewed.error}")
+
+
 def run_in_process(script, mode: str, *, order: str = "production", inputs: str = "live", summaries=None) -> dict:
     """Drive one in-process session through ``script``; per tick the frame digest and the newest slot head."""
     from core.visualizer_engine.engine_worker import EngineSession
@@ -146,6 +177,7 @@ def run_in_process(script, mode: str, *, order: str = "production", inputs: str 
                             **({"order": order} if inputs == "live" else {}))
     digests, heads, restarts = [], [], 0
     try:
+        declare_card(session, mode, script)
         for kind, value in script:
             if kind == "input":
                 session.tick(value)
@@ -192,6 +224,7 @@ def run_in_worker(supervisor, script, mode: str, *, order: str = "production") -
     tap = _Tap(reader.mapping_name)
     try:
         configure_worker(supervisor, reader, mode, order=order)
+        declare_card_to_worker(supervisor, mode, script)
         digests, heads = [], []
         for kind, value in script:
             if kind == "input":
@@ -241,6 +274,7 @@ def stress_in_worker(supervisor, frames, mode: str) -> dict:
     reader.listen_for_wakes(receiver)
     try:
         configure_worker(supervisor, reader, mode, order="free", wake=channel.transfer)
+        declare_card_to_worker(supervisor, mode)
         channel.release_sender()
         last = 0
         for feature in frames:
@@ -419,6 +453,7 @@ def paced_in_process(pcm, rate: int, mode: str, *, seconds: float, stall_s: floa
         session = EngineSession(mapping=reader.mailbox.mapping_name, mode=mode, runtime_generation=GENERATION,
                                 inputs="live", order="free", cadence="worker", pcm=pcm, pcm_rate=rate,
                                 wake=reader.wake)
+        declare_card(session, mode)
         run = threading.Event()
         started = time.perf_counter()
         session.start(True)
@@ -449,6 +484,7 @@ def paced_in_worker(supervisor, pcm, rate: int, mode: str, *, seconds: float,
     try:
         configure_worker(supervisor, reader.mailbox, mode, order="free", cadence="worker", pcm=pcm, pcm_rate=rate,
                          wake=reader.wake, seed=None)
+        declare_card_to_worker(supervisor, mode)
         reader.channel.release_sender()               # the worker holds its own end now
         started = time.perf_counter()
         response = supervisor.send_request_and_await_response(WorkerType.VISUALIZER, MessageType.VIS_START,

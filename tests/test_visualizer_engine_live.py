@@ -16,6 +16,7 @@ from core.process.types import MessageType, WorkerType
 from core.visualizer_engine.engine_worker import EngineSession, visualizer_worker_main
 from core.visualizer_engine.packet_mailbox import PacketMailbox
 from core.visualizer_engine.recorded_capture import CaptureHistoryStream
+from tools.visualizer_replay import live_engine_gate as gate
 
 GENERATION = 9001
 
@@ -39,8 +40,10 @@ def _no_audio_device(monkeypatch):
 def _live_session(reader, mode):
     from widgets.spotify_visualizer.feature_replay import REPLAY_SEED
 
-    return EngineSession(mapping=reader.mapping_name, mode=mode, runtime_generation=GENERATION, inputs="live",
-                         seed=REPLAY_SEED, order="settled")
+    session = EngineSession(mapping=reader.mapping_name, mode=mode, runtime_generation=GENERATION, inputs="live",
+                            seed=REPLAY_SEED, order="settled")
+    gate.declare_card(session, mode)       # the owner's drawn card, before the session's first step
+    return session
 
 
 def test_the_recorded_stream_rebuilds_every_capture_history_in_device_blocks():
@@ -237,6 +240,11 @@ def test_the_worker_process_ticks_the_live_engines_frames_for_every_mode(qt_app)
                      "seed": REPLAY_SEED, "order": "settled"},
                     timeout_ms=60_000)
                 assert configured is not None and configured.success, (mode, configured and configured.error)
+                if mode == "spectrum":
+                    viewed = supervisor.send_request_and_await_response(
+                        WorkerType.VISUALIZER, MessageType.VIS_SET_VIEW, gate.offline_spectrum_view(),
+                        timeout_ms=30_000)
+                    assert viewed is not None and viewed.success, viewed and viewed.error
                 seen = []
                 for feature in clip.frames:
                     response = supervisor.send_request_and_await_response(

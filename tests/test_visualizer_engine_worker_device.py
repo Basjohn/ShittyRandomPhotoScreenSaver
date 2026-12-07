@@ -178,6 +178,9 @@ def _device_session(monkeypatch, outputs: _Outputs, *, watch: bool):
     session = EngineSession(mapping=reader.mapping_name, mode="spectrum", runtime_generation=1, inputs="live",
                             order="free", cadence="worker", wake=_duplicate(sender))
     sender.close()
+    from tools.visualizer_replay import live_engine_gate as gate
+
+    gate.declare_card(session, "spectrum")        # the owner's drawn card, before the session's first step
     return session, reader, receiver, ended, backends
 
 
@@ -354,11 +357,16 @@ def test_an_unplugged_device_with_no_output_left_is_a_device_failure_never_a_wor
     session, reader, receiver, ended, backends = _device_session(monkeypatch, outputs, watch=watch)
     worker = VisualizerEngineWorker(None, None)
     worker._session = session
+    from tools.visualizer_replay import live_engine_gate as gate
+
+    span = gate.offline_spectrum_view()["display_motion_span_px"]
 
     def view() -> dict:
         reply = worker.handle_message(WorkerMessage(msg_type=MessageType.VIS_SET_VIEW, seq_no=1, correlation_id="1",
                                                     payload={"version": VIEW_MESSAGE_VERSION,
-                                                             "extent": (400.0, 300.0), "rotations": {}}))
+                                                             "extent": (400.0, 300.0), "rotations": {},
+                                                             # every view snapshot carries the drawn card's span
+                                                             "display_motion_span_px": span}))
         assert reply.success
         return reply.payload
 
