@@ -362,7 +362,15 @@ del _instance
 #: (``RENEWED_FAMILY_READ``). Exact leaves, each traced to its one reader. The OSD's ``inactivity_ms``:
 #: ``SystemAudioOSDConfig.from_widgets_mapping`` at admission, read by its model's hide deadline at each reveal; a
 #: deadline running at the close dies with the retired model, and the renewed one starts hidden as a fresh start's.
-RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {"system_audio_osd": frozenset({"inactivity_ms"})}
+#:
+#: Typography (``font_size``, ``font_family``) of every instance with its own: read by the family's config at admission
+#: (``*Config.from_widgets_mapping``) and by the CUSTOM size payload's hydration in the same admission
+#: (``custom_layout_hydration``; a committed Clock payload owns its font size there, as at a fresh start); the card's
+#: preferred size and its layout follow from that config. ``reddit2`` draws Reddit's section (no typography of its own).
+TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
+TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS if instance != "reddit2")
+RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
+RENEWED_FAMILY_LEAVES["system_audio_osd"] = RENEWED_FAMILY_LEAVES["system_audio_osd"] | {"inactivity_ms"}
 for _instance, _leaves in RENEWED_FAMILY_LEAVES.items():
     APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {}).update({leaf: RENEWED_FAMILY_READ for leaf in _leaves})
 del _instance, _leaves

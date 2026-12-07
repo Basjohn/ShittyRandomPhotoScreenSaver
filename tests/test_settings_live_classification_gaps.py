@@ -84,7 +84,7 @@ def test_negative_control_without_the_entry_the_osd_timeout_rebuilds(frig, monke
     assert m.rig.stops == REBUILD
 
 
-@pytest.mark.parametrize("leaf, start, current", [("font_size", 12, 14), ("bar_thickness", 6.0, 9.0)])
+@pytest.mark.parametrize("leaf, start, current", [("bar_thickness", 6.0, 9.0), ("text_position", "top", "bottom")])
 def test_only_the_timeout_is_admitted_another_osd_leaf_still_rebuilds(leaf, start, current):
     plan, why = live.classify_changes({f"widgets.{_OSD}": ({"inactivity_ms": 1800, leaf: start},
                                                            {"inactivity_ms": 3000, leaf: current})})

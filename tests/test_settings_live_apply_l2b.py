@@ -55,11 +55,13 @@ def test_an_unknown_leaf_fails_closed():
     assert plan is None and "widgets.clock.timezone" in why
 
 
-def test_unadmitted_typography_leaves_of_a_family_stay_rebuild():
-    """Direct typography still needs its own retained config transaction; placement has a binding owner."""
+def test_family_typography_is_carried_by_the_renewal_not_applied_in_place():
+    """Typography moves a card's preferred size and layout, so it is never applied to a retained owner: the exit's
+    renewal re-admits the instance (``tests/test_settings_live_typography_renewal.py``)."""
     for leaf in ("font_size", "font_family"):
         plan, _ = _plan(**{"widgets.media": ({leaf: 1}, {leaf: 2})})
-        assert plan is None, leaf
+        assert plan is not None and plan.groups == {live.RENEWED_FAMILY_READ}, leaf
+        assert not plan.restyles_families
 
 
 def test_a_mixed_change_with_one_unknown_key_rebuilds():

@@ -169,8 +169,8 @@ Steps
    4. Done: the two runtime-observed classification gaps.
    5. Done: the four Qt precise-timer downgrade warnings (owners found; the one product owner fixed).
    6. Done: L4-a (nothing jumps outside the renewal's fade) and L4-d (recovery branches).
-   7. Remaining interaction cases: the typography rebuild class, the real-dialog Undo/Redo check, outside-effect
-      labels (the parked Visualizer's monitor move: done).
+   7. Remaining interaction cases: the real-dialog Undo/Redo check, outside-effect labels (the parked Visualizer's
+      monitor move and the typography class: done).
    8. L5: L5-b, L5-d, L5-i (the Dashboard's closure).
    9. L2 leftovers (L2-b..L2-e boxes), the L3 audit findings and the clock Edit-box measurement.
    10. L7-a, L7-c, then L7-b and L7-d (closure, docs).
@@ -2265,7 +2265,7 @@ Checklist
   the close dies with the retired model. Transition activation is read from the store by every rotation and request
   (a reserved Random pick only while still pooled; a stale pick fails closed); the context menu's rows are its one
   presentation (`TRANSITION_MENU`, refreshed per edit and at the close). Proof with negative controls:
-  `tests/test_settings_live_classification_gaps.py`. The section's other keys (OSD typography and bar, `transitions.*`
+  `tests/test_settings_live_classification_gaps.py`. The section's other keys (the OSD's bar and text position, `transitions.*`
   besides activation) still rebuild: L7-a.
   Side defect found and fixed (7 Dec): the held timeout beside a family-restyling edit (any chrome) failed the
   session into a full rebuild, because the per-edit restyle projects every family from the store's snapshot, which
@@ -2292,11 +2292,17 @@ Checklist
   left on the old display: `tests/test_settings_live_arrange_geometry.py`. `apply_live_geometry`'s non-renewed
   branches and its transfer/retirement refusals are unreachable from the close (GEOMETRY is held per edit; every
   close renews): L7-b.
-- [ ] Remove the remaining direct family typography rebuild class (`font_size`/`font_family`, currently refused in
+- [x] Remove the remaining direct family typography rebuild class (`font_size`/`font_family`, currently refused in
   `tests/test_settings_live_apply_l2b.py`). Reproduce a real control change, then route through the existing family
   configuration/typography (`binder.apply_live_appearance` / model `apply_config`) and preferred-size bindings.
   Reconcile constrained `LIVE_MOVABLE_FIELDS` and CUSTOM `PAYLOAD_OWNED_FIELDS`; preserve authored payloads and compare
   against fresh admission. Do not blanket-admit typography before the owning consumers/layout update are proved.
+  Done 7 Dec, through the renewal instead of an in-place transaction (every exit now re-admits each instance from
+  the store): both leaves of every instance with its own typography are `RENEWED_FAMILY_READ` (read only at
+  admission: the family config and the CUSTOM size hydration), so they are held while open and carried by the close;
+  `LIVE_MOVABLE_FIELDS` is untouched (nothing is moved in place) and a scaled CUSTOM Clock keeps its authored font
+  size. Proof against a fresh start (config, card properties, geometry) for eight families, beside a chrome edit,
+  the scaled Clock, a negative control: `tests/test_settings_live_typography_renewal.py`.
 - [ ] Add a focused real-dialog Undo/Redo transaction check combining the Visualizers tab's pending save with a
   Guided Setup Arrange draft; do not duplicate the existing editor ownership proof.
 - [ ] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
