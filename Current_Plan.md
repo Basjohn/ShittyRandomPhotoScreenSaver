@@ -166,8 +166,7 @@ Steps
    1. Done: Arctic Shift's HTTP failure as an expected outcome (side-defect box).
    2. Done: PAUSED and the dim hold until the renewed layer's fade-in has finished (box under "Live settings L4").
    3. Done: L6-b (first authoritative frame) and L4-b (interruptions of the renewal's fade).
-   4. The two runtime-observed classification gaps (`widgets.system_audio_osd.inactivity_ms`,
-      `transitions.activation` force a full rebuild): "Remaining Settings interaction cases".
+   4. Done: the two runtime-observed classification gaps.
    5. The four Qt precise-timer downgrade warnings, owners first (same section).
    6. L4-a (what still jumps outside the renewal's fade), then L4-d (recovery branches).
    7. Remaining interaction cases: the parked Visualizer's monitor transfer proof, the typography rebuild class, the
@@ -2235,10 +2234,17 @@ Checklist
   must too (the reservoir is kept, the runtime's backoff retries). Tests: 422, 429 and a timeout end as an expected
   failure; a code fault still reports (control). Fixed: `tests/test_reddit_post_provider.py`,
   `tests/test_reddit_runtime.py` (five fail on the old provider).
-- [ ] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
+- [x] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
   05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
   Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
   Settings changes, including pending timeouts/transitions, before admitting the exact keys. Do not blanket-admit.
+  Closed 7 Dec, each key exactly. The OSD timeout's one reader is its instance's model (config from the store at
+  admission, read at each reveal): carried by the renewal (`RENEWED_FAMILY_READ`, held per edit); a deadline pending at
+  the close dies with the retired model. Transition activation is read from the store by every rotation and request
+  (a reserved Random pick only while still pooled; a stale pick fails closed); the context menu's rows are its one
+  presentation (`TRANSITION_MENU`, refreshed per edit and at the close). Proof with negative controls:
+  `tests/test_settings_live_classification_gaps.py`. The section's other keys (OSD typography and bar, `transitions.*`
+  besides activation) still rebuild: L7-a.
 - [ ] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
   1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
   timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.

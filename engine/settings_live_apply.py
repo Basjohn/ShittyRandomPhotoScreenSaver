@@ -54,6 +54,8 @@ SOURCES = "sources"                    # L3-c: the engine's image sources, rebui
 DIALOG_READ = "dialog_read"            # L3-c: read by the Settings dialog or onboarding only; nothing to present
 THEME = "theme"                        # L4: one close-time commit to retained Widget-theme consumers
 GEOMETRY = "geometry"                  # Stored placement/payloads through retained bindings, at the close
+RENEWED_FAMILY_READ = "renewed_family_read"   # read by its instance's own owner at admission: the exit's renewal carries it
+TRANSITION_MENU = "transition_menu"    # read from the store by every rotation and request; the menu's rows present it
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -119,6 +121,11 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "input.halo_shape": HUD_INPUT,
     "accessibility.dimming.enabled": HUD_DIMMING,
     "accessibility.dimming.opacity": HUD_DIMMING,
+    # Which transitions may run. Every rotation reads the pool from the store (``_transition_rotation_pool``; a reserved
+    # Random pick is taken only while still in it) and every request resolves against it
+    # (``resolve_quick_transition_spec``, failing closed on a deactivated pick); the context menu's transition rows are
+    # its one presentation, rebuilt by the apply. The section's other keys are not named here (L7-a).
+    "transitions.activation": TRANSITION_MENU,
     # L3-d: each mode's Custom cache, which the Visualizers tab writes beside a Custom edit. Nothing presents it: an
     # activation and a fresh start read the section, and the runtime preset cycle reads the cache from the store when
     # it runs (``DisplayManager._request_quick_visualizer_preset_change``).
@@ -301,7 +308,7 @@ PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER
 #: L3-c: what the per-edit drain holds for the close: the parked groups, and the image sources (one rebuild of the
 #: sources and the queue for the session's net change, as the engine's own source route defers while Settings is open,
 #: not one cache clear and folder scan per edit).
-HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME, GEOMETRY}
+HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME, GEOMETRY, RENEWED_FAMILY_READ}
 
 
 # --- L3-b: the Visualizer on and off ------------------------------------------------------------------------------------
@@ -350,6 +357,16 @@ for _instance in PRESENCE_INSTANCE_IDS:
     APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {})["enabled"] = FAMILY_PRESENCE
 del _instance
 
+#: Instance leaves only that instance's own owner reads, from the store at its admission, with nothing else presenting
+#: them: the exit's renewal re-admits the instance, so the close carries them and the per-edit drain holds them
+#: (``RENEWED_FAMILY_READ``). Exact leaves, each traced to its one reader. The OSD's ``inactivity_ms``:
+#: ``SystemAudioOSDConfig.from_widgets_mapping`` at admission, read by its model's hide deadline at each reveal; a
+#: deadline running at the close dies with the retired model, and the renewed one starts hidden as a fresh start's.
+RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {"system_audio_osd": frozenset({"inactivity_ms"})}
+for _instance, _leaves in RENEWED_FAMILY_LEAVES.items():
+    APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {}).update({leaf: RENEWED_FAMILY_READ for leaf in _leaves})
+del _instance, _leaves
+
 # Geometry uses the existing descriptor identities, including non-appearance families. Unknown section leaves
 # still fail closed; a root write is expanded by the store into these exact section keys.
 from rendering.widget_descriptors import get_widget_runtime_descriptors
@@ -368,7 +385,7 @@ PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE, FAMILY_PRESENCE})
 #: Groups an owner built by the presence step already carries (it is constructed from the store): not issued again.
 _CARRIED_BY_A_NEW_VISUALIZER = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE})
 #: What the Settings exit's renewal carries (``apply_live_appearance(renew=True)``): new owners read the store.
-RENEWED_GROUPS = frozenset({*_CARRIED_BY_A_NEW_VISUALIZER, VISUALIZER_PRESENCE, FAMILY_PRESENCE})
+RENEWED_GROUPS = frozenset({*_CARRIED_BY_A_NEW_VISUALIZER, VISUALIZER_PRESENCE, FAMILY_PRESENCE, RENEWED_FAMILY_READ})
 
 
 def _visualizer_switched_on(section: Any) -> bool:
@@ -497,6 +514,9 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.groups & {HUD_INPUT, HUD_DIMMING, THEME}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
+        if TRANSITION_MENU in plan.groups:
+            stage = "transition menu"
+            manager.apply_live_context_menus()
     except LiveApplyUnavailable as exc:
         return f"{stage}: {exc}"
     except Exception as exc:

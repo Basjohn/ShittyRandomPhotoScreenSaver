@@ -1824,6 +1824,12 @@ class DisplayManager(QObject):
         if refresh_menus:
             self._refresh_all_quick_context_menus()
 
+    def apply_live_context_menus(self) -> None:
+        """Rebuild every display's context menu rows from the store (the transition rows list the activated
+        transitions), as the menu's own transition selection does."""
+
+        self._refresh_all_quick_context_menus()
+
     def apply_live_expanded_overlays(self) -> None:
         """Publish the stored ``fullscreen_overlays`` to the scene (every option, the active preset's name, the media
         model), which includes the display style refresh: the one route a fresh bind's takeover creation also uses."""
