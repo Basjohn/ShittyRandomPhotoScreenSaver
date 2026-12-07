@@ -59,8 +59,33 @@ if len(sys.argv) > 5 and sys.argv[5] == "native-smoke":
 MESA_GL46_OVERRIDE = {"MESA_GL_VERSION_OVERRIDE": "4.6", "MESA_GLSL_VERSION_OVERRIDE": "460"}
 
 #: The host desktop's compositor socket. Inherited (WSLg exports ``WAYLAND_DISPLAY=wayland-0``), Qt selects its
-#: Wayland platform over the private Xvfb ``DISPLAY`` and every child window opens on the visible desktop.
-HOST_DESKTOP_VARIABLES = ("WAYLAND_DISPLAY",)
+#: Wayland platform over the private Xvfb ``DISPLAY`` and every child window opens on the visible desktop. A Wayland
+#: session type alone does the same: Qt then picks Wayland and libwayland connects to the default ``wayland-0``.
+HOST_DESKTOP_VARIABLES = ("WAYLAND_DISPLAY", "XDG_SESSION_TYPE")
+#: The X display a desktop session (WSLg's included) owns; a private Xvfb display is any other.
+HOST_DESKTOP_X_DISPLAYS = (":0", ":0.0")
+#: Qt platforms that never reach a screen.
+SCREENLESS_PLATFORMS = ("offscreen", "minimal")
+
+
+def visible_desktop_reason(env) -> str | None:
+    """Why a Qt process with environment ``env`` would open its windows on the visible desktop, or None when they
+    stay on a private display (or no screen at all). ``tests/conftest.py`` refuses a Linux test run on a reason."""
+    platform = (env.get("QT_QPA_PLATFORM") or "").split(":", 1)[0].strip().lower()
+    if platform in SCREENLESS_PLATFORMS:
+        return None
+    if platform.startswith("wayland"):
+        return f"QT_QPA_PLATFORM={env['QT_QPA_PLATFORM']} selects the desktop's Wayland compositor"
+    for name in HOST_DESKTOP_VARIABLES:
+        value = env.get(name)
+        if value and (name != "XDG_SESSION_TYPE" or value.strip().lower() == "wayland"):
+            return f"{name}={value} lets Qt select the desktop's Wayland compositor"
+    display = (env.get("DISPLAY") or "").strip()
+    if not display:
+        return "no DISPLAY: there is no private X display for the windows"
+    if display in HOST_DESKTOP_X_DISPLAYS:
+        return f"DISPLAY={display} is the desktop's own X display, not a private one"
+    return None
 
 # Network/credential widgets have no meaning in an isolated headless profile.
 DEFAULT_DISABLED_WIDGETS = ("gmail", "reddit", "reddit2", "weather", "media", "system_audio_osd")

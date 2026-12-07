@@ -32,6 +32,17 @@ if not sys.platform.startswith("win"):
     os.environ["XDG_STATE_HOME"] = str(TEST_LOCALAPPDATA)
     os.environ["XDG_DATA_HOME"] = str(TEST_SHARED_DATA)
 
+# Linux: test windows belong on a private display (tools/linux_pytest.py's Xvfb), never the visible desktop. A run that
+# inherited the desktop's Wayland socket or its own X display (WSLg: WAYLAND_DISPLAY=wayland-0, DISPLAY=:0) is refused
+# before the first Qt application exists.
+if sys.platform.startswith("linux"):
+    from tools.linux_headless import visible_desktop_reason
+
+    _visible_desktop = visible_desktop_reason(os.environ)
+    if _visible_desktop:
+        pytest.exit(f"refusing to run Linux tests on the visible desktop: {_visible_desktop}; run them through "
+                    "tools/linux_pytest.py (a private Xvfb display)", returncode=4)
+
 # Production-shaped Qt tests must establish the sole Quick graphics contract
 # before the first QApplication exists.  In particular, native render owners
 # require an actual current OpenGL 4.6 Core scene-graph context; accepting
