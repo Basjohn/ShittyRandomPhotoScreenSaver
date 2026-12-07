@@ -122,6 +122,7 @@ Context
   cost remains an optimization priority.
 - Side by side: step 8 takes the slots it can use, and step 6 and the needed fixes (the NF residual defects below, the
   N5.x residuals that are real faults) take the rest.
+- Step 7 (window motion) runs in the operator's Opus agent slot beside them (operator, 7 Dec).
 - No frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
   put off because other load is running: a take under load is the real-life case, recorded with its conditions.
 - Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes from it only when no step above
@@ -142,6 +143,42 @@ Steps
      request, swap and next Qt frame-begin, and attribute the wait before any scheduling change (evidence indexed in
      `Docs/Reference/Benchmarks.md`; reference figures under "Resume here"). The first-entry resource work is part of
      it: Waveform's floor PNG/slope decode still runs on the GUI edge and Shockwave Grid builds its basin mesh there.
+7. **Window motion for Settings and the Studio** (operator, 7 Dec: "low cost improved settings and studio
+   summonings/creations"; "Gentle project like fade out and ins"; the slide "with a slight gently wobble of 10px extra
+   then 10px back"; "optional but defaulted on. Current behaviour as the features off"; "Yes, rungs 1-5"). The study,
+   its causes, costs, files and risks: `Docs/Future_Work/Settings_Studio_Motion_Investigation.md`. It runs in the
+   operator's Opus agent slot beside steps 6 and 8. Overhead while navigating stays at zero (tab and pill changes are
+   untouched); each open, swap or close may cost up to 50 % more time to full visibility.
+   - Decided (lead, 7 Dec; the operator may overrule): the Studio's content-ready reveal is always on (a fix: no
+     shell, no flash), and the toggles cover motion only. The default slide direction is Bottom (free on both of the
+     operator's displays). An edge shared with another monitor falls back to the nearest free edge; the exact-direction
+     clip (the study's rung 6) is not funded. Closing fades too (Settings and the Studio).
+   - [ ] 1. Keys and the group: `ui.window_motion.fade` (True), `ui.window_motion.slide` (True),
+     `ui.window_motion.slide_from` ("bottom"; Left, Right, Top, Bottom) as canonical literals, and a "Window Motion"
+     group on Display -> Interaction (circle checkboxes "Fade Settings And Studio Windows" and "Slide Settings Into
+     Place", a "Slide In From:" combo enabled only while the slide is on). No behaviour yet. Tests: defaults from the
+     canonical literal (as `test_settings_borderless.py`), the tab's load and save round trip.
+   - [ ] 2. The Studio's content-ready reveal: the Studio stays invisible until its preview has drawn (at most 1.5 s),
+     Settings visible under it and concealed only then; a mode swap keeps the old Studio until the new one is live,
+     then retires it; a `[STUDIO] live mode=... N ms after open` line. Tests (hidden host): conceal after live, the
+     bound without live, the swap's two windows and the old one's retirement, a close or failure mid-swap revealing
+     Settings and retiring both, inspector-only modes at the first frame, reveal a no-op while not concealed.
+   - [ ] 3. Studio fades: the open crossfade over Settings, the swap crossfade, the exit fade-out, through the shell's
+     root opacity over a transparent window (never the window's own opacity on Vulkan). `Visualizer_Studio.md`
+     section 4 first. Tests: with fade off, the native call order equals today's
+     (`test_studio_exit_single_transition.py`'s recorder); with it on, the fade ends at full opacity and the exit keeps
+     "bring forward after destroy".
+   - [ ] 4. Settings fade in and out (the window's opacity; an unsaved-changes prompt runs before the fade-out; Linux
+     best effort). Tests: with fade off, today's call order; with it on, opacity ends at 1.0 and a close mid-fade
+     closes. The Glass and Acrylic blur during the fade is the lead's Display 1 check.
+   - [ ] 5. The slide: from off screen on the chosen edge to the settled rect with a 10 px overshoot and back
+     (`ui/window_motion.py`, pure); a shared edge uses the nearest free edge; off on Wayland. The saved geometry, the
+     Studio's anchor and popups scheduled at show follow the settled rect, and popups run after the motion. Tests
+     (pure): the path ends on the settled rect, its peak overshoot is 10 logical px, the free-edge choice over
+     synthetic layouts, the start rect never crosses another screen; (real dialog, offscreen) a close mid-slide saves
+     the settled rect.
+   - [ ] Proof (lead, Display 1, after rung 5): an animated WebP of Settings open and close and the Studio's open, swap
+     and exit, under Normal and Glass; the time to full visibility against today's.
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
    further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use

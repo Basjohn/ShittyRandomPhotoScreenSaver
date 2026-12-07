@@ -1,7 +1,7 @@
 # Settings and Studio Motion: Investigation (7 Dec 2026)
 
-Status: investigation only, nothing implemented. Not promoted: `Current_Plan.md` owns any promotion. The operator's
-request, in their words:
+Status: promoted on 7 Dec to `Current_Plan.md` step 7 (rungs 1 to 5; the decisions are at the end). This study stays
+the reference for the causes, costs, files and risks. The operator's request, in their words:
 
 1. "Is it possible to have low cost improved settings and studio summonings/creations? Currently we get a shell and
    then a flash of content, for studios this doubles because it shell->flash each time you change a visualizer mode."
@@ -296,7 +296,7 @@ Add one group, **"Window Motion"**, below the Interaction group on the same Inte
 |---|---|---|---|
 | **Fade Settings And Studio Windows** | Circle checkbox | `ui.window_motion.fade` (True) | Instant show, conceal and swap as now |
 | **Slide Settings Into Place** | Circle checkbox | `ui.window_motion.slide` (True) | Settings appears at its place |
-| **Slide In From:** | `StyledComboBox`: Left, Right, Top, Bottom. Enabled only while Slide is on | `ui.window_motion.slide_from` (`"left"`, operator to confirm) | n/a |
+| **Slide In From:** | `StyledComboBox`: Left, Right, Top, Bottom. Enabled only while Slide is on | `ui.window_motion.slide_from` (`"bottom"`, decided 7 Dec) | n/a |
 
 Proposed tooltips:
 - Fade: "Fades Settings and the Visualizer Studio in and out, and waits for the Studio's scene before showing it."
@@ -379,9 +379,11 @@ Rungs 2 and 3 give the most benefit. Rung 2 alone fixes the "shell → flash" th
 
 ## Operator decisions
 
-1. **Is the content-ready Studio reveal (rung 2) part of the Fade toggle, or always on?** "Off = today's behaviour"
-   literally means gating it. It is a fix with no visual cost, though.
-2. **Default slide direction** (Left is proposed).
-3. **Shared edges:** accept the nearest-free-edge fallback, or fund the unproven region clip (rung 6) for exact
-   directions?
-4. **Fade on close and exit:** confirm. It adds about 180 ms before Settings closes, or before the Studio is gone.
+Promoted on 7 Dec: the operator approved rungs 1 to 5 ("Yes, rungs 1-5"); `Current_Plan.md` step 7 holds the boxes.
+The lead decided the four questions (the operator may overrule):
+
+1. The content-ready Studio reveal (rung 2) is always on: a fix with no visual cost. The toggles cover motion only.
+2. The default slide direction is **Bottom** (`"bottom"`): on the operator's two side-by-side displays a vertical edge
+   is shared, so Left or Right would fall back on one of them.
+3. Shared edges use the nearest free edge. Rung 6 (the region clip) is not funded.
+4. Closing fades too, for Settings and the Studio (the operator asked for fade outs as well as ins).
