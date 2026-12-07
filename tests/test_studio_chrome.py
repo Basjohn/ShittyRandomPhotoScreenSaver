@@ -527,6 +527,55 @@ def test_chrome_paints_once_and_idles(studio):
     assert controller.evaluations == evaluations             # the viewport did not re-evaluate for the chrome
 
 
+def _rim_lift(surface, rim, edge: str) -> float:
+    """Luminance the rim adds at the middle of one straight edge: its ring pixel against the backdrop 4 px further
+    out (left and top edges: the frame's cast falls right and down)."""
+    import numpy as np
+    image = surface.grab()[..., :3].astype(float) @ np.array([0.2126, 0.7152, 0.0722])
+    scale = image.shape[1] / surface.host.root.width()
+    if edge == "left":
+        point, step = rim.mapToScene(QPointF(0.5, rim.height() * 0.5)), (-4, 0)
+    else:
+        point, step = rim.mapToScene(QPointF(rim.width() * 0.5, 0.5)), (0, -4)
+    x, y = int(point.x() * scale), int(point.y() * scale)
+    return float(image[y, x] - image[y + step[1] * round(scale), x + step[0] * round(scale)])
+
+
+def test_every_panel_rim_is_lit_along_its_straight_edges(studio):
+    """The operator saw bright corners on the objects panel (7 Dec): the panel clips its content and its rim, a ring
+    1 px outside its border, sat inside the clip, so only the corner arcs (inside the panel's square bounds) survived.
+    Every main panel's rim sits where no clip reaches it and is lit along its straight edges; put back inside the
+    objects panel (the defect) its edges go dark (negative control)."""
+    controller, surface = studio("waveform_ribbon")
+    first = controller.bridge.property("workspace")
+    seen = set()
+    for workspace in ("", "reactivity"):
+        if workspace:
+            controller.bridge.setWorkspace(workspace)
+        surface.pump(3)
+        rims = [r for r in _named(surface.host.root, "panelRim") if r.isVisible()]
+        assert rims
+        for rim in rims:
+            panel = rim.property("panel")
+            seen.add(panel.objectName())
+            ancestor = rim.parentItem()
+            while ancestor is not None:
+                assert not ancestor.clip(), (panel.objectName(), ancestor.objectName())
+                ancestor = ancestor.parentItem()
+            for edge in ("left", "top"):
+                assert _rim_lift(surface, rim, edge) > 6.0, (panel.objectName(), edge)
+    assert {"objectsPanel", "responseDock", "dashboardPanel"} <= seen
+
+    controller.bridge.setWorkspace(first)
+    surface.pump(3)
+    (rim,) = [r for r in _named(surface.host.root, "panelRim") if r.property("panel").objectName() == "objectsPanel"]
+    assert _rim_lift(surface, rim, "left") > 6.0
+    panel = rim.property("panel")
+    rim.setParentItem(panel)                                 # the old placement: inside the clipping panel
+    surface.pump(3)
+    assert abs(_rim_lift(surface, rim, "left")) < 2.0
+
+
 @pytest.mark.xfail(strict=True, reason=HIDDEN_HOST_NOT_TRANSPARENT)
 def test_a_translucent_panel_composites_its_fill_once(studio):
     import numpy as np

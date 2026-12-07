@@ -183,11 +183,19 @@ Rectangle {
                     color: "transparent"; border.width: 1; border.color: shell.cGlow }
     }
 
-    // Panel finish: a lit top edge fading down, and a faint accent rim.
+    // Panel finish: a faint accent rim, a 1 px ring just outside a main panel's border (the lit top edge fading
+    // down is its frame's surfaceTopColor). A panel that clips gets its rim beside it (panel: the panel), as it gets
+    // its frame: inside the clip only the rim's corner arcs survived, bright corners on dark edges (operator, 7 Dec).
     component PanelRim: Rectangle {
-        anchors.fill: parent
-        anchors.margins: -1
-        radius: (parent.radius || 0) + 1
+        property Item panel: parent
+        readonly property bool beside: panel !== parent
+        objectName: "panelRim"
+        visible: panel ? panel.visible : false
+        x: (beside && panel ? panel.x : 0) - 1
+        y: (beside && panel ? panel.y : 0) - 1
+        width: (panel ? panel.width : 0) + 2
+        height: (panel ? panel.height : 0) + 2
+        radius: (panel && panel.radius || 0) + 1
         color: "transparent"
         border.width: 1
         border.color: shell.accentA(0.22)
@@ -2792,6 +2800,7 @@ Rectangle {
                 surfaceColor: shell.cPanelFill; surfaceTopColor: shell.cPanelFillTop; strokeColor: shell.cOutline
                 shadowColor: shell.cShadow; shadowX: shell.shadowX; shadowY: shell.shadowY
             }
+            PanelRim { panel: objectsPanel; z: 0 }   // beside the panel, over its frame's cast: the panel clips
             Rectangle {
                 id: objectsPanel
                 objectName: "objectsPanel"
@@ -2800,7 +2809,6 @@ Rectangle {
                 width: mainRow.leftW; height: mainRow.topH
                 radius: 10; color: "transparent"
                 clip: true
-                PanelRim {}
                 Column {
                     anchors.fill: parent; anchors.margins: 12
                     spacing: 8
@@ -3595,6 +3603,11 @@ Rectangle {
                 radius: 10; strokeWidth: shell.cardBorder
                 surfaceColor: shell.cPanelFill; surfaceTopColor: shell.cPanelFillTop; strokeColor: shell.cOutline
                 shadowColor: shell.cShadow; shadowX: shell.shadowX; shadowY: shell.shadowY
+            }
+            PanelRim {                        // beside the dock, over its frame's cast (the dock clips)
+                parent: bottomArea
+                panel: responseDock
+                z: -0.5                       // between the frame (-1) and the dock: sibling order is not declaration order
             }
             Rectangle {
                 id: responseDock

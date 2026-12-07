@@ -150,7 +150,11 @@ reuses Settings' owners rather than restating them:
   under its content by `z`: the response dock's frame sits beside the dock (the dock clips, the cast does not), both
   reparented into the panel area, where sibling order is not declaration order. Without its `z` the frame landed over
   the editor and its fill ghosted every row into an empty-looking panel (operator, 7 Nov;
-  `tests/test_waveform_studio_editors.py`, pixel contrast with a negative control).
+  `tests/test_waveform_studio_editors.py`, pixel contrast with a negative control). Every main panel (the objects
+  list, the response dock, the dashboard panels) wears the same faint accent rim, a 1 px ring just outside its border
+  (`PanelRim`, above its frame's cast). A panel that clips its content gets the rim beside it, as it gets its frame:
+  inside the clip only the rim's corner arcs survived, bright corners on straight dark edges (operator, 7 Dec;
+  `tests/test_studio_chrome.py`, the rim lit along every edge with a negative control).
 - **Instrument wells.** Signal-trace cards, the response-curve box and the transport bar (with its time readout) sit
   on the `well` role derived from the theme's input surface in both palette polarities. Their inks
   (`wellText`, `wellDim`, `wellTrace1..3`) are the panel's
