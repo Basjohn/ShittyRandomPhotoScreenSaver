@@ -422,6 +422,11 @@ class StudioSessionDriver:
         if dialog is not None and _natively_visible(dialog):
             layers.append((dialog.frameGeometry(), dialog.grab().toImage(), float(dialog.windowOpacity())))
         for window, shown in self._studio_windows() if self.controller is not None else ():
+            if not shown:
+                # Cloaked: nothing of it is on screen, and a frame read now must never stand for it once shown.
+                self._latest.pop(id(window), None)
+                self._grabs.pop(id(window), None)
+                continue
             self._request_studio_grab(window)
             image = self._latest.get(id(window))
             if shown and image is not None:
@@ -462,7 +467,11 @@ class StudioSessionDriver:
         if key in self._grabs:
             return
 
+        token = object()
+
         def done(result, key=key) -> None:
+            if self._grabs.get(key, (None,))[0] is not token:
+                return                                 # requested before the window was cloaked again: dropped
             self._grabs.pop(key, None)
             if isinstance(result, Exception):
                 return
@@ -472,7 +481,7 @@ class StudioSessionDriver:
                     image = image.scaledToWidth(MAX_FRAME_SIDE * 2)
                 self._latest[key] = image
 
-        self._grabs[key] = _FrameGrab(window, done, timeout_ms=1000)
+        self._grabs[key] = (token, _FrameGrab(window, done, timeout_ms=1000))
 
     def _grab_screen(self) -> None:
         """Visible runs (the lead's): the display's own picture around Settings and the Studio."""

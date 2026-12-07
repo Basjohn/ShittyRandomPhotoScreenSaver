@@ -686,9 +686,17 @@ def open_mode_studio(tab, mode_id: str, *, adapter=None, surface_factory=None, p
         return tuple((entry.mode_id, entry.title) for entry in studio_modes()
                      if (not enabled or entry.mode_id in enabled) and entry.mode_id not in greyed)
 
+    motion = None
+    settings = getattr(tab, "_settings", None)
+    if settings is not None:
+        from core.settings.window_motion import read_window_motion
+        try:
+            motion = read_window_motion(settings)       # Window Motion: the Studio's fades (section 4)
+        except Exception:
+            logger.exception("[STUDIO] Window Motion unreadable: the Studio opens without motion")
     controller = StudioController(adapter or studio_adapter(mode_id), store, presence, surface_factory,
                                   theme_provider=studio_theme, mode_switcher=switcher, modes=modes,
-                                  initial_pose=initial_pose)
+                                  initial_pose=initial_pose, motion=motion)
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance()
     # Everything below outlives the session's own references (theme listeners, and slots Qt holds strongly on the

@@ -1588,8 +1588,11 @@ class StudioController(QObject):
                  *, theme_provider: Callable[[], Mapping[str, str]] | None = None,
                  mode_switcher: Callable[[str], tuple] | None = None,
                  modes: Callable[[], tuple] | None = None,
-                 initial_pose: Mapping[str, Any] | None = None) -> None:
+                 initial_pose: Mapping[str, Any] | None = None, motion=None) -> None:
         super().__init__()
+        # Window Motion (core.settings.window_motion.WindowMotion, read when Settings opens the Studio; None: no
+        # motion): the window surface reads its Fade and Slide (Visualizer_Studio.md section 4, Studio fades).
+        self.motion = motion
         self.adapter = adapter
         self.store = store
         self.presence = presence
@@ -1607,6 +1610,7 @@ class StudioController(QObject):
         # The content-ready reveal (Visualizer_Studio.md section 4): the window is put on screen, and Settings
         # concealed, once the preview has drawn, or at the bound after the first frame.
         self.revealed = False
+        self._shown_in_full = False   # revealed and its fade-in (if any) ended: Settings concealed, presented emitted
         self._content_drawn = False
         self._reveal_reason: str | None = None
         self._outgoing = None         # the previous mode's surface, held on screen until this one is revealed
@@ -1669,6 +1673,7 @@ class StudioController(QObject):
         StudioController._active = self
         self.state = "opening"
         self.revealed = False
+        self._shown_in_full = False
         self._content_drawn = False
         self._reveal_reason = None
         import time
@@ -1732,6 +1737,9 @@ class StudioController(QObject):
             revealed = getattr(self.surface, "revealed", None)
             if revealed is not None:
                 revealed.connect(self._on_revealed)
+            faded = getattr(self.surface, "faded", None)
+            if faded is not None:
+                faded.connect(self._on_shown_in_full)
             if self._outgoing is not None and callable(getattr(self.surface, "inherit_placement", None)):
                 self.surface.inherit_placement(self._outgoing)     # a mode switch opens where the old window is
             self.surface.closeRequested.connect(self._on_window_close)
@@ -1915,6 +1923,20 @@ class StudioController(QObject):
         logger.info("[STUDIO] live mode=%s %.0f ms after open (%s)", self.adapter.mode_id,
                     (time.perf_counter() - getattr(self, "_opened_at", time.perf_counter())) * 1000.0,
                     self._reveal_reason or "first frame")
+        if getattr(self.surface, "fading_in", False):
+            return                                   # Settings and the old window stay until the fade-in ends
+        self._on_shown_in_full()
+
+    def _on_shown_in_full(self) -> None:
+        """The window is fully visible (its fade-in ended, or it cut in): Settings is concealed, the old mode's window
+        goes, and ``presented`` is emitted."""
+        if self._shown_in_full or not self.revealed or self.state not in ("opening", "presented"):
+            return
+        self._shown_in_full = True
+        import time
+        logger.info("[STUDIO] shown in full mode=%s %.0f ms after open (%s)", self.adapter.mode_id,
+                    (time.perf_counter() - getattr(self, "_opened_at", time.perf_counter())) * 1000.0,
+                    "fade" if getattr(self.surface, "fades", False) else "cut")
         try:
             self.presence.conceal()
         except Exception:
@@ -1956,6 +1978,9 @@ class StudioController(QObject):
         revealed = getattr(surface, "revealed", None)
         if revealed is not None:
             pairs.append((revealed, self._on_revealed))
+        faded = getattr(surface, "faded", None)
+        if faded is not None:
+            pairs.append((faded, self._on_shown_in_full))
         viewport = getattr(surface, "viewport", None)
         if viewport is not None:
             pairs += [(viewport.rendered, self._on_rendered), (viewport.renderError, self._on_render_error),
@@ -2914,7 +2939,8 @@ class StudioController(QObject):
         except Exception:
             pass
         try:
-            self._retire(reveal=reveal)
+            # Fade on: the user's own ways out fade the window out; quit, loss and Settings going away cut.
+            self._retire(reveal=reveal, fade_out=source in self.INTERACTIVE_CLOSES)
         finally:
             self.state = "closed"
             if StudioController._active is self:
@@ -2949,14 +2975,15 @@ class StudioController(QObject):
             self.surface = None
             self.close_from("window lost")
 
-    def _retire(self, *, reveal: bool, keep_outgoing: bool = False) -> None:
+    def _retire(self, *, reveal: bool, keep_outgoing: bool = False, fade_out: bool = False) -> None:
         """Retire in a fixed order and record each step's cost (``close_timings``, milliseconds).
 
         Each step is isolated: a failing step is logged and the next one still runs. Settings is revealed
         right after the edit and playback stop, *before* the clip jobs, the window and the models are retired,
         and again (idempotently) in ``finally``, so neither a failing nor a hanging teardown step can leave
         Settings concealed. ``keep_outgoing``: a mode switch's retirement, which leaves the held old window on screen
-        for the next session's reveal; every other retirement retires it too."""
+        for the next session's reveal; every other retirement retires it too. ``fade_out``: a close (never a failure);
+        a window on screen whose surface fades (Fade on) fades out before its own retirement."""
         import time
         timings: dict[str, float] = {}
         failures: list[str] = []
@@ -3059,7 +3086,11 @@ class StudioController(QObject):
             if surface is None:
                 return
             self._disconnect_surface(surface)
-            surface.retire()
+            fade = getattr(surface, "fade_out_and_retire", None)
+            if fade_out and covering is not None and covering is window and callable(fade):
+                fade()                              # the user's exit with Fade on: out in 80 ms, then the retirement
+            else:
+                surface.retire()
 
         def release_models() -> None:
             evaluator = self.evaluator
