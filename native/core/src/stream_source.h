@@ -44,6 +44,8 @@
 #include <QtCore/QMutex>
 #include <QtCore/QString>
 
+#include <memory>
+
 class QRhi;
 
 namespace srpss_core {
@@ -79,6 +81,18 @@ struct ContentStatus
     qint64 warmRecords = 0;
     qint64 totalCreated = 0;
     qint64 totalCreateNs = 0;
+    // ABI 59 (Current_Plan.md step 6, "First pipeline creates off the render thread"; pipeline_prime.h): the CURRENT
+    // build's units primed on the job thread before the render thread's create, the job thread's compile time for them,
+    // the units the render thread waited on, those it created in-frame after kPrimeWaitNs, and those no twin could be
+    // made for (skipped, failed or abandoned: created in-frame as before). Then the source's lifetime prime edges (each
+    // take and each end of a unit) and its units priming now: the activation's liveness counts a running prime.
+    qint64 primed = 0;
+    qint64 primeNs = 0;
+    qint64 primeWaits = 0;
+    qint64 primeFallbacks = 0;
+    qint64 primeSkipped = 0;
+    qint64 primeEdges = 0;
+    qint64 primeRunning = 0;
 };
 
 // Explicit frame trace only. This snapshot is latched with the successful content draw, never a reader watermark.
@@ -109,7 +123,14 @@ struct WarmCounts
     qint64 records = 0;
     qint64 totalCreated = 0;
     qint64 totalCreateNs = 0;
+    qint64 primed = 0;          // ABI 59: the current build's (ContentStatus)
+    qint64 primeNs = 0;
+    qint64 primeWaits = 0;
+    qint64 primeFallbacks = 0;
+    qint64 primeSkipped = 0;
 };
+
+struct PrimeProgress; // pipeline_prime.h (ABI 59)
 
 class StreamSource
 {
@@ -155,6 +176,8 @@ public:
     void noteRefused(const QString &reason);
     void noteFailure(const QString &reason, qint64 failures);
     void noteWarm(const WarmCounts &counts); // ABI 53: only when a unit ran or a build queued units, never at rest
+    // ABI 59: the source's prime progress, shared with its content's batches (the job thread writes it).
+    const std::shared_ptr<PrimeProgress> &primeProgress() const { return m_primeProgress; }
 
     QJsonObject stateJson() const;
     ContentStatus status() const;           // any thread
@@ -209,6 +232,7 @@ private:
     qint64 m_drawnBind = 0;                 // ABI 53: the bind whose frame the last drawn record drew
     ContentTraceIdentity m_traceIdentity;   // under m_reportMutex, only written while tracing or at policy edges
     WarmCounts m_warm;                      // ABI 53
+    const std::shared_ptr<PrimeProgress> m_primeProgress; // ABI 59 (made with the source, atomics only)
     qint64 m_refusedFrames = 0;
     bool m_refusing = false;
     qint64 m_refusedRun = 0;                // refused since the last drawn frame (M5)

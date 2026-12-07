@@ -92,6 +92,14 @@ class VisualizerRenderItem(QQuickItem):
         identity = self._native_activation(mode_id, activation_id)
         return 0 if identity is None else self._native_route.renderer_preparation_progress(identity)
 
+    def renderer_preparation_running(self, mode_id: str, activation_id: int) -> bool:
+        """GUI thread: whether a preparation unit of this activation is running off the render thread now (ABI 59: a
+        warm unit priming on the native core's job thread; False otherwise)."""
+        if self._native_route is None:
+            return False
+        identity = self._native_activation(mode_id, activation_id)
+        return False if identity is None else self._native_route.renderer_preparation_running(identity)
+
     def renderer_reveals_on_drawn_frame(self, mode_id: str) -> bool:
         """GUI thread (audit M1): whether ``mode_id`` draws through the native route here, so its reveal's fade waits
         for the core's first drawn frame (``renderer_prepared``) whatever its descriptor says: the core's first records

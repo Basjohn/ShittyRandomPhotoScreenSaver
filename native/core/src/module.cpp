@@ -2089,13 +2089,17 @@ PyObject *composite_content_status(PyObject *, PyObject *args)
     const srpss_core::ContentStatus s = source->status();
     // ABI 53: the drawn edge (binds, the drawn frame's bind) and the warm-up's counters follow the first four: the
     // units done (lifetime) and pending, the current build's creates (count, total, longest, fast), then (M2) the
-    // build's ordinal, its units, its records spent warming, and the lifetime creates and their total.
-    return Py_BuildValue("(LLLOLLLLLLLLLLLLL)", (long long)s.draws, (long long)s.failures, (long long)s.refusedRun,
-                         s.failing ? Py_True : Py_False, (long long)s.binds, (long long)s.drawnBind,
-                         (long long)s.warmDone, (long long)s.warmPending, (long long)s.pipelinesCreated,
-                         (long long)s.createNs, (long long)s.maxCreateNs, (long long)s.fastCreates,
-                         (long long)s.warmBuilds, (long long)s.buildUnits, (long long)s.warmRecords,
-                         (long long)s.totalCreated, (long long)s.totalCreateNs);
+    // build's ordinal, its units, its records spent warming, and the lifetime creates and their total. ABI 59: the
+    // build's primes (primed, their compile time, waited, fallen back, skipped), the source's prime edges and running.
+    return Py_BuildValue("(LLLOLLLLLLLLLLLLLLLLLLLL)", (long long)s.draws, (long long)s.failures,
+                         (long long)s.refusedRun, s.failing ? Py_True : Py_False, (long long)s.binds,
+                         (long long)s.drawnBind, (long long)s.warmDone, (long long)s.warmPending,
+                         (long long)s.pipelinesCreated, (long long)s.createNs, (long long)s.maxCreateNs,
+                         (long long)s.fastCreates, (long long)s.warmBuilds, (long long)s.buildUnits,
+                         (long long)s.warmRecords, (long long)s.totalCreated, (long long)s.totalCreateNs,
+                         (long long)s.primed, (long long)s.primeNs, (long long)s.primeWaits,
+                         (long long)s.primeFallbacks, (long long)s.primeSkipped, (long long)s.primeEdges,
+                         (long long)s.primeRunning);
 }
 
 srpss_core::StreamSource *traceSource(long long handle)

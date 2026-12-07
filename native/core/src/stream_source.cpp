@@ -1,13 +1,15 @@
 // What every mode item shares (N2.9 round 2): stream_source.h has the contract.
 #include "stream_source.h"
 
+#include "pipeline_prime.h" // ABI 59: PrimeProgress
+
 #include <cstring>
 
 namespace srpss_core {
 
 namespace fa = frame_abi;
 
-StreamSource::StreamSource() = default;
+StreamSource::StreamSource() : m_primeProgress(std::make_shared<PrimeProgress>()) {}
 
 StreamSource::~StreamSource()
 {
@@ -308,6 +310,13 @@ ContentStatus StreamSource::status() const
     s.warmRecords = m_warm.records;
     s.totalCreated = m_warm.totalCreated;
     s.totalCreateNs = m_warm.totalCreateNs;
+    s.primed = m_warm.primed;               // ABI 59
+    s.primeNs = m_warm.primeNs;
+    s.primeWaits = m_warm.primeWaits;
+    s.primeFallbacks = m_warm.primeFallbacks;
+    s.primeSkipped = m_warm.primeSkipped;
+    s.primeEdges = m_primeProgress->edges.loadAcquire();
+    s.primeRunning = m_primeProgress->running.loadAcquire();
     return s;
 }
 

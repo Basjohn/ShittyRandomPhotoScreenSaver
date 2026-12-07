@@ -766,6 +766,29 @@ fails the service closed (L1); a thread that does not start fails it closed too 
 none of the item's textures (L5, two phases). The running job is read by its constant fields only (L2); the lost
 listener goes with the owner's retire (L4).
 
+**As built: point 2 (b), the warm-up class (ABI 59, 7 Dec 2026; `Current_Plan.md` step 6, "First pipeline creates
+off the render thread"; `native/core/src/pipeline_prime.h` has the contract).** Raw pipelines first, because a cold
+driver compile held Qt Quick's render thread for seconds (R-281: 8.2 s in one unit). Rung 1 proved that the driver's
+own cache carries a compile across two QRhis of one device (3.8 s cold on the job QRhi, then 22 ms on the window's).
+1. *The job.* A content's build submits its warm units as one batch of recipes, copied on the render thread (the
+   stages, every state the pipeline's getters give, the binding layout with each uniform's dynamic offset, the render
+   pass's serialized format). The job thread makes each unit's twin on the job QRhi: stand-in resources, a render pass
+   built from the recipe's formats and load and store operations and refused unless its serialized format is equal, the
+   same state. The twin is released at once; the job QRhi's pipeline cache keeps it and is saved in
+   `srpss_core_vulkan`.
+2. *The consumer waits for the completion edge* (point 5): the warm step creates a unit only once its prime ended,
+   or in-frame after 15 s of waiting on it; a unit no twin was made for, and explicit warm-all, are created in-frame as
+   before. A record held on a priming unit draws nothing and asks for no frame; the prime's end asks for the next
+   record through the item's notifier, and only when the content waits on that unit.
+3. *Order and cost.* Uploads and field jobs go first: a unit is taken only on a turn that took no job, one unit a turn,
+   from the batches in turn. The bound: a job queued while a unit compiles waits for that one compile (seconds when it
+   is cold), never for the rest of the batch.
+4. *Liveness.* A source's prime edges (each take and each end) are preparation progress, and a unit priming now keeps
+   the activation's deadline and the prepared reveal's bound alive (`renderer_preparation_running`).
+5. *Release and teardown.* A batch is released with its build (and once every unit was created): nothing pending
+   runs, a unit in flight ends unheard. The service's stop abandons every pending unit (point 6).
+OpenGL is unchanged (its program binary cache, R-180), and so is a device whose family has one queue (no service).
+
 ## D10. The Vulkan rehearsal path and the flip gate (decided 12 Nov 2026)
 
 **The problem this solves.** One window has one backend, and a Vulkan window cannot host a Python OpenGL node.

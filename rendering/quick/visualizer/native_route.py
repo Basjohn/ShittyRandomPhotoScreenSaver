@@ -985,13 +985,24 @@ class NativeVisualizerRoute:
         return status.binds > 0 and status.drawn_bind == status.binds
 
     def renderer_preparation_progress(self, identity: Any) -> int:
-        """The warm units the bound content has run (ABI 53): the prepared reveal's bound runs from the last one, so a
-        warm-up that keeps going is never cut short by the deadline. 0 while ``identity`` is not the bound one."""
+        """The warm units the bound content has run (ABI 53) and its prime edges (ABI 59: each take and each end of a
+        unit primed on the job thread): the prepared reveal's bound runs from the last one, so a warm-up that keeps
+        going is never cut short by the deadline. 0 while ``identity`` is not the bound one."""
         content = self._content
         if self.closed or content is None or identity != self._identity:
             return 0
         status = content.composite.content_status()
-        return 0 if status is None else int(status.warm_done)
+        return 0 if status is None else int(status.warm_done) + int(status.prime_edges)
+
+    def renderer_preparation_running(self, identity: Any) -> bool:
+        """True while a warm unit of the bound content is priming on the job thread (ABI 59): one cold compile there
+        runs for seconds with no edge, the GUI live meanwhile, so the owner counts it as progress (its liveness and its
+        reveal's bound). False while ``identity`` is not the bound one."""
+        content = self._content
+        if self.closed or content is None or identity != self._identity:
+            return False
+        status = content.composite.content_status()
+        return status is not None and int(status.prime_running) > 0
 
     def bound_content_status(self) -> tuple[str, Any] | None:
         """GUI thread, a reading (the live check's per-switch warm report): (the bound mode's id, its content's

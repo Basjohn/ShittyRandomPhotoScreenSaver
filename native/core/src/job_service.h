@@ -24,6 +24,14 @@
 //   unpublished after its own GPU wait), every output still held is destroyed, the backend goes (its queue idle), the
 //   thread is joined. The device then waits idle and goes.
 //
+// - ABI 59 (Current_Plan.md step 6, "First pipeline creates off the render thread"; D9 point 2, consumer (b)): the
+//   warm-up class. A content's build submits its warm units' recipes as one batch (PrimeBatch, pipeline_prime.h has
+//   the contract); the job thread makes each unit's twin on the job QRhi, so the render thread's own create is a hit of
+//   the driver's cache. Uploads and field jobs go first: a unit is taken only on a turn that took no job, one unit a
+//   turn, from the batches in turn (a display's switch never waits behind another's whole batch). The cost bound: a
+//   job queued while a unit compiles waits for that compile (seconds when it is cold), never for the rest of the batch.
+//   A released batch (its build went or finished) is dropped; the stop abandons every unit still pending.
+//
 // The backend is an interface (JobBackend) so the service's thread, latch and cancellation run GPU-free under a scripted
 // backend (jobServiceSelfTestJson: tests/test_native_core_jobs.py); the product's backend is the QRhi upload
 // (job_service.cpp RhiUploadBackend).
@@ -52,6 +60,8 @@ class QVulkanInstance;
 namespace srpss_core {
 
 struct TextureImage; // mode_content.h
+struct PrimeRecipe; // pipeline_prime.h (ABI 59)
+class PrimeBatch;
 enum class ModeTextureFormat; // mode_content.h (ABI 33: RGBA8 or RGBA16F)
 class JobThread;
 
@@ -190,6 +200,14 @@ public:
     // thread (its window's QRhi reported it). deviceLost() is true afterwards: no job touches it, the teardown saves
     // nothing of it.
     virtual void markDeviceLost() {}
+    // ABI 59: a warm unit's twin made and released on the backend's QRhi (pipeline_prime.h PrimeWorkshop). True: its
+    // create succeeded (the driver compiled it); false with the reason, `skipped` when no twin alike could be made.
+    virtual bool prime(const PrimeRecipe &, bool *skipped, QString *error)
+    {
+        *skipped = true;
+        *error = QStringLiteral("this backend primes nothing");
+        return false;
+    }
     virtual QJsonObject stateJson() const = 0;
 };
 
@@ -241,6 +259,11 @@ public:
     bool submit(const std::shared_ptr<UploadJob> &job);
     // Any thread: an output nobody samples any more; the job thread destroys it at its next wake.
     void release(quint64 id);
+    // ABI 59, the render thread (a content's build): a batch of warm units to prime (started at the first, like a job).
+    // False when the service failed or stopped, or the thread could not start: the units are created in-frame.
+    bool submitPrimes(const std::shared_ptr<PrimeBatch> &batch);
+    // The batch's owner released it (PrimeBatch::release first): it leaves the queue now; a unit in flight ends alone.
+    void dropPrimes(const std::shared_ptr<PrimeBatch> &batch);
     // The thread that destroys the device (GUI). Abandons, destroys every output, tears the backend down, joins.
     // Idempotent; the service refuses jobs afterwards.
     QJsonObject stop();
@@ -272,7 +295,16 @@ private:
     JobService(std::unique_ptr<JobBackend> backend, quint64 key, const QString &label);
     // Under m_mutex: the thread started at the first job; false when it is not running (the service then fails closed).
     bool startThread();
+    // Under m_mutex (submit, submitPrimes): the first submission starts the thread; false: the service failed closed.
+    bool startedLocked();
+    // Job thread: the backend set up at its first use; false with the reason (the service fails closed).
+    bool backendReady(QString *error);
     void runJob(const std::shared_ptr<UploadJob> &job);
+    // ABI 59, under m_mutex: whether a batch has a unit to prime (released and spent batches leave the queue), and the
+    // next unit, its batch moved to the back.
+    bool primeWorkLocked();
+    std::shared_ptr<PrimeBatch> takePrimeLocked(qsizetype *unit);
+    void runPrime(const std::shared_ptr<PrimeBatch> &batch, qsizetype unit);
     void runReleases(const QList<quint64> &ids);
     void logJob(const UploadJob &job);
     bool idleLocked() const;
@@ -288,6 +320,14 @@ private:
     QList<std::shared_ptr<UploadJob>> m_queue;
     QList<quint64> m_releases;
     std::shared_ptr<UploadJob> m_running;
+    QList<std::shared_ptr<PrimeBatch>> m_primes; // ABI 59: batches with units to prime, taken in turn
+    std::shared_ptr<PrimeBatch> m_primeRunning;
+    qint64 m_primed = 0;
+    qint64 m_primeSkipped = 0;
+    qint64 m_primeFailed = 0;
+    qint64 m_primeNs = 0;
+    qint64 m_primeMaxNs = 0;
+    qint64 m_primeBatches = 0;
     bool m_quit = false;
     bool m_setUp = false;
     QString m_setUpError;

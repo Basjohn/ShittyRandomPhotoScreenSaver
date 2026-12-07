@@ -18,8 +18,9 @@
 //   file. Some writer wins, not necessarily the last (checkpoint audit 11 L3: on Windows a rename over a file another
 //   reader holds open fails): such a commit keeps the earlier writer's whole file and is reported as a skip
 //   (save_failed), never an error.
-// Today the job QRhi builds no pipeline (uploads and blitted mips only), so its blob is empty and nothing is written;
-// the warm-up jobs (D9 point 2, consumer (b)) are the first producer. Any thread; no state but the harness's directory.
+// The job QRhi's pipelines are the field jobs' (ABI 43) and the warm-up class's twins (ABI 59, pipeline_prime.h: every
+// warm unit a native build primes), so its blob holds them; a QRhi that built none writes nothing. Any thread; no
+// state but the harness's directory.
 #pragma once
 
 #include <QtCore/QByteArray>

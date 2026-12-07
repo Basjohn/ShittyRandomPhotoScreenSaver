@@ -369,4 +369,11 @@
 // buffer of it puts each buffer of the same name and size over its own before any pass (the edge's zeroing of it
 // dropped) and its compute entries over seeded buffers alone keep their history (not fresh); no lost edge for it. The
 // mode state carries "storage_carry". Backward compatible: nothing changes for a content that is never carried to.
-#define SRPSS_NATIVE_CORE_ABI 58
+// 59 (Current_Plan.md step 6, "First pipeline creates off the render thread"; pipeline_prime.h): on a device with a job
+// service, a build's warm units are primed on the job thread first (a twin of each pipeline on the job QRhi, so the
+// render thread's create hits the driver's cache); the warm step creates a unit once its prime ended, or in-frame after
+// 15 s of waiting on it. composite_content_status returns 24 items: the 17 before, then the build's primed units, their
+// compile ns, the units waited on, those created in-frame after the wait, those skipped, and the source's prime edges
+// and units priming now. The job service's state carries "primes"; its backend's "primes", "prime_render_passes" and
+// "prime_binding_sets". OpenGL and a device without a job queue are unchanged.
+#define SRPSS_NATIVE_CORE_ABI 59

@@ -1890,6 +1890,17 @@ class QuickDisplayVisualizerOwner:
         item = self._presentation_runtime.scene_controller.visualizer_item
         return int(item.renderer_preparation_progress(identity.mode_id, identity.activation_id))
 
+    def _target_preparation_running(self) -> bool:
+        """True while a preparation unit of the committed target runs off the render thread (ABI 59: a warm unit priming
+        on the native core's job thread, seconds when cold, with no completed unit meanwhile)."""
+        if getattr(self, "_worker", None) is not None and getattr(self, "_worker_commit", None) is not None:
+            return False
+        identity = getattr(self, "_render_identity", None)
+        if identity is None:
+            return False
+        item = self._presentation_runtime.scene_controller.visualizer_item
+        return bool(item.renderer_preparation_running(identity.mode_id, identity.activation_id))
+
     def _target_frame_progress(self) -> int:
         """The newest logical revision the engine produced for the activation's target (0 while none): its progress
         edges. Bound (in process from the commit, on the worker from the commit's reply): the newest revision the render
@@ -1917,16 +1928,18 @@ class QuickDisplayVisualizerOwner:
 
     def _slow_target_alive(self, serial: int) -> bool:
         """True (and the window's progress recorded) when the target advanced since the last deadline: a preparation
-        unit its render completed, or a newer frame the engine published for it."""
+        unit its render completed, a unit priming off the render thread now (ABI 59), or a newer frame the engine
+        published for it."""
         seen_serial, seen, extensions = getattr(self, "_deadline_liveness", (None, (0, 0), 0))
         if seen_serial != serial:
             seen, extensions = (0, 0), 0
         try:
             progress = (self._target_preparation_progress(), self._target_frame_progress())
+            running = self._target_preparation_running()
         except Exception:
             logger.exception("[SPOTIFY_VIS] Could not read the target's progress")
             return False
-        advanced = any(now > before for now, before in zip(progress, seen))
+        advanced = running or any(now > before for now, before in zip(progress, seen))
         if not advanced or extensions >= _SLOW_TARGET_DEADLINE_EXTENSIONS:
             return False
         self._deadline_liveness = (serial, progress, extensions + 1)
@@ -2072,11 +2085,14 @@ class QuickDisplayVisualizerOwner:
         item = self._presentation_runtime.scene_controller.visualizer_item
         # The bound runs from the last preparation unit the render thread completed, not only from the commit: a
         # long unit (a cold driver link holds this GUI thread in Qt's sync for its whole length, R-180) must not
-        # reveal the target into the rest of its compiles on visible frames. No progress for the bound: reveal.
+        # reveal the target into the rest of its compiles on visible frames. No progress for the bound: reveal. A unit
+        # priming off the render thread (ABI 59: a cold compile on the job thread, the GUI live meanwhile) is progress
+        # for as long as it runs.
         progress = int(item.renderer_preparation_progress(*activation))
+        running = bool(item.renderer_preparation_running(*activation))
         seen = getattr(self, "_preparing_progress", None)
-        if seen is None or seen[0] != activation or seen[1] != progress:
-            seen = (activation, progress, now if progress else self._waiting_target_since)
+        if seen is None or seen[0] != activation or seen[1] != progress or running:
+            seen = (activation, progress, now if progress or running else self._waiting_target_since)
             self._preparing_progress = seen
         if now - max(self._waiting_target_since, seen[2]) < _PREPARED_REVEAL_DEADLINE_S:
             if not item.renderer_prepared(*activation):

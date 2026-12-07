@@ -56,6 +56,11 @@ class ContentStatus(NamedTuple):
     # counts as a fast one (a pipeline cache's hit). ``warm_build`` is the build's ordinal, ``build_units`` the units
     # it queued, ``warm_records`` the records it spent warming; ``total_*`` the lifetime creates. A module before M2
     # returns the first twelve (the rest read 0; its creates then were lifetime totals).
+    # ABI 59 (step 6, "First pipeline creates off the render thread"): the CURRENT build's units primed on the job
+    # thread before the render thread's create, the job thread's compile ns for them, the units the render thread
+    # waited on, those it created in-frame after the wait's bound, and those no twin was made for; then the source's
+    # lifetime prime edges (each take and end of a unit: preparation progress) and its units priming now (a prime that
+    # runs for seconds keeps the activation alive).
     binds: int = 0
     drawn_bind: int = 0
     warm_done: int = 0
@@ -69,6 +74,13 @@ class ContentStatus(NamedTuple):
     warm_records: int = 0
     total_created: int = 0
     total_create_ns: int = 0
+    primed: int = 0
+    prime_ns: int = 0
+    prime_waits: int = 0
+    prime_fallbacks: int = 0
+    prime_skipped: int = 0
+    prime_edges: int = 0
+    prime_running: int = 0
 
 
 class ContentTraceIdentity(NamedTuple):
@@ -248,7 +260,7 @@ class CompositeItem:
         if status is None:
             return None
         return ContentStatus(int(status[0]), int(status[1]), int(status[2]), bool(status[3]),
-                             *(int(value) for value in status[4:17]))
+                             *(int(value) for value in status[4:]))
 
     def enable_trace_identity(self, enabled: bool) -> None:
         """Explicit frame trace only: track this source's next admitted packets, without requesting a frame."""

@@ -24,12 +24,192 @@
 // reflection the pipeline was built from, every step's milliseconds and result, and the verdict figures.
 #pragma once
 
+#include <rhi/qrhi.h>
+
+#include <QtCore/QAtomicInteger>
 #include <QtCore/QByteArray>
+#include <QtCore/QHash>
+#include <QtCore/QList>
+#include <QtCore/QString>
+
+#include <memory>
 
 namespace srpss_core {
+
+class JobNotifier; // job_service.h
 
 // Any thread (it makes and uses its own device and QRhis); the process instance must exist.
 QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray &fragmentQsb,
                                   const QByteArray &optionsJson);
+
+// ------------------------------------------------------------------------------------------------- rung 2 (ABI 59)
+//
+// The warm-up job class (D9 point 2, consumer (b)). A build's warm units (WarmUnit, post_stages.h) are pipeline creates
+// the render thread runs at the records after the build; a create the caches have not seen is a driver compile that
+// held Qt Quick's render thread for seconds (R-281), and the GUI with it at its next sync. Now each unit is first made
+// on the job thread, on the job QRhi, as a TWIN: the same shader stages and pipeline state, a binding set of the same
+// layout over job-owned stand-ins, and a render pass of the same serialized format. The driver keys its own cache on the
+// whole pipeline, so the render thread's create after the twin's is a hit (rung 1: 3.8 s cold, 22 ms carried).
+//
+// - The recipe (primeRecipe, render thread, at the build's end) copies everything the twin needs: the stages (QShader is
+//   implicitly shared and only read), the state through the pipeline's getters, the vertex layout, each binding's
+//   number, stages, type, array size and dynamic offset, and the render pass's serializedFormat(). It holds no pointer
+//   to a render-thread object. A recipe the twin cannot express (multiview, a shading-rate map, a depth resolve, a
+//   binding type the stand-ins lack) is unusable: its unit is Skipped and created in-frame as before.
+// - The batch (PrimeBatch) is one build's recipes, shared by the content (render thread) and the job service (job
+//   thread). Each unit has an atomic state: Pending, Running (the job thread took it), then Primed, Skipped (no twin
+//   alike, nothing compiled), Failed (the twin's create failed) or Abandoned (released, the service stopped, or the
+//   render thread claimed it). The job thread takes the units in order. The render thread's warm step creates a unit
+//   only once its state is terminal, or in-frame after kPrimeWaitNs of waiting on it (the claim leaves a Pending unit
+//   Abandoned). While it waits it names the unit (await); the job thread's end of that unit calls the content's notifier
+//   (a queued frame request: the item's next sync records), so a waiting content asks for no frames of its own.
+// - Progress (PrimeProgress, the source's, any thread): every take and every end of a unit counts an edge, and the
+//   units running now are counted, so the activation's liveness sees a prime that runs for seconds (ContentStatus).
+// - The workshop (PrimeWorkshop, job thread only, the job QRhi's): stand-ins made once (a uniform buffer, a storage
+//   buffer, a sampled texture, a load/store texture, a sampler), render pass twins by serialized format and binding sets
+//   by layout, kept (bounded) across batches. A render pass twin is refused unless its serializedFormat() equals the
+//   recipe's. A twin pipeline is released at once (rung 1's probe released each create at once and the compile still
+//   carried); the job QRhi's pipeline cache keeps it and is saved in srpss_core_vulkan at the orderly teardown.
+// OpenGL has no prime (its program binary cache, R-180), nor a device whose family has one queue (no job service).
+struct PrimeBinding
+{
+    int binding = 0;
+    quint32 stages = 0;          // QRhiShaderResourceBinding::StageFlags
+    int type = 0;                // QRhiShaderResourceBinding::Type
+    int count = 1;               // a sampled texture array's size
+    bool dynamicOffset = false;  // a uniform buffer with a dynamic offset (VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
+    quint32 size = 0;            // a uniform buffer's bound size (0: the whole buffer)
+};
+
+struct PrimeRecipe
+{
+    bool usable = false;
+    QString why;                 // unusable: the reason
+    bool compute = false;
+    // Graphics (the getters of QRhiGraphicsPipeline).
+    QRhiGraphicsPipeline::Flags flags;
+    QRhiGraphicsPipeline::Topology topology = QRhiGraphicsPipeline::Triangles;
+    QRhiGraphicsPipeline::CullMode cullMode = QRhiGraphicsPipeline::None;
+    QRhiGraphicsPipeline::FrontFace frontFace = QRhiGraphicsPipeline::CCW;
+    QList<QRhiGraphicsPipeline::TargetBlend> blends;
+    bool depthTest = false;
+    bool depthWrite = false;
+    bool depthClamp = false;
+    QRhiGraphicsPipeline::CompareOp depthOp = QRhiGraphicsPipeline::Less;
+    bool stencilTest = false;
+    QRhiGraphicsPipeline::StencilOpState stencilFront;
+    QRhiGraphicsPipeline::StencilOpState stencilBack;
+    quint32 stencilReadMask = 0xFF;
+    quint32 stencilWriteMask = 0xFF;
+    int sampleCount = 1;
+    float lineWidth = 1.0f;
+    int depthBias = 0;
+    float slopeScaledDepthBias = 0.0f;
+    int patchControlPointCount = 3;
+    QRhiGraphicsPipeline::PolygonMode polygonMode = QRhiGraphicsPipeline::Fill;
+    QList<QRhiShaderStage> stages;
+    QRhiVertexInputLayout input;
+    QList<quint32> renderPass;   // QRhiRenderPassDescriptor::serializedFormat()
+    // Compute.
+    QRhiComputePipeline::Flags computeFlags;
+    QRhiShaderStage computeStage;
+    // Both: the binding set's layout, in the set's order.
+    QList<PrimeBinding> bindings;
+};
+
+// Render thread, at the build's end (the pipeline configured, not created).
+PrimeRecipe primeRecipe(const QRhiGraphicsPipeline *pipeline);
+PrimeRecipe primeRecipe(const QRhiComputePipeline *pipeline);
+
+enum class PrimeState : int { Pending = 0, Running = 1, Primed = 2, Skipped = 3, Failed = 4, Abandoned = 5 };
+constexpr bool primeTerminal(PrimeState state)
+{
+    return state != PrimeState::Pending && state != PrimeState::Running;
+}
+
+// A source's prime progress (StreamSource::primeProgress): written by the job thread, read at the route's status.
+struct PrimeProgress
+{
+    QAtomicInteger<qint64> edges { 0 };   // every take and every end of one of its units (lifetime)
+    QAtomicInteger<int> running { 0 };    // its units the job thread is priming now
+};
+
+class PrimeBatch
+{
+public:
+    PrimeBatch(QList<PrimeRecipe> recipes, std::shared_ptr<JobNotifier> notifier,
+               std::shared_ptr<PrimeProgress> progress);
+    PrimeBatch(const PrimeBatch &) = delete;
+    PrimeBatch &operator=(const PrimeBatch &) = delete;
+
+    qsizetype size() const { return m_recipes.size(); }
+    qsizetype usable() const { return m_usable; }
+    const PrimeRecipe &recipe(qsizetype unit) const { return m_recipes.at(unit); }
+    PrimeState state(qsizetype unit) const { return PrimeState(m_states[unit].loadAcquire()); }
+    qint64 primeNs(qsizetype unit) const { return m_ns[unit]; } // after a terminal state() (written before it)
+    bool released() const { return m_released.loadAcquire() != 0; }
+
+    // Job thread (under the service's lock): the next Pending unit, now Running (-1: none left).
+    qsizetype takeNext();
+    bool hasPending() const;
+    // Job thread: the unit's end (Primed, Skipped, Failed or Abandoned) and the compile's time; the waiting content's
+    // notifier when the render thread awaits this unit.
+    void finish(qsizetype unit, PrimeState state, qint64 ns);
+    // The service's stop: every Pending unit Abandoned.
+    void abandonRest();
+
+    // Render thread.
+    void await(qsizetype unit) { m_awaited.storeOrdered(int(unit)); }
+    bool claim(qsizetype unit);  // Pending -> Abandoned (the in-frame create takes it); false: taken already
+    void release();              // the build goes or finished warming: nothing Pending runs any more
+
+private:
+    const QList<PrimeRecipe> m_recipes;
+    qsizetype m_usable = 0;
+    std::unique_ptr<QAtomicInteger<int>[]> m_states;
+    std::unique_ptr<qint64[]> m_ns;
+    qsizetype m_next = 0;        // job thread (under the service's lock)
+    QAtomicInteger<int> m_awaited { -1 };
+    QAtomicInteger<int> m_released { 0 };
+    const std::shared_ptr<JobNotifier> m_notifier;
+    const std::shared_ptr<PrimeProgress> m_progress;
+};
+
+// Job thread only, on the job QRhi (RhiUploadBackend). Released before its QRhi.
+class PrimeWorkshop
+{
+public:
+    explicit PrimeWorkshop(QRhi *rhi) : m_rhi(rhi) {}
+    ~PrimeWorkshop();
+    PrimeWorkshop(const PrimeWorkshop &) = delete;
+    PrimeWorkshop &operator=(const PrimeWorkshop &) = delete;
+    // The twin made and released: true when its create succeeded; false with the reason, `skipped` when no twin alike
+    // could be made (nothing was compiled).
+    bool prime(const PrimeRecipe &recipe, bool *skipped, QString *error);
+    int renderPasses() const { return int(m_passes.size()); }
+    int bindingSets() const { return int(m_sets.size()); }
+
+private:
+    struct Pass
+    {
+        QList<QRhiResource *> owned;  // released in reverse
+        QRhiRenderPassDescriptor *renderPass = nullptr;
+    };
+    bool standIns(QString *error);
+    QRhiRenderPassDescriptor *renderPass(const QList<quint32> &format, bool *skipped, QString *error);
+    QRhiShaderResourceBindings *bindingSet(const QList<PrimeBinding> &bindings, bool *skipped, QString *error);
+    void clearPasses();
+    void clearSets();
+
+    QRhi *m_rhi;
+    QList<QRhiResource *> m_standIns;  // released last, in reverse
+    QRhiBuffer *m_uniform = nullptr;
+    QRhiBuffer *m_storage = nullptr;
+    QRhiTexture *m_sampled = nullptr;
+    QRhiTexture *m_image = nullptr;
+    QRhiSampler *m_sampler = nullptr;
+    QHash<QByteArray, Pass> m_passes;
+    QHash<QByteArray, QRhiShaderResourceBindings *> m_sets;
+};
 
 } // namespace srpss_core

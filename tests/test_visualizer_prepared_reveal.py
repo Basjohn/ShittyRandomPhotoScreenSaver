@@ -19,6 +19,7 @@ class _Item:
     def __init__(self) -> None:
         self.prepared = False
         self.progress = 0
+        self.running = False
         self.asked = []
 
     def renderer_prepared(self, mode, activation):
@@ -27,6 +28,9 @@ class _Item:
 
     def renderer_preparation_progress(self, mode, activation):
         return self.progress if (mode, activation) == ("shockwave_grid", 7) else 0
+
+    def renderer_preparation_running(self, mode, activation):
+        return self.running and (mode, activation) == ("shockwave_grid", 7)
 
 
 def _owner(clock, item):
@@ -100,6 +104,30 @@ def test_a_long_preparation_unit_does_not_reveal_the_target_into_its_remaining_c
     assert owner._mode_transition_phase == "fading_in"
 
 
+def test_a_unit_priming_off_the_render_thread_holds_the_reveal_while_it_runs():
+    # Step 6 (ABI 59): a cold compile now runs on the native core's job thread for seconds while the GUI stays live and
+    # no unit completes. The bound counts the running prime as progress: the target stays hidden for as long as it
+    # runs, and the bound runs again from the prime's end (silence after it reveals anyway).
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import _PREPARED_REVEAL_DEADLINE_S
+
+    clock, item = SimpleNamespace(now=5.0), _Item()
+    owner = _owner(clock, item)
+    item.running = True
+    for _ in range(8):                                     # 4 s of one cold prime, frames presented throughout
+        clock.now += 0.5
+        owner.sync_present()
+        assert owner._mode_transition_phase == "waiting_target"
+    item.running, item.progress = False, 2                 # the prime ended (its take and end edges)
+    clock.now += 0.5
+    owner.sync_present()                                   # seen at this present: the bound runs from here
+    clock.now += _PREPARED_REVEAL_DEADLINE_S - 0.01
+    owner.sync_present()
+    assert owner._mode_transition_phase == "waiting_target"
+    clock.now += 0.02
+    owner.sync_present()
+    assert owner._mode_transition_phase == "fading_in"
+
+
 def _deadline_owner(item, failures):
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
@@ -146,6 +174,25 @@ def test_a_slow_but_alive_target_extends_the_activation_deadline_instead_of_relo
     assert failures == [] and len(rearmed) == 1
     owner._on_transition_deadline(3)                       # no progress in the whole next window: silent, fail
     assert failures == ["deadline:waiting_target"] and owner._mode_transition_phase == "failed"
+
+
+def test_a_running_prime_keeps_the_activation_alive_within_the_extensions(monkeypatch):
+    # Step 6 (ABI 59): one cold prime on the job thread can outlast a deadline window with no completed unit. While a
+    # unit of the target primes, the deadline is extended (the same bound); once nothing runs and nothing advanced,
+    # it fails as before.
+    from core.threading.manager import ThreadManager
+
+    monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(lambda ms, func, *args: None))
+    failures: list = []
+    item = _Item()
+    owner = _deadline_owner(item, failures)
+    item.running = True
+    owner._on_transition_deadline(3)
+    owner._on_transition_deadline(3)
+    assert failures == [] and owner._mode_transition_phase == "waiting_target"
+    item.running = False
+    owner._on_transition_deadline(3)
+    assert failures == ["deadline:waiting_target"]
 
 
 def test_slow_target_extensions_are_bounded(monkeypatch):

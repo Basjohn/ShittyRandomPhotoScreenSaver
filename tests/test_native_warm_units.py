@@ -165,8 +165,8 @@ def test_a_warming_stream_asks_for_its_next_record_only_when_no_frame_is_coming(
 def _record_asks_through_the_source(record: str, header: str, sync: str, stream: str) -> bool:
     serial = record.find("const quint64 frameSerial = m_source->frameSerial();")
     kept = record.find("m_recordedSerial = frameSerial;")
-    rule = record.find("if (warming && warmAsksNextRecord(m_source->drawnStill(), freshFrame, "
-                       "m_source->framePlaying())) {")
+    rule = record.find("if (warming && warm != Warm::Waiting\n        && warmAsksNextRecord(m_source->drawnStill(), "
+                       "freshFrame, m_source->framePlaying())) {")
     asked = record[rule:] if rule >= 0 else ""
     # Defined in mode_content.cpp (ItemNotifier is only forward-declared in the header).
     ask = header[header.find("void ModeSource::askWarmRecord()"):]
@@ -200,7 +200,8 @@ def test_a_warming_records_ask_is_a_coalesced_update_that_its_sync_records():
 
 def _warm_step_is_bounded_and_latches(step: str, cpp: str) -> bool:
     budget = re.search(r"constexpr qint64 kWarmRecordBudgetNs = (\d+);", cpp)
-    loop = "} while (m_warmNext < m_warmUnits.size() && (all || spent.nsecsElapsed() < kWarmRecordBudgetNs));"
+    loop = ("} while (m_warmNext < m_warmUnits.size() && (all || spent.nsecsElapsed() < kWarmRecordBudgetNs)\n"
+            "             && (all || !primeHolds(m_warmNext)));")
     failed = step[step.find("if (!ok) {"):step.find("return Warm::Failed;")]
     return (budget is not None and 0 < int(budget.group(1)) <= 4_000_000 and loop in step and "do {" in step
             and all(call in failed for call in ("releasePipelines();", "m_latch.failed(latchKey(rhi, target), *error)",
@@ -293,26 +294,87 @@ def test_the_warm_creates_are_the_current_builds_and_the_totals_the_contents():
     assert not _warm_reading_is_per_build(build, uncounted)
 
 
-def test_content_status_reads_the_cores_seventeen_values_in_order():
+_STATUS_ORDER = ("binds", "drawnBind", "warmDone", "warmPending", "pipelinesCreated", "createNs", "maxCreateNs",
+                 "fastCreates", "warmBuilds", "buildUnits", "warmRecords", "totalCreated", "totalCreateNs", "primed",
+                 "primeNs", "primeWaits", "primeFallbacks", "primeSkipped", "primeEdges", "primeRunning")
+
+
+def test_content_status_reads_the_cores_values_in_order():
     from rendering.native.composite import CompositeItem, ContentStatus
 
     module = _source("module.cpp")
-    assert 'Py_BuildValue("(LLLOLLLLLLLLLLLLL)"' in module
-    values = (5, 1, 0, False, 3, 2, 14, 6, 13, 90_000_000, 40_000_000, 9, 4, 13, 7, 30, 250_000_000)
+    assert 'Py_BuildValue("(LLLOLLLLLLLLLLLLLLLLLLLL)"' in module          # ABI 59: twenty-four values
+    values = (5, 1, 0, False, 3, 2, 14, 6, 13, 90_000_000, 40_000_000, 9, 4, 13, 7, 30, 250_000_000,
+              11, 3_000_000_000, 2, 1, 1, 23, 1)
     core = SimpleNamespace(composite_content_status=lambda handle: values)
     status = CompositeItem(core, 7).content_status()
     assert status == ContentStatus(draws=5, failures=1, refused_run=0, failing=False, binds=3, drawn_bind=2,
                                    warm_done=14, warm_pending=6, pipelines_created=13, create_ns=90_000_000,
                                    max_create_ns=40_000_000, fast_creates=9, warm_build=4, build_units=13,
-                                   warm_records=7, total_created=30, total_create_ns=250_000_000)
-    # A module before M2 (twelve values): the build fields read 0.
+                                   warm_records=7, total_created=30, total_create_ns=250_000_000, primed=11,
+                                   prime_ns=3_000_000_000, prime_waits=2, prime_fallbacks=1, prime_skipped=1,
+                                   prime_edges=23, prime_running=1)
+    # A module before ABI 59 (seventeen values): the prime fields read 0; before M2 (twelve): the build fields too.
+    m2 = CompositeItem(SimpleNamespace(composite_content_status=lambda handle: values[:17]), 7).content_status()
+    assert m2 == status._replace(primed=0, prime_ns=0, prime_waits=0, prime_fallbacks=0, prime_skipped=0,
+                                 prime_edges=0, prime_running=0)
     old = CompositeItem(SimpleNamespace(composite_content_status=lambda handle: values[:12]), 7).content_status()
-    assert old == status._replace(warm_build=0, build_units=0, warm_records=0, total_created=0, total_create_ns=0)
-    # The order the module builds: binds and the drawn bind first, the build's timings, then M2's fields.
-    order = re.search(r"\(long long\)s\.binds, \(long long\)s\.drawnBind,\s*\(long long\)s\.warmDone, "
-                      r"\(long long\)s\.warmPending, \(long long\)s\.pipelinesCreated,\s*\(long long\)s\.createNs, "
-                      r"\(long long\)s\.maxCreateNs, \(long long\)s\.fastCreates,\s*\(long long\)s\.warmBuilds, "
-                      r"\(long long\)s\.buildUnits, \(long long\)s\.warmRecords,\s*\(long long\)s\.totalCreated, "
-                      r"\(long long\)s\.totalCreateNs\)", module)
+    assert old == m2._replace(warm_build=0, build_units=0, warm_records=0, total_created=0, total_create_ns=0)
+    # The order the module builds: binds and the drawn bind first, the build's timings, M2's fields, then ABI 59's.
+    order = re.search(r",\s*".join(rf"\(long long\)s\.{name}" for name in _STATUS_ORDER) + r"\)", module)
     assert order is not None
     assert CompositeItem(SimpleNamespace(composite_content_status=lambda handle: None), 7).content_status() is None
+
+
+# ------------------------------------------------------------------------------------------- ABI 59: the primes
+
+
+def _warm_step_waits_for_primes(step: str, record: str) -> bool:
+    hold = step.find("if (!all && primeHolds(m_warmNext))\n        return Warm::Waiting;")
+    first_unit = step.find("unit.create()")
+    stale = step.find("return Warm::Stale;")
+    counted = step.find("++m_warm.records;")
+    return (0 <= stale < hold < counted < first_unit and "&& (all || !primeHolds(m_warmNext)));" in step
+            and "if (warming && warm != Warm::Waiting" in record)
+
+
+def test_a_unit_still_priming_holds_the_warm_step_and_its_record_asks_for_no_frame():
+    # Step 6 (ABI 59): a unit is created only once its prime on the job thread ended (or in-frame after the wait's
+    # bound); explicit warm-all creates it in-frame. A record held on the first unit ran nothing (Waiting: no record
+    # counted, no draw) and asks for no next record: the prime's end asks for it (the notifier), never a frame loop.
+    cpp = _source("mode_content.cpp")
+    step, record = _function(cpp, "ModeContent::Warm ModeContent::warmStep("), _function(cpp, _RECORD)
+    assert _warm_step_waits_for_primes(step, record)
+    # Negative controls: a step that creates a priming unit, and a waiting record that asks for frames.
+    assert not _warm_step_waits_for_primes(step.replace("if (!all && primeHolds(m_warmNext))", "if (false)"), record)
+    assert not _warm_step_waits_for_primes(step, record.replace("if (warming && warm != Warm::Waiting", "if (warming"))
+
+
+def _primes_go_with_their_build(cpp: str, prime: str) -> bool:
+    release = _function(cpp, "void ModeContent::releasePipelines()")
+    holds = _function(cpp, "bool ModeContent::primeHolds(qsizetype unit)")
+    finish = _function(prime, "void PrimeBatch::finish(")
+    return (0 <= release.find("dropPrimes();") < release.find("m_warmUnits.clear();")
+            and "    if (ok)\n        queuePrimes(rhi);" in cpp
+            and "dropPrimes();                             // ABI 59: a previous build's" in cpp
+            and "kPrimeWaitNs" in holds and "m_prime->claim(unit);" in holds
+            and holds.find("m_prime->await(unit);") < holds.rfind("m_prime->state(unit)")
+            and finish.find("m_states[unit].storeOrdered(") < finish.find("m_awaited.loadOrdered() == int(unit)"))
+
+
+def test_a_builds_primes_go_with_it_and_a_waited_unit_is_never_lost():
+    # The batch is released with the build (its units name the build's pipelines), queued only for a build that
+    # succeeded, and a unit the warm step waits on is bounded (kPrimeWaitNs, then in-frame). The wake is never lost:
+    # the render thread names the unit before its last look at the state, the job thread sets the state before it
+    # reads the name (both sequentially consistent).
+    cpp, prime = _source("mode_content.cpp"), _source("pipeline_prime.cpp")
+    assert _primes_go_with_their_build(cpp, prime)
+    # Negative controls: a release that keeps the batch, and a name read before the state is set.
+    release = _function(cpp, "void ModeContent::releasePipelines()")
+    kept = cpp.replace(release, release.replace("    dropPrimes();", "", 1))
+    assert not _primes_go_with_their_build(kept, prime)
+    finish = _function(prime, "void PrimeBatch::finish(")
+    racy = finish.replace("    m_states[unit].storeOrdered(int(state));\n", "")
+    racy = racy.replace("        m_notifier->jobFinished();", "        m_notifier->jobFinished();\n"
+                        "    m_states[unit].storeOrdered(int(state));")
+    assert not _primes_go_with_their_build(cpp, prime.replace(finish, racy))

@@ -221,6 +221,7 @@ struct ModeCard;
 class ItemNotifier;
 class JobService;
 class UploadJob;
+class PrimeBatch; // pipeline_prime.h (ABI 59)
 class WindowSurfaces;
 
 // The core's conventions: the members the core fills for every mode (name, components) and each one's values, on its
@@ -961,11 +962,21 @@ private:
     // record or whose frame is not a playing one (paused, at rest: none follows), asks for it (warmAsksNextRecord,
     // ModeSource::askWarmRecord); a playing stream's records come with its frames and ask for nothing, so the
     // Visualizer's cadence is untouched. The chain is bounded by the build's unit count.
-    enum class Warm { Idle, Ran, Failed, Stale };
+    // ABI 59 (pipeline_prime.h): a build on a device with a job service first primes its units on the job thread; the
+    // warm step creates a unit only once its prime ended (Primed, or no twin: Skipped, Failed, Abandoned), or in-frame
+    // after kPrimeWaitNs of waiting on it. Waiting: the record's first unit is still priming, nothing ran; the prime's
+    // end asks for the next record (the notifier), so a waiting record asks for none.
+    enum class Warm { Idle, Ran, Failed, Stale, Waiting };
     // `all` starts with the target-readback request; queued work folds the source's diagnostic policy into it once.
     // The record uses that same sampled decision to allow drawing after the completed units, without another load.
     Warm warmStep(QRhi *rhi, const ColorTarget &target, bool &all, QString *error);
     void noteWarm();
+    // ABI 59: the build's units submitted to the job service as one batch (render thread, at the build's end; nothing
+    // for OpenGL or a device without a job queue); the batch released (the build goes, or every unit was created); and
+    // whether the unit must wait for its prime (counting the build's primed, skipped, waited and fallen-back units).
+    void queuePrimes(QRhi *rhi);
+    void dropPrimes();
+    bool primeHolds(qsizetype unit);
     // The passes' bindings over current objects, the pipelines kept; false: build everything again. A mesh-only edge
     // retargets only compute SRBs that read meshes; graphics binds its current vertex buffers per draw.
     bool rebindResources(bool meshesOnly);
@@ -1124,6 +1135,10 @@ private:
     quint64 m_recordedSerial = 0;            // ABI 53 (H1): the source's frameSerial at the previous record
     quint64 m_warmPostReleases = 0;          // the stages' pipelineReleases when they were queued
     WarmCounts m_warm;                       // ABI 53: the current build's reading and the lifetime totals (M2)
+    std::shared_ptr<PrimeBatch> m_prime;     // ABI 59: the current build's primes (null: none)
+    std::shared_ptr<JobService> m_primeService;
+    qsizetype m_primeWaitUnit = -1;          // the unit the warm step waits on, since m_primeWaitSinceNs
+    qint64 m_primeWaitSinceNs = 0;
     bool m_cardQuad = false;                 // ABI 32: this record's vertices hold the card's own quad (cardQuad)
     SceneTargets m_targets;                  // N3.1 (D14 choice B: the content owns its targets)
     ModeMeshes m_meshes;                     // N3.2 (D15 choice A: the content owns its meshes)

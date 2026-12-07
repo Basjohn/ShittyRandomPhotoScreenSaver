@@ -44,6 +44,9 @@ class _RecordingRoute:
     def renderer_preparation_progress(self, identity):
         return self.progress
 
+    def renderer_preparation_running(self, identity):
+        return self.progress > 100
+
     def close(self):
         self.calls.append(("close", None))
 
@@ -212,6 +215,11 @@ def test_every_update_is_the_routes_take_and_the_item_never_draws(qt_app, monkey
     route.progress = 7
     assert item.renderer_prepared("spectrum", 1) is False and route.calls[-1] == ("prepared", spectrum)
     assert item.renderer_preparation_progress("spectrum", 1) == 7
+    assert item.renderer_preparation_running("spectrum", 1) is False
+    route.progress = 101
+    assert item.renderer_preparation_running("spectrum", 1) is True
+    assert item.renderer_preparation_running("spectrum", 2) is False
+    route.progress = 7
     route.prepared = True
     assert item.renderer_prepared("spectrum", 1) is True
     assert item.renderer_prepared("spectrum", 2) is True and item.renderer_preparation_progress("spectrum", 2) == 0
@@ -947,6 +955,11 @@ def test_the_prepared_reveal_waits_for_the_cores_drawn_frame_of_the_bound_stream
 
     status(binds=2, drawn_bind=0, warm_done=3, warm_pending=9)        # bound, its build still warming: held
     assert route.renderer_prepared(identity) is False and route.renderer_preparation_progress(identity) == 3
+    assert route.renderer_preparation_running(identity) is False
+    # ABI 59: the units primed on the job thread are progress too (each take and end), and one priming now is running.
+    status(binds=2, drawn_bind=0, warm_done=3, warm_pending=9, prime_edges=5, prime_running=1)
+    assert route.renderer_preparation_progress(identity) == 8 and route.renderer_preparation_running(identity) is True
+    assert route.renderer_preparation_running(other) is False
     status(draws=40, binds=2, drawn_bind=1, warm_done=12)             # the content's earlier stream was drawn: held
     assert route.renderer_prepared(identity) is False
     status(draws=41, binds=2, drawn_bind=2, warm_done=12)             # this stream's frame drawn: the fade starts

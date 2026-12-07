@@ -805,7 +805,14 @@ User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runti
 - `tests/test_visualizer_prepared_reveal.py` — first use prepares on hidden frames, the reveal waits (with a deadline
   counted from the last completed preparation unit); R-180: the render host counts each unit and first draw per
   activation, and a slow-but-alive target extends the 6 s activation deadline (bounded, never for an uncommitted
-  worker target) instead of reloading the displays (negative control: the same live target is failed);
+  worker target) instead of reloading the displays (negative control: the same live target is failed); ABI 59: a unit
+  priming on the native job thread (seconds, no unit completing) holds the reveal and keeps the deadline alive while
+  it runs, within the same bound;
+- `tests/test_native_warm_units.py` — step 6 (ABI 53, 59), the C++ read as text with a negative control per rule: a
+  build queues its pipelines as warm units, a record never draws with one left, a warming record's ask, the step's
+  budget and latched failure, the drawn edge, the content status's 24 values in order; ABI 59: a unit still priming
+  on the job thread holds the step (no record counted, no frame asked), a build's primes go with it, and the waited
+  unit's wake is never lost;
 - `tests/test_gl_program_cache.py` — R-180's follow-up, the program binary cache behind the one link owner
   (`gl_resources._link`), on a real offscreen context: a miss compiles, links and saves once (one INFO line); a hit
   loads with no compile or link and draws the same pixel (negative control: with the store disabled the same case

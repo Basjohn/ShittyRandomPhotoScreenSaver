@@ -6,6 +6,7 @@
 #include "gl_sampler_state.h" // N5.2h: Qt 6.12.0 sets no sampler state on a multisampled texture
 #include "gpu_timer.h"    // N5.2h: a record's unit brackets (GpuUnitScope; null unless time_scene_passes)
 #include "item_notifier.h"
+#include "pipeline_prime.h" // ABI 59
 #include "job_service.h"
 #include "rhi_owned.h"
 
@@ -5364,6 +5365,7 @@ int ModeContent::liveResources() const
 void ModeContent::releasePipelines()
 {
     // ABI 53: the queued creates name the pipelines going below (the stages' too): they go first.
+    dropPrimes();                             // ABI 59: and their primes (a unit in flight ends alone)
     const bool warming = m_warmNext < m_warmUnits.size();
     m_warmUnits.clear();
     m_warmNext = 0;
@@ -7573,6 +7575,7 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
     // ABI 53 (step 6, N3.6 Lifetime): every pipeline below but the surface's clear is configured here and its create
     // queued as a warm-up unit (warmStep runs them at the next records, none of which draws), counted as an object now
     // (released with the build either way). The surface's clear is created here: a record that draws nothing uses it.
+    dropPrimes();                             // ABI 59: a previous build's (its units name objects gone)
     m_warmUnits.clear();
     m_warmNext = 0;
     // Audit M2: the warm reading is this build's own (a Stale rebuild's too); the lifetime totals stay.
@@ -7583,6 +7586,11 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
     m_warm.createNs = 0;
     m_warm.maxCreateNs = 0;
     m_warm.fast = 0;
+    m_warm.primed = 0;                        // ABI 59
+    m_warm.primeNs = 0;
+    m_warm.primeWaits = 0;
+    m_warm.primeFallbacks = 0;
+    m_warm.primeSkipped = 0;
     const auto queued = [this](auto *pipeline, const QString &what) {
         WarmUnit unit;
         if constexpr (std::is_same_v<std::remove_pointer_t<decltype(pipeline)>, QRhiComputePipeline>)
@@ -7986,6 +7994,8 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
     }
     m_warmPostReleases = m_post.pipelineReleases(); // ABI 53: the stages' objects the queued creates name
     m_warm.buildUnits = qint64(m_warmUnits.size()); // M2
+    if (ok)
+        queuePrimes(rhi);                     // ABI 59: the units' twins on the job thread, ahead of the records
     return finish(ok);
 }
 
@@ -8602,6 +8612,9 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
     }
     QElapsedTimer spent;
     spent.start();
+    // ABI 59: a unit still priming on the job thread holds the record (explicit warm-all creates it in-frame).
+    if (!all && primeHolds(m_warmNext))
+        return Warm::Waiting;
     ++m_warm.records;                         // M2: a record the build spent warming
     do {
         const WarmUnit &unit = m_warmUnits.at(m_warmNext++);
@@ -8626,9 +8639,83 @@ ModeContent::Warm ModeContent::warmStep(QRhi *rhi, const ColorTarget &target, bo
         m_warm.fast += ns < kFastPipelineCreateNs ? 1 : 0;
         ++m_warm.totalCreated;                // the content's lifetime
         m_warm.totalCreateNs += ns;
-    } while (m_warmNext < m_warmUnits.size() && (all || spent.nsecsElapsed() < kWarmRecordBudgetNs));
+    } while (m_warmNext < m_warmUnits.size() && (all || spent.nsecsElapsed() < kWarmRecordBudgetNs)
+             && (all || !primeHolds(m_warmNext)));
+    if (m_warmNext >= m_warmUnits.size())
+        dropPrimes();                         // ABI 59: every unit created: the batch is spent
     noteWarm();
     return Warm::Ran;
+}
+
+// ABI 59: how long the warm step waits on one unit's prime before it creates the unit in-frame (D9's in-frame form):
+// past a cold compile of the heaviest pack seen (3.8 s, rung 1) and a queue of other displays' units ahead of it.
+constexpr qint64 kPrimeWaitNs = 15000000000;
+
+void ModeContent::queuePrimes(QRhi *rhi)
+{
+    dropPrimes();
+    if (m_warmUnits.isEmpty())
+        return;
+    const std::shared_ptr<JobService> &service = jobService(rhi);
+    if (!service)
+        return;                               // OpenGL, a device without a job queue, or a service that failed
+    QList<PrimeRecipe> recipes;
+    recipes.reserve(m_warmUnits.size());
+    for (const WarmUnit &unit : m_warmUnits)
+        recipes.append(unit.compute ? primeRecipe(unit.compute) : primeRecipe(unit.graphics));
+    auto batch = std::make_shared<PrimeBatch>(std::move(recipes), m_source->notifier(), m_source->primeProgress());
+    if (batch->usable() == 0 || !service->submitPrimes(batch))
+        return;                               // nothing to prime: every unit is created in-frame as before
+    m_prime = std::move(batch);
+    m_primeService = service;
+    m_primeWaitUnit = -1;
+}
+
+void ModeContent::dropPrimes()
+{
+    if (!m_prime)
+        return;
+    m_prime->release();                       // nothing pending runs; a unit in flight ends alone, unheard
+    if (m_primeService)
+        m_primeService->dropPrimes(m_prime);
+    m_prime.reset();
+    m_primeService.reset();
+    m_primeWaitUnit = -1;
+}
+
+bool ModeContent::primeHolds(qsizetype unit)
+{
+    if (!m_prime || unit >= m_prime->size())
+        return false;
+    const auto counted = [this, unit](PrimeState state) {
+        if (state == PrimeState::Primed) {
+            ++m_warm.primed;
+            m_warm.primeNs += m_prime->primeNs(unit);
+        } else {
+            ++m_warm.primeSkipped;
+        }
+        return false;
+    };
+    PrimeState state = m_prime->state(unit);
+    if (primeTerminal(state))
+        return counted(state);
+    const qint64 now = jobClockNs();
+    if (m_primeWaitUnit != unit) {
+        m_primeWaitUnit = unit;
+        m_primeWaitSinceNs = now;
+        ++m_warm.primeWaits;
+        noteWarm();                           // an edge per waited unit, never per record
+    }
+    if (now - m_primeWaitSinceNs >= kPrimeWaitNs) {
+        m_prime->claim(unit);                 // a Pending unit is never primed now; a Running one ends alone
+        ++m_warm.primeFallbacks;
+        return false;
+    }
+    // Named before the last look: the job thread's end of this unit either sees the name (and asks for the next
+    // record) or ended before this look (which then sees it).
+    m_prime->await(unit);
+    state = m_prime->state(unit);
+    return primeTerminal(state) ? counted(state) : true;
 }
 
 void ModeContent::noteWarm()
@@ -8730,7 +8817,8 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     // Never drawn with a create still queued; use the same warm-all decision that ran the units in this record.
     const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !warmAll);
     const bool draw = m_draw && withPasses && !warming; // packed by keepsTarget for this record
-    if (warming && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {
+    if (warming && warm != Warm::Waiting
+        && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {
         // Audit H1: a warming content with no next frame coming asks for the warm-up's next record, one edge per
         // warming record (the coalesced update() a publication makes; its sync records: askWarmRecord). A still has no
         // frames; a stream at rest (paused, a settings edit, a relayout or a device change under a held frame) brought

@@ -3,6 +3,7 @@
 #include "rhi_owned.h"
 
 #include "mode_content.h" // TextureImage, rgba8TextureBytes
+#include "pipeline_prime.h" // ABI 59
 
 #include <rhi/qrhi.h>
 #include <rhi/qrhi_platform.h>
@@ -316,6 +317,17 @@ bool JobService::submit(const std::shared_ptr<UploadJob> &job)
     if (!job || failed() || stopped())
         return false;
     QMutexLocker lock(&m_mutex);
+    if (!startedLocked())
+        return false;
+    job->submittedNs = jobClockNs();
+    m_queue.append(job);
+    g_queued.fetchAndAddRelaxed(1);
+    m_wake.wakeOne();
+    return true;
+}
+
+bool JobService::startedLocked()
+{
     if (m_quit)
         return false;
     if (!m_started) {
@@ -331,11 +343,51 @@ bool JobService::submit(const std::shared_ptr<UploadJob> &job)
             return false;
         }
     }
-    job->submittedNs = jobClockNs();
-    m_queue.append(job);
-    g_queued.fetchAndAddRelaxed(1);
+    return true;
+}
+
+bool JobService::submitPrimes(const std::shared_ptr<PrimeBatch> &batch)
+{
+    if (!batch || failed() || stopped())
+        return false;
+    QMutexLocker lock(&m_mutex);
+    if (!startedLocked())
+        return false;
+    m_primes.append(batch);
+    ++m_primeBatches;
     m_wake.wakeOne();
     return true;
+}
+
+void JobService::dropPrimes(const std::shared_ptr<PrimeBatch> &batch)
+{
+    QMutexLocker lock(&m_mutex);
+    m_primes.removeAll(batch);                // a unit in flight holds its batch until it ends
+    if (idleLocked())
+        m_idle.wakeAll();
+}
+
+bool JobService::primeWorkLocked()
+{
+    for (qsizetype i = m_primes.size() - 1; i >= 0; --i) {
+        if (!m_primes.at(i)->hasPending())
+            m_primes.removeAt(i);             // released, or every unit taken
+    }
+    return !m_primes.isEmpty();
+}
+
+std::shared_ptr<PrimeBatch> JobService::takePrimeLocked(qsizetype *unit)
+{
+    while (!m_primes.isEmpty()) {
+        std::shared_ptr<PrimeBatch> batch = m_primes.takeFirst();
+        *unit = batch->takeNext();
+        if (*unit < 0)
+            continue;                         // spent or released: it leaves the queue
+        if (batch->hasPending())
+            m_primes.append(batch);           // the batches in turn, one unit each
+        return batch;
+    }
+    return {};
 }
 
 bool JobService::startThread()
@@ -362,7 +414,10 @@ void JobService::release(quint64 id)
 
 bool JobService::idleLocked() const
 {
-    return m_queue.isEmpty() && m_releases.isEmpty() && !m_running;
+    bool primes = !m_primeRunning;
+    for (const std::shared_ptr<PrimeBatch> &batch : m_primes)
+        primes = primes && !batch->hasPending();
+    return m_queue.isEmpty() && m_releases.isEmpty() && !m_running && primes;
 }
 
 bool JobService::waitIdle(int timeoutMs)
@@ -382,7 +437,7 @@ void JobService::threadMain()
     g_threads.fetchAndAddRelaxed(1);
     QMutexLocker lock(&m_mutex);
     for (;;) {
-        while (m_queue.isEmpty() && m_releases.isEmpty() && !m_quit) {
+        while (m_queue.isEmpty() && m_releases.isEmpty() && !m_quit && !primeWorkLocked()) {
             m_idle.wakeAll();
             m_wake.wait(&m_mutex); // parked: no timeout, no polling; every return counted
             ++m_wakeups;
@@ -399,19 +454,30 @@ void JobService::threadMain()
             m_running = job;
             g_running.fetchAndAddRelaxed(1);
         }
+        // ABI 59: a warm unit's prime only on a turn that took no job (uploads and field jobs go first).
+        qsizetype unit = -1;
+        std::shared_ptr<PrimeBatch> prime = job ? std::shared_ptr<PrimeBatch>() : takePrimeLocked(&unit);
+        m_primeRunning = prime;
         lock.unlock();
         m_probe.hit();
         if (!releases.isEmpty())
             runReleases(releases);
         if (job)
             runJob(job);
+        if (prime)
+            runPrime(prime, unit);
         lock.relock();
         if (job) {
             m_running.reset();
             g_running.fetchAndAddRelaxed(-1);
         }
+        m_primeRunning.reset();
     }
-    // Quiesce (stop()): queued jobs are abandoned, pending releases are covered by the teardown below.
+    // Quiesce (stop()): queued jobs are abandoned, pending releases are covered by the teardown below; every unit still
+    // pending is abandoned (its content creates it in-frame, if it records again).
+    for (const std::shared_ptr<PrimeBatch> &batch : m_primes)
+        batch->abandonRest();
+    m_primes.clear();
     QList<std::shared_ptr<UploadJob>> queued;
     queued.swap(m_queue);
     g_queued.fetchAndAddRelaxed(-int(queued.size()));
@@ -451,30 +517,8 @@ void JobService::runJob(const std::shared_ptr<UploadJob> &job)
         return;
     }
     job->startedNs = jobClockNs();
-    bool setUp = false;
     QString setUpError;
-    {
-        QMutexLocker lock(&m_mutex);
-        setUp = m_setUp;
-        setUpError = m_setUpError;
-    }
-    if (!setUp && setUpError.isEmpty()) {
-        QString error;
-        setUp = m_backend->setUp(&error);
-        if (!setUp)
-            setUpError = error.isEmpty() ? QStringLiteral("the job backend could not be set up") : error;
-        QMutexLocker lock(&m_mutex);
-        m_setUp = setUp;
-        m_setUpError = setUpError;
-        if (!setUp)
-            m_failed.storeRelease(1); // fails closed: every later job runs in its in-frame form
-    }
-    if (setUp && m_backend->deviceLost()) {
-        // Audit N38 L1: a job queued behind the one that found the device lost never touches it again.
-        setUp = false;
-        setUpError = QStringLiteral("the device is lost");
-    }
-    if (!setUp) {
+    if (!backendReady(&setUpError)) {
         job->finishedNs = jobClockNs(); // every field before the state's edge (the consumer reads after it)
         job->fail(QStringLiteral("the job service failed: %1").arg(setUpError));
         {
@@ -562,6 +606,57 @@ void JobService::runJob(const std::shared_ptr<UploadJob> &job)
     }
     job->notifyFinished(); // the latch is set: the consumer's item asks for a frame
     logJob(*job);
+}
+
+bool JobService::backendReady(QString *error)
+{
+    bool setUp = false;
+    {
+        QMutexLocker lock(&m_mutex);
+        setUp = m_setUp;
+        *error = m_setUpError;
+    }
+    if (!setUp && error->isEmpty()) {
+        QString why;
+        setUp = m_backend->setUp(&why);
+        if (!setUp)
+            *error = why.isEmpty() ? QStringLiteral("the job backend could not be set up") : why;
+        QMutexLocker lock(&m_mutex);
+        m_setUp = setUp;
+        m_setUpError = *error;
+        if (!setUp)
+            m_failed.storeRelease(1); // fails closed: every later job runs in its in-frame form
+    }
+    if (setUp && m_backend->deviceLost()) {
+        // Audit N38 L1: a job queued behind the one that found the device lost never touches it again.
+        setUp = false;
+        *error = QStringLiteral("the device is lost");
+    }
+    return setUp;
+}
+
+void JobService::runPrime(const std::shared_ptr<PrimeBatch> &batch, qsizetype unit)
+{
+    QString error;
+    bool skipped = false;
+    bool primed = false;
+    QElapsedTimer timer;
+    timer.start();
+    if (backendReady(&error) && !m_abandon.loadAcquire())
+        primed = m_backend->prime(batch->recipe(unit), &skipped, &error);
+    else
+        skipped = true;                       // nothing compiled: the render thread creates it in-frame
+    const qint64 ns = timer.nsecsElapsed();
+    const PrimeState state = primed ? PrimeState::Primed : skipped ? PrimeState::Skipped : PrimeState::Failed;
+    batch->finish(unit, state, ns);
+    QMutexLocker lock(&m_mutex);
+    m_primed += primed ? 1 : 0;
+    m_primeSkipped += state == PrimeState::Skipped ? 1 : 0;
+    m_primeFailed += state == PrimeState::Failed ? 1 : 0;
+    if (primed) {
+        m_primeNs += ns;
+        m_primeMaxNs = qMax(m_primeMaxNs, ns);
+    }
 }
 
 void JobService::runReleases(const QList<quint64> &ids)
@@ -683,6 +778,17 @@ QJsonObject JobService::stateJson(bool withLog) const
     o.insert(QStringLiteral("abandoned"), double(m_abandoned));
     o.insert(QStringLiteral("destroyed"), double(m_destroyed));
     o.insert(QStringLiteral("releases_done"), double(m_releasesDone));
+    // ABI 59: the warm-up class (the units primed, skipped and failed, the primed units' compile time and longest).
+    QJsonObject primes;
+    primes.insert(QStringLiteral("batches"), double(m_primeBatches));
+    primes.insert(QStringLiteral("queued_batches"), int(m_primes.size()));
+    primes.insert(QStringLiteral("running"), bool(m_primeRunning));
+    primes.insert(QStringLiteral("primed"), double(m_primed));
+    primes.insert(QStringLiteral("skipped"), double(m_primeSkipped));
+    primes.insert(QStringLiteral("failed"), double(m_primeFailed));
+    primes.insert(QStringLiteral("prime_ms"), double(m_primeNs) / 1e6);
+    primes.insert(QStringLiteral("max_prime_ms"), double(m_primeMaxNs) / 1e6);
+    o.insert(QStringLiteral("primes"), primes);
     o.insert(QStringLiteral("backend"), m_backend->stateJson());
     if (!m_stopRecord.isEmpty())
         o.insert(QStringLiteral("stop"), m_stopRecord);
@@ -952,8 +1058,29 @@ public:
             m_rhi->finish(); // outside a frame: waits for its queue, then runs its deferred releases
     }
 
+    // ABI 59: the twin on this QRhi; its deferred releases run at once (no frame of this QRhi is in flight: a job waits
+    // for its own GPU work before it returns).
+    bool prime(const PrimeRecipe &recipe, bool *skipped, QString *error) override
+    {
+        if (!m_rhi) {
+            *skipped = true;
+            *error = QStringLiteral("no job QRhi");
+            return false;
+        }
+        if (!m_workshop)
+            m_workshop.reset(new PrimeWorkshop(m_rhi.get()));
+        const bool ok = m_workshop->prime(recipe, skipped, error);
+        m_rhi->finish();
+        QMutexLocker lock(&m_factsMutex);
+        ++m_primes;
+        m_workshopPasses = m_workshop->renderPasses();
+        m_workshopSets = m_workshop->bindingSets();
+        return ok;
+    }
+
     void tearDown() override
     {
+        m_workshop.reset();                   // ABI 59: its twins and stand-ins, before their QRhi
         for (auto it = m_textures.begin(); it != m_textures.end(); ++it)
             delete it.value();
         m_textures.clear();
@@ -996,6 +1123,9 @@ public:
         o.insert(QStringLiteral("device_lost"), m_deviceLost.loadRelaxed() != 0);
         o.insert(QStringLiteral("uploads"), double(m_uploads));
         o.insert(QStringLiteral("field_jobs"), double(m_fieldJobs)); // ABI 43
+        o.insert(QStringLiteral("primes"), double(m_primes));          // ABI 59
+        o.insert(QStringLiteral("prime_render_passes"), m_workshopPasses);
+        o.insert(QStringLiteral("prime_binding_sets"), m_workshopSets);
         o.insert(QStringLiteral("torn_down"), m_tornDown);
         return o;
     }
@@ -1052,6 +1182,10 @@ private:
     qint64 m_uploads = 0;
     qint64 m_fieldJobs = 0;                      // ABI 43
     FieldRecorder m_fields;                      // ABI 43: job thread only, released before its QRhi
+    std::unique_ptr<PrimeWorkshop> m_workshop;   // ABI 59: job thread only, released before its QRhi
+    qint64 m_primes = 0;                         // under m_factsMutex
+    int m_workshopPasses = 0;
+    int m_workshopSets = 0;
     bool m_tornDown = false;
 };
 

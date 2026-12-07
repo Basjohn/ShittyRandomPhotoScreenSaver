@@ -1,5 +1,6 @@
 #include "pipeline_prime.h"
 
+#include "job_service.h"
 #include "vulkan_context.h"
 
 #include <rhi/qrhi.h>
@@ -17,6 +18,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <type_traits>
 
 #include <vulkan/vulkan.h>
 
@@ -511,6 +513,506 @@ QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray 
     const QStringList destroyed = device->destroy();
     result.insert(QStringLiteral("device_destroy"), QJsonArray::fromStringList(destroyed));
     return finish({});
+}
+
+// ------------------------------------------------------------------------------------------------- rung 2 (ABI 59)
+
+namespace {
+
+// The binding's data: QRhiShaderResourceBinding holds one Data and nothing else, and Qt gives no public reader of the
+// dynamic-offset flag (serializedLayoutDescription leaves it out; Vulkan's descriptor type depends on it).
+static_assert(std::is_standard_layout_v<QRhiShaderResourceBinding>);
+static_assert(sizeof(QRhiShaderResourceBinding) == sizeof(QRhiShaderResourceBinding::Data));
+const QRhiShaderResourceBinding::Data &bindingData(const QRhiShaderResourceBinding &binding)
+{
+    return *reinterpret_cast<const QRhiShaderResourceBinding::Data *>(&binding);
+}
+
+bool recipeBindings(const QRhiShaderResourceBindings *set, PrimeRecipe *recipe)
+{
+    if (!set) {
+        recipe->why = QStringLiteral("no binding set");
+        return false;
+    }
+    for (auto it = set->cbeginBindings(); it != set->cendBindings(); ++it) {
+        const QRhiShaderResourceBinding::Data &d = bindingData(*it);
+        PrimeBinding b;
+        b.binding = d.binding;
+        b.stages = quint32(d.stage.toInt());
+        b.type = int(d.type);
+        b.count = d.arraySize();
+        if (d.type == QRhiShaderResourceBinding::UniformBuffer) {
+            b.dynamicOffset = d.u.ubuf.hasDynamicOffset;
+            b.size = d.u.ubuf.maybeSize;
+        }
+        if (b.count < 1 || b.count > QRhiShaderResourceBinding::Data::MAX_TEX_SAMPLER_ARRAY_SIZE) {
+            recipe->why = QStringLiteral("binding %1: an array of %2").arg(b.binding).arg(b.count);
+            return false;
+        }
+        recipe->bindings.append(b);
+    }
+    return true;
+}
+
+// VkFormat (the serialized render pass's) to the texture format Qt maps to it; false for one the twin does not make.
+bool textureFormat(quint32 vk, QRhiTexture::Format *format, bool *srgb)
+{
+    *srgb = false;
+    switch (vk) {
+    case VK_FORMAT_R8G8B8A8_SRGB: *srgb = true; Q_FALLTHROUGH();
+    case VK_FORMAT_R8G8B8A8_UNORM: *format = QRhiTexture::RGBA8; return true;
+    case VK_FORMAT_B8G8R8A8_SRGB: *srgb = true; Q_FALLTHROUGH();
+    case VK_FORMAT_B8G8R8A8_UNORM: *format = QRhiTexture::BGRA8; return true;
+    case VK_FORMAT_R8_SRGB: *srgb = true; Q_FALLTHROUGH();
+    case VK_FORMAT_R8_UNORM: *format = QRhiTexture::R8; return true;
+    case VK_FORMAT_R8G8_SRGB: *srgb = true; Q_FALLTHROUGH();
+    case VK_FORMAT_R8G8_UNORM: *format = QRhiTexture::RG8; return true;
+    case VK_FORMAT_R16_UNORM: *format = QRhiTexture::R16; return true;
+    case VK_FORMAT_R16G16_UNORM: *format = QRhiTexture::RG16; return true;
+    case VK_FORMAT_R16G16B16A16_SFLOAT: *format = QRhiTexture::RGBA16F; return true;
+    case VK_FORMAT_R32G32B32A32_SFLOAT: *format = QRhiTexture::RGBA32F; return true;
+    case VK_FORMAT_R16_SFLOAT: *format = QRhiTexture::R16F; return true;
+    case VK_FORMAT_R32_SFLOAT: *format = QRhiTexture::R32F; return true;
+    case VK_FORMAT_A2B10G10R10_UNORM_PACK32: *format = QRhiTexture::RGB10A2; return true;
+    case VK_FORMAT_R8_SINT: *format = QRhiTexture::R8SI; return true;
+    case VK_FORMAT_R32_SINT: *format = QRhiTexture::R32SI; return true;
+    case VK_FORMAT_R32G32_SINT: *format = QRhiTexture::RG32SI; return true;
+    case VK_FORMAT_R32G32B32A32_SINT: *format = QRhiTexture::RGBA32SI; return true;
+    case VK_FORMAT_R8_UINT: *format = QRhiTexture::R8UI; return true;
+    case VK_FORMAT_R32_UINT: *format = QRhiTexture::R32UI; return true;
+    case VK_FORMAT_R32G32_UINT: *format = QRhiTexture::RG32UI; return true;
+    case VK_FORMAT_R32G32B32A32_UINT: *format = QRhiTexture::RGBA32UI; return true;
+    case VK_FORMAT_D16_UNORM: *format = QRhiTexture::D16; return true;
+    case VK_FORMAT_X8_D24_UNORM_PACK32: *format = QRhiTexture::D24; return true;
+    case VK_FORMAT_D24_UNORM_S8_UINT: *format = QRhiTexture::D24S8; return true;
+    case VK_FORMAT_D32_SFLOAT: *format = QRhiTexture::D32F; return true;
+    case VK_FORMAT_D32_SFLOAT_S8_UINT: *format = QRhiTexture::D32FS8; return true;
+    default: return false;
+    }
+}
+
+QByteArray wordsKey(const QList<quint32> &words)
+{
+    return QByteArray(reinterpret_cast<const char *>(words.constData()), words.size() * qsizetype(sizeof(quint32)));
+}
+
+constexpr int kMaxTwins = 64;            // render pass twins and binding sets kept; past it the cache starts again
+constexpr quint32 kStandInUniformBytes = 65536;
+constexpr quint32 kStandInStorageBytes = 256;
+
+} // namespace
+
+PrimeRecipe primeRecipe(const QRhiGraphicsPipeline *p)
+{
+    PrimeRecipe r;
+    r.flags = p->flags();
+    r.topology = p->topology();
+    r.cullMode = p->cullMode();
+    r.frontFace = p->frontFace();
+    for (auto it = p->cbeginTargetBlends(); it != p->cendTargetBlends(); ++it)
+        r.blends.append(*it);
+    r.depthTest = p->hasDepthTest();
+    r.depthWrite = p->hasDepthWrite();
+    r.depthClamp = p->hasDepthClamp();
+    r.depthOp = p->depthOp();
+    r.stencilTest = p->hasStencilTest();
+    r.stencilFront = p->stencilFront();
+    r.stencilBack = p->stencilBack();
+    r.stencilReadMask = p->stencilReadMask();
+    r.stencilWriteMask = p->stencilWriteMask();
+    r.sampleCount = p->sampleCount();
+    r.lineWidth = p->lineWidth();
+    r.depthBias = p->depthBias();
+    r.slopeScaledDepthBias = p->slopeScaledDepthBias();
+    r.patchControlPointCount = p->patchControlPointCount();
+    r.polygonMode = p->polygonMode();
+    for (auto it = p->cbeginShaderStages(); it != p->cendShaderStages(); ++it)
+        r.stages.append(*it);
+    r.input = p->vertexInputLayout();
+    if (p->multiViewCount() >= 2) {
+        r.why = QStringLiteral("a multiview pipeline");
+        return r;
+    }
+    const QRhiRenderPassDescriptor *pass = p->renderPassDescriptor();
+    if (!pass) {
+        r.why = QStringLiteral("no render pass");
+        return r;
+    }
+    const QVector<quint32> format = pass->serializedFormat();
+    r.renderPass = QList<quint32>(format.cbegin(), format.cend());
+    if (!recipeBindings(p->shaderResourceBindings(), &r))
+        return r;
+    r.usable = true;
+    return r;
+}
+
+PrimeRecipe primeRecipe(const QRhiComputePipeline *p)
+{
+    PrimeRecipe r;
+    r.compute = true;
+    r.computeFlags = p->flags();
+    r.computeStage = p->shaderStage();
+    if (!recipeBindings(p->shaderResourceBindings(), &r))
+        return r;
+    r.usable = true;
+    return r;
+}
+
+PrimeBatch::PrimeBatch(QList<PrimeRecipe> recipes, std::shared_ptr<JobNotifier> notifier,
+                       std::shared_ptr<PrimeProgress> progress)
+    : m_recipes(std::move(recipes)),
+      m_states(new QAtomicInteger<int>[size_t(qMax<qsizetype>(1, m_recipes.size()))]),
+      m_ns(new qint64[size_t(qMax<qsizetype>(1, m_recipes.size()))]()),
+      m_notifier(std::move(notifier)),
+      m_progress(std::move(progress))
+{
+    for (qsizetype i = 0; i < m_recipes.size(); ++i) {
+        const bool usable = m_recipes.at(i).usable;
+        m_usable += usable ? 1 : 0;
+        m_states[i].storeRelaxed(int(usable ? PrimeState::Pending : PrimeState::Skipped));
+    }
+}
+
+qsizetype PrimeBatch::takeNext()
+{
+    if (released())
+        return -1;
+    while (m_next < m_recipes.size()) {
+        const qsizetype unit = m_next++;
+        if (m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Running))) {
+            if (m_progress) {
+                m_progress->running.fetchAndAddOrdered(1);
+                m_progress->edges.fetchAndAddOrdered(1);
+            }
+            return unit;
+        }
+    }
+    return -1;
+}
+
+bool PrimeBatch::hasPending() const
+{
+    if (released())
+        return false;
+    for (qsizetype unit = m_next; unit < m_recipes.size(); ++unit) {
+        if (state(unit) == PrimeState::Pending)
+            return true;
+    }
+    return false;
+}
+
+void PrimeBatch::finish(qsizetype unit, PrimeState state, qint64 ns)
+{
+    m_ns[unit] = ns;                          // before the state's edge (the render thread reads it after)
+    m_states[unit].storeOrdered(int(state));
+    if (m_progress) {
+        m_progress->edges.fetchAndAddOrdered(1);
+        m_progress->running.fetchAndAddOrdered(-1);
+    }
+    // The render thread named this unit before its last look at the state: it asks for no frame of its own while it
+    // waits, so this end asks for its next record (the item's queued update; nothing once the item is gone).
+    if (m_awaited.loadOrdered() == int(unit) && m_awaited.testAndSetOrdered(int(unit), -1) && m_notifier
+        && !released())
+        m_notifier->jobFinished();
+}
+
+void PrimeBatch::abandonRest()
+{
+    for (qsizetype unit = 0; unit < m_recipes.size(); ++unit)
+        m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Abandoned));
+}
+
+bool PrimeBatch::claim(qsizetype unit)
+{
+    return m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Abandoned));
+}
+
+void PrimeBatch::release()
+{
+    m_released.storeRelease(1);
+    abandonRest();
+}
+
+PrimeWorkshop::~PrimeWorkshop()
+{
+    clearSets();
+    clearPasses();
+    while (!m_standIns.isEmpty())
+        delete m_standIns.takeLast();
+}
+
+void PrimeWorkshop::clearPasses()
+{
+    for (auto it = m_passes.begin(); it != m_passes.end(); ++it) {
+        while (!it->owned.isEmpty())
+            delete it->owned.takeLast();
+    }
+    m_passes.clear();
+}
+
+void PrimeWorkshop::clearSets()
+{
+    for (auto it = m_sets.begin(); it != m_sets.end(); ++it)
+        delete it.value();
+    m_sets.clear();
+}
+
+bool PrimeWorkshop::standIns(QString *error)
+{
+    if (m_sampler)
+        return true;
+    auto own = [this](auto *resource) {
+        m_standIns.append(resource);
+        return resource;
+    };
+    m_uniform = own(m_rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, kStandInUniformBytes));
+    m_storage = own(m_rhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::StorageBuffer, kStandInStorageBytes));
+    m_sampled = own(m_rhi->newTexture(QRhiTexture::RGBA8, QSize(1, 1)));
+    m_image = own(m_rhi->newTexture(QRhiTexture::RGBA8, QSize(1, 1), 1, QRhiTexture::UsedWithLoadStore));
+    QRhiSampler *sampler = own(m_rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None,
+                                                 QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
+    m_uniform->setName(QByteArrayLiteral("srpss core prime stand-in uniform"));
+    m_storage->setName(QByteArrayLiteral("srpss core prime stand-in storage"));
+    m_sampled->setName(QByteArrayLiteral("srpss core prime stand-in texture"));
+    m_image->setName(QByteArrayLiteral("srpss core prime stand-in image"));
+    if (!m_uniform->create() || !m_storage->create() || !m_sampled->create() || !m_image->create()
+        || !sampler->create()) {
+        while (!m_standIns.isEmpty())
+            delete m_standIns.takeLast();
+        m_uniform = m_storage = nullptr;
+        m_sampled = m_image = nullptr;
+        *error = QStringLiteral("the prime's stand-ins could not be created");
+        return false;
+    }
+    m_sampler = sampler;
+    return true;
+}
+
+QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format, bool *skipped, QString *error)
+{
+    const QByteArray key = wordsKey(format);
+    const auto found = m_passes.constFind(key);
+    if (found != m_passes.cend())
+        return found->renderPass;
+    *skipped = true;                          // until the twin is made alike
+    // Qt's serialized form (QVkRenderPassDescriptor::updateSerializedFormat): seven counts and flags, then per colour
+    // attachment its index and eight words (format, samples, load, store, stencil load, stencil store, initial and
+    // final layout), the depth-stencil's likewise, then the resolves' (an unused one's index VK_ATTACHMENT_UNUSED).
+    if (format.size() < 7) {
+        *error = QStringLiteral("the render pass's serialized form is short");
+        return nullptr;
+    }
+    const quint32 colours = format[1], resolves = format[2];
+    const bool depth = format[3] != 0;
+    if (format[4] || format[5] || format[6]) {
+        *error = QStringLiteral("a depth resolve, shading-rate map or multiview render pass");
+        return nullptr;
+    }
+    if (colours > 8 || resolves != colours
+        || format.size() != 7 + 9 * qsizetype(colours + resolves + (depth ? 1 : 0))) {
+        *error = QStringLiteral("the render pass's serialized form does not read");
+        return nullptr;
+    }
+    const auto entry = [&format](qsizetype index, int word) { return format[7 + 9 * index + 1 + word]; };
+    const auto index = [&format](qsizetype index) { return format[7 + 9 * index]; };
+    const auto flagsOf = [](bool srgb) {
+        return srgb ? QRhiTexture::Flags(QRhiTexture::RenderTarget | QRhiTexture::sRGB)
+                    : QRhiTexture::Flags(QRhiTexture::RenderTarget);
+    };
+    Pass pass;
+    auto own = [&pass](auto *resource) {
+        pass.owned.append(resource);
+        return resource;
+    };
+    const QSize size(16, 16);
+    QString why;
+    QList<QRhiColorAttachment> attachments;
+    QRhiTextureRenderTargetDescription description;
+    QRhiTextureRenderTarget::Flags targetFlags;
+    for (quint32 c = 0; c < colours && why.isEmpty(); ++c) {
+        QRhiTexture::Format f;
+        bool srgb = false;
+        if (!textureFormat(entry(c, 0), &f, &srgb)) {
+            why = QStringLiteral("colour attachment %1: VkFormat %2").arg(c).arg(entry(c, 0));
+            break;
+        }
+        if (entry(c, 2) == VK_ATTACHMENT_LOAD_OP_LOAD)
+            targetFlags |= QRhiTextureRenderTarget::PreserveColorContents;
+        QRhiColorAttachment attachment(own(m_rhi->newTexture(f, size, int(entry(c, 1)), flagsOf(srgb))));
+        const qsizetype resolve = qsizetype(colours) + (depth ? 1 : 0) + c;
+        if (index(resolve) != VK_ATTACHMENT_UNUSED) {
+            if (!textureFormat(entry(resolve, 0), &f, &srgb)) {
+                why = QStringLiteral("resolve attachment %1: VkFormat %2").arg(c).arg(entry(resolve, 0));
+                break;
+            }
+            attachment.setResolveTexture(own(m_rhi->newTexture(f, size, 1, flagsOf(srgb))));
+        }
+        attachments.append(attachment);
+    }
+    if (why.isEmpty() && depth) {
+        QRhiTexture::Format f;
+        bool srgb = false;
+        if (!textureFormat(entry(colours, 0), &f, &srgb)) {
+            why = QStringLiteral("the depth attachment's VkFormat %1").arg(entry(colours, 0));
+        } else {
+            description.setDepthTexture(own(m_rhi->newTexture(f, size, int(entry(colours, 1)),
+                                                              QRhiTexture::RenderTarget)));
+            if (entry(colours, 2) == VK_ATTACHMENT_LOAD_OP_LOAD)
+                targetFlags |= QRhiTextureRenderTarget::PreserveDepthStencilContents;
+            if (entry(colours, 3) != VK_ATTACHMENT_STORE_OP_STORE)
+                targetFlags |= QRhiTextureRenderTarget::DoNotStoreDepthStencilContents;
+        }
+    }
+    bool made = why.isEmpty();
+    for (QRhiResource *resource : pass.owned)   // the attachments only, so far
+        made = made && static_cast<QRhiTexture *>(resource)->create();
+    if (made) {
+        description.setColorAttachments(attachments.cbegin(), attachments.cend());
+        QRhiTextureRenderTarget *target = own(m_rhi->newTextureRenderTarget(description, targetFlags));
+        pass.renderPass = own(target->newCompatibleRenderPassDescriptor());
+        target->setRenderPassDescriptor(pass.renderPass);
+        made = target->create();
+        const QVector<quint32> twin = pass.renderPass->serializedFormat();
+        if (made && !(twin.size() == format.size() && std::equal(twin.cbegin(), twin.cend(), format.cbegin()))) {
+            why = QStringLiteral("the render pass twin's serialized form differs");
+            made = false;
+        }
+    }
+    if (!made) {
+        *error = why.isEmpty() ? QStringLiteral("the render pass twin's attachments could not be created") : why;
+        while (!pass.owned.isEmpty())
+            delete pass.owned.takeLast();
+        return nullptr;
+    }
+    if (m_passes.size() >= kMaxTwins)
+        clearPasses();                        // no twin pipeline outlives its prime: nothing names them
+    *skipped = false;
+    return m_passes.insert(key, pass)->renderPass;
+}
+
+QRhiShaderResourceBindings *PrimeWorkshop::bindingSet(const QList<PrimeBinding> &bindings, bool *skipped,
+                                                      QString *error)
+{
+    QList<quint32> words;
+    for (const PrimeBinding &b : bindings) {
+        words << quint32(b.binding) << b.stages << quint32(b.type) << quint32(b.count) << quint32(b.dynamicOffset)
+              << b.size;
+    }
+    const QByteArray key = wordsKey(words);
+    if (QRhiShaderResourceBindings *found = m_sets.value(key))
+        return found;
+    using B = QRhiShaderResourceBinding;
+    QList<B> list;
+    // An array's entries, kept while the set is made (the binding copies them).
+    QList<QList<B::TextureAndSampler>> arrays;
+    QList<QList<QRhiTexture *>> textureArrays;
+    for (const PrimeBinding &b : bindings) {
+        const B::StageFlags stages = B::StageFlags::fromInt(int(b.stages));
+        const quint32 bytes = b.size ? qMin(b.size, kStandInUniformBytes) : 256u;
+        switch (B::Type(b.type)) {
+        case B::UniformBuffer:
+            list.append(b.dynamicOffset ? B::uniformBufferWithDynamicOffset(b.binding, stages, m_uniform, bytes)
+                                        : B::uniformBuffer(b.binding, stages, m_uniform, 0, bytes));
+            break;
+        case B::SampledTexture:
+            if (b.count == 1) {
+                list.append(B::sampledTexture(b.binding, stages, m_sampled, m_sampler));
+            } else {
+                arrays.append(QList<B::TextureAndSampler>(b.count, B::TextureAndSampler{ m_sampled, m_sampler }));
+                list.append(B::sampledTextures(b.binding, stages, b.count, arrays.last().constData()));
+            }
+            break;
+        case B::Texture:
+            if (b.count == 1) {
+                list.append(B::texture(b.binding, stages, m_sampled));
+            } else {
+                textureArrays.append(QList<QRhiTexture *>(b.count, m_sampled));
+                list.append(B::textures(b.binding, stages, b.count, textureArrays.last().data()));
+            }
+            break;
+        case B::Sampler: list.append(B::sampler(b.binding, stages, m_sampler)); break;
+        case B::ImageLoad: list.append(B::imageLoad(b.binding, stages, m_image, 0)); break;
+        case B::ImageStore: list.append(B::imageStore(b.binding, stages, m_image, 0)); break;
+        case B::ImageLoadStore: list.append(B::imageLoadStore(b.binding, stages, m_image, 0)); break;
+        case B::BufferLoad: list.append(B::bufferLoad(b.binding, stages, m_storage)); break;
+        case B::BufferStore: list.append(B::bufferStore(b.binding, stages, m_storage)); break;
+        case B::BufferLoadStore: list.append(B::bufferLoadStore(b.binding, stages, m_storage)); break;
+        default:
+            *skipped = true;
+            *error = QStringLiteral("binding %1: type %2 has no stand-in").arg(b.binding).arg(b.type);
+            return nullptr;
+        }
+    }
+    std::unique_ptr<QRhiShaderResourceBindings> set(m_rhi->newShaderResourceBindings());
+    set->setBindings(list.cbegin(), list.cend());
+    if (!set->create()) {
+        *skipped = true;
+        *error = QStringLiteral("the binding set twin could not be created");
+        return nullptr;
+    }
+    if (m_sets.size() >= kMaxTwins)
+        clearSets();
+    return *m_sets.insert(key, set.release());
+}
+
+bool PrimeWorkshop::prime(const PrimeRecipe &recipe, bool *skipped, QString *error)
+{
+    *skipped = true;
+    if (!recipe.usable) {
+        *error = recipe.why;
+        return false;
+    }
+    if (!standIns(error))
+        return false;
+    QRhiShaderResourceBindings *set = bindingSet(recipe.bindings, skipped, error);
+    if (!set)
+        return false;
+    if (recipe.compute) {
+        std::unique_ptr<QRhiComputePipeline> pipeline(m_rhi->newComputePipeline());
+        pipeline->setFlags(recipe.computeFlags);
+        pipeline->setShaderStage(recipe.computeStage);
+        pipeline->setShaderResourceBindings(set);
+        *skipped = false;
+        if (!pipeline->create()) {
+            *error = QStringLiteral("the compute twin's create failed");
+            return false;
+        }
+        return true;                          // released here: the driver's cache keeps the compile
+    }
+    QRhiRenderPassDescriptor *pass = renderPass(recipe.renderPass, skipped, error);
+    if (!pass)
+        return false;
+    std::unique_ptr<QRhiGraphicsPipeline> pipeline(m_rhi->newGraphicsPipeline());
+    pipeline->setFlags(recipe.flags);
+    pipeline->setTopology(recipe.topology);
+    pipeline->setCullMode(recipe.cullMode);
+    pipeline->setFrontFace(recipe.frontFace);
+    pipeline->setTargetBlends(recipe.blends.cbegin(), recipe.blends.cend());
+    pipeline->setDepthTest(recipe.depthTest);
+    pipeline->setDepthWrite(recipe.depthWrite);
+    pipeline->setDepthClamp(recipe.depthClamp);
+    pipeline->setDepthOp(recipe.depthOp);
+    pipeline->setStencilTest(recipe.stencilTest);
+    pipeline->setStencilFront(recipe.stencilFront);
+    pipeline->setStencilBack(recipe.stencilBack);
+    pipeline->setStencilReadMask(recipe.stencilReadMask);
+    pipeline->setStencilWriteMask(recipe.stencilWriteMask);
+    pipeline->setSampleCount(recipe.sampleCount);
+    pipeline->setLineWidth(recipe.lineWidth);
+    pipeline->setDepthBias(recipe.depthBias);
+    pipeline->setSlopeScaledDepthBias(recipe.slopeScaledDepthBias);
+    pipeline->setPatchControlPointCount(recipe.patchControlPointCount);
+    pipeline->setPolygonMode(recipe.polygonMode);
+    pipeline->setShaderStages(recipe.stages.cbegin(), recipe.stages.cend());
+    pipeline->setVertexInputLayout(recipe.input);
+    pipeline->setShaderResourceBindings(set);
+    pipeline->setRenderPassDescriptor(pass);
+    *skipped = false;
+    if (!pipeline->create()) {
+        *error = QStringLiteral("the graphics twin's create failed");
+        return false;
+    }
+    return true;                              // released here: the driver's cache keeps the compile
 }
 
 } // namespace srpss_core
