@@ -266,3 +266,48 @@ def test_powershell_checked_helper_drains_both_streams_and_bounds_process_tree(t
         if pid_file.exists():
             for pid in json.loads(pid_file.read_text()):
                 subprocess.run(['taskkill', '/PID', str(pid), '/T', '/F'], capture_output=True, timeout=5, **flags)
+
+
+@pytest.mark.parametrize("native_ok", [True, False])
+def test_linux_products_wait_for_the_batch_own_native_core(monkeypatch, tmp_path, native_ok):
+    """A batch with the Linux native core builds the Linux products against that run: they start only once it is
+    published (6 and 7 Dec: dispatched at admission, they took the previous run's ID and the workflow refused it)."""
+    owner = runner.BuildProcessOwner()
+    order = []
+    linux_started = threading.Event()
+    monkeypatch.setattr(runner, "helper_build_status", lambda *_a: SimpleNamespace(needs_rebuild=False, fingerprint="f"))
+    def build(job, _preflight, *, process_owner, on_output=None):
+        order.append(("start", job.key))
+        linux_started.set()
+        on_output(_dispatch("dashboard" if job.key == "linux_dashboard" else "screensaver"))
+        on_output("[LINUX-BUILD] Following run 125\n")
+        return runner.JobResult(0, "Completed", tmp_path / "log", job.output_dir)
+    def remote_builds(_root, _cli, keys, _commit, _token, *, emit, on_admitted=None, **_kwargs):
+        assert "native_module_linux" in keys
+        if on_admitted is not None:
+            on_admitted()
+        order.append(("admitted",))
+        linux_started.wait(0.5)             # a product started at admission shows here, before the publication
+        results = {}
+        for key in keys:
+            ok = native_ok or key != "native_module_linux"
+            results[key] = remote.RemoteResult(key, 0 if ok else 1, "Completed" if ok else "Retrieval failed",
+                                               tmp_path / "log", tmp_path)
+            order.append(("published", key) if ok else ("failed", key))
+            emit("done", key, results[key])
+        return results
+    monkeypatch.setattr(runner, "run_job", build)
+    monkeypatch.setattr(remote, "run_remote_builds", remote_builds)
+    host = SimpleNamespace(_events=queue.Queue())
+    runner.BuildRunnerApp._github_pipeline_worker(host, runner.jobs_for_mode("github", tmp_path),
+        {"screensaver", "native_module_linux", "linux_dashboard"},
+        runner.PreflightResult(remote_commit=remote.PushedCommit("main", SHA, "fixture", SHA)), owner)
+    done = list(host._events.queue)
+    linux = next(event[2] for event in done if event[:2] == ("job_done", "linux_dashboard"))
+    if native_ok:
+        assert order.index(("start", "linux_dashboard")) > order.index(("published", "native_module_linux")), order
+        assert linux.returncode == 0
+    else:
+        assert ("start", "linux_dashboard") not in order, order
+        assert linux.returncode == 1 and "Linux native core did not publish (Retrieval failed)" in linux.detail
+    assert done[-1][0] == "pipeline_done"

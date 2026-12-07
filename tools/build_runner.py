@@ -3491,7 +3491,10 @@ class BuildRunnerApp:
 
         Each selected Linux profile has its own GitHub run and dependent process owner; both may run alongside the
         Windows products without holding up their polling, retrieval, publishing or local installer steps. Cancelling
-        the pipeline also cancels each Linux run. Completion waits for both Linux results."""
+        the pipeline also cancels each Linux run. Completion waits for both Linux results.
+
+        With the Linux native core in the same batch, the Linux products start only once it is published: they build
+        against its run (``_job_arguments`` reads the published manifest), never the previous accepted one."""
         from tools import github_remote_build as remote
 
         by_key = {job.key: job for job in jobs}
@@ -3509,6 +3512,7 @@ class BuildRunnerApp:
                 if job.key not in selected:
                     self._events.put(("job_skipped", job.key))
             remote_keys = [job.key for job in jobs if job.kind == "github" and job.key in selected]
+            linux_after_native = "native_module_linux" in remote_keys
             helper_status = helper_build_status("github")
 
             def run_local(job: Job, owner: BuildProcessOwner = process_owner,
@@ -3591,6 +3595,8 @@ class BuildRunnerApp:
             def emit(kind: str, key: str, payload: object) -> None:
                 event = {"status": "job_status", "link": "job_link", "done": "job_done"}[kind]
                 self._events.put((event, key, payload))
+                if linux_after_native and kind == "done" and key == "native_module_linux" and payload.ok:
+                    start_linux_products()          # its manifest is published: the products take this run's ID
 
             for key in remote_keys:
                 self._events.put(("job_running", key))
@@ -3606,14 +3612,18 @@ class BuildRunnerApp:
                     cancelled=lambda: process_owner.cancellation_requested,
                     emit=emit,
                     between=local_helper,
-                    on_admitted=start_linux_products,
+                    on_admitted=None if linux_after_native else start_linux_products,
                 )
             else:
                 start_linux_products()
             if not linux_started:
                 # The shared owner withheld admission (or Stop arrived): finish every selected Linux row too.
-                reason = next((result.detail for result in remote_results.values() if not result.ok),
-                              "preceding GitHub request has no verified run acknowledgement")
+                native = remote_results.get("native_module_linux")
+                if linux_after_native and native is not None and not native.ok:
+                    reason = f"this batch's Linux native core did not publish ({native.detail})"
+                else:
+                    reason = next((result.detail for result in remote_results.values() if not result.ok),
+                                  "preceding GitHub request has no verified run acknowledgement")
                 for key in ("linux_screensaver", "linux_dashboard"):
                     if key not in selected or key not in by_key:
                         continue

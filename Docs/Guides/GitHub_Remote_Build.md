@@ -327,6 +327,13 @@ discovery. If dispatch was possibly accepted but its exact run remains invisible
 with `--target native_module_linux`, original commit and token. A timeout is not permission to dispatch a duplicate.
 This new target's admission does not implement the separate Linux product wrappers' broader batch/UX audit.
 
+A batch that selects `native_module_linux` with a Linux product (`linux_screensaver`, `linux_dashboard`) builds the
+products against that batch's own native run: they dispatch only once the native target is published, so the
+manifest Build Runner reads names the new run. When it fails or is cancelled the products are not dispatched (their
+rows name the native result). Without the native target in the batch they dispatch at admission against the accepted
+manifest, as before. (6 and 7 Dec: products dispatched beside a fresh native build took the previous run's ID and the
+workflow refused it, as it must.)
+
 The workflow runs the canonical GPU-free import report, then inventories the candidate and its resolved mapped
 dependency closure with the GLIBC 2.35 floor. Before publication, the client validates the exact built commit's
 Qt/PySide/native ABI/stable ABI contracts, compiler/runtime metadata, verified Actions run/attempt and report hashes.
