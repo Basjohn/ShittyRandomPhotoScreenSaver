@@ -55,8 +55,8 @@ class _RecorderBackend(AudioCaptureBackend):
 
 @pytest.fixture
 def configured(monkeypatch, qt_app):
-    monkeypatch.setattr("core.settings.settings_manager.SettingsManager", lambda: SimpleNamespace(
-        get=lambda _: frozen_visualizer_settings("sphere"),
+    monkeypatch.setattr("core.settings.settings_manager.SettingsManager", lambda **_kwargs: SimpleNamespace(
+        get=lambda _: frozen_visualizer_settings("sphere"), flush=lambda **_kwargs: True,
     ))
     controller, engine = record._configured_engine()
     yield controller, engine
@@ -91,8 +91,8 @@ def test_linux_recorder_binds_private_pulse_reader_without_replacing_shared_mana
     from utils.audio_capture_pulse import PulseMonitorBackend
 
     monkeypatch.setattr(platform_paths, 'IS_LINUX', True)
-    monkeypatch.setattr('core.settings.settings_manager.SettingsManager', lambda: SimpleNamespace(
-        get=lambda _: frozen_visualizer_settings('sphere')))
+    monkeypatch.setattr('core.settings.settings_manager.SettingsManager', lambda **_kwargs: SimpleNamespace(
+        get=lambda _: frozen_visualizer_settings('sphere'), flush=lambda **_kwargs: True))
     shared = ThreadManager.create_helper_manager()
     previous = ThreadManager.get_app_shared()
     ThreadManager.set_app_shared(shared)
@@ -174,8 +174,8 @@ def test_recorder_configuration_failure_drains_created_private_manager(monkeypat
         raise RuntimeError("injected recorder configuration failure")
 
     monkeypatch.setattr(ThreadManager, "create_helper_manager", create)
-    monkeypatch.setattr("core.settings.settings_manager.SettingsManager", lambda: SimpleNamespace(
-        get=lambda _: frozen_visualizer_settings("sphere"),
+    monkeypatch.setattr("core.settings.settings_manager.SettingsManager", lambda **_kwargs: SimpleNamespace(
+        get=lambda _: frozen_visualizer_settings("sphere"), flush=lambda **_kwargs: True,
     ))
     monkeypatch.setattr("widgets.spotify_visualizer.source_config_applier.apply_engine_vis_mode_kwargs", fail_source_config)
     with pytest.raises(RuntimeError, match="injected recorder configuration failure"):
