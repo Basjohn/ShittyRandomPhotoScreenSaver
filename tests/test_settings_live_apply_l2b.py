@@ -51,8 +51,8 @@ def test_a_base_section_leaf_reaches_every_instance_that_inherits_it():
 
 
 def test_an_unknown_leaf_fails_closed():
-    plan, why = _plan(**{"widgets.clock": ({"timezone": "a"}, {"timezone": "b"})})
-    assert plan is None and "widgets.clock.timezone" in why
+    plan, why = _plan(**{"widgets.clock": ({"synth_unknown_leaf": "a"}, {"synth_unknown_leaf": "b"})})
+    assert plan is None and "widgets.clock.synth_unknown_leaf" in why
 
 
 def test_family_typography_is_carried_by_the_renewal_not_applied_in_place():
@@ -246,7 +246,7 @@ def test_a_halo_only_session_does_not_refresh_menus(live_rig):
 def test_an_unknown_key_rebuilds_and_nothing_is_applied(live_rig):
     rig = live_rig
     rig.open()
-    rig.manager.set("widgets.clock.timezone", "synth/zone")
+    rig.manager.set("widgets.clock.synth_unknown_leaf", "synth")
     _close(rig)
     assert rig.stops == [{"exit_app": False, "reason": "settings"}]
     assert rig.order == ["park"]
@@ -432,7 +432,7 @@ def test_a_rebuild_whose_teardown_raises_ends_in_the_labelled_lifecycle_exit(liv
         raise RuntimeError("synth teardown failure")
 
     rig.open()
-    rig.manager.set("widgets.clock.timezone", "synth/zone")              # unknown: the close rebuilds
+    rig.manager.set("widgets.clock.synth_unknown_leaf", "synth")              # unknown: the close rebuilds
     monkeypatch.setattr(rig.engine, "stop", raising_stop)
     with caplog.at_level("CRITICAL"):
         _close(rig)
@@ -451,8 +451,8 @@ def test_each_refusal_before_the_apply_names_its_reason_in_the_close_outcome(liv
     rig.open()
     rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
     if refusal == "unknown key":
-        rig.manager.set("widgets.clock.timezone", "synth/zone")
-        named = "reason=widgets.clock.timezone"
+        rig.manager.set("widgets.clock.synth_unknown_leaf", "synth")
+        named = "reason=widgets.clock.synth_unknown_leaf"
     elif refusal == "outside note":
         session_changes.note_runtime_state_changed_outside_store("synth preset file")
         named = "reason=a reason other than a changed store key: "

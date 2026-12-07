@@ -30,6 +30,9 @@ from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (f
 
 REBUILD = [{"exit_app": False, "reason": "settings"}]
 
+#: A Clock leaf no table names (every real leaf is classified since L7-a): the unknown-key example.
+_UNKNOWN = "widgets.clock.synth_unknown_leaf"
+
 
 def _deliver():
     QCoreApplication.sendPostedEvents()
@@ -116,15 +119,16 @@ def test_an_edit_back_to_what_is_presented_applies_nothing_more(lrig):
 def test_an_unknown_key_is_not_applied_and_holds_later_edits_until_it_is_reverted(lrig):
     """`if plan is None: return` in `_apply_outstanding`, with the unknown key kept in `live_outstanding`."""
     rig = lrig
+    rig.manager.set(_UNKNOWN, "a")                                 # setup: a leaf no table names, stored
     rig.open()
-    zone = rig.manager.get("widgets.clock.timezone")
-    rig.manager.set("widgets.clock.timezone", "synth/zone")
+    zone = rig.manager.get(_UNKNOWN)
+    rig.manager.set(_UNKNOWN, "synth")
     _deliver()
     assert rig.order == ["park"] and rig.stops == []              # nothing applied, nothing rebuilt while open
     rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
     _deliver()
     assert rig.order == ["park"]                                   # the snapshot would carry the unapplied change
-    rig.manager.set("widgets.clock.timezone", zone)
+    rig.manager.set(_UNKNOWN, zone)
     _deliver()
     assert rig.order == ["park", "snapshot", "chrome", ("families", None)]
     _close(rig)
@@ -136,7 +140,7 @@ def test_an_unknown_key_left_changed_makes_the_close_rebuild(lrig):
     rig.open()
     rig.manager.set("widgets.clock3.bg_color", _clock3_colour())
     _deliver()
-    rig.manager.set("widgets.clock.timezone", "synth/zone")
+    rig.manager.set(_UNKNOWN, "synth")
     _deliver()
     assert rig.stops == []
     _close(rig)
@@ -379,10 +383,11 @@ def test_a_blocked_drain_skips_the_store_read_until_the_blocking_key_or_a_new_ke
     """`session.live_blocked` in `_apply_outstanding`: while an unknown key blocks, a drain over keys already outstanding
     does not read the store; writing the blocking key (or a new key) reads it again."""
     rig = lrig
+    rig.manager.set(_UNKNOWN, "a")                                 # setup: a leaf no table names, stored
     rig.open()
     session = rig.engine._settings_session
-    zone = rig.manager.get("widgets.clock.timezone")
-    rig.manager.set("widgets.clock.timezone", "synth/zone")
+    zone = rig.manager.get(_UNKNOWN)
+    rig.manager.set(_UNKNOWN, "synth")
     rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
     _deliver()
     assert session.live_blocked is not None and session.live_blocked[0] == "widgets.clock"
@@ -395,7 +400,7 @@ def test_a_blocked_drain_skips_the_store_read_until_the_blocking_key_or_a_new_ke
     rig.manager.set("accessibility.dimming.opacity", 44)            # a new key: read again, still blocked
     _deliver()
     assert len(reads) == 1 and rig.order == ["park"]
-    rig.manager.set("widgets.clock.timezone", zone)                 # the blocking key: read again, now applied
+    rig.manager.set(_UNKNOWN, zone)                 # the blocking key: read again, now applied
     _deliver()
     assert len(reads) == 3 and session.live_blocked is None          # (the second read: the recorded presented)
     assert rig.order == ["park", "snapshot", "chrome", ("families", None), ("hud", True)]

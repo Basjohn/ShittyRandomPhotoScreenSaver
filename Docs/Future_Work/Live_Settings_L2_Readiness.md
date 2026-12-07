@@ -1037,6 +1037,18 @@ Inventory: every default leaf written once through the real store, each reported
   starts, refreshed by an active session) and the Widget Opacity meaning marker (`STORE_MARKER`: the store's load and
   import bridges) have nothing to present (`tests/test_settings_live_global_leaves_l7a.py`: two clocks on one anchor,
   both directions equal to a fresh start, controls and a mutation check).
+- Family leaves (`RENEWED_FAMILY_READ`, audit 7 Dec): every leaf of an instance's section that its config, model, card
+  or runtime service reads at admission (`_ADMISSION_READ_LEAVES`, exact leaves per instance) is held while the dialog
+  is open and carried by the close's renewal, which retires each instance with its services and admits it from the
+  snapshot. The renewal now retires on every display before it admits on any (`_reconcile_live_families`): before,
+  one display at a time, the other display's old lease kept a shared runtime owner alive and the renewed lease joined
+  it (Gmail kept its first config with a warning; System Stats refused a lease with another sample interval, which
+  turned the renewal into the full rebuild). Leaves no runtime code reads are `INERT_LEAVES`
+  (`core/settings/session_changes.py`): Gmail's `account_slot`, Reddit's `exit_on_click`, the Clock's `shared_tick`,
+  the preferred sizes no card reads. Tests: `tests/test_settings_live_family_leaves_l7a.py` (each instance with every
+  leaf changed in one session against a fresh start; System Stats on two displays with a real ThreadManager, its
+  owner rebuilt at the new interval; every retirement before any admission; the inert leaves; controls and a mutation
+  check: the per-display order fails both ordering tests).
 
 ## Bounded native resource evidence
 

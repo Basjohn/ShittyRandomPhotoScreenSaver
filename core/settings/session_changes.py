@@ -20,7 +20,20 @@ NO_RUNTIME_CONSUMER_ROOTS = frozenset({"ui"})
 #: The store names a structured root one level down (``widgets.global``), so the leaf is judged inside the net
 #: comparison (``same_ignoring_inert_leaves``). ``widgets`` itself is not loosened; an unknown leaf still counts.
 #: ``settings_opacity_adjust``: read only by the Settings theme and dialog (Live_Settings_L2_Readiness sec. 8, D1).
-INERT_LEAVES = {"widgets.global": frozenset({"settings_opacity_adjust"})}
+#: L7-a, family leaves with no runtime reader (audit 7 Dec): Gmail's ``account_slot`` and Reddit's ``exit_on_click``
+#: (their Settings tabs and the layout slots only), the Clock's ``shared_tick`` (parsed into the settings model, read by
+#: nothing) and the preferred sizes no card reads (Abandonment Issues and Achievement Pulse both, Friend Pulse's and
+#: System Stats' height).
+INERT_LEAVES = {
+    "widgets.global": frozenset({"settings_opacity_adjust"}),
+    "widgets.gmail": frozenset({"account_slot"}),
+    "widgets.reddit": frozenset({"exit_on_click"}),
+    "widgets.clock": frozenset({"shared_tick"}),
+    "widgets.abandonment_issues": frozenset({"preferred_width", "preferred_height"}),
+    "widgets.achievement_pulse": frozenset({"preferred_width", "preferred_height"}),
+    "widgets.friend_pulse": frozenset({"preferred_height"}),
+    "widgets.system_stats": frozenset({"preferred_height"}),
+}
 
 #: ``ui`` leaves that are user settings (the Settings theme group of Live_Settings_L2_Readiness sec. 2). Every other
 #: ``ui`` leaf is the dialog's own view state (remembered tab, geometry, bucket open states): a session's revert writes

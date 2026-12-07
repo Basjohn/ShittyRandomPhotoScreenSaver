@@ -20,7 +20,10 @@ GC: thaw before the retirements, one collection after them and before the unpark
 retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
 The photo rotation's settings (interval, scaling, shuffle, same image) apply from the next picture and keep the
 generation; Interaction Mode, pixel shift and the stacking switch are applied to the kept input controllers, auxiliary
-controllers and presenters; which displays are shown is the labelled rebuild (the `*_l7a.py` tests).
+controllers and presenters; which displays are shown is the labelled rebuild (the `*_l7a.py` tests). Each family
+instance's runtime services retire and are rebuilt with it, and the renewal retires on every display before it admits on
+any, so a family's shared runtime owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store
+too; an instance's own leaves are carried by the renewal, and leaves no runtime code reads are no change.
 Exhaust safe local recovery before escalating to generation replacement. L1/L2 and L3-a/b/c/d/e/g are implemented,
 with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
 not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
@@ -28,8 +31,8 @@ the existing route; CONFIG has no display generation.
 The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
 SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
 Resolved Widget theme changes commit at Settings close through the existing typography, family and card owners;
-metadata-only changes do no presentation work. The display generation, provider leases and Visualizer engine remain
-retained. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure logs its
+metadata-only changes do no presentation work. The display generation and the Visualizer engine remain retained;
+the exit's renewal rebuilds the family instances and their provider leases. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure logs its
 reason and uses the existing barrier recovery. The current boundary and remaining fade proof are documented in
 `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme boundary".
 Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser

@@ -551,7 +551,7 @@ def test_the_settings_opacity_leaf_with_a_sibling_leaf_rebuilds(rig):
 
 
 def test_an_unknown_leaf_of_the_global_map_still_counts_and_the_table_names_only_that_leaf(rig):
-    assert session_changes.INERT_LEAVES == {"widgets.global": frozenset({"settings_opacity_adjust"})}
+    assert session_changes.INERT_LEAVES["widgets.global"] == frozenset({"settings_opacity_adjust"})
     rig.open()
     rig.manager.set("widgets.global.synth_l2_sibling", 1)
     _close(rig)

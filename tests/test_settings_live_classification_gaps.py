@@ -84,8 +84,10 @@ def test_negative_control_without_the_entry_the_osd_timeout_rebuilds(frig, monke
     assert m.rig.stops == REBUILD
 
 
-@pytest.mark.parametrize("leaf, start, current", [("bar_thickness", 6.0, 9.0), ("text_position", "top", "bottom")])
-def test_only_the_timeout_is_admitted_another_osd_leaf_still_rebuilds(leaf, start, current):
+@pytest.mark.parametrize("leaf, start, current", [("synth_unknown_leaf", 6.0, 9.0), ("synth_other_leaf", "a", "b")])
+def test_an_unknown_osd_leaf_beside_the_timeout_still_rebuilds(leaf, start, current):
+    """Every OSD leaf is now read at admission (L7-a, ``tests/test_settings_live_family_leaves_l7a.py``); an unknown
+    one beside the timeout still refuses the whole section."""
     plan, why = live.classify_changes({f"widgets.{_OSD}": ({"inactivity_ms": 1800, leaf: start},
                                                            {"inactivity_ms": 3000, leaf: current})})
     assert plan is None and why == f"widgets.{_OSD}.{leaf}: not an appearance leaf the table names"

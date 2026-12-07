@@ -1868,8 +1868,12 @@ class DisplayManager(QObject):
         (``admit_live_family_widgets``), then hydrate the admitted ones' committed payloads as a fresh bind does.
 
         Scoped to the plan's families and instances. The presenter supplies its geometry-bound instance set, and
-        a fresh bind's admitted set is computed from the same snapshot (``admitted_widget_ids``). Retirements run before
-        admissions on each display. Any refusal raises (``LiveApplyUnavailable`` or ``RuntimeError``): the caller rebuilds.
+        a fresh bind's admitted set is computed from the same snapshot (``admitted_widget_ids``). Every display's
+        retirements run before any display's admissions: a family on two or more displays shares one runtime owner per
+        generation (Gmail, System Stats, Media, the Feeds and Steam leases), which retires with its last lease, so the
+        admissions build it from the snapshot as a fresh start does instead of joining the owner another display's old
+        lease kept alive, with its first config (L7-a). Any refusal raises (``LiveApplyUnavailable`` or
+        ``RuntimeError``): the caller rebuilds.
 
         ``renew`` (the Settings exit's partial rebuild, ``renew_live_presentation``): every bound instance is retired and
         every instance the snapshot admits is admitted anew, so nothing of the old presentation is kept (``plan`` unread).
@@ -1885,6 +1889,7 @@ class DisplayManager(QObject):
             return renew or widget_id in instances or get_family_id_for_widget(widget_id) in families
 
         changed = False
+        admissions: list[tuple[Any, list[str], list[str]]] = []
         for unit in self._live_quick_units():
             presenter = unit.presenter
             bound = [widget_id for widget_id in presenter.bound_widget_ids if in_scope(widget_id)]
@@ -1898,7 +1903,9 @@ class DisplayManager(QObject):
                 if not renew:
                     logger.info("[SETTINGS_SESSION] Live family retirement widget=%s screen=%s", widget_id,
                                 unit.screen_index)
-            admitted = [widget_id for widget_id in wanted if renew or widget_id not in bound]
+            admissions.append((unit, bound, [widget_id for widget_id in wanted if renew or widget_id not in bound]))
+        for unit, bound, admitted in admissions:
+            presenter = unit.presenter
             if admitted:
                 presenter.admit_live_family_widgets(admitted, snapshot, shadows)
             for widget_id in admitted:

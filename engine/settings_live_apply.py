@@ -410,6 +410,72 @@ TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
 TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS if instance != "reddit2")
 RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
 RENEWED_FAMILY_LEAVES["system_audio_osd"] = RENEWED_FAMILY_LEAVES["system_audio_osd"] | {"inactivity_ms"}
+#: L7-a: every other leaf of an instance's section that its config, model, card or runtime service reads at admission
+#: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
+#: or more displays shares one runtime owner per generation (Gmail's sound and query leaves, System Stats' interval and
+#: metrics); the renewal retires on every display before it admits on any, so that owner is built from the snapshot
+#: too (``DisplayManager._reconcile_live_families``). Leaves with no runtime reader are ``INERT_LEAVES``
+#: (``core.settings.session_changes``). Plain data, exact leaves.
+_CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
+                                  "surface_material"})
+_HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_text_color"})
+_CLOCK_INSTANCE_LEAVES = frozenset({"display_mode", "display_mode_overrides", "format", "show_numerals", "show_seconds",
+                                    "show_timezone", "timezone"})
+_FEED_CARD_LEAVES = _CARD_SURFACE_LEAVES | {"item_limit", "preferred_height", "preferred_width", "show_images",
+                                            "show_subtitle", "view_mode"}
+_ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
+    "clock": _CLOCK_INSTANCE_LEAVES | {"analog_face_shadow", "calendar_font_size", "calendar_layout",
+                                       "separator_thickness", "show_date", "show_day_of_week", "show_separator"},
+    "clock2": _CLOCK_INSTANCE_LEAVES,
+    "clock3": _CLOCK_INSTANCE_LEAVES,
+    "weather": frozenset({"detail_icon_size", "icon_alignment", "icon_size", "location", "show_condition_icon",
+                          "show_details_row", "show_five_day_forecast", "show_forecast"}),
+    "media": frozenset({
+        "artwork_size", "controls_surface_material", "mute_button_enabled", "playback_progress_enabled",
+        "playback_progress_fill_color", "playback_progress_glow_color", "playback_progress_glow_enabled",
+        "playback_progress_height", "playback_progress_shadow_color", "playback_progress_shadow_enabled",
+        "playback_progress_track_color", "rounded_artwork_border", "show_album", "show_controls", "show_header_frame",
+        "show_playback_state", "spotify_volume_border_color", "spotify_volume_border_width_px",
+        "spotify_volume_enabled", "spotify_volume_fill_color", "spotify_volume_track_color"}),
+    "reddit": frozenset({"limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
+    "reddit2": frozenset({"limit", "subreddit"}),
+    "gmail": frozenset({
+        "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
+        "date_display_mode", "desaturate_when_no_unread", "filter_label", "group_threads", "limit", "max_sender_words",
+        "max_subject_words", "play_sound_on_new_mail", "refresh_minutes", "sender_subject_ratio", "separator_color",
+        "separator_thickness", "show_envelope_icon", "show_header_border", "show_refresh_spiral", "show_sender",
+        "show_separators", "show_subject", "show_three_dot_menu", "show_timestamp", "show_unread_count_in_header",
+        "sound_file_path", "sound_volume_percent", "width"}),
+    "system_stats": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
+        "cpu_accent_color", "metric_capacity", "preferred_width", "ram_accent_color", "sample_interval_seconds",
+        "show_cpu", "show_memory", "show_network", "show_uptime"},
+    "system_audio_osd": frozenset({"accent_color", "bar_thickness", "bg_color", "border_color", "color",
+                                   "preferred_height", "preferred_width", "show_background", "text_position",
+                                   "track_color"}),
+    "steam_progress": _CARD_SURFACE_LEAVES | {
+        "artwork_shape", "headline_alignment", "headline_truncation_chars", "preferred_height", "preferred_width",
+        "show_artwork", "show_refresh_frame", "story_cap"},
+    "abandonment_issues": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
+        "accent_color", "artwork_shape", "artwork_size", "guilt_desaturater", "guilt_desaturation_strength",
+        "minimum_inactivity_weeks", "minimum_playtime_minutes", "never_show_appids", "pinned_appid",
+        "preferred_max_playtime_hours", "preferred_max_unlocked_achievements", "preferred_minimum_inactivity_weeks",
+        "selection_mode", "show_achievements", "show_archive_class", "show_artwork", "show_last_played",
+        "show_last_unlock", "show_pinned", "show_playtime", "show_queue", "show_rediscovery_message", "show_source"},
+    "achievement_pulse": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
+        "artwork_shape", "capsule_border_color", "capsule_fill_color", "capsule_font_size", "custom_appid",
+        "double_capsules", "latest_unlock_count", "progress_circle_material", "progress_circle_surface_material",
+        "progress_pulse", "progress_ring_surface_material", "selection_mode", "shelf_style", "show_artwork",
+        "show_latest", "show_latest_achievement_artwork", "show_playtime", "show_previous", "show_selected",
+        "show_source", "show_total", "square_artwork_size"},
+    "friend_pulse": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
+        "accent_color", "name_font_size", "preferred_width", "show_names", "show_online_count", "view_mode",
+        "visible_row_capacity"},
+    **{f"feeds_custom_{slot}": _FEED_CARD_LEAVES | {"feed_url", "name"} for slot in range(1, 5)},
+    **{f"feeds_news_{topic}": _FEED_CARD_LEAVES | {"providers"}
+       for topic in ("world", "us", "politics", "gaming", "tech", "anime")},
+}
+for _instance, _leaves in _ADMISSION_READ_LEAVES.items():
+    RENEWED_FAMILY_LEAVES[_instance] = RENEWED_FAMILY_LEAVES.get(_instance, frozenset()) | _leaves
 for _instance, _leaves in RENEWED_FAMILY_LEAVES.items():
     APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {}).update({leaf: RENEWED_FAMILY_READ for leaf in _leaves})
 del _instance, _leaves

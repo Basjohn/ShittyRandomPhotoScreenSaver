@@ -1862,20 +1862,6 @@ Checklist
   build, once, at the end of L5.
 - [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Measured 7 Dec: every default
   leaf written once through the real store and classified by `engine/settings_live_apply.py`. Refused today:
-  - Family leaves the table does not name. Audit 7 Dec: the renewal retires each instance's services with it and
-    builds them again at admission from its snapshot, so nearly every leaf is read at admission and the renewal
-    carries it (`RENEWED_FAMILY_READ`, equal to a fresh start): every leaf of Abandonment Issues, Achievement Pulse,
-    Friend Pulse, Games You Follow (`steam_progress`), the Feeds instances and the System Audio OSD; the remaining
-    leaves of Clock (and its `display_mode_overrides`), Media, Reddit, Gmail, Weather and System Stats. Not yet true
-    for a family on two or more displays with a shared runtime owner: the renewal retires and admits one display at a
-    time (`_reconcile_live_families`), so the other display's lease keeps the owner alive and the renewed lease joins
-    it. Gmail keeps its first config (a joining lease is only warned, `widgets/gmail_runtime.py`: `filter_label`,
-    `refresh_minutes`, the new-mail sound leaves); System Stats refuses a lease with another sample interval and keeps
-    its first metric selection (`widgets/system_stats_runtime.py`). Fix: the renewal retires on every display before
-    it admits on any, so every shared owner retires with its last lease and the admissions build it from the
-    snapshot, as a fresh start does. No runtime reader, nothing to present: `clock.shared_tick`, `reddit.exit_on_click`,
-    `gmail.account_slot`, the `preferred_*` of Abandonment Issues and Achievement Pulse, Friend Pulse's
-    `preferred_height`.
   - `transitions.*` besides activation: `type`, `random_always` and `pool` are read at each rotation and request and
     shown in the menu rows (`TRANSITION_MENU`, as activation); `durations` and each transition's own section are read
     per request; `duration_ms` has no runtime reader.
