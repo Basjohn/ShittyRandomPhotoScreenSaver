@@ -35,7 +35,8 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["--"]:
         argv = argv[1:]
     env = {**os.environ, "DISPLAY": display, **lh.MESA_GL46_OVERRIDE}
-    env.pop("QT_QPA_PLATFORM", None)
+    for name in ("QT_QPA_PLATFORM", *lh.HOST_DESKTOP_VARIABLES):  # windows stay on the private display
+        env.pop(name, None)
     xvfb = lh.start_xvfb(display)
     try:
         command = ([sys.executable, str(lh.REPO / "tests" / "run_chunked.py"), *argv] if chunked
