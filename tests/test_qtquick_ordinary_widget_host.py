@@ -95,8 +95,9 @@ def test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers(qt_
         assert 0.0 <= clock.phase < 1.0
 
         # Completion/coalescing is the contract here, not the test process's
-        # ability to deliver Qt animation ticks within an 80 ms scheduling margin.
-        qtbot.waitUntil(lambda: not clock.active, timeout=1000)
+        # ability to deliver Qt animation ticks within a scheduling margin: the
+        # 240 ms clock missed a 1 s wait under a loaded machine (7 Dec).
+        qtbot.waitUntil(lambda: not clock.active, timeout=10_000)
         assert clock.active is False
         assert clock.phase == pytest.approx(1.0, abs=1e-6)
 
