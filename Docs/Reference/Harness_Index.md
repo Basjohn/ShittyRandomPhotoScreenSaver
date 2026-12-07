@@ -413,6 +413,20 @@ only with `--hidden`. `--help` prints the ready recipes (the first: Spline Curve
   both take a member of a mapping-valued setting as a dotted key (`widgets.spotify_visualizer.fullscreen_overlays.
   display_style`), merged into the stored record. The third recipe in `--help` runs each Fullscreen Visualizer display
   style and a style switch while expanded.
+- **Cold native pipelines** (`--salt-packs [SALT]`, step 6 rung 3; `--salt-floats` opt-in): the runner installs
+  `tools/pack_salt.py` before the app, so every shader pack the saver hands the native core is salted with one salt for
+  the run (default `random`, drawn in the parent; `1..0xFFFFFFFF` repeats one) and its native pipelines are new to the
+  driver's, Qt's and the core's caches; a pack seen again in the run gets the same salted bytes, so a warm switch stays
+  warm. The salt mirrors `pipeline_prime.cpp` `saltedSpirv`: each SPIR-V variant's generator word and one
+  `OpSourceExtension "srpss-prime-salt-<salt>"`; `--salt-floats` adds rung 1's third salt (each float constant's low
+  mantissa bit; one ulp off the drawn image). The hook is the native module object: `loader.checked` returns a core whose
+  module salts the pack arguments of `composite_mode_program`, `composite_mode_field` and `composite_spectrum_program`
+  (every native mode, transition, background and field pack); every `.qsb` under the Visualizer and Qt Quick shader
+  folders is salted before the app starts so the measured switch pays a lookup. Not salted: the core's built-in
+  shaders (stage steps, Spectrum's compiled-in copy, the texture-node material, the backdrop pyramid, probe and load
+  passes), QML's own ShaderEffect packs, and OpenGL (only SPIR-V is salted). The salt is in `plan.json`;
+  `pack_salt.json` holds the presalt time, the calls, each delivered pack and what was kept unsalted. Tests:
+  `tests/test_pack_salt.py`.
 
 ### Fullscreen Visualizer display styles, offscreen (`tools/expanded_display_styles_evidence.py`; 1D.2)
 
