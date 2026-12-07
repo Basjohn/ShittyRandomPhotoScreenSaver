@@ -283,7 +283,10 @@ Use selected profile/API cases with explicit capability limits and separately at
   - Transition capture reads one frame late: `NativeTransitionCapture.render()` returns the previous frame (a page
     curl at progress 0.4 matched the source on the first read, the curl on the second). Likely about 80 transition
     pixel failures (page curl, volumetric dissolve, jigsaw, burn, blinds, crumble, disintegrate, tile departure). In
-    the native hidden host's read-back: needs a native build.
+    the native hidden host's read-back: needs a native build. Likely the defect Windows fixed on 7 Dec (`9aad9594f`:
+    a rebuilt effect draws nothing while its pipelines warm and keeps the old picture, which the capture returned; it
+    now waits on the core's own `warm_pending` and draw count). Rerun these tests on a tree with that commit before
+    any native Linux work.
   - Studio exit heap corruption: Escape or close aborts in `free` inside a QImage/QRasterPaintEngine destructor
     during Qt Quick's deferred delete, reproducible alone (`test_oscilloscope_studio.py`, line 663; the Neon Lake and
     Spectrum Studio tests too).
