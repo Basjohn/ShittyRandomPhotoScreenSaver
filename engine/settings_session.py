@@ -518,11 +518,11 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     logger.info("Settings dialog instantiated in %.1f ms (%.1f ms since request)",
                 (time.perf_counter() - init_start) * 1000, (time.perf_counter() - session.request_start) * 1000)
 
-    # Owned by the display window it opens on (Qt transient parent): above it, no change to the display's native state.
+    # Owned by the display window it opens on (Qt transient parent): above it, in its z-order band (a topmost saver's
+    # too, R-279), no change to the display's native state. own_window makes the dialog's native window.
     settings_owner.set_owner_window(_display_owner_window(engine.display_manager))
     dialog.setModal(True)                        # application modal, as exec() was; no nested event loop
     try:
-        dialog.winId()                           # the native window must exist before it can be owned
         settings_owner.own_window(dialog)
     except Exception:
         logger.debug("[SETTINGS_SESSION] The dialog could not be owned by a display window", exc_info=True)

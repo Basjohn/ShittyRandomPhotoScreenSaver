@@ -162,7 +162,8 @@ Steps
    route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
-   **Next:** "Settings window: remaining checks" holds only the native window pass (the offscreen pass closed 7 Dec).
+   **Next:** "Settings window: remaining checks" holds the native window pass (the offscreen pass closed 7 Dec),
+   R-279's native confirmation and the operator's call on windows Settings opens outside the process.
    L0 to L7 closed 7 Dec (records in the readiness doc).
    Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
@@ -201,9 +202,14 @@ Steps
   readiness doc). Left for a visible native window under existing display holds: native popup composition (DWM shadow,
   material), the opaque no-material body, Studio chrome cast over both wallpapers, and the Revert confirmation over a
   running display.
-- [ ] The seven obsolete `agent-*` folders under `D:/Temp/Scratch/SRPSS/worktrees` (inventoried 7 Dec: no git
-  worktree, no junction, 0.5 MB in four files: two probe profiles, one card capture, and an N5.6 agent journal, now
-  kept at `.artifacts/evidence/native_core/n56_eb_port/20261129_agent_journal/`): removal on the operator's yes.
+- [~] R-279, awaiting the operator's native confirmation: in the saver, Settings opened behind the topmost display
+  windows (operator's run, 7 Dec). Owned windows now join the owner's z-order band (`ui/settings_owner.own_window`);
+  `tests/test_settings_owner_band.py` proves it on real Win32 windows kept off screen, with the old order as the
+  negative control.
+- [ ] Operator's call (R-279's open end): windows Settings opens outside the process during a session over the
+  topmost saver (Gmail's Authorize browser, the About links, the logs and settings folders) open under the display
+  windows. Options: lower the displays out of the topmost band while a session is open (a native-state change of the
+  display windows), or leave it and say so in the Gmail and About text.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 

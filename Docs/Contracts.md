@@ -15,6 +15,10 @@ while the Visualizer is parked (`DisplayManager.renew_live_presentation`), behin
 first; after the unpark the start-up's coordinator holds, then opens every gate (one scalar) behind the held PAUSED
 dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`, operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a full dim
 behind a bold centred PAUSED), faded in by the same coordinator after the dialog has shown, never animated in QML.
+The dialog, and a Studio opened from it, is owned by the display window on the primary screen and joins that window's
+z-order band (`ui/settings_owner.own_window`, R-279): the saver's display windows are topmost, so these windows are
+topmost too while the session lasts. Windows Settings opens outside the process (a browser, Explorer) are not owned
+and open under topmost displays (an open operator question in the plan).
 GC: thaw before the retirements, one collection after them and before the unpark, freeze when the exit's reveal ends
 (`tests/test_settings_exit_renewal.py`). Geometry edits use existing
 retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
