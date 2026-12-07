@@ -129,10 +129,14 @@ that stay true.
   test run must never touch a real user profile on either system.
 - Linux test runs go through `tools/linux_pytest.py` (display + GL floor confined
   to the child), so test commands carry no environment-variable writes.
-- **Because they never run on Windows, the lead runs the Linux health check at head (`Docs/Guides/Linux_Guide.md`
-  §10, "Health check at head") after every full chunked run and before a release gate (operator, 7 Dec: "should
-  occasional checks be built into durable docs"):** a red there is a red like any other, fixed or boxed in
-  `Linux_Plan.md`.
+- **The Linux-only tests never run on Windows, so at a major boundary the lead asks the operator whether they may
+  run through WSL2 (operator, 7 Dec: "at major boundaries ... ask the operator if linux tests can be run through
+  wsl2 ... only major ones and if the work could have logically effected it"):** a major boundary is a release gate,
+  a milestone or phase close, or a large merge. Ask only when that work could reach Linux: shared runtime, rendering
+  or the native core, build and packaging tooling, settings or credential storage, dependencies, Linux-specific
+  code. Never ask after Windows-only code, docs or tests. On a yes, run the health check at head
+  (`Docs/Guides/Linux_Guide.md` §10, "Health check at head"); a red there is a red like any other, fixed or boxed in
+  `Linux_Plan.md`. A Linux task the operator asked for carries its own narrow runs (the files it changes).
 
 ## 8. Evidence limits
 
