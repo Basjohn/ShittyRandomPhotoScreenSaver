@@ -80,6 +80,18 @@ if sys.argv[1] == "flicker":
     from tools.flicker_test import _apply_main_py_setup
     _apply_main_py_setup()
 elif sys.argv[1] in ("resize", "stack"):
+    # The capture tools show their display window: kept off screen here (the inline keep_off_screen), so the probe
+    # never puts a window on the operator's desktop; the scene is still grabbed from the scene graph.
+    from PySide6.QtCore import Qt
+    from rendering.quick.window import QuickDisplayWindow
+    _built = QuickDisplayWindow.__init__
+
+    def _built_off_screen(window, *args, **kwargs):
+        _built(window, *args, **kwargs)
+        window.setOpacity(0.0); window.setFlag(Qt.WindowType.WindowTransparentForInput, True)
+        window.setFlag(Qt.WindowType.Tool, True)
+
+    QuickDisplayWindow.__init__ = _built_off_screen
     with tempfile.TemporaryDirectory(prefix="srpss-gl46-capture-", dir=sys.argv[2]) as directory:
         output = Path(directory) / "capture"
         if sys.argv[1] == "resize":
