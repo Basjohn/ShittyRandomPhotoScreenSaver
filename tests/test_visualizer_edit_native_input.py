@@ -94,6 +94,11 @@ def edit_scene(qt_app, monkeypatch):
         unit.retire()
         factory.deleteLater()
         qt_app.processEvents()
+        # Finish the retired window's deferred deletion here: PySide parents the QScreen wrapper to the window it
+        # was set on, so a deletion that lands in the NEXT test invalidates the wrapper that test's Edit session
+        # already holds ("QScreen already deleted" at its first move).
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        qt_app.processEvents()
 
 
 def _point(edit):
