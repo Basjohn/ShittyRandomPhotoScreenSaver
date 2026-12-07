@@ -1058,6 +1058,12 @@ Inventory: every default leaf written once through the real store, each reported
   stored type (`engine_handlers._sync_cycle_cursor`), as a fresh start does. Tests:
   `tests/test_settings_live_transitions_l7a.py` (the rotation, the menu rows and the next request against the store,
   controls without the entries, the cycle against a fresh start's cursor with its control and a mutation check).
+- The shared family sections are `RENEWED_FAMILY_READ` too: `widgets.steam` (`enabled`, the Friend Pulse adapter's
+  switch; `privacy_mode`, `refresh_minutes` and `show_connection_info_icon`, read by the Steam cards' configs and the
+  Friend Pulse and Games You Follow services) and the Feeds family's `refresh_minutes` (every feed service's cadence).
+  The layout slots (`widgets.layout_slots`) are read by the slot save and load actions when used
+  (`LAYOUT_SLOTS_READ`). Tests: `tests/test_settings_live_shared_sections_l7a.py` (against a fresh start; the Steam
+  switch takes Friend Pulse out at the close; the renewed feed services carry the new cadence; controls).
 
 ## Bounded native resource evidence
 

@@ -64,6 +64,7 @@ EDIT_READ = "edit_read"                # L7-a: read from the store when Edit sta
 STORE_MARKER = "store_marker"          # L7-a: read only by the store's own load and import bridges
 STACKING = "stacking"                  # L7-a: the ordinary cards' stacking switch, on every kept presenter
 TRANSITION_READ = "transition_read"    # L7-a: read from the store by every transition request; the next one runs it
+LAYOUT_SLOTS_READ = "layout_slots_read"   # L7-a: read from the store by the slot save and load actions when used
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -490,6 +491,14 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
 }
 for _instance, _leaves in _ADMISSION_READ_LEAVES.items():
     RENEWED_FAMILY_LEAVES[_instance] = RENEWED_FAMILY_LEAVES.get(_instance, frozenset()) | _leaves
+#: L7-a: the shared family sections, read at admission too: Steam's (the Friend Pulse adapter's switch, the Steam cards'
+#: configs and the Friend Pulse and Games You Follow services read ``enabled``, ``privacy_mode``, ``refresh_minutes``
+#: and ``show_connection_info_icon``) and the Feeds family's ``refresh_minutes`` (every feed service's cadence).
+RENEWED_FAMILY_LEAVES["steam"] = frozenset({"enabled", "privacy_mode", "refresh_minutes", "show_connection_info_icon"})
+RENEWED_FAMILY_LEAVES["feeds"] = frozenset({"refresh_minutes"})
+#: L7-a: the saved layout slots, read from the store by the slot save and load actions (``DisplayManager``'s number
+#: keys and menu) when used: nothing for the close to present.
+APPEARANCE_TABLE["widgets.layout_slots"] = {"version": LAYOUT_SLOTS_READ, "slots": LAYOUT_SLOTS_READ}
 for _instance, _leaves in RENEWED_FAMILY_LEAVES.items():
     APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {}).update({leaf: RENEWED_FAMILY_READ for leaf in _leaves})
 del _instance, _leaves

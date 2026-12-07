@@ -1862,8 +1862,9 @@ Checklist
   build, once, at the end of L5.
 - [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Measured 7 Dec: every default
   leaf written once through the real store and classified by `engine/settings_live_apply.py`. Refused today:
-  - `widgets.layout_slots`, `widgets.steam`, `widgets.feeds`, the Visualizer's `mode_activation` and
-    `expanded_display_requested`.
+  - The Visualizer's `mode_activation` (read from the store by the cycle, `_visualizer_setting`) and
+    `expanded_display_requested` (re-evaluated by the renewal's Visualizer admission, `_expanded_display_ready`):
+    prove each against a fresh start on a rig with the Visualizer (the cycle; the takeover's phase).
   - Start-time keys (`display.hw_accel`, `.render_backend_mode`, the GL bits, triple buffer, resample and sharpen,
     `scene3d.*`, `cache.*`, `queue.history_size`): L7-c's restart labels, not admissions.
   Admit a key only through its existing owner, with a test against a fresh start. Done when a guard test writes every
