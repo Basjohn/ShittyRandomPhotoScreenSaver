@@ -315,6 +315,21 @@ operator's existing visible-run approval rule. Do not launch competing tests on 
 profile. Treat accelerated WSLg and software Xvfb as different evidence, neither as native desktop
 performance/pacing. Use only test-owned audio/DBus sessions where feasible.
 
+### Health check at head (lead)
+
+The Linux-only tests never run on Windows (guardrail §7), so after every full chunked run and before a release gate the
+lead checks the head commit in Debian (a few minutes once a Linux venv exists):
+
+1. Export the commit on Windows: `git archive --format=tar -o .artifacts/scratch/linux_health/head.tar HEAD`.
+2. In Debian, extract it into `~/SRPSS-testing/health-<date>/<sha>`, copy the accepted GitHub-built
+   `release/linux/native_module` into the stage, and run `tools/regen_qrc.py` there (the Qt resource packs are
+   generated, not tracked; without them `ui` refuses to import).
+3. With a Linux venv on the pinned `requirements.txt` (an earlier stage's `.venv-linux` serves; install a pin it lacks
+   into it), run `tools/linux_pytest.py -q tests/test_platform_paths.py tests/test_linux_*.py`, then
+   `tools/linux_run_headless.py --seconds 25 --shots 8,15,24` and `tools/linux_run_headless.py --mode /c --seconds 15
+   --shots 10` (Settings is ended by the tool; `--exit-after` is RUN-only).
+4. Look at the shots and the log findings, record the result in `Linux_Plan.md` §2 with the commit, and delete the tar.
+
 ### Installed-artifact testing
 
 The existing tarball from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\release\linux` (a Dashboard tarball

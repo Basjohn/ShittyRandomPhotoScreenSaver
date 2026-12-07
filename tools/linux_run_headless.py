@@ -68,7 +68,8 @@ def main() -> int:
     parser.add_argument("--display", default=":97")
     parser.add_argument("--geometry", default="1920x1080x24")
     parser.add_argument("--mode", default="/s", help="main.py mode argument: /s or /c")
-    parser.add_argument("--seconds", type=int, default=20, help="run length; passed as --exit-after")
+    parser.add_argument("--seconds", type=int, default=20,
+                        help="run length: /s gets it as --exit-after (RUN-only, main.py); /c is ended by this tool")
     parser.add_argument("--shots", default="", help="comma-separated seconds at which to grab the screen")
     parser.add_argument("--images", type=int, default=8, help="synthetic image count (with --synthetic-images)")
     parser.add_argument("--synthetic-images", action="store_true",
@@ -99,8 +100,9 @@ def main() -> int:
             else:
                 lh.copy_repo_images(images)
             lh.seed_profile(env, images, args.interval, () if args.keep_widgets else lh.DEFAULT_DISABLED_WIDGETS)
-        command = [sys.executable, "main.py", args.mode, "--exit-after", str(args.seconds),
-                   lh.log_dir_arg(logs), *args.main_args]
+        run_mode = args.mode.strip().lower() in ("/s", "-s", "s")
+        exit_after = ["--exit-after", str(args.seconds)] if run_mode else []
+        command = [sys.executable, "main.py", args.mode, *exit_after, lh.log_dir_arg(logs), *args.main_args]
         with (logs / "stdout.txt").open("w") as stdout:
             app = subprocess.Popen(command, cwd=lh.REPO, env=env, stdout=stdout, stderr=subprocess.STDOUT)
         started = time.monotonic()
@@ -112,11 +114,24 @@ def main() -> int:
             target = shots / f"shot_{second:03d}s.png"
             lh.grab_screen(args.display, target)
             print(f"shot {target}")
-        try:
-            code = app.wait(args.seconds + 30)
-        except subprocess.TimeoutExpired:
-            app.kill()
-            code = "killed (did not honour --exit-after)"
+        if run_mode:
+            try:
+                code = app.wait(args.seconds + 30)
+            except subprocess.TimeoutExpired:
+                app.kill()
+                code = "killed (did not honour --exit-after)"
+        else:
+            # --exit-after is RUN-only, so Settings is ended here; still alive at the deadline is the pass.
+            time.sleep(max(0.0, started + args.seconds - time.monotonic()))
+            if app.poll() is not None:
+                code = f"exited early ({app.returncode})"
+            else:
+                app.terminate()
+                try:
+                    app.wait(15)
+                except subprocess.TimeoutExpired:
+                    app.kill()
+                code = 0
         print(f"exit={code} work={work}")
     finally:
         if app is not None and app.poll() is None:

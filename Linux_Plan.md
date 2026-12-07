@@ -294,8 +294,18 @@ Use selected profile/API cases with explicit capability limits and separately at
     MPRIS listener lane, its worker still blocked in `listen_for_changes` on the real session D-Bus.
   - Untriaged: group 13's Waveform floor and ribbon tests, widget-border, `surface_opacity_adjust`,
     `style_overrides_borderless`, the Studio composition and glyph tests, `text_shadow_geometry`, `scene3d`
-    target/stream/compute; three `test_linux_dashboard_build_contract` tests are behind the rewritten build and smoke
-    harness.
+    target/stream/compute.
+- [ ] Four Linux-only build-contract tests are stale fakes of the rewritten build tooling (found by the 7 Dec health
+  check; Linux-only, so never red on Windows): `test_linux_dashboard_build_contract.py`'s
+  `..._separate_profile_tarballs_...` (the build now requires an explicit validated native artifact) and both
+  `test_linux_smoke_uses_pixels_not_frozen_logs` cases (the smoke now probes the installed launcher, not
+  `install.sh`, and waits on Xvfb, which the fake lacks), and
+  `test_linux_dashboard_remote_preflight_contract.py` (`build_from_windows.ps1` has no `$Mode -eq 'Auto'` selection
+  now). Rewrite each against the current tooling's contract (native identity, installed probe), never loosen it.
+- Health check at head, 7 Dec (`7c5029ced`, the GitHub Linux module of run 47842560685 at `4e428eaba`, ABI 58;
+  Linux_Guide §10): the Linux-only tests 170 pass and the four above fail; the saver ran 25 s on Xvfb and Settings
+  15 s, drawn, with no warning or error. The 6 and 7 Dec Linux product builds failed in Build Runner's pairing (the
+  products took the previous native run's ID beside a fresh native build), fixed in 29d61cad4.
   Fixed in that run: the ELF check refused Debian 13's Mesa (a shared version-definition chain) and the QML JIT's
   executable memory file, so the native core never loaded; WSLg's `WAYLAND_DISPLAY` reached the children and opened
   their windows on the desktop (`tests/conftest.py` now refuses a Linux run that could reach the visible desktop).
