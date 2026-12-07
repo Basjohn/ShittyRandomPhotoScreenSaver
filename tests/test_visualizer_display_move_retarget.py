@@ -15,7 +15,7 @@ from dataclasses import replace as _replace
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QCoreApplication, QEvent, QRect
 
 from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 from tests.test_qtquick_custom_layout_owner import (
@@ -141,6 +141,9 @@ class _Rig:
             real.retire()
         self.factory.deleteLater()
         self.qt_app.processEvents()
+        # processEvents never delivers a deferred delete posted at this loop level: deliver the factory's here, so it is
+        # not left for a later test's flush, where its QML engine takes that test's scene objects down with it.
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 @pytest.fixture
@@ -210,6 +213,37 @@ def test_the_display_move_is_edits_hop_and_save_without_edit_chrome(qt_app, quie
         assert rig.layout.move_visualizer_to_display(rig.units[0]) is False
         assert rig.current["unit"] is rig.units[1]
         rig.layout.cancel()
+    finally:
+        rig.close()
+
+
+def test_a_move_carries_the_held_history_from_the_source_item_to_the_target_item(qt_app, quiet_ticks, monkeypatch):
+    """A display move keeps the activation's held history (7 Dec, the operator): the scene transfer takes it from the
+    source's item before the clear (which forgets what the item holds) and hands it to the target's item before its
+    bind of the same activation (the route draws on it at that bind: ``test_native_visualizer_route``). The way back
+    carries it the same way."""
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+
+    events: list = []
+    clear, bind = VisualizerRenderItem.clear_render_source, VisualizerRenderItem.bind_render_source
+    monkeypatch.setattr(VisualizerRenderItem, "take_held_history",
+                        lambda self: events.append(("take", self.render_identity)) or ("history", self.render_identity))
+    monkeypatch.setattr(VisualizerRenderItem, "carry_held_history",
+                        lambda self, carried: events.append(("carry", carried, self.render_identity)))
+    monkeypatch.setattr(VisualizerRenderItem, "clear_render_source",
+                        lambda self: events.append(("clear",)) or clear(self))
+    monkeypatch.setattr(VisualizerRenderItem, "bind_render_source",
+                        lambda self, b, i: events.append(("bind", i)) or bind(self, b, i))
+    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+    try:
+        assert rig.publish(2.0)
+        identity = rig.owner.render_identity
+        for target in (rig.units[1], rig.units[0]):
+            events.clear()
+            assert rig.layout.move_visualizer_to_display(target) is True
+            assert events[:4] == [("take", identity), ("clear",), ("carry", ("history", identity), None),
+                                  ("bind", identity)], events
+            assert rig.owner.render_identity == identity                 # the same activation on the target
     finally:
         rig.close()
 
@@ -327,6 +361,7 @@ def test_on_the_engine_worker_a_move_keeps_the_session_both_ways(qt_app, worker_
         for runtime, factory in runtimes:
             runtime.close_runtime()
             factory.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)   # as ``_Rig.close``
         stand_in.close()
 
 

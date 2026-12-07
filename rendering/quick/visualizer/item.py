@@ -160,6 +160,21 @@ class VisualizerRenderItem(QQuickItem):
         self._prewarm_identity = None
         self.update()
 
+    def take_held_history(self):
+        """A display move's source, before ``clear_render_source``: the bound activation's held history, moved out of
+        this item's native route (None without a route or a history)."""
+        route = self._native_route
+        take = getattr(route, "take_history", None)
+        return take() if take is not None else None
+
+    def carry_held_history(self, carried) -> None:
+        """A display move's target, before ``bind_render_source``: the source's held history, drawn on when this item's
+        route binds the same activation."""
+        route = self._native_route
+        carry = getattr(route, "carry_history", None)
+        if carry is not None:
+            carry(carried)
+
     def clear_render_source(self) -> None:
         if self._bridge is None and self._identity is None:
             return

@@ -1116,13 +1116,108 @@ def _settled_history(mode):
 
 
 @pytest.mark.parametrize("mode", sorted(_MIRRORS))
-def test_a_display_move_away_and_back_restarts_the_wallpaper_history(mode):
-    # The Python renderer releases every resource at clear_render_source (a display move away clears the source): a
-    # return fades the reflection in again and sends the textures again.
+def test_a_cleared_source_draws_nothing_it_held_again(mode):
+    # A cleared source (the owner's retirement, a move's source after its history was taken): the item forgets what it
+    # held, so a later activation drawn on it fades the reflection in again and sends the textures again.
     route, content, wallpaper = _settled_history(mode)
     assert route.sync(bridge=None, identity=None, presentation=None, authority=False) is False
     assert _mirror_after(content, mode, 3.5, wallpaper) == 0.0
     assert content.item.textures                                # the textures sent again
+
+
+def _bindable(content, mode):
+    """A held content the route's real ``bind`` can bind (its pack read, a composite to hide at the unbind)."""
+    content._pack = (mode, b"")
+    content.composite = SimpleNamespace(set=lambda **_kwargs: None)
+    return content
+
+
+def _moved(mode, *, carry=True, target_activation=1):
+    """A display move as the scene makes it: the source's history taken before its source is cleared, carried to the
+    target's route, which binds the activation (``target_activation``: the same one, unless a test says otherwise)."""
+    source, content, wallpaper = _settled_history(mode)
+    source._identity, source._content = _identity(mode), content
+    carried = source.take_history()
+    assert source.sync(bridge=None, identity=None, presentation=None, authority=False) is False
+    target, target_content = _held_content(mode)
+    _bindable(target_content, mode)
+    if carry:
+        target.carry_history(carried)
+    identity = SimpleNamespace(**{**vars(_identity(mode)), "activation_id": target_activation})
+    target.bind(identity)
+    target_content._pending = None                              # bound with its first settings
+    return target, target_content, wallpaper, carried
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_a_display_move_carries_the_wallpaper_history_to_the_target(mode):
+    # Flipping the Visualizer to another display keeps its history (7 Dec, the operator): the target draws the settled
+    # reflection on, with no second fade-in, and its own item is sent the textures that history shows.
+    target, content, wallpaper, carried = _moved(mode)
+    try:
+        assert carried is not None and carried.mode_id == mode
+        assert _mirror_after(content, mode, 3.5, wallpaper) == 1.0
+        assert content.item.textures
+        assert target._carried is None                          # drawn on once, never again
+    finally:
+        target.unbind()
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_control_a_display_move_without_the_carry_restarts_the_history(mode):
+    # The move before the carry: the target's bind starts the history from nothing (the operator's lost history).
+    target, content, wallpaper, _carried = _moved(mode, carry=False)
+    try:
+        assert _mirror_after(content, mode, 3.5, wallpaper) == 0.0
+    finally:
+        target.unbind()
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_a_carried_history_is_never_drawn_by_another_activation(mode):
+    # A Settings generation or a preset cycle binds a new activation: a history carried for the old one is dropped.
+    target, content, wallpaper, carried = _moved(mode, target_activation=2)
+    try:
+        assert carried is not None
+        assert _mirror_after(content, mode, 3.5, wallpaper) == 0.0
+        assert target._carried is None
+    finally:
+        target.unbind()
+
+
+def _program_on_another_modes_item(content, mode, monkeypatch):
+    """``_ModeContent._program`` for ``mode`` on an item that drew another mode: the real method, its program build
+    stubbed (it needs the core's packs and a native item)."""
+    from rendering.quick.visualizer import native_route
+
+    monkeypatch.setitem(native_route.GENERIC_MODE_PROGRAMS, mode,
+                        lambda _pack, _sizes: {"passes": [], "targets": [], "streams": []})
+    monkeypatch.delitem(native_route.GENERIC_MODE_PROGRAM_VARIANTS, mode, raising=False)
+    monkeypatch.delitem(native_route.GENERIC_MODE_TARGET_SIZES, mode, raising=False)
+    monkeypatch.delitem(native_route.GENERIC_MODE_RESOURCES, mode, raising=False)
+    content.item.program = lambda *_args, **_kwargs: None
+    content._program_mode, content._program_variant, content._sizes = "spectrum", None, None
+    content._program(mode, {}, None, None)
+    assert content._program_mode == mode
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_the_targets_first_program_of_the_mode_keeps_the_carried_history(mode, monkeypatch):
+    # The target's item drew another mode: its first program of this mode starts a history from nothing (checkpoint
+    # audit 14 F1), but a history a move carried in is this activation's own and is drawn on.
+    content = _bindable(_held_content(mode)[1], mode)
+    content.bind(mode, "mapping", {})
+    content.adopt_history(mode, "carried")
+    _program_on_another_modes_item(content, mode, monkeypatch)
+    assert content._held == (mode, "carried")
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_control_a_mode_drawn_again_without_a_carry_starts_from_nothing(mode, monkeypatch):
+    content = _bindable(_held_content(mode)[1], mode)
+    content._held = (mode, "left from an earlier showing")
+    _program_on_another_modes_item(content, mode, monkeypatch)
+    assert content._held is None
 
 
 def _reactivate(content, mode):

@@ -968,10 +968,12 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   the owner makes its copy then (~1-1.5 ms on the GUI thread at 1440p-4K, only while a mode reflects) and the
   reflection crossfades over the transition's duration, so it has finished when the scene adopts the photograph;
   otherwise over `BackdropEnvironment.BLEND_S` (2 s) of logical time. With Mirror Faces at 0,
-  or no reflections, nothing is made or held. Every activation starts this history from nothing (the drawn item's
-  `forget_history` at the route's bind; 7 Dec, the operator): a preset cycle, a per-mode edit, a display move away and
-  back or a mode switched to again fades the reflection in afresh and sends the wallpaper again. Preset 4 (Chrome Organ) pairs it with Spectral Edges and the floor
-  reflection.
+  or no reflections, nothing is made or held. A new activation starts this history from nothing (the drawn item's
+  `forget_history` at the route's bind; 7 Dec, the operator): a Settings generation, a preset cycle or a mode switched
+  to again fades the reflection in afresh and sends the wallpaper again. Flipping the Visualizer between displays keeps
+  it (7 Dec, the operator): Expanded keeps the same item, and a display move carries the history from the source's item
+  to the target's (`NativeVisualizerRoute.take_history` / `carry_history` through the scene transfer), which draws on
+  it and is sent the textures it shows. Preset 4 (Chrome Organ) pairs it with Spectral Edges and the floor reflection.
 - **Rendering:** one instanced box draw per admitted pass from per-bar std430 records (level, peak) on the stream ring at
   binding 3, into a tier-resolved multisampled `SceneTarget` laid over the card in overlay mode. Passes: optional directional
   shadow, opaque or translucent bars, floor reflection (fades to zero at the field bottom), and ghost columns for the peaks.

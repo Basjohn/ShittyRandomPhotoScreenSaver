@@ -187,6 +187,9 @@ class VisualizerSceneTransfer:
     double_click_admission: Any | None
     middle_click_admission: Any | None
     volume_wheel_handler: Any | None
+    # The activation's held history, moved out of the source's native route (Mirror Faces', Mirror Cubes'): a move
+    # keeps it (7 Dec, the operator); None when there is none.
+    held_history: Any | None = None
 
 
 class QuickSceneFactory(QObject):
@@ -2599,6 +2602,7 @@ class QuickSceneController(QObject):
             double_click_admission=self._visualizer_double_click_admission,
             middle_click_admission=self._visualizer_middle_click_admission,
             volume_wheel_handler=self._visualizer_volume_wheel_handler,
+            held_history=item.take_held_history(),        # before the clear, which forgets what the item holds
         )
         root.setProperty("customLayoutWorkingVisible", False)
         root.setProperty("presentationActive", False)
@@ -2629,6 +2633,9 @@ class QuickSceneController(QObject):
             transfer.presentation,
             dpr=self._display_device_pixel_ratio(),
         )
+        # The held history first: the route draws on it when it binds this activation (a refused hop's return to the
+        # source carries it back the same way).
+        self._ensure_visualizer_items().carry_held_history(transfer.held_history)
         self.set_visualizer_render_source(transfer.bridge, transfer.identity)
         self.apply_visualizer_presentation(
             presentation,

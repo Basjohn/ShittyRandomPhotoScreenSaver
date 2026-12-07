@@ -56,6 +56,15 @@ class NativeHudReading(NamedTuple):
     logical_timestamp: float
 
 
+class CarriedHistory(NamedTuple):
+    """A display move's held history (``NativeVisualizerRoute.take_history`` on the source, ``carry_history`` on the
+    target): drawn on only by a bind of the same activation."""
+
+    identity: Any            # the activation it belongs to (``VisualizerRenderIdentity``)
+    mode_id: str
+    state: Any               # the mode's held state (``GENERIC_MODE_HELD``)
+
+
 class NativeTracePublication(NamedTuple):
     revision: int
     logical_timestamp_ns: int
@@ -650,8 +659,8 @@ GENERIC_MODE_RESOURCES: dict[str, Callable[[Any], tuple[Any, Callable[[Any], Non
 GENERIC_MODE_FRAME_GATES: dict[str, Callable[[Any], bool]] = {}
 #: A generic mode whose record and resources follow a state its drawn item holds between frames (N5.3, Extruded
 #: Spectrum's Mirror Faces wallpaper history, per drawn item: two displays may show two wallpapers): mode id -> its
-#: factory. The item holds one, made afresh at each activation and when it draws another mode; the mode's schema
-#: encodes with it (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key,
+#: factory. The item holds one, made afresh at each new activation and when it draws another mode, and a display move
+#: carries it to the target's item (``take_history`` / ``carry_history``); the mode's schema encodes with it (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key,
 #: sender)``).
 GENERIC_MODE_HELD: dict[str, Callable[[], Any]] = {}
 #: A generic mode whose drawn content may reach past its card (N5.3, Extruded Spectrum's Allow Overflow): mode id ->
@@ -879,6 +888,8 @@ class NativeVisualizerRoute:
     #: (M2). A host whose every frame is one instant shown as it is (the Studio's preview and snapshots) shows it at
     #: once; a failure's fade-out and its fade back in stay.
     late_first_frame_fades = True
+    #: A display move's history waiting for this route's bind of its activation (``carry_history``).
+    _carried: CarriedHistory | None = None
 
     def __init__(self, core: Any, content_host: Any) -> None:
         self._core = core
@@ -1043,6 +1054,12 @@ class NativeVisualizerRoute:
                 writer.release()
             _close_mapping(memory)
             raise
+        carried, self._carried = self._carried, None
+        if carried is not None and carried.identity == identity:
+            # A display move landed here (``carry_history``): the same activation draws on the source's history.
+            adopt = getattr(content, "adopt_history", None)
+            if adopt is not None:
+                adopt(carried.mode_id, carried.state)
         self._memory, self._writer = memory, writer
         self._identity = identity
         self._content = content
@@ -1050,6 +1067,23 @@ class NativeVisualizerRoute:
         self._card = self._placed = self._settings = None
         self._snapshot = None
         self._faded_out = False       # a new activation: its card's content fade brings it in
+
+    def take_history(self) -> CarriedHistory | None:
+        """A display move's source, before its source is cleared (the scene's transfer): the bound activation's held
+        history (``GENERIC_MODE_HELD``: Mirror Faces', Mirror Cubes'), moved out of its item for the target's
+        ``carry_history``. None with nothing bound or nothing held. A new activation (a preset cycle, a Settings
+        generation) never takes one: only a move of the same activation carries it (7 Dec, the operator)."""
+        identity, content = self._identity, self._content
+        take = getattr(content, "take_history", None)
+        if self.closed or identity is None or take is None:
+            return None
+        state = take(str(identity.mode_id))
+        return None if state is None else CarriedHistory(identity, str(identity.mode_id), state)
+
+    def carry_history(self, carried: CarriedHistory | None) -> None:
+        """A display move's target, before its bind: ``carried`` is drawn on when this route binds its activation
+        (``bind``); a bind of any other activation drops it. None withdraws one."""
+        self._carried = carried
 
     def unbind(self) -> None:
         """The bound stream retires (never waits, D1) and the native item is hidden at this edge, as the Python item
@@ -1092,6 +1126,7 @@ class NativeVisualizerRoute:
             return
         self.unbind()
         self.closed = True
+        self._carried = None
         self._disarm_edges()
         contents, self._contents = list(self._contents.values()), {}
         for content in contents:
@@ -1132,9 +1167,10 @@ class NativeVisualizerRoute:
         if identity is None:
             self._failure = None
             self._guarded(self.unbind)
-            # The Visualizer's source is cleared (a display move away): a return starts its held history (Mirror Faces',
-            # Mirror Cubes') from nothing and sends its textures again. Every content forgets here (the source is gone);
-            # a new activation forgets its own content's at its bind (``_ModeContent.bind``).
+            # The Visualizer's source is cleared (a display move away, the owner's retirement): nothing this item held
+            # is drawn again. A move took its history first (``take_history``) and the target draws on it; a return
+            # carries it back the same way. Every content forgets here, and sends its textures again when it next
+            # draws; a new activation forgets its own content's at its bind (``_ModeContent.bind``).
             for content in self._contents.values():
                 forget = getattr(content, "forget_history", None)
                 if forget is not None:
@@ -1598,6 +1634,8 @@ class _ModeContent:
     first settings of an activation: the program first when the item draws another mode (with those settings), else
     the settings; then the stream with its runtime schema (``native_schema.schema_for_mode``)."""
 
+    _held_carried = False       # the instance's ``_held`` came with a display move (``adopt_history``)
+
     def __init__(self, core: Any, host: Any, held_factories: dict[str, Callable[[], Any]] | None = None) -> None:
         self.item = core.mode(host)
         self.composite = self.item.composite
@@ -1623,9 +1661,10 @@ class _ModeContent:
             self._pack = (mode_id, mode_fragment_pack(mode_id))
 
     def bind(self, mode_id: str, mapping_name: str, expect: dict) -> None:
-        # The route binds only at a new activation, and an activation holds no history (7 Dec, the operator): a
-        # same-mode re-activation (a preset cycle, a per-mode edit) starts its held history from nothing and sends its
-        # resources again, as a fresh start, a mode change and a cleared source do.
+        # The route binds only at a new activation, and a new activation holds no history (7 Dec, the operator): a
+        # same-mode re-activation (a preset cycle, a Settings generation's) starts its held history from nothing and
+        # sends its resources again, as a fresh start and a mode change do. A display move binds the same activation on
+        # the target's item and hands it the source's history (``adopt_history``) after this.
         self.forget_history()
         self._pending = (mode_id, mapping_name, dict(expect))
 
@@ -1656,10 +1695,12 @@ class _ModeContent:
         """``mode_id``'s program with ``values`` (its variant's when it has variants)."""
         from rendering.native.mode import ModePass
 
-        if self._program_mode != mode_id:
+        if self._program_mode != mode_id and not self._held_carried:
             # A mode drawn again starts its held history from nothing, as the Python renderer's released resources do,
-            # even when the modes drawn between kept none (checkpoint audit 14 F1).
+            # even when the modes drawn between kept none (checkpoint audit 14 F1). A history a display move carried in
+            # is this activation's own, drawn on: the target item's first program of the mode keeps it.
             self._held = None
+        self._held_carried = False
         if self._pack is None or self._pack[0] != mode_id:
             self.load(mode_id)
         try:
@@ -1744,8 +1785,8 @@ class _ModeContent:
 
     def _held_for(self, mode_id: str) -> Any:
         """The drawn item's held state of ``mode_id`` (``GENERIC_MODE_HELD``; None for a mode without one): one slot,
-        made afresh at each activation (``bind``) and when the item draws another mode, so an activation never draws
-        on a previous one's history."""
+        made afresh at each new activation (``bind``) and when the item draws another mode, so an activation never
+        draws on a previous one's history; a display move's target draws on its own activation's (``adopt_history``)."""
         factories = getattr(self, "_held_factories", None)
         factory = (GENERIC_MODE_HELD if factories is None else factories).get(mode_id)
         if factory is None:
@@ -1759,9 +1800,23 @@ class _ModeContent:
         fresh history (a new activation's bind, the route's cleared source). The names sent stay known, so a later
         mode change still removes them (``_release_resources``)."""
         self._held = None
+        self._held_carried = False
         held = self._resources
         if held is not None:
             self._resources = (held[0], _FORGOTTEN_KEY, held[2], held[3], held[4])
+
+    def take_history(self, mode_id: str) -> Any:
+        """A display move's source, before its source is cleared: ``mode_id``'s held state, moved out of this item
+        (None when it holds none of that mode). Plain CPU state (``GENERIC_MODE_HELD``), so the move costs no frame."""
+        held, self._held = self._held, None
+        self._held_carried = False
+        return held[1] if held is not None and held[0] == mode_id else None
+
+    def adopt_history(self, mode_id: str, state: Any) -> None:
+        """A display move's target, after its bind of the same activation: the source's held state, drawn on from its
+        next record. The resources' key stays forgotten, so this item is sent the textures that history shows."""
+        self._held = (mode_id, state)
+        self._held_carried = True
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:
