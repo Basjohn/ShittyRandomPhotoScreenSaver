@@ -30,7 +30,10 @@ def test_linux_nuitka_profiles_share_declarations_but_not_entrypoint(tmp_path: P
     assert all("-linux" not in arg for arg in standard if arg.startswith("--output-filename="))
 
 
-def test_linux_dashboard_only_appears_as_an_optional_github_remote_job(tmp_path: Path) -> None:
+def test_linux_dashboard_only_appears_as_an_optional_github_remote_job(tmp_path: Path, monkeypatch) -> None:
+    # Every Linux product run names the accepted native module run it carries (read from the staged manifest).
+    monkeypatch.setattr(build_runner, "_linux_native_run_id", lambda _root: "4242")
+    native = ["-NativeRunId", "4242"]
     assert "linux_dashboard" not in {job.key for mode in ("normal", "venv")
                               for job in build_runner.jobs_for_mode(mode, tmp_path)}
     jobs = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
@@ -41,11 +44,13 @@ def test_linux_dashboard_only_appears_as_an_optional_github_remote_job(tmp_path:
     assert not jobs["linux_dashboard"].default_selected
     commit = SimpleNamespace(branch="main", sha="a" * 40)
     pinned = build_runner.PreflightResult(remote_commit=commit)
-    assert build_runner._job_arguments(jobs["linux_screensaver"], pinned) == ["-Branch", "main", "-Commit", "a" * 40]
+    assert build_runner._job_arguments(jobs["linux_screensaver"], pinned) == [
+        *native, "-Branch", "main", "-Commit", "a" * 40]
     assert build_runner._job_arguments(jobs["linux_dashboard"], pinned) == [
-        "-Profile", "dashboard", "-Branch", "main", "-Commit", "a" * 40,
+        "-Profile", "dashboard", *native, "-Branch", "main", "-Commit", "a" * 40,
     ]
-    assert build_runner._job_arguments(jobs["linux_dashboard"], build_runner.PreflightResult()) == ["-Profile", "dashboard"]
+    assert build_runner._job_arguments(jobs["linux_dashboard"], build_runner.PreflightResult()) == [
+        "-Profile", "dashboard", *native]
 
 
 def test_dashboard_frozen_executable_resolves_its_own_settings_profile(monkeypatch) -> None:
@@ -72,7 +77,8 @@ def test_both_linux_install_scripts_have_separate_executables_desktop_entries_an
     for binary, script in (("srpss-screensaver", standard), ("srpss-dashboard", dashboard)):
         assert f'APP="{binary}"' in script
         assert 'PREFIX="$HOME/.local/opt/$INSTALL_ID"' in script
-        assert 'ln -sf "$PREFIX/$APP" "$BIN/$APP"' in script
+        # The launcher link is staged transactionally beside its target (rolled back on failure).
+        assert 'prepare_target "$BIN/$APP"' in script and 'ln -s -- "$PREFIX/$APP" "$PREPARED"' in script
         assert '"$APP:$APP_LABEL:/s"' in script
         assert '"$APP-settings:$APP_LABEL Settings:/c"' in script
         assert '$APPS/$id.desktop' in script
@@ -88,13 +94,13 @@ def test_workflow_and_dispatch_have_distinct_linux_artifact_authorities() -> Non
     assert "srpss-linux-dashboard" in workflow and "srpss-linux-screensaver" in workflow
     assert "SRPSS-*-linux-dashboard-x86_64.tar.gz" in workflow
     assert "SRPSS-*-linux-screensaver-x86_64.tar.gz" in workflow
+    # The dispatcher passes the profile as a workflow input with a run token, finds its run by that token, and
+    # reads the workflow from the exact remote commit it dispatches (the tag route is gone).
     assert "ValidateSet('screensaver', 'dashboard')" in dispatcher
-    assert "'-f', 'profile=dashboard'" in dispatcher
-    assert "'linux-build/'" in dispatcher and "'dashboard-'" in dispatcher
-    assert "--json', 'databaseId,headBranch'" in dispatcher
+    assert "'-f', \"profile=$Profile\"" in dispatcher and "'-f', \"token=$token\"" in dispatcher
+    assert "'--json', 'databaseId,displayTitle'" in dispatcher and "displayTitle -like \"*$token*\"" in dispatcher
     assert "'srpss-linux-dashboard'" in dispatcher and "'srpss-linux-screensaver'" in dispatcher
-    assert "Default workflow has no dashboard profile yet" in dispatcher
-    assert "origin/main:.github/workflows/linux-build.yml" in dispatcher
+    assert "\"$($remoteSha):.github/workflows/linux-build.yml\"" in dispatcher
 
 
 def test_generated_installers_are_valid_bash_when_available(tmp_path: Path) -> None:
@@ -204,7 +210,7 @@ def test_dashboard_smoke_seeds_an_available_xvfb_display(monkeypatch, tmp_path: 
     lh.seed_profile({"DISPLAY": ":95"}, tmp_path, 4, application="Dashboard")
     script = recorded["argv"][2]
     assert 'settings.set("display.show_on_monitors", "ALL")' in script
-    assert recorded["argv"][-1] == "Dashboard"
+    assert recorded["argv"][-2:] == ["Dashboard", "ordinary"]       # the application, then the seed's kind
 
 
 def test_linux_smoke_failure_includes_child_diagnostics(tmp_path: Path, capsys) -> None:

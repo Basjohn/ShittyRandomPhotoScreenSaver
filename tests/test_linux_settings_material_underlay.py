@@ -43,6 +43,7 @@ class _DialogStub:
 
     _apply_native_backdrop_theme = _Dialog._apply_native_backdrop_theme
     _apply_material_underlay = _Dialog._apply_material_underlay
+    _opaque_body_underlay = staticmethod(_Dialog._opaque_body_underlay)
 
     def __init__(self) -> None:
         self._backdrop_applied = False
@@ -91,9 +92,12 @@ def test_non_windows_paints_the_underlay_and_never_touches_dwm(monkeypatch, mode
     assert dialog._backdrop_applied is True and dialog._native_backdrop_mode == mode
     assert dialog.updates == 1
 
-    # Off removes the substitute; no native call either.
-    dialog._apply_native_backdrop_theme(_theme("off"))
-    assert dialog._material_underlay is None
+    # Off replaces the material substitute with the opaque body (the shell surface at full alpha, as on Windows);
+    # no native call either.
+    off = _theme("off")
+    dialog._apply_native_backdrop_theme(off)
+    surface = off.window_surface()
+    assert dialog._material_underlay.getRgb() == (surface.r, surface.g, surface.b, 255)
 
 
 # ----------------------------------------------------------------- the Studio window (same material, same underlay)
