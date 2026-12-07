@@ -19,7 +19,8 @@ GC: thaw before the retirements, one collection after them and before the unpark
 (`tests/test_settings_exit_renewal.py`). Geometry edits use existing
 retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
 The photo rotation's settings (interval, scaling, shuffle, same image) apply from the next picture and keep the
-generation; which displays are shown is the labelled rebuild (`tests/test_settings_live_picture_rotation_l7a.py`).
+generation; Interaction Mode, pixel shift and the stacking switch are applied to the kept input controllers, auxiliary
+controllers and presenters; which displays are shown is the labelled rebuild (the `*_l7a.py` tests).
 Exhaust safe local recovery before escalating to generation replacement. L1/L2 and L3-a/b/c/d/e/g are implemented,
 with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
 not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain

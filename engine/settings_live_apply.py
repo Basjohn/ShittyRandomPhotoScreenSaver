@@ -50,6 +50,7 @@ VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store wh
 VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``_publish_expanded_overlays``)
 HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
+HUD_PIXEL_SHIFT = "hud_pixel_shift"    # L7-a: pixel shift (the auxiliary controller's, re-callable)
 SOURCES = "sources"                    # L3-c: the engine's image sources, rebuilt in place at the close (not a display key)
 DIALOG_READ = "dialog_read"            # L3-c: read by the Settings dialog or onboarding only; nothing to present
 THEME = "theme"                        # L4: one close-time commit to retained Widget-theme consumers
@@ -57,6 +58,10 @@ GEOMETRY = "geometry"                  # Stored placement/payloads through retai
 RENEWED_FAMILY_READ = "renewed_family_read"   # read by its instance's own owner at admission: the exit's renewal carries it
 TRANSITION_MENU = "transition_menu"    # read from the store by every rotation and request; the menu's rows present it
 PICTURE_ROTATION = "picture_rotation"  # L7-a: the photo rotation's own settings; they apply from the next picture
+INTERACTION = "interaction"            # L7-a: Interaction Mode, pushed to every kept input controller and the menus
+EDIT_READ = "edit_read"                # L7-a: read from the store when Edit starts (an active session refreshes it)
+STORE_MARKER = "store_marker"          # L7-a: read only by the store's own load and import bridges
+STACKING = "stacking"                  # L7-a: the ordinary cards' stacking switch, on every kept presenter
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -97,6 +102,13 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
         "widget_opacity_adjust": CHROME,
         "card_border_width_px": CARD_FRAME,
         "borderless": CARD_FRAME,
+        # L7-a: Edit's child collision preference (``QuickCustomLayoutOwner._resolve_child_collision_enabled``, from
+        # the store at the session's start and on its own ``settings_changed``) and the Widget Opacity meaning marker
+        # (``widget_opacity_base_input_compat``, read at load and import): nothing for the close to present.
+        "child_collision_enabled": EDIT_READ,
+        # L7-a: read by each presenter at its bind; the renewal keeps the presenters, so the apply sets it on each.
+        "stacking_enabled": STACKING,
+        "opacity_base_version": STORE_MARKER,
     },
     "widgets.shadows": {"*": SHADOW},
     **{f"widgets.{widget_id}": {leaf: FAMILY for leaf in FAMILY_LEAVES | FAMILY_RUNTIME_LEAVES.get(widget_id, frozenset())}
@@ -122,6 +134,8 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "input.halo_shape": HUD_INPUT,
     "accessibility.dimming.enabled": HUD_DIMMING,
     "accessibility.dimming.opacity": HUD_DIMMING,
+    "accessibility.pixel_shift.enabled": HUD_PIXEL_SHIFT,
+    "accessibility.pixel_shift.rate": HUD_PIXEL_SHIFT,
     # Which transitions may run. Every rotation reads the pool from the store (``_transition_rotation_pool``; a reserved
     # Random pick is taken only while still in it) and every request resolves against it
     # (``resolve_quick_transition_spec``, failing closed on a deactivated pick); the context menu's transition rows are
@@ -135,6 +149,10 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "display.mode": PICTURE_ROTATION,
     "queue.shuffle": PICTURE_ROTATION,
     "display.same_image_all_monitors": PICTURE_ROTATION,
+    # L7-a: Interaction Mode lives on each display's input controller, which the renewal keeps; the apply pushes the
+    # effective mode (the Dashboard's forced one included) to every one and rebuilds the menus, as the context menu's
+    # own toggle does, before the renewal admits the cards under it.
+    "input.interaction_mode": INTERACTION,
     # L3-d: each mode's Custom cache, which the Visualizers tab writes beside a Custom edit. Nothing presents it: an
     # activation and a fresh start read the section, and the runtime preset cycle reads the cache from the store when
     # it runs (``DisplayManager._request_quick_visualizer_preset_change``).
@@ -525,6 +543,12 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.restyles_scene:
             stage = "scene chrome"
             manager.apply_live_card_chrome()
+        if STACKING in plan.groups:
+            stage = "stacking"
+            manager.apply_live_stacking()
+        if INTERACTION in plan.groups:
+            stage = "interaction mode"
+            manager.apply_live_interaction_mode()
         if plan.restyles_families and not renew:
             stage = "families"
             if THEME in plan.groups:
@@ -549,7 +573,7 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.groups & {VISUALIZER_HUD, THEME}:
             stage = "visualizer hud"
             manager.apply_live_expanded_overlays()
-        if plan.groups & {HUD_INPUT, HUD_DIMMING, THEME}:
+        if plan.groups & {HUD_INPUT, HUD_DIMMING, HUD_PIXEL_SHIFT, THEME}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
         if TRANSITION_MENU in plan.groups:

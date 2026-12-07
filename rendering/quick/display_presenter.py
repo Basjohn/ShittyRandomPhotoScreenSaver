@@ -489,6 +489,38 @@ class QuickDisplayPresenter:
             self._reflow_non_custom_layout()
         return changed
 
+    def set_stacking_enabled(self, enabled: bool) -> bool:
+        """L7-a: the stored stacking switch at an event edge (the Settings exit), as a bind reads it. On: one
+        deterministic reflow of the ordinary cards (authored layout only, as the bind's). Off: every ordinary card back
+        on its unstacked base rectangle, the rectangle a bind without stacking gives it. CUSTOM and fixed cards are
+        untouched either way. True when the switch changed."""
+
+        if self._retired:
+            return False
+        target = bool(enabled)
+        if target == self._stacking_enabled:
+            return False
+        self._stacking_enabled = target
+        self._last_stack_inputs = None
+        self._last_stack_result = None
+        if not self._authored_layout_enabled:
+            return True                       # CUSTOM: nothing stacks, and the bind reflows nothing either
+        if target:
+            self._reflow_non_custom_layout()
+            return True
+        self._layout_suspended += 1
+        try:
+            for widget_id in self._stack_order:
+                if widget_id in self._custom_widget_ids or widget_id in self._fixed_stack_widget_ids:
+                    continue
+                geometry = self._base_geometries.get(widget_id)
+                sink = self._geometry_sinks.get(widget_id)
+                if geometry is not None and sink is not None:
+                    sink(geometry)
+        finally:
+            self._layout_suspended = max(0, self._layout_suspended - 1)
+        return True
+
     def transfer_live_custom_layout_item_to(self, widget_id: str, target: "QuickDisplayPresenter") -> None:
         """Complete an already-rendered ordinary transfer without rebuilding providers.
 

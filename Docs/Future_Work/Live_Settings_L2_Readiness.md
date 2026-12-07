@@ -1023,6 +1023,20 @@ Inventory: every default leaf written once through the real store, each reported
   display manager and session: applied while open, the close keeps the generation, the next pictures' descriptors carry
   the new scaling; controls: without the entries the close rebuilds, without the route the kept generation keeps the
   old scaling; the displays shown classify as the labelled rebuild).
+- Interaction Mode (`INTERACTION`): `DisplayManager.apply_live_interaction_mode` pushes the effective mode (the
+  Dashboard's forced one included) to every kept input controller and rebuilds the menus, as the context menu's own
+  toggle does, per edit and before the close's renewal admits the cards
+  (`tests/test_settings_live_interaction_mode_l7a.py`, both profiles, with a control and a mutation check).
+- Pixel shift (`HUD_PIXEL_SHIFT`): `_apply_quick_hud_presentation` now holds dimming, pixel shift, halo and glow in the
+  fresh bind's order and the bind calls it too; the auxiliary controller's setter is re-callable (an identical
+  configuration neither stops nor restarts its timer) (`tests/test_settings_live_pixel_shift_l7a.py`, against a fresh
+  start, with a control).
+- Stacking (`STACKING`): `QuickDisplayPresenter.set_stacking_enabled` on every kept presenter from the swapped snapshot
+  (`DisplayManager.apply_live_stacking`): on, one reflow; off, each ordinary card on its unstacked base rectangle;
+  CUSTOM and fixed cards untouched. Edit's child collision preference (`EDIT_READ`: read from the store when Edit
+  starts, refreshed by an active session) and the Widget Opacity meaning marker (`STORE_MARKER`: the store's load and
+  import bridges) have nothing to present (`tests/test_settings_live_global_leaves_l7a.py`: two clocks on one anchor,
+  both directions equal to a fresh start, controls and a mutation check).
 
 ## Bounded native resource evidence
 

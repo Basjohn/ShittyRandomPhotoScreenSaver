@@ -1656,34 +1656,32 @@ class DisplayManager(QObject):
     def _configure_quick_auxiliary(self, unit: QuickDisplayUnit) -> None:
         """Apply canonical generation-scoped auxiliary state once before show."""
 
-        settings = self.settings_manager
-        if settings is None:
+        if self.settings_manager is None:
             return
-        auxiliary = unit.runtime.auxiliary_controller
-        try:
-            pixel_shift_rate = int(
-                settings.get("accessibility.pixel_shift.rate")
-            )
-        except (TypeError, ValueError):
-            from core.settings.default_contract import require_canonical_default
-
-            pixel_shift_rate = int(
-                require_canonical_default(
-                    "accessibility.pixel_shift.rate",
-                    settings.get_application_name(),
-                )
-            )
         # The fresh-bind order, unchanged by the live entries' extraction: dimming, pixel shift, halo and glow, chrome.
-        self._apply_quick_dimming(unit)
-        auxiliary.configure_pixel_shift(settings.get_bool("accessibility.pixel_shift.enabled"), pixel_shift_rate)
-        self._apply_quick_halo_and_glow(unit)
+        self._apply_quick_hud_presentation(unit)
         self._apply_quick_card_chrome(unit)
 
     def _apply_quick_hud_presentation(self, unit: QuickDisplayUnit) -> list[bool]:
-        """Dimming, halo shape and widget glow from the store (one display). Re-callable: the controllers' setters
-        compare before they publish. Returns each setter's answer (False: a closed admission, not applied)."""
+        """Dimming, pixel shift, halo shape and widget glow from the store (one display), in the fresh bind's order.
+        Re-callable: the controllers' setters compare before they publish, and an identical pixel-shift configuration
+        neither stops nor restarts its timer. Returns each setter's answer (False: a closed admission, not applied)."""
 
-        return self._apply_quick_dimming(unit) + self._apply_quick_halo_and_glow(unit)
+        return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
+                + self._apply_quick_halo_and_glow(unit))
+
+    def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
+        settings = self.settings_manager
+        if settings is None:
+            return []
+        try:
+            rate = int(settings.get("accessibility.pixel_shift.rate"))
+        except (TypeError, ValueError):
+            from core.settings.default_contract import require_canonical_default
+
+            rate = int(require_canonical_default("accessibility.pixel_shift.rate", settings.get_application_name()))
+        return [unit.runtime.auxiliary_controller.configure_pixel_shift(
+            settings.get_bool("accessibility.pixel_shift.enabled"), rate)]
 
     def _apply_quick_dimming(self, unit: QuickDisplayUnit) -> list[bool]:
         settings = self.settings_manager
@@ -1815,7 +1813,7 @@ class DisplayManager(QObject):
         return applied
 
     def apply_live_hud_presentation(self, refresh_menus: bool = False) -> None:
-        """Re-project dimming, halo and widget glow on every display. The controllers' setters answer "changed", not
+        """Re-project dimming, pixel shift, halo and widget glow on every display. The controllers' setters answer "changed", not
         "applied", so only an exception (a refused value) is a failure here. ``refresh_menus``: the context menus show
         the dimming check, so a dimming change refreshes them as the menu's own toggle does."""
 
@@ -1823,6 +1821,28 @@ class DisplayManager(QObject):
             self._apply_quick_hud_presentation(unit)
         if refresh_menus:
             self._refresh_all_quick_context_menus()
+
+    def apply_live_stacking(self) -> None:
+        """L7-a: the stacking switch from the current widgets snapshot (as a bind reads it) on every live display's
+        presenter (``QuickDisplayPresenter.set_stacking_enabled``)."""
+
+        from core.settings.default_contract import require_canonical_default
+
+        snapshot = self._widgets_config_snapshot if isinstance(self._widgets_config_snapshot, Mapping) else {}
+        global_config = snapshot.get("global", {})
+        if not isinstance(global_config, Mapping):
+            global_config = {}
+        enabled = bool(global_config.get("stacking_enabled",
+                                         require_canonical_default("widgets.global.stacking_enabled")))
+        for unit in self._live_quick_units():
+            unit.presenter.set_stacking_enabled(enabled)
+
+    def apply_live_interaction_mode(self) -> None:
+        """Push the stored Interaction Mode (the effective one: the Dashboard forces it on) to every live display's input
+        controller and rebuild the menus, as the context menu's own toggle does (L7-a)."""
+
+        self._set_quick_interaction_mode_enabled(self._interaction_mode_enabled())
+        self._refresh_all_quick_context_menus()
 
     def apply_live_context_menus(self) -> None:
         """Rebuild every display's context menu rows from the store (the transition rows list the activated
