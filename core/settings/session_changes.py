@@ -35,6 +35,20 @@ INERT_LEAVES = {
     "widgets.system_stats": frozenset({"preferred_height"}),
 }
 
+#: L7-a: keys read once at the process's start (the graphics backend and the surface format, before Qt exists; the worker
+#: processes) or the engine's (the image cache's budget and concurrency, the prefetch depth, the queue's history). The
+#: full rebuild applied none of them for their own sake: it re-reads the cache and the queue only when the sources
+#: changed, as the in-place source rebuild at the close does (``engine_handlers.reinitialize_sources_in_place``: the
+#: queue's history and the cache's budget and concurrency); ``workers.image.enabled`` is read again when a worker role
+#: restarts, ``cache.prefetch_ahead`` only at the engine's start. So the Settings exit keeps the generation for them
+#: (``engine.settings_live_apply``'s ``NEXT_START`` group) and the store holds them for the next start; the dialog says
+#: so from this same set (L7-c: ``ui.settings_outside_effects``). Here, not in the engine, so the dialog reads it too.
+NEXT_START_KEYS = frozenset({
+    "display.render_backend_mode", "display.gl_depth_bits", "display.gl_stencil_bits", "display.prefer_triple_buffer",
+    "workers.image.enabled", "workers.max_workers",
+    "cache.max_items", "cache.max_memory_mb", "cache.max_concurrent", "cache.prefetch_ahead", "queue.history_size",
+})
+
 #: ``ui`` leaves that are user settings (the Settings theme group of Live_Settings_L2_Readiness sec. 2). Every other
 #: ``ui`` leaf is the dialog's own view state (remembered tab, geometry, bucket open states): a session's revert writes
 #: it back like any journaled key, but Revert Changes does not count it as a changed setting.

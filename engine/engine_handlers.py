@@ -1050,7 +1050,9 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
     (reference counting only; nothing here relies on the garbage collector):
 
     * the prefetcher's in-flight work is invalidated (``clear_inflight``: its generation advances, its active batch is
-      cancelled), the cache is cleared, then the prefetcher is replaced and the old one dropped;
+      cancelled) and the cache is cleared; after the queue is built, the cache and the prefetcher are rebuilt by a fresh
+      start's own construction (``_initialize_cache_prefetcher``: the stored budget and concurrency) and the old ones
+      dropped. A cache that was never initialized (the sources still wait for a display) is left to that start;
     * the old RSS coordinator is stopped through its own stop route (``request_stop``: in-flight passes abort, late
       results are rejected by identity) and dropped;
     * the background refresh timer is stopped and deleted (``stop_qtimer_safe``, the teardown's own route) and re-armed
@@ -1113,13 +1115,15 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
                          "refresh until the caller's runtime reconstruction")
             return False
         logger.info("Image queue rebuilt with updated sources")
-        stage = "prefetch replacement"
-        if engine._image_cache is not None and engine.thread_manager:
-            from engine.image_pipeline import build_image_prefetcher
-            engine._prefetcher = build_image_prefetcher(engine)
-            logger.info("Prefetcher restarted with updated queue")
-        elif engine._image_cache is None:
-            logger.debug("Skipping prefetcher restart — image cache not initialized yet")
+        stage = "cache and prefetch replacement"
+        if engine._image_cache is not None:
+            # A fresh start's own construction: a new cache with the stored, clamped budget and a prefetcher over it
+            # (whose pending-byte budget derives from the cache's). Before 7 Dec only the prefetcher was replaced, over
+            # the old cache, so a cache budget changed with the sources kept the start's budget.
+            engine._initialize_cache_prefetcher()
+            logger.info("Image cache and prefetcher rebuilt with updated queue")
+        else:
+            logger.debug("Skipping cache and prefetcher rebuild — image cache not initialized yet")
         stage = "RSS refresh admission"
         engine._start_rss_background_refresh_if_needed()
         rebuilt = True

@@ -8,8 +8,9 @@
   runs them. Idle warm-up and run geometry are keyed by the resolved parameters, so nothing prepared before is reused.
 * ``duration_ms`` is read by the Transitions tab only (``DIALOG_READ``).
 
-The real display manager (two offscreen displays, never shown) through the real session over a real store. Controls:
-without the entries the close rebuilds; the cycle from a stale cursor lands elsewhere than a fresh start's.
+The real display manager (two offscreen displays, never shown) through the real session over a real store; the C key's
+cycle runs the real handler on a stand-in engine over the store. Controls: without the entries the close rebuilds; the
+cycle from a stale cursor lands elsewhere than a fresh start's.
 """
 from __future__ import annotations
 

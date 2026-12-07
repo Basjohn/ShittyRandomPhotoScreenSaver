@@ -1,27 +1,38 @@
-"""L2-b: a Settings session whose net change is appearance only updates the KEPT display generation in place.
+"""The Settings exit's classifier and apply: which owner of the KEPT display generation presents each changed store key.
 
 Two parts, one owner of each:
 
-* ``APPEARANCE_TABLE`` + ``classify_changes``: plain data naming, per EXACT store change key and (where the store reports a
-  root map such as ``widgets.global`` or ``widgets.clock``) per leaf, which owner entry presents it. This table is the
-  only place the key names live; the appliers below read groups, never key names. A key or leaf the table does not name,
-  a key that has no start value, or a value that cannot be compared FAILS CLOSED: ``classify_changes`` answers no plan and
-  the close takes today's full rebuild. One unknown among known ones is a rebuild too.
-* ``apply_live_appearance``: the one apply function the session's close path calls. It swaps in a new immutable widgets
-  snapshot, then applies in the order of risk (scene menu, material and shadow entries; the five families' ``apply_config``;
-  the unpark; the expanded overlays; HUD glow and dimming; last, the Visualizer's same-mode activation of the CURRENT
-  mode when one of its own look leaves changed, or (L3-d) the ordinary mode request to the STORED mode when it changed). It returns None when everything applied and
-  the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds. Nothing
-  is retained across the call.
+* ``APPEARANCE_TABLE`` / ``FLAT_APPEARANCE_KEYS`` + ``classify_changes``: plain data naming, per EXACT store change key
+  and (where the store reports a root map such as ``widgets.global`` or ``widgets.clock``) per leaf, the group that
+  presents it: a scene or controller entry (chrome, card frame, shadow, HUD, stacking, Interaction Mode, the transition
+  menu rows), the exit's renewal (``RENEWED_GROUPS``: the family instances and the Visualizer retired and admitted again
+  from the store), a reader that takes the store at use (the photo rotation, the transitions, the layout slots, Edit, the
+  dialog), or a key read only at the process's or the engine's start (``NEXT_START_KEYS``). Which displays are shown is
+  named as the labelled rebuild (``LABELLED_REBUILD_KEYS``: the compositor itself). This table is the only place the key
+  names live; the apply reads groups, never key names. A key or leaf the table does not name, a root map that started
+  absent or is not a map (its leaves cannot be compared), or a value that cannot be read FAILS CLOSED:
+  ``classify_changes`` answers no plan and the close takes the full rebuild with the reason logged (a flat key is judged
+  by its name alone). One unknown among known ones is a rebuild too. Every default leaf is held to the table by
+  ``tests/test_settings_live_every_leaf_l7a.py``.
+* ``apply_live_appearance``: the one apply the session's close calls, always with ``renew`` (operator, 6 Dec: the
+  gentle partial rebuild). It swaps in a new widgets snapshot (a fresh projection of the store, never an edit of the
+  held one), runs the scene-level stages the plan names
+  (theme typography, chrome, stacking, Interaction Mode), the renewal (``manager.renew_live_presentation``, the
+  Visualizer still parked) and the retained geometry, then the unpark, the presence finish (the Expanded takeover's
+  readiness), the Visualizer HUD, the HUD presentation and the transition menu. It returns None when everything applied
+  and the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds.
+  Nothing is retained across the call.
 
-L2-c calls the same two parts per committed edit while the dialog is open (``engine.settings_live_edit``), without the
-groups that need the running Visualizer (``PARKED_DEFERRED_GROUPS``) and with a resume that does nothing; the close then
-plans only what the display does not present yet.
+L2-c calls the same two parts per committed edit while the dialog is open (``engine.settings_live_edit``), without
+``renew`` and without the groups held for the close (``HELD_FOR_CLOSE_GROUPS``: those that need the running or a renewed
+Visualizer, the sources, the theme, geometry and what the renewal carries), with a resume that does nothing; the close
+then plans the session's net change.
 
 Widget theme commits are held for the close. Existing scene typography, family models and the Visualizer card
 consume the resolved theme through their notification/projection entries, preserving the display generation.
 
-Plan: Current_Plan.md section 1B.8 "L2-b"; inventory: Docs/Future_Work/Live_Settings_L2_Readiness.md.
+Plan: Current_Plan.md section 1B.8 "Live settings (L0 to L7)"; as built, route inventory and evidence:
+Docs/Future_Work/Live_Settings_L2_Readiness.md.
 """
 from __future__ import annotations
 
@@ -30,7 +41,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from core.logging.logger import get_logger
-from core.settings.session_changes import ABSENT, INERT_LEAVES, UNREADABLE
+from core.settings.session_changes import ABSENT, INERT_LEAVES, NEXT_START_KEYS, UNREADABLE
 from core.settings.stored_values import same_stored_value
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
 from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
@@ -68,6 +79,7 @@ LAYOUT_SLOTS_READ = "layout_slots_read"   # L7-a: read from the store by the slo
 #: L7-a: read by the Visualizer's admission (``construct``'s mode resolution and model, the takeover's readiness edge
 #: ``_expanded_display_ready``) and by the requests and menus of the owner it admits: a new owner carries it.
 VISUALIZER_ADMISSION_READ = "visualizer_admission_read"
+NEXT_START = "next_start"              # L7-a: read once at the process's or the engine's start (``NEXT_START_KEYS``)
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -128,6 +140,14 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
                        "expanded_display_requested": VISUALIZER_ADMISSION_READ},
 }
 
+
+
+def _scene3d_leaves() -> tuple[str, ...]:
+    from core.settings.default_contract import require_canonical_default
+
+    return tuple(require_canonical_default("scene3d"))
+
+
 #: ``{flat store key: group}`` for keys the store reports unchanged in shape (not a structured root).
 FLAT_APPEARANCE_KEYS: dict[str, str] = {
     **{f"widget_theme.{leaf}": THEME for leaf in ("selected_id", "keep_synced", "custom")},
@@ -155,12 +175,19 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "transitions.type": TRANSITION_MENU,
     "transitions.random_always": TRANSITION_MENU,
     "transitions.pool": TRANSITION_MENU,
+    # L7-a: the hardware gate, read the same way, by the menu's Random row and by the C key's cycle.
+    "display.hw_accel": TRANSITION_MENU,
     # L7-a: each transition's duration and its own section, read by every request (``resolve_quick_transition_spec``);
     # the idle warm-up and the run geometry are keyed by the resolved parameters, so the next transition runs them.
     "transitions.durations": TRANSITION_READ,
     **{f"transitions.{descriptor.settings_section}": TRANSITION_READ for descriptor in iter_transition_descriptors()},
     # The global ``duration_ms``: the Transitions tab's alone (each transition has its own duration).
     "transitions.duration_ms": DIALOG_READ,
+    # L7-a: 3D Detail (``core.settings.scene3d_quality``). The transitions' tier is read by every transition request; the
+    # general tier, the Visualizers' and each 3D mode's by the Visualizer's admission (``_visualizer_presentation_kwargs``;
+    # transition requests read the general one too), which the renewal runs.
+    "scene3d.transitions_detail": TRANSITION_READ,
+    **{f"scene3d.{leaf}": VISUALIZER_ADMISSION_READ for leaf in _scene3d_leaves() if leaf != "transitions_detail"},
     # L7-a: the photo rotation's own settings. The engine's ``settings.changed`` route applies the interval (the rotation
     # timer's; a stopped timer stays stopped), the scaling (``DisplayManager.display_mode``, read for every picture
     # through ``processing_descriptor``) and the shuffle (the image queue) as they are written, a Settings session open
@@ -169,6 +196,11 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "display.mode": PICTURE_ROTATION,
     "queue.shuffle": PICTURE_ROTATION,
     "display.same_image_all_monitors": PICTURE_ROTATION,
+    # L7-a: the resample filter and sharpening, read by each picture's processing request
+    # (``image_pipeline._get_display_quality_settings``); the derivative's cache key carries both, so the next picture is
+    # processed with them and nothing prepared before is reused.
+    "display.resample_filter": PICTURE_ROTATION,
+    "display.sharpen_downscale": PICTURE_ROTATION,
     # L7-a: Interaction Mode lives on each display's input controller, which the renewal keeps; the apply pushes the
     # effective mode (the Dashboard's forced one included) to every one and rebuilds the menus, as the context menu's
     # own toggle does, before the renewal admits the cards under it.
@@ -187,6 +219,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # ``guided_setup_silenced``: the dialog's no-source decision and onboarding only; ``mode``: no runtime reader.
     "sources.guided_setup_silenced": DIALOG_READ,
     "sources.mode": DIALOG_READ,
+    **{key: NEXT_START for key in NEXT_START_KEYS},
 }
 
 
@@ -358,15 +391,17 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
                          frozenset(geometry_instances)), ""
 
 
-#: L2-c: groups whose entries need the RUNNING Visualizer (the same-mode activation; the expanded overlays, whose
-#: display-style retarget starts a fade-through on the owner's transition clock, which does not run while parked). While
-#: the Settings session parks the Visualizer they are not applied per edit; their leaves stay unpresented and the close
-#: applies them through L2-b's path, after the unpark. Every other group's entry is a scene or controller setter that
-#: L2-b already calls before the unpark (chrome, frame, shadow, families) or that touches no Visualizer state (HUD).
+#: L2-c: groups whose entries need the RUNNING Visualizer (the same-mode activation and the mode request; the expanded
+#: overlays, whose display-style retarget starts a fade-through on the owner's transition clock, which does not run while
+#: parked). While the Settings session parks the Visualizer they are not applied per edit; their leaves stay unpresented
+#: until the close, where the renewal's new owner carries the look and the mode (``RENEWED_GROUPS``) and the overlays
+#: (``VISUALIZER_HUD``) are applied after the unpark. Every other group's entry is a scene or controller setter the close
+#: calls before the unpark (chrome, frame, shadow) or that touches no Visualizer state (HUD).
 PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER_HUD})
-#: L3-c: what the per-edit drain holds for the close: the parked groups, and the image sources (one rebuild of the
-#: sources and the queue for the session's net change, as the engine's own source route defers while Settings is open,
-#: not one cache clear and folder scan per edit).
+#: What the per-edit drain holds for the close: the parked groups; the image sources (L3-c: one rebuild of the sources
+#: and the queue for the session's net change, as the engine's own source route defers while Settings is open, not one
+#: cache clear and folder scan per edit); the Widget theme (L4: one commit); the retained geometry; and what the renewal
+#: carries (``RENEWED_FAMILY_READ``, ``VISUALIZER_ADMISSION_READ``: read by an owner only at its admission).
 HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME, GEOMETRY, RENEWED_FAMILY_READ,
                                                   VISUALIZER_ADMISSION_READ}
 
@@ -398,9 +433,10 @@ FAMILY_PRESENCE = "family_presence"
 #: ``VISUALIZER_PRESENCE``). Plain data; ``tests/test_settings_live_family_presence_l3a.py`` holds it to the catalog.
 PRESENCE_FAMILY_IDS = ("clocks", "weather", "media", "reddit", "feeds", "gmail", "steam", "system_audio_osd",
                        "system_stats")
-#: Instances an ordinary family adapter presents (each has its own section with an ``enabled`` switch). Not here, so a
-#: rebuild: ``spotify_volume`` and ``mute_button`` (members of Media drawn by its card, not bound instances), the
-#: Visualizer, and the shared Steam switch (``widgets.steam.enabled``). Held to the adapters by the same test.
+#: Instances an ordinary family adapter presents (each has its own section with an ``enabled`` switch). Not here:
+#: ``spotify_volume`` and ``mute_button`` (members of Media drawn by its card, switched by Media's own leaves), the
+#: Visualizer (``VISUALIZER_PRESENCE``) and the shared Steam switch (``widgets.steam.enabled``, ``RENEWED_FAMILY_READ``:
+#: the renewal carries it). Held to the adapters by the same test.
 PRESENCE_INSTANCE_IDS = (
     "clock", "clock2", "clock3", "weather", "media", "reddit", "reddit2", "gmail", "system_audio_osd", "system_stats",
     "feeds_custom_1", "feeds_custom_2", "feeds_custom_3", "feeds_custom_4", "feeds_news_world", "feeds_news_us",
@@ -575,7 +611,8 @@ def renewed_family_read_key(changes: Mapping[str, tuple[Any, Any]]) -> str | Non
 
 
 def without_groups(plan: LiveApplyPlan, groups: frozenset[str]) -> LiveApplyPlan | None:
-    """``plan`` without ``groups`` (None: nothing is left to apply)."""
+    """``plan`` without ``groups`` (None: nothing is left to apply). The Visualizer look leaves go with
+    ``VISUALIZER_LOOK``."""
     from dataclasses import replace
 
     kept = plan.groups - groups
@@ -589,7 +626,8 @@ def presented_value(key: str, baseline: Any, current: Any, held_groups: frozense
     """The stored value of ``key`` the display presents once every group except ``held_groups`` of the change
     ``baseline -> current`` is applied: ``current`` when nothing of the change is held, ``baseline`` for a held flat key,
     else ``baseline`` with every changed leaf that is not held taken from ``current`` (a new map; neither input is
-    changed). Inert leaves stay as ``baseline`` has them (they are left out of every comparison)."""
+    changed). When any leaf is held, inert leaves stay as ``baseline`` has them (they are left out of every
+    comparison)."""
     flat = FLAT_APPEARANCE_KEYS.get(key)
     if flat is not None:                # a flat key is one group whatever its value (a pool map is not leaf-classified)
         return baseline if flat in held_groups else current
@@ -614,15 +652,15 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
                           renew: bool = False) -> str | None:
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
-    ``resume`` unparks the Visualizer: called exactly once, after the scene, family and renewal entries and before
-    ``finish_live_presence``, the overlays and the HUD.
+    ``resume`` unparks the Visualizer: called once, after the scene, family, renewal and geometry entries and before
+    ``finish_live_presence``, the overlays and the HUD (not at all when an earlier stage fails: the caller rebuilds).
 
     ``renew`` (the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits everything but the compositor
     with a gentle fade in"; the close always passes it): every family instance and the Visualizer are replaced from the
-    snapshot (``manager.renew_live_presentation``), so the plan's family restyle and its presence, Visualizer look and
-    mode groups do not run (a fresh owner reads them from the store); the scene-level stages do. Without ``renew`` (the
-    per-edit drains while Settings is open) the plan never carries presence, Visualizer look or mode, or geometry: those
-    are held for the close.
+    snapshot (``manager.renew_live_presentation``), so the plan's family restyle and ``RENEWED_GROUPS`` do not run (a
+    fresh owner reads them from the store); the scene-level stages do. Without ``renew`` (the per-edit drains while
+    Settings is open) the plan never carries ``HELD_FOR_CLOSE_GROUPS`` (held for the close), and a presence change blocks
+    the per-edit path altogether (``engine.settings_live_edit``).
     """
     from rendering.quick.widgets.family_binder import LiveApplyUnavailable
 

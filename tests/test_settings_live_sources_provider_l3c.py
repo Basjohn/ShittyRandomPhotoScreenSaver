@@ -12,9 +12,10 @@ Gates, each with a negative control:
 * the close: a source edit keeps the generation and rebuilds the sources once, while parked, before the unpark; a
   dialog-only source key and a reverted edit rebuild nothing; a failed in-place rebuild takes the rebuild with the
   change handed on;
-* the engine: what the in-place rebuild leaves running (folders, queue, ratio, coordinator settings, prefetcher, refresh
-  timer) equals what a fresh start's source initialisation configures from the same store, built by the REAL engine
-  methods; the old refresh timer is stopped and deleted, the old coordinator stopped once;
+* the engine: what the in-place rebuild leaves running (folders, queue, ratio, coordinator settings, the cache's budget,
+  prefetcher, refresh timer) equals what a fresh start's source initialisation configures from the same store, built by
+  the REAL engine methods, a cache budget changed with the sources included; the old refresh timer is stopped and
+  deleted, the old coordinator stopped once;
 * the provider: on the REAL display manager (two offscreen displays), a session's provider edit leaves every display's
   Media model and both runtime services on the provider a fresh bind reads from the store, and keeps the generation.
 
@@ -281,6 +282,8 @@ def _running(engine):
         "local_ratio": queue.get_local_ratio(),
         "coordinator": None if coordinator is None else coordinator.settings(),
         "rss_loads": engine.rss_loads,
+        "cache": None if engine._image_cache is None else (engine._image_cache.max_items,
+                                                            engine._image_cache.max_memory_bytes),
         "prefetcher": None if prefetcher is None else (
             prefetcher._cache is engine._image_cache, prefetcher._max_pending_requests,
             prefetcher._max_pending_scaled_bytes),
@@ -374,6 +377,40 @@ def test_negative_control_a_rebuild_that_leaves_the_timer_keeps_a_dead_refresh(s
     assert without_the_timer(engine) is True
     assert old_timer.isActive() and engine.rss_coordinator is None                  # a refresh with no feed behind it
     assert _running(engine) != _running(_fresh_start(settings))
+
+
+def _change_the_cache_budget(settings) -> None:
+    """Another stored cache budget and concurrency inside the clamps a fresh start applies (``_initialize_cache_prefetcher``),
+    so the start runs them as stored; derived from the stored values, never pinned."""
+    items, memory, concurrent = (int(settings.get(key)) for key in
+                                 ("cache.max_items", "cache.max_memory_mb", "cache.max_concurrent"))
+    settings.set("cache.max_items", items + 1 if items < 32 else items - 1)
+    settings.set("cache.max_memory_mb", memory + 32 if memory <= 224 else memory - 32)
+    settings.set("cache.max_concurrent", concurrent % 4 + 1)
+
+
+def test_a_cache_budget_changed_with_the_sources_is_what_the_in_place_rebuild_runs(sources_store):
+    settings, folders, _tmp_path = sources_store
+    engine = _fresh_start(settings)
+    before = _running(engine)
+    settings.set("sources.folders", [folders[1]])
+    _change_the_cache_budget(settings)
+    assert h.reinitialize_sources_in_place(engine) is True
+    assert _running(engine) == _running(_fresh_start(settings))
+    assert _running(engine)["cache"] != before["cache"] and _running(engine)["prefetcher"] != before["prefetcher"]
+
+
+def test_negative_control_a_rebuild_over_the_old_cache_keeps_the_starts_budget(sources_store):
+    """The route before 7 Dec: only the prefetcher replaced, over the cleared old cache."""
+    import engine.image_pipeline as pipeline
+
+    settings, folders, _tmp_path = sources_store
+    engine = _fresh_start(settings)
+    engine._initialize_cache_prefetcher = lambda: setattr(engine, "_prefetcher", pipeline.build_image_prefetcher(engine))
+    settings.set("sources.folders", [folders[1]])
+    _change_the_cache_budget(settings)
+    assert h.reinitialize_sources_in_place(engine) is True
+    assert _running(engine)["cache"] != _running(_fresh_start(settings))["cache"]
 
 
 def test_no_valid_source_fails_the_in_place_rebuild(sources_store):
