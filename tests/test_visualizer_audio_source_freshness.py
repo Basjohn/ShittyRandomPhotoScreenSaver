@@ -115,6 +115,14 @@ def _production_hot_swap(controller, engine, target):
     from widgets.spotify_visualizer.technical_config import build_technical_cache
 
     model = _model(target)
+    if target == "spectrum":
+        # The owner declares the drawn card's motion span ahead of a switch to Spectrum (685fd21fd): the display
+        # filter refuses to capture without it. The code-owned offline card, as ``configure_offline_controller``.
+        from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+        from widgets.spotify_visualizer.feature_replay import offline_canonical_presentation
+
+        controller.set_display_motion_span_px(
+            resolve_spectrum_motion_span_px(offline_canonical_presentation("spectrum")))
     generation, activation_id = commit_logical_activation(
         controller, kind="mode", target=target, settings_model=model, resolved_activation=None,
         technical_cache=build_technical_cache(None, model), logical_kwargs=asdict(model),
