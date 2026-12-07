@@ -707,7 +707,10 @@ control.
   content (`await_content=True`). A close or failure before the reveal finds Settings never concealed: its reveal is a
   no-op, and Settings still comes forward once the Studio window is gone. The cloaked window's taskbar button may
   appear before the reveal: hiding it cleanly needs either a style toggle (a visible flicker) or `ITaskbarList`
-  `DeleteTab`/`AddTab` around the reveal (a COM owner for one button), so it is left as is.
+  `DeleteTab`/`AddTab` around the reveal (a COM owner for one button), so it is left as is (accepted, operator, 7 Dec:
+  "The button appearing on the taskbar is fine"). Qt's Vulkan window keeps rendering while cloaked (probe, 7 Dec: 260
+  swaps in 2 s while cloaked, unthrottled; it uncloaks cleanly), so the preview's first frame arrives before the
+  reveal.
 - **Mode switch keeps the old Studio.** The switch settles the draft, cuts off the old bridge and stops its playback,
   but **holds the old window** (its last frame on screen, its input swallowed by a window event filter, its
   `closeRequested` still closing the Studio) while the next mode's window is built cloaked on top at the old window's

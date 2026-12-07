@@ -155,16 +155,17 @@ Steps
      flicker); the toggles cover motion only. The default slide direction is Top. An edge shared with another monitor
      falls back to the nearest free edge; the exact-direction clip (the study's rung 6) is not funded. Closing fades in
      80 ms (Settings and the Studio; opening about 180 ms); with Fade off it is instant.
-   - [ ] 1. Keys and the group: `ui.window_motion.fade` (True), `ui.window_motion.slide` (True),
-     `ui.window_motion.slide_from` ("top"; Left, Right, Top, Bottom) as canonical literals, and a "Window Motion"
-     group on Display -> Interaction (circle checkboxes "Fade Settings And Studio Windows" and "Slide Settings Into
-     Place", a "Slide In From:" combo enabled only while the slide is on). No behaviour yet. Tests: defaults from the
-     canonical literal (as `test_settings_borderless.py`), the tab's load and save round trip.
-   - [ ] 2. The Studio's content-ready reveal: the Studio stays invisible until its preview has drawn (at most 1.5 s),
-     Settings visible under it and concealed only then; a mode swap keeps the old Studio until the new one is live,
-     then retires it; a `[STUDIO] live mode=... N ms after open` line. Tests (hidden host): conceal after live, the
-     bound without live, the swap's two windows and the old one's retirement, a close or failure mid-swap revealing
-     Settings and retiring both, inspector-only modes at the first frame, reveal a no-op while not concealed.
+   - Rungs 1 and 2 are merged (7 Dec): the keys and the Window Motion group; the Studio's content-ready reveal (shown
+     cloaked, revealed when its preview drew or at the 1.5 s bound, the old window held through a mode switch). The
+     cloaked window's early taskbar button is accepted (operator, 7 Dec: "The button appearing on the taskbar is
+     fine"); Qt's Vulkan window renders while cloaked (probe, 7 Dec: 260 swaps in 2 s, uncloaks cleanly).
+   - [ ] The Studio harness, built before rung 3 (operator, 7 Dec: "Wouldn't it be wise to have a harness capable of
+     Studio long term?"): one tool opens Settings and a Studio through the product's real path (the saver's own
+     Settings entry, then the Studio button, by messages to the app's own windows as `d1_run.py` steps do), switches
+     modes, closes the Studio and Settings, and brings back an animated WebP of each stage and the `[STUDIO] live`
+     times and time to full visibility. Real windows on Display 1 for the lead; invisible windows for agents
+     (`--hidden`, `visualizer_live_check.install_invisible_windows`). Rungs 3-5 and the proof below run through it;
+     Tooling.md row and Harness_Index entry with it.
    - [ ] 3. Studio fades: the open crossfade over Settings, the swap crossfade, the exit fade-out (80 ms), through the shell's
      root opacity over a transparent window (never the window's own opacity on Vulkan). `Visualizer_Studio.md`
      section 4 first. Tests: with fade off, the native call order equals today's
