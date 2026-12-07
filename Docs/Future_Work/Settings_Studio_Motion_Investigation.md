@@ -154,14 +154,19 @@ and only a clean cut is left. For Settings there is no shell to remove, so the i
 
 ### Settings
 
-Animate `QWidget.setWindowOpacity` from 0 to 1 on show, and from 1 to 0 before an interactive close, in about 180 ms
-with an ease-out curve.
+Animate `QWidget.setWindowOpacity` from 0 to 1 on show in 600 ms with an ease-out (cubic) curve, and from 1 to 0
+before an interactive close in 80 ms (operator decisions 4 and 5 below; the first figure here, about 180 ms, was "at
+least 3x too fast").
 
 - **Native cost.** Settings is already layered (`WA_TranslucentBackground` and frameless, `settings_dialog.py:924-930`).
   Each step is one `UpdateLayeredWindow` call that changes only the blend constant, with no Qt repaint and no new
   bitmap. Qt-side cost is 5-8 µs per call (probe).
-- **Timing.** About 11 steps at the dialog's own `AnimationManager` 60 Hz timer (`core/animation/animator.py:337-339`),
+- **Timing.** About 36 steps at the dialog's own `AnimationManager` 60 Hz timer (`core/animation/animator.py:337-339`),
   or one `QVariantAnimation`. The total GUI-thread cost per open is under 1 ms.
+- **Windows' own transition.** Windows animates a top-level window with a taskbar button at its show (a quick fade and
+  a short slide, about 0.2 s; the operator saw it on 7 Dec before any of ours existed). While Fade or Slide is on, set
+  `DWMWA_TRANSITIONS_FORCEDISABLED` (3) on Settings and the Studio window before their first show, so ours is the only
+  motion; with both off, nothing is set and today's behaviour, Windows' animation included, stays.
 - **Repaints.** A paint during the fade is flushed with the same blend alpha (Qt's layered flush), so nothing pops.
 - **Display windows.** They are parked and paused while Settings is open. Their presentation, cadence and vsync are
   untouched.
@@ -184,7 +189,8 @@ with an ease-out curve.
 Use in-scene opacity, not window opacity:
 
 - The shell root (`StudioShell.qml`) gets an opacity driven by a bridge property, with a QML `NumberAnimation` of
-  180-200 ms. The shell already animates opacity in many places, on Quick's own animation driver in the Studio window.
+  600 ms in (open and swap, ease-out cubic) and 80 ms out (exit). The shell already animates opacity in many places, on
+  Quick's own animation driver in the Studio window.
 - The window colour is `Qt.transparent` during the fade under every theme. Today it is black under Normal
   (`surface.py:287-290, 364-370`). Alpha is already reserved before creation, and the see-through rounded corners
   prove the window's alpha reaches DWM. Restore black at the end for Normal.
@@ -206,7 +212,7 @@ Guardrails demand caution.
 | **Swap** | 1. The old window holds its last frame.<br>2. The new window builds transparent on top.<br>3. When live, it fades in over the old one.<br>4. The old window is retired through the queued hide. |
 | **Exit** | 1. Settings is revealed beneath, as today.<br>2. The shell fades out.<br>3. The existing queued hide and `bring_forward` run.<br>The existing "one transition out" order is kept. Retirement of the surface is delayed by the fade only. |
 
-The Studio is application-modal throughout. During the ~200 ms exit fade, Settings is visible but not yet active.
+The Studio is application-modal throughout. During the 80 ms exit fade, Settings is visible but not yet active.
 
 **Docs to change.**
 - `Visualizer_Studio.md` header and §4 Lifecycle: "Settings stays visible until the Studio's FIRST presented frame"
@@ -217,9 +223,9 @@ The Studio is application-modal throughout. During the ~200 ms exit fade, Settin
 
 | Change | Cost |
 |---|---|
-| Settings open | Content starts to appear at the same moment and is fully opaque about 180 ms later. The open takes about 1.1-1.5 s, so that is +12-16 %. Under 1 ms of GUI work. |
-| Studio open | The first visible frame now waits for content. Full visibility comes 200 ms after live, against an open of about 1.06 s or more: +≤19 %. No added render work. |
-| Studio swap | Same as the open. The old window and its engine live longer, by "until live" plus 200 ms. |
+| Settings open | Content starts to appear at the same moment and is fully opaque 600 ms later. The open takes about 1.1-1.5 s, so full opacity comes +40-55 % later; the window takes input from its first frame, so the wait to use it does not grow. The 600 ms is the operator's (decision 5), above the 50 % bound by choice. Under 1 ms of GUI work. |
+| Studio open | The first visible frame now waits for content. Full visibility comes 600 ms after live, against an open of about 1.06 s or more. No added render work. |
+| Studio swap | Same as the open. The old window and its engine live longer, by "until live" plus 600 ms. |
 | While navigating | Zero. Tab and pill changes are excluded, and nothing runs at rest. |
 
 **Verdict B: feasible.**
@@ -232,16 +238,18 @@ The Studio is application-modal throughout. During the ~200 ms exit fade, Settin
 - Before `show()`, set the geometry just past the chosen edge of the target display's work area, fully off that
   display, at opacity 1 (or 0 when the fade is also on).
 - Animate the position to the settled rect (`_restore_geometry`, `settle_settings_rect`) in two segments:
-  1. About 300 ms ease-out (cubic) to 10 logical px past the target, in the direction of travel.
-  2. About 120 ms ease-in-out back to the target.
+  1. 450 ms ease-out (cubic) to 10 logical px past the target, in the direction of travel.
+  2. 150 ms ease-in-out back to the target. 600 ms in all, the fade's length (decision 5; the first figures, 300 and
+     120 ms, were too fast).
 - Ten logical px is 15 device px at 150 %. Use explicit keyframes rather than `OutBack`, whose overshoot scales with
   the distance travelled.
 
 **Cost.**
 - Each step is a `move()`, which becomes `SetWindowPos` on a layered window. DWM moves the retained bitmap, and the
   probe saw **no repaint** during 60 moves (20-100 µs per step, Qt side).
-- About 25 steps per open, so under 3 ms of GUI work in total.
-- Perceived open time grows by the slide's 420 ms. Against 1.1-1.5 s that is +28-38 %, under the bound.
+- About 36 steps per open, so under 4 ms of GUI work in total.
+- Perceived open time grows by the slide's 600 ms (+40-55 % against 1.1-1.5 s), the operator's choice (decision 5); the
+  window takes input throughout.
 - It runs on Settings' own timer, at about 60 Hz and not vsync-aligned. On a 144 Hz panel that can read as slight
   stepping during the fast part, which is acceptable for a gentle slide. It never touches the display windows'
   pacer.
@@ -386,4 +394,11 @@ The operator's answers (7 Dec):
    wait if the wait can be artifact free"). The toggles cover motion only.
 2. The default slide direction is **Top** (`"top"`).
 3. Shared edges use the nearest free edge. Rung 6 (the region clip) is not funded.
-4. Closing has a very quick fade: 80 ms for Settings and the Studio (opening about 180 ms); instant with Fade off.
+4. Closing has a very quick fade: 80 ms for Settings and the Studio; instant with Fade off. (The opening figure first
+   given here, about 180 ms, is superseded by decision 5.)
+5. Opening is slower (operator, 7 Dec, of the quick fade and slide seen on a show: "At least 3x too fast"): the fade-in
+   (Settings, the Studio's open and swap) and the slide take 600 ms each and run together; the slide is 450 ms out to
+   the 10 px overshoot and 150 ms back. Decided by the lead from the operator's ratio.
+6. Windows' own show transition is off on Settings and the Studio while Fade or Slide is on
+   (`DWMWA_TRANSITIONS_FORCEDISABLED`), so it never stacks on ours; with both off it stays, as today. Decided by the
+   lead: what the operator saw on 7 Dec was Windows' animation, as none of ours was built yet.

@@ -148,13 +148,19 @@ Steps
    then 10px back"; "optional but defaulted on. Current behaviour as the features off"; "Yes, rungs 1-5"). The study,
    its causes, costs, files and risks: `Docs/Future_Work/Settings_Studio_Motion_Investigation.md`. It runs in the
    operator's Opus agent slot beside steps 6 and 8. Overhead while navigating stays at zero (tab and pill changes are
-   untouched); each open, swap or close may cost up to 50 % more time to full visibility.
+   untouched); the open motion's length is the operator's (below), and the window takes input from its first frame.
    - Decided (operator, 7 Dec: "Default top direction. Studio should always wait if the wait can be artifact free.
      Nearest free edge sounds fine. Closing can have a very quick fade or no fade"): the Studio's content-ready reveal
      is always on, provided the wait shows no artifact (no shell, partial frame, blank or black flash, or Settings
      flicker); the toggles cover motion only. The default slide direction is Top. An edge shared with another monitor
      falls back to the nearest free edge; the exact-direction clip (the study's rung 6) is not funded. Closing fades in
-     80 ms (Settings and the Studio; opening about 180 ms); with Fade off it is instant.
+     80 ms (Settings and the Studio); with Fade off it is instant.
+   - Decided (operator, 7 Dec, of a show's quick fade and slide: "At least 3x too fast"; it was Windows' own transition,
+     none of ours is built): opening takes 600 ms, the fade-in (Settings, the Studio's open and swap) and the slide
+     together, the slide 450 ms out to the 10 px overshoot and 150 ms back (ease-out cubic, then ease-in-out). While Fade
+     or Slide is on, Settings and the Studio window set `DWMWA_TRANSITIONS_FORCEDISABLED` before their first show, so
+     Windows' animation never stacks on ours; with both off nothing changes. The study's B and C and its decisions 4-6
+     carry the figures.
    - Rungs 1 and 2 are merged (7 Dec): the keys and the Window Motion group; the Studio's content-ready reveal (shown
      cloaked, revealed when its preview drew or at the 1.5 s bound, the old window held through a mode switch). The
      cloaked window's early taskbar button is accepted (operator, 7 Dec: "The button appearing on the taskbar is
@@ -166,16 +172,18 @@ Steps
      times and time to full visibility. Real windows on Display 1 for the lead; invisible windows for agents
      (`--hidden`, `visualizer_live_check.install_invisible_windows`). Rungs 3-5 and the proof below run through it;
      Tooling.md row and Harness_Index entry with it.
-   - [ ] 3. Studio fades: the open crossfade over Settings, the swap crossfade, the exit fade-out (80 ms), through the shell's
-     root opacity over a transparent window (never the window's own opacity on Vulkan). `Visualizer_Studio.md`
-     section 4 first. Tests: with fade off, the native call order equals today's
-     (`test_studio_exit_single_transition.py`'s recorder); with it on, the fade ends at full opacity and the exit keeps
-     "bring forward after destroy".
-   - [ ] 4. Settings fade in and out (the window's opacity; out in 80 ms; an unsaved-changes prompt runs before the fade-out; Linux
-     best effort). Tests: with fade off, today's call order; with it on, opacity ends at 1.0 and a close mid-fade
-     closes. The Glass and Acrylic blur during the fade is the lead's Display 1 check.
-   - [ ] 5. The slide: from off screen on the chosen edge to the settled rect with a 10 px overshoot and back
-     (`ui/window_motion.py`, pure); a shared edge uses the nearest free edge; off on Wayland. The saved geometry, the
+   - [ ] 3. Studio fades: the open crossfade over Settings and the swap crossfade (600 ms), the exit fade-out (80 ms),
+     through the shell's root opacity over a transparent window (never the window's own opacity on Vulkan); Windows'
+     transition off on the Studio window while Fade or Slide is on. `Visualizer_Studio.md` section 4 first. Tests: with
+     fade off, the native call order equals today's (`test_studio_exit_single_transition.py`'s recorder) and no DWM
+     transition attribute is set; with it on, the attribute is set before the first show, the fade ends at full
+     opacity and the exit keeps "bring forward after destroy".
+   - [ ] 4. Settings fade in and out (the window's opacity; in 600 ms, out in 80 ms; Windows' transition off while Fade or
+     Slide is on; an unsaved-changes prompt runs before the fade-out; Linux best effort). Tests: with fade off, today's
+     call order and no DWM transition attribute; with it on, the attribute before the first show, opacity ends at 1.0
+     and a close mid-fade closes. The Glass and Acrylic blur during the fade is the lead's Display 1 check.
+   - [ ] 5. The slide: from off screen on the chosen edge to the settled rect with a 10 px overshoot and back, 600 ms
+     (450 out, 150 back; `ui/window_motion.py`, pure); a shared edge uses the nearest free edge; off on Wayland. The saved geometry, the
      Studio's anchor and popups scheduled at show follow the settled rect, and popups run after the motion. Tests
      (pure): the path ends on the settled rect, its peak overshoot is 10 logical px, the free-edge choice over
      synthetic layouts, the start rect never crosses another screen; (real dialog, offscreen) a close mid-slide saves
