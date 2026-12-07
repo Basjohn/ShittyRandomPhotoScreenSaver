@@ -85,13 +85,17 @@ def test_camera_pan_moves_near_more_than_far():
 
 def test_all_render_pass_world_positions_use_same_physical_eye():
     shader = (ROOT / 'rendering/gl_programs/extruded_bubble_program.py').read_text()
-    owner = (ROOT / 'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()
+    # The native route draws the scene (N5): its values module assembles the camera and the lens terms, and the
+    # implementation module holds the terms every program reads (``_common``, ``_glass``, ``LENS_SHIFT``).
+    terms = (ROOT / 'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()
+    values = (ROOT / 'rendering/native/extruded_bubble_values.py').read_text()
+    owner = terms + values
     scene = (ROOT / 'rendering/gl_programs/extruded_bubble_scene.py').read_text()
     # The renderer's camera is the scene's one assembly of the physical camera (N0.4: the logical side builds it too).
-    assert 'parameter_camera(' in owner and 'return physical_camera(' in scene
+    assert 'parameter_camera(parameters, width / height' in values and 'return physical_camera(' in scene
     assert 'camera_look_pan' not in owner
     assert 'lens_shift(' not in owner
-    assert '"uEye": _floats(eye)' in owner
+    assert '"uEye": _floats(eye)' in terms and '"uEye": _floats(eye)' in values
     assert 'uWorldToView * (aSphere.xyz - uEye)' in shader
     assert 'uWorldToView * (world[i].xyz - uEye)' in shader
     assert 'uWorldToView * (centre - uEye)' in shader
@@ -105,10 +109,11 @@ def test_all_render_pass_world_positions_use_same_physical_eye():
     # The surface hit is measured from the physical eye (the divisor is floored against a grazing ray).
     assert 'float distance_ = (SURFACE_Y - rayOrigin.y) / max(ray.y, 0.015);' in shader
     assert 'vec2 hit = rayOrigin.xz + (ray * distance_).xz;' in shader
-    assert '"uNearCoc": 22.0 * optical_height / 941.0' in owner
-    assert '"uNearMax": _near_spread(optical_height)' in owner
+    assert 'near_coc, near_max = 22.0 * optical / 941.0, eb._near_spread(optical)' in values
+    assert '"uNearCoc": near_coc' in values and '"uNearMax": near_max' in values
     # The product's lens shift is zero; the owner's one constant (a proof sets it on both routes) is all it reads.
-    assert 'LENS_SHIFT: tuple[float, float] = (0.0, 0.0)' in owner and 'shift = LENS_SHIFT' in owner
+    assert 'LENS_SHIFT: tuple[float, float] = (0.0, 0.0)' in terms
+    assert 'shift = tuple(float(v) for v in eb.LENS_SHIFT)' in values
 
 
 def test_pan_follow_screen_pointer_sign_is_not_inverted_again():
