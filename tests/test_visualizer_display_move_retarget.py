@@ -1019,6 +1019,54 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
         rig.close()
 
 
+def test_a_fullscreen_excursion_comes_back_on_its_display_after_a_settings_return(qt_app, quiet_ticks):
+    """Operator, 8 Dec: the view sent full display onto the other display came back on the Visualizer's own after a
+    Settings close. The return admits the owner at its ordinary placement; the readiness moves it back through the
+    real retained transfer at once (before reveal), display-wide with its overlays and the target's widgets covered,
+    writing nothing; the collapse then returns the card to its ordinary display and rect."""
+    from core.expanded_visualizer_takeover import Phase
+
+    rig = _Rig(qt_app, QRect(1280, 60, 900, 580))
+    try:
+        assert rig.publish(2.0)
+        assert rig.owner.set_authored_outer_origin(793., 363.)
+        source, target = rig.units
+        before = source.runtime.scene_controller.visualizer_item.presentation.outer_rect
+        covers, writes = [], []
+        coordinator = _coordinator(rig, covers, writes)
+
+        def settle():
+            for _ in range(600):
+                rig.publish()
+                if coordinator.phase in (Phase.ORDINARY, Phase.EXPANDED):
+                    return
+            pytest.fail(f"takeover did not settle: {coordinator.phase}")
+
+        assert coordinator.expand_on_display(source, target)
+        settle()
+        assert rig.current["unit"] is target and writes == [True]
+        # Settings: the owner retires (the view collapses unanimated, the widgets return) and its close admits the
+        # owner at its ordinary placement again (here the retained admission moved back, scene and all).
+        coordinator.owner_retired("settings")
+        assert rig.layout.transfer_visualizer_presentation_to(source) and not rig.owner.expanded_display
+        assert rig.current["unit"] is source
+        coordinator.generation_ready()
+        assert coordinator.phase is Phase.EXPANDED and rig.current["unit"] is target
+        assert rig.owner.expanded_display and coordinator.state.ordinary_display == display_key(source)
+        assert target.runtime.scene_controller.ordinary_widgets_covered
+        assert not source.runtime.scene_controller.ordinary_widgets_covered
+        assert rig.publish()
+        assert target.runtime.scene_controller.visualizer_expanded_overlays_drawn
+        assert writes == [True] and rig.reloads == []
+        assert coordinator.glyph_pressed(target, False)
+        settle()
+        assert coordinator.phase is Phase.ORDINARY and rig.current["unit"] is source
+        assert source.runtime.scene_controller.visualizer_item.presentation.outer_rect == before
+        assert writes == [True, False]
+    finally:
+        rig.close()
+
+
 @pytest.mark.parametrize("mode", ["sphere", "extruded_spectrum"])
 def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, quiet_ticks, mode):
     """D1 -> fullscreen D0 -> D1 -> collapse keeps both displays' ordinary records."""

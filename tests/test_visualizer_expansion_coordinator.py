@@ -555,6 +555,62 @@ def test_the_other_displays_glyph_moves_an_expanded_view_expanded(accept):
     assert host.glyphs[-1] == (display_key(landed), True, True)
 
 
+def _excursion_then_settings_return(host: _TwoDisplays, before_return=None) -> tuple:
+    """The user's "full display there" onto the other display, then a Settings close that re-admits a new owner at
+    its ordinary placement (the source display), as the operator's run of 8 Dec did. ``before_return(host)`` runs
+    between the retirement and the new readiness."""
+    host.coordinator.generation_ready()
+    source, target = host.units
+    assert host.coordinator.expand_on_display(source, target)
+    host.owner.finish()
+    assert host.unit is target and host.writes == [True]
+    host.coordinator.owner_retired("settings")
+    host.owner = _Owner(CAPABLE)
+    host.unit = source
+    host.moves.clear()
+    if before_return is not None:
+        before_return(host)
+    host.coordinator.generation_ready()
+    return source, target
+
+
+def test_a_fullscreen_excursion_comes_back_on_its_display_after_a_settings_return():
+    """Operator, 8 Dec: after a Settings close that changed the mode, the Fullscreen sent to the other display came
+    back on the Visualizer's own display. The readiness moves the view back at once (before reveal: no fade), ending
+    display-wide there, writing nothing; the ordinary display stays the collapse's return."""
+    host = _TwoDisplays()
+    source, target = _excursion_then_settings_return(host)
+    assert host.moves == [display_key(target)] and host.unit is target
+    assert host.owner.calls == [(True, False)]                  # display-wide at once: no move fade, no enter fade
+    state = host.coordinator.state
+    assert (state.phase, state.display, state.ordinary_display) == (Phase.EXPANDED, display_key(target),
+                                                                    display_key(source))
+    assert host.writes == [True]                                # the restore writes nothing
+    assert host.covers[-1] == (display_key(target), True, 0.0)  # its widgets covered at once
+    assert host.glyphs[-1] == (display_key(target), True, True)
+    assert host.press(False, unit=target)                       # the collapse returns to the ordinary display
+    assert host.owner.calls[-1] == ("move", False)
+    host.owner.finish()
+    assert host.unit is source and host.coordinator.phase is Phase.ORDINARY and host.writes == [True, False]
+
+
+def _refuse(host: _TwoDisplays) -> None:
+    host.accept = False
+
+
+def _lose_the_other_display(host: _TwoDisplays) -> None:
+    host.units = host.units[:1]
+
+
+@pytest.mark.parametrize("before_return", [_refuse, _lose_the_other_display])
+def test_an_excursion_that_cannot_return_expands_on_the_ordinary_display(before_return):
+    host = _TwoDisplays()
+    source, _target = _excursion_then_settings_return(host, before_return)
+    assert host.unit is source and host.owner.calls == [(True, False)]
+    assert host.coordinator.phase is Phase.EXPANDED and host.coordinator.state.display == display_key(source)
+    assert host.coordinator.state.ordinary_display is None and host.writes == [True]
+
+
 def test_a_display_glyph_is_refused_under_edit_and_from_a_display_without_the_card():
     host = _TwoDisplays()
     host.coordinator.generation_ready()

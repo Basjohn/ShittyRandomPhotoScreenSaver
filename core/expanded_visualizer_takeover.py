@@ -54,6 +54,11 @@ Rules this reducer enforces:
   same holds as Fullscreen Edit (a collapse press waits for the session's own Save/Cancel, an incapable mode request
   and a transfer are refused), since collapsing would put the view's display back into a layout the session does not
   hold. An incapable activation collapses the view and leaves the Edit as an ordinary one (it never held the view).
+* **Excursion (operator, 8 Dec; plan 1D.6).** A view shown display-wide away from its ordinary display (the side
+  glyph's "full display there", an expanded hop) comes back there at the next readiness while that display is live
+  (``GenerationReady.away_live``): the new owner is admitted at its ordinary placement, so the one evaluation is
+  the excursion's move (``BeginTransfer`` ending expanded, unanimated, origin RESTORE), the ordinary display staying
+  the return. It writes nothing (the intent already stands); a refused move expands on the ordinary display.
 * **Rollback.** A failed enter restores ORDINARY without touching the intent and without retrying; a failed or lost
   transfer restores the source exactly as it was; a mode request held for a capable -> incapable collapse that is
   then rejected re-expands the still-active capable mode (the mode never changed, so the intent still stands).
@@ -117,6 +122,9 @@ class GenerationReady:
     mode_id: str | None
     mode_capable: bool
     requested: bool
+    #: The display the previous state's excursion showed the view on (``excursion_display``) is still live: the
+    #: restore moves the view back there (operator, 8 Dec).
+    away_live: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -348,6 +356,7 @@ class BeginTransfer:
     target_display: str
     expanded: bool             # the source is display-wide (an expanded move resumes expanded)
     end_expanded: bool = False  # the target ends display-wide (an expanded move, or "full display there")
+    animate: bool = True       # False: a restore before reveal moves at once (an excursion's return, 8 Dec)
 
 
 @dataclass(frozen=True, slots=True)
@@ -586,6 +595,24 @@ def reduce(state: TakeoverState, event: Event) -> Step:
     return handler(state, event)
 
 
+def excursion_display(state: TakeoverState) -> str | None:
+    """The display a fullscreen excursion showed the view on: the view's display while its ordinary display is
+    another one (the side glyph's "full display there", an expanded hop); None when the view was on its own."""
+    if state.ordinary_display is None or state.display in (None, state.ordinary_display):
+        return None
+    return state.display
+
+
+def _restore_on_excursion(state: TakeoverState, away: str) -> Step:
+    """The readiness's one evaluation for an excursion: the view moves back to ``away`` ending display-wide, at once
+    (before reveal), the admitted display staying the ordinary return. Nothing is written: the intent stands."""
+    txn = state.txn + 1
+    moving = replace(_rest(state), phase=Phase.TRANSFER_PENDING, txn=txn, txn_origin=Origin.RESTORE,
+                     txn_animate=False, ordinary_display=state.display, transfer_target=away,
+                     transfer_resume_expanded=False, transfer_then_expand=True)
+    return _applied(moving, BeginTransfer(txn, 0, str(state.display), away, False, True, animate=False))
+
+
 def _generation_ready(state: TakeoverState, event: GenerationReady) -> Step:
     if state.generation is not None and event.generation <= state.generation:
         return _unchanged(state, Outcome.STALE, "generation not newer")
@@ -604,6 +631,10 @@ def _generation_ready(state: TakeoverState, event: GenerationReady) -> Step:
         # the intent does not survive the mode, so a later capable mode starts ordinary.
         fresh, writes = _clear_intent(fresh)
         return _applied(_rest(fresh), *writes)
+    away = excursion_display(state)
+    if event.away_live and away is not None and away != fresh.display and fresh.requested and fresh.eligible:
+        # The view was display-wide away from its ordinary display: it comes back there (operator, 8 Dec).
+        return _restore_on_excursion(fresh, away)
     # Startup / Settings return / topology replacement: one evaluation, before any retained root is exposed, so the
     # restore is not animated (no ordinary-card flash, no double fade).
     return _settle_resting(fresh, animate=False)
@@ -843,6 +874,12 @@ def _transfer_requested(state: TakeoverState, event: TransferRequested) -> Step:
 
 def _transfer_rollback(state: TakeoverState) -> Step:
     txn = state.txn
+    if state.txn_origin is Origin.RESTORE:
+        # An excursion's display refused the restore's move: the view expands on its ordinary display, as before
+        # (an incapable mode activated meanwhile clears the intent instead).
+        rested, writes = _flush_cleared_intent(_rest(state))
+        step = _settle_resting(rested, animate=False)
+        return _applied(step.state, RollbackTransfer(txn), *writes, *step.actions)
     if state.transfer_resume_expanded:
         restored = replace(state, phase=Phase.EXPANDED, transfer_target=None, transfer_resume_expanded=False)
         step = _after_expanded(restored)
@@ -985,5 +1022,5 @@ __all__ = [
     "ModeActivated", "ModeCycleRequested", "ModeRejected", "ModeRequested", "Origin", "Outcome", "OwnerRetired", "PersistIntent", "Phase",
     "RESTING_PHASES", "RejectModeRequest", "RejectTransfer", "RequestEditResolution", "RetireTakeover",
     "RollbackTransfer", "RunEnter", "SettingsOpened", "Shutdown", "Step", "TRANSACTION_PHASES", "TakeoverState",
-    "TransferCommitted", "TransferFailed", "TransferRequested", "initial_state", "reduce",
+    "TransferCommitted", "TransferFailed", "TransferRequested", "excursion_display", "initial_state", "reduce",
 ]

@@ -72,8 +72,8 @@ def _run(events: list[EventSpec], state: tk.TakeoverState | None = None):
     return state, steps
 
 
-def ready(*, requested=False, capable=True, gen=GEN, act=ACT, disp=A, mode=None):
-    return GenerationReady(gen, act, disp, mode or (CAPABLE if capable else INCAPABLE), capable, requested)
+def ready(*, requested=False, capable=True, gen=GEN, act=ACT, disp=A, mode=None, away=False):
+    return GenerationReady(gen, act, disp, mode or (CAPABLE if capable else INCAPABLE), capable, requested, away)
 
 
 def glyph(press, expand, *, gen=GEN, act=ACT, disp=A):
@@ -114,6 +114,16 @@ EXPANDED_TRACE = [
     "applied enter_pending BeginEnter[user,anim]",
     "applied entering RunEnter",
     "applied expanded Persist[True]",
+]
+
+
+# The user's "full display there" from display A: the view rests display-wide on B, A its ordinary display.
+EXCURSION = [ready(), TransferRequested(GEN, ACT, 5, B, True, True), moved]
+EXCURSION_TRACE = [
+    "applied ordinary",
+    f"applied transfer_pending BeginTransfer[{B},ordinary->expanded]",
+    "applied expanded Persist[True]",
+    "applied retiring Retire[settings]",
 ]
 
 
@@ -441,6 +451,46 @@ SCENARIOS: list[tuple[str, list[EventSpec], list[str]]] = [
 ]
 
 
+# Operator, 8 Dec: after a Settings close that changed the mode, the Fullscreen sent to the other display came back on
+# the Visualizer's own. The owner is admitted at its ordinary placement (A); the readiness moves the view back to B.
+SCENARIOS += [
+    ("a Fullscreen excursion comes back on its display at the next readiness, writing nothing",
+     [*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2, away=True), moved],
+     [*EXCURSION_TRACE, f"applied transfer_pending BeginTransfer[{B},ordinary->expanded]", "applied expanded"]),
+    ("an excursion whose display is gone expands on the ordinary display",
+     [*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2)],
+     [*EXCURSION_TRACE, "applied enter_pending BeginEnter[restore,still]"]),
+    ("a refused return expands on the ordinary display",
+     [*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2, away=True), move_failed],
+     [*EXCURSION_TRACE, f"applied transfer_pending BeginTransfer[{B},ordinary->expanded]",
+      "applied enter_pending RollbackTransfer,BeginEnter[restore,still]"]),
+    ("without the intent an excursion's display is not restored",
+     [*EXCURSION, SettingsOpened(GEN), ready(gen=2, away=True)],
+     [*EXCURSION_TRACE, "applied ordinary"]),
+    ("an admission on the excursion's own display restores there in place",
+     [*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2, disp=B, away=True)],
+     [*EXCURSION_TRACE, "applied enter_pending BeginEnter[restore,still]"]),
+    ("an incapable mode chosen in Settings clears the intent instead",
+     [*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2, capable=False, away=True)],
+     [*EXCURSION_TRACE, "applied dormant Persist[False]"]),
+    ("a view on its ordinary display is restored in place",
+     [*EXPAND_BY_USER, SettingsOpened(GEN), ready(requested=True, gen=2, away=True)],
+     [*EXPANDED_TRACE, "applied retiring Retire[settings]", "applied enter_pending BeginEnter[restore,still]"]),
+]
+
+
+def test_an_excursion_restore_moves_at_once_and_keeps_the_ordinary_display_as_the_return():
+    state, steps = _run([*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2, away=True)])
+    (begin,) = steps[-1].actions
+    assert isinstance(begin, BeginTransfer) and begin.animate is False         # before reveal: no fade-through
+    assert (begin.source_display, begin.target_display, begin.expanded, begin.end_expanded) == (A, B, False, True)
+    state, _steps = _run([moved], state)
+    assert (state.phase, state.display, state.ordinary_display, state.requested) == (Phase.EXPANDED, B, A, True)
+    state, steps = _run([glyph(1, False, gen=2, disp=B)], state)
+    exits = [action for action in steps[-1].actions if isinstance(action, BeginExit)]
+    assert len(exits) == 1 and exits[0].return_display == A                     # the collapse returns to A
+
+
 @pytest.mark.parametrize(("events", "expected"), [pytest.param(e, x, id=n) for n, e, x in SCENARIOS])
 def test_event_sequence_trace(events, expected):
     _state, steps = _run(events)
@@ -491,6 +541,7 @@ def _alphabet(s: tk.TakeoverState) -> list[tk.Event]:
     nxt = s.last_press + 1
     return [
         GenerationReady(g + 1, act + 1, A, CAPABLE, True, True),
+        GenerationReady(g + 1, act + 1, A, CAPABLE, True, True, True),
         GenerationReady(g, act, A, CAPABLE, True, False),
         GlyphPressed(g, act, disp, nxt, True),
         GlyphPressed(g, act, disp, nxt, False),
@@ -650,6 +701,9 @@ _STARTS = {
     "edit-beside-view-collapse-held": _run([*EXPAND_BY_USER, EditEntered(GEN, False), glyph(2, False)])[0],
     "transfer": _run([*EXPAND_BY_USER, TransferRequested(GEN, ACT, 5, B, True)])[0],
     "display-glyph-move": _run([ready(), TransferRequested(GEN, ACT, 5, B, True, True)])[0],
+    "excursion": _run(EXCURSION)[0],
+    "excursion-retired": _run([*EXCURSION, SettingsOpened(GEN)])[0],
+    "excursion-restoring": _run([*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2, away=True)])[0],
     "held-mode": _run([*EXPAND_BY_USER, ModeRequested(GEN, 7, INCAPABLE, False)])[0],
 }
 

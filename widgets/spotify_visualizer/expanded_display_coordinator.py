@@ -77,6 +77,7 @@ from core.expanded_visualizer_takeover import (
     TransferCommitted,
     TransferFailed,
     TransferRequested,
+    excursion_display,
     initial_state,
     reduce,
 )
@@ -229,6 +230,9 @@ class ExpandedDisplayCoordinator:
         self._generation += 1
         live = owner is not None and unit is not None and not bool(getattr(owner, "is_retired", True))
         mode_id = str(owner.controller.mode_id) if live else None
+        # The view shown display-wide on another display before this admission comes back there while it is live
+        # (operator, 8 Dec); the reducer decides, from its own previous state.
+        away = excursion_display(self._state)
         self._feed(GenerationReady(
             self._generation,
             _owner_activation(owner) if live else None,
@@ -236,6 +240,7 @@ class ExpandedDisplayCoordinator:
             mode_id,
             bool(live and self._services.mode_capable(mode_id)),
             bool(self._services.requested()),
+            bool(live and away is not None and self._services.display_unit(away) is not None),
         ))
         if live and self._services.edit_active():
             self._feed(EditEntered(self._generation))
@@ -476,6 +481,9 @@ class ExpandedDisplayCoordinator:
                 self._events.append(TransferCommitted(generation, action.txn) if not action.expanded
                                     else TransferFailed(generation, action.txn))
             else:
+                if not action.animate:
+                    logger.info("[EXPANDED_VIS] Fullscreen returns to its display %s (ordinary display %s)",
+                                action.target_display, action.source_display)
                 self._run_display_move(generation, action, action.target_display)
         elif isinstance(action, (RollbackTransfer, RejectTransfer)):
             pass
@@ -546,7 +554,7 @@ class ExpandedDisplayCoordinator:
             logger.warning("[EXPANDED_VIS] Visualizer display move refused; display %s is no longer live", target_display)
             done(False)
             return
-        animate = not returning or (action.animate and action.reason is not ExitReason.EDIT)
+        animate = bool(action.animate) and (not returning or action.reason is not ExitReason.EDIT)
         if animate and owner is not None and owner.move_display(
             runtime, end_expanded=end_expanded, hop=hop, on_fade_out=faded_out, on_fade_in=fading_in, on_complete=done,
         ):

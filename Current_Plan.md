@@ -459,14 +459,11 @@ Checklist
 
 ### Item 1. Operator-reported defects first
 
-- [ ] Defect (operator, 8 Dec, same run): "The floor of waveform has degraded in fidelity tremendously when fullscreen
-  (and it switched to the wrong display in that wrong)." Two faults: (a) Waveform's floor in Fullscreen is blocky and
-  smeared (the operator's still); find when it changed and restore the floor's fidelity at Fullscreen's size; (b)
-  the logs show the view sent full display onto Display 0 (01:24:03, the side glyph: "move screen=1 -> 0
-  end_expanded=True"), then Settings changed the mode and its close re-admitted the Visualizer on its ordinary
-  display, where the kept intent expanded it: Display 1. A Fullscreen excursion comes back on its display after a
-  re-admission while that display is live, the ordinary placement staying the return. Each with a test; (a) judged
-  on stills against an earlier build's, at Fullscreen on D1.
+- [ ] Defect (operator, 8 Dec, a dual-display run): "The floor of waveform has degraded in fidelity tremendously when
+  fullscreen." Waveform's floor in Fullscreen is blocky and smeared (the operator's still); find when it changed and
+  restore the floor's fidelity at Fullscreen's size, with a test, judged on stills against an earlier build's at
+  Fullscreen on D1. (The same report's "switched to the wrong display" is fixed: a Fullscreen excursion comes back on
+  its display after a re-admission.)
 - [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high and
   medium findings, then the Build Foundry's port from Tkinter to PySide6.
 - [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`

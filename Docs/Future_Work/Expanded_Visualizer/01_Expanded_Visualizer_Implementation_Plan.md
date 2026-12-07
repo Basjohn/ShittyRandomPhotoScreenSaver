@@ -1343,7 +1343,12 @@ can most geometry normally."
     expanded view and its overlays out on the current display, moves the admission at zero opacity and fades the
     ordinary card in on its own display. Cover follows the presentation. A refused return restores the source
     expanded and leaves the intent set. The fullscreen intent is still the only Settings write for an excursion.
-    Generation replacement resolves that intent at startup on the display selected by ordinary placement. Edit
+    Startup resolves that intent on the display selected by ordinary placement. A re-admission in the same process
+    (a Settings return, a reload, a topology replacement) brings an excursion back on its display while that
+    display is live (operator, 8 Dec: after a Settings close that changed the mode, the Fullscreen sent to the
+    other display came back on the Visualizer's own): the owner is admitted at its ordinary placement as before, and
+    the readiness's one evaluation is the excursion's move there, ending display-wide, unanimated (before reveal),
+    the ordinary display staying the return. A refused move expands on the ordinary display, as before. Edit
     and ordinary display moves still commit at the CUSTOM owner.
   - **The other paths that move or re-admit the Visualizer (1C.2 box 6, audited 12 Nov):**
     - *Edit's display hop from an arrow* (Edit's arrows, and the hover transfer arrows: `_route_hover_edit_glyph`
