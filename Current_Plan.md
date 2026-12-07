@@ -212,12 +212,13 @@ Steps
 9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
    Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
    Studio, which is then only its bucket map and extras.
-10. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio. Operator, 29
-    Nov: as much as possible lands before the new modes, because each new mode holds whole cycles on its own.
-11. **The other new primitives and the approved integrations**, before or after step 10 as slots allow, always before
-    step 12 (8.19 Decay wobble, operator-gated, lands after step 10 and before step 12): N6 and N4's unconsumed items,
-    the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1 surface field), and item 8b's N4 / N6
-    integrations once each host mode's native parity and Studio are accepted.
+10. **The other new primitives and the approved integrations**, right after step 9 (operator, 8 Dec: "we go on
+    primitives after Step 9 so we can get some features users will appreciate"), always before step 12: N6 and N4's
+    unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1 surface field), and item
+    8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted.
+11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio. Operator, 29
+    Nov: as much as possible lands before the new modes, because each new mode holds whole cycles on its own. 8.19
+    Decay wobble (operator-gated) lands after it and before step 12.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is a
     large task.
 
@@ -308,7 +309,7 @@ Checklist
     work is routed in Resume here and 8.4; no repeat of the rejected resolve-change experiment.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
-  EB reactivity"). **Later work: after the QoL round (section 1's Order step 10), before Melt Pool (step
+  EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before Melt Pool (step
   12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
   (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
   of before and after showing the difference. No fall smoothing that delays a fall.
@@ -1255,7 +1256,7 @@ Checklist
   when its underlying native service is ready.
 - An earlier core harness may be used to prove the primitive itself, but the new Studio integrations and new presets
   are NEVER new NF, Studio-flip, Waveform/EB/Neon Lake parity or existing preset migration gates.
-- Work may proceed in parallel after those prerequisites if resources allow, in section 1's Order (step 11, before the
+- Work may proceed in parallel after those prerequisites if resources allow, in section 1's Order (step 10, before the
   new modes), without generating a second renderer.
 - Each **approved integration** requires independent review of its Studio implementation and an authored demonstration
   preset.
@@ -1490,7 +1491,7 @@ Checklist
   Decide one model: either fold Keep View into Save Camera, or give it a name and tooltip that say what it keeps and
   how that differs. Then check every orbiting mode's round trip (`test_framed_camera_home_round_trip.py`).
 
-#### The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 10)
+#### The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 11)
 
 **Context**
 
