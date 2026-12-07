@@ -52,6 +52,16 @@ def test_live_posix_semaphore_and_deleted_data_mapping_do_not_poison_qt_origins(
         assert dependency_problems(read_elf(expected['libQt6Quick.so.6']), loaded, expected) == []
 
 
+def test_executable_jit_memfd_is_judged_by_its_mapped_bytes(tmp_path):
+    maps = tmp_path / 'maps'
+    maps.write_text('7f0000000000-7f0000001000 r-xp 00000000 00:01 4242 /memfd:JITCode:QtQml (deleted)\n',
+                    encoding='utf-8')
+    assert mapped_libraries(maps, mapped_header=lambda address: b'\x55\x48\x89\xe5') == ()
+    for header in (lambda address: b'\x7fELF', lambda address: (_ for _ in ()).throw(OSError('unreadable'))):
+        images = mapped_libraries(maps, mapped_header=header)
+        assert len(images) == 1 and images[0].error and images[0].facts is None
+
+
 def test_deleted_nonexecutable_elf_mapping_is_not_ignored(tmp_path):
     import mmap
 
