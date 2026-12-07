@@ -254,7 +254,7 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   round the user's photos).
 - N6.5 The opt-in deformable sheet: low potential until a consumer.
 - N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
-- N6.8 Render scale and temporal resolve (operator, 7 Dec: "put it off as a future primitive that a new mode can adopt
+- N6.9 Render scale and temporal resolve (operator, 7 Dec: "put it off as a future primitive that a new mode can adopt
   or an existing one can make use of if needed later"; asked as DLSS/DLAA or FSR in place of Neon Lake's MSAA). A
   heavy mode draws below its card's resolution, and a temporal pass reconstructs it at full size (or anti-aliases at
   1.0x). FSR 3.1 first (MIT, compute shaders on any vendor's GPU and on Linux, a native-AA mode); DLSS/DLAA at most an
