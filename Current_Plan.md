@@ -957,15 +957,11 @@ Checklist
     OpenGL stops being the default.
 - [ ] N3.7 The orientation and quarter-turn contract (the scene frame's rotation in the composite) and the
   Expanded Visualizer's display-size targets at 4K (the M6 budget).
-- [~] N3.9 A display move keeps a mode's GPU-held history (1C.2, plan 01 M3c "Display moves retarget the live
-  owner"; the operator, 7 Dec: flipping the Visualizer between displays keeps its history, Settings generations do
-  not; Extruded Bubble needs its drift, Waveform its pulse position, which the logical side already carries). Built
-  (ABI 58, published) and proved on both backends (D16 I's "As built (N3.9)": the drift after a move byte-equal to an
-  uninterrupted run; the control restarts it). The small card's arrow swap (Edit's arrows and the hover arrows) now
-  moves as the same fade-through (plan 01's "other paths"; the operator, 7 Dec: fullscreen swaps and exits kept the
-  drift, the small card's swaps lost it). Awaiting the operator's native confirmation: Extruded Bubble keeps its drift
-  across fullscreen swaps and exits and across the small card's arrow swaps. A drag across the seam restarts the
-  drift, by decision (plan 01's "other paths").
+- [~] R-280, awaiting the operator's native confirmation: inside Edit, a mode switch from a planar card to a framed 3D
+  mode drew nothing until the activation deadline rebuilt the runtime (the operator's run, 7 Dec: Extruded Spectrum
+  after the small card's arrow move). Edit's working stage was reused with the outgoing card's shell; it is now reused
+  only with the mode's own shell. To confirm: Extruded Spectrum (or Sphere) chosen inside Edit after an arrow move
+  fades in on the card.
 
 #### N4. Shared primitives (each against its Python harness, ported just before its first consumer)
 

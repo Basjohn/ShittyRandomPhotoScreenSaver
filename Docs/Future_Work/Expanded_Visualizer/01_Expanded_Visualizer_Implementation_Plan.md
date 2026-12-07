@@ -1366,8 +1366,9 @@ can most geometry normally."
       generation's readiness. Retargeting across a topology change would need an owner that outlives its generation
       (an SMP-readiness item, not this one).
   - **Native core (a contract it keeps):** the cross-window move of a mode's GPU-held history survives the native
-    core: with one device per window (D6) the handoff there is a copy through the job thread (D9), not a shared
-    name (Current_Plan item 8b, N3.9).
+    core. With one device per window (D6), the handoff is a copy through host memory inside the core, not a shared
+    name: the source captures its storage as the fade-out begins, and the target is seeded before its first dispatch
+    (N3.9, confirmed natively 7 Dec; Native_Core_P3_Decisions D16 I, "As built (N3.9)").
   - **Teardown remains only for:** the owning display's loss and a display arrangement change while that is still a
     topology replacement (windows are replaced; 1C.2 box 6 decides whether the owner can be retargeted across it);
     Settings (§0.5); classified retained-runtime corruption; and Extruded Bubble's drift history only if the windows'

@@ -17,10 +17,15 @@ def _reveal_parent_chrome(edit, glyph):
     point = glyph.mapToItem(edit.window.contentItem(), glyph.width()/2., glyph.height()/2.)
     _mouse(edit, QEvent.MouseMove, point, Qt.NoButton, Qt.NoButton, Qt.NoModifier)
     # qWait holds the binding bridge across threaded-Quick synchronization on
-    # this runtime. Let Qt's real loop finish the existing 700ms reveal instead.
+    # this runtime. Let Qt's real loop run the existing 700ms reveal instead, in
+    # slices until it shows: a fixed 750 ms wait lost the race on a loaded
+    # machine (7 Dec, the chunked suite beside another run). Bounded.
+    import time
     loop = QEventLoop()
-    QTimer.singleShot(750, loop.quit)
-    loop.exec()
+    deadline = time.monotonic() + 5.0
+    while not (glyph.isEnabled() and glyph.opacity() > .05) and time.monotonic() < deadline:
+        QTimer.singleShot(50, loop.quit)
+        loop.exec()
     assert glyph.isEnabled() and glyph.opacity() > .05
     return point
 

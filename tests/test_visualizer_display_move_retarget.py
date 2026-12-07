@@ -604,6 +604,66 @@ def test_an_arrow_hop_that_no_longer_stands_at_zero_opacity_fades_back_where_it_
         rig.close()
 
 
+@pytest.mark.parametrize("moved", [True, False], ids=["after-an-arrow-move", "same-display"])
+def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_shell(qt_app, quiet_ticks, moved):
+    """Inside Edit (the hover arrow opens it), a mode switch from a planar card to a framed 3D mode exchanges Edit's
+    draft profile while hidden; a display with no saved pose for the new profile starts it at the canonical baseline,
+    the outgoing card's own extent. The owner reused Edit's live working stage whenever the extent matched, so the
+    target was resolved with the outgoing card's shell (CARD, CARD_INTERIOR) and the controller refused every
+    snapshot for its policy: nothing drawn until the activation deadline rebuilt the runtime (7 Dec, the operator's
+    log: after an arrow move, Extruded Spectrum in Edit). Now the target publishes, completes, and lands on Edit's
+    working rect for the new profile, frameless. Negative control (checked on the pre-fix owner): every one of the
+    target's snapshots refused, the activation held in ``waiting_target``; the same switch outside Edit completed."""
+    from widgets.spotify_visualizer.feature_replay import offline_activation_request
+
+    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+    try:
+        owner = rig.owner
+        # The product's activator (display_manager): Edit exchanges its draft profile at the hidden edge.
+        owner._edit_layout_profile_activator = (
+            lambda target: not rig.layout.is_editing or rig.layout.activate_edit_visualizer_profile(target))
+        assert rig.publish(2.0)
+        assert rig.layout.start() is True
+        source_scene = rig.units[0].runtime.scene_controller
+        if moved:
+            model, row = source_scene.custom_layout_overlay.model, _visualizer_row(source_scene)
+            assert model.transferItem(row, "right") is True
+            _publish_until_moved(rig)
+        for _ in range(3):
+            rig.publish()
+        scene = owner.presentation_runtime.scene_controller
+        outgoing = scene.visualizer_item.presentation
+        refused = []
+        publish = owner.controller.publish_render_snapshot
+        monkey = (lambda logical, presentation, **kwargs:
+                  publish(logical, presentation, **kwargs) or refused.append(presentation.shell_policy) or False)
+        owner.controller.publish_render_snapshot = monkey
+        assert owner.request_mode_change("extruded_spectrum", **offline_activation_request("extruded_spectrum"))
+        for _ in range(400):
+            if owner._mode_transition_phase == "waiting_target":
+                # The in-process stand-in engine's first frame of the target activation (as the rig's own start).
+                identity, state = owner._render_identity, owner.controller.logical_tick_state
+                state._waiting_for_fresh_engine_frame = False
+                state._display_bars_source_generation = identity.engine_generation
+                state._display_bars_source_activation = identity.activation_id
+            rig.publish()
+            if owner._mode_transition_phase == "idle":
+                break
+        assert owner._mode_transition_phase == "idle" and refused == [] and rig.reloads == []
+        record = scene.visualizer_item.presentation
+        draft = next(entry for entry in rig.layout.session.items() if entry.model_identity == "spotify_visualizer"
+                     and not entry.profile_parked and not entry.removed)
+        assert draft.source_key.geometry_variant == "3d:extruded_spectrum"
+        assert tuple(record.viewport_extent) == tuple(outgoing.viewport_extent)   # the case: the extent is shared
+        assert record.shell_policy is owner.controller.presentation_policy.shell_policy is not outgoing.shell_policy
+        x, y = rig.units[1 if moved else 0].runtime.display_identity.geometry[:2]
+        rect = draft.current_global_rect
+        assert record.outer_rect == pytest.approx((rect.x() - x, rect.y() - y, rect.width(), rect.height()))
+        rig.layout.cancel()
+    finally:
+        rig.close()
+
+
 def test_a_new_render_identity_while_the_arrow_is_held_is_prepared_again(qt_app, quiet_ticks):
     """The prepared edge belongs to one render identity: when the identity changes while the arrow is held (a mode
     change), the neighbour is fed again until the new identity's renderer reports prepared, then rests again.

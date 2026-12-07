@@ -1700,14 +1700,23 @@ class QuickDisplayVisualizerOwner:
         controller_extent, content_rotation_quarters, has_custom_override = (
             self._controller.presentation_layout_metrics_for_mode(mode_id)
         )
+        from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind, get_visualizer_presentation_policy
+        policy = (self._controller.presentation_policy if mode_id == self._controller.mode_id
+                  else get_visualizer_presentation_policy(mode_id))
         if has_custom_override:
             # A display-wide card is never the ordinary working stage (Fullscreen Edit's orientation preview sets an
             # override while the scene draws the expanded variant): resolve the ordinary record from committed truth.
             working = (None if self._expanded_drawn()
                        else self._presentation_runtime.scene_controller.visualizer_item.presentation)
+            # The working stage is reused only while it is this mode's shell: after Edit's hidden profile switch
+            # (planar to a framed 3D mode) it is still the outgoing card's, and a new profile can share its extent
+            # (a display with no saved pose starts at the canonical baseline), so every snapshot of the target was
+            # refused for its shell until the activation deadline rebuilt the runtime (7 Dec, the operator's log).
             if (mode_id == self._controller.mode_id and working is not None and
                     tuple(working.viewport_extent) == tuple(controller_extent) and
-                    working.content_rotation_quarters == content_rotation_quarters):
+                    working.content_rotation_quarters == content_rotation_quarters and
+                    working.shell_policy is policy.shell_policy and working.clip_policy is policy.clip_policy and
+                    working.viewport_resize_capable == policy.viewport_resize_capable):
                 # GUI-side sync: retained CUSTOM's live stage is already the
                 # presentation authority. Reuse that exact stage for logical
                 # composition, never republish the previous committed size into
@@ -1731,11 +1740,9 @@ class QuickDisplayVisualizerOwner:
         else:
             outer_origin = (committed_rect[0], committed_rect[1])
             uniform_scale = committed_rect[2] / max(1e-6, viewport_extent[0])
-        from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind, get_visualizer_presentation_policy
         is_freeform = get_visualizer_geometry_kind(mode_id) == "freeform_3d"
         return resolve_visualizer_presentation(
-            policy=(self._controller.presentation_policy if mode_id == self._controller.mode_id
-                    else get_visualizer_presentation_policy(mode_id)),
+            policy=policy,
             display_size=(float(width), float(height)),
             outer_origin=outer_origin,
             committed_outer_size=(committed_rect[2], committed_rect[3]) if (
