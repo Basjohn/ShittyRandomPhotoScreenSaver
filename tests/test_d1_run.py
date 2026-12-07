@@ -22,6 +22,9 @@ D1 = d1_run.Display(1, "LG TV", False, 2560, 0, 2560, 1440, 1.5)
 MONITORS = [d1_run.Monitor(0, 0, 2560, 1440, True, r"\\.\DISPLAY1"),
             d1_run.Monitor(2560, 0, 6400, 2160, False, r"\\.\DISPLAY2")]
 
+# The harness is Windows-only: its parent refuses elsewhere and its watchdog ends trees with taskkill.
+windows_harness = pytest.mark.skipif(sys.platform != "win32", reason="the D1 run harness is Windows-only")
+
 
 # -- arguments --------------------------------------------------------------------------------------------------------
 
@@ -610,6 +613,7 @@ def _child(tmp_path, body: str) -> list[str]:
     return [sys.executable, str(script)]
 
 
+@windows_harness
 def test_a_child_that_hangs_is_ended_by_the_watchdog_and_nothing_is_left(tmp_path):
     command = _child(tmp_path, "import subprocess, sys, time\n"
                                "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
@@ -638,6 +642,7 @@ def test_a_child_that_exits_early_is_a_failure_with_its_code(tmp_path):
     assert any("never ran" in failure for failure in verdict["failures"])
 
 
+@windows_harness
 def test_a_guard_violation_kills_the_run(tmp_path):
     outcome = d1_run.supervise(_child(tmp_path, "import time\ntime.sleep(120)\n"), log_path=tmp_path / "runner.txt",
                                deadline_s=60.0, guard=lambda pids: ["hwnd 1 on monitor (0, 0, 2560, 1440)"])
@@ -724,6 +729,7 @@ def test_a_refused_display_starts_nothing_and_leaves_nothing(monkeypatch, tmp_pa
     assert not (tmp_path / ".artifacts").exists()
 
 
+@windows_harness
 def test_a_failed_run_still_deletes_the_profile_copy_and_keeps_its_settings(monkeypatch, tmp_path):
     code, launched = _main(monkeypatch, tmp_path, ["--mode", "devcurve", "--step", "5:grab:a"])
     assert code == 3
@@ -912,6 +918,7 @@ def test_the_sleep_guard_is_strict_without_the_declared_step_and_after_its_own_b
     assert guard({1}) == [OFF_D1]
 
 
+@windows_harness
 def test_the_run_admits_the_rehearsal_sequence_only_with_a_declared_sleep_window(monkeypatch, tmp_path):
     """The parent end to end: the 29 Nov sequence (the TV out of the topology, the window nearest the MSI) kills a
     run without a sleep step (exit 5, as on the day) and is admitted and recorded with one."""
