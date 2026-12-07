@@ -459,6 +459,13 @@ corner alpha outside the border is 1 where it was 255. Its native capture never 
 rectangle composited only the material, and one capture hung), so the Studio has no native corner evidence yet.
 
 Settings shadows remain under `ui/widgets/control_shadow.py`; ThemeSpec supplies their semantic visual parameters. Runtime screensaver widget shadow authority is separate.
+A control's body cast (`_BodyShadowEffect`) draws the control through `drawSource` (exact), except inside another
+effect (a `StyledPopup`'s body carries a drop shadow): there `drawSource` renders the widget with its offset applied
+twice, so the pool popup's pills and Order combo were drawn displaced or not at all while their casts stayed in place
+(operator, 7 Dec), and the control is drawn as Qt's own effects draw their source, its device-coordinate pixmap under
+an identity transform. The popup
+body (`PopupSurface`) paints `popup.container.surface` at full opacity: a popup is its own window with no native
+material behind it, so a translucent body showed the page through it unblurred.
 
 Rounded borders on action buttons (every `OutlinedButton` role: compact, standard and the Sources look, each keeping
 its original size), buckets, lists, the content area and popups are painted as one `QPainterPath` stroke

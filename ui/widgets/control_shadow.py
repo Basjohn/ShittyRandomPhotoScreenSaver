@@ -11,8 +11,8 @@ import weakref
 from dataclasses import dataclass, field
 from typing import Optional, Sequence, Tuple, Type
 
-from PySide6.QtCore import QObject, QPointF, QEvent, QRectF, QTimer, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtCore import QObject, QPoint, QPointF, QEvent, QRectF, QTimer, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QTransform
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractSpinBox,
@@ -290,7 +290,32 @@ class _BodyShadowEffect(QGraphicsEffect):
                                     max(0.0, radius - band))
                 painter.fillPath(cast.subtracted(body), color)
             painter.restore()
-        self.drawSource(painter)
+        if widget is None or not _inside_another_effect(widget):
+            self.drawSource(painter)            # exact: the control's own painting, unchanged
+            return
+        # Inside another effect (a StyledPopup's body has a drop shadow) drawSource() renders the widget with its
+        # offset applied twice, so a popup's pills and combo were drawn displaced or not at all while their casts
+        # stayed in place (operator, 7 Dec). There the control is drawn as Qt's own effects draw their source: its
+        # device-coordinate pixmap under an identity transform.
+        offset = QPoint()
+        source = self.sourcePixmap(Qt.CoordinateSystem.DeviceCoordinates, offset, QGraphicsEffect.PixmapPadMode.NoPad)
+        if not source.isNull():
+            painter.save()
+            painter.setWorldTransform(QTransform())
+            painter.drawPixmap(offset, source)
+            painter.restore()
+
+
+def _inside_another_effect(widget: QWidget) -> bool:
+    """Whether an ancestor in the same window paints through a graphics effect (the nested case)."""
+    parent = widget.parentWidget()
+    while parent is not None:
+        if parent.graphicsEffect() is not None:
+            return True
+        if parent.isWindow():
+            return False
+        parent = parent.parentWidget()
+    return False
 
 
 class _ControlShadowHelper(QObject):

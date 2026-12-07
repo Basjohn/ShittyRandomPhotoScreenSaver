@@ -178,3 +178,57 @@ def test_sst_legacy_mixed_sources_preview_and_import_share_migration(qt_app, set
     assert settings.import_from_sst(str(sst))
     assert read_pool_selection(settings) == WallpaperPoolSelection(True, ("nasa.space",), before.discovery_order)
     assert settings.get("sources.rss_feeds") == [custom]
+
+
+
+def _lit_share(image, rect, base) -> float:
+    """The share of ``rect``'s pixels well above the body's brightness (a control's border and text)."""
+    floor = max(base.red(), base.green(), base.blue()) + 90
+    lit = total = 0
+    for y in range(rect.top(), rect.bottom() + 1):
+        for x in range(rect.left(), rect.right() + 1):
+            colour = image.pixelColor(x, y)
+            lit += max(colour.red(), colour.green(), colour.blue()) >= floor
+            total += 1
+    return lit / max(1, total)
+
+
+def test_the_popup_draws_its_controls_in_place_on_an_opaque_body(qt_app, settings):
+    """Operator, 7 Dec: the pool popup was distorted. Its controls' body cast (control_shadow) drew each control
+    through drawSource inside the popup body's own drop shadow, which renders it with its offset twice: the pills
+    were drawn displaced and the Order combo not at all, while their casts stayed in place. And the body was a
+    little translucent, so the Settings page showed through it unblurred. Each control's border and text must be
+    drawn inside its own rectangle, and the body is opaque."""
+    from PySide6.QtCore import QCoreApplication, QPoint, QRect, Qt
+    from PySide6.QtWidgets import QWidget
+    from ui.wallpaper_pool_popup import WallpaperPoolPopup
+
+    parent = QWidget()
+    parent.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    parent.resize(1000, 800)
+    parent.show()
+    popup = WallpaperPoolPopup(parent, WallpaperPoolSelection(True, ("wallhaven.nature", "nasa.space"), "latest"))
+    popup.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    try:
+        popup.show()
+        for _ in range(20):
+            QCoreApplication.processEvents()
+        whole = popup.grab().toImage()
+        ratio = whole.devicePixelRatio()
+        body = popup.pages.mapTo(popup, QPoint(popup.pages.width() // 2, popup.pages.height() - 6))
+        body_colour = whole.pixelColor(int(body.x() * ratio), int(body.y() * ratio))
+        assert body_colour.alpha() == 255
+        controls = [*popup._navigation.buttons(), popup.order]
+        assert controls[0].graphicsEffect() is not None          # the case: a control's cast inside the body's
+        for control in controls:
+            corner = control.mapTo(popup, QPoint(0, 0))
+            rect = QRect(int(corner.x() * ratio), int(corner.y() * ratio),
+                         int(control.width() * ratio), int(control.height() * ratio))
+            share = _lit_share(whole, rect, body_colour)
+            assert share > 0.04, (type(control).__name__, control.geometry(), share)
+    finally:
+        popup.close()
+        popup.deleteLater()
+        parent.close()
+        parent.deleteLater()
+        QCoreApplication.processEvents()
