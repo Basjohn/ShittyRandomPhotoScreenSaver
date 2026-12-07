@@ -724,7 +724,11 @@ control.
   cloaked fades in from its first frame. Exit (the user's own closes: Close, Esc, the window's X; a failure, the
   application's quit, a lost window or Settings going away cut): Settings is revealed beneath as
   before, the surface swallows input and fades out, then retires itself (the queued hide and destruction), and Settings
-  comes forward after the window is destroyed, as before. While Fade or Slide is on, the window sets
+  comes forward after the window is destroyed, as before. A native close (Alt+F4, the taskbar's or the system menu's
+  Close) that starts a fade-out is ignored by the window (Qt 6 destroys the platform window on an accepted Close), so
+  the fade's retirement destroys it; without a fade it is accepted as always. An application quit retires every window
+  still fading out at once (`surface.cut_fading_out` on `aboutToQuit`), and a window lost mid-fade stops its fade and
+  is released. While Fade or Slide is on, the window sets
   `DWMWA_TRANSITIONS_FORCEDISABLED` before its first show (Windows only, `core.platform_paths` branch), so Windows' own
   show animation never stacks on ours. With Fade off the Studio cuts as before and with both off nothing is set.
   Linux: the in-scene fades run wherever the window has alpha; nothing of DWM is imported.

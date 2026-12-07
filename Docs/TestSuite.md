@@ -1024,8 +1024,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   in; Close, Esc and the window's X fade out while quit and Settings going away cut; a close during the fade-in never
   conceals Settings; a forced reveal cuts in. Window half (native core; the real `StudioWindowSurface.show()` on the
   real SettingsDialog, `test_studio_exit_single_transition.py`'s recorder, the window's show / raise / activation and
-  the DWM calls recorded, nothing on screen): with Fade and Slide off the recorded sequence equals today's (no motion
-  at all) and no transition attribute is set; with Fade on the attribute comes before the show, the fade-in ends at
+  the DWM calls, every root-opacity and window-colour change and the host's retirement recorded, nothing on screen):
+  with Fade and Slide off the recorded sequence (Close button and a native close event) equals today's as recorded on
+  the code before rung 3, with no opacity, colour or transition call; a native close event (as Alt+F4 delivers it) with
+  Fade on is ignored, keeps the platform window, fades and then destroys it; a second close, a quit (`aboutToQuit`)
+  and a window loss during the fade-out each end it once and leave no fading surface held; with Fade on the attribute comes before the show, the fade-in ends at
   opacity 1, Settings is concealed after it, the exit stays one clean transition with Settings brought forward after
   the window is destroyed, and the window faded out before its retirement; Slide alone sets the attribute without a
   fade; an application quit cuts.

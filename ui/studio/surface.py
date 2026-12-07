@@ -33,6 +33,29 @@ _RETIRING: set[QObject] = set()
 _FADING_OUT: set[QObject] = set()
 
 
+def cut_fading_out() -> None:
+    """The application quits: every Studio window still fading out retires now (its fade stopped), so its queued hide,
+    destruction and engine release run while the event loop still does, never at interpreter teardown."""
+    for surface in tuple(_FADING_OUT):
+        try:
+            surface.retire()
+        except Exception:
+            logger.exception("[STUDIO] Retiring a fading Studio window at quit failed")
+        _FADING_OUT.discard(surface)
+
+
+_QUIT_HOOKED: list = []
+
+
+def _cut_fading_out_at_quit() -> None:
+    """Connect ``cut_fading_out`` to the application's ``aboutToQuit`` once (at the first fade-out)."""
+    app = QGuiApplication.instance()
+    if app is None or any(hooked is app for hooked in _QUIT_HOOKED):
+        return
+    app.aboutToQuit.connect(cut_fading_out)
+    _QUIT_HOOKED.append(app)
+
+
 def _keep_until_destroyed(obj: QObject) -> None:
     _RETIRING.add(obj)
     obj.destroyed.connect(lambda *_args, o=obj: _RETIRING.discard(o))
@@ -227,9 +250,16 @@ class StudioShellHost:
 class _StudioQuickWindow(QQuickWindow):
     closeRequested = Signal()
 
+    #: Set by the surface when an exit fades this window out: Qt 6 destroys the platform window on an accepted Close,
+    #: so a native close (Alt+F4, the taskbar's or the system menu's Close) is then ignored and the fade's own
+    #: retirement destroys the window. Without a fade the close is accepted, as always.
+    fading_out = False
+
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         event.accept()
         self.closeRequested.emit()
+        if self.fading_out:
+            event.ignore()
 
 
 def material_mode(theme) -> str:
@@ -489,8 +519,10 @@ class StudioWindowSurface(QObject):
         self.hold()
         self.fading_in = False
         self._fade_prepared = False
+        self.window.fading_out = True           # a native close arriving now is ignored (the retirement destroys)
         self.window.setColor(Qt.GlobalColor.transparent)
         _FADING_OUT.add(self)
+        _cut_fading_out_at_quit()
         self._animate_opacity(0.0, self.FADE_OUT_MS, self.retire)
 
     def _uncloak(self) -> None:
@@ -617,7 +649,15 @@ class StudioWindowSurface(QObject):
     def _on_destroyed(self, *_args) -> None:
         if not self._retired:
             self._retired = True
+            self._stop_fade()                   # lost mid-fade: no finished will come
             self.lost.emit()
+
+    def _stop_fade(self) -> None:
+        self.fading_in = False
+        fade, self._fade = self._fade, None
+        if fade is not None:
+            fade.stop()
+        _FADING_OUT.discard(self)
 
     def retire(self) -> None:
         """Hide, then destroy: Quick invalidates the scene graph on its render thread (GL released there)."""
@@ -625,11 +665,7 @@ class StudioWindowSurface(QObject):
             return
         self._retired = True
         self._reveal_swaps = 0                  # a cloaked window is hidden and destroyed cloaked: never seen
-        self.fading_in = False
-        fade, self._fade = self._fade, None
-        if fade is not None:
-            fade.stop()
-        _FADING_OUT.discard(self)
+        self._stop_fade()
         window = self.window
         for signal, slot in ((window.afterAnimating, self.frameStarted.emit),
                              (window.closeRequested, self.closeRequested.emit),

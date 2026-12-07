@@ -166,6 +166,16 @@ def _factory(record: ExitRecord, state: dict, made: list):
         window.requestActivate = lambda: record.add("studio window activated")
         window.isVisible = lambda: visible["shown"] and not surface._retired
         window.destroyed.connect(lambda *_a: record.add("studio window gone"))
+        # Every change of the shell root's opacity and of the window colour, however made (an animation included).
+        surface.host.root.opacityChanged.connect(
+            lambda: record.add("studio opacity", round(float(surface.host.root.opacity()), 3)))
+        window.colorChanged.connect(lambda colour: record.add("studio colour", colour.name(colour.NameFormat.HexArgb)))
+        host_retire = surface.host.retire
+
+        def counted_retire():
+            record.add("studio host retired")
+            return host_retire()
+        surface.host.retire = counted_retire
         state["studio"] = window
         made.append(surface)
         return surface
@@ -180,16 +190,16 @@ def dwm(monkeypatch, recorded):
     monkeypatch.setattr(platform_paths, "IS_WINDOWS", True)
     monkeypatch.setattr(dwm_cloak, "set_cloaked",
                         lambda hwnd, cloaked: record.add("cloak" if cloaked else "uncloak") or True)
-    monkeypatch.setattr(dwm_cloak, "disable_transitions", lambda hwnd: record.add("transitions off") or True)
+    monkeypatch.setattr(dwm_cloak, "disable_transitions", lambda hwnd: record.add("transitions off") or True,
+                        raising=False)
     from ui.studio.surface import StudioWindowSurface
-    monkeypatch.setattr(StudioWindowSurface, "FADE_IN_MS", 60)
-    monkeypatch.setattr(StudioWindowSurface, "FADE_OUT_MS", 30)
+    monkeypatch.setattr(StudioWindowSurface, "FADE_IN_MS", 60, raising=False)
+    monkeypatch.setattr(StudioWindowSurface, "FADE_OUT_MS", 30, raising=False)
     return record
 
 
-def _run(tab, record, state, *, path: str = "close button") -> tuple:
-    """Open (first frame, the preview's draw, two swaps), wait for full visibility, close by ``path``; returns
-    (controller, surface, the root's opacity when shown in full)."""
+def _open_shown(tab, record, state) -> tuple:
+    """Open (first frame, the preview's draw, two swaps) and wait until it is shown in full."""
     from ui.studio.settings_link import open_mode_studio
     made: list = []
     record.recording = True
@@ -202,10 +212,25 @@ def _run(tab, record, state, *, path: str = "close button") -> tuple:
     surface._on_swapped()                                    # the uncloak
     _wait_until(lambda: controller.presence.concealed)
     assert controller.presence.concealed, record.events
+    return controller, surface
+
+
+def _run(tab, record, state, *, path: str = "close button") -> tuple:
+    """Open (first frame, the preview's draw, two swaps), wait for full visibility, close by ``path``; returns
+    (controller, surface, the root's opacity when shown in full)."""
+    controller, surface = _open_shown(tab, record, state)
     opacity = float(surface.host.root.opacity())
     record.add("exit")
     if path == "close button":
         controller.bridge.requestCloseFrom("close button")
+    elif path == "native close":
+        from PySide6.QtGui import QCloseEvent
+        import ctypes
+        hwnd = int(surface.window.winId())
+        event = QCloseEvent()                                 # as Alt+F4 / the taskbar's Close deliver it
+        QCoreApplication.sendEvent(surface.window, event)
+        record.add("native close", "accepted" if event.isAccepted() else "ignored",
+                   "platform window kept" if ctypes.windll.user32.IsWindow(hwnd) else "platform window gone")
     else:
         controller.close_for_quit()
     _wait_until(lambda: surface._retired)
@@ -230,24 +255,84 @@ def _set_motion(tab, *, fade: bool, slide: bool) -> None:
     tab._settings.set("ui.window_motion.slide", slide)
 
 
+# Today's sequences, as this recorder records them on the code before rung 3 (72dfe3f19, the Studio harness commit):
+# the open (cloak, show, material, the uncloak at the second swap, Settings concealed) and the exit by the Close button
+# and by a native close event. No root-opacity, colour or DWM transition call anywhere.
+_TODAY_OPEN = [("cloak",), ("studio window show",), ("material applied",), ("uncloak",), ("studio window raised",),
+               ("studio window activated",), ("settings hidden",), ("exit",),
+               ("settings shown", "beneath the Studio window"), ("settings re-exposed",), ("settings painted",),
+               ("studio host retired",)]
+_TODAY_FORWARD = [("studio window gone",), ("settings brought forward",), ("settings raised",),
+                  ("settings activated",), ("settings painted",)]
+TODAY = {"close button": _TODAY_OPEN + _TODAY_FORWARD,
+         "native close": _TODAY_OPEN + [("native close", "accepted", "platform window gone")] + _TODAY_FORWARD}
+
+
 @pytest_native
-def test_with_fade_and_slide_off_the_call_order_is_todays_and_no_transition_attribute(
-        settings_dialog, recorded, dwm, no_gl_checks, popups, monkeypatch):
+@pytest.mark.parametrize("path", ["close button", "native close"])
+def test_with_fade_and_slide_off_the_sequence_is_todays_and_no_transition_attribute(
+        settings_dialog, recorded, dwm, no_gl_checks, popups, path):
     dialog, tab = settings_dialog
     record, state = recorded
     _record_settings(dialog, record)
-    from core.settings import window_motion
-    read = window_motion.read_window_motion
-    monkeypatch.setattr(window_motion, "read_window_motion", lambda _settings: None)      # today: no motion at all
-    _run(tab, record, state)
-    today = list(record.events)
-    record.events.clear()
-    monkeypatch.setattr(window_motion, "read_window_motion", read)
     _set_motion(tab, fade=False, slide=False)
-    _run(tab, record, state)
-    assert record.events == today
-    assert "transitions off" not in [event[0] for event in today]
-    assert single_transition_problems(_exit_events(today)) == [], today
+    _run(tab, record, state, path=path)
+    assert record.events == TODAY[path]
+
+
+@pytest_native
+def test_a_native_close_with_fade_on_fades_then_destroys(settings_dialog, recorded, dwm, no_gl_checks, popups):
+    dialog, tab = settings_dialog
+    record, state = recorded
+    _record_settings(dialog, record)
+    _set_motion(tab, fade=True, slide=False)
+    _controller, surface, _opacity = _run(tab, record, state, path="native close")
+    exit_events = _exit_events(record.events)
+    names = [event[0] for event in exit_events]
+    assert ("native close", "ignored", "platform window kept") in exit_events      # Qt did not destroy it
+    assert surface.exit_opacity == pytest.approx(0.0)        # it faded out, then its retirement destroyed it
+    assert names.index("native close") < names.index("studio host retired") < names.index("studio window gone")
+    assert names.count("studio host retired") == 1
+    assert single_transition_problems(exit_events) == [], record.events
+
+
+@pytest_native
+@pytest.mark.parametrize("second", ["close again", "quit", "window lost"])
+def test_the_fade_out_ends_once_whatever_comes_during_it(settings_dialog, recorded, dwm, no_gl_checks, popups,
+                                                         monkeypatch, second):
+    from ui.studio import surface as surface_module
+    from ui.studio.surface import StudioWindowSurface
+    monkeypatch.setattr(StudioWindowSurface, "FADE_OUT_MS", 400)     # long enough to act inside it
+    dialog, tab = settings_dialog
+    record, state = recorded
+    _record_settings(dialog, record)
+    _set_motion(tab, fade=True, slide=False)
+    controller, surface = _open_shown(tab, record, state)
+    lost: list = []
+    surface.lost.connect(lambda: lost.append(1))
+    controller.bridge.requestCloseFrom("close button")
+    assert surface in surface_module._FADING_OUT and not surface._retired          # fading out
+    if second == "close again":
+        surface.window.closeRequested.emit()                 # a second close while it fades
+        surface.fade_out_and_retire()
+        assert surface in surface_module._FADING_OUT and not surface._retired
+        _wait_until(lambda: surface._retired)
+    elif second == "quit":
+        QCoreApplication.instance().aboutToQuit.emit()       # the application quits mid-fade: cut at once
+        assert surface._retired
+    else:
+        surface._on_destroyed()                              # the window is lost mid-fade
+        assert surface._retired and lost == [1] and surface._fade is None
+    assert surface not in surface_module._FADING_OUT
+    names = [event[0] for event in record.events]
+    assert names.count("studio host retired") == (0 if second == "window lost" else 1)
+    record.recording = False
+    if controller.presence.watch is not None:
+        controller.presence.watch.disarm()
+    if second == "window lost":
+        surface.window.deleteLater()                         # the test's own cleanup of the still-living window
+    QCoreApplication.processEvents()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 @pytest_native
