@@ -377,6 +377,8 @@ class DisplayManager(QObject):
     _display_power_generation = 0
     # An open Settings session's Visualizer park (set_settings_session_park): new owners inherit it.
     _settings_session_parked = False
+    # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
+    _settings_session_lowered = False
     # The displays whose ordinary widgets a Settings-exit renewal hid (weak references), revealed after the unpark.
     # The Settings exit's coordinated reveal (``_start_settings_exit_reveal``): pending from the renewal's gate close until
     # it starts after the unpark; callbacks run once it ends or is cancelled (the session's re-freeze).
@@ -3740,6 +3742,30 @@ class DisplayManager(QObject):
         logger.info("[DISPLAY_POWER] Displays %s applied generation=%d consumers_changed=%d",
                     "ON" if on else "OFF", generation, changed)
         return changed
+
+    def set_settings_session_lowered(self, lowered: bool) -> int:
+        """Move every display window kept on top out of the topmost band for an open Settings session, or back at its
+        close (R-279, ``QuickDisplayWindow.set_settings_session_lowered``). The session is interactive: Settings, the
+        Studio and what they open in other programs (Gmail's Authorize browser, the About links, Explorer) come over
+        the paused displays, and at the close the saver covers everything again. A repeated edge changes nothing.
+        Returns how many windows moved."""
+        lowered = bool(lowered)
+        if lowered == self._settings_session_lowered:
+            return 0
+        self._settings_session_lowered = lowered
+        moved = 0
+        for unit in list(getattr(self, "displays", ()) or ()):
+            window = getattr(getattr(unit, "runtime", None), "window", None)
+            setter = getattr(window, "set_settings_session_lowered", None)
+            if not callable(setter):
+                continue
+            try:
+                moved += bool(setter(lowered))
+            except Exception:
+                logger.exception("[SETTINGS_SESSION] Display window band edge failed lowered=%s", lowered)
+        logger.info("[SETTINGS_SESSION] Display windows %s the topmost band moved=%d",
+                    "left" if lowered else "returned to", moved)
+        return moved
 
     def set_settings_session_park(self, parked: bool) -> bool:
         """Park (or resume) the Visualizer for an open Settings session; nothing else about the displays changes.

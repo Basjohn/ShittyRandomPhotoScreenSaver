@@ -126,6 +126,89 @@ def test_the_studio_window_owned_by_a_topmost_display_window_comes_above_it(qtbo
         studio.destroy()
 
 
+def _program_window(qtbot) -> QWindow:
+    """Another program's window (a browser): the normal band, kept off screen, never activated."""
+    window = QWindow()
+    window.setFlags(Qt.WindowType.Window | Qt.WindowType.WindowDoesNotAcceptFocus)
+    keep_off_screen(window)
+    window.setGeometry(0, 0, 160, 120)
+    window.show()
+    window.raise_()                                     # as a browser brought forward
+    qtbot.waitUntil(window.isExposed)
+    return window
+
+
+def _lower(display_owner, lowered: bool) -> bool:
+    """The display window's own edge (``QuickDisplayWindow.set_settings_session_lowered``) on the test's window."""
+    from types import SimpleNamespace
+
+    from rendering.quick.window import QuickDisplayWindow
+
+    stub = SimpleNamespace(_policy=QuickWindowPolicy(), isVisible=display_owner.isVisible, winId=display_owner.winId)
+    return QuickDisplayWindow.set_settings_session_lowered(stub, lowered)
+
+
+def test_an_interactive_session_lets_settings_and_other_programs_come_over_the_displays(qtbot, display_owner):
+    owner = int(display_owner.winId())
+    assert _lower(display_owner, True) and not _topmost(owner)
+    dialog = _settings_like_dialog(qtbot)
+    assert settings_owner.own_window(dialog)
+    assert not dialog.windowFlags() & Qt.WindowType.WindowStaysOnTopHint      # the owner's real band is the normal one
+    hwnd = _show_raised(qtbot, dialog)
+    assert not _topmost(hwnd) and _above(hwnd, owner)
+    browser = _program_window(qtbot)
+    try:
+        assert _above(int(browser.winId()), owner) and _above(int(browser.winId()), hwnd)
+        # The close: the display window returns to the topmost band, over the other program again.
+        assert _lower(display_owner, False) and _topmost(owner)
+        assert _above(owner, int(browser.winId()))
+    finally:
+        browser.destroy()
+
+
+def test_control_another_programs_window_stays_under_a_display_left_topmost(qtbot, display_owner):
+    # Without the session's band edge a browser Settings opens (Gmail's Authorize) is raised under the displays.
+    browser = _program_window(qtbot)
+    try:
+        assert _above(int(display_owner.winId()), int(browser.winId()))
+    finally:
+        browser.destroy()
+
+
+def test_a_display_window_kept_in_the_normal_band_is_not_moved(qtbot):
+    from types import SimpleNamespace
+
+    from rendering.quick.window import QuickDisplayWindow
+
+    moved = []
+    stub = SimpleNamespace(_policy=QuickWindowPolicy(always_on_top=False), isVisible=lambda: True,
+                           winId=lambda: moved.append("winId") or 0)
+    assert QuickDisplayWindow.set_settings_session_lowered(stub, True) is False and moved == []
+
+
+def test_the_manager_moves_every_display_once_per_edge_and_survives_a_failing_window():
+    from types import SimpleNamespace
+
+    from engine.display_manager import DisplayManager
+
+    edges = []
+
+    def window(name, fails=False):
+        def edge(lowered):
+            edges.append((name, lowered))
+            if fails:
+                raise RuntimeError("refused")
+            return True
+        return SimpleNamespace(runtime=SimpleNamespace(window=SimpleNamespace(set_settings_session_lowered=edge)))
+
+    manager = SimpleNamespace(_settings_session_lowered=False, displays=[window("a", fails=True), window("b")])
+    assert DisplayManager.set_settings_session_lowered(manager, True) == 1
+    assert DisplayManager.set_settings_session_lowered(manager, True) == 0         # a repeated edge moves nothing
+    assert DisplayManager.set_settings_session_lowered(manager, False) == 1
+    assert DisplayManager.set_settings_session_lowered(manager, False) == 0
+    assert edges == [("a", True), ("b", True), ("a", False), ("b", False)]
+
+
 def test_an_owner_kept_in_the_normal_band_adds_no_hint(qtbot):
     # A Dashboard not kept on top: its owned windows stay in the normal band (nothing native is shown here).
     owner = QWindow()

@@ -331,6 +331,11 @@ runtime and frozen-product checks. WSLg evidence does not establish physical des
 - [ ] Real GPU (NVIDIA/AMD/Intel) performance, vsync and pacing; X11 vs Wayland (XWayland) behaviour.
 - [ ] Physical multi-monitor and mixed DPI; real players (Spotify, Firefox) over MPRIS; PipeWire desktops.
 - [ ] Settings look on a real desktop (underlay vs. taste); fonts available on common distros.
+- [ ] Settings over the topmost saver (R-279, 7 Dec): on Windows a session moves the display windows out of the
+  topmost band natively (`core/windows/window_band.py`, a no-op elsewhere). On Linux only the fallback applies:
+  Settings and the Studio take the display window's stays-on-top hint (`ui/settings_owner.own_window`). Check on a real
+  window manager that Settings comes to the front, and whether a browser Settings opens (Gmail's Authorize) stays under
+  the displays.
 - [ ] Display power (`core/display_power.py`): on GNOME, a real blank (`PowerSaveMode` != 0) parks the Visualizer and
   stops rotation, and unblank resumes it; on KDE/other desktops or without a session bus the inert backend logs
   `[PLATFORM]` once and everything keeps running. Only the selection is tested (`tests/test_linux_display_power.py`).

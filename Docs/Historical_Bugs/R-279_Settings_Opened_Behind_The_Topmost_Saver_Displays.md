@@ -1,8 +1,10 @@
 # R-279 | Settings opened behind the topmost saver displays
 
 **Status:** fixed 7 Dec 2026 (this entry's commit); the operator's native confirmation is pending (plan, step 7's
-"Settings window: remaining checks"). Owner: `ui/settings_owner.py` (`own_window`). Regression bar:
-`tests/test_settings_owner_band.py`, which reads the real Win32 z-order of native windows kept off screen.
+"Settings window: remaining checks"). Owners: `engine/settings_session.py` (`_hold_session_windows`,
+`_release_session_windows`), `core/windows/window_band.py`, `ui/settings_owner.py` (`own_window`). Regression bars:
+`tests/test_settings_owner_band.py`, which reads the real Win32 z-order of native windows kept off screen, and the
+session state machine's band edges (`tests/test_settings_session_state_machine.py`).
 
 ## Symptom
 
@@ -33,25 +35,39 @@ dialog and the Studio, the two windows owned after the fact, were exposed.
 
 ## Fix
 
-`own_window` gives the owned window its owner's stays-on-top hint before the native window exists, then makes the
-window and owns it. The dialog and a Studio opened from it then join the displays' topmost band and come above them. An
-owner kept in the normal band (a Dashboard not on top) adds no hint. `engine/settings_session.py` no longer makes the
-native window itself.
+Two parts, chosen by the operator as the option best architecturally and least likely to cause issues:
+
+- **The session is interactive.** When it opens, the display windows kept on top leave the topmost band; when it ends
+  (close, abandoned open, abort) they return. The pair is `_hold_session_windows` / `_release_session_windows`, on the
+  same edges as the owner window's registration, so no end path can leave the displays lowered. The move is native
+  (`core/windows/window_band.py`: `SetWindowPos` with no move, size or activation; the Qt hint stays as the window's
+  home state; `QuickDisplayWindow.set_settings_session_lowered`, `DisplayManager.set_settings_session_lowered`).
+  Settings, the Studio and what Settings opens in other programs (Gmail's Authorize browser, the About links,
+  Explorer) then come over the paused displays like over any window. The taskbar may show over them while the
+  session lasts.
+- **An owned window follows its owner's real band.** `own_window` reads the owner's native band and, where it is
+  topmost (the move refused, another platform), gives the owned window the stays-on-top hint before its native window
+  exists, then makes and owns it. `engine/settings_session.py` no longer makes the native window itself.
+
+The alternatives were weighed: leaving the displays topmost and making only Settings topmost leaves Gmail's
+authorization unreachable from the saver; a hand-off at each place Settings opens another program spreads one rule
+over many call sites and misses any new one.
 
 ## Proof
 
 `tests/test_settings_owner_band.py`, with real windows kept off screen (`tests/_invisible_windows.keep_off_screen`,
 shown without activation):
 
-- A Settings-like dialog owned by a window with the saver's display policy is topmost and above it after the session's
-  show and raise. A confirmation it opens is above both.
+- With the display window lowered, a Settings-like dialog is owned in the normal band and comes above it, and another
+  program's window comes above both; when the display window returns it is above that window again.
+- Negative control: another program's window raised under a display window left topmost stays under it (the Gmail
+  case before the fix).
+- With the display window left topmost, the dialog takes the topmost band and comes above it, and a confirmation it
+  opens comes above both; the Studio's window does the same.
 - Negative control: the old order (native window, then the owner, no hint) leaves the dialog in the normal band, under
   the display window. This is the operator's defect, reproduced.
-- The Studio's window, owned before its creation, is topmost and above the display window.
-- An owner in the normal band adds no hint; outside a session nothing is owned or changed.
+- A display window kept in the normal band is not moved; the manager moves every display once per edge and survives a
+  failing window; outside a session nothing is owned or changed.
 
-## Left open
-
-Windows that Settings opens outside the process are not owned: Gmail's Authorize browser, the About tab's links, the
-logs and settings folders. Over the topmost saver they open under the display windows. That is the operator's call
-(plan, step 7), because the alternatives change the display windows' native state.
+`tests/test_settings_session_state_machine.py`: the displays are lowered before Settings is owned and return at the
+close's release, and every end path the rig drives ends with them back in the topmost band.

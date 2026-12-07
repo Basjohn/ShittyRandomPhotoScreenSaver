@@ -163,7 +163,7 @@ Steps
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
    **Next:** "Settings window: remaining checks" holds the native window pass (the offscreen pass closed 7 Dec),
-   R-279's native confirmation and the operator's call on windows Settings opens outside the process.
+   and R-279's native confirmation.
    L0 to L7 closed 7 Dec (records in the readiness doc).
    Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
@@ -203,13 +203,10 @@ Steps
   material), the opaque no-material body, Studio chrome cast over both wallpapers, and the Revert confirmation over a
   running display.
 - [~] R-279, awaiting the operator's native confirmation: in the saver, Settings opened behind the topmost display
-  windows (operator's run, 7 Dec). Owned windows now join the owner's z-order band (`ui/settings_owner.own_window`);
-  `tests/test_settings_owner_band.py` proves it on real Win32 windows kept off screen, with the old order as the
-  negative control.
-- [ ] Operator's call (R-279's open end): windows Settings opens outside the process during a session over the
-  topmost saver (Gmail's Authorize browser, the About links, the logs and settings folders) open under the display
-  windows. Options: lower the displays out of the topmost band while a session is open (a native-state change of the
-  display windows), or leave it and say so in the Gmail and About text.
+  windows (operator's run, 7 Dec). A session now moves the display windows out of the topmost band and back at its end
+  (operator's choice: the option best architecturally and least likely to cause issues), so Settings, the Studio and
+  Gmail's Authorize browser come over the paused displays; the taskbar may show over them while Settings is open.
+  `tests/test_settings_owner_band.py` proves it on real Win32 windows kept off screen, with negative controls.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 

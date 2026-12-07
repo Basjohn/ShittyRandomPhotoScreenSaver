@@ -374,6 +374,37 @@ def refocus_session(engine: ScreensaverEngine, *, target: str = "") -> bool:
     return True
 
 
+def _set_display_band(engine: ScreensaverEngine, *, lowered: bool) -> None:
+    setter = getattr(getattr(engine, "display_manager", None), "set_settings_session_lowered", None)
+    if not callable(setter):
+        return
+    try:
+        setter(lowered)
+    except Exception:
+        logger.exception("[SETTINGS_SESSION] Display band edge failed lowered=%s", lowered)
+
+
+def _hold_session_windows(engine: ScreensaverEngine) -> None:
+    """The session's window stack begins (R-279): the display windows leave the topmost band first, then the display
+    window on the primary screen becomes the owner of Settings and the Studio. An interactive session behaves like any
+    application: Settings comes over the paused displays, and what it opens in other programs (Gmail's Authorize
+    browser, the About links, Explorer) comes over both. Should the band not move, the owned windows still take their
+    owner's topmost band (``settings_owner.own_window``)."""
+    from ui import settings_owner
+
+    _set_display_band(engine, lowered=True)
+    settings_owner.set_owner_window(_display_owner_window(engine.display_manager))
+
+
+def _release_session_windows(engine: ScreensaverEngine) -> None:
+    """The session's window stack ends, on every path (close, abandoned open, abort): no owner, and the display windows
+    back in their topmost band, covering everything again. Repeating it changes nothing."""
+    from ui import settings_owner
+
+    settings_owner.set_owner_window(None)
+    _set_display_band(engine, lowered=False)
+
+
 def _display_owner_window(manager):
     """The display window Settings opens on: the one on the primary screen, else the first."""
     windows = []
@@ -518,9 +549,9 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     logger.info("Settings dialog instantiated in %.1f ms (%.1f ms since request)",
                 (time.perf_counter() - init_start) * 1000, (time.perf_counter() - session.request_start) * 1000)
 
-    # Owned by the display window it opens on (Qt transient parent): above it, in its z-order band (a topmost saver's
-    # too, R-279), no change to the display's native state. own_window makes the dialog's native window.
-    settings_owner.set_owner_window(_display_owner_window(engine.display_manager))
+    # Owned by the display window it opens on (Qt transient parent): above it, once the displays left the topmost band
+    # (R-279, _hold_session_windows). own_window makes the dialog's native window.
+    _hold_session_windows(engine)
     dialog.setModal(True)                        # application modal, as exec() was; no nested event loop
     try:
         settings_owner.own_window(dialog)
@@ -588,11 +619,10 @@ def _retire_animations(session: SettingsSession) -> None:
 def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     """The dialog could not be built or shown: tear down what exists; the display runtime was never touched."""
     from engine import engine_handlers as h
-    from ui import settings_owner
 
     session.state = ABORTED
     session.end()
-    settings_owner.set_owner_window(None)
+    _release_session_windows(engine)
     dialog = session.dialog
     if dialog is not None:
         try:
@@ -652,11 +682,10 @@ def abort_session(engine: ScreensaverEngine) -> None:
     if session is None:
         return
     from engine import engine_handlers as h
-    from ui import settings_owner
 
     session.state = ABORTED
     session.end()
-    settings_owner.set_owner_window(None)
+    _release_session_windows(engine)
     engine._settings_session = None
     # The dialog stays in ``_active_settings_dialog`` and the dialog-active gate stays set: ``engine_lifecycle.stop`` closes
     # the dialog right after this call (its closeEvent can flush a sources save, which must still be deferred) and then
@@ -738,7 +767,6 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
     """Retire the dialog's QObject tree, then decide between the full rebuild and the cheap resume."""
     from engine import engine_handlers as h
     from engine.runtime_destruction import qt_replacement_may_run
-    from ui import settings_owner
 
     session = getattr(engine, "_settings_session", None)
     if session is None or session.serial != serial or session.state != CLOSING:
@@ -778,7 +806,7 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
         session.end()
         if barrier is not None:
             barrier.cancel_for_terminal_shutdown()
-        settings_owner.set_owner_window(None)
+        _release_session_windows(engine)
         engine._active_settings_dialog = None
         engine._settings_session = None
         engine._settings_dialog_active = False
@@ -786,7 +814,7 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
         exit_application_after_quick_release(1, "settings_callbacks_not_cancelled", engine=engine)
         return
 
-    settings_owner.set_owner_window(None)
+    _release_session_windows(engine)
     engine._active_settings_dialog = None
     # Nothing of the dialog may stay reachable from here: the close collection runs while this session object lives.
     session.dialog = None

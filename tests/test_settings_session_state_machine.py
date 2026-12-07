@@ -160,6 +160,8 @@ class _Rig:
             displays=[], _runtime_generation=4,
             cancel_custom_layout_session=lambda: False, wake_media_runtime=lambda: None,
             set_settings_session_park=lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True,
+            # R-279: the display windows' band edge (out of the topmost band while the session's windows are held).
+            set_settings_session_lowered=lambda on: rig.calls.append(("band", bool(on))) or 1,
             # The kept close is the gentle partial rebuild: a snapshot, the renewal, the unpark, then finish.
             replace_widgets_snapshots=lambda: rig.stages.append("snapshot"),
             renew_live_presentation=lambda: rig.stages.append("renew") or (),
@@ -217,6 +219,14 @@ class _Rig:
     def owner_cleared(self):
         return ("owner", None) in self.calls
 
+    def bands(self):
+        return [c[1] for c in self.calls if isinstance(c, tuple) and c[0] == "band"]
+
+    def band_restored(self):
+        """The last band edge returned the displays to the topmost band (and each lowering was released)."""
+        bands = self.bands()
+        return bool(bands) and bands[-1] is False
+
     def continued(self):
         return [c[1] for c in self.calls if isinstance(c, tuple) and c[0] == "continue"]
 
@@ -239,6 +249,7 @@ def _assert_fully_ended(rig, park):
     assert eng._active_settings_dialog is None
     assert rig.removed == 1                         # `session.stop_observing()`
     assert rig.owner_cleared()                      # `settings_owner.set_owner_window(None)`
+    assert rig.band_restored()                      # `_release_session_windows`: the displays topmost again
     assert any(c[0] == "leases" for c in rig.calls if isinstance(c, tuple))   # `_retire_settings_service_leases(...)`
     assert any(c[0] == "cancel" for c in rig.calls if isinstance(c, tuple))   # `cancel_scheduled_single_shots(...)`
     assert rig.park == park
@@ -406,6 +417,18 @@ def test_close_without_a_runtime_key_unparks_once_and_keeps_the_runtime(rig):
     assert rig.collected == 1 and rig.stops == []
     assert rig.engine._sources_changed_during_settings is False     # the keep path leaves the flag as legacy does
     assert _Animations.instances[0].cleaned == 1    # once: _finish_close retires it, nothing retires it twice
+
+
+def test_the_displays_leave_the_topmost_band_before_settings_is_owned_and_return_at_the_close(rig):
+    # R-279: lowered before the owner is registered (so Settings is owned in the normal band), held while open, and
+    # back at the close's release, before the close's continuation runs.
+    rig.open()
+    held = rig.calls.index(("owner", "display-window"))
+    assert rig.bands() == [True] and rig.calls.index(("band", True)) < held
+    rig.dialog.finished.emit(0)
+    rig.drain()
+    assert rig.bands() == [True, False]
+    assert rig.calls.index(("band", False)) > rig.calls.index(("owner", None))
 
 
 def test_close_with_a_runtime_key_takes_the_rebuild_route_and_does_not_unpark(rig):

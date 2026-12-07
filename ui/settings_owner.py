@@ -1,18 +1,21 @@
 """The window a live Settings session is owned by (Dashboard, L1).
 
 While a Settings session keeps the display windows alive, the dialog is an owned window (Qt transient parent) of the
-display window it opens on, so it stays above that window without changing the display's native state. A Studio opened
-from Settings is a separate top-level window: it takes the same owner, because an owned window hides with its owner and
-Settings (which the Studio conceals) is not the owner. Empty outside a session (the legacy flow has no live display).
+display window it opens on, so it stays above that window. A Studio opened from Settings is a separate top-level window:
+it takes the same owner, because an owned window hides with its owner and Settings (which the Studio conceals) is not
+the owner. Empty outside a session (the legacy flow has no live display).
 
 The owner's z-order band (R-279): Windows keeps an owned window above its owner only within one band. The saver's
-display windows (and a Dashboard kept on top) are topmost before Settings exists, and a window that becomes owned after
-its native window was made stays in the normal band: under every topmost display window, where ``raise_()`` lifts it
-only to the top of that band. Settings then opened behind the paused saver and could not be reached (operator, 7 Dec).
-So an owned window takes its owner's stays-on-top hint before its native window is made, and joins the owner's band.
+display windows (and a Dashboard kept on top) are topmost, and a window that becomes owned after its native window was
+made stays in the normal band, under every topmost display window, where ``raise_()`` lifts it only to the top of that
+band: Settings opened behind the paused saver and could not be reached (operator, 7 Dec). The session first moves the
+display windows out of the topmost band (``engine.settings_session._hold_session_windows``), so Settings, the Studio and
+what they open in other programs share the normal band. An owned window still takes its owner's band as it really is
+(``own_window``): where the displays stay topmost (the move refused, another platform), it joins them there.
 """
 from __future__ import annotations
 
+import sys
 import weakref
 
 from PySide6.QtCore import Qt
@@ -48,6 +51,13 @@ def owner_window() -> object | None:
 
 
 def _stays_on_top(owner: object) -> bool:
+    """The owner's band as it is: on Windows a shown owner's native band (the session moves it natively, leaving the Qt
+    hint), otherwise its Qt stays-on-top hint."""
+    is_visible = getattr(owner, "isVisible", None)
+    if sys.platform == "win32" and callable(is_visible) and is_visible():
+        from core.windows.window_band import is_topmost
+
+        return is_topmost(int(owner.winId()))
     flags = getattr(owner, "flags", None)
     return bool(callable(flags) and flags() & Qt.WindowType.WindowStaysOnTopHint)
 
