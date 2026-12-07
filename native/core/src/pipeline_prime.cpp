@@ -16,7 +16,6 @@
 
 #include <cstring>
 #include <memory>
-#include <vector>
 
 #include <vulkan/vulkan.h>
 
@@ -47,18 +46,19 @@ QByteArray saltedSpirv(const QByteArray &spirv, quint32 salt, int *floats)
 {
     if (spirv.size() < 20 || spirv.size() % 4)
         return {};
-    std::vector<quint32> words(size_t(spirv.size() / 4));
+    // Qt's containers only: the core imports nothing from the STL DLL (the import check's rule).
+    QList<quint32> words(spirv.size() / 4);
     std::memcpy(words.data(), spirv.constData(), size_t(spirv.size()));
     if (words[0] != kSpirvMagic)
         return {};
     words[2] = salt;
     // The float types' result ids, then their 32-bit constants.
     QList<quint32> floatTypes;
-    size_t insertAt = 0;
-    for (size_t at = 5; at < words.size();) {
+    qsizetype insertAt = 0;
+    for (qsizetype at = 5; at < words.size();) {
         const quint32 count = words[at] >> 16;
         const quint32 op = words[at] & 0xffffu;
-        if (count == 0 || at + count > words.size())
+        if (count == 0 || at + qsizetype(count) > words.size())
             return {};
         if (op == kOpTypeFloat && count >= 3 && words[at + 2] == 32)
             floatTypes.append(words[at + 1]);
@@ -80,11 +80,13 @@ QByteArray saltedSpirv(const QByteArray &spirv, quint32 salt, int *floats)
     text.append('\0');
     while (text.size() % 4)
         text.append('\0');
-    std::vector<quint32> extension(1 + size_t(text.size() / 4));
+    QList<quint32> extension(1 + text.size() / 4);
     extension[0] = (quint32(extension.size()) << 16) | kOpSourceExtension;
     std::memcpy(extension.data() + 1, text.constData(), size_t(text.size()));
-    words.insert(words.begin() + qsizetype(insertAt), extension.begin(), extension.end());
-    return QByteArray(reinterpret_cast<const char *>(words.data()), qsizetype(words.size() * 4));
+    QList<quint32> out = words.mid(0, insertAt);
+    out.append(extension);
+    out.append(words.mid(insertAt));
+    return QByteArray(reinterpret_cast<const char *>(out.constData()), out.size() * 4);
 }
 
 QShader saltedShader(const QShader &shader, quint32 salt, int *modules, int *floats)
@@ -151,7 +153,7 @@ bool vertexFormat(QShaderDescription::VariableType type, QRhiVertexInputAttribut
 // layout. Built once per QRhi; every pipeline of the probe on that QRhi uses them.
 struct Surroundings
 {
-    std::vector<std::unique_ptr<QRhiResource>> owned;
+    QList<QRhiResource *> owned;
     QRhiRenderPassDescriptor *renderPass = nullptr;
     QRhiShaderResourceBindings *bindings = nullptr;
     QRhiVertexInputLayout input;
@@ -160,15 +162,16 @@ struct Surroundings
     template <typename T>
     T *own(T *resource)
     {
-        owned.emplace_back(resource);
+        owned.append(resource);
         return resource;
     }
-    ~Surroundings()
+    // In reverse order of creation (the caller's pipelines are gone first).
+    void release()
     {
-        // Pipelines go first (the caller's), then these in reverse order of creation.
-        while (!owned.empty())
-            owned.pop_back();
+        while (!owned.isEmpty())
+            delete owned.takeLast();
     }
+    ~Surroundings() { release(); }
 };
 
 bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment, QRhiTexture::Format format,
@@ -250,8 +253,8 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
         return false;
     }
     QList<QRhiShaderResourceBinding> bindings;
-    std::vector<std::vector<QRhiShaderResourceBinding::TextureAndSampler>> arrays;
-    arrays.reserve(size_t(entries.size()));
+    // An array binding's entries, kept while the set is made (the binding reads them at create()).
+    QList<QList<QRhiShaderResourceBinding::TextureAndSampler>> arrays;
     for (auto it = entries.cbegin(); it != entries.cend(); ++it) {
         const Entry &e = it.value();
         if (e.kind == 1) {
@@ -294,9 +297,10 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
             if (e.count == 1) {
                 bindings.append(QRhiShaderResourceBinding::sampledTexture(it.key(), e.stages, texture, sampler));
             } else {
-                arrays.emplace_back(size_t(e.count), QRhiShaderResourceBinding::TextureAndSampler{ texture, sampler });
+                arrays.append(QList<QRhiShaderResourceBinding::TextureAndSampler>(
+                    e.count, QRhiShaderResourceBinding::TextureAndSampler{ texture, sampler }));
                 bindings.append(QRhiShaderResourceBinding::sampledTextures(it.key(), e.stages, e.count,
-                                                                           arrays.back().data()));
+                                                                           arrays.last().constData()));
             }
         }
     }
@@ -478,8 +482,8 @@ QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray 
         Surroundings onJob, onWindow;
         if (!buildSurroundings(job.get(), vertex, fragment, format, samples, &onJob, &error)
             || !buildSurroundings(window.get(), vertex, fragment, format, samples, &onWindow, &error)) {
-            onJob.owned.clear();
-            onWindow.owned.clear();
+            onJob.release();
+            onWindow.release();
             job.reset();
             window.reset();
             device->destroy();
@@ -497,8 +501,8 @@ QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray 
         step(QStringLiteral("b_on_job"), job.get(), onJob, vertexB, fragmentB);
         step(QStringLiteral("a_on_job_again"), job.get(), onJob, vertexA, fragmentA);
         step(QStringLiteral("unsalted_on_window"), window.get(), onWindow, vertex, fragment);
-        onJob.owned.clear();
-        onWindow.owned.clear();
+        onJob.release();
+        onWindow.release();
     }
     result.insert(QStringLiteral("steps"), steps);
     const QStringList destroyed = device->destroy();
