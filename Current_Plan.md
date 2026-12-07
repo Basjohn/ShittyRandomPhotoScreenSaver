@@ -224,10 +224,15 @@ Context
 - The idle background is free; the scene around a running Visualizer costs 0.7-1.0 ms a frame.
 - Task Manager reads utilisation at the current clock (light modes run at 400-800 MHz, so Spectrum's 0.26 ms shows 9-20
   %): judge by GPU ms and clock together.
+- Fidelity (operator, 7 Dec: "everything eventually gets addressed and ideally with no fidelity loss. Fidelity uplifts
+  are accepted if they ever happen"): exact cuts first; a lossy one only when no exact cut is left; an uplift is welcome.
 - Gates for every box: an exact optimisation passes its touched layers' stored digests and the reactivity store compare
   unchanged; a lossy one (render scale, fewer samples) is shown to the operator with stills before it lands. Each box
   records GPU ms, GPU %, clock and fps before and after on D1, under whatever load runs.
-- The boxes below follow reward, 8.W and 8.V first.
+- The boxes below follow reward (operator, 7 Dec: "Waveform and Neon Lake currently perform the worst"): 8.W, with
+  Neon Lake's draw rate in the same attribution (N5.5: 63.1 a second on Vulkan against 89.7 on OpenGL, the same
+  symptom as Waveform's 52.6 against 83.6 while Sphere holds 89.8), then 8.3 (Neon Lake's scene cost), then 8.V.
+  Step 6's pipeline warm-up (ABI 59) changed neither mode's per-frame cost: it moves a switch's compiles only.
 - **Accepted reactivity references (operator, 1 Dec; not live work):** use the eight protected High/Vulkan L/P sets and
   accepted proofing in `Docs/Guides/Fast_Reactivity_Baselines.md`; routine verification selects affected
   mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading replacement follows section 11.1.
