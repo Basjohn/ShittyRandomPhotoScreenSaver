@@ -262,7 +262,8 @@ POINTER_KINDS = ("move", "click", "rclick", "dblclick", "drag")
 DRAG_DELTA, DRAG_MOVES, DRAG_SECONDS = (300, 90), 24, 0.6
 # In-process input (1C.2): delivered to the window through Qt's own event queue (QCoreApplication.postEvent), the
 # route for the always-invisible window of --with-hidden-display, whose empty region makes Qt drop posted pointers.
-IN_PROCESS_KINDS = ("hover", "press")
+# ``mpress`` is a middle press and release: the card's preset cycle (``MiddleClickAdmission``).
+IN_PROCESS_KINDS = ("hover", "press", "mpress")
 # A live setting change (1D.2): ``set:DOTTED.KEY=JSON`` writes one persisted setting through the running saver's own
 # SettingsManager (the copied profile's), as a Settings write would, so the product's live settings route reacts.
 SETTING_KIND = "set"
@@ -305,6 +306,19 @@ def parse_target(text: str) -> tuple[str, int, int] | tuple[str, str]:
     if not match:
         raise ValueError(f"a pointer target is X,Y (device pixels) or @objectName, got {text!r}")
     return ("point", int(match.group(1)), int(match.group(2)))
+
+
+def in_process_events(kind: str) -> list:
+    """The mouse events an in-process step queues, as (type, button, buttons): ``hover`` a move; ``press`` a move,
+    a left press and its release; ``mpress`` the same with the middle button."""
+    from PySide6.QtCore import QEvent, Qt
+
+    none = Qt.MouseButton.NoButton
+    events = [(QEvent.Type.MouseMove, none, none)]
+    button = {"press": Qt.MouseButton.LeftButton, "mpress": Qt.MouseButton.MiddleButton}.get(kind)
+    if button is not None:
+        events += [(QEvent.Type.MouseButtonPress, button, button), (QEvent.Type.MouseButtonRelease, button, none)]
+    return events
 
 
 def parse_step(text: str) -> Step:
@@ -427,7 +441,7 @@ def check_plan(args) -> None:
                 raise Refusal(f"step {step.text()} names display {step.display}, which is neither --display nor "
                               "--with-hidden-display")
             if step.kind not in ("grab", *IN_PROCESS_KINDS):
-                raise Refusal(f"step {step.text()}: the always-invisible display takes only grab, hover and press "
+                raise Refusal(f"step {step.text()}: the always-invisible display takes only grab and in-process "
                               "(posted input is dropped by its empty region; its desktop shows something else)")
         if step.kind == SETTING_KIND:
             key, _value = parse_key_value(step.arg)
@@ -1126,22 +1140,18 @@ class D1Driver:
         return target[1] / dpr, target[2] / dpr
 
     def _send_pointer(self, window, kind: str, target) -> dict:
-        """In-process input (``hover``: a move; ``press``: a move, a left press and its release), queued to the
+        """In-process input (``in_process_events``), queued to the
         window through Qt's event queue, the route a real pointer's events take into the scene (``--with-hidden-
         display``'s invisible window drops posted pointers: its region is empty)."""
-        from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+        from PySide6.QtCore import QCoreApplication, QPointF, Qt
         from PySide6.QtGui import QMouseEvent
 
         self._receive(window)
         x, y = self._target_point(window, target)
         local = QPointF(x, y)
         global_point = QPointF(window.mapToGlobal(local))
-        none, left = Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton
         modifiers = Qt.KeyboardModifier.NoModifier
-        events = [(QEvent.Type.MouseMove, none, none)]
-        if kind == "press":
-            events += [(QEvent.Type.MouseButtonPress, left, left), (QEvent.Type.MouseButtonRelease, left, none)]
-        for event_type, button, buttons in events:
+        for event_type, button, buttons in in_process_events(kind):
             QCoreApplication.postEvent(window, QMouseEvent(event_type, local, global_point, button, buttons, modifiers))
         return {"logical": [x, y], "in_process": True}
 
@@ -1543,7 +1553,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="an experiment-flag token for the saver's argv, e.g. --app-arg=--viz-in-process")
     parser.add_argument("--step", action="append", default=[], type=parse_step, metavar="AT:KIND:ARG",
                         help="AT s after the first reveal: grab:LABEL, screen:LABEL, key:NAME, move|click|rclick|"
-                             "dblclick:X,Y (device px) or :@objectName, set:DOTTED.KEY=JSON (a setting, or a member "
+                             "dblclick:X,Y (device px) or :@objectName, hover|press|mpress (in process; mpress the "
+                             "middle button) at the same targets, set:DOTTED.KEY=JSON (a setting, or a member "
                              "of a mapping setting, written live through the saver's own SettingsManager), sleep:N "
                              "(a declared sleep window of up to N s: the guard admits the display leaving and "
                              "rejoining; the window must be back on --display when it closes; it never sleeps one)")

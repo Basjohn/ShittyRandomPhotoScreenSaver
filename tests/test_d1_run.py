@@ -128,6 +128,18 @@ def test_a_step_can_name_the_always_invisible_display_and_only_with_in_process_i
         d1_run.parse_args(["--display", "1", "--with-hidden-display", "1"])
 
 
+def test_in_process_steps_queue_a_move_then_their_buttons_press_and_release():
+    from PySide6.QtCore import QEvent, Qt
+
+    move = (QEvent.Type.MouseMove, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton)
+    assert d1_run.in_process_events("hover") == [move]
+    for kind, button in (("press", Qt.MouseButton.LeftButton), ("mpress", Qt.MouseButton.MiddleButton)):
+        assert d1_run.in_process_events(kind) == [
+            move, (QEvent.Type.MouseButtonPress, button, button),
+            (QEvent.Type.MouseButtonRelease, button, Qt.MouseButton.NoButton)]
+    assert d1_run.parse_step("9:mpress:@visualizerCardFrame") == d1_run.Step(9.0, "mpress", "@visualizerCardFrame")
+
+
 def test_the_runner_command_forwards_the_invisible_display(tmp_path):
     args = d1_run.parse_args(["--display", "1", "--with-hidden-display", "0", "--hidden",
                               "--step", "5:press@0:@visualizerExpandRightGlyph"])
