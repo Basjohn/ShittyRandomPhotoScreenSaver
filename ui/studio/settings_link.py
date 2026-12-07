@@ -20,6 +20,14 @@ from core.logging.logger import get_logger
 
 logger = get_logger(__name__)
 
+
+def save_to_preset_message(count: int, name: str, path) -> str:
+    """The Save To <Preset> confirmation (the shared outside-effect sentence closes it)."""
+    from ui.settings_outside_effects import OUTSIDE_EFFECT_NOTE
+    plural = "s" if count != 1 else ""
+    return (f"Write {count} changed setting{plural} into {name}'s preset file?\n{path}\n"
+            "Everything else in the file stays exactly as it is.\n\n" + OUTSIDE_EFFECT_NOTE)
+
 def studio_adapter(mode_id: str):
     from ui.studio.registry import create_adapter
     return create_adapter(mode_id)
@@ -583,8 +591,7 @@ class VisualizerSettingsStore:
         plural = "s" if count != 1 else ""
         answer = self._popup(
             f"Save To {name}",
-            f"Write {count} changed setting{plural} into {name}'s preset file?\n{path}\n"
-            "Everything else in the file stays exactly as it is.",
+            save_to_preset_message(count, name, path),
             "question", buttons=[("Save", "save"), ("Cancel", "cancel")], default_button_index=1)
         if answer != "save" or not self._write_preset(changes, starting_view):
             return ""

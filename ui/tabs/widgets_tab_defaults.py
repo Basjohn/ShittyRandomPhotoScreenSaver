@@ -45,6 +45,7 @@ from core.cache_maintenance import (
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from ui.flow_layout import FlowContainer
+from ui.settings_outside_effects import OUTSIDE_EFFECT_NOTE, with_outside_effect_note
 from ui.widgets import StyledComboBox
 from ui.styled_popup import ColorSwatchButton, StyledPopup
 from ui.tabs import shared_styles
@@ -353,6 +354,20 @@ def _format_byte_count(value: int) -> str:
     return "0 B"
 
 
+CLEAR_SELECTED_CACHES_TIP = with_outside_effect_note("Delete the disk files of the cache families ticked here.")
+
+
+def clear_selected_caches_message(selected_labels) -> str:
+    """The Clear Selected Caches confirmation (the shared outside-effect sentence closes it)."""
+    return (
+        "Clear these caches: " + ", ".join(selected_labels) + "?\n\n"
+        "Cached content may be downloaded or rebuilt again when its widget refreshes.\n"
+        "Live widgets can keep displaying already-loaded data or rewrite the cache; "
+        "close the screensaver before a durable disk reset.\n\n"
+        + OUTSIDE_EFFECT_NOTE
+    )
+
+
 def _on_clear_selected_caches(tab: WidgetsTab) -> None:
     selected_ids = _selected_cache_ids(tab)
     if not selected_ids or bool(getattr(tab, "_general_cache_clear_running", False)):
@@ -364,10 +379,7 @@ def _on_clear_selected_caches(tab: WidgetsTab) -> None:
     confirmed = StyledPopup.question(
         tab,
         "Clear Selected Caches",
-        "Clear these caches: " + ", ".join(selected_labels) + "?\n\n"
-        "Cached content may be downloaded or rebuilt again when its widget refreshes.\n"
-        "Live widgets can keep displaying already-loaded data or rewrite the cache; "
-        "close the screensaver before a durable disk reset.",
+        clear_selected_caches_message(selected_labels),
         yes_text="Clear Caches",
         no_text="Cancel",
         default_to_yes=False,
@@ -1101,6 +1113,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     shared_styles.apply_shared_label_style(tab.cache_clear_status_label, "INFO_LABEL_STYLE")
     cache_button_row.addWidget(tab.cache_clear_status_label, 1)
     tab.clear_selected_caches_btn = OutlinedButton("Clear Selected Caches", role="secondary")
+    tab.clear_selected_caches_btn.setToolTip(CLEAR_SELECTED_CACHES_TIP)
     tab.clear_selected_caches_btn.clicked.connect(lambda: _on_clear_selected_caches(tab))
     cache_button_row.addWidget(tab.clear_selected_caches_btn)
     cache_layout.addLayout(cache_button_row)

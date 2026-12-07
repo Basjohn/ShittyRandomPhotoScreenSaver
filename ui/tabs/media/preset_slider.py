@@ -46,12 +46,15 @@ from core.settings.visualizer_presets import (
     reload_presets,
     reload_presets_if_changed,
 )
+from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import StyledPopup
 
 if TYPE_CHECKING:
     pass
 
 logger = get_logger(__name__)
+
+SAVE_PRESET_AS_TIP = with_outside_effect_note("Save the current Custom settings as a curated preset JSON file.")
 
 
 class _PresetNotchBar(QWidget):
@@ -292,9 +295,7 @@ class VisualizerPresetSlider(QWidget):
         if self._custom_action_btn is not None:
             if is_custom:
                 self._custom_action_btn.setText("Save Preset As…")
-                self._custom_action_btn.setToolTip(
-                    "Save the current Custom settings as a curated preset JSON file."
-                )
+                self._custom_action_btn.setToolTip(SAVE_PRESET_AS_TIP)
             else:
                 self._custom_action_btn.setText("Move To Custom")
                 self._custom_action_btn.setToolTip(

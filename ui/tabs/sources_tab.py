@@ -26,10 +26,22 @@ from PySide6.QtCore import Signal, Qt
 from core.settings.settings_manager import SettingsManager
 from core.logging.logger import get_logger
 from core.sources.folder_paths import contains_folder, display_folder_path, without_folder
+from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import StyledPopup
 from ui.widgets.outlined_button import OutlinedButton
 
 logger = get_logger(__name__)
+
+CLEAR_FEED_CACHE_TIP = with_outside_effect_note("Delete the downloaded wallpaper feed images.")
+
+
+def clear_feed_cache_message(file_count: int) -> str:
+    """The Clear Feed Cache confirmation (the shared outside-effect sentence closes it)."""
+    return with_outside_effect_note(
+        f"This will delete {file_count} cached wallpaper feed images.<br><br>"
+        "New images are downloaded on the next refresh.",
+        separator="<br><br>",
+    ) + "<br><br>Continue?"
 
 
 def autocorrect_feed_url(url: str) -> str:
@@ -254,6 +266,7 @@ class SourcesTab(QWidget):
         # RSS buttons
         rss_buttons = QHBoxLayout()
         self.clear_rss_cache_btn = OutlinedButton("Clear Cache", role="source")
+        self.clear_rss_cache_btn.setToolTip(CLEAR_FEED_CACHE_TIP)
         self.clear_rss_cache_btn.clicked.connect(self._on_clear_rss_cache_clicked)
         self.just_make_it_work_btn = OutlinedButton("Just Make It Work", role="source")
         self.just_make_it_work_btn.setToolTip(
@@ -630,9 +643,7 @@ class SourcesTab(QWidget):
         if not StyledPopup.question(
             self,
             "Clear Feed Cache",
-            f"This will delete {file_count} cached wallpaper feed images.<br><br>"
-            "New images are downloaded on the next refresh.<br><br>"
-            "Continue?",
+            clear_feed_cache_message(file_count),
             yes_text="Yes",
             no_text="No",
             default_to_yes=False,
