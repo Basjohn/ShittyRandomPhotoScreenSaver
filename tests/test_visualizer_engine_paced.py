@@ -349,6 +349,10 @@ def test_a_step_that_raises_once_is_logged_and_the_next_step_publishes_in_proces
     configure_offline_controller(controller, "spectrum")
     owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
     owner._controller = controller
+    # The bare owner has no scene: the drawn route's record is the code-owned offline card, which
+    # ``_start_logical_runtime`` turns into the Spectrum motion span the display filter needs.
+    from widgets.spotify_visualizer.feature_replay import offline_canonical_presentation
+    owner._resolve_motion_presentation = offline_canonical_presentation
     reached, revisions = threading.Event(), []
 
     def on_wake():
@@ -414,6 +418,7 @@ def _paced_worker(reader, pcm):
     configured = send(MessageType.VIS_CONFIGURE, mapping=reader.mapping_name, mode="spectrum", runtime_generation=1,
                       inputs="live", order="free", cadence="worker", pcm=samples, pcm_rate=rate)
     assert configured.success, configured.error
+    assert send(MessageType.VIS_SET_VIEW, **gate.offline_spectrum_view()).success    # the owner's drawn card
     assert send(MessageType.VIS_START, playing=True).success
     return worker, send
 

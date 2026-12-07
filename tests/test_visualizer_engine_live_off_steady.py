@@ -48,8 +48,10 @@ def _clip(seconds=4.0):
 def _session(reader, mode, **kwargs):
     from widgets.spotify_visualizer.feature_replay import REPLAY_SEED
 
-    return EngineSession(mapping=reader.mapping_name, mode=mode, runtime_generation=GENERATION, inputs="live",
-                         seed=REPLAY_SEED, **kwargs)
+    session = EngineSession(mapping=reader.mapping_name, mode=mode, runtime_generation=GENERATION, inputs="live",
+                            seed=REPLAY_SEED, **kwargs)
+    gate.declare_card(session, mode)       # the owner's drawn card, before the session's first step
+    return session
 
 
 def _drive(mode, script, *, order="production", observe=None):
