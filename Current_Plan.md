@@ -215,7 +215,10 @@ Steps
 10. **The other new primitives and the approved integrations**, right after step 9 (operator, 8 Dec: "we go on
     primitives after Step 9 so we can get some features users will appreciate"), always before step 12: N6 and N4's
     unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1 surface field), and item
-    8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted.
+    8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted. Step 10 does not end before
+    N6.8's goal is met (operator, 8 Dec: "before Step 10 ends we would have achieved our Mock ... Or done our best to do
+    so or better"): Extruded Bubble's ice preset matches or betters the ice mock, or the lead records, part by part,
+    what was built, what was tried and why a part fell short.
 11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio. Operator, 29
     Nov: as much as possible lands before the new modes, because each new mode holds whole cycles on its own. 8.19
     Decay wobble (operator-gated) lands after it and before step 12.
@@ -1182,9 +1185,10 @@ Checklist
   like ice today. A surface treatment: a rime or frost layer (a procedural frost normal and scatter, crystalline
   sparkle), refraction through ice (on N4.d's rough receivers and the scene probe), and an ice-to-water edge on N6.1's
   dynamic surface field. Research first: which parts are new and which are compositions of N4.d, N4.j and N6.1. Then its
-  harness proof like the other primitives, then the consumer. Very low priority (operator, 14 Nov: EB's arctic look has
-  "nothing icey about it"): the work is new EB capabilities plus authoring the arctic preset with them, judged by the
-  lead on showcase WebPs over bright and dark wallpapers.
+  harness proof like the other primitives, then the consumer. A step 10 deliverable (operator, 8 Dec; it was "very low
+  priority" on 14 Nov, when EB's arctic look had "nothing icey about it"): the work is new EB capabilities plus authoring
+  the ice preset with them, judged by the lead against the mock below (4K stills beside it, crops of the frosted shells,
+  the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers.
   - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
     `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
     under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
