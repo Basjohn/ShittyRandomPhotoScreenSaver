@@ -218,6 +218,7 @@ class Scene(mbc.Scene):
         deadline = time.monotonic() + timeout_s
         got = None
         while got is None and time.monotonic() < deadline:
+            app.processEvents()                    # ABI 59: a prime's end asks for the next record through a queued update
             self.host.frames(1)
             got = self.mode.storage_data()
         if got is None:

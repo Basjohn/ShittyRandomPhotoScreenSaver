@@ -488,6 +488,7 @@ def round_compute_bindings(core, engine, app, api: str, packs: dict) -> dict:
             scene.mode.program(passes, settings, buffers=buffers)
             scene.mode.update()
             host.frames(3)
+            host_check.settle_build(app, host, scene.mode.composite)    # ABI 59: the build's units are primed first
             after = _live(core)
             facts["cold"] = {k: _delta(after, before, k) for k in (*counters, "compute_buffers")}
             checks["the_boundary_program_allocates_all_buffers_and_dispatches"] = (

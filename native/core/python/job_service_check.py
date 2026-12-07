@@ -108,8 +108,8 @@ class Swapper:
         self.scene.mode.update()
         self.host.frames(1)
 
-    def show(self):
-        return self.scene.show(self.record)
+    def show(self, *, settle: bool = True):
+        return self.scene.show(self.record, settle=settle)
 
     def timed_frame(self) -> float:
         """One frame's wall time on the calling thread (ms): the hidden host's sync, render and end of frame (which
@@ -144,7 +144,7 @@ class Swapper:
         before = _state(self.scene)
         self.scene.mode.texture("new", image.tobytes(), image.size, mips=True, in_frame=in_frame)
         started = time.perf_counter()
-        handover = self.show()                     # the record that takes the image
+        handover = self.show(settle=False)         # the record that takes the image (one frame, as before ABI 59's settle)
         waited = 0
         state = _state(self.scene)
         while state.get("texture_uploads", 0) <= before.get("texture_uploads", 0) and waited < MAX_WAIT_FRAMES:

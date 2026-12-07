@@ -553,9 +553,14 @@ def scene_program(core, engine, app, api: str, folder: Path, tiles: list) -> dic
             scene.send_meshes()                    # meshes have no lost edge: their owner sends them again
             scene.mode.update()
 
+        import host_check
+
+        def settle():
+            host.frames(SCENE_SETTLE_FRAMES)
+            host_check.settle_build(app, host, scene.mode.composite)    # ABI 59: the rebuilt program's units are primed first
+
         checks, facts = cross_losses(host, app, read=lambda: _item_rows(host, cp.CARD, mbc.MARGIN), resend=resend,
-                                     settle=lambda: host.frames(SCENE_SETTLE_FRAMES), vulkan=api == "vulkan",
-                                     tiles=tiles)
+                                     settle=settle, vulkan=api == "vulkan", tiles=tiles)
         state = scene.mode.state()
         facts.update(states_lost=states_lost, textures_lost=textures_lost, records_published=scene.step,
                      storage=state.get("storage"), meshes=state.get("meshes"), scene_targets=state.get("scene_targets"),

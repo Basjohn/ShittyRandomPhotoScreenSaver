@@ -452,9 +452,20 @@ class Scene:
         if not self.core.wait_jobs_idle(20000):
             raise RuntimeError("the texture upload jobs did not finish within 20 s")
 
-    def show(self, record: Mapping[str, Any]):
+    def show(self, record: Mapping[str, Any], *, settle: bool = True):
         self.stream.publish(record)
         self.mode.update()
+        if not settle:                             # a read of the one frame (the hand-over's latch is measured on it)
+            return self.read()
+        import host_check
+        from PySide6.QtCore import QCoreApplication
+
+        # ABI 59: a program change's units are primed on the job thread first, so its records draw nothing until the
+        # prime ends; render until the build is made, then read the drawn frame.
+        app = QCoreApplication.instance()
+        self.read()                                # the frame that applies the change
+        host_check.settle_build(app, self.host, self.mode.composite)
+        app.processEvents()                        # a prime's end that came with the read: its queued update asks for the next record
         return self.read()
 
     def read(self):

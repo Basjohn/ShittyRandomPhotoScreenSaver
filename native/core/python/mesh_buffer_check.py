@@ -289,6 +289,11 @@ class Scene:
         self.publish(**changes)
         self.mode.update()
         self.host.frames(frames)
+        # ABI 59: a program or mesh change's units are primed on the job thread first, so its records draw nothing until
+        # the prime ends; render until the build is made.
+        from PySide6.QtCore import QCoreApplication
+
+        host_check.settle_build(QCoreApplication.instance(), self.host, self.mode.composite)
 
     def pixels(self, app, timeout_s: float = 10.0, **changes):
         """The scene target's content as this record leaves it (RGBA8, rows top first)."""
@@ -299,6 +304,7 @@ class Scene:
         self.mode.update()
         deadline = time.monotonic() + timeout_s
         while True:
+            app.processEvents()                    # ABI 59: a prime's end asks for the next record through a queued update
             self.host.frames(1)
             got = self.mode.target_pixels()
             if got is not None or time.monotonic() > deadline:

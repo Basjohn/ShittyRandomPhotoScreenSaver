@@ -363,6 +363,7 @@ def round_item(core, engine, app, host, records: list[dict]) -> dict:
     try:
         card = scene.place(chosen[0], dpr, stream)
         scene.read(card)
+        host_check.settle_build(app, host, scene.mode.composite)    # ABI 59: the build is primed before its first record draws
         base = scene.mode.state()
         sequences = []
         for step, entry in enumerate(chosen[:10]):

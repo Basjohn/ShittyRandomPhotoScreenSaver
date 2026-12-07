@@ -1257,6 +1257,7 @@ def round_barriers(core, engine, app, api: str, packs: dict) -> dict:
                 for i in range(3):
                     scene.mode.settings(dict(values, u_back_gain=values["u_back_gain"] * (0.9 if i % 2 else 1.0)))
                     host.frames(1)
+                host_check.settle_build(app, host, scene.mode.composite)    # ABI 59: the build is made before the control's records
                 phase("n34 control depth prime")
                 core.scene_depth_prime_control(True)
                 try:
