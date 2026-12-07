@@ -97,6 +97,27 @@ def test_reused_version_chain_nodes_refuse():
         parse_elf(data)
 
 
+def _shared_definition_aux_image(second_aux_count=1):
+    """Two version definitions naming one Verdaux record, as Debian 13's Mesa ``libgallium`` carries them (its
+    base definition and its version node share the name record)."""
+    data = _image()
+    struct.pack_into('<Q', data, 256 + 8 * 16 + 8, 2)  # VERDEFNUM=2
+    struct.pack_into('<HHHHIII', data, 704, 1, 1, 1, 1, 0, 40, 20)  # base definition, aux at 744, next at 724
+    struct.pack_into('<HHHHIII', data, 724, 1, 0, 2, second_aux_count, 0, 20, 0)  # version node, the same aux
+    struct.pack_into('<II', data, 744, data[512:].index(b'MODULE_1\0'), 0)
+    return data
+
+
+def test_version_definitions_sharing_one_name_record_parse():
+    facts = parse_elf(_shared_definition_aux_image())
+    assert facts.version_defined == frozenset({'MODULE_1'})
+
+
+def test_a_shared_definition_chain_of_another_length_refuses():
+    with pytest.raises(ElfFormatError):
+        parse_elf(_shared_definition_aux_image(second_aux_count=2))
+
+
 def test_receipt_hash_and_facts_use_one_file_read(tmp_path, monkeypatch):
     from pathlib import Path
     calls = []

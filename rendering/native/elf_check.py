@@ -183,16 +183,27 @@ def parse_elf(data: bytes) -> ElfFacts:
             raise ElfFormatError('invalid GNU version-needed chain')
         address += following
 
+    # Linkers may point several definitions at one auxiliary chain (Debian 13's Mesa libgallium: the base
+    # definition and its version node share the name record). A shared chain is read once, by its start and
+    # length; any other reuse or overlap still refuses, so traversal stays bounded by the file.
+    definition_chains: dict[int, tuple[int, str]] = {}
     address, count = table_pair(0x6ffffffc, 0x6ffffffd)  # DT_VERDEF, DT_VERDEFNUM
     for i in range(count):
         version, _flags, _index, aux_count, _hash, aux, following = version_record('<HHHHIII', address)
         if version != 1 or not 0 < aux_count <= len(data) // 8 or aux < 20:
             raise ElfFormatError('invalid GNU version-definition record')
         aux_address = address + aux
+        shared = definition_chains.get(aux_address)
+        if shared is not None:
+            if shared[0] != aux_count:
+                raise ElfFormatError('GNU version definitions share an auxiliary chain of another length')
+            definitions.add(shared[1])
+            aux_count = 0
         for j in range(aux_count):
             name, next_aux = version_record('<II', aux_address)
             if j == 0:  # Subsequent entries name inherited versions, not new definitions.
                 definitions.add(string(name))
+                definition_chains[aux_address] = (aux_count, string(name))
             else:
                 string(name)
             if (j + 1 < aux_count and next_aux < 8) or (j + 1 == aux_count and next_aux != 0):
