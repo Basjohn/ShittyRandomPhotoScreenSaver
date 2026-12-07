@@ -1862,9 +1862,6 @@ Checklist
   build, once, at the end of L5.
 - [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Measured 7 Dec: every default
   leaf written once through the real store and classified by `engine/settings_live_apply.py`. Refused today:
-  - `transitions.*` besides activation: `type`, `random_always` and `pool` are read at each rotation and request and
-    shown in the menu rows (`TRANSITION_MENU`, as activation); `durations` and each transition's own section are read
-    per request; `duration_ms` has no runtime reader.
   - `widgets.layout_slots`, `widgets.steam`, `widgets.feeds`, the Visualizer's `mode_activation` and
     `expanded_display_requested`.
   - Start-time keys (`display.hw_accel`, `.render_backend_mode`, the GL bits, triple buffer, resample and sharpen,

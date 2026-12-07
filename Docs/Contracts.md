@@ -18,8 +18,8 @@ behind a bold centred PAUSED), faded in by the same coordinator after the dialog
 GC: thaw before the retirements, one collection after them and before the unpark, freeze when the exit's reveal ends
 (`tests/test_settings_exit_renewal.py`). Geometry edits use existing
 retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
-The photo rotation's settings (interval, scaling, shuffle, same image) apply from the next picture and keep the
-generation; Interaction Mode, pixel shift and the stacking switch are applied to the kept input controllers, auxiliary
+The photo rotation's settings (interval, scaling, shuffle, same image) and the transition settings (type, Random,
+pool, durations, each transition's own section) apply from the next picture and keep the generation; Interaction Mode, pixel shift and the stacking switch are applied to the kept input controllers, auxiliary
 controllers and presenters; which displays are shown is the labelled rebuild (the `*_l7a.py` tests). Each family
 instance's runtime services retire and are rebuilt with it, and the renewal retires on every display before it admits on
 any, so a family's shared runtime owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store

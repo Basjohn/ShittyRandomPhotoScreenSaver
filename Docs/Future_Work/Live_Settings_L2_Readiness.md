@@ -1049,6 +1049,15 @@ Inventory: every default leaf written once through the real store, each reported
   leaf changed in one session against a fresh start; System Stats on two displays with a real ThreadManager, its
   owner rebuilt at the new interval; every retirement before any admission; the inert leaves; controls and a mutation
   check: the per-display order fails both ordering tests).
+- Transitions: `type`, `random_always` and `pool` join `activation` in `TRANSITION_MENU` (read by every rotation and
+  request, `_transition_rotation_pool` and `resolve_quick_transition_spec`; the menu rows rebuilt by the apply).
+  `durations` and every transition's own section are `TRANSITION_READ` (read by every request; the idle warm-up and the
+  run geometry are keyed by the resolved parameters, so the next transition runs them); the global `duration_ms` is the
+  Transitions tab's alone (`DIALOG_READ`). Side defect fixed with it: the C key's cycle started from a cursor synced only
+  when the engine started, so after a Settings edit of the type it cycled from the old one; it now starts from the
+  stored type (`engine_handlers._sync_cycle_cursor`), as a fresh start does. Tests:
+  `tests/test_settings_live_transitions_l7a.py` (the rotation, the menu rows and the next request against the store,
+  controls without the entries, the cycle against a fresh start's cursor with its control and a mutation check).
 
 ## Bounded native resource evidence
 

@@ -36,6 +36,7 @@ from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
 from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
+from rendering.transition_registry import iter_transition_descriptors
 
 logger = get_logger(__name__)
 
@@ -62,6 +63,7 @@ INTERACTION = "interaction"            # L7-a: Interaction Mode, pushed to every
 EDIT_READ = "edit_read"                # L7-a: read from the store when Edit starts (an active session refreshes it)
 STORE_MARKER = "store_marker"          # L7-a: read only by the store's own load and import bridges
 STACKING = "stacking"                  # L7-a: the ordinary cards' stacking switch, on every kept presenter
+TRANSITION_READ = "transition_read"    # L7-a: read from the store by every transition request; the next one runs it
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -139,8 +141,20 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # Which transitions may run. Every rotation reads the pool from the store (``_transition_rotation_pool``; a reserved
     # Random pick is taken only while still in it) and every request resolves against it
     # (``resolve_quick_transition_spec``, failing closed on a deactivated pick); the context menu's transition rows are
-    # its one presentation, rebuilt by the apply. The section's other keys are not named here (L7-a).
+    # its one presentation, rebuilt by the apply.
     "transitions.activation": TRANSITION_MENU,
+    # L7-a: the fixed transition, Random and its pool, read the same way (``_transition_rotation_pool``,
+    # ``resolve_quick_transition_spec``) and shown by the same rows; the C key's cycle starts from the stored type
+    # (``engine_handlers._sync_cycle_cursor``).
+    "transitions.type": TRANSITION_MENU,
+    "transitions.random_always": TRANSITION_MENU,
+    "transitions.pool": TRANSITION_MENU,
+    # L7-a: each transition's duration and its own section, read by every request (``resolve_quick_transition_spec``);
+    # the idle warm-up and the run geometry are keyed by the resolved parameters, so the next transition runs them.
+    "transitions.durations": TRANSITION_READ,
+    **{f"transitions.{descriptor.settings_section}": TRANSITION_READ for descriptor in iter_transition_descriptors()},
+    # The global ``duration_ms``: the Transitions tab's alone (each transition has its own duration).
+    "transitions.duration_ms": DIALOG_READ,
     # L7-a: the photo rotation's own settings. The engine's ``settings.changed`` route applies the interval (the rotation
     # timer's; a stopped timer stays stopped), the scaling (``DisplayManager.display_mode``, read for every picture
     # through ``processing_descriptor``) and the shuffle (the image queue) as they are written, a Settings session open

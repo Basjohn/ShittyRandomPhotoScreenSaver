@@ -110,6 +110,14 @@ def _resolve_cycle_fallback(engine: ScreensaverEngine, transitions_config: dict,
     return DEFAULT_RECOVERY_TRANSITION
 
 
+def _sync_cycle_cursor(engine: ScreensaverEngine, transitions_config: dict) -> None:
+    """Start the cycle from the stored transition, as a fresh start's cursor does (``initialize`` syncs it from the
+    type): a Settings edit of the type keeps the running engine, whose cursor still names the type it started with."""
+    stored = transitions_config.get("type")
+    if stored in engine._transition_types:
+        engine._current_transition_index = engine._transition_types.index(stored)
+
+
 def on_cycle_transition(engine: ScreensaverEngine) -> None:
     """Handle cycle transition request (C key)."""
     logger.info("Cycle transition requested")
@@ -122,6 +130,7 @@ def on_cycle_transition(engine: ScreensaverEngine) -> None:
     transitions_config = engine.settings_manager.get('transitions')
     if not isinstance(transitions_config, dict):
         transitions_config = {}
+    _sync_cycle_cursor(engine, transitions_config)
     # Canonical activation normalization before manual cycling (the one authority).
     if normalize_transition_capability_state(transitions_config):
         engine.settings_manager.set('transitions', transitions_config)
