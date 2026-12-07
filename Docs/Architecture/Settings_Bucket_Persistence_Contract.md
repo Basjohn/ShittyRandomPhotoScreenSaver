@@ -40,7 +40,9 @@ its pill vocabulary there; nothing else in the dialog names it.
   page only and constructs no mode body). The Visualizers tab's
   rule: when a Visualizer is active (the family admitted, Enable Visualizers on, its mode enabled and drawable) it
   opens on that mode's page, whose preset row shows the mode's current preset; otherwise on its remembered page
-  (operator, 7 Dec). A launch target is never replaced. Bar: `tests/test_settings_bucket_reopen_real_dialog.py`.
+  (operator, 7 Dec). The active mode is the stored one (`widgets.spotify_visualizer.mode`), never the tab's page
+  selection, which the build's restore of a remembered mode page moves (8 Dec: Bubble opened over a live Neon Lake).
+  A launch target is never replaced. Bar: `tests/test_settings_bucket_reopen_real_dialog.py`.
 - **Lazy bodies:** only the initial tab builds synchronously; `warm_in_background` tabs build after first paint,
   staggered and cancellable; every other tab builds when visited.
 - **No hidden value owners:** a tab or mode body whose values another surface edits (the Visualizer Studios) keeps

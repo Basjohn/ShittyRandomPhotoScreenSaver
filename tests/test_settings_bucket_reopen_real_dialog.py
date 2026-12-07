@@ -184,6 +184,28 @@ def _visualizers_view(dialog):
     return tab.get_view_state(), tab
 
 
+def test_visualizers_tab_opens_on_the_stored_mode_over_another_remembered_mode_page(manager):
+    """Operator, 8 Dec (a live Neon Lake, the tab opened on Bubble): building the tab restores its remembered page, a
+    mode page other than the live one, which moved the tab's page selection; the entry rule read that selection. The
+    visit opens the stored mode's page and its preset, whatever page was remembered."""
+    from core.settings.visualizer_presets import get_preset_names
+    widgets = manager.get("widgets", {})
+    preset = min(1, len(get_preset_names("extruded_bubble")) - 1)       # an index, never an authored value
+    widgets["spotify_visualizer"]["preset_extruded_bubble"] = preset
+    manager.set("widgets", widgets)
+    manager.set("ui.last_tab_key", "display")
+    manager.set("ui.tab_state", {"visualizers": {"view_state": {"page": "mode", "mode_id": "shockwave_grid"}}})
+
+    dialog = _dialog(manager)
+    assert dialog.content_stack.currentIndex() == dialog._tab_index_for_key("display")
+    _page(dialog, "visualizers")
+    view, tab = _visualizers_view(dialog)
+    assert view == {"page": "mode", "mode_id": "extruded_bubble"}
+    assert tab._mode_pills["extruded_bubble"].isChecked()
+    assert tab._get_visualizer_preset_slider("extruded_bubble").preset_index() == preset
+    _close(dialog)
+
+
 def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
     """Operator, 7 Dec: entering the Visualizers tab preselects the active Visualizer's mode and preset. A visit
     (first or a return from another tab, also after the Setup page was left current) opens the active mode's page with

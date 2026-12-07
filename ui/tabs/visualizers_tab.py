@@ -372,14 +372,28 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
     def entry_view_state(self, remembered: Dict[str, Any] | None) -> Dict[str, Any] | None:
         """The page a visit opens on: the active Visualizer's mode page (its preset row shows the mode's current
         preset) when one is active, the family admitted, Enable Visualizers on and the mode enabled and drawable;
-        otherwise the remembered page (operator, 7 Dec)."""
-        mode_id = str(self._get_active_visualizer_mode() or "").strip().lower()
+        otherwise the remembered page (operator, 7 Dec). The active Visualizer is the stored mode, never the page
+        selection: building the tab restores its remembered page, which moves that selection (8 Dec: a remembered
+        Bubble page opened over a live Neon Lake)."""
+        mode_id = self._stored_visualizer_mode()
         if (self.isEnabled() and self.visualizers_enabled.isChecked()
                 and mode_id in self._mode_pills
                 and mode_id in self._vis_body_host.enabled_modes
                 and mode_id not in self._modes_without_renderer):
             return {"page": "mode", "mode_id": mode_id}
         return remembered
+
+    def _stored_visualizer_mode(self) -> str:
+        """The live Visualizer's mode: ``widgets.spotify_visualizer.mode`` (the runtime's and Settings' one durable
+        authority) as the host's enabled set resolves it."""
+        widgets = self._settings.get("widgets")
+        section = widgets.get("spotify_visualizer") if isinstance(widgets, dict) else None
+        stored = section.get("mode") if isinstance(section, dict) else None
+        effective, _substituted = resolve_effective_mode(
+            str(stored or DEFAULT_VISUALIZER_MODE),
+            build_visualizer_mode_activation(self._vis_body_host.enabled_modes),
+        )
+        return str(effective or "").strip().lower()
 
     def restore_view_state(self, state: Dict[str, Any]) -> None:
         if not isinstance(state, dict):
