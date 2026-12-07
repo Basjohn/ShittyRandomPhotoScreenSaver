@@ -45,17 +45,18 @@ def test_rays_follow_phrase_changes_during_continuous_playback():
 
 def test_particle_world_path_wired_in_shader_and_renderer():
     shader=(ROOT/'rendering/gl_programs/extruded_bubble_program.py').read_text()
-    render=(ROOT/'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()
+    # The Python renderer is gone (5a023f75b): the native values bind the stream path, the terms hold the carry.
+    render=(ROOT/'rendering/native/extruded_bubble_values.py').read_text()
+    terms=(ROOT/'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()
     defaults=(ROOT/'core/settings/default_settings.py').read_text()
     spec=(ROOT/'core/settings/visualizer_mode_settings.py').read_text()
     assert 'uSpeckSource' in shader and 'uSpeckEnd' in shader
     assert 'smoothstep(0.82, 1.0, progress)' in shader
     assert 'mix(uSpeckSource, uSpeckEnd, progress)' in shader
-    assert '"uSpeckSource": stream_source, "uSpeckEnd": stream_end' in render
-    assert '"uStreamSource": stream_source, "uStreamEnd": stream_end' in render
-    assert 'stream_source = _floats(world_point(stream_path[:3]))' in render
-    assert 'stream_end = _floats(world_point(stream_path[3:]))' in render
-    assert '_SPECK_CARRY = 5.0 / WORLD_UNIT, 8.0 / WORLD_UNIT, 0.30' in render
+    assert '"uSpeckSource": scene["source"], "uSpeckEnd": scene["end"]' in render
+    assert '"uStreamSource": scene["source"]' in render and '"uStreamEnd": scene["end"]' in render
+    assert '"source": _floats(world_point(path[:3])), "end": _floats(world_point(path[3:]))' in render
+    assert '_SPECK_CARRY = 5.0 / WORLD_UNIT, 8.0 / WORLD_UNIT, 0.30' in terms
     # This is an editable artistic reactivity value, not a frozen zero.
     from core.settings.default_contract import require_canonical_default
     authored = require_canonical_default("widgets.spotify_visualizer.extruded_bubble_particle_glow_reactivity")

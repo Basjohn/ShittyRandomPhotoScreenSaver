@@ -110,7 +110,10 @@ def test_an_f32_stream_field_carries_its_bytes_verbatim(core):
         if reader is not None:
             reader.close()
         stream.close()
-    assert not any(core.packet_reader_live().values())
+    # The live counts only: ``state_json_off_gui_thread`` is a running total the process keeps for every reader any
+    # earlier test opened (ABI 12, L2), never a handle held.
+    live = core.packet_reader_live()
+    assert not any(live[key] for key in ("readers", "views", "handles", "closing"))
 
 
 def test_an_f32_field_past_its_capacity_is_refused():
