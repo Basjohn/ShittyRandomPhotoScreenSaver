@@ -261,6 +261,10 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     border: 1.25px solid %(button_pressed_border)s;
                 }
 
+                QPushButton:disabled {
+                    color: %(button_disabled_text)s;
+                }
+
                 QGroupBox {
                     background-color: %(group_surface)s;
                     border: 1px solid %(panel_border)s;
@@ -424,6 +428,10 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         ),
         "button_surface": _theme_rgba(theme, "control.button.surface"),
         "button_text": _theme_qss_color(theme, "control.button.text"),
+        # A disabled button without a colour rule of its own (the standard OutlinedButton role, plain buttons, popup
+        # buttons) takes the disabled action text the styled roles use, held at 3:1 by the theme's projection
+        # (``ui.settings_surface_composition.DISABLED_TEXT_FLOOR``); before 7 Dec it kept the enabled colour.
+        "button_disabled_text": _theme_qss_color(theme, "control.ghost_action.disabled_text"),
         "button_border": _theme_qss_color(theme, "control.button.border"),
         "button_hover_surface": _theme_rgba(
             theme,

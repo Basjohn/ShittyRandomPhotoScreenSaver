@@ -12,6 +12,12 @@ blur/frame do not exist offscreen.
 ``evidence_dir("settings", "borderless_settings", label)``; files are ``<theme>__<page>__<off|on>__<dpr>x.png``.
 ``--off-only`` skips the press (use it on code that predates the setting: the before capture for the identity proof).
 ``--compare BEFORE_DIR AFTER_DIR`` lists, for every ``__off__`` file present in both, the number of differing pixels.
+
+``--window-checks`` captures instead, per theme, what the real-window pass checks and an offscreen render can show
+(``Current_Plan.md`` "Settings window: remaining checks"): Revert Changes in its three states (available, nothing
+changed, blocked, through a stand-in for the session's link) with each tooltip, its confirmation popup, and the
+bounded Pinned Game box (Widgets > Steam > Abandonment Issues) holding a test-owned long title, closed and with its
+list open. Native popup composition (DWM shadow, material) does not exist offscreen and is not claimed.
 """
 from __future__ import annotations
 
@@ -26,6 +32,8 @@ from pathlib import Path
 WALLPAPER_SET = Path(r"C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET")
 DEFAULT_WALLPAPERS = (WALLPAPER_SET / "Usu_Underwater_Lab_1440p.png", WALLPAPER_SET / "656207.jpg")
 W, H = 1280, 760
+#: ``--window-checks``: a test-owned game title longer than any row the page has room for.
+LONG_TITLE = "Synthetic Test Title: The Exceptionally Long Definitive Remastered Collector's Edition of Everything"
 STEAM_BUCKETS = ("Achievement Pulse", "Appearance")
 SCROLL_ABOVE = 230
 
@@ -66,6 +74,8 @@ def main(argv=None) -> int:
     parser.add_argument("--off-only", action="store_true")
     parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"))
     parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
+    parser.add_argument("--window-checks", action="store_true",
+                        help="capture the real-window pass's offscreen checks instead of the borderless pages")
     args = parser.parse_args(argv)
     if args.compare:
         return compare(Path(args.compare[0]), Path(args.compare[1]))
@@ -197,6 +207,85 @@ def main(argv=None) -> int:
         QToolTip.hideText()
         pump(0.2)
 
+    def window_checks(dialog, stem):
+        """``--window-checks``: Revert Changes and the bounded Pinned Game box (see the module docstring)."""
+        from PySide6.QtCore import QObject, Signal
+        from engine.settings_session_revert import WHOLE_STORE_BLOCKER, RevertState
+
+        class StandInRevertLink(QObject):
+            """The session's link (``SessionRevertLink``) reduced to what the control reads: a state and its notice."""
+            stateChanged = Signal()
+
+            def __init__(self, state):
+                super().__init__(dialog)
+                self._state = state
+
+            def state(self):
+                return self._state
+
+            def present(self, state):
+                self._state = state
+                self.stateChanged.emit()
+
+        states = {"available": RevertState(count=3, open=True), "nothing_changed": RevertState(count=0, open=True),
+                  "blocked": RevertState(count=3, open=True, blocker=WHOLE_STORE_BLOCKER)}
+        link = StandInRevertLink(states["available"])
+        dialog.attach_session_revert(link)
+        button = dialog.revert_changes_btn
+        for label, state in states.items():
+            link.present(state)
+            pump(0.4)
+            report.setdefault("revert", {})[f"{stem}__{label}"] = {"enabled": button.isEnabled(),
+                                                                    "tooltip": button.toolTip()}
+            save(dialog, f"{stem}__revert__{label}", (("button", button, 18),))
+            save_tooltip(dialog, button, f"{stem}__revert_tooltip__{label}")
+        popup = dialog.build_revert_confirmation(3)
+        try:
+            popup.show()
+            pump(0.6)
+            save_image(popup.grab().toImage(), f"{stem}__revert_confirmation")
+        finally:
+            popup.close()
+            popup.deleteLater()
+            pump(0.2)
+        # The bounded box: Widgets > Steam > Abandonment Issues, with a test-owned long title among its entries.
+        dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+        pump(0.6)
+        page = dialog.content_stack.currentWidget()
+        pill = next(b for b in page.findChildren(QPushButton) if b.text() == "Steam" and b.isCheckable())
+        if not pill.isChecked():
+            pill.click()
+            pump(0.6)
+        for box in page.findChildren(QCheckBox):           # the scratch profile's Steam starts off
+            if box.text().startswith("Enable Steam") and not box.isChecked():
+                box.click()
+                pump(0.8)
+        for name in ("Abandonment Issues", "Content"):    # the box's section, then its Content section
+            toggle = next((t for t in page.findChildren(BucketToggle)
+                           if t.text() == name and t.isVisibleTo(page)), None)
+            if toggle is not None and not toggle.isChecked():
+                toggle.click()
+                pump(0.7)
+        combo = getattr(dialog.widgets_tab, "abandonment_issues_pinned_game", None)
+        if combo is None or not combo.has_bounded_width():
+            report["pinned_game_missing"] = stem
+            return
+        combo.addItem(LONG_TITLE, 0)
+        area = next((a for a in page.findChildren(QScrollArea)
+                     if a.isVisibleTo(page) and a.verticalScrollBar().maximum() > 0), None)
+        if area is not None:
+            area.ensureWidgetVisible(combo, 50, 120)
+        pump(0.6)
+        report.setdefault("pinned_game", {})[stem] = {"box_width": combo.width(), "page_width": page.width()}
+        save(dialog, f"{stem}__pinned_game", (("box", combo, 24),))
+        combo.showPopup()
+        pump(0.5)
+        popup_window = combo.view().window()
+        report["pinned_game"][stem].update({"list_width": popup_window.width(), "list_height": popup_window.height()})
+        save_image(popup_window.grab().toImage(), f"{stem}__pinned_game_list")
+        combo.hidePopup()
+        pump(0.3)
+
     catalog = build_settings_theme_catalog(root / "themes")
     if args.themes:
         chosen = []
@@ -207,7 +296,7 @@ def main(argv=None) -> int:
             chosen.append(entry)
     else:
         chosen = pick_themes(catalog.entries, args.count)
-    report = {"dpr": args.dpr, "themes": [], "pressed": not args.off_only}
+    report = {"dpr": args.dpr, "themes": [], "pressed": not (args.off_only or args.window_checks)}
     for entry in chosen:
         stem = "".join(c if c.isalnum() else "_" for c in entry.name).strip("_")
         profile = work / stem
@@ -283,6 +372,10 @@ def main(argv=None) -> int:
                 save(dialog, f"{stem}__visualizers__{state}")
                 save_combo(dialog, f"{stem}__combo__{state}")
 
+            if args.window_checks:
+                window_checks(dialog, stem)
+                report["themes"].append({"name": entry.name, "stem": stem})
+                continue
             capture_set("off")
             if not args.off_only:
                 dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)

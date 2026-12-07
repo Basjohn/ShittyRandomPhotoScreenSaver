@@ -67,14 +67,17 @@ class OutlinedButton(QPushButton):
         def trailing(radius=radius, transparent=transparent, size=size, cap=_ROLE_CORNER_CAPS[role]) -> str:
             # Rendered at every refresh, so the corner follows Borderless Settings live (no reference to self).
             # A disabled button's text takes the disabled role paired with its disabled outline
-            # (``control.ghost_action.disabled_border``, painted below): it must not read as clickable.
+            # (``control.ghost_action.disabled_border``, painted below): it must not read as clickable. The theme's
+            # projection holds that role at 3:1 over the button fill (``ui.settings_surface_composition``,
+            # ``DISABLED_TEXT_FLOOR``), so it still reads as a present, inactive label in light and Glass themes.
             corner = shared_styles._corner(radius, cap)
             disabled_text = shared_styles._theme_qss_color("control.ghost_action.disabled_text")
             return (f"QPushButton {{ {transparent} border-radius: {corner};{size} }}" + states
                     + f" QPushButton:disabled {{ color: {disabled_text}; }}")
 
         if style is None:
-            # Colours, font and the corner (live) come from the root sheet's button rule: no radius here.
+            # Colours (the disabled text included: the root sheet's ``QPushButton:disabled``), font and the corner
+            # (live) come from the root sheet's button rules: no radius here.
             self.setStyleSheet(f"QPushButton {{ {transparent}{size} }}" + states)
         else:
             shared_styles.bind_shared_styles(self, style, trailing_style=trailing)

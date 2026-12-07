@@ -162,8 +162,8 @@ Steps
    route/resource gaps through existing owners. Storage contracts live in item 6's linked architecture owner; do not
    reimplement the owner split. Native cycle budget is exhausted; remaining attribution uses existing evidence and
    focused tests. No automatic compiled/visible/load run.
-   **Next:** "Settings window: remaining checks" (the lead's pass, the L2-d visual checks included). L0 to L7 closed
-   7 Dec (records in the readiness doc).
+   **Next:** "Settings window: remaining checks" holds only the native window pass (the offscreen pass closed 7 Dec).
+   L0 to L7 closed 7 Dec (records in the readiness doc).
    Then step 7 is done; step 8's Waveform and Vulkan-path boxes lead.
 8. **The optimisations (latest promoted sequence above first; residuals alongside step 6 afterward)**: the Vulkan path's
    CPU cost (the Performance box), further measured GPU work, the general optimisation gates, the json and per-key
@@ -196,12 +196,11 @@ Steps
 
 - Current borderless/control ownership: `Docs/Architecture/Settings_Theme_Architecture.md`, "Borderless and shared
   controls". Accepted experiment history stays in source control and `.artifacts/evidence/settings/borderless_settings/`.
-- [~] Awaiting Validation, lead real-window pass under existing display holds: bounded combo-list width with a long
-  title, tooltip wrapping, opaque no-material body, geometry/colour and Studio chrome cast over both wallpapers.
-  Use the existing capture tools; offscreen geometry does not prove native popup composition.
-- [ ] In the same pass, the Revert Changes control: the dimmed text of every disabled secondary/source `OutlinedButton`
-  in both themes; whether its blocked reason as a tooltip only reads differently enough from "nothing changed"; its
-  confirmation over a running display.
+- [~] Awaiting Validation, native only: what an offscreen render shows passed 7 Dec (combo-list width, tooltips,
+  Revert Changes' states and confirmation; the disabled-text defect fixed; record "Settings window checks" in the
+  readiness doc). Left for a visible native window under existing display holds: native popup composition (DWM shadow,
+  material), the opaque no-material body, Studio chrome cast over both wallpapers, and the Revert confirmation over a
+  running display.
 - [ ] The seven obsolete `agent-*` folders under `D:/Temp/Scratch/SRPSS/worktrees` (inventoried 7 Dec: no git
   worktree, no junction, 0.5 MB in four files: two probe profiles, one card capture, and an N5.6 agent journal, now
   kept at `.artifacts/evidence/native_core/n56_eb_port/20261129_agent_journal/`): removal on the operator's yes.

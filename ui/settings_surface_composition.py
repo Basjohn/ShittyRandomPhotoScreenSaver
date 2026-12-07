@@ -80,6 +80,17 @@ CONTROL_STATE_TEXT_STACKS = tuple(
     for state, surface in CONTROL_STATE_SURFACES.items() for parent in (_GROUP, _SUBSECTION)
 )
 
+# A disabled action button's label (``OutlinedButton``: secondary, source and the sidebar's Revert Changes) over the
+# button fill under every parent it occurs in. Disabled text is exempt from the 4.5:1 text bar (an inactive control),
+# but it must still read as a present, inactive label: the authored role is a dim ink at low alpha, which over light
+# or translucent fills fell to 1.3-1.75:1 in about 70 of the 100 shipped themes (survey of 7 Dec). Where the other
+# inks are corrected (every material; an Off theme without an adjustment is authoring identity, like its text) it
+# holds WCAG's 3:1 non-text floor, polarity kept (alpha first, then the least move toward its own pole), well below
+# every enabled ink's 4.5:1, so it never reads as clickable.
+DISABLED_ACTION_TEXT_ROLE = "control.ghost_action.disabled_text"
+DISABLED_ACTION_TEXT_STACKS = tuple((*parent, "control.button.surface") for parent in (_GROUP, _SUBSECTION, _SIDEBAR))
+DISABLED_TEXT_FLOOR = 3.0
+
 
 def _state_inks(raw, colors, native):
     locations = defaultdict(list)
@@ -357,4 +368,10 @@ def _project_composition(theme, adjustment):
             locations[role].append((_surface(native, colors, stack, pole), minimum))
     for role, surfaces in locations.items():
         colors[role] = _correct_ink(raw[role], surfaces)
+    if DISABLED_ACTION_TEXT_ROLE in raw and all(layer in raw for stack in DISABLED_ACTION_TEXT_STACKS
+                                                 for layer in stack):
+        colors[DISABLED_ACTION_TEXT_ROLE] = _correct_ink(
+            raw[DISABLED_ACTION_TEXT_ROLE],
+            [(_surface(native, colors, stack, pole), DISABLED_TEXT_FLOOR)
+             for stack in DISABLED_ACTION_TEXT_STACKS for pole in (0, 255)])
     return _state_inks(raw, colors, native)

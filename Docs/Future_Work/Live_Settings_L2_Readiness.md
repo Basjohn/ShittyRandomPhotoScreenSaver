@@ -1157,6 +1157,41 @@ The interrupted 5 Dec Settings batch's unread failures could not be located (no 
 them); 7 Dec's runs of every Settings suite with the window and hygiene guards (121 files, 2927 passed, 1 skipped)
 supersede them.
 
+## Settings window checks (7 Dec, offscreen)
+
+The lead's pass of "Settings window: remaining checks" (the L2-d visual checks included), with Display 1 off:
+`tools/settings_borderless_capture.py --window-checks` renders the real `SettingsDialog` offscreen (it refuses any
+other Qt platform) per theme over two operator wallpapers. It captures Revert Changes in its three states through a
+stand-in link (three changes, nothing changed, `WHOLE_STORE_BLOCKER`) with their tooltips, the confirmation
+(`build_revert_confirmation`), and Steam's Pinned Game with a test-owned long title. Evidence:
+`.artifacts/evidence/settings/borderless_settings/20261207_window_checks/` (before) and
+`20261207_window_checks_disabled_floor/` (after the fix below).
+
+- Pinned Game: the box stays 304 px with the long title; its list opens to the screen's width (800 px offscreen) and
+  shows the whole title.
+- Tooltips: one line each (36 px high, 270-415 px wide), legible in both themes.
+- Blocked against nothing changed: the same disabled look, the reason in the tooltip in plainly different words.
+  Judged enough: both mean the button cannot be pressed now, a tooltip is how Settings gives a disabled control's
+  reason, and new UI is not this item.
+- The confirmation reads in the dark and the light theme over both wallpapers.
+- **Disabled text, fixed.** About 70 of the 100 shipped themes put a disabled `OutlinedButton`'s label at
+  1.3-1.75:1 (MSN Buddy Cloud measured 1.34 in pixels). Since L2-d round three (5 Dec) the compact and Sources roles take
+  `control.ghost_action.disabled_text`, a dim ink at low alpha that nothing floored; before that their label kept the
+  enabled colour. The theme projection now holds that role at 3:1 over the button fill (group, subsection and sidebar
+  parents), polarity kept; an Off theme without an adjustment stays authoring identity (Matte Graphite keeps 2.46).
+  Pixels after: MSN Buddy Cloud 3.00 and 3.29, Riviera Dusk (Glass) 3.61 and 3.50, the enabled label 11-14.
+  `tools/theme_legibility.py` reports the role at its own floor, so the pack contract
+  (`tests/test_theme_material_legibility_contract.py`) guards it; focused tests in `tests/test_settings_ink_polarity.py`
+  (two material paths, with a precondition that reproduces the defect; controls: a readable ink and an Off theme
+  untouched).
+- **Side defect, fixed.** The standard role never dimmed: it had no disabled rule, so a disabled button kept the
+  enabled colour and read as clickable (Gmail's Authorize while Gmail is unavailable, Steam's Refresh Steam Library
+  while a refresh runs). The Settings root
+  sheet now has `QPushButton:disabled` with the same role (`tests/test_outlined_button.py`, every role, with a control
+  without the rule and one showing that a button's own disabled rule still wins).
+- Not shown offscreen: native popup composition (DWM shadow, material) and the confirmation over a running display;
+  they stay with the plan's box for a visible native window.
+
 ## Bounded native resource evidence
 
 The synthetic-profile evidence is under `.artifacts/evidence/visualizers/spectrum/live_check/`:

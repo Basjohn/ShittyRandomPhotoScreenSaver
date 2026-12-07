@@ -80,3 +80,61 @@ def test_feasible_alpha_and_dark_ink_corrections_still_work():
     corrected = _correct_ink(midtone_ink, [(pale_background, 4.5)])
     assert all(a < b for a, b in zip(corrected.as_tuple()[:3], midtone_ink.as_tuple()[:3]))
     assert contrast_ratio(corrected, pale_background) >= 4.5
+
+
+# The disabled action text (a disabled OutlinedButton's label) over a pale, opaque button fill: the authored shape that
+# read 1.3:1 in the light themes (a mid-grey ink at 95/255 alpha). Test-owned colours on the code-owned default theme.
+_PALE_BUTTON = Rgba(209, 230, 236, 255)
+_FAINT_DISABLED = Rgba(131, 141, 147, 95)
+
+
+def _disabled_theme(mode, disabled_ink):
+    from dataclasses import replace
+
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle
+
+    colors = {**DEFAULT_DARK_SETTINGS_THEME.colors, "control.button.surface": _PALE_BUTTON,
+              "control.ghost_action.disabled_text": disabled_ink}
+    backdrop = NativeBackdropStyle(mode=mode, tint=DEFAULT_DARK_SETTINGS_THEME.backdrop.tint)
+    return replace(DEFAULT_DARK_SETTINGS_THEME, backdrop=backdrop, colors=colors)
+
+
+def _disabled_contrasts(projected, native):
+    from ui.settings_surface_composition import DISABLED_ACTION_TEXT_ROLE, DISABLED_ACTION_TEXT_STACKS, _surface
+
+    ink = projected[DISABLED_ACTION_TEXT_ROLE]
+    return [contrast_ratio(composite_over(ink, surface), surface)
+            for stack in DISABLED_ACTION_TEXT_STACKS for pole in (0, 255)
+            for surface in (_surface(native, projected, stack, pole),)]
+
+
+@pytest.mark.parametrize("mode", ["glass", "acrylic"])
+def test_disabled_action_text_holds_its_floor_and_keeps_its_polarity(mode):
+    from ui.settings_surface_composition import DISABLED_ACTION_TEXT_ROLE, DISABLED_TEXT_FLOOR
+    from ui.theme_semantics import relative_luminance
+
+    theme = _disabled_theme(mode, _FAINT_DISABLED)
+    projected, native = project_settings_composition(theme, 0.0)
+    surfaces_raw = {**projected, DISABLED_ACTION_TEXT_ROLE: _FAINT_DISABLED}
+    # Precondition: the authored ink reproduces the defect on this fill.
+    assert min(_disabled_contrasts(surfaces_raw, native)) < 1.5
+    contrasts = _disabled_contrasts(projected, native)
+    assert min(contrasts) >= DISABLED_TEXT_FLOOR
+    ink = projected[DISABLED_ACTION_TEXT_ROLE]
+    # Polarity kept: dark-on-pale stays darker than the fill; still well below enabled text's 4.5:1 bar.
+    assert relative_luminance(Rgba(ink.r, ink.g, ink.b)) < relative_luminance(_PALE_BUTTON)
+    assert max(contrasts) < 4.5
+    # The theme's authored data is unchanged; only the projection derives the readable ink.
+    assert theme.colors[DISABLED_ACTION_TEXT_ROLE] == _FAINT_DISABLED
+    assert theme.color(DISABLED_ACTION_TEXT_ROLE) == ink
+
+
+def test_control_a_disabled_ink_that_already_reads_is_untouched():
+    from ui.settings_surface_composition import DISABLED_ACTION_TEXT_ROLE
+
+    readable = Rgba(70, 76, 80, 255)
+    projected, _native = project_settings_composition(_disabled_theme("acrylic", readable), 0.0)
+    assert projected[DISABLED_ACTION_TEXT_ROLE] == readable
+    # An Off theme without an adjustment is authoring identity, its faint disabled ink included (its author owns it).
+    projected, _native = project_settings_composition(_disabled_theme("off", _FAINT_DISABLED), 0.0)
+    assert projected[DISABLED_ACTION_TEXT_ROLE] == _FAINT_DISABLED

@@ -252,7 +252,7 @@ Mode buttons resolve checked and hover ink separately against those states, incl
 a state ink alone may cross to the opposite pole, and only when its own pole cannot read and the result lies beyond
 every location (R-186: a dark checked fill under dark mode text);
 the lock icon consumes the same checked/hover ink, with checked precedence. State inks are cached derivatives, never extra authored tokens. Faint 10–11px tertiary/helper ink reserves
-0.3 contrast headroom above 4.5 for actual antialiasing; mode-state ink reserves 5.1 for its small geometric icon/text. No extra panel density is invented when a very
+0.3 contrast headroom above 4.5 for actual antialiasing; mode-state ink reserves 5.1 for its small geometric icon/text. The disabled action text (`control.ghost_action.disabled_text`, a disabled button's label) holds a 3:1 floor (`DISABLED_TEXT_FLOOR`) over the button fill under the group, subsection and sidebar parents, polarity kept and well below the enabled 4.5:1: the authored role is a dim ink at low alpha, which read 1.3-1.75:1 in about 70 of the 100 shipped themes (7 Dec survey); like the other inks, an Off theme without an adjustment stays authoring identity. No extra panel density is invented when a very
 transparent stack cannot meet a conservative desktop bound. Native pixel evidence remains necessary for actual ink,
 blur and layered-window composition; the analytic model cannot prove every painted glyph or native AA sample.
 `SettingsThemeSpec.material_tint()` exposes the cached material tint, and `window_surface()` composes the existing
@@ -465,6 +465,9 @@ its original size), buckets, lists, the content area and popups are painted as o
 (`ui/widgets/outlined_button.py`, `ui/widgets/continuous_border.py`); their QSS border stays transparent. Qt style
 sheets draw a rounded border as separate edge and corner pieces whose antialiased ends overlap, and a translucent
 theme border colour then shows seams (R-101). New outlined controls reuse these painters rather than a QSS border.
+A disabled button's label takes the disabled action text in every role, beside its painted disabled outline: the
+compact and Sources roles through their own rule, the standard role, plain buttons and popup buttons through the root
+sheet's `QPushButton:disabled` (a widget's own colour rule, such as the mode toggles', still wins).
 
 Popups are separate top-level windows and inherit nothing. `ui/styled_popup.py` applies the Settings root stylesheet
 and paints `PopupSurface`, so every popup, including the colour picker and account dialogs, takes the active theme's

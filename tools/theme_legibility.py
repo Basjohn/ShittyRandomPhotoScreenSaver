@@ -18,7 +18,9 @@ those two (or 1:1 when the text's own luminance lies between them). A heavy blur
   corrected ink as a text run on that card gets it (Docs/Architecture/Card_Surface_Materials.md 3.3). Pixels:
   ``tools/surface_material_capture.py --legibility``.
 
-Bars: 4.5:1 for small text, 3:1 for large text (WCAG AA). Disabled roles are exempt (inactive controls).
+Bars: 4.5:1 for small text, 3:1 for large text (WCAG AA). Disabled roles are exempt from those (inactive
+controls); the disabled action text (``DISABLED_ACTION_TEXT_ROLE``) holds its own 3:1 floor
+(``DISABLED_TEXT_FLOOR``) and is reported against it.
 The contrast function is the canonical ``ui.theme_semantics.contrast_ratio``.
 
 Usage:
@@ -50,7 +52,9 @@ SMALL_TEXT = 4.5
 LARGE_TEXT = 3.0
 DESKTOPS = {"black": Rgba(0, 0, 0, 255), "white": Rgba(255, 255, 255, 255)}
 
-from ui.settings_surface_composition import SETTINGS_TEXT_STACKS, CONTROL_STATE_TEXT_STACKS
+from ui.settings_surface_composition import (  # noqa: E402
+    CONTROL_STATE_TEXT_STACKS, DISABLED_ACTION_TEXT_ROLE, DISABLED_ACTION_TEXT_STACKS, DISABLED_TEXT_FLOOR,
+    SETTINGS_TEXT_STACKS)
 
 # Widget card text roles and the opaque card surfaces they sit on (a mirror projects them from Settings roles).
 WIDGET_TEXT_SURFACES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -91,11 +95,13 @@ def _role_text(theme, role: str) -> Rgba:
 def settings_theme_legibility(theme) -> dict[str, RoleResult]:
     """Worst contrast per Settings text role over every desktop, on the theme's own material."""
     results: dict[str, RoleResult] = {}
-    stacks = [(role, stack, large, theme.color(role)) for role, stack, large in SETTINGS_TEXT_STACKS]
-    stacks.extend((f"control.mode.{state}_text", stack, False, theme.mode_state_ink(state))
+    stacks = [(role, stack, LARGE_TEXT if large else SMALL_TEXT, theme.color(role))
+              for role, stack, large in SETTINGS_TEXT_STACKS]
+    stacks.extend((f"control.mode.{state}_text", stack, SMALL_TEXT, theme.mode_state_ink(state))
                   for state, stack in CONTROL_STATE_TEXT_STACKS)
-    for role, stack, large, ink in stacks:
-        bar = LARGE_TEXT if large else SMALL_TEXT
+    stacks.extend((DISABLED_ACTION_TEXT_ROLE, stack, DISABLED_TEXT_FLOOR, theme.color(DISABLED_ACTION_TEXT_ROLE))
+                  for stack in DISABLED_ACTION_TEXT_STACKS)
+    for role, stack, bar, ink in stacks:
         for desktop_name, desktop in DESKTOPS.items():
             surface = settings_material_base(theme, desktop)
             for layer in stack:
