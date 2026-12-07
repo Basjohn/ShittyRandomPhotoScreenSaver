@@ -464,6 +464,30 @@ def _no_studio_worker_outlives_its_module():
         pytest.fail(f"Studio clip workers outlived their test module: {lines}", pytrace=False)
 
 
+if sys.platform.startswith("linux"):
+    _LINUX_PROCESS_CORE: list = []
+
+    @pytest.fixture(autouse=True)
+    def _linux_process_native_core():
+        """Linux hosts every Quick display window on the native core and refuses one without it (no degraded display;
+        production loads the core before its first window, ``start_quick_backend``). A Linux test process loads the
+        core once, as production does, and every test's backend owner that has none (a fresh or reset one) gets it,
+        so a test's display window is hosted. A stage without the built module loads nothing and keeps the refusal.
+        A test that withholds the core itself (``bootstrap._owner.core`` patched to None) runs after this."""
+        from rendering.quick import bootstrap
+
+        owner = bootstrap._owner
+        if owner.core is None and not owner.started:
+            if not _LINUX_PROCESS_CORE:
+                try:
+                    _LINUX_PROCESS_CORE.append(bootstrap._load_native_core())
+                except Exception:  # noqa: BLE001 - a stage without the built module
+                    _LINUX_PROCESS_CORE.append(None)
+            if _LINUX_PROCESS_CORE[0] is not None:
+                owner.core = _LINUX_PROCESS_CORE[0]
+        yield
+
+
 @pytest.fixture(scope='session')
 def qt_app():
     """The process's QApplication (created at conftest import)."""
