@@ -278,6 +278,24 @@ Use selected profile/API cases with explicit capability limits and separately at
     (`test_visualizer_plain_orbit.py`, `test_extruded_bubble_tiny_temporal.py`; reproduces on `main`).
   At an admitted milestone, rerun the balanced two-worker suite (`tools/linux_pytest.py --chunked --jobs 2`)
   and compare with the same baseline; `--isolated` is opt-in diagnosis, not a routine gate.
+- [ ] Linux defects from the 7 Dec Debian 13 run (full suite: 17279 passed, 379 failed, 792 skipped, 28 errors; about
+  150 failures are the stage's missing git, the rest software GL, no Secret Service and Windows-only metrics):
+  - Transition capture reads one frame late: `NativeTransitionCapture.render()` returns the previous frame (a page
+    curl at progress 0.4 matched the source on the first read, the curl on the second). Likely about 80 transition
+    pixel failures (page curl, volumetric dissolve, jigsaw, burn, blinds, crumble, disintegrate, tile departure). In
+    the native hidden host's read-back: needs a native build.
+  - Studio exit heap corruption: Escape or close aborts in `free` inside a QImage/QRasterPaintEngine destructor
+    during Qt Quick's deferred delete, reproducible alone (`test_oscilloscope_studio.py`, line 663; the Neon Lake and
+    Spectrum Studio tests too).
+  - MPRIS shutdown hang: `ThreadManager.shutdown` waited 60 s+ in `test_settings_live_family_presence_l3a` on the
+    MPRIS listener lane, its worker still blocked in `listen_for_changes` on the real session D-Bus.
+  - Untriaged: group 13's Waveform floor and ribbon tests, widget-border, `surface_opacity_adjust`,
+    `style_overrides_borderless`, the Studio composition and glyph tests, `text_shadow_geometry`, `scene3d`
+    target/stream/compute; three `test_linux_dashboard_build_contract` tests are behind the rewritten build and smoke
+    harness.
+  Fixed in that run: the ELF check refused Debian 13's Mesa (a shared version-definition chain) and the QML JIT's
+  executable memory file, so the native core never loaded; WSLg's `WAYLAND_DISPLAY` reached the children and opened
+  their windows on the desktop (`tests/conftest.py` now refuses a Linux run that could reach the visible desktop).
 
 ### Phase 4: Linux backends
 
