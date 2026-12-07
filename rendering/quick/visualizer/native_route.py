@@ -650,8 +650,9 @@ GENERIC_MODE_RESOURCES: dict[str, Callable[[Any], tuple[Any, Callable[[Any], Non
 GENERIC_MODE_FRAME_GATES: dict[str, Callable[[Any], bool]] = {}
 #: A generic mode whose record and resources follow a state its drawn item holds between frames (N5.3, Extruded
 #: Spectrum's Mirror Faces wallpaper history, per drawn item: two displays may show two wallpapers): mode id -> its
-#: factory. The item holds one, made afresh when it draws another mode; the mode's schema encodes with it
-#: (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key, sender)``).
+#: factory. The item holds one, made afresh at each activation and when it draws another mode; the mode's schema
+#: encodes with it (``encode_held(snapshot, held)``) and its resources function takes it (``(snapshot, held) -> (key,
+#: sender)``).
 GENERIC_MODE_HELD: dict[str, Callable[[], Any]] = {}
 #: A generic mode whose drawn content may reach past its card (N5.3, Extruded Spectrum's Allow Overflow): mode id ->
 #: ``render node frame -> the renderer's reached scene target frame, or None`` (kept to the card). The composite then
@@ -1131,9 +1132,9 @@ class NativeVisualizerRoute:
         if identity is None:
             self._failure = None
             self._guarded(self.unbind)
-            # The Visualizer's source is cleared (a display move away): the Python renderer releases every resource at
-            # clear_render_source, so a return starts its held history (Mirror Faces', Mirror Cubes') from nothing and
-            # sends its textures again. Never at unbind: a same-mode re-activation binds through it and keeps them.
+            # The Visualizer's source is cleared (a display move away): a return starts its held history (Mirror Faces',
+            # Mirror Cubes') from nothing and sends its textures again. Every content forgets here (the source is gone);
+            # a new activation forgets its own content's at its bind (``_ModeContent.bind``).
             for content in self._contents.values():
                 forget = getattr(content, "forget_history", None)
                 if forget is not None:
@@ -1622,6 +1623,10 @@ class _ModeContent:
             self._pack = (mode_id, mode_fragment_pack(mode_id))
 
     def bind(self, mode_id: str, mapping_name: str, expect: dict) -> None:
+        # The route binds only at a new activation, and an activation holds no history (7 Dec, the operator): a
+        # same-mode re-activation (a preset cycle, a per-mode edit) starts its held history from nothing and sends its
+        # resources again, as a fresh start, a mode change and a cleared source do.
+        self.forget_history()
         self._pending = (mode_id, mapping_name, dict(expect))
 
     def unbind(self) -> None:
@@ -1739,8 +1744,8 @@ class _ModeContent:
 
     def _held_for(self, mode_id: str) -> Any:
         """The drawn item's held state of ``mode_id`` (``GENERIC_MODE_HELD``; None for a mode without one): one slot,
-        made afresh when the item draws another mode, so a mode drawn again starts from nothing, as the Python
-        renderer's resources start when the mode is retargeted to."""
+        made afresh at each activation (``bind``) and when the item draws another mode, so an activation never draws
+        on a previous one's history."""
         factories = getattr(self, "_held_factories", None)
         factory = (GENERIC_MODE_HELD if factories is None else factories).get(mode_id)
         if factory is None:
@@ -1751,8 +1756,8 @@ class _ModeContent:
 
     def forget_history(self) -> None:
         """The held state goes and the resources' key is forgotten, so the mode drawn next sends them again from a
-        fresh history (the route's cleared source). The names sent stay known, so a later mode change still removes
-        them (``_release_resources``)."""
+        fresh history (a new activation's bind, the route's cleared source). The names sent stay known, so a later
+        mode change still removes them (``_release_resources``)."""
         self._held = None
         held = self._resources
         if held is not None:

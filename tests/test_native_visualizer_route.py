@@ -1125,14 +1125,35 @@ def test_a_display_move_away_and_back_restarts_the_wallpaper_history(mode):
     assert content.item.textures                                # the textures sent again
 
 
-@pytest.mark.parametrize("mode", sorted(_MIRRORS))
-def test_control_a_same_mode_reactivation_keeps_the_wallpaper_history(mode):
-    # A same-mode re-activation binds through unbind (bind -> unbind): Python keeps the history there.
-    route, content, wallpaper = _settled_history(mode)
+def _reactivate(content, mode):
+    """A same-mode re-activation as the route makes it (``NativeVisualizerRoute.bind``: unbind, then bind)."""
     content.unbind()
     content.bind(mode, "mapping", {})
     content._pending = None                                     # bound with its first settings
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_a_same_mode_reactivation_restarts_the_wallpaper_history(mode):
+    # An activation holds no history (7 Dec, the operator): a preset cycle or a per-mode edit fades the reflection in
+    # again and sends the textures again, as a display move away and back does.
+    route, content, wallpaper = _settled_history(mode)
+    _reactivate(content, mode)
+    assert _mirror_after(content, mode, 3.5, wallpaper) == 0.0
+    assert content.item.textures                                # the textures sent again
+
+
+@pytest.mark.parametrize("mode", sorted(_MIRRORS))
+def test_control_the_same_activation_keeps_its_wallpaper_history(mode, monkeypatch):
+    # Within one activation the history steps on (settled, nothing sent again); and a re-activation whose bind forgets
+    # nothing keeps it, so the restart above is the bind's.
+    route, content, wallpaper = _settled_history(mode)
     assert _mirror_after(content, mode, 3.5, wallpaper) == 1.0
+    assert not content.item.textures
+    from rendering.quick.visualizer import native_route
+
+    monkeypatch.setattr(native_route._ModeContent, "forget_history", lambda self: None)
+    _reactivate(content, mode)
+    assert _mirror_after(content, mode, 4.0, wallpaper) == 1.0
     assert not content.item.textures
 
 
