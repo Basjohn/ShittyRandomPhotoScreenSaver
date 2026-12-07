@@ -1508,6 +1508,17 @@ Checklist
 
 - A substantial round of product QoL improvements from the remaining current-plan defects and operator priorities;
   M4 and Theme Studio are part of it.
+
+**Checklist**
+
+- [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
+  must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
+  above, below and a travelled position against `Extruded_Bubble/Target.md` section 8's whole-scene rule, and the ones
+  whose lighting or bubble bands are hyper-focused on the default view get their gaps filled. The default view must
+  not lose fidelity, activity or busyness: its stills and a 10 s WebP before and after, side by side at full resolution
+  (density, motion, light and shafts at least as rich), judged by the lead; a preset whose gaps cannot be filled
+  without that loss stays as it is, with the record. Authored through the spec's controls and
+  `tools/visualizer_preset_author.py`, never a test on preset values.
 #### QoL round, accepted suggestions (operator, 29 Nov; from `Docs/QoLSuggestions.md`):
 
 **Context**
