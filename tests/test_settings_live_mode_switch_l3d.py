@@ -536,8 +536,8 @@ def test_the_rainbow_mirrors_classify_as_the_mode_group(real_rig):  # noqa: F811
         plan, why = live.classify_changes(_section_change(rig.manager, **{leaf: moved}))
         assert why == "" and plan.groups == {live.VISUALIZER_MODE} and plan.visualizer_leaves == frozenset()
     # control: a section leaf the table does not name still rebuilds
-    plan, why = live.classify_changes(_section_change(rig.manager, mode_activation={"l3d": True}))
-    assert plan is None and "mode_activation" in why
+    plan, why = live.classify_changes(_section_change(rig.manager, synth_unnamed_leaf=True))
+    assert plan is None and "synth_unnamed_leaf" in why
 
 
 def test_negative_control_without_the_mirror_entries_a_mirror_change_rebuilds(real_rig, monkeypatch):  # noqa: F811
