@@ -58,6 +58,10 @@ if len(sys.argv) > 5 and sys.argv[5] == "native-smoke":
 # Lets Mesa llvmpipe create the production OpenGL 4.6 Core context (see module docstring).
 MESA_GL46_OVERRIDE = {"MESA_GL_VERSION_OVERRIDE": "4.6", "MESA_GLSL_VERSION_OVERRIDE": "460"}
 
+#: The host desktop's compositor socket. Inherited (WSLg exports ``WAYLAND_DISPLAY=wayland-0``), Qt selects its
+#: Wayland platform over the private Xvfb ``DISPLAY`` and every child window opens on the visible desktop.
+HOST_DESKTOP_VARIABLES = ("WAYLAND_DISPLAY",)
+
 # Network/credential widgets have no meaning in an isolated headless profile.
 DEFAULT_DISABLED_WIDGETS = ("gmail", "reddit", "reddit2", "weather", "media", "system_audio_osd")
 
@@ -88,8 +92,8 @@ def child_env(display: str, profile: Path, logs: Path) -> dict[str, str]:
         "XDG_STATE_HOME": str(profile / "state"),
         **MESA_GL46_OVERRIDE,
     }
-    # Windows-shaped variables must not leak in from a parent shell.
-    for name in ("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "QT_QPA_PLATFORM"):
+    # Windows-shaped variables must not leak in from a parent shell, nor the host desktop's display.
+    for name in ("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "QT_QPA_PLATFORM", *HOST_DESKTOP_VARIABLES):
         env.pop(name, None)
     return env
 
