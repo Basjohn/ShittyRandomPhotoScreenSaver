@@ -142,7 +142,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   past `used`); counts unbounded (audit 4 M1); list built per record (audit 4 L3); a failed upload leaves the old mesh
   drawn (audit 4 L5); a batched pass's draw-parameters pack unchecked (audit 4 L1); `gl_BaseVertex` is 0 on OpenGL and
   HLSL refuses the draw parameters (D15 "draw parameters' values"); a mesh replaced by one of the same layout rebuilds
-  the content (audit 4 L2).
+  the content (audit 4 L2); a vertex text shared by several programs writes outputs one fragment never reads (Vulkan's
+  `Shader-OutputNotConsumed`; Extruded Bubble's generator trims each program's vertex stage to what its fragment reads,
+  `_unread_removed`, guarded on the packs' SPIR-V by `test_native_eb_shaders.py`).
 - Proof: standard; `mesh_buffer_check.py` (rounds parity, forms, used, rest, steady, retire; controls: out-of-step
   stream, first offset, wrong front face, `instances_past_used`, `firstInstance`, remade streams, skipped release);
   sprites judged against their own quad conversion, never `gl_PointSize` (D15 "decided from the first proofs").

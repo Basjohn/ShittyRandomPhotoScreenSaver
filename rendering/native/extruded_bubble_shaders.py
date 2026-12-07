@@ -104,6 +104,54 @@ def _varyings(text: str, direction: str) -> list[str]:
     return found
 
 
+def _active_text(text: str) -> str:
+    """``text`` with its ``#ifdef`` / ``#ifndef`` blocks resolved by its own ``#define`` lines (``#else`` and nesting
+    kept; any other ``#if`` counts both branches as live). For reading which varyings a stage declares, never baked."""
+    defined = set(re.findall(r"^\s*#\s*define\s+(\w+)", text, re.M))
+    stack: list[tuple[bool, bool | None]] = []     # (the enclosing block live, this block's condition; None unknown)
+    live, kept = True, []
+    for line in text.splitlines():
+        directive = re.match(r"^\s*#\s*(ifdef|ifndef|if|else|elif|endif)\b\s*(\w*)", line)
+        if directive is None:
+            if live:
+                kept.append(line)
+            continue
+        word, name = directive.groups()
+        if word in ("ifdef", "ifndef", "if"):
+            condition = None if word == "if" else ((name in defined) == (word == "ifdef"))
+            stack.append((live, condition))
+            live = live and condition is not False
+        elif word in ("else", "elif"):
+            enclosing, condition = stack[-1]
+            live = enclosing and (condition is None or word == "elif" or not condition)
+        else:
+            live = stack.pop()[0]
+    return "\n".join(kept)
+
+
+def _unread_removed(vertex: str, fragment: str) -> str:
+    """The vertex stage without the outputs its fragment stage never reads.
+
+    A vertex text shared by several programs writes what the most demanding fragment reads: the bubble vertex the near
+    layer's lens circle (``vLensCircle``, read under ``NEAR_LAYER`` only), the fullscreen vertex ``vNdc`` (the blur reads
+    its pixel instead). Written for a fragment that does not read it, each was an output nobody consumes (Vulkan
+    validation's ``Shader-OutputNotConsumed``, found by N3.9's proof). An output used beyond its declaration and plain
+    writes is refused rather than cut."""
+    declared = re.compile(r"^[ \t]*(?:layout\s*\([^)]*\)\s*)?(?:flat\s+|smooth\s+|noperspective\s+)?(in|out)\s+\w+\s+"
+                          r"(\w+)\s*(?:\[\s*\d+\s*\])?\s*;", re.M)
+    reads = {name for kind, name in declared.findall(_active_text(fragment)) if kind == "in"}
+    for name in [name for kind, name in declared.findall(vertex) if kind == "out"]:
+        if name in reads:
+            continue
+        stripped = re.sub(rf"^[ \t]*(?:layout\s*\([^)]*\)\s*)?(?:flat\s+|smooth\s+|noperspective\s+)?out\s+\w+\s+{name}"
+                          r"\s*;[^\n]*\n", "", vertex, count=1, flags=re.M)
+        stripped = re.sub(rf"^[ \t]*{name}\s*=\s*[^;\n]*;[^\n]*\n", "", stripped, flags=re.M)
+        if re.search(rf"\b{name}\b", stripped):
+            raise ValueError(f"the vertex stage uses {name!r} beyond its declaration and plain writes")
+        vertex = stripped
+    return vertex
+
+
 def _located(vertex: str, fragment: str) -> tuple[str, str]:
     """Both stages with every varying located: a vertex output keeps its location or takes the next free one, and
     the fragment input of that name takes the same; a fragment output without one is location 0 (each program here
@@ -300,6 +348,7 @@ def shader_files() -> dict[str, str]:
             vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)
         if program in CUBE and "layout(location=1) out vec4 Emission;" in fragment:
             fragment = unemitted_text(fragment)
+        vertex = _unread_removed(vertex, fragment)
         vertex, located = _located(vertex, fragment)
         files[f"eb_{program}.vert"] = _instanced(_renamed(vertex, program), program)
         files[f"eb_{program}.frag"] = _instanced(_renamed(located, program), program)

@@ -76,6 +76,57 @@ def test_every_varying_is_located_and_paired_by_name():
         _located(p.FULL_VERTEX, "#version 460 core\nin vec2 vMissing;\n")
 
 
+def _interface_locations(pack: bytes) -> tuple[set[int], set[int]]:
+    """A pack's SPIR-V entry interface: the locations of its inputs and of its outputs (what the driver links)."""
+    import struct
+
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtGui import QShader
+
+    shader = QShader.fromSerialized(QByteArray(pack))
+    key = next(k for k in shader.availableShaders() if k.source() == QShader.Source.SpirvShader)
+    code = bytes(shader.shader(key).shader())
+    words = struct.unpack(f"<{len(code) // 4}I", code)
+    locations: dict[int, int] = {}
+    classes: dict[int, int] = {}
+    at = 5
+    while at < len(words):
+        count, op = words[at] >> 16, words[at] & 0xFFFF
+        args = words[at + 1:at + count]
+        if op == 71 and len(args) >= 3 and args[1] == 30:     # OpDecorate <id> Location <n>
+            locations[args[0]] = args[2]
+        elif op == 59:                                          # OpVariable <type> <id> <storage class>
+            classes[args[1]] = args[2]
+        at += count
+    inputs = {locations[v] for v, c in classes.items() if c == 1 and v in locations}
+    outputs = {locations[v] for v, c in classes.items() if c == 3 and v in locations}
+    return inputs, outputs
+
+
+def test_every_vertex_output_is_read_by_each_fragment_it_feeds():
+    # N3.9's proof under Vulkan validation found Shader-OutputNotConsumed: the bubble vertex text shared by the glass
+    # layer and the near layer wrote the near layer's lens circle for shells and beads too, whose fragments never read
+    # it (``_unlensed``). Judged on the committed packs' SPIR-V, the interface the driver links.
+    pytest.importorskip("PySide6")
+    from rendering.native.extruded_bubble_shaders import PROGRAMS, TRANSPARENT, pack
+
+    unread = {}
+    for program in PROGRAMS:
+        _ins, outs = _interface_locations(pack(f"eb_{program}.vert"))
+        fragments = [f"eb_{program}.frag"] + ([f"eb_{program}_sorted.frag"] if program in TRANSPARENT else [])
+        for fragment in fragments:
+            ins, _outs = _interface_locations(pack(fragment))
+            if outs - ins:
+                unread[f"eb_{program}.vert -> {fragment}"] = sorted(outs - ins)
+    assert unread == {}
+    # Control: the near layer's vertex stage (the shared text with its lens circle) feeding a glass fragment is the
+    # defect, found at location 5; the near fragment reads it.
+    near_ins, _ = _interface_locations(pack("eb_near.frag"))
+    _, near_outs = _interface_locations(pack("eb_near.vert"))
+    shells_ins, _ = _interface_locations(pack("eb_shells.frag"))
+    assert near_outs - shells_ins == {5} and 5 in near_ins
+
+
 _GL_UNIFORM = re.compile(r"^uniform\s+(\w+)\s+(\w+)\s*;", re.M)
 _GL_BUFFER = re.compile(r"\bbuffer\s+(\w+)\s*\{[^{}]*\}\s*(\w+)\s*;")
 
