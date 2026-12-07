@@ -381,11 +381,12 @@ def bind_shared_styles(
     bundle is attached. ``trailing_style`` is reapplied after the live shared
     roles so deliberate local overrides keep their historical precedence.
     Rebinding the same widget reuses the original base and cannot accumulate
-    duplicate QSS.
+    duplicate QSS. A callable ``trailing_style`` alone (no roles) is a local
+    style that follows the theme, rendered again at every theme change.
     """
 
-    if not style_roles:
-        raise ValueError("At least one shared style role is required")
+    if not style_roles and not callable(trailing_style):
+        raise ValueError("At least one shared style role (or a callable trailing style) is required")
     existing = _LIVE_STYLE_BUNDLES.get(widget)
     if base_style is None:
         resolved_base = existing[0] if existing is not None else widget.styleSheet()

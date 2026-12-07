@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Qt
 from PySide6.QtGui import QFont, QPixmap
 from PySide6.QtWidgets import (QLabel, QPushButton, QCheckBox, QListWidget,
-    QScrollArea, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QSizePolicy, QVBoxLayout, QWidget)
+    QScrollArea, QStyle, QStyleOptionButton, QStyledItemDelegate, QStyleOptionViewItem, QSizePolicy, QVBoxLayout, QWidget)
 
 from ui.tabs import shared_styles
 from ui.widgets.continuous_border import OutlinedListWidget
@@ -77,8 +77,18 @@ def action(text: str, callback) -> QPushButton:
     return button
 
 
-def checkbox(text: str, parent=None) -> QCheckBox:
-    check = QCheckBox(title_case(text), parent)
+class _RowCheck(QCheckBox):
+    """A list row's circle: only the indicator toggles. A press on the name is ignored here, so it reaches the list,
+    which selects the row (and shows its preview), as a press beside the name does."""
+
+    def hitButton(self, pos) -> bool:
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        return self.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, self).contains(pos)
+
+
+def checkbox(text: str, parent=None, *, cls=QCheckBox) -> QCheckBox:
+    check = cls(title_case(text), parent)
     check.setProperty("circleIndicator", True)
     shared_styles.bind_shared_styles(check, "CIRCLE_CHECKBOX_STYLE")
     return check
@@ -105,7 +115,7 @@ class CheckList(OutlinedListWidget):
     def addItem(self, item):
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
         super().addItem(item)
-        check = checkbox(item.text(), self)
+        check = checkbox(item.text(), self, cls=_RowCheck)
         # Row checkboxes never take focus: inside Settings a focusable row was
         # focused by merely hovering it, which made it current and scrolled the
         # list under the cursor. The list keeps focus; Space toggles the row.

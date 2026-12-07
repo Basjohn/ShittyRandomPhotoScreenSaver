@@ -38,6 +38,13 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   Choosing a face clears per-display face overrides so the choice shows everywhere.
 - Large buckets are `build_bucket_toggle(..., large=True)`: the theme QSS keys a quarter-larger geometry on the
   `bucketSize` property.
+- Mode and transition lists (`ui/onboarding/common.py:CheckList`): only a row's circle toggles it; a click on its
+  name selects the row and shows its preview, as a click beside the name does, and Space toggles the selected row
+  (operator, 7 Dec: the narrow Visualizer list toggled on almost every click). Bar: `tests/test_onboarding_selection.py`.
+- The prominent scrollbar (each page's, and the transition list's) is a live shared-style binding
+  (`ui/onboarding/selection_pages.py:bind_prominent_scrollbar`): a theme chosen on the Theme page restyles it at once,
+  as it does every other control (operator, 7 Dec: it kept the previous theme's colours until the next page).
+  Bar: `tests/test_onboarding_flow.py`.
 
 Displays use the existing ALL or 1-based monitor selection. The theme page and full Themes tab share
 `ui/settings_theme_selection.py`; the existing Keep Synced relationship alone controls Widget Theme changes.

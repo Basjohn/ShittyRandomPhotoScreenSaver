@@ -20,6 +20,7 @@ from core.settings.visualizer_mode_registry import (iter_visualizer_mode_descrip
 from core.settings.widget_family_catalog import get_widget_family_descriptors, get_widget_member_label
 from rendering.transition_registry import iter_transition_descriptors
 from ui.onboarding.common import Page, ImagePanel, action, asset_bytes, asset_path, checkbox, CheckList, text_label, font_with_point_delta
+from ui.tabs import shared_styles
 from ui.onboarding.state import current_setup_summary, saved_account_states
 from ui.settings_theme_catalog import get_current_settings_theme_catalog, read_persisted_theme_id
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
@@ -491,6 +492,11 @@ def _prominent_scrollbar_style() -> str:
     )
 
 
+def bind_prominent_scrollbar(bar: QWidget) -> None:
+    """Give ``bar`` the prominent style, kept live: a theme chosen on the Theme page restyles it at once."""
+    shared_styles.bind_shared_styles(bar, base_style="", trailing_style=_prominent_scrollbar_style)
+
+
 class TransitionsPage(Page):
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent)
@@ -511,6 +517,7 @@ class TransitionsPage(Page):
         self.body.addWidget(text_label("Select transitions to include in the available effects and random pool. Each preview shows three moments of the change."))
         self.rows = CheckList(); self.rows.setMinimumHeight(190); self.rows.setMaximumHeight(270)
         self.rows.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        bind_prominent_scrollbar(self.rows.verticalScrollBar())
         self.body.addWidget(self.rows)
         self.more = text_label("")
         self.body.addWidget(self.more)
@@ -541,7 +548,6 @@ class TransitionsPage(Page):
                 item.setCheckState(Qt.CheckState.Checked if is_transition_activated(cfg, descriptor.setting_name) else Qt.CheckState.Unchecked)
                 self.rows.addItem(item)
             self.rows.setCurrentRow(max(0, min(selected, self.rows.count()-1)))
-        self.rows.verticalScrollBar().setStyleSheet(_prominent_scrollbar_style())
         self.more.setText(f"{self.rows.count()} transitions: scroll the list to see them all.")
         self._show(self.rows.currentItem(), None)
         self.status.setText("Random selection is on." if cfg["random_always"] else "Your current manual transition choice is kept when available.")

@@ -927,3 +927,43 @@ def test_interaction_page_fits_default_settings_viewport(qapp, settings_manager)
         dialog.close()
         dialog.deleteLater()
         qapp.processEvents()
+
+
+def test_the_page_scrollbar_follows_a_theme_chosen_on_the_theme_page(qapp, settings, monkeypatch):
+    """Operator, 7 Dec: Guided Setup's scrollbar kept the previous theme's colours after another theme was chosen on
+    the Theme page. It is a live binding now: the choice restyles it at once, in the newly active theme. Control: a
+    bar given the same style by value (what the wizard set at page show) keeps the old colours. The second theme is
+    test-owned (Default Dark with another list accent); shipped themes are not read."""
+    from dataclasses import replace
+    from PySide6.QtWidgets import QScrollBar
+    import ui.settings_theme_catalog as theme_catalog
+    from ui.onboarding.selection_pages import _prominent_scrollbar_style
+    from ui.onboarding.wizard import GuidedSetupPanel
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    from ui.settings_theme_spec import Rgba
+    builtin = theme_catalog.get_current_settings_theme_catalog().builtin_default
+    other = replace(builtin.theme, name="Scrollbar Test", colors={**builtin.theme.colors,
+                    "control.list.selected_accent": Rgba(12, 200, 90, 255)})
+    monkeypatch.setattr(theme_catalog, "_current_settings_theme_catalog", theme_catalog.SettingsThemeCatalog(
+        entries=(builtin, theme_catalog.SettingsThemeCatalogEntry("scrollbar_test", other.name, other, None)), issues=()))
+    settings.set("widget_theme", {**(settings.get("widget_theme") or {}), "keep_synced": False})
+    original = get_active_settings_theme()
+    set_active_settings_theme(builtin.theme)
+    wizard = GuidedSetupPanel(settings)
+    control = QScrollBar()
+    try:
+        wizard.show_page("theme")
+        page, scroll = wizard.pages["theme"]
+        bar = scroll.verticalScrollBar()
+        before = bar.styleSheet()
+        control.setStyleSheet(_prominent_scrollbar_style())
+        assert control.styleSheet() == before
+        page.list.setCurrentRow(1)
+        assert get_active_settings_theme() == other
+        assert "rgba(12, 200, 90, 235)" in bar.styleSheet()
+        assert bar.styleSheet() == _prominent_scrollbar_style()
+        assert control.styleSheet() == before
+    finally:
+        set_active_settings_theme(original)
+        control.deleteLater()
+        wizard.deleteLater()

@@ -351,3 +351,64 @@ def test_ready_page_summarises_the_real_context_menu(qapp, settings, monkeypatch
         assert page.summary.text()  # the Ready summary is filled from the draft
     finally:
         page.deleteLater()
+
+
+@pytest.mark.parametrize("page_class", [VisualizerPage, TransitionsPage])
+def test_a_row_toggles_only_on_its_circle_and_its_name_selects_it(qapp, settings, page_class, monkeypatch) -> None:
+    """Operator, 7 Dec: choosing a Visualizer toggled it when only its name was clicked to see its preview. A press on
+    a row's name selects the row (its preview) and leaves its tick alone; only the circle toggles. Control: with the
+    ordinary checkbox hit area (the label too) the same press on the name toggles."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QCheckBox, QStyle, QStyleOptionButton
+    from ui.onboarding import common
+
+    widgets = settings.values["widgets"]
+    widgets["family_activation"]["media"] = True
+    widgets["family_activation"]["visualizers"] = True
+    widgets["spotify_visualizer"]["enabled"] = True
+    page = page_class(settings)
+    page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    page.resize(900, 700)
+    page.show()
+    page.refresh()
+    qapp.processEvents()
+
+    def row(key):
+        return next(page.rows.item(i) for i in range(page.rows.count())
+                    if page.rows.item(i).data(Qt.ItemDataRole.UserRole) == key)
+
+    def places(key):
+        check = page.rows.itemWidget(row(key))
+        option = QStyleOptionButton()
+        check.initStyleOption(option)
+        circle = check.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, check)
+        label = check.style().subElementRect(QStyle.SubElement.SE_CheckBoxClickRect, option, check)
+        name = QPoint(circle.right() + 16, check.height() // 2)
+        assert label.contains(name) and not circle.contains(name)       # on the name's text
+        return check, circle.center(), name
+
+    def click(key, where):
+        check, circle, name = places(key)
+        QTest.mouseClick(check, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         circle if where == "circle" else name)
+        qapp.processEvents()
+
+    try:
+        page.rows.setCurrentRow(0)
+        key = next(page.rows.item(i).data(Qt.ItemDataRole.UserRole) for i in range(1, page.rows.count())
+                   if page.rows.item(i).checkState() == Qt.CheckState.Unchecked)
+        click(key, "name")
+        assert row(key).checkState() == Qt.CheckState.Unchecked
+        assert page.rows.currentItem().data(Qt.ItemDataRole.UserRole) == key
+        click(key, "circle")
+        assert row(key).checkState() == Qt.CheckState.Checked
+
+        monkeypatch.setattr(common._RowCheck, "hitButton", QCheckBox.hitButton)
+        page.refresh()                                                  # new rows: PySide binds an override per object
+        qapp.processEvents()
+        click(key, "name")
+        assert row(key).checkState() == Qt.CheckState.Unchecked
+    finally:
+        page.close()
+        page.deleteLater()
