@@ -25,6 +25,10 @@ Reset, an Import, a Revert, another thread), so the step is refused: nothing is 
 Redo the whole redo history, which was built on it), and the refusal is logged once at info (the dialog has no
 transient notice). While an Arrange draft is unapplied no store step runs at all (it would rewrite the layout under
 the draft); the step stays and the refusal is logged. Pending coalesced tab saves are settled first (``settle``).
+
+While Guided Setup is up no Undo or Redo runs at all, of either kind: it replaces the tabs (the edit would land on a
+page the user cannot see) and writes only to its draft, which commits each recorded key whole at Finish, so a value an
+Undo put back under it would be overwritten silently. The history stays and the refusal is logged once at info.
 """
 from __future__ import annotations
 
@@ -66,6 +70,7 @@ class _StoreStep:
 
 
 _STORE_STEP_HELD = "an unapplied Arrange draft is open"
+_GUIDED_SETUP_HELD = "Guided Setup is open (its draft commits whole sections at Finish)"
 
 
 def _weak_callable(function: Callable[[], None] | None) -> Callable[[], Callable[[], None] | None]:
@@ -75,6 +80,11 @@ def _weak_callable(function: Callable[[], None] | None) -> Callable[[], Callable
     if getattr(function, "__self__", None) is not None:
         return weakref.WeakMethod(function)
     return lambda: function
+
+
+def _guided_setup_open(dialog) -> bool:
+    """The dialog shows Guided Setup in place of its tabs (cleared as it ends, before its host is deleted)."""
+    return getattr(dialog, "_guided_setup_panel", None) is not None
 
 
 def _unapplied_arrange_draft(dialog) -> bool:
@@ -169,6 +179,10 @@ class SettingsUndo(QObject):
         self.generation += 1             # a gesture the revert interrupted records nothing either
 
     def _step(self, source: deque, target: deque, field: str) -> bool:
+        if source and _guided_setup_open(self.parent()):
+            logger.info("[SETTINGS_UNDO] %s refused: %s; the history is kept",
+                        "Undo" if field == "before" else "Redo", _GUIDED_SETUP_HELD)
+            return False
         while source:
             edit = source[-1]
             if not _alive(edit.owner):

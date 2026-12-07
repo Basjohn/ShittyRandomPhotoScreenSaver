@@ -1270,6 +1270,9 @@ class SettingsDialog(QDialog):
             return
         if not self._resolve_pending_arrange() or not self._resolve_leaving_widget_page():
             return
+        # A tab's coalesced edit still waiting for the store is written now: the draft reads the store through, and
+        # its Finish commits whole sections, so nothing typed may land under it later.
+        self.settle_pending_tab_saves()
         from ui.onboarding.wizard import GuidedSetupPanel
         host = QWidget()
         layout = QVBoxLayout(host)

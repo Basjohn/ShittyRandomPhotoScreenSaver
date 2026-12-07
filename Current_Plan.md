@@ -169,8 +169,8 @@ Steps
    4. Done: the two runtime-observed classification gaps.
    5. Done: the four Qt precise-timer downgrade warnings (owners found; the one product owner fixed).
    6. Done: L4-a (nothing jumps outside the renewal's fade) and L4-d (recovery branches).
-   7. Remaining interaction cases: the real-dialog Undo/Redo check, outside-effect labels (the parked Visualizer's
-      monitor move and the typography class: done).
+   7. Remaining interaction cases: outside-effect labels (the parked Visualizer's monitor move, the typography class
+      and the real-dialog Undo/Redo check: done).
    8. L5: L5-b, L5-d, L5-i (the Dashboard's closure).
    9. L2 leftovers (L2-b..L2-e boxes), the L3 audit findings and the clock Edit-box measurement.
    10. L7-a, L7-c, then L7-b and L7-d (closure, docs).
@@ -2303,8 +2303,14 @@ Checklist
   `LIVE_MOVABLE_FIELDS` is untouched (nothing is moved in place) and a scaled CUSTOM Clock keeps its authored font
   size. Proof against a fresh start (config, card properties, geometry) for eight families, beside a chrome edit,
   the scaled Clock, a negative control: `tests/test_settings_live_typography_renewal.py`.
-- [ ] Add a focused real-dialog Undo/Redo transaction check combining the Visualizers tab's pending save with a
+- [x] Add a focused real-dialog Undo/Redo transaction check combining the Visualizers tab's pending save with a
   Guided Setup Arrange draft; do not duplicate the existing editor ownership proof.
+  Done 7 Dec, with a defect found and fixed: an Undo while Guided Setup was up put a hidden tab's value back in the
+  store under the draft's recorded `widgets` root, and Finish wrote the stale root over it (the Undo lost silently).
+  Undo and Redo are now held while Guided Setup is up (logged, history kept, they run once it ends), and a tab's
+  coalesced edit still pending at its open is written first. The Visualizers tab builds its sliders per mode page,
+  so the recorded slider is the Widgets tab's (the same coalesced save). Proof with negative controls (the lost Undo
+  reproduced; the late landing reproduced): `tests/test_settings_undo_guided_setup.py`.
 - [ ] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
   "applies immediately"/restart semantics. L7-c owns restart labels; never promise rollback of outside effects.
 - A stale track's parked held frame is cosmetic and deferred in `Future_Work.md`, not an active correctness task.
