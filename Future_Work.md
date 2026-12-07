@@ -114,7 +114,10 @@ Keep these deferred unless new evidence or an explicit request promotes them:
   asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before changing asset admission;
 - persistent shader/program cache: the GL program binary cache landed 8 Nov (8c4bec4d,
   `rendering/quick/render/gl_program_cache.py`, R-180); only a further measured residual cold-compile hitch after
-  gradual warm-up reopens it;
+  gradual warm-up reopens it. Measured on Vulkan 7 Dec (R-281): a Neon Lake preset switch whose pipelines were new
+  to the caches held the render thread 8.2 s in one warm unit (14.6 s over its activation), and the GUI waited in
+  its next sync; Qt Quick's persisted pipeline cache and the driver's held them afterwards (10.4 ms). Reopening it
+  (first creates off the render thread, or the driver cache primed ahead) is the operator's call;
 - bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer path.
 - optional long-tail test-oracle cleanup from the completed durability tranche: manually review remaining default-pin,
   source-string and exact-UI-copy advisory candidates only when touched or when they obscure a real contract. Preserve deliberate

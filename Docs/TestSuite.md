@@ -973,6 +973,9 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   INFO+ log lines per move, engine analyses) and commit at most once on release through the tab's one save; an orbit
   drag rebuilds the inspector once per frame. Negative controls: a save, a file and a log line per move; a rebuild per
   orbit move.
+- `tests/test_neon_lake_basin_mesh_bytes.py` — R-281: the basin mesh's float64 vertices and float32 upload bytes
+  keep the digests the per-element Python build made, for eleven test-owned lattices (plain, band, painted corners,
+  an L, scattered tiles at 60x40 and 180x120), and the marks stay every lattice point row after row.
 - `tests/test_neon_lake_brush_reach.py` — Neon Lake's brush over the presented frame of every shipped preset: all land
   on the authored grid is paintable; land drawn past the grid (continuation / far hills) is refused today (strict
   xfail on "every visible land point paintable", 1B.5 open).

@@ -131,8 +131,9 @@ Steps
 
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed (ABI
    53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits: Shockwave
-   Grid's basin mesh, Waveform's floor PNG/slope decode, and Waveform's reduced draw rate. Use
-   `Docs/Future_Work/Native_Core_Vulkan_Audit.md`, the operator-session I/G6 findings, and N5.4's timing box below.
+   Grid's basin mesh (83 ms at most since 7 Dec, R-281), Waveform's floor PNG/slope decode, and Waveform's reduced
+   draw rate. Use `Docs/Future_Work/Native_Core_Vulkan_Audit.md`, the operator-session I/G6 findings, and N5.4's
+   timing box below.
    - [ ] Reproduce the remaining swap gap with the same recording/settings; separate GUI resource work, route wait and
      native preparation before changing an owner. Cadence, swap interval and the Quick pacer remain untouched. Method
      (N5.4's Layer T, `7b0663cf5`): the 23 Nov comparison measured 50.0 / 77.2 / 51.4 draws per second across
@@ -141,15 +142,6 @@ Steps
      request, swap and next Qt frame-begin, and attribute the wait before any scheduling change (evidence indexed in
      `Docs/Reference/Benchmarks.md`; reference figures under "Resume here"). The first-entry resource work is part of
      it: Waveform's floor PNG/slope decode still runs on the GUI edge and Shockwave Grid builds its basin mesh there.
-   - [ ] Neon Lake preset switches freeze the GUI (operator's run, 7 Dec 15:40:41-15:41:09: Custom, Silver Inlet, Red
-     Sun Desert, Aurora Fjord). (1) Each switch rebuilds the basin mesh in Python on the GUI thread
-     (`shockwave_grid_program.meshes` -> `basin_mesh_vertices`, the painted-reach path); every preset has its own mesh
-     key, so the rebuild is due, its cost is not: alone at 180x120 cells, Red Sun Desert 1.5 s (121 painted tiles,
-     20.6 MB), Aurora Fjord 0.55 s, Silver Inlet 0.43 s; the stall sampler caught 0.2-1.8 s stalls in it. Candidates
-     (none chosen): the build vectorised (the same float32 bytes), or made off the GUI thread. (2) An 8.2 s freeze from
-     15:40:47 to 15:40:55, right after the switch to Custom: the GUI thread in native code (no Python frame), no
-     main-process log line, the worker process unaffected, GC ruled out (longest 162 ms). Cause unknown: a native-stack
-     capture while the switch is reproduced.
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
    further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
