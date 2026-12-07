@@ -207,6 +207,20 @@ Steps
   (operator's choice: the option best architecturally and least likely to cause issues), so Settings, the Studio and
   Gmail's Authorize browser come over the paused displays; the taskbar may show over them while Settings is open.
   `tests/test_settings_owner_band.py` proves it on real Win32 windows kept off screen, with negative controls.
+- [~] Settings' and the Studios' taskbar button, awaiting the operator's native confirmation (operator, 7 Dec: owned by
+  a display window they had none, and with the displays out of the topmost band a lost one could not be reached; the
+  saver itself never has one). `own_window` gives them `WS_EX_APPWINDOW` at every show; tool windows never take it.
+  To confirm: Settings and a Studio opened from the paused saver each show a taskbar button with the SRPSS icon, the
+  displays none.
+- [ ] Neon Lake preset switches freeze the GUI (operator's run, 7 Dec 15:40:41-15:41:09: Custom, Silver Inlet, Red Sun
+  Desert, Aurora Fjord). (1) Each switch rebuilds the basin mesh in Python on the GUI thread
+  (`shockwave_grid_program.meshes` -> `basin_mesh_vertices`, the painted-reach path); every preset has its own mesh key,
+  so the rebuild is due, its cost is not: alone at 180x120 cells, Red Sun Desert 1.5 s (121 painted tiles, 20.6 MB),
+  Aurora Fjord 0.55 s, Silver Inlet 0.43 s; the stall sampler caught 0.2-1.8 s stalls in it. Candidates (none
+  chosen): the build vectorised (the same float32 bytes), or made off the GUI thread. (2) An 8.2 s freeze from 15:40:47
+  to 15:40:55, right after the switch to Custom: the GUI thread in native code (no Python frame), no main-process log
+  line, the worker process unaffected, GC ruled out (longest 162 ms). Cause unknown: needs a native-stack capture
+  while the switch is reproduced.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 

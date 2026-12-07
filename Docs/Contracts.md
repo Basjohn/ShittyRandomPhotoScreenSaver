@@ -21,7 +21,10 @@ leave the topmost band when it opens and return when it ends, on every end path 
 Studio opened from it, is owned by the display window on the primary screen and comes over the paused displays;
 what Settings opens in other programs (Gmail's Authorize browser, the About links, Explorer) comes over them too,
 and so can the taskbar while the session lasts. An owned window follows its owner's real band
-(`ui/settings_owner.own_window`): should the displays stay topmost, Settings joins them there.
+(`ui/settings_owner.own_window`): should the displays stay topmost, Settings joins them there. An owned window has no
+taskbar button, so the owner gives Settings and the Studio one back (`WS_EX_APPWINDOW`, set at every show because Qt
+rewrites the style when a flag changes; `core/windows/taskbar_button.py`); the display windows, tool windows, never
+have one (operator, 7 Dec: the saver never has a taskbar presence, Settings and the Studios always do).
 GC: thaw before the retirements, one collection after them and before the unpark, freeze when the exit's reveal ends
 (`tests/test_settings_exit_renewal.py`). Geometry edits use existing
 retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.

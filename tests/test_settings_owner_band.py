@@ -231,3 +231,129 @@ def test_outside_a_session_nothing_is_owned_or_changed(qtbot):
     qtbot.addWidget(dialog)
     assert not settings_owner.own_window(dialog)
     assert not dialog.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+
+
+# ------------------------------------------------------------------------------------------------ the taskbar button
+# An owned window has no taskbar button; Settings and the Studios must have one (operator, 7 Dec: with the displays
+# out of the topmost band while paused, a lost Settings or Studio window could not be reached again), and the saver's
+# display windows never. These windows are never shown on screen: the show is the Qt show event the owner filters
+# (sent by Qt before the native window becomes visible, the test below), and the style is read from the native window.
+
+_WS_EX_APPWINDOW = 0x00040000
+
+
+def _app_window(hwnd: int) -> bool:
+    return bool(_user32().GetWindowLongPtrW(hwnd, _GWL_EXSTYLE) & _WS_EX_APPWINDOW)
+
+
+def _qt_show_event(window) -> None:
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtGui import QShowEvent
+
+    QCoreApplication.sendEvent(window, QShowEvent())
+
+
+def _studio_like_window() -> QWindow:
+    studio = QWindow()
+    studio.setFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)   # as the Studio's surface sets them
+    studio.setGeometry(0, 0, 160, 120)
+    return studio
+
+
+@pytest.mark.parametrize("kind", ["settings", "studio"])
+def test_an_owned_settings_or_studio_window_has_its_taskbar_button_at_every_show(qtbot, display_owner, kind):
+    if kind == "settings":
+        window = QDialog()
+        window.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        qtbot.addWidget(window)
+        assert settings_owner.own_window(window)               # makes its native window, as the session does
+        hwnd = lambda: int(window.winId())                      # noqa: E731
+    else:
+        window = _studio_like_window()
+        assert settings_owner.own_window(window)               # before its native window, as the surface calls it
+        window.create()
+        hwnd = lambda: int(window.winId())                      # noqa: E731
+    try:
+        assert not _app_window(hwnd())                          # owned and not yet shown: Qt sets no button style
+        _qt_show_event(window)
+        assert _app_window(hwnd())
+        # Qt rewrites the extended style when a flag changes (a widget's native window is even made again): the next
+        # show sets it again. The owner is topmost, so both took the stay-on-top hint (``own_window``).
+        if kind == "settings":
+            window.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, False)
+        else:
+            window.setFlag(Qt.WindowType.WindowStaysOnTopHint, False)
+        assert not _app_window(hwnd())
+        _qt_show_event(window)
+        assert _app_window(hwnd())
+        assert not _app_window(int(display_owner.winId()))      # the display window never has one
+        assert not _user32().IsWindowVisible(hwnd())            # never on screen
+    finally:
+        if kind == "studio":
+            window.destroy()
+
+
+def test_control_a_window_owned_without_the_owner_has_no_taskbar_button(qtbot, display_owner):
+    # The route before: the transient parent alone. Shown, it would have no button (the operator's defect).
+    window = QDialog()
+    window.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+    qtbot.addWidget(window)
+    window.winId()
+    window.windowHandle().setTransientParent(display_owner)
+    _qt_show_event(window)
+    assert not _app_window(int(window.winId()))
+
+
+def test_a_tool_window_never_takes_a_taskbar_button(qtbot):
+    # The display windows are tool windows (the saver never has a taskbar presence), as is a test's off-screen window.
+    display = QWindow()
+    display.setFlags(QuickWindowPolicy().flags() | Qt.WindowType.WindowDoesNotAcceptFocus)
+    display.create()
+    try:
+        settings_owner.keep_taskbar_button(display)
+        _qt_show_event(display)
+        assert not _app_window(int(display.winId()))
+    finally:
+        display.destroy()
+
+
+@pytest.mark.parametrize("kind", ["widget", "window"])
+def test_qt_sends_the_show_event_before_the_native_window_is_visible(qtbot, kind):
+    """What the owner's keeper rests on: at the show event the native window exists and is not yet visible, so the
+    style is in place when the shell reads it. Shown for real, off screen (a tool window: no button either way)."""
+    from PySide6.QtCore import QEvent, QObject
+
+    seen = []
+
+    class Probe(QObject):
+        def eventFilter(self, watched, event):
+            if event.type() == QEvent.Type.Show:
+                handle = int(watched.internalWinId() or 0) if kind == "widget" else int(watched.winId())
+                seen.append((handle, bool(handle) and bool(_user32().IsWindowVisible(handle))))
+            return False
+
+    if kind == "widget":
+        window = QDialog()
+        qtbot.addWidget(window)
+        keep_off_screen(window)
+        window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        window.resize(200, 150)
+        window.winId()
+    else:
+        window = QWindow()
+        window.setFlags(Qt.WindowType.Window | Qt.WindowType.WindowDoesNotAcceptFocus)
+        keep_off_screen(window)
+        window.setGeometry(0, 0, 160, 120)
+    probe = Probe(window)
+    window.installEventFilter(probe)
+    window.show()
+    try:
+        exposed = (lambda: window.windowHandle().isExposed()) if kind == "widget" else window.isExposed
+        qtbot.waitUntil(exposed)
+        assert seen and seen[0][0] and not seen[0][1]
+        native = int(window.winId())
+        assert _user32().IsWindowVisible(native)
+    finally:
+        window.hide()
+        if kind == "window":
+            window.destroy()
