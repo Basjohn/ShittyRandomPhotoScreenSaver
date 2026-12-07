@@ -30,11 +30,11 @@ def two_displays_with_an_unentried_family(qt_app, settings_manager, monkeypatch,
 _UNENTRIED = "abandonment_issues"
 
 
-def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bool):
+def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bool, dashboard: bool = False):
     from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
 
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: dashboard)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
     real_screens = QGuiApplication.screens
 

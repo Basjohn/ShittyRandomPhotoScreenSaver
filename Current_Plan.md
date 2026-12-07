@@ -169,9 +169,9 @@ Steps
    4. Done: the two runtime-observed classification gaps.
    5. Done: the four Qt precise-timer downgrade warnings (owners found; the one product owner fixed).
    6. Done: L4-a (nothing jumps outside the renewal's fade) and L4-d (recovery branches).
-   7. Remaining interaction cases: outside-effect labels (the parked Visualizer's monitor move, the typography class
-      and the real-dialog Undo/Redo check: done).
-   8. L5: L5-b, L5-d, L5-i (the Dashboard's closure).
+   7. Done: the remaining interaction cases (outside-effect labels, the parked Visualizer's monitor move, the
+      typography class, the real-dialog Undo/Redo check).
+   8. Done: L5-b, L5-d, L5-i (the Dashboard's closure; L5-j waits for a requested build).
    9. L2 leftovers (L2-b..L2-e boxes), the L3 audit findings and the clock Edit-box measurement.
    10. L7-a, L7-c, then L7-b and L7-d (closure, docs).
    11. "Settings window: remaining checks" (the lead's real-window pass; the 5 Dec batch's unread failures).
@@ -2056,8 +2056,14 @@ Checklist
 - Current route inventory: `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current route inventory". Standard
   interactive `/s` and Dashboard share session admission; Diagnostic retains legacy admission. `/p` is unimplemented;
   CONFIG has no display runtime. Studios and Guided Setup compose with the asynchronous session.
-- [ ] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists;
+- [x] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists;
   do not implement promotion again. Unsupported/restricted requests retain the documented labelled route.
+  Closed 7 Dec, no product change: L4 and L6 are closed; the open L3 items (step 7 item 9) are not Dashboard gates.
+  What is the Dashboard's own holds through the exit: the renewal keeps the display units (windows, window role,
+  input controllers), the renewed Reddit and Feeds cards come back with the forced Interaction Mode as a fresh
+  Dashboard start's do, and a renewed card's link opens in place with no exit (`tests/test_settings_dashboard_exit_l5b.py`,
+  both profiles; control: the saver's cards admit no pointer and its link hands off and leaves). Cited: shared
+  admission and the excluded routes (`tests/test_settings_session_l1.py`).
 - [x] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
   Done 7 Dec: through the real `main.run_config_session` with the real dialog (never shown) over a test-owned
@@ -2070,6 +2076,15 @@ Checklist
   compose existing park reasons. Use full recovery only for a demonstrated device/context/owner incompatibility after
   local recovery is exhausted, with a logged reason; no unconditional rebuild for geometry or power events. A
   topology change deferred while Settings was open is replayed after the close's renewal: prove the two compose.
+  Closed 7 Dec by audit, no product change and no new work (operator, 7 Dec: the plan is at close-out; no invented
+  items). Power and display-off/lock compose the park reasons and never rebuild (`tests/test_display_power.py`, the
+  renewal's power cases, `tests/test_settings_session_l1.py`). Placement, viewport, widget and Visualizer monitor
+  moves and work-area changes are retained retarget/reflow. Accepted as they are, all working: a monitor added or
+  removed, a resolution, DPI or primary change takes the labelled full rebuild (`monitor_topology`); a
+  `display.show_on_monitors` edit and an Interaction Mode toggle rebuild at the close with the logged refusal. A
+  monitor change deferred while Settings is open is replayed once after the close (state-machine tests); its rebuild
+  starts during the exit's fade-in, so that rare exit's renewal is discarded and the rebuild's own start-up reveal
+  follows; the end state is a fresh start. `PARK_REASON_COVERED` has no production setter (reserved).
 - [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen build, once, at the end of
   L5.
 
@@ -2316,8 +2331,14 @@ Checklist
   coalesced edit still pending at its open is written first. The Visualizers tab builds its sliders per mode page,
   so the recorded slider is the Widgets tab's (the same coalesced save). Proof with negative controls (the lost Undo
   reproduced; the late landing reproduced): `tests/test_settings_undo_guided_setup.py`.
-- [ ] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
+- [x] Trace current external-effect actions (cache clear, folder scan, account sign-in) and label any missing
   "applies immediately"/restart semantics. L7-c owns restart labels; never promise rollback of outside effects.
+  Done 7 Dec: every Settings control whose click acts outside the store (Clear Cache, Clear Selected Caches, Gmail
+  Save & Test, Authorize and Sign Out, Steam Connect ID, Connect API KEY, its key dialog's Save & Test and
+  Disconnect, Save Preset As, Save To <Preset>, Export/Import Visualizers, Export Settings) carries one shared
+  sentence (`ui/settings_outside_effects.py`) in its tooltip or confirmation; Add Folder only edits the store and
+  the check/test controls are read-only (left unlabelled). Proof: `tests/test_settings_outside_effect_wording.py`
+  (real dialog, never shown; negative control). The Studio QML tips and the key dialog are checked as text only.
 - A stale track's parked held frame is cosmetic and deferred in `Future_Work.md`, not an active correctness task.
 
 ### 1B.9 Settings and Studio window corners bleed (continues 1.9)
