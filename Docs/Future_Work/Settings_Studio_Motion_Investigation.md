@@ -349,7 +349,7 @@ changing the toggle uses the new value.
 | **Studio restoring the same Settings** | Conceal and reveal keep their native `SW_HIDE` and `SW_SHOWNOACTIVATE`. During the open fade Settings stays visible, and it is concealed only once the Studio is opaque. A failure or close mid-fade must still reveal Settings (`_fail` and `close_from` already reveal when `presence.concealed`). Add "reveal is a no-op while not concealed" coverage. |
 | **Two Studio windows during a swap** | Two native-hosted `QQuickWindow`s with viewports of different modes alive together. The multi-display hosts prove the core can host several windows, but this exact pairing needs a hidden-host test. The old window must stop requesting frames, and a close or failure during the swap retires both. |
 | **Lifecycle hygiene (R-270, AC-10)** | Animations are owned by the dialog or bridge and cancelled at close and generation change. No raw `QTimer.singleShot` with a delay. Closures are held weakly. `tests/test_lifecycle_hygiene_guards.py` must stay green. |
-| **Linux and WSL** | Fade is best effort. The slide is off on Wayland. Platform branches go through `core.platform_paths`. The Windows build is untouched by Linux. |
+| **Linux and WSL** | Decision 7 below: the Studio's reveal and fades are in-scene, so they run wherever the window has alpha (every Wayland compositor, X11 with a compositing manager; bare X11 cuts as today); Settings' fade is the window's opacity (X11 with a compositor; Wayland where honoured, else instant); the slide and its controls are Windows only. Platform branches go through `core.platform_paths`. The Windows build is untouched by Linux. |
 | **Never Display 0, no presentation change** | All motion is in Settings and the Studio only. |
 
 ### Tests (behaviour, never authored values)
@@ -402,3 +402,11 @@ The operator's answers (7 Dec):
 6. Windows' own show transition is off on Settings and the Studio while Fade or Slide is on
    (`DWMWA_TRANSITIONS_FORCEDISABLED`), so it never stacks on ours; with both off it stays, as today. Decided by the
    lead: what the operator saw on 7 Dec was Windows' animation, as none of ours was built yet.
+7. Linux (the lead, 7 Dec, from the operator's "How will this work with the linux port?"): the Studio's content-ready
+   reveal and its fades use the shell root's opacity over a transparent window, so they need only window alpha (every
+   Wayland compositor, X11 with a compositing manager); bare X11 reveals at the first frame and cuts, as today.
+   Settings' fade uses window opacity (X11 with a compositor; Wayland where the compositor honours it, else instant).
+   The slide and its two controls are Windows only: Wayland clients cannot place windows, and X11 desktops animate a
+   map themselves (GNOME's zoom, KDE's effects) with no portable switch, so ours would stack. The cloak and the
+   transition attribute are Windows only. Proof: each branch by unit test here; WSL2 (WSLg, Wayland) at the next
+   Linux boundary on the operator's yes.

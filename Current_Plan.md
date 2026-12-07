@@ -161,6 +161,15 @@ Steps
      or Slide is on, Settings and the Studio window set `DWMWA_TRANSITIONS_FORCEDISABLED` before their first show, so
      Windows' animation never stacks on ours; with both off nothing changes. The study's B and C and its decisions 4-6
      carry the figures.
+   - Decided, the motion's Linux form (decided by the lead, 7 Dec, from the operator's "How will this work with the linux port?"):
+     the Studio's content-ready reveal and its fades are in-scene (the shell root's opacity over a transparent window),
+     so they run wherever the window has alpha: every Wayland compositor and X11 with a compositing manager; without
+     one (bare X11) the Studio reveals at its first frame and cuts, as today. Settings' fade is the window's opacity:
+     X11 with a compositor; on Wayland only where the compositor honours window opacity, else instant. The slide and
+     its controls are Windows only: Wayland clients cannot place a window, and on X11 the desktop's own map animation
+     (GNOME's zoom, KDE's effects) would stack on it with no portable way to turn it off. The DWM cloak and transition
+     attributes are Windows only (`core.platform_paths` branches; Linux imports nothing of them). Linux is proved by
+     unit tests of each branch here and on WSL2 (WSLg, Wayland) at the next Linux boundary, on the operator's yes.
    - Rungs 1 and 2 are merged (7 Dec): the keys and the Window Motion group; the Studio's content-ready reveal (shown
      cloaked, revealed when its preview drew or at the 1.5 s bound, the old window held through a mode switch). The
      cloaked window's early taskbar button is accepted (operator, 7 Dec: "The button appearing on the taskbar is
