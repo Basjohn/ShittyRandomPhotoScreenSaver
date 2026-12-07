@@ -85,6 +85,8 @@ class QuickDisplayPresenter:
         self._custom_widget_ids: set[str] = set()
         self._external_stack_obstacles: tuple[DisplayStackObstacle, ...] = ()
         self._fixed_stack_widget_ids: set[str] = set()
+        # Cards whose family is retiring right now (R-276): their own geometry signals and the reflow skip them.
+        self._retiring_widget_ids: set[str] = set()
         self._layout_observer: Callable[[str, OverlayWidgetGeometry], None] | None = None
         self._layout_suspended = 0
         self._layout_reflow_active = False
@@ -158,9 +160,9 @@ class QuickDisplayPresenter:
         live and continue to update the unstacked base used by stacking.
         """
 
-        if self._retired:
-            return
         identity = str(widget_id)
+        if self._retired or identity in self._retiring_widget_ids:
+            return
         if identity in self._base_geometries and not self._authored_layout_enabled:
             return
         self._base_geometries[identity] = geometry
@@ -556,8 +558,16 @@ class QuickDisplayPresenter:
             raise RetainedRuntimeIncoherenceError(
                 f"ordinary live retirement lost geometry binding: {identity}"
             )
-        if not self._binder.retire_widget(identity):
-            return False
+        # Fence the card for the length of its family's retirement (R-276): the host detaches the card's QML item
+        # (``setParentItem(None)``), which emits the card's own preferred-size signal synchronously while its binding
+        # is still connected. That signal must reach neither the authored-layout observer nor the card's sink nor a
+        # reflow; a reflow from a sibling skips the card too. A refusal leaves every record as it was.
+        self._retiring_widget_ids.add(identity)
+        try:
+            if not self._binder.retire_widget(identity):
+                return False
+        finally:
+            self._retiring_widget_ids.discard(identity)
 
         # Disconnect the preferred-size QML signal and sever the binding's Python
         # callback/sink closures before dropping presenter ownership.  Merely
@@ -695,7 +705,7 @@ class QuickDisplayPresenter:
     ) -> None:
         """Project one binding's effective rectangle through ordinary stacking."""
 
-        if self._retired:
+        if self._retired or widget_id in self._retiring_widget_ids:
             return
         observer = self._layout_observer if self._authored_layout_enabled else None
         if observer is not None:
@@ -750,6 +760,7 @@ class QuickDisplayPresenter:
             if (
                 widget_id in self._custom_widget_ids
                 or widget_id in self._fixed_stack_widget_ids
+                or widget_id in self._retiring_widget_ids
             ):
                 continue
             geometry = self._base_geometries.get(widget_id)

@@ -127,7 +127,8 @@ class _Rig:
         other_index = 1 - view_index
         self.clock_unit, self.factory = _clock_unit(qt_app, settings.get_widgets_map(), generation=1101,
                                                     screen_index=other_index)
-        assert self.clock_unit.presenter.bound_widget_ids == ("clock",)
+        assert self.clock_unit.presenter.bound_widget_ids == tuple(
+            widget_id for widget_id in ("clock", "clock2", "clock3") if settings.get(f"widgets.{widget_id}.enabled"))
         self.menus: dict[int, tuple] = {}
         screens = {index: _screen(f"logical-{index}", index * WIDTH) for index in (0, 1)}
 

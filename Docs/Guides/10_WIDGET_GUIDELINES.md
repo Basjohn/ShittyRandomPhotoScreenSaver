@@ -186,7 +186,11 @@ provider with old capability flags.
 A worker completion is legal only if relevant identities still match, e.g. runtime generation, owner/service
 generation, request generation, account/location/feed/provider identity, activation identity.
 
-Stale work may physically finish; it becomes a fenced no-op. Model retirement makes later callbacks harmless.
+Stale work may physically finish; it becomes a fenced no-op. Retirement fences the callbacks that arrive after it,
+not the ones Qt emits synchronously during it: detaching a retained item (`setParentItem(None)`) emits its size
+signals while the item's own geometry binding is still connected, and they reach the owner's observers, sinks and
+reflow (R-276). An owner fences the retiring identity for the length of the retirement, then disconnects
+(`QuickDisplayPresenter.retire_live_custom_layout_item`).
 
 ### Last-good cache policy
 
