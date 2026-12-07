@@ -167,7 +167,7 @@ Steps
    2. Done: PAUSED and the dim hold until the renewed layer's fade-in has finished (box under "Live settings L4").
    3. Done: L6-b (first authoritative frame) and L4-b (interruptions of the renewal's fade).
    4. Done: the two runtime-observed classification gaps.
-   5. The four Qt precise-timer downgrade warnings, owners first (same section).
+   5. Done: the four Qt precise-timer downgrade warnings (owners found; the one product owner fixed).
    6. L4-a (what still jumps outside the renewal's fade), then L4-d (recovery branches).
    7. Remaining interaction cases: the parked Visualizer's monitor transfer proof, the typography rebuild class, the
       real-dialog Undo/Redo check, outside-effect labels.
@@ -2245,9 +2245,18 @@ Checklist
   presentation (`TRANSITION_MENU`, refreshed per edit and at the close). Proof with negative controls:
   `tests/test_settings_live_classification_gaps.py`. The section's other keys (OSD typography and bar, `transitions.*`
   besides activation) still rebuild: L7-a.
-- [ ] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
+- [x] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
   1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
   timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.
+  Owners (7 Dec): 1,770,619 ms is the Weather runtime's refresh (30 minutes less 29 s of its jitter) through
+  `ThreadManager.schedule_recurring`, which made every recurring timer precise; Windows multimedia timers accept no
+  period above 1,000,000 ms, so Qt warned and downgraded it at every start. Fixed: precise up to that bound, coarse
+  beyond (`recurring_timer_type`; what Qt's downgrade gave, without the warning; no deadline affected, the refresh
+  carries its own two minutes of jitter). Test with a control: `tests/test_thread_manager.py`. The 20 ms (twice) and
+  5 ms came at the Settings dialog's show (05:52:04.1-.5, with its geometry restore and glass backdrop): no product
+  timer, QML Timer or QQuickWidget runs at those intervals then (the dialog's AnimationManager is 16 ms and started
+  at 05:52:31), so they are Qt Widgets' own timers inside the dialog (Qt makes a coarse timer of 20 ms or less precise
+  on Windows); a downgrade there only coarsens a dialog animation step. No product contract affected; nothing changed.
 - [ ] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
   between available displays must use the existing retained transfer owner. Hidden Arrange move/size/reset, ordinary
   placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned only by L5-i.

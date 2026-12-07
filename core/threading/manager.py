@@ -69,6 +69,17 @@ def _task_log_extra(category: str, *, sidecar_only: bool = False) -> dict[str, o
     return extra
 
 
+#: The longest period a Windows multimedia timer (Qt's precise timer there) accepts (``TIMECAPS.wPeriodMax``). Qt warns
+#: and downgrades a longer precise timer to a coarse one (the Weather refresh's 30 minutes did at every start).
+PRECISE_TIMER_MAX_MS = 1_000_000
+
+
+def recurring_timer_type(interval_ms: int) -> Qt.TimerType:
+    """A recurring timer's type: precise up to ``PRECISE_TIMER_MAX_MS``, coarse beyond it (what Qt's downgrade gives,
+    without the warning; at that length Qt keeps a coarse timer to whole seconds)."""
+    return Qt.TimerType.PreciseTimer if int(interval_ms) <= PRECISE_TIMER_MAX_MS else Qt.TimerType.CoarseTimer
+
+
 def _qt_dispatch_available() -> bool:
     """Return whether creating or delivering Qt work is still safe."""
 
@@ -1911,7 +1922,7 @@ class ThreadManager:
 
         timer._srpss_release_callback = _release_callback
         timer_ref[0] = timer
-        timer.setTimerType(Qt.TimerType.PreciseTimer)
+        timer.setTimerType(recurring_timer_type(interval_ms))
         timer.timeout.connect(_invoke)
         timer.start(max(1, int(interval_ms)))
         

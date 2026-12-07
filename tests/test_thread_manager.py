@@ -1172,3 +1172,37 @@ def test_expected_task_cancellation_is_accounted_as_cancelled_not_failed():
     finally:
         original_executor.shutdown(wait=False, cancel_futures=True)
         manager.shutdown()
+
+
+def _recurring_timer_warnings(qt_app, interval_ms: int, timer_type=None):
+    """Qt's messages while a recurring timer of ``interval_ms`` is scheduled (``timer_type``: forced, the control)."""
+    from PySide6.QtCore import qInstallMessageHandler
+
+    messages: list[str] = []
+    previous = qInstallMessageHandler(lambda _level, _context, text: messages.append(text))
+    manager = ThreadManager()
+    try:
+        timer = manager.schedule_recurring(interval_ms, lambda: None, description="precision bound probe")
+        if timer_type is not None:
+            timer.stop()
+            timer.setTimerType(timer_type)
+            timer.start(interval_ms)
+        qt_app.processEvents()
+        return timer.timerType(), [text for text in messages if "precise timer" in text]
+    finally:
+        qInstallMessageHandler(previous)
+        manager.shutdown()
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows multimedia timers")
+def test_a_recurring_timer_past_the_multimedia_maximum_is_coarse_and_draws_no_downgrade_warning(qt_app):
+    """The operator's run of 6 Dec: the Weather refresh (30 minutes less its jitter) asked for a precise timer Windows
+    cannot give (``wPeriodMax``), so Qt warned and downgraded it at every start. Past the bound it is coarse; up to it,
+    precise as before."""
+    from PySide6.QtCore import Qt
+
+    assert _recurring_timer_warnings(qt_app, 1_770_619) == (Qt.TimerType.CoarseTimer, [])
+    assert _recurring_timer_warnings(qt_app, manager_module.PRECISE_TIMER_MAX_MS)[0] == Qt.TimerType.PreciseTimer
+    # Control: the same interval forced precise draws Qt's downgrade warning.
+    _type, warnings = _recurring_timer_warnings(qt_app, 1_770_619, Qt.TimerType.PreciseTimer)
+    assert warnings and "1770619" in warnings[0]
