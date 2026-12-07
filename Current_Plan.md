@@ -229,10 +229,21 @@ Context
 - Gates for every box: an exact optimisation passes its touched layers' stored digests and the reactivity store compare
   unchanged; a lossy one (render scale, fewer samples) is shown to the operator with stills before it lands. Each box
   records GPU ms, GPU %, clock and fps before and after on D1, under whatever load runs.
-- The boxes below follow reward (operator, 7 Dec: "Waveform and Neon Lake currently perform the worst"): 8.W, with
-  Neon Lake's draw rate in the same attribution (N5.5: 63.1 a second on Vulkan against 89.7 on OpenGL, the same
-  symptom as Waveform's 52.6 against 83.6 while Sphere holds 89.8), then 8.3 (Neon Lake's scene cost), then 8.V.
+- The boxes below follow reward (operator, 7 Dec: "Waveform and Neon Lake currently perform the worst"): 8.W, then 8.3
+  (Neon Lake's scene cost), then 8.V.
   Step 6's pipeline warm-up (ABI 59) changed neither mode's per-frame cost: it moves a switch's compiles only.
+- **Attribution (lead, 7 Dec; D1, idle, expanded card at 3840x2160, `anything_mixed2`, Usu wallpaper; Qt's whole frame
+  under `--gpu-pass-timing` and PresentMon, Tooling.md 4.1; `display/d1_run/20261207_w8b_*`):** both heavy modes draw
+  86.6-89.6 a second at idle (Waveform 86.6, Neon Lake 89.6; 29 Nov: 52.6 and 63.1). Per frame at 2.4-2.8 GHz: Neon
+  Lake's Qt frame 3.85 ms, its surface 3.78, the process's GPU busy (PresentMon) 4.19; Waveform's Qt frame 3.61, surface
+  3.53. The GPU cost is the mode's own surface; outside it ~0.35 ms (the present copy, the job thread). Windows' engine
+  counter reads 48-54 % (5.4-6.0 ms a frame) against PresentMon's 4.2 ms, and the 75-82 % read earlier the same evening
+  ran beside GPU test runs: judge by `gpu_frame`, `surface` and PresentMon's `GPUBusy`, never the engine counter alone.
+  The window presents `Composed: Copy with GPU GDI` (DWM composes Display 1, display latency ~30 ms): presentation is
+  off limits, recorded as a fact only. CPU: the main process 45-72 % of a core (8.V).
+- Idle is the best case (operator, 7 Dec: "this is only without any load which is unrealistic for most users"): the
+  cuts are per-frame GPU and CPU cost, which is what a loaded machine feels; a draw rate under a game's load is measured
+  with `--load game60` after the operator's yes.
 - **Accepted reactivity references (operator, 1 Dec; not live work):** use the eight protected High/Vulkan L/P sets and
   accepted proofing in `Docs/Guides/Fast_Reactivity_Baselines.md`; routine verification selects affected
   mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading replacement follows section 11.1.
@@ -247,12 +258,12 @@ Context
 
 Checklist
 
-- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Two halves, cadence untouched: (a) the draw rate, 52.6 a second on
-  Vulkan against 83.6 on OpenGL from the same 90 revisions a second (29 Nov, D1, `anything_mixed2`; Sphere on the same
-  Vulkan loop draws 89.8, so the wait is Waveform's route): step 6's box owns the attribution (UpdateRequest delivery,
-  the native request, swap and next frame-begin), and the fix lands at the route's owner, never by changing the
-  publication rate, swap interval or pacer; (b) its GPU cost, 3.93 ms a frame at 4K expanded (29 Nov survey), then the
-  floor PNG/slope decode off the GUI edge (step 6). Fidelity by stored digests, reactivity by the store compare.
+- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched: (a) its GPU cost, the surface 3.53 ms a
+  frame at 4K expanded (7 Dec attribution above; 3.93 in the 29 Nov survey), split per pass with
+  `visualizer_live_check.py --gpu-units` and cut exactly first; (b) the floor PNG/slope decode off the GUI edge (step
+  6); (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
+  `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by
+  stored digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
@@ -265,12 +276,12 @@ Checklist
   too much for a curve. Find and rank what every frame pays outside the mode's passes (the native surface and its
   composite, the Quick scene's whole-window render, card materials, widgets, the background presenter, the swapchain
   format, extra copies or resolves) and fix it at its owner.
-  - [ ] Round 2 residuals (8.6 folded in, same mechanism; exact lobe sharing and opaque-cover rejection are landed): (a)
-    attribute the time outside the timed command buffer (present path, waits, other passes: ETW/GPU trace with Windows'
-    own tools); (b) every full-screen 4K layer that is static or hidden between Visualizer frames: skip what the mode's
-    output covers opaquely (exact), fold static layers, drop clears a pass fully overwrites (exact); (c) any further
-    provably exact Devcurve per-pixel cut after the landed shared-lobe sampling; a 2x2 lobe skip is lossy and waits for
-    8.9. No mode is "too complex" for a 4090: every figure is our code's.
+  - [ ] Round 2 residuals (8.6 folded in, same mechanism; exact lobe sharing and opaque-cover rejection are landed; the
+    time outside the timed command buffer is attributed, 7 Dec above: ~0.35 ms, and the window is composed by GDI copy,
+    not flipped as 29 Nov's DWM reading suggested): (b) every full-screen 4K layer that is static or hidden between
+    Visualizer frames: skip what the mode's output covers opaquely (exact), fold static layers, drop clears a pass fully
+    overwrites (exact); (c) any further provably exact Devcurve per-pixel cut after the landed shared-lobe sampling; a
+    2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090: every figure is our code's.
   - [ ] Composite zero-texel discard (built, merged with step 6): its `native_stream_player` identity run; the live A/B
     goes with 8.0's next D1 take.
   - [ ] Lever (c), the mode straight into Qt's pass instead of through the 4K RGBA8 surface (a rounding change that
@@ -333,9 +344,10 @@ Checklist
     DLSS/FSR/reconstruction controls without a newly measured transition-specific problem and operator approval. Mesh
     shaders, subgroup operations, raw Vulkan, descriptor indexing, attachment load/store policy and other implementation
     mechanisms are **not** user controls merely because they exist.
-- [ ] 8.3 Neon Lake's scene run, 6.60 ms (seven passes into one 4x MSAA 4K target with three colour outputs and depth):
-  split it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). With it the
-  63 fps draw rate (N5.5's box).
+- [ ] 8.3 Neon Lake's scene run (seven passes into one 4x MSAA 4K target with three colour outputs and depth): the
+  surface is 3.78 ms a frame at 4K expanded and boost clocks (7 Dec attribution above; 6.60 in the 29 Nov survey). Split
+  it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). Its draw rate is
+  89.6 a second at idle (63 on 29 Nov); under load it goes with 8.W (c).
   - [ ] Round 2 (a successor from the journal): the reflected sky is a function of direction, so
     evaluate it once a frame into a direction-parameterised sky map the glass and water sample (and the sky background
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
@@ -1044,10 +1056,6 @@ Checklist
     a defect differs between the backends before judging it; Vulkan's own P stays the acceptance.
 - [ ] N5.5 Neon Lake residuals (the mode is native and registered on Vulkan; the lower strictness of the proof
   guide's section 5 applied).
-  - [ ] Neon Lake draws 63.1 a second on Vulkan (Display 1, no load, 12.63 ms swap gap median, p90 22.52, no
-    hitches) against 89.7 for the Python route on OpenGL; Extruded Spectrum and Sphere hold 89-90 on Vulkan. Not a
-    stability fault: attribute with the Vulkan path's CPU cost and Neon Lake's GPU budget (section 1's step 8).
-    Evidence `visualizers/shockwave_grid/step4_d1/20261129_t_vulkan`.
   - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
     the owner only if it is a structural class (flicker, missing or extra geometry).
   - [ ] Side notes found before the port, not gates: NVIDIA reports `uTerrainDelta` active in programs that never

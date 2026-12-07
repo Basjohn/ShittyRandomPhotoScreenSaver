@@ -13,7 +13,8 @@ nanoseconds (the unit ``GL_TIME_ELAPSED`` reports), summarised there as median, 
 Admission: ``--gpu-pass-timing`` (``core.diagnostics.experiment_flags``), and only with a frame trace to write into
 (``gpu_pass_timing_wanted``). The backend owner (``rendering.quick.bootstrap``, N2.7) switches each window host's timer on
 when this admits it and drains it into the trace at the window's presented frames (queued to the GUI thread); window
-hosts exist only on the Vulkan rehearsal path.
+hosts exist only on the Vulkan rehearsal path. Admitted, the owner also creates each product window's QRhi with
+timestamps before its first show (step 8.0), so the frame figure (Qt's whole command buffer) sits beside the passes.
 """
 from __future__ import annotations
 

@@ -328,6 +328,8 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
         window.frameSwapped.emit()
         qt_app.processEvents()
         assert calls == ([("timer", True), ("drain", True, ("sample",))] if admitted else [])
+        # Step 8.0: Qt's whole frame is timed too (its QRhi created with EnableTimestamps), only when admitted.
+        assert window.graphicsConfiguration().timestampsEnabled() is admitted
     finally:
         ef.override_active_flags_for_testing(None)
         window.deleteLater()

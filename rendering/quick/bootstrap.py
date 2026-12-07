@@ -924,6 +924,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
             if sys.platform == "linux":
                 _refuse_linux_start(_owner.backend.api, "the window has no native host", window_failure=True)
             return None
+        _time_whole_frames(window)
         try:
             host = core.attach_host(window)
         except Exception as exc:
@@ -941,6 +942,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         return host
     if sys.platform == "linux":
         _connect_linux_vulkan_failure(window)
+    _time_whole_frames(window)
     try:
         if core is None:
             raise RuntimeError("no native core: start_quick_backend() runs after the application and before any "
@@ -966,15 +968,35 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
     return host
 
 
+def _gpu_pass_timing_sink() -> Any:
+    """The frame trace ``--gpu-pass-timing`` writes into (N2.6), or None when the timer is not admitted."""
+    from core.diagnostics.experiment_flags import active_experiment_flags
+    from core.performance.frame_trace import current_frame_trace
+    from rendering.native.gpu_timing import gpu_pass_timing_wanted
+
+    sink = current_frame_trace()
+    return sink if gpu_pass_timing_wanted(active_experiment_flags(), sink) else None
+
+
+def _time_whole_frames(window: Any) -> None:
+    """Admitted by ``--gpu-pass-timing`` (N2.6, step 8.0): Qt's QRhi for ``window`` is created with EnableTimestamps, so
+    the host's GPU timer also reads Qt's whole frame (``GpuPassKind::Frame``, the trace's ``frame`` kind) beside the
+    core's own passes. Set before the window's first show and before the core hands it its device (the device keeps the
+    window's configuration). Not admitted, the window's configuration is untouched and Qt creates no query objects."""
+    if _gpu_pass_timing_sink() is None:
+        return
+    config = window.graphicsConfiguration()
+    config.setTimestamps(True)
+    window.setGraphicsConfiguration(config)
+
+
 def _admit_gpu_pass_timing(window: Any, host: Any) -> None:
     """``--gpu-pass-timing`` with a frame trace (N2.6): the host's GPU timer on, drained into the trace on the GUI
     thread at each presented frame (queued). Not admitted, nothing is created or connected."""
-    from core.diagnostics.experiment_flags import active_experiment_flags
-    from core.performance.frame_trace import current_frame_trace
-    from rendering.native.gpu_timing import gpu_pass_timing_wanted, write_to_frame_trace
+    from rendering.native.gpu_timing import write_to_frame_trace
 
-    sink = current_frame_trace()
-    if not gpu_pass_timing_wanted(active_experiment_flags(), sink):
+    sink = _gpu_pass_timing_sink()
+    if sink is None:
         return
     from PySide6.QtCore import QObject, Qt, Slot
 
