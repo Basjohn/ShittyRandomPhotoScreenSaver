@@ -54,9 +54,10 @@ def test_camera_reset_tooltip_has_the_same_delayed_qml_clock():
 
 def test_surface_and_deep_light_authority_distinction_remains_explicit():
     source = read(ROOT/'rendering/gl_programs/extruded_bubble_scene.py')
-    render = read(ROOT/'rendering/quick/visualizer/implementations/extruded_bubble.py')
+    # The Python renderer is gone (5a023f75b): the native values bind the light's terms.
+    render = read(ROOT/'rendering/native/extruded_bubble_values.py')
     assert 'knobs["ray_source"] = knobs["light_source"]' in source
     assert 'ray_source=world_point(ray_path[:3])' in source
     assert 'light_on_screen(knobs["sun_below"]' in render
-    assert '"uRaySource": _floats(knobs["ray_source"])' in render
-    assert '"uRayEnd": _floats(knobs["ray_end"])' in render
+    assert '"uRaySource": floats(knobs["ray_source"])' in render
+    assert '"uRayEnd": floats(knobs["ray_end"])' in render

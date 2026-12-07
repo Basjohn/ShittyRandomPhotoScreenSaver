@@ -17,8 +17,14 @@ def test_oscilloscope_uses_instanced_beam_and_shared_scene_target() -> None:
     vertex_src = (SHADERS / "oscilloscope_beam.vert").read_text(encoding="utf-8")
     fragment_src = (SHADERS / "oscilloscope_beam_body.glsl").read_text(encoding="utf-8")
     block_src = (SHADERS / "oscilloscope_beam_block.glsl").read_text(encoding="utf-8")
-    assert "SceneTarget" in renderer_src
-    assert "glDrawArraysInstanced" in renderer_src
+    # The Python renderer's SceneTarget and glDrawArraysInstanced are gone (5a023f75b): the native route draws the beam
+    # as one instanced strip over the storage stream into the mode's overlay target, bloom and composite after it.
+    route_src = (ROOT / "rendering" / "quick" / "visualizer" / "native_route.py").read_text(encoding="utf-8")
+    beam = route_src[route_src.index('ModePass("oscilloscope_beam"'):]
+    beam = beam[:beam.index("\n    ]")]
+    assert "target=OSCILLOSCOPE_TARGET" in beam
+    assert 'instances="osc_segments"' in beam and 'storage=(("OscPoints", "osc_points"),)' in beam
+    assert 'topology="triangle_strip"' in beam
     assert "OscilloscopeFrame" in renderer_src
     assert "layout(std430, binding = 3)" in vertex_src
     assert "Emission" in fragment_src

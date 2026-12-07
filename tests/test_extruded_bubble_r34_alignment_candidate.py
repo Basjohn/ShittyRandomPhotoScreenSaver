@@ -94,9 +94,11 @@ def test_r34_aim_roundtrip_preserves_world_eye_with_camera_translation_precision
 
 def test_particle_width_maps_both_shader_populations_but_not_parent_fizz():
     shaders = (ROOT/'rendering/gl_programs/extruded_bubble_program.py').read_text()
-    render = (ROOT/'rendering/quick/visualizer/implementations/extruded_bubble.py').read_text()
+    # The Python renderer is gone (5a023f75b): the native values fill both populations from one read of the setting.
+    render = (ROOT/'rendering/native/extruded_bubble_values.py').read_text()
     assert shaders.count('uniform float uParticleSpread;') == 2
     for fragment in ('* 0.28 * uParticleSpread', '* 0.46 * uParticleSpread', '* 0.52 * uParticleSpread'):
         assert fragment in shaders
     assert 'spread = nominalRadius * (0.15 + along_ / reach * 0.8)' in shaders
-    assert render.count('"uParticleSpread": float(parameter(parameters, "extruded_bubble_particle_spread"))') == 2
+    assert render.count('spread = float(parameter(parameters, "extruded_bubble_particle_spread"))') == 1
+    assert render.count('"uParticleSpread": spread') == 2
