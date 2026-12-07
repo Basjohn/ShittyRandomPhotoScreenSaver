@@ -215,12 +215,12 @@ For reactivity regressions, use the durable Bubble/Visualizer contracts and Hist
 ## 5. Shell / clip
 
 Current modes are CARD + CARD_INTERIOR. Custom GL stays above card fill, below border and inside the rounded inner path.
-Use the selected render-node-local SDF/stencil host; do not revive the failed QSGClipNode handoff or shrink authored
+Use the native core's clip; do not revive the failed QSGClipNode handoff or shrink authored
 content geometry to hide bleed.
 
 ## 6. Geometry authority
 
-One presentation-neutral geometry record feeds retained shell, clip, render node, DPR and CUSTOM.
+One presentation-neutral geometry record feeds retained shell, clip, the native item, DPR and CUSTOM.
 
 Keep distinct:
 

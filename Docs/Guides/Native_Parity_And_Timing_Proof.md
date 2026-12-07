@@ -203,11 +203,11 @@ the smoke clip: Bubble's scatter bound, measured as 34 on the 5.5 s clip, reache
 the run. A mode the change cannot reach is not re-run. An all-mode run happens only after major work (a whole port, a
 3D mode) or a change with a likely knock-on effect on every mode (a shared pass, target or blend change), never after
 every C++ change. Parity is not re-measured on accepted modes; a guard checks they did not move (native before
-against native after, hashes, `--accepted`).
+against native after, hashes, `--against`).
 
 **The backstop for guards-only** (lead, 21 Nov): because a change judged unable to reach a mode may still reach
 it, one full gate over every accepted mode and transition runs once before the flip (NF), unattended by the lead:
-one full take per mode per backend with `--accepted`, every transition's pack row. Not before, not per change.
+one full take per mode per backend with `--against`, every transition's pack row. Not before, not per change.
 
 **Gates in general.** The lead runs batch gates unattended in the background, with references and native runs in
 separate processes and several takes at once. An agent runs its gate in the foreground (agents run nothing in the
@@ -363,8 +363,6 @@ ambiguous joins refuse revision metrics. The fast guide section 12 owns this ide
 ## 7. What exists
 
 - **Exists:**
-  - `owner_render_parity.py --references-only`: a mode's cached Python references drawn before it has a native route
-    (port preparation; the same key, so the port's first native run reads them);
   - `owner_render_parity.py`: `--recording`, frames spilled to disk, the switch moved to the end of a clip,
     `rule_a_halves`, `failed_frames` (only the first eight are listed in detail);
   - the per-mode `*_check.py` harnesses (rule (b));
@@ -387,18 +385,13 @@ ambiguous joins refuse revision metrics. The fast guide section 12 owns this ide
 - **The split this sets (lead, 21 Nov):** what changed decides the material.
   - How much to run for a port, an optimisation or a shared core change is section 3, which wins over anything
     here: a single optimisation pass gets the least proof that shows it works, and a shared core change on accepted
-    modes is a regression guard (one full take per mode it is likely to touch, with `--accepted`). Where a full take
-    is judged against the references, every frame is judged against
-    the cached Python references (a frame hash-identical to the accepted native baseline needs
-    no rejudge). Coverage windows never stand in for this. The run: `owner_render_parity.py --native --recording TAKE
-    --seconds 60 --references --accepted ACCEPTED.json`. Confirmed 21 Nov on Bubble, nightsolong, variant a: the
-    accepted run is the full replay (399.2 s, Python drawn and stored); with `--accepted`, 57.6 s (all 5,266 judged
-    frames hash-identical, kept); every frame judged against the cached reference, 208.2 s. Its controls are caught:
+    modes is a regression guard (one full take per mode it is likely to touch, with `--against`). Coverage windows never stand in for this. The run:
+    `owner_render_parity.py --native --recording TAKE --seconds 60 --against ACCEPTED.json` (every native frame
+    bit-identical to the accepted run; the Python references and their `--references` / `--accepted` flags went with the
+    Python renderer). Confirmed 21 Nov on Bubble, nightsolong, variant a, with the Python references then in use. Its controls are caught:
     `--shader-control ulp_ring` changes 2 frames on this route (2026, 2499), exactly the 2 rejudged; `--native-control
     shift` rejudges and fails all 5,313 Bubble frames with the switch and digests intact (R-243). Evidence:
     `.artifacts/evidence/native_core/fast_proof/20261121_split_*`.
-  - Python references: drawn once per take on the full continuous run and cached; redrawn only when their cache key
-    changes. The slow full-path replay (Python drawn alongside) exists only to draw or redraw them.
   - Coverage windows: for record- and settings-driven classes (settings sweeps, offers, partner and switch frames),
     where a full take per setting is unaffordable; the late-song window stays required.
   - Take length (operator, 22 Nov, after N5.4's runs): the per-reaction-mode, per-placement and control runs of a

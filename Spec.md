@@ -64,12 +64,12 @@ Python / QWidget application shell
 -> logical runtimes + models
 -> bounded presentation state
 -> one standalone threaded QQuickWindow per selected physical display
--> one retained Quick scene + inline QSGRenderNode custom GL
+-> one retained Quick scene + the native core's inline scene-graph items (custom GL/Vulkan drawn in the core)
 ```
 
 Hard: one accelerated runtime surface per selected display; standalone `QQuickWindow`, never `QQuickWidget`; threaded
-Quick scene graph; Settings may remain QWidget; business/runtime ownership remains Python; transition+visualizer GL
-remains inline in the one Quick scene; no permanent old/software presenter fallback.
+Quick scene graph; Settings may remain QWidget; business/runtime ownership remains Python; transition+visualizer drawing
+remains the native core's items inline in the one Quick scene; no permanent old/software presenter fallback.
 
 Visualizer process model (native core P2): the Visualizer's audio capture, DSP and
 logical tick run in one engine worker process (`WorkerType.VISUALIZER`, leased by the display's Visualizer owner and
@@ -374,18 +374,15 @@ Qt Quick presentation path.
 
 Current proof points:
 
-- `rendering/quick/transitions/implementations/block_spins.py` is a lazy Quick renderer that owns real mesh geometry,
-  context-local VAO/VBO/program resources, source/destination textures, depth-tested rendering and explicit
-  `release_resources()` cleanup;
+- `rendering/quick/transitions/implementations/block_spins.py` is a lazy Quick value owner that builds the BlockSpin
+  effect's real mesh geometry, depth-tested pass and source/destination textures as scene values (`rendering/quick/transitions/native_scene.py`) for the native core to draw;
 - `rendering/gl_programs/blockspin_program.py` is the OpenGL-free authored mesh/shader contract and already demonstrates
   3D positions/normals/UVs, transformed normals and bounded directional/specular treatment;
-- `rendering/quick/visualizer/implementation_registry.py` resolves a mode renderer lazily from the canonical Visualizer
-  descriptor and requires the `render()` + `release_resources()` implementation contract;
-- `rendering/quick/visualizer/render_host.py` and `rendering/quick/visualizer/clip_host.py` provide the accepted Quick GL
-  ownership/fence and preserve/restore relevant state including cull, depth and depth-write state around custom rendering;
+- `rendering/quick/visualizer/implementations/` holds each Visualizer mode's value owner (layout, shader levels, settings values), resolved lazily by
+  `rendering/quick/visualizer/native_route.py`; the native core draws every mode and no Python GL draw path remains;
 - `core/settings/visualizer_mode_registry.py` already defines the presentation-policy vocabulary including
   `CARD / CARD_INTERIOR` and `FRAMELESS / VIEWPORT_RECT`; the frameless geometry/clip path is covered by
-  `tests/test_qtquick_visualizer_geometry.py` and `tools/qtquick_visualizer_clip_smoke.py`;
+  `tests/test_qtquick_visualizer_geometry.py`;
 - `rendering/quick/render/gl_resources.py` and the existing implementation modules are the starting point for bounded
   context-local shader/program resource ownership.
 
@@ -1027,8 +1024,8 @@ launcher in Settings. `Docs/Reference/Visualizer_Studio.md` owns the contract.
 The Studio preview, its window and the release media draw through the screensaver's own native route
 (`rendering/quick/visualizer/native_route.py`) on both OpenGL and Vulkan: the preview is `ui/studio/native_viewport.py`
 and offscreen snapshots and media frames are drawn by `NativeFrameCapture`
-(`rendering/quick/visualizer/native_capture.py`). The Studio is offered on Vulkan for every ported mode. The Python
-viewport (`ui/studio/viewport.py`) is used only when the core refuses to host a window, and that logs ERROR.
+(`rendering/quick/visualizer/native_capture.py`). The Studio is offered on Vulkan for every ported mode. The Studio
+does not open when the core refuses to host a window (no Python viewport remains).
 
 Studio Rotate follows production capability admission (all current modes except Sphere). It turns the preview and
 its editing coordinates through the shared render contract, independently of camera/artwork and desktop CUSTOM

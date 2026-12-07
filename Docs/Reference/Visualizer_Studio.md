@@ -85,14 +85,14 @@ high-potential GPU primitives on the parallel track does not block NF.
 | Module | Owns |
 | --- | --- |
 | `ui/studio/registry.py` | `mode_id -> "module:Factory"` registrations; `has_studio`, `studio_modes`, `create_adapter`. Adapters import lazily, so an unopened Studio loads no mode code. The registry is the membership authority: docs and tests say "every registered Studio adapter", never a count. |
-| `ui/studio/adapter.py` | The adapter contract: `StudioModeAdapter`, `StudioEvaluator` / `StudioRenderer` protocols, `StudioCapabilities`, `StudioFixture` (kinds `REFERENCE`, `SYNTHETIC`, `RECORDED`), `StudioFraming` + `fill_extent`, `StudioNavigation` / `NavAxis`, `StudioPreview`, `RenderCard`, and `control_condition` (a registry control's `when` as Studio terms). |
+| `ui/studio/adapter.py` | The adapter contract: `StudioModeAdapter`, `StudioEvaluator` protocol, `StudioCapabilities`, `StudioFixture` (kinds `REFERENCE`, `SYNTHETIC`, `RECORDED`), `StudioFraming` + `fill_extent`, `StudioNavigation` / `NavAxis`, `StudioPreview`, and `control_condition` (a registry control's `when` as Studio terms). |
 | `ui/studio/technical.py` | A mode's technical (audio-analysis) controls as Studio properties with Settings' own keys, ranges, choices, labels and coercion; adapters call it instead of copying them. |
 | `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `QUIET_PEAK`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. |
 | `ui/studio/session.py` | `StudioEditSession`: hydrate from the canonical store, preview vs committed values, one commit per gesture, undo/redo/dirty. The store answers each commit with its canonical post-save snapshot. No Qt, no mode knowledge. |
 | `ui/studio/controller.py` | `StudioController` (single active instance, open → present → retire lifecycle) and `StudioBridge`, the only object QML sees. Bridge slots are plain methods (no `result=`), per the QML signal → result-slot crash rule. The bridge's `values` is a `StudioValueMap` (`QQmlPropertyMap`): each property id notifies on its own, so a changed value re-evaluates only the bindings that read it. |
-| `ui/studio/viewport.py` | Inline `QSGRenderNode` that draws the adapter's renderer straight into the window framebuffer on the render thread (no readback, no per-frame texture copy). Before drawing it clears the scene's region (the slot's scissor) to `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the viewport composites into a mode's transparent background or translucent edges. It applies the viewport slot's scene-graph clip (scissor), so a frameless mode that overflows its card in production (Extruded Spectrum, Sphere: up to the window) reaches the slot's edge, never the Studio chrome. Renderer created lazily and released on the render thread on `sceneGraphInvalidated` / node release. Snapshots (tiles, rendered cards, Copy Frame) use a second renderer instance, at most one per frame and only on request. |
+| `ui/studio/native_viewport.py` | `NativeStudioViewport`, the Studio's one viewport: each Studio frame is wrapped as the render snapshot the saver's scene hands its route and drawn by the native core through a `StudioVisualizerRoute` (the saver's `NativeVisualizerRoute`; every Studio frame is shown as one instant, a first frame before the framebuffer is shown at once, a reflecting mode's wallpaper is introduced settled). Under the viewport it paints `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the slot composites into a mode's transparent background or translucent edges. Snapshots (tiles, rendered cards, Copy Frame) are drawn by a second route in the process's hidden native host (`NativeFrameCapture`), at most one per frame and only on request. The viewport needs a window the core hosts; a degraded display opens no Studio. |
 | `ui/studio/transport.py` | Play/pause/scrub/loop on the Studio's own time. No timer: it advances on the surface's `afterAnimating` frame start and requests another frame only while playing. |
-| `ui/studio/surface.py` | `StudioWindowSurface` (visible window) and `OffscreenStudioSurface` (hidden `QQuickRenderControl` host used by tests and the capture tool). Same shell, same signals (`frameStarted`, `presented`, `closeRequested`, `lost`, `failed`). |
+| `ui/studio/surface.py` | `StudioShellHost` (QML engine, shell root and viewport in one `QQuickWindow`), `StudioWindowSurface` (visible window) and `HiddenStudioSurface` (the same shell in the native core's hidden host, used by tests and the capture tools). Same shell, same signals (`frameStarted`, `presented`, `closeRequested`, `lost`, `failed`). |
 | `ui/studio/settings_link.py` | `open_mode_studio` and `VisualizerSettingsStore`, the canonical store over the Visualizers tab (see §4), including Save To <Preset>. |
 | `core/settings/visualizer_preset_file.py` | Shape-preserving edits of an authored preset file (section merge, in-place patching, source-like formatting, `save_changes_to_preset`), shared by the preset repair tool and the Studio's Save To <Preset>. |
 | `ui/studio/presence.py` | `WindowPresence`: conceal/reveal the *same* Settings dialog without ending its `QDialog.exec()` loop (native `SW_HIDE` on Windows; zero opacity plus off-screen move elsewhere). |
@@ -157,7 +157,7 @@ reuses Settings' owners rather than restating them:
   text and trace colours checked on the well (`ui/studio/theme.py`).
 - **Viewport corners.** The viewport frame reaches 2 px past its column so the slot keeps its exact place and size
   (the scene's pixels are unchanged) while every slot corner lies inside the frame's rounded outline; the frame's
-  border is drawn over the scene (`viewportFrameBorder`), covering the slot's square corners. The render node, its
+  border is drawn over the scene (`viewportFrameBorder`), covering the slot's square corners. The viewport, its
   scissor and the saver's clip path are untouched.
 - **Tooltips.** Every `C.ToolTip` in the shell is Qt's one shared tooltip, styled once per Studio
   (`styleSharedToolTip`): the theme's raised surface made opaque, its outline and text, wrapped to at most
@@ -168,13 +168,13 @@ reuses Settings' owners rather than restating them:
 
 ## 3. Adapter contract
 
-An adapter supplies `schema()`, `scene_objects(values)`, `create_evaluator()` and `create_renderer()`; everything else
+An adapter supplies `schema()`, `scene_objects(values)`, and `create_evaluator()`; everything else
 is optional and defaults to "not offered":
 
 The viewport's Rotate control advances content clockwise by one quarter-turn in every mode whose production
 presentation policy admits it (all current modes except Sphere). This is per-open Studio preview state, initially
 zero; it does not change camera/art values, preset saves or desktop CUSTOM orientation. The viewport carries the
-selected turn explicitly through `RenderCard`, the production presentation resolver and `QuickVisualizerRenderFrame`.
+selected turn explicitly through the production presentation resolver and `QuickVisualizerRenderFrame`.
 Production shader/Scene3D orientation owns rendering, including the swapped logical extent at odd turns; the physical
 viewport remains unchanged. Handle and terrain-brush layers use the same logical basis with a matching quarter-turn
 item transform, so pointer input maps back into the authored scene. Copy Frame captures the selected orientation;
@@ -753,7 +753,7 @@ measures the frame-to-frame step of the mode's state across it against the steps
 restart at zero (no window, no renderer); `tools/studio_clip_length_cost.py` measures what a longer clip costs (size and
 each worker's time).
 `tools/waveform_studio_capture.py` renders any registered Studio (`--mode`, Waveform by default) through the hidden
-`OffscreenStudioSurface` against an in-memory store (nothing is saved), writing one PNG per workspace plus frame and
+`HiddenStudioSurface` against an in-memory store (nothing is saved), writing one PNG per workspace plus frame and
 evaluation timings. It never shows a window. Command examples live in `Docs/Reference/Harness_Index.md`.
 `tools/studio_shape_capture.py` renders a mode's shape instruments the same hidden way, driven by real mouse events:
 the instrument alone and at twice its pixels, at rest, hovered, held mid-drag (before release), selected, a lane's
@@ -765,7 +765,7 @@ it).
 
 1. Read `Docs/Guides/Visualizer_Change_Checklist.md`; the canonical control registry
    (`core/settings/visualizer_mode_settings.py`) stays the value and range authority.
-2. Implement the adapter in `ui/studio/<mode>_adapter.py` on the mode's production logical owner and renderer;
+2. Implement the adapter in `ui/studio/<mode>_adapter.py` on the mode's production logical owner;
    framed 3D modes reuse `ui/studio/framed.py` and the shared framed camera (`core/settings/framed_camera.py`).
 3. Register one line in `ui/studio/registry.py`.
 4. Add the coverage, parity and Settings round-trip tests; render evidence with the capture tool.

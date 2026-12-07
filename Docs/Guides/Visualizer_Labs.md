@@ -55,19 +55,18 @@ renderer retirement is still required before successful exit. See [Qt/QML observ
 Prove driver capture, resize, interleaved context ownership, failure cleanup and idempotent retirement at the shared
 boundary (`tests/test_lab_render_target.py`). Then prove the mode's same-scene low/high output and measured warm GPU
 cost; a successful FBO read is not visual or musical acceptance. Native Settings/runtime rendering and operator
-acceptance remain separate gates. Adopters include the Visualizer cost probes, the release-media Visualizer cases,
+acceptance remain separate gates. Adopters include the release-media Visualizer cases,
 Foundry's production visualizer captures and the Extruded Bubble composition lab.
 
 ## Bubble two-node gradient
 
-`.venv\Scripts\python.exe tools/labs/bubble_gradient_mapper_lab.py` opens the interactive control. Add
-`--capture tmp/bubble_gradient_mapper/prototype.png` for a finite control render plus wide/narrow/shifted fixtures.
-The shared `GradientMapper` uses semantic slider styling, independent Dark/Light nodes, keyboard fine movement, one
+The interactive lab (`tools/labs/bubble_gradient_mapper_lab.py`) was deleted with the Python Bubble renderer; the control
+lives in Settings and the Studio. The shared `GradientMapper` uses semantic slider styling, independent Dark/Light nodes, keyboard fine movement, one
 gesture commit and the existing undo interface. Normalized top-left content endpoints project through the actual
 content aspect: zero/one occur at Dark/Light and the physical blend normal matches their line. A minimum span prevents
 undefined coincident endpoints. Geometry is Qt-free in `core/gradient_geometry.py`.
 
-The lab uses the production Custom gradient settings/capture path, without a renderer-input override. Named
+Named
 recipes retain their existing pixels; custom endpoint persistence and compound recipe/node Undo are implemented.
 See `Docs/Reference/Bubble_Gradient.md` for the current contract.
 

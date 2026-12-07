@@ -28,11 +28,10 @@ diagonal at every aspect. The editor is labelled Custom Gradient even while a na
 
 Focused proof: `tests/test_bubble_gradient_nodes.py` crosses model/snapshot/import normalization, Settings gesture,
 save, latent-value and compound undo boundaries, plus actual GL pixel oracles for wide/narrow/shifted custom nodes
-at wide and tall aspects. `test_bubble_gradient_projection.py` compares every original recipe against the original
-shader formula on the native driver at three aspects, requiring byte-identical RGBA. Existing Bubble spec/runtime
+at wide and tall aspects (the Python shader-formula comparison `test_bubble_gradient_projection.py` went with the Python
+renderer). Existing Bubble spec/runtime
 and shared geometry tests retain the legacy version migration and endpoint admission contracts.
 
 The production Settings dialog was rendered at minimum logical1280×760 and actual DPR1.5 with file-backed Neon Mall
 and Pearl Blush themes; both node and coordinate rows fit. Captures under `tmp/bubble_gradient_native` are local
-diagnostic evidence, not operator acceptance. The lab `tools/labs/bubble_gradient_mapper_lab.py` now uses the actual
-Custom settings/capture/render path and remains useful for an isolated visual look; it has no renderer-input override.
+diagnostic evidence, not operator acceptance. The lab `tools/labs/bubble_gradient_mapper_lab.py` was deleted with the Python renderer.

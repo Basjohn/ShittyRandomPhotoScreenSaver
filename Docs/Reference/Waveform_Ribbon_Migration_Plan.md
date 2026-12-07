@@ -259,8 +259,8 @@ The lab's named recipes become the first presets, each one scene across quiet an
 Names are suggestions for the operator to rename.
 
 The shared preset store uses zero-based indices: displayed Preset 1/2/3 resolve stored 0/1/2. The native capture route is
-`tools/waveform_ribbon_capture.py --clip <recording.jsonl> --preset 1 --start 20 --duration 4 --fps 24
---output <new-directory> [--ffmpeg <explicit-executable>]`. It reanalyses original recorded PCM through the production
+`tools/waveform_studio_capture.py --clip <recording stem> --preset 1 --time <seconds> --output <new-directory>`
+(the Python `tools/waveform_ribbon_capture.py` and its video flags are deleted; the hidden native Studio surface draws the frame). It reanalyses original recorded PCM through the production
 worker and captures the real logical/frame/retained-render path; audio is not shifted to conceal response latency.
 
 ### Production ownership

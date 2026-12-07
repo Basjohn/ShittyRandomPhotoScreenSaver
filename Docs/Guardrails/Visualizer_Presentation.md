@@ -126,12 +126,9 @@ Disabled or unselected mode Settings bodies, frame runtimes and renderers stay l
 mode's logical state and consumer-owned resources do not remain parked for possible reuse unless a resource is genuinely shared
 infrastructure explicitly sanctioned by the Scene3D/resource contract.
 
-The render host (`rendering/quick/visualizer/render_host.py`) draws the active mode first and releases the inactive renderers
-after it, on the mode-boundary frame only, with a current context. A release that raises never reaches the frame: it is
-recorded once (lifecycle note and one log line), the renderer stays cached and accounted in the ownership snapshot, and the
-release is retried at the next mode boundary or at `release_resources`, never per frame. Before 7 Nov (checklist AC-04) the
-failure was re-raised on every frame and the active card stayed black until teardown;
-`tests/test_qtquick_visualizer_mode_retirement.py::test_a_failing_inactive_release_never_blacks_out_the_active_mode`.
+The native route (`rendering/quick/visualizer/native_route.py`) draws the active mode only and retargets its generic item's
+program between modes; the Python render host that released inactive renderers at the mode boundary went with the Python
+Visualizer draw.
 
 Dormancy coverage must scale from the canonical registry, so adding a mode automatically joins import/construction, logical
 advance/query, repeated-switch retirement and resource-ownership regression coverage.
@@ -567,15 +564,9 @@ Wallpaper pixels are opaque. The image-processing owners composite transparent s
 
 ### Presentation texture ownership (PR-04 native handoff)
 
-`PresentationTextureHost` is the only owner and deleter of presentation GL textures. The retained native background may
-borrow a resident texture only through `lend` and must `reclaim` it after `setTexture` has deleted the wrapper; a
-transition that ends retires with `release(keep_lent=True)`, and only a full `release` (the subtree is being torn down,
-context current) deletes lent textures. A `QSGTexture` made by `native_texture_bridge.wrap_gl_texture` never owns the GL
-name. Never add a second deletion registry, never delete a lent name while a wrapper can render it, never adopt across
-displays or sizes (`lend` checks identity and pixel size), and never let a fallback upload go unattributed
-(`native_background_*` telemetry). The bridge calls only Qt's exported `QSGOpenGLTexture::fromNative` on the loaded
-`Qt6Quick` module; do not widen it into a native presentation layer. No PySide release binds texture adoption, so a
-PySide upgrade is not a route to removing the bridge.
+The Python presentation texture host and its texture bridge (`PresentationTextureHost`, `native_texture_bridge`) are deleted
+and an import guard holds them gone (`tests/test_python_route_deleted.py`); the native core owns the presentation textures. Never
+add a second deletion registry for presentation GL textures, and never let a fallback upload go unattributed.
 
 
 ### Visualizer preset and technical settings ownership

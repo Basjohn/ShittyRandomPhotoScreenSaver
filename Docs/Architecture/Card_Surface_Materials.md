@@ -2,7 +2,7 @@
 
 Status: implemented 6 Nov 2026 (operator item "Widget card surfaces"), awaiting the lead's live check under game load
 and the operator's eyes. Captures, cadence and cost: `.artifacts/evidence/widgets/surfaces/20261106_surfaces/` (local
-evidence); code: `rendering/quick/render/surface_backdrop.py`, `rendering/quick/surface_backdrop_owner.py`,
+evidence); code: `rendering/quick/render/native_surface_backdrop.py`, `rendering/quick/surface_backdrop_owner.py`,
 `rendering/quick/widgets/surface_material.py`, `rendering/quick/qml/MaterialSurface.qml` and its shaders. This decision **supersedes** the 2 Sep 2026 rejection of runtime card
 materials (`Docs/Contracts.md` "Runtime card surfaces", `Spec.md` Widget Themes, `Docs/Guides/10_WIDGET_GUIDELINES.md`,
 `Docs/Guides/Custom_Style_Implementation.md`). The rejection record stays in git history

@@ -125,8 +125,8 @@ The open perceptual/freshness work is tracked only in the Physical acceptance ch
 
 - `rendering/transition_registry.py` owns identities/activation participation; `core/settings/default_settings.py` owns values, with existing Settings UI/model/schema integration.
 - `rendering/quick/transitions/parameter_resolution.py` resolves settings, direction and seeds once before immutable `TransitionRequest` admission. `state.py` owns monotonic progress/exactly-once completion; effects never create clocks or CPU simulation loops.
-- `implementation_registry.py` lazily resolves implementations; `render_host.py` owns the context-local lifetime and inherited GL-state fence. The existing display render node remains the sole presentation surface.
-- `rendering/quick/transitions/implementations/block_spins.py` and `rendering/gl_programs/blockspin_program.py` prove mesh/depth resources inside Quick. Voxel Sphere is an independent consumer to inspect for small identical resource seams, not a transition foundation or base class.
+- `implementation_registry.py` lazily resolves each transition's value owner (`block_values` / `scene_values`); the native core draws it and owns the GPU lifetime (the Python render host and its GL-state fence were deleted at N5.2h). The one display scene remains the sole presentation surface.
+- `rendering/quick/transitions/implementations/block_spins.py` and `rendering/gl_programs/blockspin_program.py` prove the authored mesh/depth contract inside Quick. Voxel Sphere is an independent consumer to inspect for small identical resource seams, not a transition foundation or base class.
 - Existing transition tests and `tools/qtquick_render_node_smoke.py` provide production host, endpoint and lifecycle seams (the deleted Python node's real-GL pixel wrappers went with it in N5.2h; transition pixels are the core's, `tools/native_transition_capture.py`). The render-node smoke calls `show_on_screen()` (a real window): it is an operator-run tool, never an agent probe or test; agents use the offscreen hosts in the transition tests and `tools/overhead_baseline.py` (doc sweep 6 Nov).
 
 ## Resource rules
@@ -155,10 +155,10 @@ Each foundation slice adds what it learned here.
 **Measuring**
 - CPU submit: the application runs PyOpenGL with per-call error checking off (`rendering/gl_error_policy.py`; it was
   45-60% of render-thread CPU) and each render node checks GL errors once per frame. Measure CPU submit the same way:
-  `tools/visualizer_cost_probe.py` and harnesses import OpenGL with checking on unless told otherwise, so set
+  harnesses import OpenGL with checking on unless told otherwise, so set
   `OpenGL.ERROR_CHECKING = False` before importing `OpenGL.GL` when comparing with production.
 - GPU cost: `GL_TIME_ELAPSED` around a whole frame or one stage, over at least 90 frames, reporting median and p90.
-  Flush after every frame as presentation does (a Visualizer cost probe, `tools/visualizer_cost_probe.py`, does). Without a flush, the driver's
+  Flush after every frame as presentation does (the reference checks' `--cost` rounds do). Without a flush, the driver's
   command-buffer boundary lands inside a query and counts the GPU waiting on the CPU: periodic multi-ms spikes
   (every ~9 frames) that are not rendering cost.
 - Find where a cost is spent by removing the operation (a skip variant) and timing with `GL_TIME_ELAPSED`.
@@ -498,8 +498,8 @@ Each foundation slice adds what it learned here.
 - Pixel A/B evidence needs a deterministic picture first. Shockwave Grid is not bit-deterministic frame to frame on
   the same inputs (about 50 px of 230k differ by 1-2/255, with or without glow) and its idle swell and scroll follow
   the snapshot's animation time: compare it with that tolerance; Bubble, Spectrum, Sphere and Extruded hash exactly.
-- Tools that measure cost must run as production does: `tools/visualizer_cost_probe.py` now turns per-call GL
-  error checking off first; per-call error checks materially distort CPU timing.
+- Tools that measure cost must run as production does: per-call GL error checking off; per-call error checks
+  materially distort CPU timing.
 
 **Sky effects (Neon Lake clouds, nebula, beat stars, 2026-10-17)**
 - Design a sky effect in a full-sky scratch view first, then judge it on the card: a nebula that filled the lab frame

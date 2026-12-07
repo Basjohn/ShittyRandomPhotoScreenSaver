@@ -202,7 +202,7 @@ mipmapped copy of a photograph (the lent presentation texture is never modified)
 `sceneEnvironment` at `sceneReflectionUv`; `BackdropEnvironment` is the Visualizer's equivalent of the displayed
 photograph, once per image change. Consumers: `PhotoEnvironment`: Blinds, Block Spins, Cube Turn, Depth Cascade,
 Exploding Tiles, Glass Shatter, Jigsaw, Membrane, Page Curl, Volumetric Dissolve (ten, as the plan says);
-`BackdropEnvironment`: Extruded Spectrum, Sphere. Tests: `test_scene3d_environment.py`. Native: **N4.j**; N5.2c, N5.3.
+`BackdropEnvironment`: Extruded Spectrum, Sphere. Native: **N4.j**; N5.2c, N5.3.
 Notes: look up a reflection by the reflected ray, never by screen position (Lessons line 193-195); named construction
 allocates the complete mip chain; allocation or copy failure invalidates the cache identity.
 Native status: not built (N4.j); no decided design beyond the plan's box.
@@ -478,7 +478,7 @@ texture to the retained background; the bridge adopts a GL name as a scene-graph
 not OpenGL (`native_texture_bridge.py:111-114`). Native: **N5.7a** (the core's background layer owns images as QRhi
 textures; D9's job form is the async upload) and N5.2h (the bridge is deleted with the Python presenter). Notes: the
 bridge is a GL-only seam that cannot survive the flip.
-Native status: built (N5.7a, 14 Nov); the GL-only bridge dies at N5.2h. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e28).
+Native status: built (N5.7a, 14 Nov); the GL-only bridge was deleted at N5.2h. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e28).
 
 ## 4. Shared services of the native core
 

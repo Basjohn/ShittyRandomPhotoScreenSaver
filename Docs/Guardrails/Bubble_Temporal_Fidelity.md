@@ -939,9 +939,8 @@ values during unrelated work.
   the 8-bit coverage target, and cores sampled at pixel centres (sub-pixel cores twinkled and vanished:
   16-offset total-light CoV up to 136%, real-music frame-to-frame change p95 139%). Cores keep the accepted
   edge; a core too small to sample is spread to a 1.1-texel radius with its area share of the light, so a
-  drifting particle's light stays steady. Gates: `tests/test_bubble_ambient_glow_contract.py`; measure with
-  `python -m tools.visualizer_replay.bubble_particle_glow {profile,flicker,shimmer,perf}` (the flicker metric
-  must keep failing its `--variant aliased` negative control).
+  drifting particle's light stays steady. (The Python gate test and the glow measurement tool went with the Python
+  Visualizer draw; the native core's reference checks are the judge.)
 - Keep conditional Builder controls and canonical preset save/load/restore round trips; do not scatter
   unrelated sliders or redesign the Builder without a demonstrated defect.
 
@@ -979,7 +978,6 @@ values during unrelated work.
   Bubble's existing visuals should not be reopened without an explicit operator request or reproduced defect.
 - Relevant sources: `widgets/spotify_visualizer/bubble_ambient.py`,
   `widgets/spotify_visualizer/bubble_ambient_geometry.py`,
-  `rendering/quick/visualizer/implementations/bubble_ambient_gl.py`,
   `widgets/spotify_visualizer/bubble_hero_occlusion.py`,
   `widgets/spotify_visualizer/shaders/bubble.frag`, `core/settings/visualizer_mode_settings.py`,
   and `ui/tabs/media/bubble_builder.py`.

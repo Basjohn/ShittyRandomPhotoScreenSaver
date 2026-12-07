@@ -15,8 +15,8 @@ canonical transition registry/settings
 -> activation + manual/random admission
 -> resolved immutable request
 -> TransitionRequest / TransitionRun
--> lazy Quick implementation
--> display QSGRenderNode
+-> lazy Quick implementation (scene/block values)
+-> the native core's display item
 ```
 
 No new transition may depend on `GLCompositorWidget`, QWidget pixels or a compatibility presenter.

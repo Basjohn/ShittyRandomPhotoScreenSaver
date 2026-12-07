@@ -53,7 +53,7 @@ Allowed inside that surface:
 - optional retained visualizer shell/chrome;
 - runtime overlays;
 - retained Quick widgets;
-- inline custom render nodes.
+- inline native-core items.
 
 Forbidden:
 
@@ -111,34 +111,28 @@ The exact bounded GUI→Quick synchronization object may vary by owner, but thos
 
 The ordinary retained-presentation primitive is normal Qt Quick items/components.
 
-The selected SRPSS custom-OpenGL primitive is:
+The selected SRPSS custom-render primitive is the native core's item:
 
 ```text
 QQuickItem(ItemHasContents)
     -> updatePaintNode()
-    -> QSGRenderNode
-    -> direct OpenGL inside the owning QQuickWindow scene
+    -> scene-graph texture node with a material of its own (not a QSGRenderNode)
+    -> the native core draws into targets it owns, inside the owning QQuickWindow scene, on OpenGL or Vulkan
 ```
 
-This choice is the current custom-render contract for transitions and the visualizer.
+The Python `QSGRenderNode` direct-OpenGL path (render node, host, clip host, renderer registry and the Python renderers) is
+deleted; transitions and Visualizer modes supply values (`scene_values` / `block_values` / the native route's frame stream) and
+the core draws them. `Docs/Guardrails.md` (graphics backend) and `Docs/Future_Work/Native_Core_P3_Decisions.md` own the decision.
 
 Why this is the selected path:
 
 - custom rendering stays inline in the one scene;
 - correct stacking with retained Quick content;
-- no extra offscreen texture/composite pass solely to reinsert the effect;
-- supports existing shaders, meshes, depth, VAOs/VBOs, and context-local resources;
+- no GIL on the render thread;
 - preserves one physical presentation surface.
 
-`QQuickRhiItem` is not the normal/final SRPSS custom-render path. `QQuickWidget` is prohibited.
-
-If pinned PySide/compiled-product evidence proves the selected `QSGRenderNode` seam fundamentally
-unusable, stop and deliberately revise the **single** custom-render primitive. Do not keep multiple
+`QQuickRhiItem` is not the normal/final SRPSS custom-render path. `QQuickWidget` is prohibited. Do not keep multiple
 product primitives as compatibility fallbacks.
-
-A localized native/C++ renderer may be considered only if profiling of the current implementation
-proves a specific Python render callback materially limits the result. It must stay inside the same
-QQuickWindow/scene ownership.
 
 ## 7. Visualizer
 
@@ -153,7 +147,7 @@ latest immutable logical/render state
    ↓
 Quick visualizer item synchronization
    ↓
-QSGRenderNode custom GL
+the native core's scene-graph item (custom drawing)
 ```
 
 The logical runtime never mutates Quick scene objects or GPU resources.
@@ -187,8 +181,8 @@ assigned viewport.
 For current carded modes, custom GL must remain above card fill, below the visible frame/border, and
 inside the rounded inner card path.
 
-The selected clip ownership is **one render-node-local SDF/stencil host** inside the same
-`QQuickWindow`/`QSGRenderNode`. The `QSGClipNode -> QSGRenderNode` handoff was attempted under PySide 6.9.1
+The Python render-node-local SDF/stencil clip host was deleted with the Python Visualizer draw; the native core owns the
+clip inside the same `QQuickWindow`. The earlier `QSGClipNode -> QSGRenderNode` handoff was attempted under PySide 6.9.1
 and failed that runtime's bar (rounded cases exposed stencil metadata not matching framebuffer contents;
 rectangular cases could expose an invalid sentinel scissor). A proposal to replace the current clip owner must first repeat that proof on the current runtime;
 version advancement by itself does not reopen the failed handoff. The failed handoff is not a selectable implementation and
@@ -298,7 +292,7 @@ This breaks signal-callback cycles even for a startup-frozen Python generation; 
 destruction-barrier deadline is a release authority.
 
 Quick scene/render resources are destroyed on the legal render/context owner for the selected
-`QSGRenderNode` contract.
+native item's contract.
 
 Do not copy QRhiWidget-specific context assumptions into Quick.
 

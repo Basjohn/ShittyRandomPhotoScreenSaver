@@ -365,7 +365,7 @@ defaults, the installer script) are committed and pushed at once, silently.
   merges, plan edits and pushes into as few turns as the work allows.
 - **Proof economy.** Cached Python references are keyed on what draws them (shaders, renderer, settings), never on
   judge or tool code, so tool merges never force redraws; one agent builds a reference per change and the others
-  reuse it; changes run with `--accepted`, full sweeps only at acceptance; trim a proof to what the merge needs.
+  reuse it; changes run with `--against`, full sweeps only at acceptance; trim a proof to what the merge needs.
 - **Builds.** Batch C++ changes so one GitHub build serves several; reserve each C++ branch's ABI number in its plan
   item at dispatch, beside the agent id, so two branches never claim one; build main once after a batch of C++
   merges, not after each.

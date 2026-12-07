@@ -65,8 +65,8 @@ flows remain binding. Both scoped retirement and rebuild retain legal Qt/render 
 | CUSTOM edit scene | neutral `CustomLayoutSession` + retained Quick overlay/model |
 | context menu | retained Quick context-menu model/QML; Python semantic action authority |
 | dimming / pixel shift / cursor halo | `QuickAuxiliaryController` owns low-rate semantic admission/shape; dimming + pixel shift project into the retained scene, while Cursor Halo presentation is a generation-scoped native `QCursor` owned by `QuickCursorController` and never moves a retained QML item |
-| custom transition pixels | inline display `QSGRenderNode` |
-| custom visualizer pixels | inline visualizer `QSGRenderNode` |
+| custom transition pixels | the native core's inline display item |
+| custom visualizer pixels | the native core's inline visualizer item (`rendering/quick/visualizer/native_route.py`) |
 | Settings UI | existing QWidget/settings owners |
 | Settings theme semantics/backdrop contract | `Docs/Architecture/Settings_Theme_Architecture.md`; `SettingsThemeSpec` + Settings renderers + `core/windows/dwm_blur.py` |
 
@@ -616,8 +616,8 @@ explicit family exception. Details and bounded native evidence: `Docs/Audits/Lig
 
 The expanded transition catalog and Slide Perspective Push are described in `Docs/Reference/Transitions.md`. Shared mesh primitives are lazy, context-local and clock-free; per-effect geometry/material/state remain local. The new effects do not change Sphere, Bubble, Visualizer cadence or the single-surface presentation contract.
 
-Transitions: canonical registry/settings -> activation/admission -> immutable request/run -> lazy Quick implementation
--> display render node. Old compositor transition pixels are debris after caller proof.
+Transitions: canonical registry/settings -> activation/admission -> immutable request/run -> lazy Quick implementation (scene/block values)
+-> the native core's display item. Old compositor transition pixels are debris after caller proof.
 
 Visualizer logical/source/presentation ownership is bounded and single-instance at product level:
 
@@ -632,7 +632,7 @@ canonical enabled/activation + requested monitor
 -> one GUI/Quick presentation synchronization owner
 -> complete ResolvedVisualizerPresentation + VisualizerRenderSnapshot
 -> existing VisualizerSnapshotBridge
--> retained visualizer render node on the admitted display
+-> native core's visualizer item on the admitted display (native route)
 ```
 
 The logical runtime step advances against controller-owned state, never a live QWidget. Audio analysis is one persistent serial `visualizer.audio_analysis` lane with one in-flight + newest pending source, retained detached DSP state across ordinary frames, explicit config/activation/reset epoch invalidation, and no generic Future/task fallback. Configuration ownership follows the
@@ -762,8 +762,8 @@ not audio coordinates; the onset ring continues to drive water independently. Se
 Settings Custom launcher (ui/tabs/media/spec_mode_builder.py)
 -> open_mode_studio + VisualizerSettingsStore (ui/studio/settings_link.py)
 -> single StudioController + StudioEditSession (ui/studio/controller.py, session.py)
--> registered mode adapter (ui/studio/registry.py): schema, own production evaluator, fixtures, renderer
--> inline QSGRenderNode viewport (ui/studio/viewport.py) on the Studio window's render thread
+-> registered mode adapter (ui/studio/registry.py): schema, own production evaluator, fixtures
+-> native viewport (ui/studio/native_viewport.py) drawn by the native core on the Studio window's render thread
 -> commit: body load (signals blocked) -> _force_visualizer_preset_to_custom -> _save_settings_now
 ```
 

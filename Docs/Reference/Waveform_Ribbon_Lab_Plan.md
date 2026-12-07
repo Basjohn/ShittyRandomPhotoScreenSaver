@@ -292,7 +292,7 @@ Read [Visualizer Labs](../Guides/Visualizer_Labs.md),
 | Particles | `rendering/quick/scene3d/particles.py`, `population.py:CompactedPopulation`; `rendering/gl_programs/particle_program.py`; `scene3d/compute.py` | Sprite/streak draw helpers and stable compacted population exist. S3D-2 owns missing bounded emitters/lifetimes/transient bursts. Small accents do not automatically justify compaction or compute |
 | Physical framed camera | `core/settings/framed_camera.py:FramedCameraSpec`; `core/settings/visualizer_view_orbit.py`; projection helpers in `rendering/gl_programs/scene3d.py` | Available shared physical eye/admission. Declare pivot, eye bounds/floor, projection, Orthographic half-extents, optional Perspective FOV and reset pose when admitted. No copied camera controller or music-driven framing |
 | Audio and simulation | `widgets/spotify_visualizer/beat_engine.py`, `audio_worker.py`, `logical_runtime.py:VisualizerLogicalRuntime`, `runtime_controller.py:VisualizerRuntimeController` | Shared analysis and sole clock exist. Mode-local control/history evolution must use admitted active-mode hook/frame runtime and immutable publication; no new capture, FFT worker, timer or render-side integration |
-| Product registration, settings and presentation | `core/settings/visualizer_mode_registry.py`; `visualizer_mode_settings.py`; `visualizer_settings_snapshot.py`; `rendering/quick/visualizer/implementation_registry.py`, `render_host.py:QuickVisualizerRenderHost`, `node.py`, `item.py` | Integrate only after the lab. Descriptor is canonical wiring; defaults remain with current settings owners. Host owns lazy resolve, identity checks, state restoration and renderer retirement |
+| Product registration, settings and presentation | `core/settings/visualizer_mode_registry.py`; `visualizer_mode_settings.py`; `visualizer_settings_snapshot.py`; `rendering/quick/visualizer/implementations/waveform_ribbon.py`, `native_route.py`, `item.py` | Integrate only after the lab. Descriptor is canonical wiring; defaults remain with current settings owners. The native route owns lazy resolve and identity checks; the native core draws and retires |
 
 **Do not confuse a precedent with the recommended new implementation.** EB's renderer currently uploads its small
 fixed instance/wake arrays with `glNamedBufferSubData`; the shared S14 guidance prefers the existing persistent ring
@@ -799,7 +799,7 @@ Existing focused bars to extend/reuse according to the changed seam include `tes
 `test_extruded_bubble_wake_contract.py`, `test_scene3d_stream.py`, `test_scene3d_target.py`, `test_scene3d_probe.py`,
 `test_scene3d_defocus.py`, `test_scene3d_population.py`, `test_visualizer_mode_dormancy.py`,
 `test_visualizer_logical_hook_dormancy.py`, `test_visualizer_settings_body_dormancy.py`,
-`test_qtquick_visualizer_mode_retirement.py` and `test_visualizer_owner_retirement.py` (all under `tests/`).
+and `test_visualizer_owner_retirement.py` (all under `tests/`).
 Add primitive-specific checks only where existing cases cannot falsify the new contract. Run the smallest meaningful
 selection; broaden shared-rendering baseline coverage when shared owners change. No full suite or build is implied.
 

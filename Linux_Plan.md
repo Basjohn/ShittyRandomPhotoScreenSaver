@@ -275,7 +275,7 @@ Use selected profile/API cases with explicit capability limits and separately at
   - container environment: proxy variables and no IPv6 (`test_network_*`, `test_feed_dns_stall`), PID 1 does
     not reap zombies (`test_worker_parent_death`);
   - a failed real-window test followed by another real window can segfault under llvmpipe
-    (`test_visualizer_plain_orbit.py`, `test_extruded_bubble_tiny_temporal.py`; reproduces on `main`).
+    (`test_visualizer_plain_orbit.py`; reproduces on `main`).
   At an admitted milestone, rerun the balanced two-worker suite (`tools/linux_pytest.py --chunked --jobs 2`)
   and compare with the same baseline; `--isolated` is opt-in diagnosis, not a routine gate.
 - [ ] Linux defects from the 7 Dec Debian 13 run (full suite: 17279 passed, 379 failed, 792 skipped, 28 errors; about
@@ -359,11 +359,11 @@ tests/test_build_layout.py tests/test_build_runner.py tests/test_clock_timezone_
 tests/test_secure_url_launcher.py tests/test_main_reddit_helper_preload.py tests/test_reddit_helper_runtime.py
 tests/test_desktop_context.py tests/test_onboarding_flow.py tests/test_settings_polish_round.py
 tests/test_visualizer_plain_orbit.py tests/test_gmail_oauth.py tests/test_audio_event_session.py
-tests/test_media_volume_runtime.py tests/test_native_thread_pools.py tests/test_qtquick_native_texture_handoff.py
+tests/test_media_volume_runtime.py tests/test_native_thread_pools.py
 tests/test_s_hotkey_workflow.py tests/test_visualizer_live_check.py tests/test_core_audio_callback_probe.py
 tests/test_scene3d_spheres.py tests/test_scene3d_spheres_mirrors.py tests/test_extruded_bubble_renderer.py
 tests/test_extruded_bubble_world_gpu.py tests/test_qt611_shader_admission.py tests/test_combo_popup_single_outline.py
-tests/test_theme_typography.py tests/test_neon_lake_camera_editor.py tests/test_account_setup_controllers.py
+tests/test_theme_typography.py tests/test_account_setup_controllers.py
 tests/test_reddit_helper_task_harness.py tests/test_waveform_studio_lifecycle.py
 ```
 
@@ -423,7 +423,7 @@ resurrect a parallel long-lived branch, reset main or rewrite history.
   (`test_input_gain`, `test_monitor_replay_admission`, `test_transition_distribution` 3,
   `test_startup_source_onboarding_resume`, `test_settings_theme_lifetime_contract`,
   `test_qtquick_custom_layout_owner` 8 raw musical replay); source-text assertions (`test_feed_f2_contract`,
-  `test_frame_trace`, `test_bubble_ambient_glow_contract`, `test_test_suite_durability`, `test_release_media`).
+  `test_frame_trace`, `test_test_suite_durability`, `test_release_media`).
 - `tests/test_build_runner.py::test_preflight_passes_a_complete_release_tree`: missing Waveform floor textures.
 - Reddit cards display raw `requests` exception text (proxy/connection errors) to the user.
 - Headless churn: main-process RSS ~490 → 780 MB over three hotplug generations under llvmpipe; not investigated.

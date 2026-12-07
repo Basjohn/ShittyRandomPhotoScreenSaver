@@ -11,8 +11,7 @@ baseline is required), `Docs/Reference/Harness_Index.md` (all harnesses), `Docs/
 |---|---|---|
 | `tools/overhead_baseline.py` | What every showcase transition and Visualizer mode costs, before and after a change | 4-8 min (all), seconds (`--match`) |
 | `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
-| `tests/test_transition_lifecycle_contract.py` | Whether warm-up, park and release keep their contract (no timing) | ~6 s |
-| `tools/gl_object_ledger.py` | Which GL objects are alive (used by the contract; usable in any harness) | n/a |
+| `tools/gl_object_ledger.py` | Which GL objects are alive (usable in any harness) | n/a |
 
 ## Running
 
@@ -128,20 +127,7 @@ features require their own focused measurements, not attribution to unchanged co
 
 ## Lifecycle contract (no timing)
 
-`tests/test_transition_lifecycle_contract.py` holds every showcase transition (new ones join through
-the release-media catalogue) and every Visualizer mode to the lifecycle rules, counted by the GL
-object ledger:
-
-- once warmed (geometry prepared as COMPUTE does, warm steps run to completion) a run's frames
-  create no GL object: no compile, texture, buffer or target on a visible frame;
-- what `park()` keeps is the same whatever the run (three runs, three seeds);
-- `release_resources()` deletes every GL object the renderer created;
-- cycling every Visualizer mode holds only the current mode's objects, and release frees all;
-- rounds of every transition retain no Python objects: no object type's count rises in every one of
-  four rounds (a single leaked ctypes type per Crossfade run is caught).
-
-Expected: all pass, in about six seconds, on any machine and under any load. A failure names the
-transition and what it created or kept.
+The Python lifecycle test (`test_transition_lifecycle_contract.py`: warm-up, park and release counted by the GL object ledger) was deleted at N5.2h with the Python renderers; the native core's own checks (`native/core/python/`) and `tools/gl_object_ledger.py` remain.
 
 ## Limits
 

@@ -304,9 +304,8 @@ removes the overlay. Pixels are the grown build's within the MSAA repeat floor. 
 session (RTX 4090, 1300x750, 24 frames, 3/3 admitted; evidence `dormancy/20261128_ungrown/ungrown_ab.json`): Preset 1
 React to Music off 0.973 -> 0.867 ms, on 1.071 -> 0.942; Preset 3 off 1.833 -> 1.636, on 1.986 -> 1.759 (about
 11%, the gap 1B.5 opened). CPU unchanged. The five extra GL calls 1B.5 counted were its per-frame `uTerrainOrigin`
-x3 and `uTerrainDelta` x2 uploads; N1.6's change-only uploads had already removed them. Contract:
-`tests/test_neon_ungrown_programs.py` (the overlay uniform is not live in the ungrown build; same pixels as the grown
-build).
+x3 and `uTerrainDelta` x2 uploads; N1.6's change-only uploads had already removed them. Contract: the overlay uniform is not live in the ungrown build; same pixels as the grown
+build (its Python test went with the Python renderer, 30 Nov).
 
 ## Glass, celestial body and light
 
@@ -704,8 +703,7 @@ fades within one unit of the eye (near land painted a ridge bar over its own fac
 admits every canonical grid (`HEIGHTFIELD_MAX_SIZE` 257: one Extend on a 65-cell basin raised mid-frame); the
 camera floor unpacks the frozen terrain payload once per payload (1.57 ms a frame on a 121-cell grid).
 Preset 1's terrain is an extended grid (basin `[28, 56, 64]` of 121) whose front rows are authored dunes: the
-camera stands over authored land, so its foreground crests are real silhouettes. Contracts:
-`tests/test_neon_fidelity_controls.py`.
+camera stands over authored land, so its foreground crests are real silhouettes. Contracts: the Python test `test_neon_fidelity_controls.py` went with the Python renderer.
 
 **Second pass (2026-11-05, operator: "fidelity and reactivity are not even close").** Shared, every preset:
 - *Nebula* (`skyNebula`): the gas crowds along one meandering great circle (a galactic band rising diagonally from
@@ -804,8 +802,8 @@ Motion on real music (4 s from 30 s): Preset 1 1.17 -> 1.30 /255 per frame (the 
   35% softer core whose bloom carries them and breathe half as much with the midband. The distant horizon keeps its
   authored thickness. **The lift is never more than 1.45x:** it is a screen shift of the whole land, and an extra
   near-ridge widening (to 2.35x) exposed the lifted copy over a near dune's own face as a solid molten lobe in
-  Preset 3's foreground (lead review); `tests/test_neon_ridge_shape.py` bounds every column's ridge band (the
-  widening fails it at 42 px). At extreme settings (Depth Scale 1, thickness 3, a grazing view over dunes) the
+  Preset 3's foreground (lead review); a Python test bounded every column's ridge band (the
+  widening failed it at 42 px; deleted with the Python renderer). At extreme settings (Depth Scale 1, thickness 3, a grazing view over dunes) the
   same exposure exists from before this pass; see `Current_Plan.md`.
 - *Nebula*: streams drawn out along (0.84, 0.54) (was 45 degrees) and the band's great circle flatter, so the band
   rises at about the mocks' diagonal.
@@ -848,7 +846,7 @@ line-mesh contrast, the island and the shore per rendered frame over the song's 
 - *Skyline sheet* (Depth Scale 1, thickness 3, grazing over dunes): the lifted copy is pushed behind the depth its
   own face reaches over the lift wherever the face climbs on past the lift (three quarters of a cell ahead, away
   from the eye); crests within the lift keep their copy in front of the land beyond. The test's ridge band falls from
-  95 px to 26; `tests/test_neon_ridge_shape.py` now covers that corner. It also trims near ridges seen grazing in
+  95 px to 26; the same Python test then covered that corner. It also trims near ridges seen grazing in
   Presets 1, 3 and 4 (239 px changed in Preset 4).
 - *Far-shore sawtooth*: not the skyline (per-fragment bank classification there changed nothing) but the shoreline
   line itself (crest alpha 0 removes it, Shore Glow 0 does not); a grazing-derivative fade did not remove it either.

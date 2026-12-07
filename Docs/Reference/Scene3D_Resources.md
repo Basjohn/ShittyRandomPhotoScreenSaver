@@ -563,18 +563,14 @@ disjoint x slabs and lets the photographed backdrop remain visible. This is not 
 derives orientation only from the already-resolved canonical `widgets.shadows.direction` projection, keeps its own
 shadow magnitude/strength, and draws into its existing scene target. An off shadow therefore creates no target,
 program, texture or background cadence; an active shadow adds one direct silhouette draw. Consumers explicitly restore
-their following body-pass depth state, and the existing visualizer fence still owns inherited Quick state.
+their following body-pass depth state.
 
 ## Change boundaries and regression routes
 
 - `test_scene3d_resources.py`: real static mesh pixels, immutable storage, untouched generic bindings, one sampler
   assignment per linked program, correct multi-bind routing and partial-upload retirement/rebuild.
-- `test_scene3d_environment.py`: complete immutable mip storage, reflection pixels, borrowed-photo immutability,
-  construction state isolation, failed-copy invalidation and allocation/deletion retry.
 - `test_scene3d_dsa_targets.py`: real immutable scene/post storage and completeness, untouched active texture and
   draw/read framebuffer bindings, and injected partial-allocation failures that leave no owned names behind.
-- `test_qtquick_transition_state_fence.py`: deliberately non-default state restoration on success/failure, plus real
-  reflection and multisample texture sentinels across a scene pass and a thrown renderer.
 - `test_qtquick_bootstrap.py`: each required entry point must resolve on the actual context; no frame-time probing.
 - Existing transition warm-up, scene foundation, target, environment and Motion Trails tests protect pixels,
   gradual preparation, parked resources and disabled-feature dormancy across registry-discovered shared-Scene3D transition consumers.
