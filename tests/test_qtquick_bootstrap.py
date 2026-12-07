@@ -58,7 +58,14 @@ def test_main_bootstraps_environment_before_qt_and_graphics_before_application()
     )
 
 
-@pytest.mark.parametrize("entrypoint", ["production", "flicker", "resize", "stack"])
+#: Child processes that build a display window without loading the native core: Windows' core-less degraded display.
+#: Linux has none (an unhosted window is refused, ``bootstrap.host_quick_window``).
+_CORE_LESS_WINDOW = pytest.mark.skipif(sys.platform != "win32", reason="builds a display window with no native core, "
+                                       "which only Windows admits (degraded display); Linux refuses it")
+
+
+@pytest.mark.parametrize("entrypoint", ["production", "flicker", pytest.param("resize", marks=_CORE_LESS_WINDOW),
+                                        pytest.param("stack", marks=_CORE_LESS_WINDOW)])
 def test_graphics_bootstrap_selects_proven_opengl_profile_in_clean_process(entrypoint, tmp_path):
     script = r'''
 import json
@@ -127,6 +134,7 @@ print(json.dumps({
     }
 
 
+@_CORE_LESS_WINDOW
 def test_empty_production_display_window_validates_its_actual_context_before_any_image_node():
     script = r'''
 import json
