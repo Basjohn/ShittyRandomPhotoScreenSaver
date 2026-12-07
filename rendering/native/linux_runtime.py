@@ -87,7 +87,10 @@ def mapped_libraries(maps_file: Path = Path('/proc/self/maps'), *, mapped_header
                 if unavailable or isinstance(exc, OSError):
                     unavailable_groups.add(key)
         canonical, facts, error, digest = cache[key]
-        if error and key in unavailable_groups and key not in executable_groups:
+        # An anonymous memory file is never a library on disk; executable ones are JIT code (Qt's QML JIT maps
+        # ``/memfd:JITCode:QtQml (deleted)``), judged by their mapped bytes like unavailable data.
+        anonymous = reported.startswith('/memfd:')
+        if error and key in unavailable_groups and (anonymous or key not in executable_groups):
             try:
                 header = read_header(address)
                 if len(header) == 4 and header != b'\x7fELF':
