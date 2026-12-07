@@ -117,13 +117,15 @@ def test_selection_tries_clear_candidates_around_the_body_and_caches_terrain_che
 def test_sky_alpha_is_continuous_while_real_terrain_controls_distant_silhouette():
     sky=(ROOT/'rendering/gl_programs/neon_celestial.py').read_text()
     terrain=(ROOT/'rendering/gl_programs/neon_lake_basin_program.py').read_text()
-    renderer=(ROOT/'rendering/quick/visualizer/implementations/shockwave_grid.py').read_text()
+    # The Python renderer is gone (5a023f75b): the native program declares the passes, the values its terms.
+    program=(ROOT/'rendering/native/shockwave_grid_program.py').read_text()
+    values=(ROOT/'rendering/native/shockwave_grid_values.py').read_text()
     assert 'float alpha = clamp(uSkyColor.a * uSkyStrength, 0.0, 1.0);' in sky
     assert 'horizonAtmosphere' not in sky
     assert 'float broken = smoothstep(0.33, 0.66, gaps);' in sky
     assert 'vContourFade=basinDistanceFade(aUv);' in terrain
     assert 'vContourFade=max(' not in terrain
     assert 'NEON_SKYLINE_VERTEX_SOURCE' in terrain
-    assert 'depth_prepared = body_enabled' in renderer
+    assert 'prepared = v["sky"] or v["sun"]' in program
     # Beat stars are chosen through the frame's own physical camera view.
-    assert 'mode_state.events, view,' in renderer
+    assert 'state.events, terms["view"],' in values

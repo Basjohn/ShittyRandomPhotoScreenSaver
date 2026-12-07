@@ -52,20 +52,22 @@ def test_one_glow_bucket_has_canonical_closed_default_and_distinct_controls():
 
 
 def test_sky_is_composited_first_then_subtracted_by_exact_terrain_coverage():
-    renderer=(ROOT/'rendering/quick/visualizer/implementations/shockwave_grid.py').read_text()
+    # The Python renderer is gone (5a023f75b): the native program declares the passes in a frame's order.
+    renderer=(ROOT/'rendering/native/shockwave_grid_program.py').read_text()
     terrain=(ROOT/'rendering/gl_programs/neon_lake_basin_program.py').read_text()
-    sky=renderer.index('sky_values["uSkyPass"]=0')
-    prepass=renderer.index('values["uDepthOnly"]=1')
-    colour=renderer.index('self._draw_scene(frame,values')
-    body=renderer.index('sky_values["uSkyPass"]=2')
+    sky=renderer.index('scene("sky", "background"')
+    prepass=renderer.index('scene("basin", "prepass"')
+    colour=renderer.index('scene("basin", "surface"')
+    body=renderer.index('scene("sky", "body"')
     assert sky < prepass < colour < body
-    assert 'gl.GL_ONE_MINUS_SRC_ALPHA' in renderer
-    assert 'gl.glBlendFuncSeparatei(1,gl.GL_ZERO' in renderer
+    # The prepass takes its coverage out of the sky on the colour and the emission attachments both.
+    assert 'occlusion = BlendState(("add", "zero", "one_minus_src_alpha")' in renderer
+    assert 'outputs(PassOutput(True, occlusion), PassOutput(True, occlusion))' in renderer
     assert 'vec4(0.0,0.0,0.0,distanceFade)' in terrain
     assert 'vTerrainBase=base;' in terrain
     assert 'vTerrainBase<0.035' in terrain
     # Do not let the distant skyline fall back to the rejected flat strip.
-    assert 'GL_LINE_STRIP' not in renderer
+    assert 'line_strip' not in renderer
 
 
 def test_midstrength_beat_now_selects_actual_visible_panorama_star_cells():

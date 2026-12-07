@@ -41,12 +41,16 @@ def test_skyline_renders_actual_terrain_triangles_without_projected_column_maxim
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     shader = (root / "rendering/gl_programs/neon_lake_basin_program.py").read_text()
-    renderer = (root / "rendering/quick/visualizer/implementations/shockwave_grid.py").read_text()
+    # The Python renderer is gone (5a023f75b): the native program declares the skyline's pass.
+    renderer = (root / "rendering/native/shockwave_grid_program.py").read_text()
     assert "basinLandHeight(aUv,base,smoothed)" in shader
     assert "clip.y+=uOutlineLiftNdc*width*clip.w" in shader
     # The copy always lies behind its real surface, and behind a near face climbing past the lift (pass 7).
     assert "clip.z=max(max(clip.z+0.0012*clip.w,farther),behind)" in shader
     assert "vTerrainBase<0.035" in shader  # true continued land, no lake-edge duplication
     assert "bestScreen" not in shader
-    assert "gl.GL_LINE_STRIP" not in renderer
-    assert 'self._draw("skyline",skyline_values,gl.GL_TRIANGLES,0,vertices)' in renderer
+    assert "line_strip" not in renderer
+    # The skyline's one pass draws the basin's mesh as the default triangles (no topology of its own).
+    skyline = renderer[renderer.index('scene("skyline", "skyline"'):]
+    skyline = skyline[:skyline.index('depth="less_equal"')]
+    assert "mesh=BASIN_MESH" in skyline and "topology" not in skyline

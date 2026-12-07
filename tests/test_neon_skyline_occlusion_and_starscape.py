@@ -73,18 +73,19 @@ def test_a_big_hit_lights_brighter_stars_than_a_small_one():
     assert small and min(cell[2] for cell in big) > 1.8*max(cell[2] for cell in small) > 0.0
 
 def test_thick_glass_sky_and_body_use_existing_depth_surface():
-    renderer=(ROOT/"rendering/quick/visualizer/implementations/shockwave_grid.py").read_text()
+    # The Python renderer is gone (5a023f75b): the native program declares the passes in a frame's order.
+    renderer=(ROOT/"rendering/native/shockwave_grid_program.py").read_text()
     program=(ROOT/"rendering/gl_programs/neon_lake_basin_program.py").read_text()
-    prepass=renderer.index('values["uDepthOnly"]=1')
-    sky=renderer.index('sky_values["uSkyPass"]=0')
-    land=renderer.index('self._draw_scene(frame,values')
-    body=renderer.index('sky_values["uSkyPass"]=2')
+    prepass=renderer.index('scene("basin", "prepass"')
+    sky=renderer.index('scene("sky", "background"')
+    land=renderer.index('scene("basin", "surface"')
+    body=renderer.index('scene("sky", "body"')
     # The sky stays continuous, then depth + fade erase its light from only
     # the covered terrain. Drawing sky after the prepass caused an opacity band.
     assert sky<prepass<land<body
-    assert '_terrain_sky_occlusion_blend(glow > 0.0)' in renderer
+    assert 'occlusion = BlendState(("add", "zero", "one_minus_src_alpha")' in renderer
     assert 'vec4(0.0,0.0,0.0,distanceFade)' in program
-    assert 'glDepthFunc(gl.GL_GREATER)' not in renderer
+    assert 'depth="greater"' not in renderer
     assert 'gl_FragDepth=0.999999' in program
 
 def test_forward_migration_yields_clean_canonical_runtime_style():
