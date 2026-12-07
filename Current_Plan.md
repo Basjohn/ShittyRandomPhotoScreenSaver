@@ -426,7 +426,8 @@ Checklist
 - Reference for the N5.4 box: step 4 (29 Nov, Display 1, no load, `anything_mixed2`): Waveform draws 52.6 a second on
   Vulkan (swap gap 19.8 ms median, 6.3 % late) against 83.6 on OpenGL (11.46 ms), both from 90 revisions a second.
   Sphere on the same Vulkan loop draws 89.8 (4803 draws of 4805 publishes, 11.13 ms), so the wait is Waveform's route,
-  not Vulkan's frame driver. Evidence `visualizers/{waveform_ribbon,sphere}/step4_d1/20261129_t_*`.
+  not Vulkan's frame driver. Evidence `visualizers/{waveform_ribbon,sphere}/step4_d1/20261129_t_*`. On 7 Dec
+  Waveform draws 86.6 a second at idle (step 8's attribution).
 
 - Background track: N5.2f's box keeps the D1 hitch rows (section 1 Order step 4) and the non-indirect fallback form.
 - [ ] Transition warm-up side defects (N5.2h fix 7):
@@ -445,6 +446,13 @@ Checklist
   path, the frame driver, the trace and sampler on that path) at its owner, through the scripts (step 8); evidence
   `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
+- [ ] Intermittent render-parity race (8 Dec, the chunked suite; parked after one bounded look):
+  `test_visualizer_owner_render_parity.py::test_the_worker_path_draws_the_in_process_pixels_at_non_default_settings`
+  fails about half its runs alone, on a different mode each time (oscilloscope, bubble, extruded_spectrum, sphere,
+  waveform_ribbon): one whole frame differs between the worker and in-process paths at a varying index (1, 3, 73),
+  regions and frame counts equal. It draws on the hidden OpenGL production scene, so ABI 59's prime (Vulkan only) is
+  not the cause; it may predate it. Find which path draws a frame from another input at the harness's frame edge
+  (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion.
 
 ### Item 1. Operator-reported defects first
 
