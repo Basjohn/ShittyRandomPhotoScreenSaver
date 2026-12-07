@@ -325,9 +325,16 @@ def test_a_mode_switch_that_never_completes_fails_the_run(qt_app, qtbot, monkeyp
 
 
 # The expanded cycle uses the production capability filter; a synthetic incapable target below tests the skip path.
-_RUN_ACTIVATION = {"bubble": False, "devcurve": True, "extruded_bubble": True, "extruded_spectrum": True,
-                   "oscilloscope": False, "shockwave_grid": True, "spectrum": False, "sphere": True,
-                   "waveform_ribbon": True}
+# Test-owned activation over the registry's modes: every third one off (never the running mode), so the cycle skips.
+def _run_activation() -> dict[str, bool]:
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+
+    return {mode: index % 3 != 0 or mode == _RUNNING for index, mode in enumerate(VISUALIZER_MODE_IDS)}
+
+
+_RUNNING = "devcurve"
+_RUN_ACTIVATION = _run_activation()
+assert not all(_RUN_ACTIVATION.values())
 
 
 class _ReducerCoordinator:
