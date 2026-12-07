@@ -93,6 +93,7 @@
         "spectrum_glow_placement": "Both",
         "spectrum_glow_sharpness": 0.0,
         "spectrum_render_mode": "bars",
+        "spectrum_extra_calm": 0.0,
         "spectrum_unique_colors": true,
         "spectrum_rainbow_fill": true,
         "spectrum_rainbow_border": false,
