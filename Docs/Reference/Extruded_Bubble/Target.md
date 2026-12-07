@@ -382,6 +382,13 @@ start | now):**
   (`tools/labs/extruded_bubble_lab.py` renders one variant per mock against it).
 
 - **Presets (operator 2026-10-18):** each mock must eventually be an easily achievable preset.
+- **A preset is a whole scene (operator, 8 Dec: "the scene feels like a true scene without gaps from all
+  orbitable/travelable directions. That is a weakness many presets in Bubble have where lighting or Bubble bands are
+  hyper focused"):** from every direction the camera can orbit to or travel through, the preset reads as one continuous
+  world: water, light, shafts, bubbles and particles fill the view with no empty side, no lighting or band that exists
+  only for the default view, and no edge where the world visibly stops. Judged from stills at the default view and from
+  at least the four sides, above, below and a travelled position. New presets meet it; the existing ones are not
+  rewritten without the operator's word.
 
 ## 9. Settings and presets (EB2 design, operator 2026-10-18)
 

@@ -1193,6 +1193,9 @@ Checklist
   the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers. Parity+ (operator, 8 Dec): the mock is
   the bar, uplift always welcome, and the fidelity check is harsh: crystal detail in the rime, facets and refraction in
   the chunks, the wakes, the sheet's broken underside, caustics and shafts each at least as fine as the mock's.
+  The ice preset is a whole scene (operator, 8 Dec; `Extruded_Bubble/Target.md` section 8): from every orbitable and
+  travelable direction it feels like a true scene without gaps, never lighting or bands hyper-focused on the default
+  view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills from each.
   - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
     `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
     under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
