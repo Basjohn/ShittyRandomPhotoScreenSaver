@@ -2337,6 +2337,9 @@ Other lead runs:
   one process; `test_waveform_studio_theme.py`'s Matte Graphite accent text at 2.12 against 4.5 (passes alone); the
   Oscilloscope reflow clip-smoke red (keep captures and the owner-resolved vertical geometry before judging the lit-row
   oracle; the protected QSG/clip implementation stays). A recurrence goes to a fixer with its run order.
+- `test_bubble_reactivity.py::TestBubblePlateauGuardrails::test_sustained_hot_section_does_not_pin_big_bubbles_near_ceiling`:
+  28 big bubbles near the ceiling against 24 in batch 30 of the 7 Dec chunked run (log 20261207_151121); it passes
+  alone and in that batch's order.
 
 #### UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56, Extruded Bubble, Wine Ice Acrylic)
 
