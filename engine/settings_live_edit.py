@@ -118,9 +118,11 @@ def _holds_presence_for_the_close(session: SettingsSession, plan: Any, changes: 
 def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) -> None:
     from engine.settings_live_apply import (
         HELD_FOR_CLOSE_GROUPS,
+        RENEWED_FAMILY_READ,
         apply_live_appearance,
         classify_changes,
         presented_value,
+        renewed_family_read_key,
         without_groups,
     )
     from engine.settings_session import _manager_is_the_sessions
@@ -152,6 +154,15 @@ def _apply_outstanding(engine: Any, session: SettingsSession, keys: set[str]) ->
     live_plan = without_groups(plan, HELD_FOR_CLOSE_GROUPS)
     if live_plan is None:
         return                             # only what the close applies (after the unpark, or the sources' rebuild)
+    if RENEWED_FAMILY_READ in plan.groups and live_plan.restyles_families:
+        # A family leaf held for the renewal is already in the store, so a family restyle (which projects every target
+        # from the store's snapshot) would carry it: a family whose guard admits only its chrome fields refuses it (the
+        # session would then rebuild), another would take it in place. The batch waits for the close, whose renewal
+        # carries both, as a pending presence change does; edits that restyle no family still apply.
+        session.live_blocked = (renewed_family_read_key(changes) or sorted(changes)[0], frozenset(changes))
+        logger.debug("[SETTINGS_SESSION] Edit held for the close serial=%s: a family leaf the renewal carries is "
+                     "outstanding", session.serial)
+        return
     if session.widget_theme_changes():
         return                             # the families would project the new theme: one coordinated close commit
     session.live_applies += 1              # counted before it runs: a drain that raises after it knows it ran

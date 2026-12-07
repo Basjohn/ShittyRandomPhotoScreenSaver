@@ -2267,6 +2267,11 @@ Checklist
   presentation (`TRANSITION_MENU`, refreshed per edit and at the close). Proof with negative controls:
   `tests/test_settings_live_classification_gaps.py`. The section's other keys (OSD typography and bar, `transitions.*`
   besides activation) still rebuild: L7-a.
+  Side defect found and fixed (7 Dec): the held timeout beside a family-restyling edit (any chrome) failed the
+  session into a full rebuild, because the per-edit restyle projects every family from the store's snapshot, which
+  already holds it, and the OSD's guard refuses it. While a renewal-carried family leaf is outstanding, a family
+  restyle now waits for the close (as a pending presence change does); HUD and menu edits still apply. Same file, with
+  a negative control.
 - [x] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
   1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
   timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.

@@ -423,6 +423,15 @@ def presence_change_key(changes: Mapping[str, tuple[Any, Any]]) -> str | None:
     return None
 
 
+def renewed_family_read_key(changes: Mapping[str, tuple[Any, Any]]) -> str | None:
+    """The first change key whose own classification holds a family leaf for the renewal (``RENEWED_FAMILY_READ``)."""
+    for key in sorted(changes):
+        plan, _why = classify_changes({key: changes[key]})
+        if plan is not None and RENEWED_FAMILY_READ in plan.groups:
+            return key
+    return None
+
+
 def without_groups(plan: LiveApplyPlan, groups: frozenset[str]) -> LiveApplyPlan | None:
     """``plan`` without ``groups`` (None: nothing is left to apply)."""
     from dataclasses import replace

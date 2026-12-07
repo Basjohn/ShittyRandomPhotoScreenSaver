@@ -189,3 +189,51 @@ def test_a_pick_reserved_before_the_session_is_never_run_after_its_deactivation(
     assert name not in available and history.take(available).transition_name != name
     stale = RandomTransitionSelection(transition_name=name, direction=None)
     assert resolve_quick_transition_spec(store, random_selection=stale) is None
+
+
+def test_a_held_timeout_beside_a_live_chrome_edit_is_still_carried_by_the_renewal(frig):
+    """A chrome edit applied while the dialog is open projects every family from the store's snapshot: the held timeout
+    must not reach the OSD's live apply (its guard refuses any field but the card style), or the close would rebuild."""
+    m = frig
+    _osd_on(m)
+    old = _osd_models(m)
+    wanted = _timeout_unlike(old[0].config.inactivity_ms)
+    m.rig.open()
+    m.rig.manager.set(_TIMEOUT, wanted)
+    _deliver()
+    m.rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    _deliver()
+    session = m.rig.engine._settings_session
+    assert not session.live_failed and not session.live_disabled, session.live_failed
+    _close(m.rig)
+    assert m.rig.stops == []
+    assert all(model.config.inactivity_ms == wanted for model in _osd_models(m))
+
+
+def test_negative_control_without_the_hold_the_chrome_edit_fails_the_session_into_a_rebuild(frig, monkeypatch):
+    m = frig
+    _osd_on(m)
+    monkeypatch.setattr(live, "RENEWED_FAMILY_READ", "synth: not the classifier's group")   # the drain's check only
+    m.rig.open()
+    m.rig.manager.set(_TIMEOUT, _timeout_unlike(_osd_models(m)[0].config.inactivity_ms))
+    _deliver()
+    m.rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    _deliver()
+    assert "inactivity_ms" in m.rig.engine._settings_session.live_failed
+    _close(m.rig)
+    assert m.rig.stops == REBUILD
+
+
+def test_an_edit_that_restyles_no_family_still_applies_beside_the_held_timeout(frig):
+    m = frig
+    _osd_on(m)
+    m.rig.open()
+    m.rig.manager.set(_TIMEOUT, _timeout_unlike(_osd_models(m)[0].config.inactivity_ms))
+    _deliver()
+    store = m.rig.manager
+    store.set("accessibility.dimming.opacity", 35 if int(store.get("accessibility.dimming.opacity") or 0) != 35 else 55)
+    _deliver()
+    session = m.rig.engine._settings_session
+    assert session.live_applies == 1 and not session.live_failed and session.live_blocked is None
+    _close(m.rig)
+    assert m.rig.stops == []
