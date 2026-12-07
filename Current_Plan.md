@@ -150,8 +150,6 @@ Steps
      15:40:47 to 15:40:55, right after the switch to Custom: the GUI thread in native code (no Python frame), no
      main-process log line, the worker process unaffected, GC ruled out (longest 162 ms). Cause unknown: a native-stack
      capture while the switch is reproduced.
-7. **Settings foundations and live Settings** (1B.8): closed 7 Dec (L0 to L7 records in the readiness doc); what only a
-   visible native window can show is in 1B.14's D1 session.
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
    further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
@@ -248,8 +246,8 @@ Checklist
     work is routed in Resume here and 8.4; no repeat of the rejected resolve-change experiment.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
-  EB reactivity"). **Later work: after the Transactional Live Settings work (section 1's Order step 10), before Melt
-  Pool (step 12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
+  EB reactivity"). **Later work: after the QoL round (section 1's Order step 10), before Melt Pool (step
+  12).** Any change needs the operator's explicit approval first, shown: lag/latency/reaction measurements
   (rise AND fall onset lag, drawn radius against the unsmoothed path; falls are latency too) and 10 s quality-88 WebPs
   of before and after showing the difference. No fall smoothing that delays a fall.
 - [ ] Side defect (30 Nov, found by the 17 A/B agent, pre-existing): `tests/test_artifact_paths_contract.py` fails twice
@@ -339,8 +337,8 @@ Checklist
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
-  window overhead; PDH under-reports OpenGL. Bubble is landed. Remaining: EB visible/hidden attribution and fused
-  near-lens fade (8.4), switch GUI/resource gaps (step 6), then Neon Lake's reflected-sky work (8.3 round 2). Retakes
+  window overhead; PDH under-reports OpenGL. Bubble is landed. After 8.W and 8.V: EB's fused near-lens fade
+  (8.4), switch GUI/resource gaps (step 6), then Neon Lake's reflected-sky work (8.3 round 2). Retakes
   requiring real displays retain the existing operator hold.
 - [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
   replacement store. The Python renderer deletion is landed; neither its implementation nor recording recovery remains
@@ -1418,10 +1416,8 @@ Checklist
 
 **Context**
 
-- **The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 10):** a substantial
-  round of product QoL improvements from the remaining current-plan defects and operator priorities.
-- Current-product Live Settings (1B.8) is already promoted to step 7 by the latest operator sequencing. M4 and
-  Theme Studio remain later QoL work; they are not prerequisites for that closure.
+- A substantial round of product QoL improvements from the remaining current-plan defects and operator priorities;
+  M4 and Theme Studio are part of it.
 #### QoL round, accepted suggestions (operator, 29 Nov; from `Docs/QoLSuggestions.md`):
 
 **Context**
@@ -1479,7 +1475,7 @@ Checklist
   dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
   widths; the visible-window path on a real exit was not checked (same shell code as the tested route).
 
-- [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL, AFTER step 7 Settings persistence):** add a
+- [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
   `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
   canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
   bulk it back up; migration/defaults reproduce today's menu exactly. Separators collapse around hidden sections,
@@ -1529,8 +1525,6 @@ Checklist
 
 ## 1B. Operator defects and requests (11 Nov; backlog under section 1's Order, in this internal order)
 
-- Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
-  open side defects.
 - Order: the Edit/exit defects, the Studio work, the fullscreen overlay contract, window material and corners, presets
   last.
 - Every fix reproduces its failure first; the lead judges visual items on rendered pixels and audits each branch
@@ -2070,8 +2064,6 @@ Other lead runs:
 - [ ] Sign Out that fails on a busy lock while a save is in flight: the save then publishes. Sign Out must win
   (retry inside the bounded wait, or mark the save revoked before taking the lock).
 - [ ] A stray temp sibling left by a crash mid-write is swept at the next save.
-- [ ] Unproven, best effort, with the next native Linux session (`Linux_Plan.md`): a real keyring (locked,
-  unlocked, absent) and the cross-process `flock`.
 
 ## 1A. Fullscreen, Rotate, material and corner items (1.0 to 1.9)
 
@@ -2205,8 +2197,6 @@ Other lead runs:
 - Closing before opening (operator, 12 Nov): a slot takes no new work while its last report is unreviewed or unmerged,
   and a dispatch is sized to finish inside a usage window.
 - The native core's state and tracks are in item 8b ("Order").
-- Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
-  open side defects.
 - Landed slices live in `Docs/Reference/Architecture_Checklist.md` (AC-01 to AC-12, A-xx audit ids),
   `Docs/Audits/Settings_SSOT_Audit_2026-11-07.md` (AC-17 to AC-23), `Docs/Reference/Benchmarks.md` ("Recorded sessions")
   and the Historical Bugs records.
@@ -2276,11 +2266,6 @@ Other lead runs:
   as `tests/test_visualizer_glyph_row.py` does) and run it.
 
 ## 4. Runtime side requests (operator, 5 Nov; run alongside the order above)
-
-**Context**
-
-- Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
-  open side defects.
 
 #### Slow startup (operator, 6 Nov)
 
