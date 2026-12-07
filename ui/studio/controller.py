@@ -1572,6 +1572,11 @@ class StudioController(QObject):
     PREVIEW_GAP_LOG_S: ClassVar[float] = 0.25
     # A change whose replay took longer than this (or converged over frames, or restarted the pass) is logged.
     REPLAY_LOG_S: ClassVar[float] = 0.03
+    # The content-ready reveal's bound: a window whose preview has not drawn this long after its first frame (a cold
+    # pipeline compile) is revealed anyway, with its Preparing badge.
+    REVEAL_BOUND_MS: ClassVar[int] = 1500
+    # From the show, whatever happened since (no first frame, a stalled swap): the window is uncloaked.
+    REVEAL_CEILING_MS: ClassVar[int] = 5000
 
     @classmethod
     def active(cls) -> "StudioController | None":
@@ -1599,6 +1604,23 @@ class StudioController(QObject):
         self.surface = None
         self.viewport = None
         self.state = "idle"           # idle -> opening -> presented -> closed
+        # The content-ready reveal (Visualizer_Studio.md section 4): the window is put on screen, and Settings
+        # concealed, once the preview has drawn, or at the bound after the first frame.
+        self.revealed = False
+        self._content_drawn = False
+        self._reveal_reason: str | None = None
+        self._outgoing = None         # the previous mode's surface, held on screen until this one is revealed
+        from PySide6.QtCore import QTimer
+        self._reveal_bound = QTimer(self)
+        self._reveal_bound.setSingleShot(True)
+        self._reveal_bound.setInterval(self.REVEAL_BOUND_MS)
+        self._reveal_bound.timeout.connect(self._on_reveal_bound)
+        # The last fallback: however far the window got, it is uncloaked this long after its show (never an invisible
+        # modal window).
+        self._reveal_ceiling = QTimer(self)
+        self._reveal_ceiling.setSingleShot(True)
+        self._reveal_ceiling.setInterval(self.REVEAL_CEILING_MS)
+        self._reveal_ceiling.timeout.connect(self._on_reveal_ceiling)
         self._eval_dirty = True
         self._motion_geometry_dirty = True
         self._pose: dict[str, Any] = {}
@@ -1646,6 +1668,9 @@ class StudioController(QObject):
             return False
         StudioController._active = self
         self.state = "opening"
+        self.revealed = False
+        self._content_drawn = False
+        self._reveal_reason = None
         import time
         self._opened_at = time.perf_counter()
         logger.info("[STUDIO] open mode=%s", self.adapter.mode_id)
@@ -1704,6 +1729,11 @@ class StudioController(QObject):
             self._preview_done = {}
             self.surface.frameStarted.connect(self.on_frame)
             self.surface.presented.connect(self._on_presented)
+            revealed = getattr(self.surface, "revealed", None)
+            if revealed is not None:
+                revealed.connect(self._on_revealed)
+            if self._outgoing is not None and callable(getattr(self.surface, "inherit_placement", None)):
+                self.surface.inherit_placement(self._outgoing)     # a mode switch opens where the old window is
             self.surface.closeRequested.connect(self._on_window_close)
             self.surface.lost.connect(self._on_surface_lost)
             self.surface.failed.connect(self._fail)
@@ -1721,6 +1751,8 @@ class StudioController(QObject):
                 self.bridge.set_viewport("none")
             self._choose_default_source()
             self.surface.show()
+            if getattr(self.surface, "awaits_content", False):
+                self._reveal_ceiling.start()
             logger.info("[STUDIO] shown mode=%s preset=%s", self.adapter.mode_id, self.session.preset_label)
         except Exception as exc:
             logger.exception("[STUDIO] Studio failed to open")
@@ -1800,7 +1832,8 @@ class StudioController(QObject):
                 self.bridge.notify(f"Could not switch mode: {exc}")
             return
         logger.info("[STUDIO] mode switch %s -> %s", self.adapter.mode_id, mode_id)
-        self._retire(reveal=False)          # Settings stays concealed for the next session
+        self._hold_outgoing()               # the old window stays on screen until the next one is revealed
+        self._retire(reveal=False, keep_outgoing=True)     # Settings stays concealed for the next session
         self.adapter, self.store = adapter, store
         self.transport = StudioTransport()
         self._pose = {}
@@ -1815,17 +1848,146 @@ class StudioController(QObject):
             self.surface.raise_()
 
     def _on_presented(self) -> None:
+        """The window's first frame (cloaked where it awaits content): reveal now, or once the preview has drawn, or at
+        the bound."""
         if self.state != "opening":
             return
         self.state = "presented"
         import time
         logger.info("[STUDIO] presented mode=%s first frame %.0f ms after open", self.adapter.mode_id,
                     (time.perf_counter() - getattr(self, "_opened_at", time.perf_counter())) * 1000.0)
+        if self.revealed:
+            return                                   # the ceiling already put it on screen
+        if not getattr(self.surface, "awaits_content", False):
+            self._request_reveal("first frame")
+        elif not self.capabilities.viewport:
+            self._request_reveal("inspector")
+        elif self._content_drawn:
+            self._request_reveal("drawn")
+        else:
+            self._reveal_bound.start()
+
+    def _on_reveal_bound(self) -> None:
+        if self.state == "presented" and not self.revealed:
+            self._force_reveal("bound")
+
+    def _on_reveal_ceiling(self) -> None:
+        if self.state in ("opening", "presented") and not self.revealed:
+            self._force_reveal("ceiling")
+
+    def _request_reveal(self, reason: str) -> None:
+        """Ask the surface for its reveal (at its swapped frames). The bound and the ceiling stay armed until
+        ``revealed``: a request that never completes is forced."""
+        if self.revealed or self._reveal_reason is not None or self.surface is None:
+            return
+        self._reveal_reason = reason
+        reveal = getattr(self.surface, "reveal", None)
+        if callable(reveal):
+            reveal()
+        else:
+            self._on_revealed()
+
+    def _force_reveal(self, reason: str) -> None:
+        """Uncloak now, without waiting for swaps (a stalled or absent frame shows the shell late, never nothing)."""
+        if self.revealed or self.surface is None:
+            return
+        if self._reveal_reason is None and reason == "bound":
+            self._reveal_reason = reason             # the ordinary bound: no draw yet (a cold compile)
+        else:
+            stalled = self._reveal_reason or "no reveal requested"
+            self._reveal_reason = reason if self._reveal_reason is None else f"{self._reveal_reason}, forced at the {reason}"
+            logger.warning("[STUDIO] reveal forced at the %s mode=%s (%s)", reason, self.adapter.mode_id, stalled)
+        reveal = getattr(self.surface, "reveal", None)
+        if callable(reveal):
+            reveal(force=True)
+        else:
+            self._on_revealed()
+
+    def _on_revealed(self) -> None:
+        """The window is on screen: Settings is concealed (no-op when a mode switch kept it so), the old mode's window
+        goes, and the line ``[STUDIO] live`` records when."""
+        if self.revealed or self.state not in ("opening", "presented"):
+            return
+        self.revealed = True
+        self._reveal_bound.stop()
+        self._reveal_ceiling.stop()
+        import time
+        logger.info("[STUDIO] live mode=%s %.0f ms after open (%s)", self.adapter.mode_id,
+                    (time.perf_counter() - getattr(self, "_opened_at", time.perf_counter())) * 1000.0,
+                    self._reveal_reason or "first frame")
         try:
-            self.presence.conceal()          # no-op when a mode switch kept Settings concealed
+            self.presence.conceal()
         except Exception:
             logger.exception("[STUDIO] Could not conceal Settings; it stays visible")
+        self._retire_outgoing()
         self.presented.emit()
+
+    # ------------------------------------------------- the mode switch's held window
+    def _hold_outgoing(self) -> None:
+        """Detach the current surface from this controller but keep it on screen (its last frame, no input): the next
+        mode's window replaces it at its reveal. A window not yet revealed, or not on screen at all (the hidden host),
+        has nothing worth holding: it is retired with the session, as before."""
+        surface = self.surface
+        if surface is None:
+            return
+        if self._outgoing is not None and not self.revealed:
+            # A switch during a switch coalesces: the held window stays on screen, only the unrevealed one goes (with
+            # the session) and the latest pick is built.
+            return
+        self._retire_outgoing()                      # never more than one held window
+        on_screen = getattr(surface, "covering_window", None)
+        try:
+            shown = callable(on_screen) and on_screen() is not None
+        except Exception:
+            shown = False
+        if not self.revealed or not shown or not callable(getattr(surface, "hold", None)):
+            return
+        self.surface, self.viewport = None, None
+        self._disconnect_surface(surface)
+        surface.closeRequested.connect(self._on_window_close)
+        surface.lost.connect(self._on_outgoing_lost)
+        surface.hold()
+        self._outgoing = surface
+
+    def _disconnect_surface(self, surface) -> None:
+        pairs = [(surface.frameStarted, self.on_frame), (surface.presented, self._on_presented),
+                 (surface.closeRequested, self._on_window_close), (surface.lost, self._on_surface_lost),
+                 (surface.failed, self._fail)]
+        revealed = getattr(surface, "revealed", None)
+        if revealed is not None:
+            pairs.append((revealed, self._on_revealed))
+        viewport = getattr(surface, "viewport", None)
+        if viewport is not None:
+            pairs += [(viewport.rendered, self._on_rendered), (viewport.renderError, self._on_render_error),
+                      (viewport.preparing, self._on_preparing), (viewport.snapshotReady, self._on_snapshot),
+                      (viewport.snapshotFailed, self._on_snapshot_failed),
+                      (viewport.snapshotPending, self._on_snapshot_pending),
+                      (viewport.widthChanged, self._on_viewport_resized),
+                      (viewport.heightChanged, self._on_viewport_resized),
+                      (viewport.framebufferChanged, self._on_viewport_resized)]
+        for signal, slot in pairs:
+            try:
+                signal.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass
+
+    def _on_outgoing_lost(self) -> None:
+        self._outgoing = None
+
+    def _retire_outgoing(self) -> None:
+        surface, self._outgoing = self._outgoing, None
+        if surface is None:
+            return
+        for signal, slot in ((surface.closeRequested, self._on_window_close), (surface.lost, self._on_outgoing_lost)):
+            try:
+                signal.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass
+        try:
+            surface.retire()
+            logger.info("[STUDIO] the previous mode's window retired")
+        except Exception:
+            logger.exception("[STUDIO] Retiring the previous mode's window failed")
 
     def _fail(self, message: str) -> None:
         """Opening or presenting failed: retire everything, keep/restore Settings, report."""
@@ -2121,15 +2283,40 @@ class StudioController(QObject):
             moving = self.transport.playing or converging or self._replay_reason is not None
             self._last_fresh_at = now if moving else None
 
+    def _from_current_viewport(self) -> bool:
+        """Whether the signal being handled came from this session's viewport. The viewport's signals are queued: one
+        emitted by a retired window before a switch is still delivered after it, and must not speak for the next."""
+        viewport = self.viewport
+        sender = self.sender()
+        if viewport is None or sender is None:
+            return False
+        if sender is viewport:
+            return True
+        try:
+            from shiboken6 import getCppPointer
+            return getCppPointer(sender) == getCppPointer(viewport)
+        except Exception:
+            return False
+
     def _on_rendered(self, _serial: int) -> None:
+        if not self._from_current_viewport():
+            return
         if self.bridge is not None:
             self.bridge.set_viewport("live")
+        if not self._content_drawn:
+            self._content_drawn = True
+            if self.state == "presented" and not self.revealed:
+                self._request_reveal("drawn")
 
     def _on_render_error(self, signature: str) -> None:
+        if not self._from_current_viewport():
+            return
         if self.bridge is not None:
             self.bridge.set_viewport("error", signature)
 
     def _on_preparing(self) -> None:
+        if not self._from_current_viewport():
+            return
         if self.bridge is not None:
             self.bridge.set_viewport("preparing")
         if self.surface is not None and self.state in ("opening", "presented"):
@@ -2762,31 +2949,45 @@ class StudioController(QObject):
             self.surface = None
             self.close_from("window lost")
 
-    def _retire(self, *, reveal: bool) -> None:
+    def _retire(self, *, reveal: bool, keep_outgoing: bool = False) -> None:
         """Retire in a fixed order and record each step's cost (``close_timings``, milliseconds).
 
         Each step is isolated: a failing step is logged and the next one still runs. Settings is revealed
         right after the edit and playback stop, *before* the clip jobs, the window and the models are retired,
         and again (idempotently) in ``finally``, so neither a failing nor a hanging teardown step can leave
-        Settings concealed."""
+        Settings concealed. ``keep_outgoing``: a mode switch's retirement, which leaves the held old window on screen
+        for the next session's reveal; every other retirement retires it too."""
         import time
         timings: dict[str, float] = {}
         failures: list[str] = []
         mark = time.perf_counter()
+        self._reveal_bound.stop()
+        self._reveal_ceiling.stop()
+        outgoing = None if keep_outgoing else self._outgoing
         # One transition out: while the Studio's window is still on screen, Settings is revealed beneath it (shown and
         # painted, not activated) and comes forward once the window is gone. Raising and activating it over the still
         # shown application-modal window made Settings and the Studio swap places twice (the 8 Nov double flicker).
+        # A window still cloaked is not on screen: the held old window (a switch not yet revealed) covers instead.
         covering = None
         if reveal:
-            find = getattr(self.surface, "covering_window", None)
-            try:
-                covering = find() if callable(find) else None
-            except Exception:
-                logger.exception("[STUDIO] Could not read the Studio window's state; Settings comes forward at once")
+            for candidate in (self.surface, outgoing):
+                find = getattr(candidate, "covering_window", None)
+                try:
+                    covering = find() if callable(find) else None
+                except Exception:
+                    logger.exception("[STUDIO] Could not read the Studio window's state; Settings comes forward at once")
+                if covering is not None:
+                    break
         awaiting_window = False
 
         def reveal_settings() -> None:
-            if covering is not None:
+            if not getattr(self.presence, "concealed", True) and covering is not None:
+                # Never concealed (closed before the reveal): nothing to show, but Settings still comes forward
+                # once the Studio window is gone.
+                hold = getattr(self.presence, "forward_after_covering", None)
+                if callable(hold):
+                    hold()
+            elif covering is not None:
                 self.presence.reveal(beneath=covering)
             else:
                 self.presence.reveal()
@@ -2839,26 +3040,25 @@ class StudioController(QObject):
             nonlocal awaiting_window
             surface, self.surface = self.surface, None
             self.viewport = None
-            if surface is None:
-                return
-            for signal, slot in ((surface.frameStarted, self.on_frame), (surface.presented, self._on_presented),
-                                 (surface.closeRequested, self._on_window_close), (surface.lost, self._on_surface_lost),
-                                 (surface.failed, self._fail)):
-                try:
-                    signal.disconnect(slot)
-                except (RuntimeError, TypeError):
-                    pass
+            window = getattr(surface, "window", None) if surface is not None else None
+            # The window Settings waits for: the one covering it, else this session's.
+            awaited = covering if covering is not None else window
             watch = getattr(self.presence, "watch", None)
-            window = getattr(surface, "window", None)
-            if watch is not None and watch.active and window is not None:
-                window.destroyed.connect(lambda *_a: watch.note("studio window destroyed"))
+            if watch is not None and watch.active and awaited is not None:
+                awaited.destroyed.connect(lambda *_a: watch.note("studio window destroyed"))
             forward = (getattr(self.presence, "bring_forward", None)
                        or getattr(self.presence, "repaint_revealed", None))
-            if reveal and forward is not None and window is not None and getattr(self.presence, "reveal_count", 0):
+            if reveal and forward is not None and awaited is not None and (
+                    getattr(self.presence, "reveal_count", 0) or getattr(self.presence, "forward_pending", False)):
                 # Once the modal Studio window is gone, Settings comes forward (when it was revealed beneath it) and
                 # repaints once more (see WindowPresence.bring_forward / repaint_revealed).
-                window.destroyed.connect(lambda *_a: forward())
+                awaited.destroyed.connect(lambda *_a: forward())
                 awaiting_window = True
+            if outgoing is not None:
+                self._retire_outgoing()             # a close or failure during a mode switch retires both windows
+            if surface is None:
+                return
+            self._disconnect_surface(surface)
             surface.retire()
 
         def release_models() -> None:

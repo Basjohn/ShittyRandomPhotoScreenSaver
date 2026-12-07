@@ -615,6 +615,16 @@ and no Jedi Mode trigger. Losing the shell clears any retained click selection. 
 animations; there is no new poller, timer, worker, independent frame loop or visualizer clock. Runtime theme colours
 resolve with the existing generation configuration.
 
+**Window Motion** (Display -> Interaction, its own group below Interaction; `core/settings/window_motion.py` owns the
+keys and their repair): **Fade Settings And Studio Windows** (`ui.window_motion.fade`, default on), **Slide Settings
+Into Place** (`ui.window_motion.slide`, default on) and **Slide In From:** (`ui.window_motion.slide_from`: `left`,
+`right`, `top`, `bottom`; default `top`; enabled only while the slide is on). A stored value outside that set reads as
+the canonical default. They are user settings (Revert Changes counts them) read at each open, swap and close edge, so
+no live apply exists. They cover motion only: with both off, Settings and the Studio show and close as before. The
+Studio's content-ready reveal is not one of them: it is always on (`Docs/Reference/Visualizer_Studio.md` section 4,
+Lifecycle). The fades, the slide and their costs are `Current_Plan.md` step 7's rungs 3-5; until they land the keys
+change nothing.
+
 Producers integrate work then publish coherent accepted current state. Presentation consumes bounded latest state with
 generation/request fencing. No producer wait for paint, paint acknowledgement, FIFO render backlog, catch-up replay or
 display-rate division of authored cadence.

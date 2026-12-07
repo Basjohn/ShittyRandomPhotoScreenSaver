@@ -674,6 +674,7 @@ Protect:
 - a Widget theme close commit updates retained typography, family projections and Visualizer chrome without replacing their owners; direct stored linked selections resolve before dialog catalogue release, no-op metadata skips presentation, and failures reach logged rebuild recovery (`test_settings_live_theme_l4.py`, `test_settings_live_theme_dialog_l4.py`);
 - Settings warms only hidden Display/Transitions; dormant tabs construct on first visit. Only SettingsManager repairs the OpenGL-only backend and hardware acceleration, without DisplayTab load/save writes; retain `test_settings_dialog.py`, `test_display_tab.py`, and `test_settings_manager.py` as targeted acceptance;
 - descriptor/load/save/default keys remain mutually complete;
+- Window Motion (`test_window_motion_settings.py`): the three `ui.window_motion` keys default from the canonical literal (never a named value), a stored value outside the edge set or a non-boolean reads as that default, the keys count as user settings for Revert Changes, and Display -> Interaction's group loads and saves them in a round trip with the edge combo enabled only while the slide is on;
 - leaving a widget page (Widgets page, tab, Guided Setup, close) with a widget routed only to disabled displays asks Switch For Me / Trust Me Bro, closing the popup stays, Switch reloads the page so no stale combo saves the old route back, and the saver reads `show_on_monitors` through the same parser (`test_widget_display_route_prompt.py`, real SettingsDialog, patched popup exec and display count);
 - compatibility normalization happens at explicit input boundaries and retired aliases do not become current output;
 - read-oriented defaults/manifest validation and runtime preset catalogue loading must not rewrite shipped Visualizer preset artifacts; explicit regeneration is the source-tree write authority and no-op manifest writes must remain byte-stable across host newline conventions;
@@ -1018,6 +1019,24 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   is shown once beneath the Studio window, painted while covered, and comes forward exactly once, after the window is
   gone; no opacity change or material re-applied. Negative control: the former reveal in front is named; a window
   whose retirement fails never leaves Settings behind it.
+- `tests/test_studio_content_ready_reveal.py` — the Studio's content-ready reveal (plan step 7 rung 2) on the real
+  controller, presence and Settings link with recording stand-in surfaces (nothing shown, no native core): a window
+  awaiting content is revealed, and Settings concealed, only after its preview drew (also when the draw came before the
+  first frame), at the bound without a draw, at once for an inspector-only mode or a surface that does not await; the
+  `[STUDIO] live` line names why; a mode switch holds the old window (no input) until the next one is revealed, opens
+  the next at its place and then retires it; a close or a failure during the switch retires both and reveals
+  Settings; a close before the reveal finds Settings never concealed (no native show, no reveal); a reveal that never
+  completes (a stalled swap) is forced by the bound, and one whose first frame never comes by the 5 s ceiling; a switch
+  during an unrevealed switch keeps the held window, retires only the unrevealed one and builds the latest pick; a
+  `rendered` of the old viewport already queued when the switch happens never reveals the next window; a refused
+  uncloak retires the Studio and reveals Settings. With the native core (skipped without it): the real
+  `StudioWindowSurface.show()` cloaks through `dwm_cloak.set_cloaked` (recorded, the window's own `show` stubbed so
+  nothing is shown) without activation, and a refused cloak activates at once; the production window's reveal
+  uncloaks only at the second swapped frame after the request, raises and activates it and clears the no-activation
+  show; a forced reveal uncloaks with no swap; a refused uncloak emits `failed` and never `revealed`; the held window
+  swallows input but not a close; the hidden host with `await_content` conceals Settings only after the native
+  preview drew.
+  `test_studio_mode_switch_bindings.py` checks the old window stays until the next one's first frame.
 - `tests/test_studio_camera_survives_edits.py` — every Studio with a camera, curated and Custom, view included and
   not: after orbit / zoom / dolly / pan, a slider drag and a switch keep every camera axis (the controller's view,
   the evaluated frame's values, the stored orbit); a camera row applies only its own value. Negative control: the

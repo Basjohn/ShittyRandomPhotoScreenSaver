@@ -15,7 +15,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QObject, QRect, QSize, Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickWindow
@@ -254,14 +254,39 @@ def initial_geometry(anchor: QRect | None) -> QRect:
     return rect
 
 
+class _SwallowInput(QObject):
+    """Installed on a held (outgoing) Studio window during a mode switch: its shell takes no input, so nothing in it
+    acts or re-evaluates against the next mode's controller. A close still reaches the window."""
+
+    _TYPES = frozenset({
+        QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
+        QEvent.Type.MouseMove, QEvent.Type.Wheel, QEvent.Type.KeyPress, QEvent.Type.KeyRelease,
+        QEvent.Type.ShortcutOverride, QEvent.Type.HoverEnter, QEvent.Type.HoverMove, QEvent.Type.HoverLeave,
+        QEvent.Type.Enter, QEvent.Type.Leave, QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate, QEvent.Type.TouchEnd,
+        QEvent.Type.TabletPress, QEvent.Type.TabletMove, QEvent.Type.TabletRelease, QEvent.Type.ContextMenu,
+    })
+
+    def eventFilter(self, _obj, event) -> bool:  # noqa: N802 - Qt override
+        return event.type() in self._TYPES
+
+
 class StudioWindowSurface(QObject):
-    """The real, visible Studio window (production)."""
+    """The real, visible Studio window (production).
+
+    Content-ready reveal (``Docs/Reference/Visualizer_Studio.md`` section 4): ``show`` shows the window cloaked and
+    without activation where DWM can cloak it (``awaits_content``); ``reveal`` uncloaks it at the second swapped frame
+    after the request (so the composed picture is a frame drawn after the preview was), raises and activates it, and
+    emits ``revealed``. A window that could not be cloaked was shown as before and reveals at once."""
 
     frameStarted = Signal()
     presented = Signal()
+    revealed = Signal()
     closeRequested = Signal()
     lost = Signal()
     failed = Signal(str)
+
+    #: Swapped frames between the reveal request and the uncloak (the first may be a frame queued before the request).
+    REVEAL_AFTER_SWAPS = 2
 
     def __init__(self, controller, *, anchor: QRect | None = None, theme=None) -> None:
         super().__init__()
@@ -310,6 +335,11 @@ class StudioWindowSurface(QObject):
         self._anchor = anchor
         self._presented = False
         self._retired = False
+        self.awaits_content = False        # shown cloaked: the controller reveals it once its preview has drawn
+        self._cloaked = False
+        self._reveal_swaps = 0             # swapped frames still to wait before the uncloak (0: no reveal pending)
+        self._placement: tuple[QRect, bool, QRect | None] | None = None
+        self._input_swallower: _SwallowInput | None = None
         # The window is handed to the native core before its first show (N5.8), as every product window: its scene
         # is then drawn by the screensaver's own route. A window the core refuses (or a process without a core: the
         # degraded display) has no scene, and the Studio does not open (``StudioShellHost``).
@@ -330,14 +360,78 @@ class StudioWindowSurface(QObject):
         window.sceneGraphError.connect(self._on_scene_graph_error)
         window.destroyed.connect(self._on_destroyed)
 
+    def inherit_placement(self, previous) -> None:
+        """Open where ``previous`` (the Studio window a mode switch replaces) is: its geometry and maximised state."""
+        window = getattr(previous, "window", None)
+        if window is None:
+            return
+        try:
+            self._placement = (QRect(window.geometry()), bool(getattr(previous, "maximized", False)),
+                               QRect(previous._normal_geometry) if getattr(previous, "_normal_geometry", None) else None)
+        except RuntimeError:
+            self._placement = None          # its native window is already gone: open at the anchor
+
     def show(self) -> None:
-        self.window.setGeometry(initial_geometry(self._anchor))
-        self.window.show()
+        window = self.window
+        if self._placement is not None:
+            geometry, self.maximized, self._normal_geometry = self._placement
+            window.setGeometry(geometry)
+        else:
+            window.setGeometry(initial_geometry(self._anchor))
+        from core import platform_paths
+        if platform_paths.IS_WINDOWS:
+            from core.windows.dwm_cloak import set_cloaked
+            # Shown without activation: Settings keeps its look until the reveal (Qt reads this property at the show).
+            window.setProperty("_q_showWithoutActivating", True)
+            self._cloaked = set_cloaked(int(window.winId()), True)
+            if not self._cloaked:
+                window.setProperty("_q_showWithoutActivating", False)
+                logger.info("[STUDIO] The window could not be cloaked: it is shown at its first frame")
+        self.awaits_content = self._cloaked
+        window.show()
         from ui.app_icon import native_window_has_icon
-        if native_window_has_icon(self.window) is False:
+        if native_window_has_icon(window) is False:
             logger.warning("[STUDIO] The native window has no icon: the taskbar shows the default icon")
         self.apply_backdrop()
-        self.window.requestActivate()
+        if not self._cloaked:
+            window.requestActivate()
+
+    def reveal(self, *, force: bool = False) -> None:
+        """Put the window on screen: at once when it is not cloaked, else at the second frame swapped after this
+        request. ``force`` (the controller's bound and ceiling) uncloaks now, without waiting for any swap."""
+        if self._retired:
+            return
+        if not self._cloaked:
+            self.revealed.emit()
+            return
+        if force:
+            self._reveal_swaps = 0
+            self._uncloak()
+            return
+        if self._reveal_swaps == 0:
+            self._reveal_swaps = self.REVEAL_AFTER_SWAPS
+        self.window.update()
+
+    def _uncloak(self) -> None:
+        from core.windows.dwm_cloak import set_cloaked
+        window = self.window
+        if not set_cloaked(int(window.winId()), False):
+            # Never leave an invisible modal window: the failure path retires it and reveals Settings.
+            logger.warning("[STUDIO] DWM refused to uncloak the Studio window: it is closed")
+            self.failed.emit("the Studio window could not be uncloaked")
+            return
+        self._cloaked = False
+        window.setProperty("_q_showWithoutActivating", False)
+        window.raise_()
+        window.requestActivate()
+        self.revealed.emit()
+
+    def hold(self) -> None:
+        """A mode switch keeps this window on screen until the next one is revealed: it takes no input meanwhile."""
+        if self._retired or self._input_swallower is not None:
+            return
+        self._input_swallower = _SwallowInput(self.window)
+        self.window.installEventFilter(self._input_swallower)
 
     def apply_backdrop(self) -> bool:
         """Apply a changed semantic material request through the existing native owner."""
@@ -404,6 +498,8 @@ class StudioWindowSurface(QObject):
         self.window.showMinimized()
 
     def raise_(self) -> None:
+        if self._cloaked:
+            return                  # not on screen yet: activating it would only take Settings' activation away
         self.window.raise_()
         self.window.requestActivate()
 
@@ -411,17 +507,25 @@ class StudioWindowSurface(QObject):
         """The Studio's top-level window while it is on screen, else None. At an exit Settings is revealed beneath it
         and comes forward once it is gone (``WindowPresence.reveal``)."""
         window = self.window
-        return window if not self._retired and window.isVisible() else None
+        return window if not self._retired and not self._cloaked and window.isVisible() else None
 
     def request_frame(self) -> None:
         if not self._retired:
             self.window.update()
 
     def _on_swapped(self) -> None:
-        if self._presented or self._retired:
+        if self._retired:
             return
-        self._presented = True
-        self.presented.emit()
+        armed = self._reveal_swaps > 0           # a reveal requested inside ``presented`` counts from the next swap
+        if not self._presented:
+            self._presented = True
+            self.presented.emit()
+        if armed and self._reveal_swaps > 0 and not self._retired:
+            self._reveal_swaps -= 1
+            if self._reveal_swaps == 0:
+                self._uncloak()
+            else:
+                self.window.update()
 
     def _on_scene_graph_error(self, _error, message: str) -> None:
         if not self._retired:
@@ -437,6 +541,7 @@ class StudioWindowSurface(QObject):
         if self._retired:
             return
         self._retired = True
+        self._reveal_swaps = 0                  # a cloaked window is hidden and destroyed cloaked: never seen
         window = self.window
         for signal, slot in ((window.afterAnimating, self.frameStarted.emit),
                              (window.closeRequested, self.closeRequested.emit),
@@ -472,13 +577,19 @@ class HiddenStudioSurface(QObject):
 
     frameStarted = Signal()
     presented = Signal()
+    revealed = Signal()
     closeRequested = Signal()
     lost = Signal()
     failed = Signal(str)
 
     def __init__(self, controller, *, size: tuple[int, int] = (1600, 900), dpr: float = 1.0,
-                 present_on_show: bool = True, transparent: bool = False) -> None:
+                 present_on_show: bool = True, transparent: bool = False, await_content: bool = False) -> None:
+        """``await_content``: the controller reveals this surface once its preview has drawn, as the production
+        window's (``StudioWindowSurface.awaits_content``); default False, revealed at its first frame (nothing of the
+        hidden host is ever on screen)."""
         super().__init__()
+        self.awaits_content = bool(await_content)
+        self.reveal_requests = 0
         from rendering.quick import bootstrap
         from rendering.quick.visualizer.native_capture import claim_hidden_host, hidden_window, release_hidden_host
 
@@ -511,6 +622,15 @@ class HiddenStudioSurface(QObject):
             self.pump()
 
     def raise_(self) -> None:
+        return None
+
+    def reveal(self, *, force: bool = False) -> None:
+        """Nothing to put on screen: revealed at once (``force`` changes nothing)."""
+        if not self._retired:
+            self.reveal_requests += 1
+            self.revealed.emit()
+
+    def inherit_placement(self, _previous) -> None:
         return None
 
     def covering_window(self):
