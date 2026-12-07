@@ -335,12 +335,26 @@ def build_warming(composite) -> bool:
     return bool(status is not None and (status.prime_unfinished > 0 or status.warm_pending > 0))
 
 
+WARM_TAIL_FRAMES = 4     # the drawing record after a build's last unit: the next frame or two (bounded: a playing
+                         # stream's records come with its frames, so a harness that sends none sees no tail record)
+
+
+def warm_tail(composite) -> bool:
+    """Whether the content's last record made its build's last unit or waited on one (its noted reason is the warming
+    one, a kept record's too since 8 Dec): it drew nothing and asked for the next record, which draws. Nothing is left
+    pending then, so ``build_warming`` alone misses it."""
+    mode = composite.state().get("mode") or {}
+    return str(mode.get("last_reason") or "").startswith("warming:")
+
+
 def settle_build(app, host, composite) -> bool:
     """Every native harness, after a frame that applied a program or settings change: renders frames while the build warms (its units are
     primed on the job thread before the render thread creates them, so the first records after a build draw nothing,
-    as the product's prepared reveal waits for), for at most ``SETTLE_S``. The GUI's events are delivered before each
-    frame: a prime's end asks for the next record through the item's queued update (the product's event loop runs;
-    this harness drives frames itself). True when frames were rendered; a frame with no build behind it adds none."""
+    as the product's prepared reveal waits for), for at most ``SETTLE_S``, then while its last record is the warming
+    one (at most ``WARM_TAIL_FRAMES``: the applying frame's own record may have made the last unit). The GUI's events
+    are delivered before each frame: a prime's end asks for the next record through the item's queued update (the
+    product's event loop runs; this harness drives frames itself). True when frames were rendered; a frame with no
+    build behind it adds none."""
     rendered = False
     deadline = time.monotonic() + SETTLE_S
     while build_warming(composite) and time.monotonic() < deadline:
@@ -352,6 +366,12 @@ def settle_build(app, host, composite) -> bool:
         # The record that made the last unit drew nothing; it asked for the next record (a queued update), which draws.
         app.processEvents()
         host.frames(1)
+    tail = 0
+    while tail < WARM_TAIL_FRAMES and warm_tail(composite):
+        app.processEvents()
+        host.frames(1)
+        tail += 1
+        rendered = True
     return rendered
 
 

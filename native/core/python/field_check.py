@@ -146,6 +146,7 @@ class FieldScene:
             if (made >= 1 and (state.get("texture_jobs") or {}).get("pending", 0) == 0) or time.monotonic() > deadline:
                 self.scene.host.frames(2)
                 app.processEvents()
+                host_check.settle_build(app, self.scene.host, self.mode.composite)  # ABI 59: the build drawn first
                 return self.mode.state()
 
     def read(self, app) -> dict:

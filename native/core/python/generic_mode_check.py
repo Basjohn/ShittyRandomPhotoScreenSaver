@@ -602,7 +602,10 @@ def round_mat3(core, engine, app, host, folder: Path) -> dict:
         def draw(payload: bytes, timestamp: float) -> list[int]:
             stream.publish(payload, timestamp)
             scene.mode.update()
-            return scene.read()[CARD[1] // 2, stripe_centres, :3].ravel().tolist()
+            pixels = scene.read()
+            if host_check.settle_build(app, host, scene.mode.composite):   # ABI 59: the program's build drawn first
+                pixels = scene.read()
+            return pixels[CARD[1] // 2, stripe_centres, :3].ravel().tolist()
 
         expected = settings["setting_matrix"] + columns + list(sentinels)
         actual = draw(record, 1.0)
