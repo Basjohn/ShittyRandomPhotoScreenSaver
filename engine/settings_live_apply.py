@@ -65,6 +65,9 @@ STORE_MARKER = "store_marker"          # L7-a: read only by the store's own load
 STACKING = "stacking"                  # L7-a: the ordinary cards' stacking switch, on every kept presenter
 TRANSITION_READ = "transition_read"    # L7-a: read from the store by every transition request; the next one runs it
 LAYOUT_SLOTS_READ = "layout_slots_read"   # L7-a: read from the store by the slot save and load actions when used
+#: L7-a: read by the Visualizer's admission (``construct``'s mode resolution and model, the takeover's readiness edge
+#: ``_expanded_display_ready``) and by the requests and menus of the owner it admits: a new owner carries it.
+VISUALIZER_ADMISSION_READ = "visualizer_admission_read"
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -120,7 +123,9 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
     # the preset references are a look change of each mode whose entry moved (``_preset_reference_leaves``)
     _VISUALIZER_ROOT: {"fullscreen_overlays": VISUALIZER_HUD, "mode": VISUALIZER_MODE,
                        **{leaf: VISUALIZER_MODE for leaf in ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS},
-                       PRESET_REFERENCES_KEY: VISUALIZER_LOOK},
+                       PRESET_REFERENCES_KEY: VISUALIZER_LOOK,
+                       "mode_activation": VISUALIZER_ADMISSION_READ,
+                       "expanded_display_requested": VISUALIZER_ADMISSION_READ},
 }
 
 #: ``{flat store key: group}`` for keys the store reports unchanged in shape (not a structured root).
@@ -362,7 +367,8 @@ PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER
 #: L3-c: what the per-edit drain holds for the close: the parked groups, and the image sources (one rebuild of the
 #: sources and the queue for the session's net change, as the engine's own source route defers while Settings is open,
 #: not one cache clear and folder scan per edit).
-HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME, GEOMETRY, RENEWED_FAMILY_READ}
+HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME, GEOMETRY, RENEWED_FAMILY_READ,
+                                                  VISUALIZER_ADMISSION_READ}
 
 
 # --- L3-b: the Visualizer on and off ------------------------------------------------------------------------------------
@@ -519,7 +525,7 @@ del _descriptor
 #: key (``engine.settings_live_edit``), so no snapshot swap carries an admission the display does not show.
 PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE, FAMILY_PRESENCE})
 #: Groups an owner built by the presence step already carries (it is constructed from the store): not issued again.
-_CARRIED_BY_A_NEW_VISUALIZER = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE})
+_CARRIED_BY_A_NEW_VISUALIZER = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER_ADMISSION_READ})
 #: What the Settings exit's renewal carries (``apply_live_appearance(renew=True)``): new owners read the store.
 RENEWED_GROUPS = frozenset({*_CARRIED_BY_A_NEW_VISUALIZER, VISUALIZER_PRESENCE, FAMILY_PRESENCE, RENEWED_FAMILY_READ})
 
@@ -539,10 +545,10 @@ def _presence_leaf_groups(key: str, start: Any, current: Any, leaves: list[str])
     """``{leaf: presence group}`` for the changed leaves an owner turned on or off carries with it.
 
     The Visualizer section whose own switches turn the owner on or off: a changed leaf the table names in a group the
-    new owner takes from the store at ``construct`` (``_CARRIED_BY_A_NEW_VISUALIZER``: the mode and the per-mode look)
-    is carried by the presence. Every other leaf keeps its own classification (L3-b audit M1): the overlays stay
-    ``VISUALIZER_HUD`` (the scene keeps them), geometry stays with its retained layout transaction, and a leaf the
-    table does not name (``mode_activation``, ``expanded_display_requested``) still rebuilds with the flip.
+    new owner takes from the store at its admission (``_CARRIED_BY_A_NEW_VISUALIZER``: the mode, the per-mode look,
+    the mode activation and the takeover's stored request) is carried by the presence. Every other leaf keeps its own
+    classification (L3-b audit M1): the overlays stay ``VISUALIZER_HUD`` (the scene keeps them), geometry stays with
+    its retained layout transaction, and a leaf the table does not name still rebuilds with the flip.
     Anything else: nothing."""
     if key != _VISUALIZER_ROOT or _visualizer_switched_on(start) == _visualizer_switched_on(current):
         return {}

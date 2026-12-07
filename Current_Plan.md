@@ -1861,12 +1861,16 @@ Checklist
 - [~] L5-j Awaiting requested build (not an automatic closure gate): the promoted profiles in a GitHub-built frozen
   build, once, at the end of L5.
 - [ ] L7-a The keys that still take the full rebuild at the exit instead of the renewal. Measured 7 Dec: every default
-  leaf written once through the real store and classified by `engine/settings_live_apply.py`. Refused today:
-  - The Visualizer's `mode_activation` (read from the store by the cycle, `_visualizer_setting`) and
-    `expanded_display_requested` (re-evaluated by the renewal's Visualizer admission, `_expanded_display_ready`):
-    prove each against a fresh start on a rig with the Visualizer (the cycle; the takeover's phase).
-  - Start-time keys (`display.hw_accel`, `.render_backend_mode`, the GL bits, triple buffer, resample and sharpen,
-    `scene3d.*`, `cache.*`, `queue.history_size`): L7-c's restart labels, not admissions.
+  leaf written once through the real store and classified by `engine/settings_live_apply.py`. Refused today (readers
+  traced 7 Dec):
+  - Read at use, so admissions: `display.resample_filter` and `.sharpen_downscale` (each picture's processing request;
+    the derivative's cache key carries both), `display.hw_accel` (every rotation and request, the menu's transition
+    rows, the C key's cycle), `scene3d.*` (each transition request; the general and Visualizer tiers at the
+    Visualizer's admission).
+  - Read once at the process's or the engine's start: `display.render_backend_mode`, the GL bits, triple buffer,
+    `workers.*`, `cache.*`, `queue.history_size`. The full rebuild applies none of them (it re-reads the cache and
+    queue only with a source change), so its teardown is waste: name them once as restart keys, the close keeps the
+    generation, and L7-c labels them from the same set.
   Admit a key only through its existing owner, with a test against a fresh start. Done when a guard test writes every
   default leaf through the real store and each is classified or named as the labelled rebuild or a restart key. Keep
   the unknown-key refusal tests; no second registry and no tests pinning authorable values.

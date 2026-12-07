@@ -24,6 +24,8 @@ controllers and presenters; which displays are shown is the labelled rebuild (th
 instance's runtime services retire and are rebuilt with it, and the renewal retires on every display before it admits on
 any, so a family's shared runtime owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store
 too; an instance's own leaves are carried by the renewal, and leaves no runtime code reads are no change.
+The Visualizer's mode activation and stored Expanded request are read by its admission, so the renewed owner and the
+takeover's readiness run them (a disabled running mode starts its substitute, as at start-up).
 Exhaust safe local recovery before escalating to generation replacement. L1/L2 and L3-a/b/c/d/e/g are implemented,
 with remaining validation and L4-L7 work owned only by `Current_Plan.md` 1B.8. This is partial implementation,
 not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
