@@ -8900,6 +8900,9 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         m_keptTarget = true;
         ++m_report.waitingKept;
         reportTextures();
+        // The record is noted with its waiting reason (what it waits for, or the meshes the owner removed), as every
+        // undrawn record is: skipping it here (22 Nov) left the state's last reason at the frame drawn before.
+        m_source->noteRecorded(false, m_reason, m_facts);
         return true;
     }
     if (m_draw && warming && holdsFrame(target) && m_drawnFrameBind == m_source->frameBind()) {
@@ -8913,6 +8916,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         m_keptTarget = true;
         ++m_report.warmingKept;
         reportTextures();
+        m_source->noteRecorded(false, m_reason, m_facts); // its warming reason, as the waiting record above
         return true;
     }
     if (draw && m_source->drawnStill()) {

@@ -780,6 +780,38 @@ def test_a_content_waiting_for_its_textures_keeps_its_frame_instead_of_a_black_o
     assert not _keeps_the_frame_while_waiting(source[:start] + source[end:])
 
 
+def _kept_records_note_their_reason(source: str) -> bool:
+    """Both kept-frame returns of ``ModeContent::record`` (waiting, ABI 53 warming) note the record, undrawn, with its
+    reason before they return, as every other record does."""
+    body = source[source.index("bool ModeContent::record(QRhi *rhi"):]
+    body = body[:body.index("\n}\n")]
+    guards = ("if (m_draw && !withPasses && !readback && holdsFrame(target)) {",
+              "if (m_draw && warming && holdsFrame(target) && m_drawnFrameBind == m_source->frameBind()) {")
+    for guard in guards:
+        at = body.find(guard)
+        if at < 0:
+            return False
+        block = body[at:body.index("\n    }\n", at)]
+        noted, returned = block.find("m_source->noteRecorded(false, m_reason, m_facts);"), block.find("return true;")
+        if not 0 <= noted < returned:
+            return False
+    return True
+
+
+def test_a_record_that_keeps_its_frame_still_reports_why():
+    """22 Nov to 8 Dec: the waiting record's early return skipped ``noteRecorded``, so the state's ``last_reason`` stayed
+    at the frame drawn before and never named the meshes the owner removed (``mesh_buffer_check`` retire's
+    ``removed_reason_names_the_mesh`` and ``mesh_retarget_check``'s ``removed_named_refusal``, the live proof)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "native" / "core" / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    assert _kept_records_note_their_reason(source)
+    # Control: the 22 Nov record (the waiting return with no note) is caught.
+    skipped = source.replace("        m_source->noteRecorded(false, m_reason, m_facts);\n        return true;", "        return true;", 1)
+    assert skipped != source and not _kept_records_note_their_reason(skipped)
+
+
 def test_a_traced_run_ends_with_the_frames_the_core_kept_while_it_waited(clocked_layer):
     """ABI 39 (black flicker): with a frame trace, a run's end also records the core's waiting_kept over the run (the
     frames held while the destination's job uploaded, black before), which the transition session reports per run."""
