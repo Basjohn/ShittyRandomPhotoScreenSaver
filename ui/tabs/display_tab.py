@@ -631,7 +631,62 @@ class DisplayTab(QWidget):
         )
         self._update_widget_glow_detail_visibility()
 
+        # The Interaction pill's page: the Interaction group, then Window Motion below it.
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(16)
+        page_layout.addWidget(group)
+        page_layout.addWidget(self._build_window_motion_group())
+        return page
+
+    def _build_window_motion_group(self) -> QGroupBox:
+        """Display -> Interaction -> Window Motion (Spec.md "Window Motion"): how Settings and the Studio appear."""
+        from core.settings.window_motion import FADE_KEY, SLIDE_EDGES, SLIDE_FROM_KEY, SLIDE_KEY
+
+        group, layout = self._new_section_group("Window Motion")
+        group.setObjectName("windowMotionGroup")
+
+        fade_row, _ = add_aligned_row(layout, "", label_width=self._LABEL_WIDTH, wrap=False)
+        self.window_motion_fade_check = QCheckBox("Fade Settings And Studio Windows")
+        self.window_motion_fade_check.setProperty("circleIndicator", True)
+        self.window_motion_fade_check.setToolTip(
+            "Fades Settings and the Visualizer Studio in as they open and out as they close."
+        )
+        self.window_motion_fade_check.setChecked(bool(self._canonical_default(FADE_KEY)))
+        self.window_motion_fade_check.stateChanged.connect(self._save_settings)
+        fade_row.addWidget(self.window_motion_fade_check)
+        fade_row.addStretch()
+
+        slide_row, _ = add_aligned_row(layout, "", label_width=self._LABEL_WIDTH, wrap=False)
+        self.window_motion_slide_check = QCheckBox("Slide Settings Into Place")
+        self.window_motion_slide_check.setProperty("circleIndicator", True)
+        self.window_motion_slide_check.setToolTip(
+            "Settings slides in from off screen. An edge shared with another monitor uses the nearest free edge."
+        )
+        self.window_motion_slide_check.setChecked(bool(self._canonical_default(SLIDE_KEY)))
+        self.window_motion_slide_check.stateChanged.connect(self._update_window_motion_edge_enabled)
+        self.window_motion_slide_check.stateChanged.connect(self._save_settings)
+        slide_row.addWidget(self.window_motion_slide_check)
+        slide_row.addStretch()
+
+        edge_row, _ = add_aligned_row(layout, "Slide In From:", label_width=self._LABEL_WIDTH)
+        self.window_motion_edge_combo = StyledComboBox()
+        self.window_motion_edge_combo.setFixedHeight(42)
+        for value, label in SLIDE_EDGES:
+            self.window_motion_edge_combo.addItem(label, value)
+        self.window_motion_edge_combo.setToolTip("The screen edge Settings slides in from.")
+        default_edge = self.window_motion_edge_combo.findData(str(self._canonical_default(SLIDE_FROM_KEY)))
+        self.window_motion_edge_combo.setCurrentIndex(max(0, default_edge))
+        self.window_motion_edge_combo.currentIndexChanged.connect(self._save_settings)
+        edge_row.addWidget(self.window_motion_edge_combo)
+        edge_row.addStretch()
+        self._update_window_motion_edge_enabled()
         return group
+
+    def _update_window_motion_edge_enabled(self, _state=None) -> None:
+        """The edge choice applies only while the slide is on."""
+        self.window_motion_edge_combo.setEnabled(self.window_motion_slide_check.isChecked())
 
     def _update_widget_glow_detail_visibility(self, _state=None) -> None:
         """Show authored glow detail only while at least one trigger is enabled."""
@@ -716,7 +771,11 @@ class DisplayTab(QWidget):
         self.widget_glow_intensity_slider.blockSignals(True)
         self.widget_glow_distance_slider.blockSignals(True)
         self.widget_glow_jedi_mode_check.blockSignals(True)
-        
+        window_motion_controls = (self.window_motion_fade_check, self.window_motion_slide_check,
+                                  self.window_motion_edge_combo)
+        for control in window_motion_controls:
+            control.blockSignals(True)
+
         try:
             self._refresh_monitor_choices()
 
@@ -822,6 +881,15 @@ class DisplayTab(QWidget):
             self._refresh_widget_glow_swatch()
             self._update_widget_glow_detail_visibility()
 
+            # Window Motion (repaired to the canonical default by its owner)
+            from core.settings.window_motion import read_window_motion
+            motion = read_window_motion(self._settings)
+            self.window_motion_fade_check.setChecked(motion.fade)
+            self.window_motion_slide_check.setChecked(motion.slide)
+            self.window_motion_edge_combo.setCurrentIndex(
+                max(0, self.window_motion_edge_combo.findData(motion.slide_from)))
+            self._update_window_motion_edge_enabled()
+
             logger.debug(
                 "Loaded display settings: resample_filter=%s, sharpen=%s",
                 resample_filter,
@@ -842,6 +910,8 @@ class DisplayTab(QWidget):
             self.widget_glow_intensity_slider.blockSignals(False)
             self.widget_glow_distance_slider.blockSignals(False)
             self.widget_glow_jedi_mode_check.blockSignals(False)
+            for control in window_motion_controls:
+                control.blockSignals(False)
             self._loading = False
     
     def _refresh_monitor_choices(self, *_args) -> None:
@@ -966,6 +1036,13 @@ class DisplayTab(QWidget):
             'input.widget_glow_jedi_mode',
             self.widget_glow_jedi_mode_check.isChecked(),
         )
+
+        # Window Motion
+        from core.settings.window_motion import FADE_KEY, SLIDE_FROM_KEY, SLIDE_KEY, resolve_slide_from
+        self._settings.set(FADE_KEY, self.window_motion_fade_check.isChecked())
+        self._settings.set(SLIDE_KEY, self.window_motion_slide_check.isChecked())
+        self._settings.set(SLIDE_FROM_KEY, resolve_slide_from(self.window_motion_edge_combo.currentData(),
+                                                              self._settings.get_application_name()))
 
         self._settings.save()
         self.display_changed.emit()
