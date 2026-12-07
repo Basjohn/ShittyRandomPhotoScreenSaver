@@ -774,6 +774,169 @@ def test_negative_control_without_the_gate_close_the_takeovers_uncover_fades_old
     assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 1.0)]
 
 
+# --- L4-b: interruptions of the renewal's fade ------------------------------------------------------------------------------
+#
+# Gate: never a lane hidden for good or black, never a double fade, never a freeze while a session is open. Cited, not
+# rebuilt: a reopen during each reveal phase and the freeze it defers (above), a process exit and the manager's cleanup
+# during the fade-out (above), the freeze fenced to its generation across a replacement (below), the displays' input held
+# through the fade-out, so no Edit or glyph press lands in it (above). A session lock reaches the saver only as display
+# power (the engine has no lock edge of its own).
+
+def _finish_the_reveal(m, hold, length):
+    """Steps whichever phase runs to its end, then the lift (a step past a phase's length ends it)."""
+    for _phase in range(2):
+        if m.manager._settings_exit_reveal is not None:
+            _step(m, hold + length + LIFT_MS)
+    assert m.manager._settings_exit_reveal is None
+
+
+def _settled(m):
+    """The gate: every lane shown, PAUSED down, no exit work left running, no rebuild."""
+    assert m.rig.stops == [] and _gates(m) == {1.0} and _paused(m) == {0.0}
+    assert m.manager._settings_exit_reveal is None and m.manager._settings_exit_fade_out is None
+
+
+def test_a_request_during_the_fade_out_is_kept_and_opens_settings_once_the_renewal_is_done(frig, monkeypatch):
+    """The session is closing, so a Settings request in the fade-out is kept (``refocus_session``), never a second
+    session or a cancelled fade-out: the close renews once and replays the request once; the reopened session lands
+    on the renewal's reveal (cancelled with every gate open, PAUSED back up, the freeze deferred); its own close renews
+    and freezes once, after its reveal."""
+    from engine import engine_handlers
+
+    m = frig
+    _startup_revealed(m)
+    _held_fade_out(m)
+    hold, length = _held_reveal(m)
+    bound = sum(len(unit.presenter.bound_widget_ids) for unit in m.manager.displays)    # one retirement each per renewal
+    events = _record_order(m)
+    _gc_policy(m, events)
+    replayed: list = []
+    monkeypatch.setattr(engine_handlers, "request_settings_requested",
+                        lambda engine, *, target="": replayed.append(target))
+    _visit(m)
+    fade = m.manager._settings_exit_fade_out
+    m.rig.open()                                                    # the press during the fade-out
+    assert m.manager._settings_exit_fade_out is fade and m.rig.engine._settings_request_after_close == ""
+    assert replayed == [] and not [e for e in events if e[0] == "retire"]
+    fade._timeline.setCurrentTime(FADE_OUT_MS)
+    first = [e for e in events if e[0] == "retire"]
+    assert len(first) == bound and replayed == [""]                # renewed once, replayed once
+    assert m.manager._settings_exit_reveal is not None             # the renewal's reveal has started
+    m.rig.open()                                                    # the replayed request lands
+    m.rig.drain()
+    assert m.manager._settings_exit_reveal is None and _gates(m) == {1.0} and _paused(m) == {1.0}
+    assert ("freeze",) not in events                                # never while a session is open
+    _close(m.rig)
+    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    assert ("freeze",) not in events                                # not inside the reveal either
+    _finish_the_reveal(m, hold, length)
+    _settled(m)
+    assert len([e for e in events if e[0] == "retire"]) == 2 * len(first)
+    assert events.count(("freeze",)) == 1 and events[-1] == ("freeze",)
+
+
+@pytest.mark.parametrize("phase", ["gates", "lift"])
+def test_display_power_off_during_the_reveal_lets_it_finish_behind_the_dark_displays(frig, phase):
+    """The power edge snaps transitions and parks the Visualizer, never the gates or PAUSED: the reveal runs to its end
+    behind the dark displays, and power on finds the settled layer (nothing to fade again)."""
+    m = frig
+    _startup_revealed(m)
+    hold, length = _held_reveal(m)
+    _visit(m)
+    _step(m, hold + length // 2)
+    if phase == "lift":
+        _step(m, hold + length)
+        _step(m, LIFT_MS // 2)
+    m.manager.set_display_power(False, generation=1)
+    assert m.manager._settings_exit_reveal is not None             # not cancelled, not snapped
+    _finish_the_reveal(m, hold, length)
+    _settled(m)
+    m.manager.set_display_power(True, generation=2)
+    _settled(m)
+
+
+def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_power_on(real_owner_rig, monkeypatch):
+    """Displays off while the old layer fades out: the renewed owner is built inheriting both parking reasons, the close
+    clears only the session's, so it stays parked (no capture) until the power comes back."""
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import (
+        PARK_REASON_DISPLAY_POWER,
+    )
+
+    m = real_owner_rig
+    m.monkeypatch = monkeypatch
+    _visit(m)                                       # the store names the Visualizer: admitted by the renewal
+    old = _running(m)
+    _startup_revealed(m)
+    _held_fade_out(m)
+    _visit(m)
+    m.manager.set_display_power(False, generation=1)
+    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    new = _running(m)
+    assert m.rig.stops == [] and new is not None and new is not old
+    assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.display_power_on is False
+    assert _gates(m) == {1.0} and _paused(m) == {0.0}
+    m.manager.set_display_power(True, generation=2)
+    assert new.park_reasons == frozenset() and new.display_power_on is True
+
+
+def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_dark_displays(real_owner_rig,
+                                                                                             monkeypatch):
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    m = real_owner_rig
+    m.monkeypatch = monkeypatch
+    _visit(m)
+    _startup_revealed(m)
+    _held_fade_out(m)
+    _visit(m)
+    m.manager.set_display_power(False, generation=1)
+    monkeypatch.setattr(QuickDisplayVisualizerOwner, "set_display_power", lambda self, on: False)
+    m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
+    assert _running(m).park_reasons == frozenset() and _running(m).display_power_on is True
+
+
+def test_edit_entered_during_the_reveal_leaves_no_lane_hidden(frig):
+    """The displays' input is live again once the fade-out has ended, so Edit can open mid-reveal: the reveal still ends
+    with every gate open and PAUSED down, and so does Edit's Cancel."""
+    m = frig
+    _startup_revealed(m)
+    hold, length = _held_reveal(m)
+    _visit(m)
+    _step(m, hold + length // 2)
+    assert m.manager._start_quick_custom_layout_session(m.manager.displays[0])
+    try:
+        _finish_the_reveal(m, hold, length)
+        _settled(m)
+    finally:
+        m.manager.cancel_custom_layout_session()
+    assert not m.manager._quick_custom_layout_owner.is_active
+    _settled(m)
+
+
+def test_the_takeover_glyph_pressed_during_the_reveal_composes_with_it(vrig, monkeypatch):
+    """A collapse pressed mid-reveal uncovers the display's widgets with the takeover's own fade while the gate keeps
+    rising (one fade each, never a fade run twice); after the reveal they are shown. An expand pressed then covers them
+    again, by the takeover, not the gate."""
+    m = vrig
+    expanded, _capable = _expanded_start(m, monkeypatch)
+    _startup_revealed(m)
+    hold, length = _held_reveal(m)
+    changes = _record_cover_changes(m, monkeypatch)
+    _visit(m)
+    assert _covered(expanded) is True
+    _step(m, hold + length // 2)
+    (gate,) = _gates(m)
+    mark = len(changes[id(expanded.runtime.scene_controller)])     # the renewal's own changes are behind the gate (above)
+    assert m.manager._route_quick_visualizer_expand_glyph(expanded, False)
+    assert _covered(expanded) is False
+    assert changes[id(expanded.runtime.scene_controller)][mark:] == [(False, 0.25, gate)] and 0.0 < gate < 1.0
+    _finish_the_reveal(m, hold, length)
+    _settled(m)
+    assert all(_covered(unit) is False for unit in m.manager.displays)
+    assert m.manager._route_quick_visualizer_expand_glyph(expanded, True)
+    assert _covered(expanded) is True and _gates(m) == {1.0}
+
+
 # --- the real collector: thawed through the retirements, frozen again after the renewed layer's reveal -----------------------
 
 def test_the_real_policy_is_thawed_through_the_retirements_and_frozen_again_after_the_exit(frig):

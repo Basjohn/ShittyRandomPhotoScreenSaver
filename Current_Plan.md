@@ -165,7 +165,7 @@ Steps
    **Next, in this order (7 Dec; each line names its box):**
    1. Done: Arctic Shift's HTTP failure as an expected outcome (side-defect box).
    2. Done: PAUSED and the dim hold until the renewed layer's fade-in has finished (box under "Live settings L4").
-   3. L4-b (interruptions of the renewal's fade; L6-b done): `tests/test_settings_exit_renewal.py`.
+   3. Done: L6-b (first authoritative frame) and L4-b (interruptions of the renewal's fade).
    4. The two runtime-observed classification gaps (`widgets.system_audio_osd.inactivity_ms`,
       `transitions.activation` force a full rebuild): "Remaining Settings interaction cases".
    5. The four Qt precise-timer downgrade warnings, owners first (same section).
@@ -2008,10 +2008,17 @@ Checklist
   the gates, no freeze inside the lift, a reopen during the lift), the pixel test in
   `tests/test_settings_paused_overlay.py`; strips over the dark and bright wallpapers:
   `.artifacts/evidence/settings/paused_overlay/20261207_exit_paused_held_strip/`.
-- [ ] L4-b Interruptions of the renewal's fade (S): Settings reopened mid-fade, display power off or lock mid-fade,
+- [x] L4-b Interruptions of the renewal's fade (S): Settings reopened mid-fade, display power off or lock mid-fade,
   Edit/Custom Layout or the takeover glyph during the fade, the deferred re-freeze across a reopen or a replacement.
   Gate: never permanently hidden lanes or black, never a double fade, never a freeze while a session is open. Cases
-  the owners already test (target, scene and device loss) are cited, not rebuilt.
+  the owners already test (target, scene and device loss) are cited, not rebuilt. Held, no product change (7 Dec), in
+  `tests/test_settings_exit_renewal.py`: a request during the fade-out is kept, the close renews once and replays it
+  once onto the reveal, the next close freezes once after its own reveal; display power off during either reveal phase
+  lets it finish behind the dark displays; off during the fade-out, the renewed owner inherits the power park and stays
+  parked until power on (negative control: an owner that ignores the edge runs); Edit entered mid-reveal and its
+  Cancel leave every lane shown; the takeover glyph mid-reveal uncovers with its own fade while the gate rises, and
+  covers again by the takeover. Cited: a reopen during each reveal phase, process exit and cleanup during the fade-out,
+  the freeze fenced to its generation, input held through the fade-out. A lock reaches the saver only as display power.
 - [ ] L4-d Audit the remaining recovery branches against existing tests/receipts (unknown classifier, a refusal
   before or after the unpark, structural change), now including the renewal's own refusal points and the fallback
   after a thaw (the teardown's thaw is a no-op; the replacement freezes at its reveal). Fill only missing negative
