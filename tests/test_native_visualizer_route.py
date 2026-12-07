@@ -1270,13 +1270,17 @@ def test_a_scene_faded_out_over_a_shown_content_steps_no_history(mode):
 
 
 class _StorageItem(_HeldItem):
-    """A native item's N3.9 calls, recorded: its storage capture (and its state) and the carries it is given."""
+    """A native item's N3.9 calls, recorded in order: its storage capture (and its state), its program and bind, and the
+    carries it is given. As the core does (``modeOf``: "draws no generic mode"), an item that has not been programmed or
+    bound has no mode source and refuses a carry."""
 
-    def __init__(self, state: str = "none") -> None:
+    def __init__(self, state: str = "none", *, holds_mode: bool = False) -> None:
         super().__init__()
         self.capture_state = state
         self.captures = 0
         self.carries: list = []
+        self.calls: list[str] = []
+        self.holds_mode = holds_mode
 
     def capture_storage(self):
         self.captures += 1
@@ -1285,8 +1289,25 @@ class _StorageItem(_HeldItem):
     def storage_capture_state(self):
         return self.capture_state
 
+    def program(self, *_args, **_kwargs):
+        self.holds_mode = True
+        self.calls.append("program")
+
+    def settings(self, *_args, **_kwargs):
+        self.calls.append("settings")
+
+    def bind(self, *_args, **_kwargs):
+        self.holds_mode = True
+        self.calls.append("bind")
+
+    def unbind(self):
+        self.calls.append("unbind")
+
     def carry_storage_from(self, source):
+        if not self.holds_mode:
+            raise RuntimeError("composite 3 draws no generic mode")
         self.carries.append(source)
+        self.calls.append("carry" if source is not None else "withdraw")
         return 0 if source is None else 10
 
 
@@ -1298,19 +1319,37 @@ def _storage_source(mode="extruded_bubble", *, storage=True):
     return route, content
 
 
-def _storage_target(carried, mode="extruded_bubble", activation=1):
+def _storage_target(carried, mode="extruded_bubble", activation=1, *, drew_the_mode=False):
+    """A move's target route bound to ``activation`` (``carried`` handed to it first). Its item never held a program
+    (a first move onto that display) unless ``drew_the_mode``."""
     target, content = _held_content(mode)
-    content.item = _StorageItem()
+    content.item = _StorageItem(holds_mode=drew_the_mode)
+    content._program_variant = None
+    if not drew_the_mode:
+        content._program_mode = None
     _bindable(content, mode)
     target.carry_history(carried)
     target.bind(SimpleNamespace(**{**vars(_identity(mode)), "activation_id": activation}))
     return target, content
 
 
+def _first_settings(content, mode="extruded_bubble"):
+    """The pending bind applied as the route's first sync with a snapshot does (the real ``settings``; its program
+    build, which needs the core's packs, is the item's ``program`` call alone)."""
+
+    def program(mode_id, values, _snapshot, variant):
+        content.item.program([], values)
+        content._program_mode, content._program_variant = mode_id, variant
+
+    content._program = program
+    content.settings({}, None)
+    assert content._pending is None
+
+
 def test_a_display_move_carries_the_gpu_history_inside_the_core():
     # N3.9: the source's storage capture is asked as the fade-out begins; once landed, the hop's transfer names the
-    # source's item, and the target's bind of the same activation hands it to its own item inside the core (after the
-    # bind's withdrawal of any older seed). The bytes never pass through Python.
+    # source's item, and the target hands it to its own item inside the core once that item holds the activation's
+    # program and stream (its pending bind), in the same call, before any record. The bytes never pass through Python.
     source, content = _storage_source()
     assert source.capture_history() is True and content.item.captures == 1
     assert source.history_captured() is False                       # pending: the owner holds the faded source
@@ -1320,7 +1359,36 @@ def test_a_display_move_carries_the_gpu_history_inside_the_core():
     assert carried is not None and carried.storage is content.item and carried.state is None
     target, target_content = _storage_target(carried)
     try:
+        assert target_content.item.carries == []                     # no mode source yet: the carry waits
+        _first_settings(target_content)
+        assert target_content.item.carries == [content.item]
+        assert target_content.item.calls == ["program", "bind", "carry"]
+    finally:
+        target.unbind()
+
+
+def test_control_a_carry_at_the_adopt_is_refused_by_a_target_that_never_drew_the_mode():
+    # The defect the core proof found (7 Dec): a first move's target item has no mode source until its program or bind,
+    # so the carry made at the adopt was refused and the drift restarted. The fake refuses as the core does.
+    source, content = _storage_source()
+    source.capture_history()
+    content.item.capture_state = "landed"
+    fresh = _StorageItem()
+    with pytest.raises(RuntimeError, match="draws no generic mode"):
+        fresh.carry_storage_from(content.item)
+
+
+def test_a_target_that_drew_the_mode_withdraws_an_old_seed_then_carries_after_its_bind():
+    source, content = _storage_source()
+    source.capture_history()
+    content.item.capture_state = "landed"
+    carried = source.take_history()
+    target, target_content = _storage_target(carried, drew_the_mode=True)
+    try:
+        assert target_content.item.carries == [None]                 # the bind's withdrawal of an older seed
+        _first_settings(target_content)
         assert target_content.item.carries == [None, content.item]
+        assert target_content.item.calls[-2:] == ["bind", "carry"]
     finally:
         target.unbind()
 
@@ -1331,7 +1399,8 @@ def test_control_a_capture_not_landed_at_the_hop_carries_nothing():
     assert source.take_history() is None                            # still pending: the target starts afresh
     target, target_content = _storage_target(None)
     try:
-        assert target_content.item.carries == [None]                 # only the bind's withdrawal
+        _first_settings(target_content)
+        assert target_content.item.carries == []
     finally:
         target.unbind()
 
@@ -1343,9 +1412,23 @@ def test_a_gpu_history_is_never_carried_to_another_activation():
     carried = source.take_history()
     target, target_content = _storage_target(carried, activation=2)
     try:
-        assert target_content.item.carries == [None]
+        _first_settings(target_content)
+        assert target_content.item.carries == []
     finally:
         target.unbind()
+
+
+def test_an_unbind_before_the_first_settings_drops_the_waiting_source():
+    # The waiting source item is never kept past its activation's bind on this item (no reference to another
+    # display's item outlives the move).
+    source, content = _storage_source()
+    source.capture_history()
+    content.item.capture_state = "landed"
+    target, target_content = _storage_target(source.take_history())
+    assert target_content._storage_source is content.item
+    target.unbind()
+    assert target_content._storage_source is None
+    assert target_content.item.carries == []
 
 
 def test_a_mode_without_gpu_history_asks_no_capture():

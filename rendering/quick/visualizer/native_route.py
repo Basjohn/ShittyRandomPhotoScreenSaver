@@ -1673,6 +1673,7 @@ class _ModeContent:
 
     _held_carried = False       # the instance's ``_held`` came with a display move (``adopt_history``)
     _program_storage = False    # N3.9: the program on the item declares storage buffers (a GPU-held history)
+    _storage_source: Any = None  # N3.9: a display move's source item, carried from once this item holds the program
 
     def __init__(self, core: Any, host: Any, held_factories: dict[str, Callable[[], Any]] | None = None) -> None:
         self.item = core.mode(host)
@@ -1705,10 +1706,15 @@ class _ModeContent:
         # the target's item and hands it the source's history (``adopt_history``) after this.
         self.forget_history()
         self._pending = (mode_id, mapping_name, dict(expect))
-        self._carry_storage(None)       # N3.9: a seed left from a move that did not bind here is never drawn on
+        self._storage_source = None
+        if self._program_mode is not None:
+            # N3.9: a seed left from a move that did not bind here is never drawn on (an item that never held a
+            # program has no mode source in the core, so it holds no seed either).
+            self._carry_storage(None)
 
     def unbind(self) -> None:
         self._pending = None
+        self._storage_source = None
         if self._bound:
             self._bound = False
             self.item.unbind()
@@ -1842,6 +1848,7 @@ class _ModeContent:
         mode change still removes them (``_release_resources``)."""
         self._held = None
         self._held_carried = False
+        self._storage_source = None
         held = self._resources
         if held is not None:
             self._resources = (held[0], _FORGOTTEN_KEY, held[2], held[3], held[4])
@@ -1861,7 +1868,13 @@ class _ModeContent:
         if state is not None:
             self._held = (mode_id, state)
             self._held_carried = True
-        if storage is not None:
+        if storage is None:
+            return
+        if self._pending is not None:
+            # The core keeps a seed on an item's mode source, which its first program or bind makes: the carry waits
+            # for the pending bind (``settings``), in the same GUI-thread call, so before the record that dispatches.
+            self._storage_source = storage
+        else:
             self._carry_storage(storage)
 
     def capture_storage(self) -> bool:
@@ -1884,7 +1897,7 @@ class _ModeContent:
         try:
             buffers = carry(source)
         except Exception as exc:                          # a destroyed source item, a refused carry: start fresh
-            logger.info("[NATIVE_ROUTE] A display move's storage history was not carried: %s", exc)
+            logger.warning("[NATIVE_ROUTE] A display move's storage history was not carried: %s", exc)
             return
         if source is not None:
             logger.info("[NATIVE_ROUTE] A display move carried %d storage buffers of its history", buffers)
@@ -1925,6 +1938,9 @@ class _ModeContent:
         self.item.bind(mapping_name, schema_for_mode(mode_id), expect=expect)
         self._bound = True
         self._pending = None
+        source, self._storage_source = self._storage_source, None
+        if source is not None:
+            self._carry_storage(source)       # N3.9: the move's history, now that this item holds the program
 
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         """The bound mode's explicit-size targets follow its card and Settings (Bubble's ambient target, N5.1): sent
