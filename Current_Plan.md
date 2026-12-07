@@ -1869,18 +1869,13 @@ Checklist
     services, so a leaf read only at admission is carried like typography (`RENEWED_FAMILY_READ`), while a provider
     leaf (subreddit, provider, limit, feed URL, Gmail's account and query leaves) needs its service owner retargeted
     or keeps the labelled rebuild.
-  - Read at use or applied live by the engine's own `settings.changed` notice while the dialog is open, so the exit's
-    rebuild for them is waste: `timing.interval`, `display.mode` (the photo scaling, Fill/Fit/Shrink, read per image
-    through `processing_descriptor`), `queue.shuffle` (the image order); and, readers still to verify,
-    `transitions.*` besides activation (type, durations, random_always, pool, each transition's section) and
-    `display.same_image_all_monitors`.
+  - `transitions.*` besides activation (type, durations, random_always, pool, each transition's section): verify each
+    reader (read at the rotation or request, as activation is?) before naming it.
   - `widgets.global.stacking_enabled` and `.child_collision_enabled`, `widgets.layout_slots`, `widgets.steam`,
     `widgets.feeds`, the Visualizer's `mode_activation` and `expanded_display_requested`, `input.interaction_mode`,
     pixel shift.
   - Start-time keys (`display.hw_accel`, `.render_backend_mode`, the GL bits, triple buffer, resample and sharpen,
     `scene3d.*`, `cache.*`, `queue.history_size`): L7-c's restart labels, not admissions.
-  - `display.show_on_monitors` and `display.monitor_bindings` change the display windows, the compositor: name them
-    explicitly as the labelled rebuild.
   Admit a key only through its existing owner, with a test against a fresh start. Done when a guard test writes every
   default leaf through the real store and each is classified or named as the labelled rebuild or a restart key. Keep
   the unknown-key refusal tests; no second registry and no tests pinning authorable values.

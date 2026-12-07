@@ -1002,6 +1002,28 @@ off, nothing of the clock remains on either display. Controls: without the new c
 and the card remains; an inexact move keeps the existing classification. The release count. Watched failing under a
 product mutation (the case disabled): the gate and the release test fail with `save_continue`.
 
+## L7-a as built (7 Dec)
+
+Inventory: every default leaf written once through the real store, each reported key classified by
+`classify_changes`; what is still refused is listed in the plan's L7-a box.
+
+- The photo rotation's own settings are `PICTURE_ROTATION` (nothing for the close; the generation is kept):
+  `timing.interval` (the engine's route sets the rotation timer's interval; a stopped timer stays stopped),
+  `display.mode` (the photo scaling Fill/Fit/Shrink: the route sets `DisplayManager.display_mode`, which
+  `snapshot_processing_descriptors` reads for every picture), `queue.shuffle` (the route sets the queue's switch) and
+  `display.same_image_all_monitors` (every load reads the store). The engine's `settings.changed` route applies the
+  first three as they are written, a Settings session open or not. Each applies from the next picture; the current
+  picture keeps its scaling until then (a re-shown picture would run a transition: a display publishes without one
+  only when it has no image). Lead's ruling, 7 Dec: a photo setting applying from the next picture is the live
+  behaviour; the full teardown for it is waste.
+- `LABELLED_REBUILD_KEYS` names the rebuild explicitly, with the reason the close logs: `display.monitor_bindings` and
+  `display.show_on_monitors` (the store reports the former for a `show_on_monitors` edit) change the display windows,
+  the compositor the renewal keeps.
+- Tests: `tests/test_settings_live_picture_rotation_l7a.py` (the real engine route bridged to the real store, the real
+  display manager and session: applied while open, the close keeps the generation, the next pictures' descriptors carry
+  the new scaling; controls: without the entries the close rebuilds, without the route the kept generation keeps the
+  old scaling; the displays shown classify as the labelled rebuild).
+
 ## Bounded native resource evidence
 
 The synthetic-profile evidence is under `.artifacts/evidence/visualizers/spectrum/live_check/`:

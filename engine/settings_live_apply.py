@@ -56,6 +56,7 @@ THEME = "theme"                        # L4: one close-time commit to retained W
 GEOMETRY = "geometry"                  # Stored placement/payloads through retained bindings, at the close
 RENEWED_FAMILY_READ = "renewed_family_read"   # read by its instance's own owner at admission: the exit's renewal carries it
 TRANSITION_MENU = "transition_menu"    # read from the store by every rotation and request; the menu's rows present it
+PICTURE_ROTATION = "picture_rotation"  # L7-a: the photo rotation's own settings; they apply from the next picture
 
 #: Groups that re-present bound families through the binder's admitted model entries.
 RESTYLES_FAMILIES = frozenset({CHROME, CARD_FRAME, SHADOW, FAMILY, THEME})
@@ -126,6 +127,14 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # (``resolve_quick_transition_spec``, failing closed on a deactivated pick); the context menu's transition rows are
     # its one presentation, rebuilt by the apply. The section's other keys are not named here (L7-a).
     "transitions.activation": TRANSITION_MENU,
+    # L7-a: the photo rotation's own settings. The engine's ``settings.changed`` route applies the interval (the rotation
+    # timer's; a stopped timer stays stopped), the scaling (``DisplayManager.display_mode``, read for every picture
+    # through ``processing_descriptor``) and the shuffle (the image queue) as they are written, a Settings session open
+    # or not; every load reads same-image from the store. Each applies from the next picture: nothing for the close.
+    "timing.interval": PICTURE_ROTATION,
+    "display.mode": PICTURE_ROTATION,
+    "queue.shuffle": PICTURE_ROTATION,
+    "display.same_image_all_monitors": PICTURE_ROTATION,
     # L3-d: each mode's Custom cache, which the Visualizers tab writes beside a Custom edit. Nothing presents it: an
     # activation and a fresh start read the section, and the runtime preset cycle reads the cache from the store when
     # it runs (``DisplayManager._request_quick_visualizer_preset_change``).
@@ -140,6 +149,15 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # ``guided_setup_silenced``: the dialog's no-source decision and onboarding only; ``mode``: no runtime reader.
     "sources.guided_setup_silenced": DIALOG_READ,
     "sources.mode": DIALOG_READ,
+}
+
+
+#: L7-a: keys named as the labelled rebuild, with the reason the close logs. Which displays are shown (the store reports
+#: ``display.monitor_bindings`` for a ``show_on_monitors`` edit) changes the display windows: the compositor itself,
+#: which the renewal keeps.
+LABELLED_REBUILD_KEYS: dict[str, str] = {
+    "display.monitor_bindings": "the displays shown change the display windows (the compositor)",
+    "display.show_on_monitors": "the displays shown change the display windows (the compositor)",
 }
 
 
@@ -252,6 +270,9 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
     presence_instances: set[str] = set()
     geometry_instances: set[str] = set()
     for key, (start, current) in sorted(changes.items()):
+        rebuild = LABELLED_REBUILD_KEYS.get(key)
+        if rebuild is not None:
+            return None, f"{key}: {rebuild}"
         flat = FLAT_APPEARANCE_KEYS.get(key)
         if flat is not None:            # a flat key's group needs no value: the apply re-reads the store
             groups.add(flat)
