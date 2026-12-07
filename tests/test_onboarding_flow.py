@@ -683,7 +683,9 @@ def test_widget_setup_shows_saved_steam_connection_through_the_settings_flow(qap
     page = module.SetupPage(settings)
     try:
         toggle = page.findChildren(QToolButton)[0]
-        assert toggle.text() == "Steam  ·  CONNECTED"
+        from core.platform_paths import IS_LINUX
+        # Linux names a saved Steam key without claiming its storage was checked (setup_page, selection_pages).
+        assert toggle.text() == ("Steam  ·  SAVED (UNCHECKED)" if IS_LINUX else "Steam  ·  CONNECTED")
         toggle.setChecked(True)
         host = page._steam_host
         assert host.steam_identity_check.text() == "Connected"
