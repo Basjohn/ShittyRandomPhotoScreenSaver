@@ -228,7 +228,12 @@ def test_selected_owners_are_serial_and_failures_cannot_publish_partial_sets(
                 'complete': not fail_l, 'switch_input': 4, 'stopped_at': None, 'clip_frames': 4,
                 'module': {'abi': 57}, 'halves': {}, 'response_view': response.entry()}
 
+    real_subprocess_run = subprocess.run
+
     def player(command, **kwargs):
+        if '--meta' not in command:
+            # Not the player: the standard library's own child (Linux's platform.processor() asks ``uname -p``).
+            return real_subprocess_run(command, **kwargs)
         calls.append('native')
         meta = json.loads(Path(command[command.index('--meta') + 1]).read_text())
         assert 'delivery_wall_s' in meta and 'l_wall_s' not in meta

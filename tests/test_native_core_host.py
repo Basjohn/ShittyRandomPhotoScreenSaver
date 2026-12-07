@@ -533,6 +533,8 @@ def test_native_harness_never_accepts_stale_or_failed_child_success(tool_name, f
     assert "child process failed" in " ".join(summary["verdicts"]["opengl"]["failed"])
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows handle/USER/private-byte series; Linux judges fds, "
+                    "threads and resident memory (tests/test_linux_native_process_measurements.py)")
 def test_the_lifecycle_judges_the_core_against_qt_alone_on_the_same_api():
     def series(handles, users, trough, span):
         return {"handle_slope_per_cycle": handles, "user_object_slope_per_cycle": users,
@@ -607,6 +609,8 @@ def test_the_validation_rule_excuses_only_qts_recorded_defects(monkeypatch):
     assert validation.validation_summary(dropped)["clean"] is False
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows validation stacks (.dll/.pyd frames); Linux's own "
+                    "stacks are tests/test_linux_native_vulkan_admission.py")
 def test_the_injected_losss_fault_query_is_excused_only_in_the_lost_and_retry_phases():
     """Checkpoint audit 11: the core's fault query on a device the harness's injected loss left alive
     (VUID-vkGetDeviceFaultInfoEXT-device-07336) is excused, with its reason, only in device_loss_check's 'n36 lost' and
