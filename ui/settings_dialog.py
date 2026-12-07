@@ -1232,6 +1232,10 @@ class SettingsDialog(QDialog):
         
         self.tab_buttons[self._initial_tab_index].setChecked(True)
         self.content_stack.setCurrentIndex(self._initial_tab_index)
+        # Opening on a tab is a visit: its entry rule picks the page (the build restored the remembered one).
+        initial_widget = self.content_stack.widget(self._initial_tab_index)
+        if callable(getattr(initial_widget, "entry_view_state", None)):
+            self._restore_tab_view_state(self._initial_tab_index, initial_widget, entering=True)
 
         # The initial tab was constructed before the finished dialog hierarchy
         # existed, so its tab-scoped pass cannot reliably reach shell siblings.
@@ -1609,7 +1613,7 @@ class SettingsDialog(QDialog):
                     self._update_about_header_images()
                 except Exception:
                     logger.debug("[SETTINGS] Exception suppressed")
-            self._restore_tab_view_state(index, current_widget)
+            self._restore_tab_view_state(index, current_widget, entering=True)
             self._reset_scroll_for_tab(index, current_widget)
             self._style_tab_widget(current_widget)
             if remember:
@@ -1703,7 +1707,9 @@ class SettingsDialog(QDialog):
         self._tab_state_cache[key] = entry
         self._save_tab_state_cache()
 
-    def _restore_tab_view_state(self, index: int, widget: Optional[QWidget]) -> None:
+    def _restore_tab_view_state(self, index: int, widget: Optional[QWidget], *, entering: bool = False) -> None:
+        """Restore a tab's remembered page. On a visit (``entering``: a tab switch, or Settings opening on the tab) the
+        tab's entry rule may choose another (the Visualizers tab: the active mode); a build alone never asks it."""
         if widget is None or index < 0:
             return
         key = self._tab_key_for_index(index)
@@ -1711,6 +1717,12 @@ class SettingsDialog(QDialog):
             return
         entry = self._tab_state_cache.get(key, {})
         view_state = entry.get('view_state')
+        chooser = getattr(widget, "entry_view_state", None) if entering else None
+        if callable(chooser):
+            try:
+                view_state = chooser(dict(view_state) if isinstance(view_state, dict) else None)
+            except Exception:
+                logger.debug("Failed to choose the entry view for tab %s", key, exc_info=True)
         if not view_state:
             return
         restorer = getattr(widget, "restore_view_state", None)

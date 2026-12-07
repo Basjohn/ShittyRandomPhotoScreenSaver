@@ -177,3 +177,51 @@ def test_transition_advanced_returns_on_its_pill_and_a_left_pill_presents_closed
     QCoreApplication.processEvents()
     assert not _advanced_of(tab, first).isChecked()
     _close(dialog)
+
+
+def _visualizers_view(dialog):
+    tab = dialog.visualizers_tab
+    return tab.get_view_state(), tab
+
+
+def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
+    """Operator, 7 Dec: entering the Visualizers tab preselects the active Visualizer's mode and preset. A visit
+    (first or a return from another tab, also after the Setup page was left current) opens the active mode's page with
+    its preset row on the stored preset; with Enable Visualizers off there is no active Visualizer and the remembered
+    page (Setup) stays (the control)."""
+    from core.settings.visualizer_presets import get_preset_names
+    widgets = manager.get("widgets", {})
+    preset = min(1, len(get_preset_names("extruded_bubble")) - 1)       # an index, never an authored value
+    widgets["spotify_visualizer"]["preset_extruded_bubble"] = preset
+    manager.set("widgets", widgets)
+
+    dialog = _dialog(manager)
+    _page(dialog, "visualizers")
+    view, tab = _visualizers_view(dialog)
+    assert view == {"page": "mode", "mode_id": "extruded_bubble"}
+    assert tab._mode_pills["extruded_bubble"].isChecked()
+    assert tab._get_visualizer_preset_slider("extruded_bubble").preset_index() == preset
+
+    tab._setup_pill.click()                                             # leave Setup current, visit elsewhere
+    QCoreApplication.processEvents()
+    assert tab.get_view_state() == {"page": "setup"}
+    _page(dialog, "display")
+    _page(dialog, "visualizers")
+    assert tab.get_view_state() == {"page": "mode", "mode_id": "extruded_bubble"}
+
+    tab._setup_pill.click()                                             # Settings reopening on the tab is a visit
+    QCoreApplication.processEvents()
+    _close(dialog)
+    dialog = _dialog(manager)
+    assert dialog.content_stack.currentIndex() == dialog._tab_index_for_key("visualizers")
+    view, tab = _visualizers_view(dialog)
+    assert view == {"page": "mode", "mode_id": "extruded_bubble"}
+
+    tab._setup_pill.click()
+    QCoreApplication.processEvents()
+    tab.visualizers_enabled.setChecked(False)                           # no active Visualizer: the remembered page
+    QCoreApplication.processEvents()
+    _page(dialog, "display")
+    _page(dialog, "visualizers")
+    assert tab.get_view_state() == {"page": "setup"}
+    _close(dialog)

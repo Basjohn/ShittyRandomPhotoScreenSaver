@@ -34,6 +34,13 @@ its pill vocabulary there; nothing else in the dialog names it.
 - **Remembered tab:** `ui.last_tab_key` is the memory; positions are never persisted. Hiding a tab cannot shift a
   remembered one, and a remembered tab the profile hides keeps its memory while Settings opens on its first tab.
   `ui.last_tab_index` keeps its pre-Themes meaning and is written from the key through that legacy table.
+- **Entry view:** a visited tab reopens on its remembered view state (`ui.tab_state`), unless the tab names an entry
+  rule (`entry_view_state(remembered)`, asked by `SettingsDialog._restore_tab_view_state` on a visit: a tab switch,
+  or Settings opening on the tab; building a tab, by the warm queue or a programmatic access, restores the remembered
+  page only and constructs no mode body). The Visualizers tab's
+  rule: when a Visualizer is active (the family admitted, Enable Visualizers on, its mode enabled and drawable) it
+  opens on that mode's page, whose preset row shows the mode's current preset; otherwise on its remembered page
+  (operator, 7 Dec). A launch target is never replaced. Bar: `tests/test_settings_bucket_reopen_real_dialog.py`.
 - **Lazy bodies:** only the initial tab builds synchronously; `warm_in_background` tabs build after first paint,
   staggered and cancellable; every other tab builds when visited.
 - **No hidden value owners:** a tab or mode body whose values another surface edits (the Visualizer Studios) keeps

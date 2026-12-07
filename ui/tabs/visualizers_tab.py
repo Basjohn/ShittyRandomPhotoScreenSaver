@@ -369,6 +369,18 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             return {"page": FULLSCREEN_BUCKET_SCOPE}
         return {"page": "setup"}
 
+    def entry_view_state(self, remembered: Dict[str, Any] | None) -> Dict[str, Any] | None:
+        """The page a visit opens on: the active Visualizer's mode page (its preset row shows the mode's current
+        preset) when one is active, the family admitted, Enable Visualizers on and the mode enabled and drawable;
+        otherwise the remembered page (operator, 7 Dec)."""
+        mode_id = str(self._get_active_visualizer_mode() or "").strip().lower()
+        if (self.isEnabled() and self.visualizers_enabled.isChecked()
+                and mode_id in self._mode_pills
+                and mode_id in self._vis_body_host.enabled_modes
+                and mode_id not in self._modes_without_renderer):
+            return {"page": "mode", "mode_id": mode_id}
+        return remembered
+
     def restore_view_state(self, state: Dict[str, Any]) -> None:
         if not isinstance(state, dict):
             self._select_setup_page()
