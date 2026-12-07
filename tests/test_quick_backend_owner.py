@@ -918,6 +918,8 @@ _HIDDEN_HOST_HARNESSES = frozenset({
     # cannot be. (bubble_check, oscilloscope_check and waveform_check lost their cost rounds' hosts with the Python
     # renderer: their item rounds draw on devcurve_check's.)
     "native/core/python/eb_core_check.py",
+    # N3.9: the move's two displays are two same-sized hosts, one child per API with validation before any host.
+    "native/core/python/storage_carry_check.py",
 })
 _SKIPPED_DIRS = frozenset({"tests", "release", "build", "dist", "node_modules", "__pycache__"})
 
