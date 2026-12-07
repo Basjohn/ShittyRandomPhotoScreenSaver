@@ -127,7 +127,8 @@ def test_the_core_member_and_the_abi():
     assert f"#define SRPSS_NATIVE_CORE_ABI {EXPECTED_ABI}" in abi
     module = (CORE / "module.cpp").read_text(encoding="utf-8")
     for entry in ("composite_mode_image_size", "composite_mode_storage_read", "composite_mode_storage_data",
-                  "compute_control"):
+                  "compute_control", "composite_mode_storage_capture", "composite_mode_storage_capture_state",
+                  "composite_mode_storage_carry"):         # N3.9 (ABI 58): a display move's carry
         assert f'{{ "{entry}", {entry}, METH_VARARGS,' in module, entry
 
 

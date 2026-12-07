@@ -2100,6 +2100,20 @@ compute; N0.7's edge field ran one as a job, one QRhi compute pass per dispatch,
 - H. QRhi's barriers on OpenGL (point 6), judged by GPU time against Python's; no raw `glMemoryBarrier` of the core's.
 - I. A content made again creates its storage zeroed, dispatches with `fresh`, and tells the owner once
   (`NativeMode.on_state_lost`, as N3.8's `on_textures_lost`). A display move keeping the history is N3.9's.
+  As built (N3.9, ABI 58, 7 Dec): the copy goes through host memory inside the core, not the job thread. QRhi has no
+  copy between two devices, and the job thread's QRhi would add a device and a copy for nothing. The source's content
+  captures its storage buffers at the record after `composite_mode_storage_capture` (a buffers-only readback in its own
+  slot, never the harness readback's). It is asked as the move's fade-out begins, while the source still draws.
+  Vulkan completes it at a later frame, never waited on; OpenGL reads it when its batch runs, a stall at this
+  lifecycle edge, as G's check. At the hop, `composite_mode_storage_carry` hands the landed capture to the target's
+  composite as a seed. The bytes stay in the core's implicitly shared arrays, so Python copies nothing (about 11.7 MB
+  for Extruded Bubble at its canonical maximum). The target's next storage sync whose program declares a buffer of
+  the seed uploads each buffer of the same name and size whole before any pass, and drops the edge's zeroing of it.
+  Its compute entries over seeded buffers alone are marked as having dispatched over them, so they are not fresh,
+  and no lost edge is sent. The drift's header names the step it last applied, so the target's next dispatch applies
+  the window's steps after it, as the source would have; a gap past the window restarts it there, as any render gap
+  does. A seed the target did not bind for (a refused hop, another activation) is withdrawn at the route's next bind.
+  Storage images are not carried (made zeroed: Waveform's fog), as the operator scoped it.
 - J. Group counts: a number, a name (record or settings), or `"over"` a resource (point 1).
 - K. Not built here; compute runs in the frame (D9 point 2c). A job's output handed to Qt's QRhi is a texture:
   `QRhiBuffer` has no `createFrom` in 6.12 (D15 point 2).

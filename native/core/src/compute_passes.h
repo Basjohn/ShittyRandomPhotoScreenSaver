@@ -322,8 +322,14 @@ public:
     void release();
     QJsonObject stateJson() const;
 
-    // Harness: every buffer and image read back into `updates` (an image slice by slice).
-    std::shared_ptr<StorageReadback> startReadback(QRhiResourceUpdateBatch *updates) const;
+    // Harness: every buffer and image read back into `updates` (an image slice by slice). N3.9 (ABI 58): `buffersOnly`,
+    // a display move's capture (the buffers alone: an image is made zeroed on the target, its content its dispatches').
+    std::shared_ptr<StorageReadback> startReadback(QRhiResourceUpdateBatch *updates, bool buffersOnly = false) const;
+    // N3.9 (ABI 58), at a record after sync and before any pass: a display move's carried history (its source's
+    // buffers-only capture, taken) put over the buffers of the same name and size, each uploaded whole into `updates`
+    // and the edge's own zeroing or prefix copy of it dropped (the upload is its content). A buffer of another size, or
+    // none of that name, is left as sync made it. Returns the names seeded.
+    QList<QByteArray> seed(QRhiResourceUpdateBatch *updates, const QList<StoragePixels> &items);
 
     // ABI 42 (D3, geometry_arena.h): at a record, each geometry buffer's key (`keys`, from the record) made resident:
     // a key it holds changes nothing; a new key is read whole from `arena` and uploaded into a new buffer (one upload

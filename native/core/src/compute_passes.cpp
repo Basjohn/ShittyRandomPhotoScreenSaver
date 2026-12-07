@@ -538,14 +538,14 @@ QList<StoragePixels> StorageReadback::take() const
     return out;
 }
 
-std::shared_ptr<StorageReadback> ModeStorage::startReadback(QRhiResourceUpdateBatch *updates) const
+std::shared_ptr<StorageReadback> ModeStorage::startReadback(QRhiResourceUpdateBatch *updates, bool buffersOnly) const
 {
     auto set = std::make_shared<StorageReadback>();
     int total = 0;
     for (const Buffer *b : m_buffers)
         total += b->buffer ? 1 : 0;
     for (const Image *i : m_images)
-        total += i->texture ? i->decl.size[2] : 0;
+        total += i->texture && !buffersOnly ? i->decl.size[2] : 0;
     set->count = total;
     if (total == 0)
         return set;
@@ -574,7 +574,7 @@ std::shared_ptr<StorageReadback> ModeStorage::startReadback(QRhiResourceUpdateBa
         ++r;
     }
     for (const Image *i : m_images) {
-        if (!i->texture)
+        if (!i->texture || buffersOnly)
             continue;
         StoragePixels p;
         p.name = QString::fromLatin1(i->decl.name);
@@ -594,6 +594,32 @@ std::shared_ptr<StorageReadback> ModeStorage::startReadback(QRhiResourceUpdateBa
         }
     }
     return set;
+}
+
+QList<QByteArray> ModeStorage::seed(QRhiResourceUpdateBatch *updates, const QList<StoragePixels> &items)
+{
+    QList<QByteArray> seeded;
+    for (const StoragePixels &p : items) {
+        if (p.kind != QLatin1String("buffer"))
+            continue;
+        const QByteArray name = p.name.toLatin1();
+        for (Buffer *b : m_buffers) {
+            if (b->decl.name != name || !b->buffer || qint64(p.data.size()) != qint64(b->bytes))
+                continue;
+            // The edge's own work on it goes (a new buffer's zeroing, a resize's prefix copy): the seed is its whole
+            // content, and the edge's kernels run after the batch's uploads, so a clear left in would wipe it.
+            int kept = 0;
+            for (int k = 0; k < m_opCount; ++k) {
+                if (m_ops[k].dst != b->buffer.get())
+                    m_ops[kept++] = m_ops[k];
+            }
+            m_opCount = kept;
+            updates->uploadStaticBuffer(b->buffer.get(), 0, b->bytes, p.data.constData());
+            m_uploaded = true;                // the batch goes to the command buffer even with no kernel left
+            seeded.append(name);
+        }
+    }
+    return seeded;
 }
 
 // ------------------------------------------------------------------------------------------- ModeStorage

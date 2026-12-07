@@ -2431,6 +2431,64 @@ PyObject *composite_mode_storage_data(PyObject *, PyObject *args)
     return list;
 }
 
+// N3.9 (ABI 58): a display move's capture of every storage buffer at the next record (the item is asked for a frame).
+PyObject *composite_mode_storage_capture(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    if (!PyArg_ParseTuple(args, "L", &handle))
+        return nullptr;
+    srpss_core::ModeSource *source = modeOf(handle);
+    if (!source)
+        return nullptr;
+    source->requestStorageCapture();
+    compositeOf(handle)->update();
+    Py_RETURN_NONE;
+}
+
+// N3.9 (ABI 58): the capture's state, "none" (none asked, carried away, or no storage held), "pending" or "landed".
+PyObject *composite_mode_storage_capture_state(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    if (!PyArg_ParseTuple(args, "L", &handle))
+        return nullptr;
+    srpss_core::ModeSource *source = modeOf(handle);
+    if (!source)
+        return nullptr;
+    return pyStr(source->storageCaptureState());
+}
+
+// N3.9 (ABI 58): the move's carry. The source's landed capture becomes the target's seed (the bytes stay in the core:
+// nothing is copied through Python); a source of None, or nothing landed, withdraws the target's seed. Returns the
+// buffers handed over.
+PyObject *composite_mode_storage_carry(PyObject *, PyObject *args)
+{
+    PyObject *sourceHandle = nullptr;
+    long long target = 0;
+    if (!PyArg_ParseTuple(args, "OL", &sourceHandle, &target))
+        return nullptr;
+    srpss_core::ModeSource *into = modeOf(target);
+    if (!into)
+        return nullptr;
+    if (sourceHandle == Py_None) {
+        into->withdrawStorageSeed();
+        return PyLong_FromLong(0);
+    }
+    const long long handle = PyLong_AsLongLong(sourceHandle);
+    if (handle == -1 && PyErr_Occurred())
+        return nullptr;
+    srpss_core::ModeSource *from = modeOf(handle);
+    if (!from)
+        return nullptr;
+    if (from == into) {
+        PyErr_SetString(PyExc_ValueError, "a storage carry needs two composites");
+        return nullptr;
+    }
+    const int buffers = from->carryStorageTo(into);
+    if (buffers > 0)
+        compositeOf(target)->update();
+    return PyLong_FromLong(buffers);
+}
+
 // N3.3, harness: the proofs' negative controls (compute_passes.h), each process-wide; a key left out keeps its value.
 PyObject *compute_control(PyObject *, PyObject *args)
 {
@@ -3777,6 +3835,14 @@ PyMethodDef methods[] = {
       "composite_mode_storage_read(handle): N3.3 harness, read every storage buffer and image back at the next record" },
     { "composite_mode_storage_data", composite_mode_storage_data, METH_VARARGS,
       "composite_mode_storage_data(handle) -> list | None: N3.3 harness, the storage readback once completed" },
+    { "composite_mode_storage_capture", composite_mode_storage_capture, METH_VARARGS,
+      "composite_mode_storage_capture(handle): N3.9, a display move's capture of every storage buffer at the next "
+      "record" },
+    { "composite_mode_storage_capture_state", composite_mode_storage_capture_state, METH_VARARGS,
+      "composite_mode_storage_capture_state(handle) -> str: N3.9, the capture's state (none, pending, landed)" },
+    { "composite_mode_storage_carry", composite_mode_storage_carry, METH_VARARGS,
+      "composite_mode_storage_carry(source | None, target) -> int: N3.9, the source's landed capture as the target's "
+      "seed (None withdraws it)" },
     { "compute_control", compute_control, METH_VARARGS,
       "compute_control(json): N3.3 harness, the compute proofs' negative controls (write_as_read, single_pass, "
       "trigger_every_record, skip_storage_release; ABI 33: no_float32_linear, a device without linear filtering of "

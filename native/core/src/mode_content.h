@@ -814,6 +814,22 @@ public:
     quint64 storageReadRequests() const { return m_storageReads.loadAcquire(); }
     void setStorageReadback(const std::shared_ptr<StorageReadback> &readback);
     bool takeStoragePixels(QList<StoragePixels> *out);
+    // N3.9 (ABI 58), a display move's GPU-held history (Extruded Bubble's drift). GUI thread: a capture of every storage
+    // buffer at the next record (its own slot, never the harness readback's; the caller asks the item for a frame); its
+    // state ("none", "pending", "landed"); the move's carry, which hands this source's landed capture to `target` as
+    // the seed its next storage sync puts over the buffers of the same name and size before any pass, or withdraws the
+    // target's seed when nothing landed (returns the buffers handed over). The bytes never leave the core.
+    void requestStorageCapture();
+    QString storageCaptureState() const;
+    int carryStorageTo(ModeSource *target);
+    void withdrawStorageSeed();
+    // Render thread: the capture served at a record, and the seed taken once the drawn program declares a buffer it
+    // holds (null: none, or none of its buffers is declared yet: it waits for the program that declares them).
+    quint64 storageCaptureRequests() const { return m_storageCaptures.loadAcquire(); }
+    void setStorageCapture(const std::shared_ptr<StorageReadback> &capture, quint64 served);
+    bool storageSeedPending() const { return m_storageSeedPending.loadAcquire() != 0; }
+    std::shared_ptr<StorageReadback> takeStorageSeedFor(const QList<StorageBufferDeclaration> &declared);
+    void noteStorageSeeded(int buffers);
     // N3.3: the storage's state and the device's compute facts (render thread, at an edge only).
     void noteStorage(const QJsonObject &state);
 
@@ -876,6 +892,14 @@ private:
     QJsonObject m_storageState;                 // N3.3, under m_textureReportMutex
     std::shared_ptr<StorageReadback> m_storageReadback; // N3.3, under m_textureReportMutex
     QAtomicInteger<quint64> m_storageReads { 0 };
+    std::shared_ptr<StorageReadback> m_storageCapture; // N3.9, under m_textureReportMutex
+    QAtomicInteger<quint64> m_storageCaptures { 0 };   // requested
+    QAtomicInteger<quint64> m_storageCapturesServed { 0 };
+    std::shared_ptr<StorageReadback> m_storageSeed;    // N3.9, under m_textureReportMutex
+    QAtomicInteger<int> m_storageSeedPending { 0 };
+    QAtomicInteger<quint64> m_storageCarries { 0 };     // carries that handed buffers here
+    QAtomicInteger<quint64> m_storageSeedsApplied { 0 };
+    QAtomicInteger<quint64> m_storageSeedBuffers { 0 };
     QByteArray m_geometryArenaName;             // ABI 42, under m_textureReportMutex
     std::shared_ptr<CheckReadback> m_checkReadback; // ABI 42, under m_textureReportMutex
     QJsonObject m_checkState;                   // ABI 42, under m_textureReportMutex
@@ -1162,6 +1186,9 @@ private:
     quint64 m_storageNoted = ~quint64(0);    // the storage's objects the state was last noted for
     bool m_storageHeldHere = false;          // this content made storage (a later one of the source finds it lost)
     quint64 m_storageReadsDone = 0;          // harness readbacks served
+    quint64 m_storageCapturesDone = 0;       // N3.9: display move captures served
+    // N3.9: the compute entries whose every storage buffer a carried history seeded keep it (not fresh).
+    void markSeeded(const ModeProgram &program, const QList<QByteArray> &seeded);
     // N3.4 (D17): the stages' objects (the content's), the program's bloom and defocus steps (derived once per program),
     // the device gate's answer (decided per QRhi, program and harness control: never per record) and the stages' object
     // generation the bindings were made over.

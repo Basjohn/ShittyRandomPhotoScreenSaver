@@ -118,14 +118,22 @@ class _TakeoverFade:
 # The prewarmed target's card while its renderer prepares (1C.2): below one 8-bit level, so nothing shows, yet above
 # Qt Quick's opacity cut (a subtree under 0.001 is not rendered, and an unrendered node prepares nothing).
 _PREWARM_SCENE_FADE = 0.002
+# N3.9: how long a display move's source is held at the end of its fade-out, still drawn (``_PREWARM_SCENE_FADE``), for
+# its GPU-held history's capture to land before the hop. Asked as the fade-out begins, it lands within a few frames
+# (Vulkan completes it at a later frame; OpenGL reads it when its batch runs), so this bounds a stalled source only:
+# past it the move goes on and the target's history starts afresh. With the fade-out it stays well inside the drift's
+# step window (``STEP_HISTORY``, ~1.4 s), so the target applies the steps after the captured one.
+_HISTORY_CAPTURE_DEADLINE_S = 0.5
 
 
 class _DisplayMove:
-    """One display move as one fade-through (1C.2): warm the target while the source draws, fade out, move the
-    admission at zero opacity (``hop``), wait for the source's render-thread history to land, fade in on the target."""
+    """One display move as one fade-through (1C.2): warm the target while the source draws, fade out while the source's
+    GPU-held history is captured (N3.9), move the admission at zero opacity (``hop``, which carries the history), fade
+    in on the target."""
 
     __slots__ = ("target_runtime", "hop", "on_fade_out", "on_fade_in", "on_complete", "stage", "stage_at",
-                 "moved", "identity", "prewarm_scene", "fade_out_due", "fade_in_due")
+                 "moved", "identity", "prewarm_scene", "fade_out_due", "fade_in_due", "capture_scene",
+                 "capture_wait_from")
 
     def __init__(self, target_runtime: Any, hop: Callable[[], bool], on_fade_out: Callable[[], None] | None,
                  on_fade_in: Callable[[bool], None] | None, on_complete: Callable[[bool], None] | None,
@@ -142,6 +150,8 @@ class _DisplayMove:
         self.prewarm_scene: Any = None
         self.fade_out_due = False
         self.fade_in_due = False
+        self.capture_scene: Any = None           # N3.9: the source scene asked for its history's capture
+        self.capture_wait_from: float | None = None
 
 
 def _expanded_display_size(runtime: Any, style: str) -> tuple[float, float]:
@@ -1073,8 +1083,11 @@ class QuickDisplayVisualizerOwner:
         Nothing is torn down: this owner, its controller, logical runtime and engine (worker session) stay; only the
         presentation edge moves. In order, each step at a publication edge (no timer): the target's renderer is
         prepared on the target's own render thread from the latest snapshot while the source keeps drawing (bounded by
-        the prepared reveal's deadline); the view fades out where it is (``on_fade_out``); at zero opacity it is put
-        on its ordinary card and ``hop`` moves the retained admission (the scene transfer carries the mode's render-thread history); once that history has landed it fades in on the target, display-wide when
+        the prepared reveal's deadline); the view fades out where it is (``on_fade_out``) while the mode's GPU-held
+        history is captured (N3.9; at the fade's end the source is held, still drawn, until it lands, bounded by
+        ``_HISTORY_CAPTURE_DEADLINE_S``); at zero opacity it is put on its ordinary card and ``hop`` moves the retained
+        admission, the scene transfer carrying the activation's held history (the route's, and the GPU-held one inside
+        the core, put over the target's storage before its first dispatch); it fades in on the target, display-wide when
         ``end_expanded`` (``on_fade_in(moved)``), and ``on_complete(moved)`` follows the fully visible frame. A hop
         that fails fades the view back in where it was. False (nothing done) when retired, not running, or already
         on that display. A later ``set_expanded_display`` or retirement abandons the move (its callbacks are dropped).
@@ -1167,12 +1180,15 @@ class QuickDisplayVisualizerOwner:
                 logger.info("[SPOTIFY_VIS] Display move goes ahead before the target's renderer prepared (%.1f s)",
                             _PREPARED_REVEAL_DEADLINE_S)
             move.stage, move.stage_at, move.fade_out_due = "out", now, True
+            self._begin_history_capture(move)
         if move.stage == "out":
             takeover.drawn_expanded, takeover.drawn_target = takeover.source, False
             elapsed = now - move.stage_at
             if half > 0.0 and elapsed < half:
                 linear = 1.0 - elapsed / half
                 return linear * linear * (3.0 - 2.0 * linear)
+            if self._history_capture_waits(move, now):
+                return _PREWARM_SCENE_FADE            # nothing shows, yet the source draws on, so its capture lands
             move.stage = "hop"                        # the commit edge moves the admission at zero opacity
             return 0.0
         if move.stage == "hop":
@@ -1187,6 +1203,36 @@ class QuickDisplayVisualizerOwner:
             return 1.0
         linear = elapsed / half
         return linear * linear * (3.0 - 2.0 * linear)
+
+    def _begin_history_capture(self, move: _DisplayMove) -> None:
+        """N3.9, as the fade-out begins: the source's GPU-held history (Extruded Bubble's drift) captured at its native
+        item's next record, while it still draws; the hop's scene transfer carries it to the target's item."""
+
+        runtime = self._presentation_runtime
+        scene = getattr(runtime, "scene_controller", None)
+        capture = getattr(scene, "capture_visualizer_history", None)
+        try:
+            if callable(capture) and capture():
+                move.capture_scene = scene
+        except Exception:
+            logger.exception("[SPOTIFY_VIS] Display move's history capture failed; the target starts it afresh")
+
+    def _history_capture_waits(self, move: _DisplayMove, now: float) -> bool:
+        """Whether the faded-out source is held (still drawn) for its capture, bounded by
+        ``_HISTORY_CAPTURE_DEADLINE_S``; never once it landed or none was asked."""
+
+        scene = move.capture_scene
+        captured = getattr(scene, "visualizer_history_captured", None)
+        if not callable(captured) or captured():
+            return False
+        if move.capture_wait_from is None:
+            move.capture_wait_from = now
+        if now - move.capture_wait_from < _HISTORY_CAPTURE_DEADLINE_S:
+            return True
+        logger.info("[SPOTIFY_VIS] Display move goes ahead before the source's history capture landed (%.2f s); the "
+                    "target starts it afresh", _HISTORY_CAPTURE_DEADLINE_S)
+        move.capture_scene = None
+        return False
 
     def _run_display_hop(self, takeover: _TakeoverFade, move: _DisplayMove) -> None:
         """The move's midpoint, at a commit edge with the view at zero opacity on the source."""

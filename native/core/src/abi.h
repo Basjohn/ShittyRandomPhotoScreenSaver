@@ -362,4 +362,11 @@
 // 57 (diagnostic material preparation v2): the source-owned diagnostic_warm_all policy also selects canonical
 // in-frame preparation at new texture/field generations, permitting the same material record to draw without jobs,
 // waits, extra frames or readbacks. Default product resource scheduling and submitted jobs are unchanged.
-#define SRPSS_NATIVE_CORE_ABI 57
+// 58 (N3.9, a display move keeps a mode's GPU-held history): composite_mode_storage_capture asks for a capture of every
+// storage buffer at the next record (its own slot, never the harness readback's), composite_mode_storage_capture_state
+// reads it (none, pending, landed) and composite_mode_storage_carry(source | None, target) hands the source's landed
+// capture to the target composite as a seed, inside the core. The target's next storage sync whose program declares a
+// buffer of it puts each buffer of the same name and size over its own before any pass (the edge's zeroing of it
+// dropped) and its compute entries over seeded buffers alone keep their history (not fresh); no lost edge for it. The
+// mode state carries "storage_carry". Backward compatible: nothing changes for a content that is never carried to.
+#define SRPSS_NATIVE_CORE_ABI 58

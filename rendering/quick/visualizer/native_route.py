@@ -62,7 +62,10 @@ class CarriedHistory(NamedTuple):
 
     identity: Any            # the activation it belongs to (``VisualizerRenderIdentity``)
     mode_id: str
-    state: Any               # the mode's held state (``GENERIC_MODE_HELD``)
+    state: Any               # the mode's held state (``GENERIC_MODE_HELD``; None: none)
+    # N3.9: the source's native item whose landed storage capture the target's item takes inside the core (the GPU-held
+    # history: Extruded Bubble's drift); None: none.
+    storage: Any = None
 
 
 class NativeTracePublication(NamedTuple):
@@ -890,6 +893,8 @@ class NativeVisualizerRoute:
     late_first_frame_fades = True
     #: A display move's history waiting for this route's bind of its activation (``carry_history``).
     _carried: CarriedHistory | None = None
+    #: The activation a display move asked its storage capture for (``capture_history``).
+    _capture_identity: Any = None
 
     def __init__(self, core: Any, content_host: Any) -> None:
         self._core = core
@@ -1059,7 +1064,7 @@ class NativeVisualizerRoute:
             # A display move landed here (``carry_history``): the same activation draws on the source's history.
             adopt = getattr(content, "adopt_history", None)
             if adopt is not None:
-                adopt(carried.mode_id, carried.state)
+                adopt(carried.mode_id, carried.state, carried.storage)
         self._memory, self._writer = memory, writer
         self._identity = identity
         self._content = content
@@ -1074,11 +1079,42 @@ class NativeVisualizerRoute:
         ``carry_history``. None with nothing bound or nothing held. A new activation (a preset cycle, a Settings
         generation) never takes one: only a move of the same activation carries it (7 Dec, the operator)."""
         identity, content = self._identity, self._content
+        captured, self._capture_identity = self._capture_identity, None
         take = getattr(content, "take_history", None)
         if self.closed or identity is None or take is None:
             return None
         state = take(str(identity.mode_id))
-        return None if state is None else CarriedHistory(identity, str(identity.mode_id), state)
+        storage = None
+        if captured == identity and content.storage_capture_state() == "landed":
+            storage = content.item                    # N3.9: its landed capture, taken by the target inside the core
+        if state is None and storage is None:
+            return None
+        return CarriedHistory(identity, str(identity.mode_id), state, storage)
+
+    def capture_history(self) -> bool:
+        """N3.9, a display move's source as its fade-out begins: the bound mode's GPU-held history (its storage buffers:
+        Extruded Bubble's drift) captured at the item's next record, so it has landed by the hop. False (nothing asked)
+        for a mode holding no storage or with nothing bound."""
+        identity, content = self._identity, self._content
+        capture = getattr(content, "capture_storage", None)
+        if self.closed or identity is None or capture is None:
+            return False
+        try:
+            asked = bool(capture())
+        except Exception:                                 # the core refused: the move goes on, the target fresh
+            logger.debug("[VISUALIZER][NATIVE] A display move's storage capture was refused", exc_info=True)
+            return False
+        if asked:
+            self._capture_identity = identity
+        return asked
+
+    def history_captured(self) -> bool:
+        """N3.9: whether the capture ``capture_history`` asked for is no longer pending (landed, or nothing to land).
+        True when none was asked for the bound activation."""
+        identity, content = self._identity, self._content
+        if self._capture_identity is None or self._capture_identity != identity or content is None:
+            return True
+        return content.storage_capture_state() != "pending"
 
     def carry_history(self, carried: CarriedHistory | None) -> None:
         """A display move's target, before its bind: ``carried`` is drawn on when this route binds its activation
@@ -1095,6 +1131,7 @@ class NativeVisualizerRoute:
         if self._identity is None:
             return
         self._identity = None
+        self._capture_identity = None
         self._snapshot = None
         self._card = self._placed = self._settings = None
         self._core_failure = None
@@ -1635,6 +1672,7 @@ class _ModeContent:
     the settings; then the stream with its runtime schema (``native_schema.schema_for_mode``)."""
 
     _held_carried = False       # the instance's ``_held`` came with a display move (``adopt_history``)
+    _program_storage = False    # N3.9: the program on the item declares storage buffers (a GPU-held history)
 
     def __init__(self, core: Any, host: Any, held_factories: dict[str, Callable[[], Any]] | None = None) -> None:
         self.item = core.mode(host)
@@ -1667,6 +1705,7 @@ class _ModeContent:
         # the target's item and hands it the source's history (``adopt_history``) after this.
         self.forget_history()
         self._pending = (mode_id, mapping_name, dict(expect))
+        self._carry_storage(None)       # N3.9: a seed left from a move that did not bind here is never drawn on
 
     def unbind(self) -> None:
         self._pending = None
@@ -1708,6 +1747,7 @@ class _ModeContent:
             variants = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
             if build is None and variants is None:
                 self.item.program([ModePass(mode_id, self._pack[1], "alpha")], values)
+                self._program_storage = False
             else:
                 sizer = GENERIC_MODE_TARGET_SIZES.get(mode_id)
                 sizes = sizer(snapshot, values) if sizer is not None else {}
@@ -1719,6 +1759,7 @@ class _ModeContent:
                 if program.get("buffers"):
                     # The storage and geometry buffers its compute entries write (N5.6, Extruded Bubble's drift).
                     unread["buffers"] = program["buffers"]
+                self._program_storage = bool(program.get("buffers"))
                 self._resources_for(mode_id, snapshot)
                 self.item.program(program["passes"], values, targets=program["targets"],
                                   streams=program["streams"], **unread)
@@ -1812,11 +1853,41 @@ class _ModeContent:
         self._held_carried = False
         return held[1] if held is not None and held[0] == mode_id else None
 
-    def adopt_history(self, mode_id: str, state: Any) -> None:
+    def adopt_history(self, mode_id: str, state: Any, storage: Any = None) -> None:
         """A display move's target, after its bind of the same activation: the source's held state, drawn on from its
-        next record. The resources' key stays forgotten, so this item is sent the textures that history shows."""
-        self._held = (mode_id, state)
-        self._held_carried = True
+        next record. The resources' key stays forgotten, so this item is sent the textures that history shows. N3.9:
+        ``storage``, the source's native item, hands its landed storage capture to this item inside the core; it goes
+        over this item's buffers before its first dispatch, so the drift goes on from the step the source applied."""
+        if state is not None:
+            self._held = (mode_id, state)
+            self._held_carried = True
+        if storage is not None:
+            self._carry_storage(storage)
+
+    def capture_storage(self) -> bool:
+        """N3.9, a display move's source: the program's storage buffers captured at the next record. False (nothing
+        asked) for a program without storage."""
+        if not self._program_storage:
+            return False
+        self.item.capture_storage()
+        return True
+
+    def storage_capture_state(self) -> str:
+        state = getattr(self.item, "storage_capture_state", None)
+        return "none" if state is None else str(state())
+
+    def _carry_storage(self, source: Any) -> None:
+        """The core's carry (``NativeMode.carry_storage_from``); a source item that is gone carries nothing (logged)."""
+        carry = getattr(self.item, "carry_storage_from", None)
+        if carry is None:
+            return
+        try:
+            buffers = carry(source)
+        except Exception as exc:                          # a destroyed source item, a refused carry: start fresh
+            logger.info("[NATIVE_ROUTE] A display move's storage history was not carried: %s", exc)
+            return
+        if source is not None:
+            logger.info("[NATIVE_ROUTE] A display move carried %d storage buffers of its history", buffers)
 
     def _textures_lost(self, _names: list[str]) -> None:
         if self._resources is not None:

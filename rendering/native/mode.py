@@ -1114,6 +1114,23 @@ class NativeMode:
         "size", "data"}``: a buffer's bytes, or an image's texels as stored (rows top first, slices in order)."""
         return self._module.composite_mode_storage_data(self._handle())
 
+    def capture_storage(self) -> None:
+        """N3.9 (ABI 58), a display move's source: every storage buffer captured at the next record (its own slot, never
+        the harness readback's); asynchronous on Vulkan, read when its batch runs on OpenGL."""
+        self._module.composite_mode_storage_capture(self._handle())
+
+    def storage_capture_state(self) -> str:
+        """N3.9: the capture's state: ``"none"`` (none asked, carried away, or no storage held), ``"pending"`` or
+        ``"landed"``."""
+        return str(self._module.composite_mode_storage_capture_state(self._handle()))
+
+    def carry_storage_from(self, source: "NativeMode | None") -> int:
+        """N3.9, a display move's target: ``source``'s landed capture becomes this item's seed, put over its buffers of
+        the same name and size at its next storage sync before any pass, their compute entries keeping it; the bytes
+        stay in the core. None (or nothing landed) withdraws a seed. Returns the buffers handed over."""
+        handle = None if source is None else source._handle()
+        return int(self._module.composite_mode_storage_carry(handle, self._handle()))
+
     def remove_texture(self, name: str) -> None:
         """The texture goes; the render thread releases it at the next record (KeyError: no such texture)."""
         self._module.composite_mode_texture_remove(self._handle(), str(name))

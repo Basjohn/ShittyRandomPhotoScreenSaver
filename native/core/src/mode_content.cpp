@@ -4895,6 +4895,94 @@ bool ModeSource::takeStoragePixels(QList<StoragePixels> *out)
     return true;
 }
 
+void ModeSource::requestStorageCapture()
+{
+    {
+        QMutexLocker lock(&m_textureReportMutex);
+        m_storageCapture.reset();             // a capture is of the record after this request, never an older one
+    }
+    QMutexLocker lock(&m_mutex);
+    m_storageCaptures.fetchAndAddOrdered(1);
+    ++m_generation;                           // the next sync records (the capture rides on a record)
+}
+
+QString ModeSource::storageCaptureState() const
+{
+    if (m_storageCaptures.loadAcquire() == 0)
+        return QStringLiteral("none");
+    if (m_storageCapturesServed.loadAcquire() != m_storageCaptures.loadAcquire())
+        return QStringLiteral("pending");
+    QMutexLocker lock(&m_textureReportMutex);
+    if (!m_storageCapture)
+        return QStringLiteral("none");        // carried away, or served by a record holding no storage
+    return m_storageCapture->done() ? QStringLiteral("landed") : QStringLiteral("pending");
+}
+
+void ModeSource::setStorageCapture(const std::shared_ptr<StorageReadback> &capture, quint64 served)
+{
+    {
+        QMutexLocker lock(&m_textureReportMutex);
+        m_storageCapture = capture && capture->count > 0 ? capture : nullptr;
+    }
+    m_storageCapturesServed.storeRelease(served);
+}
+
+int ModeSource::carryStorageTo(ModeSource *target)
+{
+    if (!target)
+        return 0;
+    std::shared_ptr<StorageReadback> capture;
+    {
+        QMutexLocker lock(&m_textureReportMutex);
+        if (m_storageCapture && m_storageCapture->done())
+            capture = m_storageCapture;
+        m_storageCapture.reset();             // carried once, never again
+    }
+    const int buffers = capture ? int(capture->items.size()) : 0;
+    {
+        QMutexLocker lock(&target->m_textureReportMutex);
+        target->m_storageSeed = buffers > 0 ? capture : nullptr;
+        target->m_storageSeedPending.storeRelease(buffers > 0 ? 1 : 0);
+    }
+    if (buffers > 0) {
+        target->m_storageCarries.fetchAndAddOrdered(1);
+        QMutexLocker lock(&target->m_mutex);
+        ++target->m_generation;               // the target's next sync records and puts it over its buffers
+    }
+    return buffers;
+}
+
+void ModeSource::withdrawStorageSeed()
+{
+    QMutexLocker lock(&m_textureReportMutex);
+    m_storageSeed.reset();
+    m_storageSeedPending.storeRelease(0);
+}
+
+std::shared_ptr<StorageReadback> ModeSource::takeStorageSeedFor(const QList<StorageBufferDeclaration> &declared)
+{
+    QMutexLocker lock(&m_textureReportMutex);
+    if (!m_storageSeed)
+        return nullptr;
+    bool any = false;
+    for (const StoragePixels &p : m_storageSeed->items) {
+        for (const StorageBufferDeclaration &decl : declared)
+            any = any || (!decl.geometry && p.name == QLatin1String(decl.name));
+    }
+    if (!any)
+        return nullptr;                       // the program that declares its buffers is not drawn yet: it waits
+    std::shared_ptr<StorageReadback> seed = std::move(m_storageSeed);
+    m_storageSeed.reset();
+    m_storageSeedPending.storeRelease(0);
+    return seed;
+}
+
+void ModeSource::noteStorageSeeded(int buffers)
+{
+    m_storageSeedsApplied.fetchAndAddOrdered(1);
+    m_storageSeedBuffers.fetchAndAddOrdered(quint64(qMax(0, buffers)));
+}
+
 void ModeSource::setCheckReadback(const std::shared_ptr<CheckReadback> &check)
 {
     QMutexLocker lock(&m_textureReportMutex);
@@ -5121,6 +5209,15 @@ void ModeSource::stateInto(QJsonObject &o) const
         o.insert(QStringLiteral("check"), m_checkState);                             // ABI 42 (N5.6), once
     o.insert(QStringLiteral("storage_reads_requested"), double(m_storageReads.loadAcquire()));
     o.insert(QStringLiteral("storage_readback_pending"), m_storageReadback && !m_storageReadback->done());
+    QJsonObject carry;                        // N3.9 (ABI 58): a display move's GPU-held history
+    carry.insert(QStringLiteral("captures_requested"), double(m_storageCaptures.loadAcquire()));
+    carry.insert(QStringLiteral("captures_served"), double(m_storageCapturesServed.loadAcquire()));
+    carry.insert(QStringLiteral("capture_landed"), bool(m_storageCapture && m_storageCapture->done()));
+    carry.insert(QStringLiteral("carries_in"), double(m_storageCarries.loadAcquire()));
+    carry.insert(QStringLiteral("seed_pending"), storageSeedPending());
+    carry.insert(QStringLiteral("seeds_applied"), double(m_storageSeedsApplied.loadAcquire()));
+    carry.insert(QStringLiteral("seed_buffers"), double(m_storageSeedBuffers.loadAcquire()));
+    o.insert(QStringLiteral("storage_carry"), carry);
     o.insert(QStringLiteral("storage_held"), storageHeld());
     o.insert(QStringLiteral("target_reads_requested"), double(m_targetReads.loadAcquire()));
     o.insert(QStringLiteral("target_readback_pending"), m_targetReadback && !m_targetReadback->done());
@@ -7054,9 +7151,23 @@ bool ModeContent::syncStorage(QRhi *rhi, QRhiCommandBuffer *cb, const ColorTarge
         m_source->noteFailure(*error, failures);
         return false;
     }
+    bool seeded = false;
+    if (m_source->storageSeedPending()) {
+        // N3.9 (ABI 58): a display move carried its source's history here. It goes over the buffers of the same name
+        // and size before any pass of this record, and the entries over them keep it: the drift's header names the
+        // step it last applied, so the next dispatch applies the record window's steps after it, as the source would
+        // have (a gap past the window restarts it there, as any render gap does).
+        if (std::shared_ptr<StorageReadback> seed = m_source->takeStorageSeedFor(program.buffers)) {
+            const QList<QByteArray> names = m_storage.seed(edgeUpdates, seed->take());
+            seeded = !names.isEmpty();
+            markSeeded(program, names);
+            m_source->noteStorageSeeded(int(names.size()));
+        }
+    }
     if (fresh) {
         ++m_freshGeneration;
-        if (!hadStorage && !m_storageHeldHere && m_source->storageHeld()) {
+        // A carried history is no loss: the lost edge is for a content made again with nothing to go on.
+        if (!seeded && !hadStorage && !m_storageHeldHere && m_source->storageHeld()) {
             // D16 choice I: a content made again found its storage gone; the owner is told once (the lost edge).
             QStringList names;
             for (const StorageBufferDeclaration &b : program.buffers)
@@ -7220,6 +7331,34 @@ bool ModeContent::geometryKeysResident(const ModePass &pass) const
             return false;
     }
     return true;
+}
+
+void ModeContent::markSeeded(const ModeProgram &program, const QList<QByteArray> &seeded)
+{
+    if (seeded.isEmpty())
+        return;
+    for (int i = 0; i < int(program.passes.size()) && i < kMaxModePasses; ++i) {
+        const ModePass &pass = program.passes.at(i);
+        if (!pass.compute)
+            continue;
+        // Kept only when every storage buffer it binds was seeded and it binds no storage image (an image is made
+        // zeroed on this content): a geometry buffer or a stream is the record's, never history.
+        bool all = true;
+        bool any = false;
+        for (const ComputeBinding &b : pass.computeBindings) {
+            if (b.kind == ComputeResource::Image && m_storage.freshOf(b.kind, b.resource) != 0u)
+                all = false;
+            if (b.kind != ComputeResource::Buffer || !m_storage.buffer(b.resource))
+                continue;
+            any = true;
+            all = all && seeded.contains(b.resource);
+        }
+        if (!any || !all)
+            continue;
+        ComputeTrack &t = m_compute[i];
+        t.dispatched = true;                  // its history is the carried one: not fresh at its next dispatch
+        t.freshSeen = entryFreshKey(pass);
+    }
 }
 
 quint64 ModeContent::entryFreshKey(const ModePass &pass) const
@@ -8787,6 +8926,15 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         QRhiResourceUpdateBatch *readbacks = rhi->nextResourceUpdateBatch();
         m_source->setStorageReadback(m_storage.startReadback(readbacks));
         cb->resourceUpdate(readbacks);
+    }
+    if (m_source->storageCaptureRequests() != m_storageCapturesDone) {
+        // N3.9 (ABI 58): a display move's capture, every storage buffer as this record left it (its dispatches in).
+        // QRhi completes it at a later frame (Vulkan: never waited on; OpenGL reads it when the batch runs, a stall at
+        // this lifecycle edge, D16 choice G's precedent); the move carries it to the target's content.
+        m_storageCapturesDone = m_source->storageCaptureRequests();
+        QRhiResourceUpdateBatch *captures = rhi->nextResourceUpdateBatch();
+        m_source->setStorageCapture(m_storage.startReadback(captures, true), m_storageCapturesDone);
+        cb->resourceUpdate(captures);
     }
     if (m_targets.takeStateChange())          // audit 2, M5: only when it changed (an allocation edge), never per record
         m_source->noteTargets(m_targets.state(rhi));

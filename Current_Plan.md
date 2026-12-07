@@ -957,11 +957,16 @@ Checklist
     OpenGL stops being the default.
 - [ ] N3.7 The orientation and quarter-turn contract (the scene frame's rotation in the composite) and the
   Expanded Visualizer's display-size targets at 4K (the M6 budget).
-- [ ] N3.9 A display move keeps a mode's GPU-held history (1C.2, plan 01 M3c "Display moves retarget the live
-  owner"): with one device per window (D6) nothing is shared, so the handoff is a copy through the job thread (D9)
-  from the source device to the target's before the target integrates again; a test equal to an uninterrupted run
-  (Extruded Bubble's drift first).
-  (decision in section 2)
+- [~] N3.9 A display move keeps a mode's GPU-held history (1C.2, plan 01 M3c "Display moves retarget the live
+  owner"; the operator, 7 Dec: flipping the Visualizer between displays keeps its history, Settings generations do
+  not; Extruded Bubble needs its drift, Waveform its pulse position, which the logical side already carries). Built
+  in code, ABI 58 (D16 I's "As built (N3.9)"): the source's storage buffers captured as the move's fade-out begins,
+  carried to the target's composite inside the core at the hop, put over its buffers before its first dispatch.
+  - [ ] The ABI 58 core built on GitHub and published.
+  - [ ] Proof: a carried drift equal to an uninterrupted run (Extruded Bubble's drift on a recorded take, two hidden
+    hosts, both backends), with its control (no carry: the drift restarts); the capture's and the seed's cost.
+  - [ ] The operator's native confirmation: Extruded Bubble flipped to the other display (Expanded) and back keeps its
+    drift.
 
 #### N4. Shared primitives (each against its Python harness, ported just before its first consumer)
 
@@ -1125,8 +1130,8 @@ Checklist
     the long takes; the five named approximations (a rebase's old steps at the smaller capacity, the `drift_out`
     relayout edge, the probe cube with no depth, a held geometry key leaving draws reading stale `drift_out`, the
     near layer's edge with no shells); whether to omit the scene depth and resolve in both renderers.
-  - [ ] N3.9 for Extruded Bubble: its drift history across a display move was checked only by reading, and nothing
-    registers `on_state_lost` for it. Prove it at N3.9's box.
+  - [ ] N3.9 for Extruded Bubble: its drift across a display move is carried (N3.9's box holds its proof); nothing
+    registers `on_state_lost` for it.
   - [ ] The coverage alternates: two whole-take references, one 30 s take each (audio block size 2 on ragdoll; drift
     direction 4 on human_heavy1). EB has no native stream player, so the ABI 42 draw skip with drift from the cold start
     is not exercised natively.

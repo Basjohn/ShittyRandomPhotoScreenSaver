@@ -167,6 +167,19 @@ class VisualizerRenderItem(QQuickItem):
         take = getattr(route, "take_history", None)
         return take() if take is not None else None
 
+    def capture_held_history(self) -> bool:
+        """N3.9, a display move's source as its fade-out begins: the GPU-held history (a mode's storage buffers) captured
+        at the native item's next record, for ``take_held_history`` at the hop. False when nothing was asked."""
+        route = self._native_route
+        capture = getattr(route, "capture_history", None)
+        return bool(capture()) if capture is not None else False
+
+    def held_history_captured(self) -> bool:
+        """N3.9: whether the capture asked for is no longer pending (True when none was asked)."""
+        route = self._native_route
+        captured = getattr(route, "history_captured", None)
+        return True if captured is None else bool(captured())
+
     def carry_held_history(self, carried) -> None:
         """A display move's target, before ``bind_render_source``: the source's held history, drawn on when this item's
         route binds the same activation."""

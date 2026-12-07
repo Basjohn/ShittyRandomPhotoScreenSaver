@@ -2563,6 +2563,19 @@ class QuickSceneController(QObject):
             root.setProperty("presentationActive", False)
         self._set_visualizer_prepare_only(False)
 
+    def capture_visualizer_history(self) -> bool:
+        """N3.9, a display move's source as its fade-out begins: the Visualizer's GPU-held history captured at its
+        native item's next record (the transfer carries it). False when nothing was asked."""
+
+        item = self._visualizer_item
+        return item is not None and item.capture_held_history()
+
+    def visualizer_history_captured(self) -> bool:
+        """N3.9: whether the capture asked for has landed (or has nothing to land)."""
+
+        item = self._visualizer_item
+        return item is None or item.held_history_captured()
+
     def transfer_visualizer_to(
         self,
         target: "QuickSceneController",

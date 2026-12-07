@@ -676,6 +676,78 @@ def test_a_diagonal_is_one_fade_through_that_ends_expanded_on_the_target(qt_app,
         rig.close()
 
 
+@pytest.mark.parametrize("lands_after", [3, None], ids=["lands", "never-lands"])
+def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_source_until_it_lands(
+        qt_app, quiet_ticks, monkeypatch, lands_after):
+    """N3.9 on the real owner: the source's GPU-held history (Extruded Bubble's drift) is asked for once, as the fade-out
+    begins, while the source still draws. If it has not landed when the fade-out reaches zero, the source is held under
+    one 8-bit level yet still drawn (``_PREWARM_SCENE_FADE``: above Qt's render cut, so its capture lands), and the hop
+    follows the landing; a capture that never lands holds it no longer than ``_HISTORY_CAPTURE_DEADLINE_S`` and the
+    move completes (the target starts its history afresh). Control: a mode with no GPU history holds nothing."""
+    from core.expanded_visualizer_takeover import Phase
+    from rendering.quick.scene_controller import QuickSceneController
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+
+    rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
+    asked: list = []
+    checks = {"n": 0}
+
+    def capture(self):
+        asked.append(self)
+        return True
+
+    def captured(self):
+        checks["n"] += 1
+        return lands_after is not None and checks["n"] > lands_after
+
+    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history", capture)
+    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", captured)
+    try:
+        assert rig.publish(2.0)
+        coordinator = _coordinator(rig, [], [])
+        source, target = rig.units
+        commits = _record_commits(rig)
+        assert coordinator.expand_on_display(source, target)
+        for _ in range(600):
+            rig.publish()
+            if coordinator.phase is not Phase.TRANSFER_PENDING:
+                break
+        assert coordinator.phase is Phase.EXPANDED and rig.current["unit"] is target
+        assert asked == [source.runtime.scene_controller]             # once, on the source
+        on_source = [fade for index, fade, _wide in commits if index == 0]
+        held = [fade for fade in on_source if fade == round(owner_module._PREWARM_SCENE_FADE, 4)]
+        assert held                                                   # the source held, still drawn
+        assert on_source[0] > held[0]                                 # asked while the fade-out showed the source
+        if lands_after is None:
+            # Bounded: the hold spans the deadline at the rig's publication step (1/60 s), then the move goes on.
+            assert len(held) <= int(owner_module._HISTORY_CAPTURE_DEADLINE_S * 60) + 2
+    finally:
+        rig.close()
+
+
+def test_control_a_move_with_no_gpu_history_holds_nothing(qt_app, quiet_ticks, monkeypatch):
+    from core.expanded_visualizer_takeover import Phase
+    from rendering.quick.scene_controller import QuickSceneController
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+
+    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history", lambda self: False)
+    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", lambda self: False)
+    rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
+    try:
+        assert rig.publish(2.0)
+        coordinator = _coordinator(rig, [], [])
+        commits = _record_commits(rig)
+        assert coordinator.expand_on_display(*rig.units)
+        for _ in range(600):
+            rig.publish()
+            if coordinator.phase is not Phase.TRANSFER_PENDING:
+                break
+        assert coordinator.phase is Phase.EXPANDED
+        assert round(owner_module._PREWARM_SCENE_FADE, 4) not in [fade for index, fade, _w in commits if index == 0]
+    finally:
+        rig.close()
+
+
 @pytest.mark.parametrize("collapse_with", ["glyph", "key"])
 @pytest.mark.parametrize("route", ["while-away", "after-return-hop", "restored-at-startup"])
 def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, collapse_with, route):
