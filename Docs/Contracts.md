@@ -17,7 +17,9 @@ dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`, ope
 behind a bold centred PAUSED), faded in by the same coordinator after the dialog has shown, never animated in QML.
 A session is interactive (R-279, operator 7 Dec): display windows kept on top (the saver's, a Dashboard kept on top)
 leave the topmost band when it opens and return when it ends, on every end path (`_hold_session_windows` /
-`_release_session_windows`, natively through `core/windows/window_band.py`; the Qt hint stays). The dialog, and a
+`_release_session_windows`, natively through `core/windows/window_band.py`; the Qt hint stays). A window is kept on
+top when its own stays-on-top hint says so, the home state the return restores; a window without the hint never
+enters the topmost band at the close (8 Dec: the live check's hidden windows were raised there). The dialog, and a
 Studio opened from it, is owned by the display window on the primary screen and comes over the paused displays;
 what Settings opens in other programs (Gmail's Authorize browser, the About links, Explorer) comes over them too,
 and so can the taskbar while the session lasts. An owned window follows its owner's real band

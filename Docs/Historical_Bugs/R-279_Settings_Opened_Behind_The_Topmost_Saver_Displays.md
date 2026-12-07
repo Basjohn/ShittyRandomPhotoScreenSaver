@@ -42,6 +42,8 @@ Two parts, chosen by the operator as the option best architecturally and least l
   same edges as the owner window's registration, so no end path can leave the displays lowered. The move is native
   (`core/windows/window_band.py`: `SetWindowPos` with no move, size or activation; the Qt hint stays as the window's
   home state; `QuickDisplayWindow.set_settings_session_lowered`, `DisplayManager.set_settings_session_lowered`).
+  Which windows move is read from that hint, never the window's construction policy (8 Dec: the live check's hidden
+  windows drop the hint and kept the policy, so the close raised them into the topmost band).
   Settings, the Studio and what Settings opens in other programs (Gmail's Authorize browser, the About links,
   Explorer) then come over the paused displays like over any window. The taskbar may show over them while the
   session lasts.

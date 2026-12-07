@@ -144,7 +144,7 @@ def _lower(display_owner, lowered: bool) -> bool:
 
     from rendering.quick.window import QuickDisplayWindow
 
-    stub = SimpleNamespace(_policy=QuickWindowPolicy(), isVisible=display_owner.isVisible, winId=display_owner.winId)
+    stub = SimpleNamespace(flags=QuickWindowPolicy().flags, isVisible=display_owner.isVisible, winId=display_owner.winId)
     return QuickDisplayWindow.set_settings_session_lowered(stub, lowered)
 
 
@@ -181,9 +181,25 @@ def test_a_display_window_kept_in_the_normal_band_is_not_moved(qtbot):
     from rendering.quick.window import QuickDisplayWindow
 
     moved = []
-    stub = SimpleNamespace(_policy=QuickWindowPolicy(always_on_top=False), isVisible=lambda: True,
+    stub = SimpleNamespace(flags=QuickWindowPolicy(always_on_top=False).flags, isVisible=lambda: True,
                            winId=lambda: moved.append("winId") or 0)
     assert QuickDisplayWindow.set_settings_session_lowered(stub, True) is False and moved == []
+
+
+def test_a_window_whose_hint_was_dropped_is_never_raised_at_the_close(qtbot):
+    """8 Dec: the live check's hidden windows drop the stays-on-top hint after construction and keep the on-top
+    policy; the band edge read the policy, so the close raised them into the topmost band. The window's own hint is
+    the authority: without it neither edge moves the window."""
+    from types import SimpleNamespace
+
+    from rendering.quick.window import QuickDisplayWindow
+
+    moved = []
+    dropped = QuickWindowPolicy().flags() & ~Qt.WindowType.WindowStaysOnTopHint
+    stub = SimpleNamespace(_policy=QuickWindowPolicy(), flags=lambda: dropped, isVisible=lambda: True,
+                           winId=lambda: moved.append("winId") or 0)
+    assert QuickDisplayWindow.set_settings_session_lowered(stub, True) is False
+    assert QuickDisplayWindow.set_settings_session_lowered(stub, False) is False and moved == []
 
 
 def test_the_manager_moves_every_display_once_per_edge_and_survives_a_failing_window():
