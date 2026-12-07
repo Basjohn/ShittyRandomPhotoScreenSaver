@@ -341,15 +341,6 @@ Checklist
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
-  - [ ] Round 3, only if Neon Lake is still heavy after the exact cuts (operator, 7 Dec, asking about DLSS/DLAA and FSR
-    in place of MSAA): a shared render-scale and temporal-resolve primitive for the heavy modes. Decided (lead): FSR
-    3.1 first (MIT, compute shaders on any vendor's GPU and on Linux, its native-AA mode at 1.0x); DLSS/DLAA at most
-    an optional NVIDIA backend on the same inputs (it is RTX-only, ships NVIDIA's runtime and needs device extensions
-    at the core's device creation). Most of the work is the shared inputs: motion vectors for the music-driven grid
-    and the camera, depth, projection jitter, and a reactive mask for the glow, the light shafts and the reflected sky
-    (the ghosting risk on fast audio changes). FSR 1 (spatial only) is not an MSAA replacement: it needs anti-aliased
-    input. Lossy by the fidelity rule: stills to the operator before it lands; an uplift (shader aliasing MSAA leaves)
-    is welcome. 8.3's attribution says first how much of the 6.60 ms is MSAA's bandwidth and resolve at all.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.

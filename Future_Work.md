@@ -254,6 +254,16 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   round the user's photos).
 - N6.5 The opt-in deformable sheet: low potential until a consumer.
 - N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
+- N6.8 Render scale and temporal resolve (operator, 7 Dec: "put it off as a future primitive that a new mode can adopt
+  or an existing one can make use of if needed later"; asked as DLSS/DLAA or FSR in place of Neon Lake's MSAA). A
+  heavy mode draws below its card's resolution, and a temporal pass reconstructs it at full size (or anti-aliases at
+  1.0x). FSR 3.1 first (MIT, compute shaders on any vendor's GPU and on Linux, a native-AA mode); DLSS/DLAA at most an
+  optional NVIDIA backend on the same inputs (RTX-only, NVIDIA's runtime, device extensions at the core's device
+  creation). Most of the work is the inputs: motion vectors for music-driven geometry and the camera, depth, projection
+  jitter, and a reactive mask for glow, shafts and reflections (the ghosting risk on fast audio changes). Not an MSAA
+  swap: at 1.0x it saves little (MSAA's cost is traffic and resolve, not shading); the gain is the lower render scale,
+  which is lossy (stills to the operator), and FSR 1 (spatial only) needs anti-aliased input. Neon Lake's 8.3 exact
+  cuts come first.
 - Studio shape instrument extras (operator's call, 1B.4): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
 - `tools/flicker_test.py`'s Widgets-tab `setup_ui_only_*` modes patch `widgets_tab_media.build_visualizers_ui`, which no
