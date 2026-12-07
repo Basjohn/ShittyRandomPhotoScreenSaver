@@ -144,7 +144,8 @@ def test_every_mode_follows_its_preset_through_a_catalogue_change(tmp_path, monk
     after = _identities(mode)
     assert before[picks["removed"]] not in after and after.index(before[picks["moved"]]) != picks["moved"]
 
-    caplog.set_level(logging.INFO, logger="core.settings.visualizer_preset_indices")
+    repairs = "core.settings.visualizer_preset_indices"
+    caplog.set_level(logging.INFO, logger=repairs)
     for case, (manager, identity) in stored.items():
         reloaded = _manager(tmp_path / case, case)       # a fresh load: the one repair
         index, reference = _stored(reloaded, mode)
@@ -154,7 +155,9 @@ def test_every_mode_follows_its_preset_through_a_catalogue_change(tmp_path, monk
         assert reference["preset"] == after[index]
         again = _manager(tmp_path / case, case)          # idempotent: a second load changes nothing
         assert _stored(again, mode) == (index, reference)
-    lines = [r.getMessage() for r in caplog.records if "[VIS_PRESETS]" in r.getMessage()]
+    # The repairs' own lines: with INFO on for every logger (an earlier test's logging setup in the same process) the
+    # catalogue's identical Build lines were counted as repeated repairs (chunked run, 7 Dec).
+    lines = [r.getMessage() for r in caplog.records if r.name == repairs and "[VIS_PRESETS]" in r.getMessage()]
     assert any(before[picks["removed"]] in line for line in lines)
     assert len(lines) == len(set(lines))                 # each repair reported once
     assert user.is_file()
