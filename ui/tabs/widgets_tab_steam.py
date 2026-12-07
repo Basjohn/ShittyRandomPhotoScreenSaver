@@ -45,6 +45,7 @@ from core.steam.openid import SteamOpenIdLinkSession
 from core.threading.manager import ThreadManager
 from core.windows.secure_url_launcher import open_url
 from rendering.widget_descriptors import get_widget_position_option_labels
+from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import ColorSwatchButton, StyledPopup
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs import shared_styles
@@ -91,6 +92,17 @@ _STEAM_CARD_ORDER: tuple[tuple[str, str, str], ...] = (
     ("friend_pulse", "Friend Pulse", "Top Left"),
 )
 _STEAM_API_KEY_URL = "https://steamcommunity.com/dev/apikey"
+
+STEAM_CONNECT_ID_TIP = with_outside_effect_note("Link SteamID64 through Steam's official OpenID page.")
+STEAM_CONNECT_API_KEY_TIP = with_outside_effect_note(
+    "Open Steam's key page or explicitly paste a key to Save & Test."
+)
+STEAM_SAVE_TEST_TIP = with_outside_effect_note("Test the key with Steam, then store it encrypted for this Windows user.")
+STEAM_DISCONNECT_TIP = with_outside_effect_note("Remove the saved Steam key, identity and account-private cache.")
+STEAM_DISCONNECT_MESSAGE = with_outside_effect_note(
+    "Remove the encrypted Steam key, linked identity, and account-private Steam cache for this Windows user?",
+    separator="\n\n",
+)
 _ACHIEVEMENT_SELECTION_OPTIONS: tuple[tuple[str, str], ...] = (
     ("Most Recent", "most_recent"),
     ("Recent #2", "recent_2"),
@@ -466,6 +478,7 @@ def _show_api_key_dialog(tab: "WidgetsTab") -> None:
     button_row = QHBoxLayout()
     paste_button = OutlinedButton("Paste Key", role="secondary")
     save_button = OutlinedButton("Save && Test", role="secondary")
+    save_button.setToolTip(STEAM_SAVE_TEST_TIP)
     cancel_button = OutlinedButton("Cancel", role="secondary")
     for button in (paste_button, save_button, cancel_button):
         button.setMinimumHeight(32)
@@ -539,7 +552,7 @@ def _on_steam_disconnect(tab: "WidgetsTab") -> None:
     if not StyledPopup.question(
         tab,
         "Disconnect Steam",
-        "Remove the encrypted Steam key, linked identity, and account-private Steam cache for this Windows user?",
+        STEAM_DISCONNECT_MESSAGE,
         yes_text="Disconnect",
         no_text="Cancel",
         default_to_yes=False,
@@ -1716,7 +1729,7 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
 
     identity_row = _aligned_row(connection_layout, "Steam Identity:")
     tab.steam_connect_id_btn = OutlinedButton("Connect ID", role="standard")
-    tab.steam_connect_id_btn.setToolTip("Link SteamID64 through Steam's official OpenID page.")
+    tab.steam_connect_id_btn.setToolTip(STEAM_CONNECT_ID_TIP)
     tab.steam_connect_id_btn.clicked.connect(lambda: _on_steam_connect_id(tab))
     tab.steam_identity_check = QLabel("Not connected")
     identity_row.addWidget(tab.steam_connect_id_btn)
@@ -1725,7 +1738,7 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
 
     key_row = _aligned_row(connection_layout, "Steam API Key:")
     tab.steam_connect_api_key_btn = OutlinedButton("Connect API KEY", role="standard")
-    tab.steam_connect_api_key_btn.setToolTip("Open Steam's key page or explicitly paste a key to Save & Test.")
+    tab.steam_connect_api_key_btn.setToolTip(STEAM_CONNECT_API_KEY_TIP)
     tab.steam_connect_api_key_btn.clicked.connect(lambda: _on_steam_connect_api_key(tab))
     tab.steam_api_key_check = QLabel("Not connected")
     key_row.addWidget(tab.steam_connect_api_key_btn)
@@ -1737,6 +1750,7 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.steam_check_connection_btn.setToolTip("Check DPAPI storage state without decrypting credentials or contacting Steam.")
     tab.steam_check_connection_btn.clicked.connect(lambda: _on_steam_check_saved_connection(tab))
     tab.steam_disconnect_btn = OutlinedButton("Disconnect", role="standard")
+    tab.steam_disconnect_btn.setToolTip(STEAM_DISCONNECT_TIP)
     tab.steam_disconnect_btn.clicked.connect(lambda: _on_steam_disconnect(tab))
     tab.steam_saved_connection_feedback = QLabel()
     tab.steam_saved_connection_feedback.setObjectName("steamSavedConnectionFeedback")

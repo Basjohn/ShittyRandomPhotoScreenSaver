@@ -24,6 +24,7 @@ from ui.settings_theme_runtime import (
 from ui.settings_theme_spec import SettingsThemeSpec
 from core.about_art_theme import themed_about_rgba
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
+from ui.settings_outside_effects import with_outside_effect_note
 from ui.widgets.outlined_button import OutlinedButton
 from ui.resources.assets import resource_path
 
@@ -345,11 +346,15 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
 
     dialog.export_visualizers_btn = OutlinedButton("Export Visualizers", role="secondary")
     dialog.export_visualizers_btn.setObjectName("exportVisualizersButton")
+    dialog.export_visualizers_btn.setToolTip(
+        with_outside_effect_note("Write the curated visualizer presets to a zip archive."))
     dialog.export_visualizers_btn.clicked.connect(dialog._on_export_visualizers_clicked)
     button_row.addWidget(dialog.export_visualizers_btn)
 
     dialog.import_visualizers_btn = OutlinedButton("Import Visualizers", role="secondary")
     dialog.import_visualizers_btn.setObjectName("importVisualizersButton")
+    dialog.import_visualizers_btn.setToolTip(
+        with_outside_effect_note("Copy visualizer presets from a zip, JSON files or a folder into your presets."))
     dialog.import_visualizers_btn.clicked.connect(dialog._show_import_visualizers_menu)
     button_row.addWidget(dialog.import_visualizers_btn)
 
@@ -360,6 +365,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     button_row.addWidget(dialog.import_settings_btn)
 
     dialog.export_settings_btn = OutlinedButton("Export Settings…", role="secondary")
+    dialog.export_settings_btn.setToolTip(with_outside_effect_note("Write your settings to a file."))
     dialog.export_settings_btn.clicked.connect(dialog._on_export_settings_clicked)
     button_row.addWidget(dialog.export_settings_btn)
 

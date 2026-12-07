@@ -2626,9 +2626,10 @@ Rectangle {
                               { key: "into", label: "Save To " + studio.savePresetTarget, icon: "save",
                                 shown: presetMenu.onCustom && studio.savePresetTarget !== "",
                                 tip: "Write the settings you changed into " + studio.savePresetTarget
-                                     + "'s own preset file (asks first; nothing else in the file changes)." },
+                                     + "'s own preset file (asks first; nothing else in the file changes). "
+                                     + "Takes effect at once and is not undone by Revert Changes." },
                               { key: "save", label: "Save Preset As…", icon: "save", shown: presetMenu.onCustom,
-                                tip: "Save the current Custom settings as a preset file." }
+                                tip: "Save the current Custom settings as a preset file. Takes effect at once and is not undone by Revert Changes." }
                             ]
                             delegate: Rectangle {
                                 objectName: "presetAction"
@@ -2710,7 +2711,7 @@ Rectangle {
                                         : studio.canSaveCamera ? "Save the current preview camera as this preset's starting camera"
                                                                : "Camera saving is not available for this store"
                                    onClicked: studio.saveCamera() }
-                    StudioButton { objectName: "savePresetAsButton"; text: "Save Preset As…"; tip: "Save the current settings as a new preset file"
+                    StudioButton { objectName: "savePresetAsButton"; text: "Save Preset As…"; tip: "Save the current settings as a new preset file. Takes effect at once and is not undone by Revert Changes."
                                    onClicked: studio.savePresetAs() }
                     StudioButton { objectName: "saveCurrentButton"; text: "Save"; icon: "save"; enabledState: studio.canSave
                                    tip: studio.canSave ? "Save changes into the currently selected preset or Custom slot"

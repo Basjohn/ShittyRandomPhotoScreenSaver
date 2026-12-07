@@ -28,6 +28,7 @@ from core.settings.widget_capacity_policy import (
 from rendering.widget_descriptors import GMAIL_SIGNAL_BLOCK_ATTRS, get_widget_position_option_labels
 from core.audio.sound_paths import default_notification_sound_path
 from core.threading.manager import ThreadManager
+from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import ColorSwatchButton, StyledPopup
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
@@ -47,6 +48,13 @@ if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
 
 logger = get_logger(__name__)
+
+GMAIL_SAVE_TEST_TIP = with_outside_effect_note("Check the email and App Password, then store them encrypted for this Windows user.")
+GMAIL_AUTHORIZE_TIP = with_outside_effect_note("Sign in to Gmail in your browser and store the access.")
+GMAIL_SIGN_OUT_TIP = with_outside_effect_note("Remove the saved Gmail credentials.")
+GMAIL_SIGN_OUT_MESSAGE = with_outside_effect_note(
+    "Remove Gmail credentials and sign out?", separator="\n\n",
+)
 
 LABEL_WIDTH = 140
 _MISSING_DEFAULT = object()
@@ -529,7 +537,7 @@ def _on_gmail_sign_out_clicked(tab: WidgetsTab) -> None:
     if not getattr(backend, "is_initialized", True):
         _begin_gmail_backend_bootstrap(tab)
         return
-    if not StyledPopup.question(tab, "Sign Out of Gmail", "Remove Gmail credentials and sign out?"):
+    if not StyledPopup.question(tab, "Sign Out of Gmail", GMAIL_SIGN_OUT_MESSAGE):
         return
     try:
         _gmail_connection_controller(tab).sign_out(backend)
@@ -776,6 +784,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     pw_row.addWidget(tab.gmail_imap_password)
 
     tab.gmail_imap_save_btn = OutlinedButton("Save && Test", role="standard")
+    tab.gmail_imap_save_btn.setToolTip(GMAIL_SAVE_TEST_TIP)
     tab.gmail_imap_save_btn.clicked.connect(lambda: _on_gmail_imap_save(tab))
     pw_row.addWidget(tab.gmail_imap_save_btn)
     pw_row.addStretch()
@@ -811,6 +820,8 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     tab.gmail_authorize_btn = OutlinedButton("Authorize", role="standard")
     tab.gmail_sign_out_btn = OutlinedButton("Sign Out", role="standard")
+    tab.gmail_authorize_btn.setToolTip(GMAIL_AUTHORIZE_TIP)
+    tab.gmail_sign_out_btn.setToolTip(GMAIL_SIGN_OUT_TIP)
     auth_row.addWidget(tab.gmail_authorize_btn)
     auth_row.addWidget(tab.gmail_sign_out_btn)
     auth_row.addStretch()
