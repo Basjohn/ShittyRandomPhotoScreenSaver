@@ -1343,15 +1343,19 @@ can most geometry normally."
     Generation replacement resolves that intent at startup on the display selected by ordinary placement. Edit
     and ordinary display moves still commit at the CUSTOM owner.
   - **The other paths that move or re-admit the Visualizer (1C.2 box 6, audited 12 Nov):**
-    - *Edit's display hop* (the arrows and a drag across the seam): retargets. Same owner, controller, session and
-      render identity (Edit's hop + Save requested nothing even before 1C.2), and the scene transfer now carries
-      Extruded Bubble's drift history. Not prewarmed and not faded: the target is known only when the gesture
-      crosses, and inside Edit the card is the working card that follows the gesture at full opacity, so its first
-      frame on the target still builds the renderer there (about 70-105 ms measured, warm program cache). Follow-up
-      (wording for the lead): prewarm the adjacent display when a drag nears the seam.
-    - *The hover transfer arrows* (`_route_hover_edit_glyph` "transfer_left/right"): enter the one Edit session and run
-      Edit's hop (`transferItem`), so exactly as above; the target is known at the hover, so a prewarm there is
-      possible (same follow-up).
+    - *Edit's display hop from an arrow* (Edit's arrows, and the hover transfer arrows: `_route_hover_edit_glyph`
+      "transfer_left/right" enters the one Edit session; both run the overlay's `transferItem`): retargets as one
+      fade-through, the same as a fullscreen swap (operator, 7 Dec: a full-opacity swap of the small card lost Extruded
+      Bubble's drift, the fullscreen swaps kept it). Hovering the arrow prepares the target (1C.2). The click starts
+      `move_display` (`QuickCustomLayoutOwner.transfer_display`): the view fades out where it is while the GPU-held
+      history is captured, then Edit's hop runs at zero opacity (`_run_arrow_hop`). The hop is checked again there:
+      the same session, the card still on the display it left, the same neighbour on the arrow's side. Its scene
+      transfer carries the history, and the view fades in on the target. If the hop no longer stands, the view fades
+      back in where it is. Same owner, controller, session and render identity; Save commits the display as before. A
+      Visualizer that is not running hops at once.
+    - *A drag across the seam*: retargets at full opacity, with the working card following the gesture. The neighbour
+      is prepared as the drag nears the seam (1C.2). Nothing captures the GPU-held history, so Extruded Bubble's drift
+      restarts there (Current_Plan N3.9).
     - *A display arrangement change, a display added or removed, the owning display lost*: rebuild, by design. The
       monitor reconcile replaces the generation whenever the screen signature (identity and geometry) changes: every
       display window is replaced, and the Visualizer owner is generation-owned work behind the hard retirement

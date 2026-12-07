@@ -961,8 +961,14 @@ Checklist
   owner"; the operator, 7 Dec: flipping the Visualizer between displays keeps its history, Settings generations do
   not; Extruded Bubble needs its drift, Waveform its pulse position, which the logical side already carries). Built
   (ABI 58, published) and proved on both backends (D16 I's "As built (N3.9)": the drift after a move byte-equal to an
-  uninterrupted run; the control restarts it). Awaiting the operator's native confirmation: Extruded Bubble flipped to
-  the other display (Expanded) and back keeps its drift.
+  uninterrupted run; the control restarts it). The small card's arrow swap (Edit's arrows and the hover arrows) now
+  moves as the same fade-through (plan 01's "other paths"; the operator, 7 Dec: fullscreen swaps and exits kept the
+  drift, the small card's swaps lost it). Awaiting the operator's native confirmation: Extruded Bubble keeps its drift
+  across fullscreen swaps and exits and across the small card's arrow swaps.
+  - [ ] A drag across the seam hops at full opacity and captures nothing, so the drift restarts there. Candidate (not
+    accepted): ask the capture as the drag nears the seam (one capture per approach). The carry is exact when the
+    crossing follows within the drift's step window (about 1.4 s). A drag that turns back leaves the landed capture
+    (11.7 MB) on the source until its next capture or the content's end; the core has no way to drop it yet.
 
 #### N4. Shared primitives (each against its Python harness, ported just before its first consumer)
 

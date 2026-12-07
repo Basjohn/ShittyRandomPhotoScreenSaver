@@ -19,6 +19,7 @@ import math
 from copy import deepcopy
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRect, QSize
@@ -1545,17 +1546,58 @@ class QuickCustomLayoutOwner:
     ) -> bool:
         """Project one Visualizer working rect onto an adjacent retained display.
 
-        This is the button-driven companion to pointer transfer. It preserves
-        shape/size when the target can contain them, keeps approximately the same
-        relative screen position, and lets the existing session notification own
-        the actual retained-scene/GL admission transfer. No fade or new cadence is
-        introduced here.
+        This is the button-driven companion to pointer transfer (Edit's arrows and the hover transfer arrows, both
+        through the overlay's ``transferItem``). It preserves shape/size when the target can contain them, keeps
+        approximately the same relative screen position, and lets the session notification own the actual
+        retained-scene admission transfer. A running Visualizer moves as one fade-through (the owner's
+        ``move_display``, as a fullscreen swap: out where it is while the mode's GPU-held history is captured, the hop
+        at zero opacity carrying it, in on the target; the operator, 7 Dec: the small card's swap kept no drift at full
+        opacity): True when that move began, the hop following at its zero-opacity edge (``_run_arrow_hop``). A
+        Visualizer that is not running hops at once, as before.
         """
 
         target = self._adjacent_display_binding(item, direction)
         source = self._bindings.get(item.current_display_identity)
         if target is None or source is None:
             return False
+        owner, unit = self._visualizer_provider()
+        move = getattr(owner, "move_display", None)
+        session = self._session
+        if (item.model_identity == "spotify_visualizer" and callable(move) and session is not None
+                and unit is source.unit):
+            hop = partial(self._run_arrow_hop, session, item, source.identity, target.identity, direction)
+            if move(target.unit.runtime, end_expanded=False, hop=hop):
+                logger.info("[CUSTOM_LAYOUT] Visualizer display hop begins (fade-through) direction=%s source=%s "
+                            "target=%s", direction, source.identity, target.identity)
+                return True
+        return self._hop_display(item, source, target, direction)
+
+    def _run_arrow_hop(self, session: CustomLayoutSession, item: CustomLayoutSessionItem, source_identity: Any,
+                       target_identity: Any, direction: str) -> bool:
+        """``transfer_display``'s fade-through at zero opacity: Edit's hop, if the arrow's move still stands (the same
+        session, the card still on the display it left, that display's neighbour on the arrow's side the same), with the
+        session notification that moves the retained scene (and the history it carries). False (nothing changed: the
+        view fades back in where it is) otherwise, or when the transfer was refused."""
+
+        if not self._active or self._session is not session or item.removed or item not in session.items():
+            return False
+        if item.current_display_identity != source_identity:
+            return False                               # a drag moved it meanwhile
+        source = self._bindings.get(source_identity)
+        target = self._adjacent_display_binding(item, direction)
+        if source is None or target is None or target.identity != target_identity:
+            return False
+        if not self._hop_display(item, source, target, direction):
+            return False
+        session.notify_item_changed(item)
+        _owner, unit = self._visualizer_provider()
+        return unit is target.unit
+
+    def _hop_display(self, item: CustomLayoutSessionItem, source: _DisplayBinding, target: _DisplayBinding,
+                     direction: str) -> bool:
+        """Edit's display hop: the working rect projected onto ``target`` (the caller's session notification moves the
+        retained scene)."""
+
         before_undo = self._capture_undo(item)
         projected = self._project_onto_display(item, source, target)
         self._visualizer_move_transfer_latch.clear()

@@ -398,6 +398,15 @@ def _visualizer_row(scene) -> int:
     return next(index for index, item in enumerate(model._items) if item.model_identity == "spotify_visualizer")
 
 
+def _publish_until_moved(rig: _Rig, limit: int = 600) -> int:
+    """An arrow's hop is one fade-through (``transfer_display``): publications until the move has completed."""
+    for count in range(1, limit + 1):
+        rig.publish()
+        if not rig.owner.display_move_active and rig.owner._takeover is None:
+            return count
+    raise AssertionError("the display move never completed")
+
+
 def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks):
     """Edit's display hop (1C.2): hovering the transfer arrow prepares the target's renderer on the target (the same
     prewarm a glyph move runs), and the hop's retained transfer adopts that prepared item: the identity it was
@@ -424,6 +433,8 @@ def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks
         # stays False feeds every publication: test_a_prepared_neighbour_redraws_nothing_until_the_hop_binds_...).
         assert trace.fed == 1
         assert model.transferItem(row, "right") is True
+        assert rig.current["unit"] is rig.units[0]       # the hop waits for the fade-out's zero opacity
+        _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and rig.reloads == []
         item = target_scene.visualizer_item
         assert item.render_identity == identity and not item.prewarming
@@ -476,10 +487,119 @@ def test_a_prepared_neighbour_redraws_nothing_until_the_hop_binds_the_live_sourc
         assert item.prewarming and trace.ended == 0
         assert rig.owner.prepared_display is rig.units[1].runtime
         assert model.transferItem(row, "right") is True
+        _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and rig.reloads == []
         assert item.render_identity == identity and not item.prewarming
         assert item._bridge is rig.owner.controller.render_bridge and updates[0] > redrawn
         rig.layout.cancel()
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize("hop", ["fade-through", "control-at-once"])
+def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, quiet_ticks, monkeypatch, hop):
+    """The small card's arrow (Edit's, and the hover arrow's, both ``transferItem``) moves as a fullscreen swap does
+    (the operator, 7 Dec: fullscreen swaps kept Extruded Bubble's drift, the small card's swaps lost it): out where it
+    is, the source's GPU-held history asked once as the fade-out begins, Edit's hop at zero opacity (its scene transfer
+    takes the history before the clear and hands it to the target's item before its bind), in on the target at the
+    rect the hop projected; Save then commits the target display. Control (the hop at full opacity, the old path): the
+    card moves at once and no capture is ever asked, so the target's drift starts afresh."""
+    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+
+    asked: list = []
+    checks = {"n": 0}
+
+    def captured(self):
+        checks["n"] += 1
+        return checks["n"] > 2
+
+    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history",
+                        lambda self: asked.append(self) or True)
+    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", captured)
+    events: list = []
+    clear, bind = VisualizerRenderItem.clear_render_source, VisualizerRenderItem.bind_render_source
+    monkeypatch.setattr(VisualizerRenderItem, "take_held_history",
+                        lambda self: events.append(("take", len(asked))) or ("history", self.render_identity))
+    monkeypatch.setattr(VisualizerRenderItem, "carry_held_history",
+                        lambda self, carried: events.append(("carry", carried)))
+    monkeypatch.setattr(VisualizerRenderItem, "clear_render_source",
+                        lambda self: events.append(("clear",)) or clear(self))
+    monkeypatch.setattr(VisualizerRenderItem, "bind_render_source",
+                        lambda self, b, i: events.append(("bind", i)) or bind(self, b, i))
+    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+    try:
+        assert rig.publish(2.0)
+        if hop == "control-at-once":
+            monkeypatch.setattr(rig.owner, "move_display", lambda *_a, **_k: False)
+        assert rig.layout.start() is True
+        source_scene = rig.units[0].runtime.scene_controller
+        model, row = source_scene.custom_layout_overlay.model, _visualizer_row(source_scene)
+        identity = rig.owner.render_identity
+        model.setTransferHover(row, "right", True)
+        rig.publish()
+        commits = _record_commits(rig)
+        events.clear()
+        assert model.transferItem(row, "right") is True
+        if hop == "control-at-once":
+            assert rig.current["unit"] is rig.units[1]
+            assert asked == [] and events[:2] == [("take", 0), ("clear",)]     # nothing captured to carry
+            rig.layout.cancel()
+            return
+        assert rig.current["unit"] is rig.units[0] and events == []
+        _publish_until_moved(rig)
+        assert rig.current["unit"] is rig.units[1] and rig.reloads == [] and rig.owner.render_identity == identity
+        assert asked == [source_scene]                                          # once, on the source
+        assert events[:4] == [("take", 1), ("clear",), ("carry", ("history", identity)), ("bind", identity)], events
+        on_source = [fade for index, fade, _wide in commits if index == 0]
+        on_target = [fade for index, fade, _wide in commits if index == 1]
+        visible_source = [fade for fade in on_source if fade > 0.0]
+        assert visible_source and visible_source == sorted(visible_source, reverse=True)   # only fading out
+        assert on_source[-1] == 0.0                                             # never shown again on the source
+        visible_target = [fade for fade in on_target if fade > 0.0]
+        assert visible_target == sorted(visible_target) and visible_target[-1] == 1.0
+        local = rig.units[1].runtime.scene_controller.visualizer_item.presentation.outer_rect
+        assert 0.0 <= local[0] and local[0] + local[2] <= 1280.0                # on the target, inside it
+        rig.layout.save()
+        assert rig.settings.widgets["spotify_visualizer"]["monitor"] == "2" and rig.reloads == []
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize("meanwhile", ["edit-cancelled", "dragged-across"])
+def test_an_arrow_hop_that_no_longer_stands_at_zero_opacity_fades_back_where_it_is(qt_app, quiet_ticks, meanwhile):
+    """The arrow's move is re-checked at its zero-opacity edge: Edit cancelled during the fade-out, or the card dragged
+    across meanwhile (its own hop already moved it), and the arrow's hop changes nothing; the view fades back in
+    where it is, the same owner and activation. Control (nothing meanwhile): ``test_an_arrow_hop_is_one_fade_through_
+    that_carries_the_gpu_history``."""
+    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+    try:
+        assert rig.publish(2.0)
+        before = rig.identity()
+        assert rig.layout.start() is True
+        source_scene = rig.units[0].runtime.scene_controller
+        model, row = source_scene.custom_layout_overlay.model, _visualizer_row(source_scene)
+        assert model.transferItem(row, "right") is True
+        rig.publish()
+        assert rig.owner.display_move_active
+        if meanwhile == "edit-cancelled":
+            rig.layout.cancel()
+            expected = rig.units[0]
+        else:
+            item = next(entry for entry in rig.layout.session.items() if entry.model_identity == "spotify_visualizer")
+            proposed = QRect(1280 + 200, 100, item.current_global_rect.width(), item.current_global_rect.height())
+            item.set_geometry(rig.layout.resolve_move(item, proposed, proposed.center()))
+            rig.layout.session.notify_item_changed(item)                        # as the overlay's drag sample does
+            assert rig.current["unit"] is rig.units[1]                         # the drag's own hop, at once
+            expected = rig.units[1]
+        commits = _record_commits(rig)
+        _publish_until_moved(rig)
+        assert rig.current["unit"] is expected and rig.owner.presentation_runtime is expected.runtime
+        assert rig.identity() == before and rig.reloads == []
+        shown = [fade for index, fade, _wide in commits if rig.units[index] is expected]
+        assert shown and shown[-1] == 1.0                                       # back in, fully, where it is
+        if rig.layout.is_active:
+            rig.layout.cancel()
     finally:
         rig.close()
 
