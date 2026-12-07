@@ -2058,8 +2058,13 @@ Checklist
   CONFIG has no display runtime. Studios and Guided Setup compose with the asynchronous session.
 - [ ] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists;
   do not implement promotion again. Unsupported/restricted requests retain the documented labelled route.
-- [ ] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
+- [x] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
+  Done 7 Dec: through the real `main.run_config_session` with the real dialog (never shown) over a test-owned
+  store: no display generation is bound and no session exists, so no Revert control; an edit saves at once and
+  Undo/Redo put it back and forward through the store (`tests/test_settings_config_route_l5d.py`). Cited: the
+  control's absence without a session (`tests/test_settings_session_l2d_revert.py`), Undo on a dialog with no engine
+  (`tests/test_settings_undo.py`).
 - [ ] L5-i Audit geometry/topology and power/desktop events separately. Prove ordinary placement, viewport and monitor
   selection use retained retarget/reflow; monitor loss retires only unavailable owners where possible. Power/lock
   compose existing park reasons. Use full recovery only for a demonstrated device/context/owner incompatibility after
