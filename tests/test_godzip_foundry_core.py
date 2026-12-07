@@ -149,7 +149,11 @@ def test_older_baseline_target_overlap_requires_review_and_preserves_rollback_an
 
 
 def test_internal_git_subprocesses_are_hidden_on_windows(monkeypatch) -> None:
-    monkeypatch.setattr(core.os, "name", "nt")
+    # The module's view of the platform only: patching the shared ``os`` module's name made every Path in the
+    # process a WindowsPath on Linux, and pytest's own temp-folder cleanup aborted the whole batch.
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(core, "os", SimpleNamespace(name="nt"))
     kwargs = core._hidden_subprocess_kwargs()
     assert kwargs["creationflags"] & int(getattr(core.subprocess, "CREATE_NO_WINDOW", 0x08000000))
 
