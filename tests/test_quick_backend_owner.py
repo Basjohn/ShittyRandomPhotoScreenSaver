@@ -537,6 +537,8 @@ def test_the_default_path_loads_the_native_core_and_hosts_its_windows_without_a_
     assert report["records"] == [] and not (tmp_path / bootstrap.START_RECORD_FOLDER).exists()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' core-less degraded display; Linux refuses a start "
+                    "without its core")
 def test_the_default_path_without_a_module_runs_the_degraded_display(tmp_path):
     (tmp_path / "no_module").mkdir()
     report = _probe(_PRELUDE + _DEFAULT_PATH, tmp_path, step="no_module")
@@ -694,6 +696,8 @@ def test_a_product_start_that_ends_normally_before_the_quit_edge_leaves_no_pendi
     assert _records(product) == []                                     # nothing crashed: the next start runs Vulkan
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' Vulkan start records; Linux keeps none (it never "
+                    "changes the selected API after a failed start)")
 def test_a_hard_crash_before_the_first_frame_still_leaves_its_start_pending(tmp_path):
     ended, product = _end_before_quit(tmp_path, "crash")
     assert ended.returncode == 3, ended.stdout + ended.stderr

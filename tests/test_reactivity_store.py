@@ -798,7 +798,11 @@ def test_p_only_capture_passes_runtime_and_publishes_after_player_success(tmp_pa
                 'drawn_inputs': 1, 'undrawn_inputs': count - 1, 'route_failures': 0, 'resource_failures': 0,
                 'presentation': kwargs['delivery_presentation']}
     monkeypatch.setattr(identity, 'run', replay)
+    real_subprocess_run = subprocess.run
     def player(command, **kwargs):
+        if '--meta' not in command:
+            # Not the player: the standard library's own child (Linux's platform.processor() asks ``uname -p``).
+            return real_subprocess_run(command, **kwargs)
         output = Path(command[command.index('--out') + 1])
         meta = json.loads(Path(command[command.index('--meta') + 1]).read_text(encoding='utf-8'))
         observed['meta'] = meta
