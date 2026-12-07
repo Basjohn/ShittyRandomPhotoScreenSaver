@@ -1,4 +1,4 @@
-"""Static guards for three lifecycle defects found by the Settings exit census (6 Dec).
+"""Static guards for lifecycle defects found by the Settings exit census (6 Dec) and the full run (7 Dec).
 
 Source scans only: no Qt, no windows. Each allowlist entry carries its reason; a new instance fails here.
 
@@ -10,6 +10,10 @@ Source scans only: no Qt, no windows. Each allowlist entry carries its reason; a
 3. A token-fenced ``ThreadManager.single_shot`` whose handle is dropped (a fenced deadline stays pending, one more
    QTimer per Settings exit, because that exit renews widgets inside one generation and never runs the generation's
    cancel edge; keep the handle and cancel it where the token is bumped).
+4. ``.screen()`` on a Settings-side widget or window (R-278: PySide gives the returned ``QScreen`` wrapper, shared by
+   every holder of that screen, to the object it was called on; deleting a dialog, popup or the Studio then kills the
+   display windows' bound screen and the display manager's monitor list, which outlive them since the Settings exit
+   renews in place). ``ui.widget_screen`` finds the screen by geometry instead.
 """
 
 from __future__ import annotations
@@ -157,6 +161,21 @@ def test_token_fenced_single_shot_keeps_its_handle() -> None:
 def test_discarded_handle_allowlist_has_no_stale_entries() -> None:
     stale = sorted(DISCARDED_HANDLE_ALLOWED - _discarded_handles_beside_token_bumps())
     assert not stale, f"allowlisted but no longer matching: {stale}"
+
+
+# --- 4. .screen() on a Settings-side owner ---------------------------------------------------------------------------
+# Everything in ``ui`` (Settings, its popups, the Studio) dies inside a display generation. The display windows' own
+# ``.screen()`` calls (rendering, engine) are generation-scoped and stay.
+SCREEN_CALL_FORBIDDEN_DIRS = ("ui",)
+
+
+def test_no_screen_call_on_a_settings_side_owner() -> None:
+    offenders = [f"{rel}:{call.lineno}" for path, rel in _product_files()
+                 if rel.split("/", 1)[0] in SCREEN_CALL_FORBIDDEN_DIRS
+                 for call in _calls(_tree(path), "screen") if not call.args and not call.keywords]
+    assert not offenders, (
+        "a .screen() call gives the shared QScreen wrapper to a short-lived owner, whose deletion kills it for the "
+        "display windows and the display manager (R-278); use ui.widget_screen: " + ", ".join(offenders))
 
 
 # The Settings live checks measure lifecycles: a walk that re-parents wrappers creates what they measure (R-270: the

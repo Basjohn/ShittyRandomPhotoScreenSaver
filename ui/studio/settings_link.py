@@ -443,7 +443,11 @@ class VisualizerSettingsStore:
             return None
         screens = [screen] if screen is not None else []
         try:
-            screens.append(self._tab.window().screen())
+            from ui.widget_screen import widget_screen      # never .screen(): R-278
+
+            own = widget_screen(self._tab)
+            if own is not None:
+                screens.append(own)
         except Exception:
             pass
         return live_card_extent(widgets, self._mode, screens)

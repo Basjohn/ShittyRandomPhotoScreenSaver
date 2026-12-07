@@ -21,6 +21,7 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from core.logging.logger import get_logger
+from ui.widget_screen import window_screen
 
 logger = get_logger(__name__)
 
@@ -394,7 +395,8 @@ class StudioWindowSurface(QObject):
                 self.window.setGeometry(self._normal_geometry)
             return
         self._normal_geometry = self.window.geometry()
-        screen = self.window.screen() or QGuiApplication.primaryScreen()
+        # Never self.window.screen(): the Studio window would own the shared wrapper and kill it at its close (R-278).
+        screen = window_screen(self.window) or QGuiApplication.primaryScreen()
         self.maximized = True
         self.window.setGeometry(screen.availableGeometry())
 

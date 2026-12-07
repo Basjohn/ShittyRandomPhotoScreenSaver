@@ -94,9 +94,10 @@ def edit_scene(qt_app, monkeypatch):
         unit.retire()
         factory.deleteLater()
         qt_app.processEvents()
-        # Finish the retired window's deferred deletion here: PySide parents the QScreen wrapper to the window it
-        # was set on, so a deletion that lands in the NEXT test invalidates the wrapper that test's Edit session
-        # already holds ("QScreen already deleted" at its first move).
+        # Finish the retired window's deferred deletion here: the QScreen wrapper is shared by every holder and
+        # belongs to the window whose .screen() was asked (R-278), so a deletion that lands in the NEXT test
+        # invalidates the wrapper that test's Edit session already holds ("QScreen already deleted" at its first
+        # move). In the product the destruction barrier destroys a generation's windows before the next one is built.
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         qt_app.processEvents()
 

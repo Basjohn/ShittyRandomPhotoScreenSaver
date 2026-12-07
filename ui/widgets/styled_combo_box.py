@@ -17,6 +17,7 @@ from ui.tabs import shared_styles
 from ui.widgets.combo_knob_overlay import ComboKnobController
 from ui.widgets.continuous_border import stroke_rounded_border, theme_color
 from ui.widgets.control_shadow import attach_control_shadow
+from ui.widget_screen import widget_screen
 
 
 SizeVariant = Literal["regular", "compact", "mini", "hero"]
@@ -54,7 +55,7 @@ def widen_popup(combo: QComboBox, wanted: int) -> None:
             container.setMaximumWidth(16777215)
             container.resize(combo.width(), container.height())
         return
-    screen = container.screen()
+    screen = widget_screen(container)      # never container.screen(): the popup would own the shared wrapper (R-278)
     if screen is not None:
         wanted = min(wanted, screen.availableGeometry().width())
     container.setFixedWidth(wanted)

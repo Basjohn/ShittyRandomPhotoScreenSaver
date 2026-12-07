@@ -2816,20 +2816,12 @@ class SettingsDialog(QDialog):
         """Choose the screen containing the largest area of the window.
 
         Crossing monitors works normally while dragging; on release the window
-        settles into whichever screen contains most of it.
+        settles into whichever screen contains most of it (the primary one when
+        none does). By geometry, never ``self.screen()`` (R-278).
         """
-        current = self.frameGeometry()
-        screens = QGuiApplication.screens()
-        if not screens:
-            return None
-        return max(
-            screens,
-            key=lambda screen: (
-                max(0, current.intersected(screen.geometry()).width())
-                * max(0, current.intersected(screen.geometry()).height()),
-                int(screen.geometry().contains(current.center())),
-            ),
-        )
+        from ui.widget_screen import screen_for_rect
+
+        return screen_for_rect(self.frameGeometry())
 
     def _settle_window_placement(self) -> None:
         """Snap/clamp once at gesture completion; never on live mouse moves."""
