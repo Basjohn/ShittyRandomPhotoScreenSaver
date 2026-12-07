@@ -125,9 +125,10 @@ def test_plan_explicitly_gates_qsb_disabled_state_and_incremental_cost() -> None
     plan = source("Current_Plan.md")
     scope = plan.split("### 1.7b Material-aware widget border", 1)[1].split("### 1.8", 1)[0]
     for required in (
+        # Plan scope audit part 5 (1da3dc809) folded the cost proof into one bullet.
         "Shader bake and binary admission", "Disabled/compatibility proof",
-        "Shader and visual proof", "Incremental cost and dormancy proof",
-        "border OFF vs border ON", "90 Hz", "Normal", "1.5",
+        "Shader and visual proof", "Measure incremental material-border overhead",
+        "border ring off against on", "shared-backdrop dormancy", "4K/90 Hz", "Normal",
         "no QML layer/extra capture",
     ):
         assert required in scope

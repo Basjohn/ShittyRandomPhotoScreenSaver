@@ -101,7 +101,7 @@ def test_transport_material_uses_volume_semantic_colour_and_shared_material_path
     assert '"sourceMaterial": str(self.style.card_style.surface_material)' in model
     assert '"sourceOpacityAdjust": float(self.style.card_style.surface_opacity_adjust)' in model
     assert 'inheritedMaterial: overlays.mediaLook("sourceMaterial", overlays.surfaceMaterial)' in fullscreen
-    assert 'materialChildOpacityAdjust: Number(nowPlayingSlot.options.bar_fill_opacity_adjust || 0.0)' in fullscreen
+    assert 'materialChildOpacityAdjust: Number(nowPlayingSlot.options.barFillOpacityAdjust || 0.0)' in fullscreen
     assert 'materialMode === "normal" ? surfaceColor : materialFillColor' in bar
     assert 'color: floatingGlyphs || material.active ? "transparent" : bar.adjustedFlatSurfaceColor' in bar
     assert 'fillColor: bar.effectiveSurfaceColor' in bar

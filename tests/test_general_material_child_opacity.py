@@ -99,7 +99,7 @@ def test_media_child_adjustment_and_fullscreen_normal_fill_use_independent_contr
     assert 'materialChildOpacityAdjust: mediaRoot.mediaModel.controlsSurfaceOpacityAdjust' in ordinary
     # Fullscreen Now Playing's Normal fill has its own explicitly authored
     # adjustment, independent of the ordinary Media bar's global material.
-    assert 'materialChildOpacityAdjust: Number(nowPlayingSlot.options.bar_fill_opacity_adjust || 0.0)' in fullscreen
+    assert 'materialChildOpacityAdjust: Number(nowPlayingSlot.options.barFillOpacityAdjust || 0.0)' in fullscreen
     assert 'additionalOpacityAdjust: bar.materialChildOpacityAdjust' in bar
     assert 'SurfaceContrast.adjustedDensity(effectiveSurfaceColor.a, materialChildOpacityAdjust)' in bar
     # The contrast treatment is presentation tuning, not the coupling contract.
