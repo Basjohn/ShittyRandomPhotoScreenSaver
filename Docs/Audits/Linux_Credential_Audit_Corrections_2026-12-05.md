@@ -55,7 +55,8 @@ They accept an explicit repository path; the integrated driver also accepts stag
 ## Evidence limits
 
 Native Linux Secret Service, actual cross-process `flock`, desktop and packaged dependency behavior remain
-unverified and best effort. The auth helper has finite stage timeouts; its initial NUL write retains the connect
+unverified and best effort. (7 Dec: the native keyring and cross-process `flock` are now proven by
+`tests/test_linux_secret_service_real.py`; Linux_Plan Phase 2 holds the current status.) The auth helper has finite stage timeouts; its initial NUL write retains the connect
 timeout, so this is not a strict whole-operation wall-clock SLA. File serialization guarantees apply to cooperating
 SRPSS writers using the shared lock. The extra byte comparison is a best-effort guard against other writers;
 it does not make compare/replace/unlink atomic against arbitrary uncooperative filesystem mutation.

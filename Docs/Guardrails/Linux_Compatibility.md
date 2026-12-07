@@ -125,6 +125,10 @@ that stay true.
   on Windows (`tests/test_credential_protection.py`). Real AES-GCM uses the Linux-marked dependency when
   available and otherwise skips only those cases; Windows DPAPI/format checks still run. These source
   contract tests do not establish native Linux D-Bus, keyring prompts or `flock` execution.
+- A Linux test never reaches the developer's own Secret Service, which D-Bus starts on demand once a provider is
+  installed. A test that saves or loads credentials gives itself a test key (patch
+  `core.secret_service_key.user_key`) unless it owns a private bus. The native gate
+  `tests/test_linux_secret_service_real.py` owns its bus, gnome-keyring and dbus-monitor per test.
 - `tests/conftest.py` isolates both the Windows variables and the XDG roots; a
   test run must never touch a real user profile on either system.
 - Linux test runs go through `tools/linux_pytest.py` (display + GL floor confined

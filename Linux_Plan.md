@@ -56,7 +56,7 @@ the guardrail owns policy. Start with the admitted §2 sequence, not the histori
 | System volume / mute / OSD, app volume slider | `pactl` probe, sink-input controller and live listener |
 | Links, Gmail setup, Open App Data | direct `QDesktopServices`; Gmail desktop check passes |
 | Held-left orbit | Qt mouse grab (no cursor confinement) |
-| Credentials | Secret Service AES-GCM source port; native keyring, locking and packaged dependency validation remain in §2 |
+| Credentials | Secret Service AES-GCM port, proven against gnome-keyring 48 in Debian 13; packaged dependency validation remains in §2 |
 | `/p` preview, `.scr`, Reddit secure-desktop helper, Inno installer | Windows-only by nature |
 | Product build | Both final 5.1.5 native-capable products built; tar and actual installed DEB hidden smoke pass in Debian WSL2 |
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
@@ -233,8 +233,8 @@ Use selected profile/API cases with explicit capability limits and separately at
   claimed as a strict whole-operation wall-clock SLA. Mutex/flock contention fails closed.
   Steam/IMAP/OAuth have distinct authenticated purposes; pre-release global-AAD Linux blobs require
   explicit reauthentication (no insecure universal-AAD retry). Historical Linux `plain::` IMAP JSON
-  is atomically encrypted once when possible, otherwise the still-matching insecure file is removed,
-  under the canonical IMAP migration/save/delete lock. IMAP verification/storage runs on existing I/O
+  is atomically encrypted once when possible; otherwise it stays unused and byte-identical and the next load
+  retries, under the canonical IMAP migration/save/delete lock. IMAP verification/storage runs on existing I/O
   workers; only prepared state/signals commit on GUI after request/lifetime checks. Cancelled publication
   restores prior bytes while still locked. Signout cancels pending saves and immediately tries the file
   lock without waiting; busy/unlink failure preserves GUI connection state and asks for retry. No queued
@@ -249,17 +249,28 @@ Use selected profile/API cases with explicit capability limits and separately at
   SRPSS processes; the extra content comparison is best effort against uncooperative external writers.
   A missing default collection is refused, never implicitly created. Windows DPAPI bodies, file
   paths/write behavior and legacy `plain::` reads remain unchanged. Dependencies are Linux-marked only.
-- [ ] **Awaiting Validation, native Linux best effort:** run the focused credential gates with the pinned
-  SecretStorage/cryptography dependencies and a test-owned unlocked Secret Service collection; verify
-  absent/locked states, prompt refusal, timeout/disconnect behavior, first-use across simultaneous
-  Dashboard/saver processes and owner-only atomic files. Unlock the test collection outside SRPSS;
-  no automatic unlock is permitted. Windows-host source-contract proof
-  uses a fake keyring with real AES-GCM, not a daemon or native `flock`; native Linux is unavailable.
   Keys are looked up per operation rather than cached. Deleting/replacing a key makes existing files
   unreadable and requires reauthentication; reads never create a replacement, a later save may do so.
-  7 Dec: Debian has no Secret Service provider (gnome-keyring is not installed; installing one there needs the
-  operator's yes, Linux_Compatibility §9). The seven credential test files pass in Debian against the fake keyring
-  (99 passed, 4 skips that need real Windows DPAPI), so the Linux code paths hold; no real keyring has held a key.
+  Native gate: `tests/test_linux_secret_service_real.py` (Linux only; skips without gnome-keyring, dbus-daemon
+  and dbus-monitor). Each test owns a private D-Bus session bus with no service activation and its own
+  gnome-keyring, whose login collection the test unlocks outside SRPSS with a generated password; dbus-monitor
+  records every method call. It proves:
+  - the pinned jeepney, SecretStorage and cryptography are the versions under test;
+  - with no service, or a keyring nobody has unlocked, the operation is refused and nothing is created;
+  - a collection locked outside SRPSS fails closed and stays locked, and a legacy IMAP file stays unused and
+    byte-identical until the collection is unlocked;
+  - SRPSS never sends Unlock, Prompt, Dismiss, CreateCollection or SetAlias;
+  - a stalled daemon fails closed at the 5 s bound and a killed one at once;
+  - four first-use processes make one key;
+  - Steam, IMAP and lock files are 0600 under umask 022.
+  gnome-keyring stores no content type (every secret reads back as `text/plain`); the wire carries
+  `application/octet-stream` and the key's bytes come back intact. Passed in Debian 13 with gnome-keyring 48.0,
+  installed on the operator's yes (7 Dec). Controls: first use without the creation lock and an `Unlock` call
+  on the bus each fail it.
+- [ ] Packaged credential dependencies: the native gate runs from source with the pinned venv. No frozen Linux
+  product has yet loaded secretstorage, jeepney and cryptography or held a key. Proof: a credential leg in the
+  packaged probe (`tools/linux_product_proof.py`) that round-trips one test key against a private gnome-keyring,
+  run at the next Linux build.
 - [x] Texture adoption and image-pool retention bound on Linux; app-volume live listener.
 - [ ] Optional: KWin/picom blur-behind for Glass on desktops that offer it (refines the opaque underlay).
 

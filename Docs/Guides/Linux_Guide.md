@@ -273,6 +273,9 @@ test environment, not a required Windows product dependency and not a replacemen
 desktop. Codex/Claude running locally may use `wsl.exe` in their existing Windows sessions if their
 execution sandbox permits it; there is no need to switch their default execution environment. Cloud agents
 cannot access this installation. The lead coordinates the lane and records its actual capabilities.
+Approved provisioning: gnome-keyring (48.0, operator's yes 7 Dec) for the native credential gate
+`tests/test_linux_secret_service_real.py`. D-Bus starts it on demand on the Debian user's own bus, and no test
+may reach that bus for credentials (Linux_Compatibility §7). The Debian user has no login keyring.
 
 ### Initial probe (PowerShell; each line independent)
 

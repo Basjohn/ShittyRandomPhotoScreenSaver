@@ -1,6 +1,7 @@
 """Focused parity bars for presentation-neutral Guided Setup account operations."""
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 
 from core.account_setup import controllers
@@ -126,9 +127,12 @@ def test_gmail_storage_failure_keeps_prior_backend_credentials(qapp, monkeypatch
     backend.deleteLater()
 
 
-def test_gmail_prepared_save_replaces_prior_backend_credentials_only_when_installed(qapp, tmp_path):
+def test_gmail_prepared_save_replaces_prior_backend_credentials_only_when_installed(qapp, monkeypatch, tmp_path):
     import core.gmail.gmail_backend as module
     import core.gmail.imap_credentials as storage
+    if sys.platform.startswith("linux"):  # a test key, never the developer's own keyring (that has its own gate)
+        from core import secret_service_key
+        monkeypatch.setattr(secret_service_key, "user_key", lambda **kwargs: b"k" * 32)
     backend = module.GmailBackend()
     backend._imap_email, backend._imap_password = "prior@example.test", "prior password"
     backend._imap_creds_path = tmp_path / "test.enc"

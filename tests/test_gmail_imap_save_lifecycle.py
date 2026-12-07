@@ -1,4 +1,5 @@
 """IMAP Save lifecycle through the real Settings handler: one outcome, Save re-enabled, truthful status."""
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -34,6 +35,9 @@ class _Manager:
 
 @pytest.fixture
 def lifecycle(qapp, monkeypatch, tmp_path):
+    if sys.platform.startswith("linux"):  # a test key, never the developer's own keyring (that has its own gate)
+        from core import secret_service_key
+        monkeypatch.setattr(secret_service_key, "user_key", lambda **kwargs: b"k" * 32)
     backend = backend_module.GmailBackend()
     backend._imap_creds_path = tmp_path / "imap.enc"
     backend._initialized = True
