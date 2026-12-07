@@ -1,5 +1,8 @@
 #include "pipeline_prime.h"
 
+#include "gl_sampler_state.h"
+#include "rhi_owned.h"
+
 #include "job_service.h"
 #include "vulkan_context.h"
 
@@ -191,7 +194,7 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
     QList<QRhiColorAttachment> colours;
     for (int i = 0; i < s->colourOutputs; ++i) {
         QRhiTexture *texture = s->own(rhi->newTexture(format, size, samples, QRhiTexture::RenderTarget));
-        if (!texture->create()) {
+        if (!createTexture(texture)) {                   // a multisampled one without sampler state (gl_sampler_state.h)
             *error = QStringLiteral("a colour attachment could not be created");
             return false;
         }
@@ -337,7 +340,7 @@ bool buildSurroundings(QRhi *rhi, const QShader &vertex, const QShader &fragment
 // One pipeline created on `rhi` from the stages; the create alone timed. The pipeline is released at once.
 QJsonObject timedCreate(QRhi *rhi, const Surroundings &s, const QShader &vertex, const QShader &fragment, int samples)
 {
-    std::unique_ptr<QRhiGraphicsPipeline> pipeline(rhi->newGraphicsPipeline());
+    RhiOwned<QRhiGraphicsPipeline> pipeline(rhi->newGraphicsPipeline());
     QList<QRhiGraphicsPipeline::TargetBlend> blends;
     for (int i = 0; i < s.colourOutputs; ++i) {
         QRhiGraphicsPipeline::TargetBlend blend;
@@ -852,14 +855,24 @@ QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format
         }
         if (entry(c, 2) == VK_ATTACHMENT_LOAD_OP_LOAD)
             targetFlags |= QRhiTextureRenderTarget::PreserveColorContents;
-        QRhiColorAttachment attachment(own(m_rhi->newTexture(f, size, int(entry(c, 1)), flagsOf(srgb))));
+        QRhiTexture *colour = own(m_rhi->newTexture(f, size, int(entry(c, 1)), flagsOf(srgb)));
+        if (!createTexture(colour)) {         // a multisampled one without sampler state (gl_sampler_state.h)
+            why = QStringLiteral("colour attachment %1 could not be created").arg(c);
+            break;
+        }
+        QRhiColorAttachment attachment(colour);
         const qsizetype resolve = qsizetype(colours) + (depth ? 1 : 0) + c;
         if (index(resolve) != VK_ATTACHMENT_UNUSED) {
             if (!textureFormat(entry(resolve, 0), &f, &srgb)) {
                 why = QStringLiteral("resolve attachment %1: VkFormat %2").arg(c).arg(entry(resolve, 0));
                 break;
             }
-            attachment.setResolveTexture(own(m_rhi->newTexture(f, size, 1, flagsOf(srgb))));
+            QRhiTexture *resolved = own(m_rhi->newTexture(f, size, 1, flagsOf(srgb)));
+            if (!createTexture(resolved)) {
+                why = QStringLiteral("resolve attachment %1 could not be created").arg(c);
+                break;
+            }
+            attachment.setResolveTexture(resolved);
         }
         attachments.append(attachment);
     }
@@ -869,17 +882,18 @@ QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format
         if (!textureFormat(entry(colours, 0), &f, &srgb)) {
             why = QStringLiteral("the depth attachment's VkFormat %1").arg(entry(colours, 0));
         } else {
-            description.setDepthTexture(own(m_rhi->newTexture(f, size, int(entry(colours, 1)),
-                                                              QRhiTexture::RenderTarget)));
+            QRhiTexture *depthTexture = own(m_rhi->newTexture(f, size, int(entry(colours, 1)),
+                                                              QRhiTexture::RenderTarget));
+            if (!createTexture(depthTexture))
+                why = QStringLiteral("the depth attachment could not be created");
+            description.setDepthTexture(depthTexture);
             if (entry(colours, 2) == VK_ATTACHMENT_LOAD_OP_LOAD)
                 targetFlags |= QRhiTextureRenderTarget::PreserveDepthStencilContents;
             if (entry(colours, 3) != VK_ATTACHMENT_STORE_OP_STORE)
                 targetFlags |= QRhiTextureRenderTarget::DoNotStoreDepthStencilContents;
         }
     }
-    bool made = why.isEmpty();
-    for (QRhiResource *resource : pass.owned)   // the attachments only, so far
-        made = made && static_cast<QRhiTexture *>(resource)->create();
+    bool made = why.isEmpty();                // every attachment created where it was made
     if (made) {
         description.setColorAttachments(attachments.cbegin(), attachments.cend());
         QRhiTextureRenderTarget *target = own(m_rhi->newTextureRenderTarget(description, targetFlags));
@@ -956,7 +970,7 @@ QRhiShaderResourceBindings *PrimeWorkshop::bindingSet(const QList<PrimeBinding> 
             return nullptr;
         }
     }
-    std::unique_ptr<QRhiShaderResourceBindings> set(m_rhi->newShaderResourceBindings());
+    RhiOwned<QRhiShaderResourceBindings> set(m_rhi->newShaderResourceBindings());
     set->setBindings(list.cbegin(), list.cend());
     if (!set->create()) {
         *skipped = true;
@@ -981,7 +995,7 @@ bool PrimeWorkshop::prime(const PrimeRecipe &recipe, bool *skipped, QString *err
     if (!set)
         return false;
     if (recipe.compute) {
-        std::unique_ptr<QRhiComputePipeline> pipeline(m_rhi->newComputePipeline());
+        RhiOwned<QRhiComputePipeline> pipeline(m_rhi->newComputePipeline());
         pipeline->setFlags(recipe.computeFlags);
         pipeline->setShaderStage(recipe.computeStage);
         pipeline->setShaderResourceBindings(set);
@@ -995,7 +1009,7 @@ bool PrimeWorkshop::prime(const PrimeRecipe &recipe, bool *skipped, QString *err
     QRhiRenderPassDescriptor *pass = renderPass(recipe.renderPass, skipped, error);
     if (!pass)
         return false;
-    std::unique_ptr<QRhiGraphicsPipeline> pipeline(m_rhi->newGraphicsPipeline());
+    RhiOwned<QRhiGraphicsPipeline> pipeline(m_rhi->newGraphicsPipeline());
     pipeline->setFlags(recipe.flags);
     pipeline->setTopology(recipe.topology);
     pipeline->setCullMode(recipe.cullMode);

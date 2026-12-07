@@ -102,6 +102,8 @@ TEMP_ALLOWED = {
     "tools/visualizer_capture_core.py": "the publish staging file (delete=False so it can be hard-linked into place) "
                                         "sits in the destination folder and is unlinked in finally",
     "tests/test_studio_worker_lifetime.py": "removes the temp folders a killed Studio worker under test left behind",
+    "tests/test_linux_secret_service_real.py": "the private bus's socket folder (a Unix socket path is at most 108 "
+                                               "bytes, too short for tmp_path) is removed by PrivateKeyring.close",
 }
 
 _OUTPUT_ARG = re.compile(
