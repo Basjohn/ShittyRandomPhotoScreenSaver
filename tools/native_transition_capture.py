@@ -26,6 +26,8 @@ Rectangle {
 """
 #: Frames given at most for a run's fields to commit (its effect waits for them, as in the product).
 FIELD_FRAMES = 600
+#: Frames given at most for a rebuilt effect's pipelines to warm and the core to draw the progress asked.
+WARM_FRAMES = 120
 
 
 def ensure_application():
@@ -210,6 +212,10 @@ class NativeTransitionCapture:
         self._frames(2)
         self._run = run
 
+    def _draws(self) -> int:
+        status = self.layer._mode.composite.content_status() if self.layer._mode is not None else None
+        return 0 if status is None else int(status.draws)
+
     def render(self, run, progress: float):
         """The product's frame of ``run`` at ``progress``: (an RGBA image, milliseconds to draw and read it)."""
         from PIL import Image
@@ -225,8 +231,18 @@ class NativeTransitionCapture:
             self._start(run)
         started = time.perf_counter()
         self._clock.at(run, progress)
+        drawn_before = self._draws()
         self.layer.tick()
         self._frames(1)
+        # A progress that changes the effect's content (a run's first frame past its start) rebuilds it, and the core
+        # draws nothing while the rebuild's pipelines warm (the old picture stays: ``ContentStatus.warm_pending``), so
+        # the frame is read only once the core has drawn this progress.
+        for _ in range(WARM_FRAMES):
+            status = self.layer._mode.composite.content_status() if self.layer._mode is not None else None
+            if status is None or (status.warm_pending == 0 and status.draws > drawn_before):
+                break
+            self.layer.tick()
+            self._frames(1)
         QCoreApplication.processEvents()
         frame = self.host.read()
         rows = frame_rows({"rgba": frame.rgba, "width": frame.width, "height": frame.height,
