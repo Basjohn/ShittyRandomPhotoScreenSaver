@@ -865,6 +865,11 @@ loudness step still lifts the field within ~1.5 s. Only DevCurve's entries of `r
 (`floors.calibrate`); `test_devcurve_held_input_keeps_moving_the_field_after_its_slow_body_settles` (with its frozen-field
 control) guards the settled response the 1 s floors cannot see. Lesson: **a floor measured on a clip shorter than the
 mode's slowest stage guards its cold start only; add a held-input check when a mode gets a slow body.**
+The Oscilloscope's two sustained entries were recalibrated the same way (7 Dec) for Trace Calm (`osc_calm`, 30 Nov),
+which carries a held tone's trace over: at its default .5 a steady tone moves the trace about half as much (sustained
+bass 60.0 -> 22.5, treble 59.4 -> 26.3), and with Trace Calm 0 the same input gives exactly the pre-calm values.
+`test_oscilloscope_held_tone_floors_are_trace_calm_alone` holds that: the pre-calm floors with Trace Calm off, and
+Trace Calm still steadying the trace.
 
 **Collisions with the world**
 - **Preserve the shape: lift the whole object.** Per-point clamps against a floor produce boxy, flat-bottomed troughs;

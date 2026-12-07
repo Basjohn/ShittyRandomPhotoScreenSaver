@@ -542,11 +542,6 @@ Checklist
 
 - Log: `logs/pytest_chunked/20261207_064206_e4f7a86f/`. Every other red is fixed: stale tests, R-278, and the census
   type guard.
-- [ ] `test_visualizer_preset_completeness`: Spectrum presets 2-8 leave `spectrum_extra_calm` (added 1 Dec, 685fd21fd)
-  to the default. Fill it with `tools/visualizer_preset_repair.py --repair-all --mode spectrum`, then author the values.
-  This needs the operator's yes: presets are the operator's content.
-- [ ] `test_visualizer_replay` Oscilloscope floors: sustained bass output_flux 22.46 against 30.01, sustained treble
-  26.25 against 29.68. This is reactivity, so it is the operator's call: no change and no retune until asked.
 - [ ] `test_visualizer_owner_render_parity` (bubble, extruded_spectrum, sphere, shockwave_grid, waveform_ribbon): the
   first pixel differs at frame 1, 7 or 73 in a loaded run, while the logical digests are equal; each passes alone.
   Attribute it on the native pixel path when it recurs.

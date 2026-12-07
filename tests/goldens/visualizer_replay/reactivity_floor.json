@@ -2464,7 +2464,7 @@
         "waveform_zero_crossings": 0
       },
       "reference_mode_metrics": {
-        "output_flux": 60.016200412299796,
+        "output_flux": 22.461725104602362,
         "output_peak": 0.9997965316309894
       },
       "minimums": {
@@ -2472,7 +2472,7 @@
         "bar_flux": 0.26693155,
         "integrated_bar_energy": 0.1474311,
         "attack_slope_per_s": 4.77169085,
-        "output_flux": 30.008100206149898
+        "output_flux": 11.230862552301181
       },
       "maximums": {}
     },
@@ -2678,7 +2678,7 @@
         "waveform_zero_crossings": 0
       },
       "reference_mode_metrics": {
-        "output_flux": 59.36356025595377,
+        "output_flux": 26.2537511498689,
         "output_peak": 0.9997965316309894
       },
       "minimums": {
@@ -2686,7 +2686,7 @@
         "bar_flux": 0.2522053,
         "integrated_bar_energy": 0.16020795,
         "attack_slope_per_s": 23.91730925,
-        "output_flux": 29.681780127976886
+        "output_flux": 13.12687557493445
       },
       "maximums": {}
     },

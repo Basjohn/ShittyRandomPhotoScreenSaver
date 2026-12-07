@@ -167,6 +167,19 @@ def test_frozen_oscilloscope_runtime_fails_own_output_floor(clips, monkeypatch):
         check_floors(result, "beats_120_bpm__oscilloscope")
 
 
+@pytest.mark.parametrize("fixture, pre_calm_floor", (("sustained_bass", 30.0081), ("sustained_treble", 29.6817)))
+def test_oscilloscope_held_tone_floors_are_trace_calm_alone(clips, fixture, pre_calm_floor):
+    """The sustained Oscilloscope floors were recalibrated (7 Dec) for Trace Calm (``osc_calm``, 30 Nov), which carries
+    a held tone's trace over instead of redrawing it, so a steady tone moves the trace about half as much. With Trace
+    Calm off the same input still reaches the pre-calm floors: the drop is that intended steadiness, not a lost
+    response, and Trace Calm still steadies the trace."""
+    calm_off = replay_clip(clips[fixture], "oscilloscope",
+                           settings=lambda mode: {**frozen_visualizer_settings(mode), "osc_calm": 0.0})
+    calmed = replay_clip(clips[fixture], "oscilloscope", settings=frozen_visualizer_settings)
+    assert calm_off["mode_metrics"]["output_flux"] >= pre_calm_floor
+    assert calmed["mode_metrics"]["output_flux"] < 0.75 * calm_off["mode_metrics"]["output_flux"]
+
+
 def test_control_fixture_keeps_mode_and_visibility_events(clips):
     clip = clips["mode_visibility_switch"]
     result = replay_clip(clip, "control", settings=frozen_visualizer_settings)
