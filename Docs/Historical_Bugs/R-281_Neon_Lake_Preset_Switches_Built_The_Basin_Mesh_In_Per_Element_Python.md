@@ -55,4 +55,4 @@ profile, recorded music, the Usu wallpaper and `d1_run` `mpress` steps. Their lo
 
 These were cold driver compiles of pipelines new to the caches. Qt Quick's persisted pipeline cache and the driver's
 cache now hold them. A pipeline seen for the first time, after a shader or driver change, can still hold the render
-thread for seconds. `Future_Work.md` ("persistent shader/program cache") records that residual.
+thread for seconds. `Current_Plan.md` step 6 ("First pipeline creates off the render thread") owns that residual.
