@@ -741,10 +741,11 @@ def round_draw(core, engine, app, api: str, variants, work: Path, out: Path) -> 
                 entry["clock_edge_ticks_over_2_frames"] = scene.layer.ticks - ticks_before
                 progresses = variant_progress(variant)
                 entry["progress"] = list(progresses)
+                entry["settle_frames"] = {}
                 for progress in progresses:
                     clock.at(run, progress)
                     scene.layer.tick()
-                    scene.frames(1)
+                    entry["settle_frames"][progress_key(progress)] = _drawn_frame(scene)
                     rows = scene.display_rows(scene.read())
                     key = f"dpr{dpr}_{variant}_{progress_key(progress)}"
                     frames[key] = rows
@@ -1367,10 +1368,11 @@ def _route_variant_on_vulkan(core, engine, app, frames, facts, route_variant: st
         for progress in variant_progress(route_variant):
             clock.at(run, progress)
             layer.tick()
-            scene.frames(1)
+            settle_frames = _drawn_frame(scene)
             rows = scene.display_rows(scene.read())
             same[progress_key(progress)] = blc.compare(rows,
                                                        frames[f"dpr{dpr}_{route_variant}_{progress_key(progress)}"])
+            same[progress_key(progress)]["settle_frames"] = settle_frames
         scene.item.set_transition_run(None)
         scene.item.set_presentation_image(photos[1][0])
         scene.settle()
@@ -1474,6 +1476,33 @@ def _await_fields(scene, frames: int = 600) -> bool:
         scene.frames(1)
     layer._clock_offset_ns = 0
     return not layer._fields_pending
+
+
+def _drawn_frame(scene) -> int:
+    """One frame at the progress the harness's clock holds, then frames until a record drew it (ABI 53, 59): a record
+    that kept the target's frame (its build's units still priming or being made, or its textures or meshes waiting)
+    draws nothing, and the record that makes a build's last unit keeps the frame with nothing left pending, so
+    ``host_check.settle_build``'s warming test alone misses it. The clock is held, so every frame draws the same
+    progress. Returns the extra frames rendered (a fact; 0 when the first record drew)."""
+    import host_check
+
+    layer = scene.layer if getattr(scene, "layer", None) is not None else scene.item.native_layer
+
+    def kept() -> int:
+        state = layer.mode.state() if layer is not None and layer.mode is not None else {}
+        return int(state.get("warming_kept") or 0) + int(state.get("waiting_kept") or 0)
+
+    before = kept()
+    scene.frames(1)
+    extra = 0
+    deadline = time.monotonic() + host_check.SETTLE_S
+    while time.monotonic() < deadline and layer is not None and layer.mode is not None and (
+            kept() != before or host_check.build_warming(layer.mode.composite)):
+        before = kept()
+        time.sleep(0.002)
+        scene.frames(1)
+        extra += 1
+    return extra
 
 
 def _multisampled_scene(entry: dict) -> bool:

@@ -725,7 +725,11 @@ before the render thread creates them, so the frame that applies a program or se
 prime's end asks for the next record through a queued update on the GUI thread. A harness that reads the change right
 after its frame calls `host_check.settle_build(app, host, composite)`, which delivers the GUI's events and renders
 frames while the build warms (at most `SETTLE_S`, 10 s), then renders the drawing frame. A frame with no build behind
-it renders nothing extra. `generic_mode_check.py` uses it (its draw and uv rounds).
+it renders nothing extra. `generic_mode_check.py` uses it (its draw and uv rounds). It reads only what is still
+pending: when the applying frame's own record made the build's last unit, that record kept the old frame with nothing
+left pending, so a harness reading one frame per held clock value also watches the content's kept-record counters
+(`warming_kept`, `waiting_kept`) and renders until a record draws: `transition_route_check.py`'s `_drawn_frame` (8 Dec:
+the route check's run starts and ends read kept frames, 2-3 extra frames each).
 
 Tests: `tests/test_native_core_host.py` (no build: shaders bake with the include, the build lists every source, no STL
 DLL types, the probe analysis and validation rule with their controls, the Python face), `tests/test_native_core_module.py`
