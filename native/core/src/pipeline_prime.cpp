@@ -671,6 +671,13 @@ PrimeBatch::PrimeBatch(QList<PrimeRecipe> recipes, std::shared_ptr<JobNotifier> 
         m_usable += usable ? 1 : 0;
         m_states[i].storeRelaxed(int(usable ? PrimeState::Pending : PrimeState::Skipped));
     }
+    if (m_progress)
+        m_progress->unfinished.fetchAndAddOrdered(int(m_usable));
+}
+
+PrimeBatch::~PrimeBatch()
+{
+    abandonRest();                            // a batch never submitted, or one whose owner did not release it
 }
 
 qsizetype PrimeBatch::takeNext()
@@ -680,10 +687,8 @@ qsizetype PrimeBatch::takeNext()
     while (m_next < m_recipes.size()) {
         const qsizetype unit = m_next++;
         if (m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Running))) {
-            if (m_progress) {
-                m_progress->running.fetchAndAddOrdered(1);
+            if (m_progress)
                 m_progress->edges.fetchAndAddOrdered(1);
-            }
             return unit;
         }
     }
@@ -707,7 +712,7 @@ void PrimeBatch::finish(qsizetype unit, PrimeState state, qint64 ns)
     m_states[unit].fetchAndStoreOrdered(int(state));
     if (m_progress) {
         m_progress->edges.fetchAndAddOrdered(1);
-        m_progress->running.fetchAndAddOrdered(-1);
+        m_progress->unfinished.fetchAndAddOrdered(-1);
     }
     // The render thread named this unit before its last look at the state: it asks for no frame of its own while it
     // waits, so this end asks for its next record (the item's queued update; nothing once the item is gone).
@@ -718,12 +723,16 @@ void PrimeBatch::finish(qsizetype unit, PrimeState state, qint64 ns)
 void PrimeBatch::abandonRest()
 {
     for (qsizetype unit = 0; unit < m_recipes.size(); ++unit)
-        m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Abandoned));
+        claim(unit);
 }
 
 bool PrimeBatch::claim(qsizetype unit)
 {
-    return m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Abandoned));
+    if (!m_states[unit].testAndSetOrdered(int(PrimeState::Pending), int(PrimeState::Abandoned)))
+        return false;
+    if (m_progress)
+        m_progress->unfinished.fetchAndAddOrdered(-1);
+    return true;
 }
 
 void PrimeBatch::release()
@@ -794,24 +803,30 @@ QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format
     if (found != m_passes.cend())
         return found->renderPass;
     *skipped = true;                          // until the twin is made alike
+    const auto refused = m_refusedPasses.constFind(key);
+    if (refused != m_refusedPasses.cend()) {
+        *error = refused.value();
+        return nullptr;
+    }
+    const auto refuse = [this, &key, error](const QString &why) -> QRhiRenderPassDescriptor * {
+        if (m_refusedPasses.size() >= kMaxTwins)
+            m_refusedPasses.clear();
+        m_refusedPasses.insert(key, why);
+        *error = why;
+        return nullptr;
+    };
     // Qt's serialized form (QVkRenderPassDescriptor::updateSerializedFormat): seven counts and flags, then per colour
     // attachment its index and eight words (format, samples, load, store, stencil load, stencil store, initial and
     // final layout), the depth-stencil's likewise, then the resolves' (an unused one's index VK_ATTACHMENT_UNUSED).
-    if (format.size() < 7) {
-        *error = QStringLiteral("the render pass's serialized form is short");
-        return nullptr;
-    }
+    if (format.size() < 7)
+        return refuse(QStringLiteral("the render pass's serialized form is short"));
     const quint32 colours = format[1], resolves = format[2];
     const bool depth = format[3] != 0;
-    if (format[4] || format[5] || format[6]) {
-        *error = QStringLiteral("a depth resolve, shading-rate map or multiview render pass");
-        return nullptr;
-    }
+    if (format[4] || format[5] || format[6])
+        return refuse(QStringLiteral("a depth resolve, shading-rate map or multiview render pass"));
     if (colours > 8 || resolves != colours
-        || format.size() != 7 + 9 * qsizetype(colours + resolves + (depth ? 1 : 0))) {
-        *error = QStringLiteral("the render pass's serialized form does not read");
-        return nullptr;
-    }
+        || format.size() != 7 + 9 * qsizetype(colours + resolves + (depth ? 1 : 0)))
+        return refuse(QStringLiteral("the render pass's serialized form does not read"));
     const auto entry = [&format](qsizetype index, int word) { return format[7 + 9 * index + 1 + word]; };
     const auto index = [&format](qsizetype index) { return format[7 + 9 * index]; };
     const auto flagsOf = [](bool srgb) {
@@ -878,10 +893,9 @@ QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format
         }
     }
     if (!made) {
-        *error = why.isEmpty() ? QStringLiteral("the render pass twin's attachments could not be created") : why;
         while (!pass.owned.isEmpty())
             delete pass.owned.takeLast();
-        return nullptr;
+        return refuse(why.isEmpty() ? QStringLiteral("the render pass twin's attachments could not be created") : why);
     }
     if (m_passes.size() >= kMaxTwins)
         clearPasses();                        // no twin pipeline outlives its prime: nothing names them

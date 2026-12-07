@@ -59,8 +59,8 @@ class ContentStatus(NamedTuple):
     # ABI 59 (step 6, "First pipeline creates off the render thread"): the CURRENT build's units primed on the job
     # thread before the render thread's create, the job thread's compile ns for them, the units the render thread
     # waited on, those it created in-frame after the wait's bound, and those no twin was made for; then the source's
-    # lifetime prime edges (each take and end of a unit: preparation progress) and its units priming now (a prime that
-    # runs for seconds keeps the activation alive).
+    # lifetime prime edges (each take and end of a unit: preparation progress) and its units not ended yet, queued or
+    # priming (a prime that runs for seconds, or waits behind another display's, keeps the activation alive).
     binds: int = 0
     drawn_bind: int = 0
     warm_done: int = 0
@@ -80,7 +80,7 @@ class ContentStatus(NamedTuple):
     prime_fallbacks: int = 0
     prime_skipped: int = 0
     prime_edges: int = 0
-    prime_running: int = 0
+    prime_unfinished: int = 0
 
 
 class ContentTraceIdentity(NamedTuple):

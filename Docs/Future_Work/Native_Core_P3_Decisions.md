@@ -777,16 +777,19 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
    same state. The twin is released at once; the job QRhi's pipeline cache keeps it and is saved in
    `srpss_core_vulkan`.
 2. *The consumer waits for the completion edge* (point 5): the warm step creates a unit only once its prime ended,
-   or in-frame after 15 s of waiting on it; a unit no twin was made for, and explicit warm-all, are created in-frame as
-   before. A record held on a priming unit draws nothing and asks for no frame; the prime's end asks for the next
-   record through the item's notifier, and only when the content waits on that unit.
+   or in-frame after 15 s of waiting on it, seen at its records (a playing stream's; a still or paused content asks
+   for none while it waits, so it waits for the prime's end); a unit no twin was made for, and explicit warm-all, are
+   created in-frame as before. A record held on a priming unit draws nothing and asks for no frame; the prime's end
+   asks for the next record through the item's notifier, and only when the content waits on that unit.
 3. *Order and cost.* Uploads and field jobs go first: a unit is taken only on a turn that took no job, one unit a turn,
    from the batches in turn. The bound: a job queued while a unit compiles waits for that one compile (seconds when it
    is cold), never for the rest of the batch.
-4. *Liveness.* A source's prime edges (each take and each end) are preparation progress, and a unit priming now keeps
-   the activation's deadline and the prepared reveal's bound alive (`renderer_preparation_running`).
+4. *Liveness.* A source's prime edges (each take and each end) are preparation progress, and a unit of it not ended
+   yet (queued or priming, so also one waiting behind another display's cold compile) keeps the activation's deadline
+   and the prepared reveal's bound alive (`renderer_preparation_running`), within the deadline's extensions.
 5. *Release and teardown.* A batch is released with its build (and once every unit was created): nothing pending
-   runs, a unit in flight ends unheard. The service's stop abandons every pending unit (point 6).
+   runs, a unit in flight ends unheard. The service's stop abandons every pending unit (point 6) and waits for the
+   unit in flight: one compile at most, which a driver call cannot cancel (the audit of 7 Dec).
 OpenGL is unchanged (its program binary cache, R-180), and so is a device whose family has one queue (no service).
 
 ## D10. The Vulkan rehearsal path and the flip gate (decided 12 Nov 2026)

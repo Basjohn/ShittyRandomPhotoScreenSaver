@@ -316,7 +316,7 @@ ContentStatus StreamSource::status() const
     s.primeFallbacks = m_warm.primeFallbacks;
     s.primeSkipped = m_warm.primeSkipped;
     s.primeEdges = m_primeProgress->edges.loadAcquire();
-    s.primeRunning = m_primeProgress->running.loadAcquire();
+    s.primeUnfinished = m_primeProgress->unfinished.loadAcquire();
     return s;
 }
 

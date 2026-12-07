@@ -995,14 +995,15 @@ class NativeVisualizerRoute:
         return 0 if status is None else int(status.warm_done) + int(status.prime_edges)
 
     def renderer_preparation_running(self, identity: Any) -> bool:
-        """True while a warm unit of the bound content is priming on the job thread (ABI 59): one cold compile there
-        runs for seconds with no edge, the GUI live meanwhile, so the owner counts it as progress (its liveness and its
-        reveal's bound). False while ``identity`` is not the bound one."""
+        """True while a warm unit of the bound content is queued or priming on the job thread (ABI 59): one cold compile
+        there runs for seconds with no edge, the GUI live meanwhile, and a unit may wait behind another display's, so
+        the owner counts it as progress (its liveness and its reveal's bound). False while ``identity`` is not the
+        bound one."""
         content = self._content
         if self.closed or content is None or identity != self._identity:
             return False
         status = content.composite.content_status()
-        return status is not None and int(status.prime_running) > 0
+        return status is not None and int(status.prime_unfinished) > 0
 
     def bound_content_status(self) -> tuple[str, Any] | None:
         """GUI thread, a reading (the live check's per-switch warm report): (the bound mode's id, its content's

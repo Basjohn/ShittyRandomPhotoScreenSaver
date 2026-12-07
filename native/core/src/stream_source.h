@@ -85,14 +85,15 @@ struct ContentStatus
     // build's units primed on the job thread before the render thread's create, the job thread's compile time for them,
     // the units the render thread waited on, those it created in-frame after kPrimeWaitNs, and those no twin could be
     // made for (skipped, failed or abandoned: created in-frame as before). Then the source's lifetime prime edges (each
-    // take and each end of a unit) and its units priming now: the activation's liveness counts a running prime.
+    // take and each end of a unit) and its units not ended yet (queued or priming): the activation's liveness counts
+    // them as preparation in progress.
     qint64 primed = 0;
     qint64 primeNs = 0;
     qint64 primeWaits = 0;
     qint64 primeFallbacks = 0;
     qint64 primeSkipped = 0;
     qint64 primeEdges = 0;
-    qint64 primeRunning = 0;
+    qint64 primeUnfinished = 0;
 };
 
 // Explicit frame trace only. This snapshot is latched with the successful content draw, never a reader watermark.

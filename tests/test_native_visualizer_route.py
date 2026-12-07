@@ -956,8 +956,9 @@ def test_the_prepared_reveal_waits_for_the_cores_drawn_frame_of_the_bound_stream
     status(binds=2, drawn_bind=0, warm_done=3, warm_pending=9)        # bound, its build still warming: held
     assert route.renderer_prepared(identity) is False and route.renderer_preparation_progress(identity) == 3
     assert route.renderer_preparation_running(identity) is False
-    # ABI 59: the units primed on the job thread are progress too (each take and end), and one priming now is running.
-    status(binds=2, drawn_bind=0, warm_done=3, warm_pending=9, prime_edges=5, prime_running=1)
+    # ABI 59: the units primed on the job thread are progress too (each take and end), and one not ended yet (queued
+    # or priming) keeps the preparation running.
+    status(binds=2, drawn_bind=0, warm_done=3, warm_pending=9, prime_edges=5, prime_unfinished=1)
     assert route.renderer_preparation_progress(identity) == 8 and route.renderer_preparation_running(identity) is True
     assert route.renderer_preparation_running(other) is False
     status(draws=40, binds=2, drawn_bind=1, warm_done=12)             # the content's earlier stream was drawn: held

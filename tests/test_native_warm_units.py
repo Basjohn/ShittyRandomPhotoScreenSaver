@@ -296,7 +296,7 @@ def test_the_warm_creates_are_the_current_builds_and_the_totals_the_contents():
 
 _STATUS_ORDER = ("binds", "drawnBind", "warmDone", "warmPending", "pipelinesCreated", "createNs", "maxCreateNs",
                  "fastCreates", "warmBuilds", "buildUnits", "warmRecords", "totalCreated", "totalCreateNs", "primed",
-                 "primeNs", "primeWaits", "primeFallbacks", "primeSkipped", "primeEdges", "primeRunning")
+                 "primeNs", "primeWaits", "primeFallbacks", "primeSkipped", "primeEdges", "primeUnfinished")
 
 
 def test_content_status_reads_the_cores_values_in_order():
@@ -313,11 +313,11 @@ def test_content_status_reads_the_cores_values_in_order():
                                    max_create_ns=40_000_000, fast_creates=9, warm_build=4, build_units=13,
                                    warm_records=7, total_created=30, total_create_ns=250_000_000, primed=11,
                                    prime_ns=3_000_000_000, prime_waits=2, prime_fallbacks=1, prime_skipped=1,
-                                   prime_edges=23, prime_running=1)
+                                   prime_edges=23, prime_unfinished=1)
     # A module before ABI 59 (seventeen values): the prime fields read 0; before M2 (twelve): the build fields too.
     m2 = CompositeItem(SimpleNamespace(composite_content_status=lambda handle: values[:17]), 7).content_status()
     assert m2 == status._replace(primed=0, prime_ns=0, prime_waits=0, prime_fallbacks=0, prime_skipped=0,
-                                 prime_edges=0, prime_running=0)
+                                 prime_edges=0, prime_unfinished=0)
     old = CompositeItem(SimpleNamespace(composite_content_status=lambda handle: values[:12]), 7).content_status()
     assert old == m2._replace(warm_build=0, build_units=0, warm_records=0, total_created=0, total_create_ns=0)
     # The order the module builds: binds and the drawn bind first, the build's timings, M2's fields, then ABI 59's.

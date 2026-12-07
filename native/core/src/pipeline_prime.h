@@ -60,11 +60,15 @@ QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray 
 //   thread). Each unit has an atomic state: Pending, Running (the job thread took it), then Primed, Skipped (no twin
 //   alike, nothing compiled), Failed (the twin's create failed) or Abandoned (released, the service stopped, or the
 //   render thread claimed it). The job thread takes the units in order. The render thread's warm step creates a unit
-//   only once its state is terminal, or in-frame after kPrimeWaitNs of waiting on it (the claim leaves a Pending unit
+//   only once its state is terminal, or in-frame after kPrimeWaitNs of waiting on it, seen at its records (a still or
+//   paused content asks for none while it waits: it waits for the prime's end; the claim leaves a Pending unit
 //   Abandoned). While it waits it names the unit (await); the job thread's end of that unit calls the content's notifier
 //   (a queued frame request: the item's next sync records), so a waiting content asks for no frames of its own.
 // - Progress (PrimeProgress, the source's, any thread): every take and every end of a unit counts an edge, and the
-//   units running now are counted, so the activation's liveness sees a prime that runs for seconds (ContentStatus).
+//   units not ended yet (Pending or Running) are counted, so the activation's liveness sees a prime that runs for
+//   seconds, or waits behind another display's (audit 7 Dec, finding 4: the prepared reveal's 1.5 s bound saw nothing
+//   move while a unit queued behind another batch's cold compile). Each unit leaves the count once: at its end
+//   (finish), at its claim, or abandoned while Pending (release, the stop, the batch's destruction).
 // - The workshop (PrimeWorkshop, job thread only, the job QRhi's): stand-ins made once (a uniform buffer, a storage
 //   buffer, a sampled texture, a load/store texture, a sampler), render pass twins by serialized format and binding sets
 //   by layout, kept (bounded) across batches. A render pass twin is refused unless its serializedFormat() equals the
@@ -131,7 +135,7 @@ constexpr bool primeTerminal(PrimeState state)
 struct PrimeProgress
 {
     QAtomicInteger<qint64> edges { 0 };   // every take and every end of one of its units (lifetime)
-    QAtomicInteger<int> running { 0 };    // its units the job thread is priming now
+    QAtomicInteger<int> unfinished { 0 }; // its units Pending or Running now (submitted batches' and abandoned ones')
 };
 
 class PrimeBatch
@@ -139,6 +143,7 @@ class PrimeBatch
 public:
     PrimeBatch(QList<PrimeRecipe> recipes, std::shared_ptr<JobNotifier> notifier,
                std::shared_ptr<PrimeProgress> progress);
+    ~PrimeBatch();                // every unit still Pending abandoned (the progress's count stays exact)
     PrimeBatch(const PrimeBatch &) = delete;
     PrimeBatch &operator=(const PrimeBatch &) = delete;
 
@@ -212,6 +217,7 @@ private:
     QRhiTexture *m_image = nullptr;
     QRhiSampler *m_sampler = nullptr;
     QHash<QByteArray, Pass> m_passes;
+    QHash<QByteArray, QString> m_refusedPasses; // audit finding 7: a format no twin is made alike for, never retried
     QHash<QByteArray, QRhiShaderResourceBindings *> m_sets;
 };
 

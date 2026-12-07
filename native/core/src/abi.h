@@ -374,6 +374,6 @@
 // render thread's create hits the driver's cache); the warm step creates a unit once its prime ended, or in-frame after
 // 15 s of waiting on it. composite_content_status returns 24 items: the 17 before, then the build's primed units, their
 // compile ns, the units waited on, those created in-frame after the wait, those skipped, and the source's prime edges
-// and units priming now. The job service's state carries "primes"; its backend's "primes", "prime_render_passes" and
+// and units not ended yet (queued or priming). The job service's state carries "primes"; its backend's "primes", "prime_render_passes" and
 // "prime_binding_sets". OpenGL and a device without a job queue are unchanged.
 #define SRPSS_NATIVE_CORE_ABI 59
