@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import dataclasses
 import struct
+import sys
 import uuid
 import weakref
 from pathlib import Path
@@ -645,16 +646,31 @@ def _prepare_waveform() -> None:
 
 
 #: Step 6: a mode's first-entry work its program would otherwise do on the GUI thread (module imports, resource
-#: decodes), run on a worker thread when the mode's activation is requested (``prepare_mode``: the outgoing mode's
+#: decodes), run on the app's IO pool when the mode's activation is requested (``prepare_mode``: the outgoing mode's
 #: fade-out, ~0.3 s, covers it). Each guesses nothing it cannot check: a miss costs only the work done as before.
 MODE_PREPARE: dict[str, Callable[[], None]] = {"waveform_ribbon": _prepare_waveform}
 
 
-def prepare_mode(mode_id: str) -> None:
-    """Start ``mode_id``'s preparation (``MODE_PREPARE``) on a worker thread; nothing for a mode without one. Its
-    failure is logged and changes nothing: the program then does that work itself, as before."""
+def _discard_waveform() -> None:
+    plan = sys.modules.get("rendering.quick.scene3d.waveform_plan")     # never loaded: nothing was prepared
+    if plan is not None:
+        plan.discard_floor_prefetch()
+
+
+#: What a mode's preparation holds until its program takes it, dropped when another mode's activation is requested
+#: (a superseded request never keeps its decoded resources).
+MODE_DISCARD: dict[str, Callable[[], None]] = {"waveform_ribbon": _discard_waveform}
+
+
+def prepare_mode(mode_id: str, thread_manager: Any | None) -> None:
+    """Start ``mode_id``'s preparation (``MODE_PREPARE``) on ``thread_manager``'s IO pool; nothing for a mode without
+    one, or without a manager (the program then does that work itself, as before). Its failure is logged and changes
+    nothing in the same way. Every other mode's untaken preparation is dropped first (``MODE_DISCARD``)."""
+    for other, discard in MODE_DISCARD.items():
+        if other != str(mode_id):
+            discard()
     prepare = MODE_PREPARE.get(str(mode_id))
-    if prepare is None:
+    if prepare is None or thread_manager is None:
         return
 
     def run() -> None:
@@ -663,9 +679,7 @@ def prepare_mode(mode_id: str) -> None:
         except Exception:
             logger.exception("[NATIVE_ROUTE] %s's preparation failed (its program does that work itself)", mode_id)
 
-    import threading
-
-    threading.Thread(target=run, name=f"srpss-prepare-{mode_id}", daemon=True).start()
+    thread_manager.submit_io_task(run)
 
 
 def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:

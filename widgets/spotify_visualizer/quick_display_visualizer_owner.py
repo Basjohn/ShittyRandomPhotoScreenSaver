@@ -391,6 +391,8 @@ class QuickDisplayVisualizerOwner:
         self._recovery_held: tuple[Any, float] | None = None
         self._activation_inputs: dict[str, Any] | None = None
         self._configure_services: dict[str, Any] = {}
+        # The app's ThreadManager, kept from ``configure``: a mode's first-entry preparation runs on its IO pool.
+        self._thread_manager: Any | None = None
         # Slice 5.5: a hidden activation's commit in flight (its reply binds the target), a first bind waiting for the
         # configure's reply, and the recovery's deadline stage (0 none, 1 the replacement, 2 after the fallback).
         self._worker_commit: dict[str, Any] | None = None
@@ -537,6 +539,7 @@ class QuickDisplayVisualizerOwner:
         activation, technical cache; None keeps what the controller holds)."""
         if self._retired:
             raise RuntimeError("cannot configure a retired visualizer owner")
+        self._thread_manager = thread_manager
         if (self._engine_worker_admitted and not self._configured and activation is not None
                 and logical_kwargs is not None and presentation_kwargs is not None):
             inputs = {**dict(activation), "logical_kwargs": dict(logical_kwargs),
@@ -2247,7 +2250,7 @@ class QuickDisplayVisualizerOwner:
             try:
                 from rendering.quick.visualizer.native_route import prepare_mode
 
-                prepare_mode(target)
+                prepare_mode(target, self._thread_manager)
             except Exception:
                 logger.exception("[SPOTIFY_VIS] Could not start %s's preparation", target)
         return True

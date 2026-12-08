@@ -74,6 +74,13 @@ def prefetch_floor_images(floor) -> None:
         future.set_exception(exc)
 
 
+def discard_floor_prefetch() -> None:
+    """Drop every untaken prefetch (its activation was superseded before Waveform's program took it): the decoded maps
+    are never kept past the request they were made for. A decode still running finishes into a future nobody holds."""
+    with _FLOOR_PREFETCH_LOCK:
+        _FLOOR_PREFETCH.clear()
+
+
 def floor_images(floor) -> dict:
     """The floor's maps (a prefetched decode of the same maps is taken, waited for if still running; else decoded here):
     see :func:`_decode_floor_images`."""

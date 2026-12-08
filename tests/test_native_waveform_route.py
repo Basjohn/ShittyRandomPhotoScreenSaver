@@ -235,8 +235,8 @@ def test_waveforms_first_entry_never_imports_the_gl_renderer():
     assert ribbon_bursts.BURST_QUAD == waveform_plan.BURST_QUAD
 
 
-def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkeypatch):
-    """Step 6: Waveform's preparation decodes the floor maps on a worker thread; the send takes that decode once (the
+def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkeypatch, thread_manager):
+    """Step 6: Waveform's preparation decodes the floor maps on the app's IO pool (never a raw thread); the send takes that decode once (the
     same arrays), waits for it while it runs (never decoding twice), and decodes itself when nothing was prefetched."""
     import threading
 
@@ -256,12 +256,17 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
         return real(floor)
 
     monkeypatch.setattr(plan, "_decode_floor_images", slow)
-    native_route.prepare_mode("waveform_ribbon")              # the worker: imports, then the decode (held)
+    # An earlier activation's prefetch, never taken, is the hand-off this test exercises: start without one.
+    monkeypatch.setattr(plan, "_FLOOR_PREFETCH", {})
+    native_route.prepare_mode("waveform_ribbon", None)        # no manager: nothing starts (the program decodes)
+    threading.Event().wait(0.2)
+    assert not calls and not plan._FLOOR_PREFETCH
+    native_route.prepare_mode("waveform_ribbon", thread_manager)  # the pool: imports, then the decode (held)
     for _ in range(200):
         if calls:
             break
         threading.Event().wait(0.05)
-    assert calls and calls[0].startswith("srpss-prepare-waveform_ribbon")
+    assert calls and calls[0] != threading.main_thread().name
     taken: list = []
     taker = threading.Thread(target=lambda: taken.append(plan.floor_images(Floor())))
     taker.start()
@@ -274,5 +279,13 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
     assert len(calls) == 2 and set(inline) == set(taken[0]) == {"albedo", "roughness", "slope"}
     for name in inline:
         assert np.array_equal(inline[name][0], taken[0][name][0]) and inline[name][1:] == taken[0][name][1:]
-    native_route.prepare_mode("devcurve")                     # no preparation: nothing starts
+    native_route.prepare_mode("devcurve", thread_manager)     # no preparation: nothing starts
     assert len(calls) == 2 and not plan._FLOOR_PREFETCH
+    native_route.prepare_mode("waveform_ribbon", thread_manager)   # a request superseded before its program took it
+    for _ in range(200):
+        if plan._FLOOR_PREFETCH:
+            break
+        threading.Event().wait(0.05)
+    assert plan._FLOOR_PREFETCH
+    native_route.prepare_mode("devcurve", thread_manager)     # the next request drops the decode: nothing kept
+    assert not plan._FLOOR_PREFETCH
