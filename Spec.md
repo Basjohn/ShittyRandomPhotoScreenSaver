@@ -622,8 +622,17 @@ Into Place** (`ui.window_motion.slide`, default on) and **Slide In From:** (`ui.
 the canonical default. They are user settings (Revert Changes counts them) read at each open, swap and close edge, so
 no live apply exists. They cover motion only: with both off, Settings and the Studio show and close as before. The
 Studio's content-ready reveal is not one of them: it is always on (`Docs/Reference/Visualizer_Studio.md` section 4,
-Lifecycle). The fades, the slide and their costs are `Current_Plan.md` step 7's rungs 3-5; until they land the keys
-change nothing.
+Lifecycle). The Studio's fades are `Docs/Reference/Visualizer_Studio.md` section 4. **Settings' fade**
+(`ui/settings_window_fade.py`, owned by the dialog): with Fade on, Settings fades in over 600 ms (ease-out cubic) from
+its first show through the window's own opacity (a layered window: each step changes only the blend constant) and
+takes input from its first frame. An interactive close (the title bar's close, Esc or Enter, a native close such as
+Alt+F4) runs its prompts first, then fades out in 80 ms with input swallowed and closes past the fade; a programmatic
+close (the terminal exit, an aborted session, Run, the wallpaper seed's retried close) cuts as before, and one
+arriving during a fade-out ends it at once. While Fade or Slide is on, Settings sets `DWMWA_TRANSITIONS_FORCEDISABLED`
+before its first show. The Studio conceals Settings only at a settled opacity (a fade-in still running ends at once),
+so the opacity a Linux soft-hide saves and restores is the final one. Linux: X11 with a compositor fades; Wayland
+fades where the compositor honours window opacity, else Settings shows and closes at once. The slide is
+`Current_Plan.md` step 7's rung 5; until it lands the slide keys change nothing.
 
 Producers integrate work then publish coherent accepted current state. Presentation consumes bounded latest state with
 generation/request fencing. No producer wait for paint, paint acknowledgement, FIFO render backlog, catch-up replay or

@@ -133,6 +133,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   (8 Dec: Waveform's floor pre-pass bound its reflection mipped as `uReflection` and unmipped as the unread
   `uSpecular`, so OpenGL's Fullscreen floor read the reflection without mips: sharp stacked copies of the ribbons). A
   pass declaration refuses it (`rendering/native/mode.py`); an unread placeholder takes the bound texture's own state.
+  The core's sampler parse (`mode_content.cpp`) does not repeat the refusal: Python declarations are its only
+  producer, and the core builds one `QRhiSampler` per declared sampler (audit, 8 Dec: no core-built binding pairs one
+  texture with two states).
 - Proof: standard; `fullscreen_pass_check.py`, `transition_route_check.py` (rule (a) exact for the seven, scatter caps
   per D12), textures' lifetime counts (`composite_live`).
 

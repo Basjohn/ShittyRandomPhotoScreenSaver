@@ -184,10 +184,15 @@ Steps
      fade off, the native call order equals today's (`test_studio_exit_single_transition.py`'s recorder) and no DWM
      transition attribute is set; with it on, the attribute is set before the first show, the fade ends at full
      opacity and the exit keeps "bring forward after destroy".
-   - [ ] 4. Settings fade in and out (the window's opacity; in 600 ms, out in 80 ms; Windows' transition off while Fade or
-     Slide is on; an unsaved-changes prompt runs before the fade-out; Linux best effort). Tests: with fade off, today's
-     call order and no DWM transition attribute; with it on, the attribute before the first show, opacity ends at 1.0
-     and a close mid-fade closes. The Glass and Acrylic blur during the fade is the lead's Display 1 check.
+   - [~] 4. Settings fade in and out: built (8 Dec; `ui/settings_window_fade.py`, Spec.md "Window Motion"). Only an
+     interactive close fades (the title bar's close, Esc or Enter, a native close), after its prompts; programmatic
+     closes cut, and one during a fade-out ends it. Tests (`test_settings_window_fade.py`): with Fade and Slide off no
+     attribute and no opacity call; Slide alone sets the attribute only; the fade-in starts at 0 before the show and
+     ends at 1.0; the fade-out swallows input and closes once; a close mid-fade-in fades down from where it was; the
+     real dialog's interactive, programmatic and mid-fade closes; the Studio's conceal settles a fade-in first. Left:
+     the Glass and Acrylic blur during both fades, on Display 1 (D1 absent on 8 Dec; if the blur stays at full strength
+     while the content fades, apply the backdrop at the fade-in's end and remove it at the fade-out's start), and
+     WSL2 at the next Linux boundary.
    - [ ] 5. The slide: from off screen on the chosen edge to the settled rect with a 10 px overshoot and back, 600 ms
      (450 out, 150 back; `ui/window_motion.py`, pure); a shared edge uses the nearest free edge; off on Wayland. The saved geometry, the
      Studio's anchor and popups scheduled at show follow the settled rect, and popups run after the motion. Tests

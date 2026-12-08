@@ -359,6 +359,14 @@ class WindowPresence:
         # which arms its own.
         self._end_watch()
         widget = self._widget
+        # Window Motion: a Settings fade-in still running ends at full opacity first, so the opacity a soft-hide saves
+        # (and its reveal restores) is the final one, and nothing fades while concealed (Spec.md "Window Motion").
+        settle = getattr(widget, "settle_window_motion", None)
+        if callable(settle):
+            try:
+                settle()
+            except Exception:
+                logger.debug("[STUDIO] Settings' window motion could not settle before the conceal", exc_info=True)
         self._geometry = widget.geometry()
         self._view = self._capture_view() if self._capture_view is not None else None
         self._natively_hidden = bool(widget.isVisible()) and _native_show(widget, _SW_HIDE)

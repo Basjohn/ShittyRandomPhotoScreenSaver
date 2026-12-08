@@ -723,6 +723,12 @@ class SettingsDialog(QDialog):
         # Set by Guided Setup's Finish & Run; a Settings-only launch then starts RUN.
         self.run_requested = False
         self._guided_setup_host = None
+        # Window Motion's fade (ui/settings_window_fade.py; Spec.md "Window Motion"): set up at the first show; an
+        # interactive close (close_interactively, or a native close) fades out after its prompts.
+        from ui.settings_window_fade import SettingsWindowFade
+        self._window_fade = SettingsWindowFade(self, settings_manager)
+        self._window_motion_prepared = False
+        self._close_interactively = False
         self._backdrop_applied = False
         # Native backdrop state is dialog-owned. Acrylic and Glass both use one
         # AccentPolicy owner; the target state replaces the previous one directly,
@@ -1530,7 +1536,7 @@ class SettingsDialog(QDialog):
     def _connect_signals(self) -> None:
         """Connect signals to slots."""
         # Title bar
-        self.title_bar.close_clicked.connect(self.close)
+        self.title_bar.close_clicked.connect(self.close_interactively)
         self.title_bar.minimize_clicked.connect(self.showMinimized)
         self.title_bar.maximize_clicked.connect(self._toggle_maximize)
         
@@ -1889,7 +1895,35 @@ class SettingsDialog(QDialog):
             remember=self._persisted_tab_key() in self._tab_keys,
         )
 
+    def close_interactively(self) -> bool:
+        """The user's own close (the title bar's close, Esc or Enter): with Fade on it fades out after its prompts
+        (Spec.md "Window Motion"); a programmatic ``close()`` cuts. Returns what ``close()`` returns (False while a
+        fade-out runs: the dialog closes at its end)."""
+        self._close_interactively = True
+        try:
+            return self.close()
+        finally:
+            self._close_interactively = False
+
+    def settle_window_motion(self) -> None:
+        """A fade-in still running ends at full opacity (the Studio's presence calls this before it conceals
+        Settings, so the opacity it saves and restores is the final one)."""
+        self._window_fade.settle()
+
     def closeEvent(self, event):
+        fade = self._window_fade
+        interactive = bool(self._close_interactively or event.spontaneous())
+        if fade.faded_out:
+            # The close at the end of an interactive fade-out: its checks ran before the fade.
+            self._finish_close(event)
+            return
+        if fade.fading_out:
+            if interactive:
+                event.ignore()      # the fade-out's own close follows
+                return
+            fade.cut()              # a programmatic close (e.g. the terminal exit) ends the fade and closes now
+            self._finish_close(event)
+            return
         # Geometry is saved here, first, on every close attempt (including one the
         # no-sources prompt refuses); there is no resize/move save timer.
         try:
@@ -1938,7 +1972,14 @@ class SettingsDialog(QDialog):
         if self._wallpaper_seed.retire_for_close():
             event.ignore()
             return
-        
+        if interactive and fade.fade_out_then_close():
+            event.ignore()
+            return
+        self._finish_close(event)
+
+    def _finish_close(self, event) -> None:
+        """The close past its checks (and past an interactive fade-out): the view state, the tab saves, the durability
+        flush, the backdrop, then Qt's close."""
         try:
             current_index = self.content_stack.currentIndex()
             if current_index >= 0:
@@ -1969,6 +2010,10 @@ class SettingsDialog(QDialog):
         except Exception:
             pass
         super().closeEvent(event)
+        if self._window_fade.faded_out:
+            # Hidden now: back at full opacity, and a later show of this dialog prepares its motion again.
+            self._window_fade.reset_after_close()
+            self._window_motion_prepared = False
 
     def settle_pending_tab_saves(self, *, cancel: bool = False) -> list:
         """Every built tab's coalesced edit still waiting for the store: written now (close, the durability boundary)
@@ -2702,6 +2747,10 @@ class SettingsDialog(QDialog):
     def showEvent(self, event):
         show_start = time.perf_counter()
         _record_diagnostic_stage("settings_show_event_begin")
+        if not self._window_motion_prepared and not event.spontaneous():
+            # Before the native show: Windows' transition off while Fade or Slide is on; Fade starts at opacity 0.
+            self._window_motion_prepared = True
+            self._window_fade.prepare_first_show()
         super().showEvent(event)
         _record_diagnostic_stage("settings_show_event_after_super")
         # Clear the construction-time activation guard so the window can
@@ -2761,7 +2810,7 @@ class SettingsDialog(QDialog):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
             # Escape too: QDialog's default reject() would hide the dialog without
             # closeEvent (no unsaved-changes prompts, no close flush).
-            self.close()
+            self.close_interactively()
             return
         super().keyPressEvent(event)
 

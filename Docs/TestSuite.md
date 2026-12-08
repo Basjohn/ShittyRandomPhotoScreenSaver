@@ -1032,6 +1032,16 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   opacity 1, Settings is concealed after it, the exit stays one clean transition with Settings brought forward after
   the window is destroyed, and the window faded out before its retirement; Slide alone sets the attribute without a
   fade; an application quit cuts.
+- `tests/test_settings_window_fade.py` — Settings' fade (plan step 7 rung 4; `ui/settings_window_fade.py`), nothing
+  shown. Mechanics on a never-shown stand-in window that reports itself visible: with Fade and Slide off no transition
+  attribute and no opacity call, and a close goes ahead at once; Slide alone sets the attribute only; the fade-in
+  starts at opacity 0 after the attribute and only rises to 1; the fade-out swallows input at the native window, closes
+  once at its end and releases input, and the reset returns opacity 1; a close mid-fade-in fades down from where it
+  was; a cut stops the fade-out and its close never runs; a settle ends a fade-in at 1 and leaves a fade-out alone; the
+  Studio's conceal settles Settings first. The real SettingsDialog (temporary profile with an image folder): Fade off
+  closes at once with no opacity call; an interactive close fades out and finishes once (a second click waits for the
+  same fade) and comes back at opacity 1; a programmatic close cuts with Fade on, and one during the fade-out ends it
+  and closes once; Esc closes interactively; the first show prepares the motion once.
 - `tests/test_studio_content_ready_reveal.py` — the Studio's content-ready reveal (plan step 7 rung 2) on the real
   controller, presence and Settings link with recording stand-in surfaces (nothing shown, no native core): a window
   awaiting content is revealed, and Settings concealed, only after its preview drew (also when the draw came before the
