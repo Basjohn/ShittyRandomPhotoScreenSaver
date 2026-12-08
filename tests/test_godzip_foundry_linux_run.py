@@ -37,6 +37,12 @@ def _repo(tmp_path: Path) -> Path:
     return repo
 
 
+def _add_run_script(repo: Path) -> None:
+    script = repo / core.WSL_RUN_SCRIPT
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_bytes((REPO_ROOT / core.WSL_RUN_SCRIPT).read_bytes())
+
+
 def test_wsl_path_maps_drive_paths_only():
     assert core.wsl_path(r"F:\Programming\Apps\SRPSS") == "/mnt/f/Programming/Apps/SRPSS"
     assert core.wsl_path("C:/Users/x/") == "/mnt/c/Users/x"
@@ -53,13 +59,16 @@ def test_linux_run_command_goes_through_wsl_with_the_gpu_route_and_linux_logs(tm
         core.build_run_command(repo, "main.py", ["--debug"], linux=True)
     (repo / ".venv-linux").mkdir()
     (repo / ".venv-linux" / "pyvenv.cfg").write_text("version = 3.14\n", encoding="utf-8")
+    with pytest.raises(core.GodzipError, match=r"wsl_run\.sh is missing"):
+        core.build_run_command(repo, "main.py", ["--debug"], linux=True)
+    _add_run_script(repo)
     linux_root = core.wsl_path(repo.resolve())
 
     command = core.build_run_command(repo, "main.py", ["-d", "--debug"], linux=True)
 
     assert command == (
-        "wsl.exe", "-d", "Debian", "--cd", linux_root, "--exec", "/usr/bin/env", "GALLIUM_DRIVER=d3d12",
-        f"{linux_root}/.venv-linux/bin/python", "main.py", "--debug",
+        "wsl.exe", "-d", "Debian", "--cd", linux_root, "--exec", "/bin/sh", f"{linux_root}/scripts/linux/wsl_run.sh",
+        "/usr/bin/env", "GALLIUM_DRIVER=d3d12", f"{linux_root}/.venv-linux/bin/python", "main.py", "--debug",
         f"--log-dir={linux_root}/logs/linux",
     )
     with pytest.raises(core.GodzipError, match="not accepted"):
@@ -69,6 +78,60 @@ def test_linux_run_command_goes_through_wsl_with_the_gpu_route_and_linux_logs(tm
     python_exe.parent.mkdir(parents=True)
     python_exe.write_bytes(b"fixture")
     assert core.build_run_command(repo, "main.py", ["--debug"])[0] == str(python_exe)
+
+
+@windows_only
+def test_the_wsl_keyring_password_is_made_once_and_kept_sealed(tmp_path):
+    seal = tmp_path / "seal" / "wsl_Debian_login_keyring.dpapi"
+
+    first = core.wsl_keyring_password(seal)
+
+    assert len(first) == 64 and int(first, 16) >= 0           # 256 random bits, hex: safe on any stdin
+    assert core.wsl_keyring_password(seal) == first           # a sealed password is never replaced
+    assert first.encode("ascii") not in seal.read_bytes()     # sealed by DPAPI, not stored
+    assert not list(seal.parent.glob(".*.new"))
+    other = tmp_path / "other.dpapi"
+    assert core.wsl_keyring_password(other) != first
+    seal.write_bytes(b"not a DPAPI blob")                     # control: a blob this user cannot open is reported
+    with pytest.raises(core.GodzipError, match="no longer opens"):
+        core.wsl_keyring_password(seal)
+
+
+@windows_only
+def test_a_linux_run_carries_the_keyring_password_in_its_environment_never_its_command(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    (repo / ".venv-linux").mkdir()
+    (repo / ".venv-linux" / "pyvenv.cfg").write_text("version = 3.14\n", encoding="utf-8")
+    _add_run_script(repo)
+    seal = tmp_path / "seal.dpapi"
+    monkeypatch.setattr(core, "wsl_keyring_seal_path", lambda: seal)
+    monkeypatch.setenv("WSLENV", "KEEP/p:GODZIP_WSL_KEYRING")
+    monkeypatch.delenv(core.WSL_KEYRING_ENV, raising=False)
+    calls: list[tuple[list[str], dict]] = []
+
+    class FakeProcess:
+        pid = 7
+
+    monkeypatch.setattr(core.subprocess, "Popen", lambda command, **kwargs: calls.append((list(command), kwargs))
+                        or FakeProcess())
+
+    for keep_open in (False, True):
+        core.launch_run_command(repo, "main.py", ["--debug"], keep_console_open=keep_open, linux=True)
+    password = core.wsl_keyring_password(seal)
+
+    for command, kwargs in calls:
+        env = kwargs["env"]
+        assert env[core.WSL_KEYRING_ENV] == password
+        assert env["WSLENV"].split(":") == ["KEEP/p", "GODZIP_WSL_KEYRING/u"]   # forwarded into WSL only, once
+        assert not any(password in part for part in command)
+    assert core.WSL_KEYRING_ENV not in os.environ                         # Foundry's own environment is untouched
+    assert calls[1][0][:3] == ["cmd.exe", "/d", "/k"]
+    # Windows RUNs never carry it.
+    python_exe = core.repo_venv_python(repo)
+    python_exe.parent.mkdir(parents=True)
+    python_exe.write_bytes(b"fixture")
+    core.launch_run_command(repo, "main.py", ["--debug"])
+    assert "env" not in calls[-1][1]
 
 
 def test_run_offers_the_filtered_switches_only(tmp_path):

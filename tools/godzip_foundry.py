@@ -3426,6 +3426,8 @@ class RunTab(QWidget):
         self.linux_toggle.setToolTip(
             "On: RUN goes through WSL2 Debian (wsl.exe): the checkout at /mnt/<drive>/..., its .venv-linux, Mesa's "
             "d3d12 GPU route, logs in logs/linux; the automatic LOGZIP is named Linux_logs<HEAD>.zip. "
+            "Each RUN first unlocks the Debian login keyring (created on first use) with a password sealed to "
+            "your Windows login, so saved credentials work. "
             "Off: the Windows .venv."
         )
         self.linux_toggle.toggled.connect(self._linux_toggled)

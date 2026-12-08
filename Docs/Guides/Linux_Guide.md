@@ -276,7 +276,8 @@ execution sandbox permits it; there is no need to switch their default execution
 cannot access this installation. The lead coordinates the lane and records its actual capabilities.
 Approved provisioning: gnome-keyring (48.0, operator's yes 7 Dec) for the native credential gate
 `tests/test_linux_secret_service_real.py`. D-Bus starts it on demand on the Debian user's own bus, and no test
-may reach that bus for credentials (Linux_Compatibility §7). The Debian user has no login keyring.
+may reach that bus for credentials (Linux_Compatibility §7). The Debian user's login keyring (operator's yes,
+8 Dec) is created and unlocked by the Foundry's Linux RUN only (below), never by SRPSS or a test.
 
 ### Initial probe (PowerShell; each line independent)
 
@@ -327,13 +328,29 @@ GPU-route runs are WSLg evidence (GPU through D3D12 translation), never native L
 ### GODZIP Foundry Linux RUN
 
 The Foundry's RUN tab has a **Linux** toggle (left of Refresh CLI). On, RUN launches
-`wsl.exe -d Debian --cd /mnt/<drive>/<checkout> --exec /usr/bin/env GALLIUM_DRIVER=d3d12
-/mnt/<drive>/<checkout>/.venv-linux/bin/python <entrypoint> <flags> --log-dir=/mnt/<drive>/<checkout>/logs/linux`
-in its own console. This is the one deliberate exception to running against the shared checkout: an operator
+`wsl.exe -d Debian --cd /mnt/<drive>/<checkout> --exec /bin/sh /mnt/<drive>/<checkout>/scripts/linux/wsl_run.sh
+/usr/bin/env GALLIUM_DRIVER=d3d12 /mnt/<drive>/<checkout>/.venv-linux/bin/python <entrypoint> <flags>
+--log-dir=/mnt/<drive>/<checkout>/logs/linux` in its own console. This is the one deliberate exception to running against the shared checkout: an operator
 RUN of the working tree, not a proof. It needs `.venv-linux` in that checkout (`scripts/linux/setup.sh` run there
 from WSL, once; `setup.sh` also regenerates the Qt resource packs) and a Linux native module beside the Windows one
 for the native route. Its windows open on the desktop through WSLg. The automatic LOGZIP zips the loose files of
 `logs/linux` into `logs/evidence_chest` as `Linux_logs<HEAD>[n].zip`, a retention series of its own.
+
+WSL has no PAM login, so nothing unlocks the Debian user's login keyring, where SRPSS keeps its credential key
+(without it a Gmail or Steam save fails after a passed sign-in test). Each Linux RUN unlocks it first, as a
+desktop login would: the Foundry passes a random password (256 bits, made once per Windows user, sealed by Windows
+DPAPI at `%LOCALAPPDATA%\GODZIP Foundry\wsl_Debian_login_keyring.dpapi`, outside every checkout) in the
+environment variable `GODZIP_WSL_KEYRING`, forwarded into WSL only, never on a command line. `wsl_run.sh` pipes it
+to `scripts/linux/wsl_keyring_unlock.py`, which sends it over an encrypted Secret Service session to the daemon that
+owns `org.freedesktop.secrets` (gnome-keyring's master-password calls: no prompt; the first RUN creates the
+keyring), prints one `[GODZIP] WSL login keyring ...` line in the console and unsets the variable before SRPSS
+starts. A refusal leaves the keyring locked and the RUN goes on without saved credentials. Other launches (a
+terminal, a WSLg Start-menu entry) find it unlocked only after a RUN in the same WSL session. If the sealed
+password no longer opens (another Windows profile), delete it and `~/.local/share/keyrings/login.keyring` in
+Debian, then RUN again; saved Linux credentials need entering again. gnome-keyring's own `--unlock` is not used:
+it talks to the control socket, which can belong to a different daemon than the D-Bus name, and a refused
+password leaves a stray daemon. Tests: `test_godzip_foundry_linux_run.py` (Windows),
+`test_godzip_wsl_keyring_unlock.py` (Linux, a private bus and keyring).
 
 ### Isolated source and testing
 

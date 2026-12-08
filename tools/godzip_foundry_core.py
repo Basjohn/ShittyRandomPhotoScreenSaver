@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -2450,6 +2451,85 @@ LINUX_LOGZIP_PREFIX = "Linux_"
 #: WSLg has no DRI device (the GPU is ``/dev/dxg``), so Mesa falls back to llvmpipe unless told to use its d3d12
 #: Gallium driver. Vulkan needs no variable: dozen, where installed, outranks lavapipe (Linux_Guide.md section 10).
 WSL_GPU_ENV = (("GALLIUM_DRIVER", "d3d12"),)
+#: WSL has no PAM login, so nothing unlocks the Debian user's login keyring, the Secret Service default collection
+#: SRPSS keeps its credential key in. A Linux RUN goes through this script, which unlocks it (creating it the first
+#: time) with a random password Foundry passes in ``WSL_KEYRING_ENV``, sealed by Windows DPAPI for this Windows user,
+#: as a desktop login unlocks it with the user's password (Linux_Guide.md section 10). Never in argv or a log.
+WSL_RUN_SCRIPT = "scripts/linux/wsl_run.sh"
+WSL_KEYRING_ENV = "GODZIP_WSL_KEYRING"
+_WSL_KEYRING_ENTROPY = b"GODZIP Foundry WSL login keyring"
+
+
+def wsl_keyring_seal_path() -> Path:
+    """This Windows user's sealed WSL login-keyring password: per user (the keyring is), not per checkout."""
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(base) / "GODZIP Foundry" / f"wsl_{WSL_DISTRO}_login_keyring.dpapi"
+
+
+def _dpapi(data: bytes, *, protect: bool) -> bytes:
+    """Seal or unseal bytes for the current Windows user (CryptProtectData, no UI)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class _Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.c_void_p)]
+
+    crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    call = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+    call.argtypes = [ctypes.POINTER(_Blob), ctypes.c_void_p, ctypes.POINTER(_Blob), ctypes.c_void_p,
+                     ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(_Blob)]
+    call.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+    source = ctypes.create_string_buffer(data, len(data))
+    entropy = ctypes.create_string_buffer(_WSL_KEYRING_ENTROPY, len(_WSL_KEYRING_ENTROPY))
+    blob_in = _Blob(len(data), ctypes.cast(source, ctypes.c_void_p))
+    blob_entropy = _Blob(len(_WSL_KEYRING_ENTROPY), ctypes.cast(entropy, ctypes.c_void_p))
+    blob_out = _Blob()
+    if not call(ctypes.byref(blob_in), None, ctypes.byref(blob_entropy), None, None, 0x1, ctypes.byref(blob_out)):
+        action = "sealing" if protect else "unsealing"
+        raise GodzipError(f"Windows DPAPI {action} failed (error {ctypes.get_last_error()})")
+    try:
+        return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+    finally:
+        kernel32.LocalFree(blob_out.pbData)
+
+
+def wsl_keyring_password(seal_path: Path | None = None) -> str:
+    """This Windows user's WSL login-keyring password: 256 random bits, made once and kept sealed by DPAPI.
+
+    A sealed password is never replaced: the keyring it created opens with no other."""
+    path = Path(seal_path) if seal_path is not None else wsl_keyring_seal_path()
+    try:
+        sealed = path.read_bytes()
+    except FileNotFoundError:
+        password = secrets.token_hex(32)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(f".{path.name}.{os.getpid()}.new")
+        temp.write_bytes(_dpapi(password.encode("ascii"), protect=True))
+        try:
+            os.rename(temp, path)  # Windows refuses an existing target, so a concurrent first use keeps one password
+            return password
+        except FileExistsError:
+            temp.unlink(missing_ok=True)
+            sealed = path.read_bytes()
+    try:
+        return _dpapi(sealed, protect=False).decode("ascii")
+    except GodzipError as exc:
+        raise GodzipError(
+            f"{exc}: {path} no longer opens for this Windows user. Delete it and, in WSL {WSL_DISTRO}, "
+            "~/.local/share/keyrings/login.keyring, then RUN again; saved Linux credentials need entering again."
+        ) from None
+
+
+def wsl_run_environment(base: Mapping[str, str] | None = None) -> dict[str, str]:
+    """A Linux RUN's environment: the keyring password forwarded into WSL only (``WSLENV`` flag ``/u``)."""
+    env = dict(os.environ if base is None else base)
+    env[WSL_KEYRING_ENV] = wsl_keyring_password()
+    kept = [part for part in env.get("WSLENV", "").split(":") if part and part.split("/")[0] != WSL_KEYRING_ENV]
+    env["WSLENV"] = ":".join([*kept, f"{WSL_KEYRING_ENV}/u"])
+    return env
 
 
 def wsl_path(path: Path | str) -> str:
@@ -2497,17 +2577,20 @@ def build_linux_run_command(
     entrypoint: str,
     flags: Sequence[str],
 ) -> tuple[str, ...]:
-    """The RUN command through WSL2 Debian: the shared checkout at ``/mnt/<drive>/...``, its ``.venv-linux``, the
-    d3d12 GPU route and the logs in ``logs/linux``."""
+    """The RUN command through WSL2 Debian: the shared checkout at ``/mnt/<drive>/...``, the keyring unlock of
+    ``WSL_RUN_SCRIPT``, its ``.venv-linux``, the d3d12 GPU route and the logs in ``logs/linux``."""
     root = Path(repo_root).resolve()
     _script, chosen = _validated_run(root, entrypoint, flags)
     if not linux_venv_ready(root):
         raise GodzipError(
             f"{LINUX_VENV_DIR} is missing: in WSL run scripts/linux/setup.sh from {wsl_path(root)} (Linux_Guide.md §10)"
         )
+    if not (root / WSL_RUN_SCRIPT).is_file():
+        raise GodzipError(f"{WSL_RUN_SCRIPT} is missing from {root}")
     linux_root = wsl_path(root)
     return (
-        "wsl.exe", "-d", WSL_DISTRO, "--cd", linux_root, "--exec", "/usr/bin/env",
+        "wsl.exe", "-d", WSL_DISTRO, "--cd", linux_root, "--exec", "/bin/sh", f"{linux_root}/{WSL_RUN_SCRIPT}",
+        "/usr/bin/env",
         *(f"{name}={value}" for name, value in WSL_GPU_ENV),
         f"{linux_root}/{LINUX_VENV_DIR}/bin/python", str(entrypoint).strip(), *chosen,
         f"--log-dir={wsl_path(linux_log_dir(root))}",
@@ -2545,10 +2628,13 @@ def launch_run_command(
     that console therefore closes naturally when SRPSS exits.  The opt-in
     keep-open path uses ``cmd /k`` so the console deliberately survives.
     ``linux`` launches ``wsl.exe`` (:func:`build_linux_run_command`) the same way; it exits with the Linux process.
+    Its environment carries the WSL login-keyring password (:func:`wsl_run_environment`), never its command line.
     """
     root = Path(repo_root).resolve()
     command = build_run_command(root, entrypoint, flags, linux=linux)
     kwargs: dict = {"cwd": str(root)}
+    if linux:
+        kwargs["env"] = wsl_run_environment()
     if os.name == "nt":
         kwargs["creationflags"] = int(getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010))
         if keep_console_open:
@@ -2569,7 +2655,12 @@ __all__ = [
     "build_linux_run_command",
     "linux_log_dir",
     "linux_venv_ready",
+    "WSL_KEYRING_ENV",
+    "WSL_RUN_SCRIPT",
+    "wsl_keyring_password",
+    "wsl_keyring_seal_path",
     "wsl_path",
+    "wsl_run_environment",
     "GodzipDiffResult",
     "GodzipError",
     "LogzipResult",
