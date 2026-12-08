@@ -25,6 +25,7 @@ layout(std140, binding = 18) uniform WaveformFloor {
     int uSpecMode;
     vec3 uForward;
     vec2 uFloorGiveLook;
+    int uFloorCache;
     vec4 uFieldOrigin;
     float uFieldSide;
     vec4 uGradeStops[6];
@@ -141,7 +142,23 @@ layout(binding = 1) uniform sampler2D uSlope;      // height slope per uv unit (
 layout(binding = 4) uniform sampler2D uSpecular;
 
  // yielding floor: reflection reach (world), relief shading per unit tilt
+    // 1: the view-fixed terms (albedo grain, rise) read from the floor cache (8.W; the native
+                            // record's, set while the camera holds; the Python renderer leaves it 0)
 layout(location=0) out vec4 FragColor;
+#ifdef SRPSS_FLOOR_CACHE
+// The floor cache's pass (8.W): this fragment's own grain (location 0's red) and rise, each into an r32f attachment
+// of a single-sampled target on the scene's pixel grid, drawn again only when its key changes (ABI 60).
+layout(location=1) out vec4 CacheGrainG;
+layout(location=2) out vec4 CacheGrainB;
+layout(location=3) out vec4 CacheRise;
+#define FLOOR_CACHE_READ(map) 0.0
+#else
+layout(binding = 9) uniform sampler2D uCacheGrainR;
+layout(binding = 10) uniform sampler2D uCacheGrainG;
+layout(binding = 11) uniform sampler2D uCacheGrainB;
+layout(binding = 12) uniform sampler2D uCacheRise;
+#define FLOOR_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
+#endif
 #ifdef SRPSS_NO_EMISSION
 vec4 Emission;
 #else
@@ -644,6 +661,13 @@ vec2 floorGiveReflection(vec3 world, vec3 normal, vec2 screenUv) {
     if(clip.w<=1e-4) return vec2(0.0);
     return clamp(ndcToUv(clip.xy/clip.w)-screenUv,vec2(-0.25),vec2(0.25));
 }
+// Mip-biased: at this grazing angle the colour scan aliases into horizontal bands once lit. The albedo is stored
+// sRGB-encoded in plain RGBA8 and decoded here (N0.3 decision F4).
+vec3 floorGrain(vec2 uv,vec2 dUvdx,vec2 dUvdy) {
+    mat2 turn=mat2(0.6,-0.8,0.8,0.6);
+    return mix(srgbToLinear(mapRead(uAlbedo,uv,dUvdx,dUvdy,uHot.w).rgb),
+               srgbToLinear(mapRead(uAlbedo,turn*uv*1.37+vec2(.31,.47),turn*dUvdx*1.37,turn*dUvdy*1.37,uHot.w).rgb),.4);
+}
 void main() {
     srpssItemOnly(uViewport,u_target_px);
     vec2 screenUv=srpssGlFragUv(uViewport,u_target_px);  // OpenGL's form (rows bottom-up) on every target
@@ -660,7 +684,14 @@ void main() {
     if(uFlat==1) { FragColor=vec4(vec3(0.25),1.0); Emission=vec4(0.0); return; }
     vec3 giveNormal=vec3(0.0,1.0,0.0);
     if(uFloorGive.y>0.0) { vec2 g=floorGiveGradient(vWorldPos.xz); giveNormal=normalize(vec3(g.x,1.0,g.y)); }
-    mat2 turn=mat2(0.6,-0.8,0.8,0.6);
+    // 8.W: the grain and the rise are view-fixed (the hit and its screen gradients only), so the floor cache's pass
+    // ran this same arithmetic on this same pixel grid (the same 2x2 quads) and they are read back exactly. Never on
+    // the pre-pass's own grid, never with the yielding floor (its hit moves with the music).
+#ifdef SRPSS_FLOOR_CACHE
+    const bool cached=false;
+#else
+    bool cached=uFloorCache==1 && uFloorGive.y<=0.0 && uSpecMode!=1;
+#endif
     // The material is laid out elongated along world z: this camera looks along the ground at a few degrees, which
     // flattens isotropic concrete into hairline scanlines; elongated, its blotches and relief read at the
     // proportions of a wet floor seen from standing height. World-fixed, so it never swims with the view.
@@ -672,10 +703,18 @@ void main() {
     // Offsets and relief follow the viewed ground axes, so a turned camera streaks along its own view.
     vec3 groundForward=normalize(vec3(uForward.x,0.0,uForward.z));
     vec3 groundRight=cross(groundForward,vec3(0,1,0));
-    vec2 broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
+    vec2 broadSlope=vec2(0.0);  // read again only by the inline reflection term
+    if(!cached || uSpecMode!=2) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
     // Unit-RMS rise of the broad relief along the view. Foreshortening turns it into the long horizontal breaks a
     // grazing wet floor shows; the material's shading and the reflection's breakup are both this one surface.
-    float rise=dot(vec3(broadSlope.x,0,broadSlope.y),groundForward)*uFloor.x/HEIGHT_SLOPE_RMS;
+    float rise=cached?FLOOR_CACHE_READ(uCacheRise)
+                     :dot(vec3(broadSlope.x,0,broadSlope.y),groundForward)*uFloor.x/HEIGHT_SLOPE_RMS;
+#ifdef SRPSS_FLOOR_CACHE
+    vec3 cache=floorGrain(uv,dUvdx,dUvdy);
+    FragColor=vec4(cache.r,0.0,0.0,1.0); CacheGrainG=vec4(cache.g,0.0,0.0,1.0); CacheGrainB=vec4(cache.b,0.0,0.0,1.0);
+    CacheRise=vec4(rise,0.0,0.0,1.0); Emission=vec4(0.0);
+    return;
+#endif
     vec3 specular;
     if(uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv,0.0).rgb;   // one level: no derivative
@@ -736,12 +775,10 @@ void main() {
     if(level>1e-6) specular*=ceiling*(1.0-exp(-level/ceiling))/level;
     }
     if(uSpecMode==1) { FragColor=vec4(specular,1.0); Emission=vec4(0.0); return; }
-    // Mip-biased: at this grazing angle the colour scan aliases into horizontal bands once lit. The concrete's own
-    // variation is restored around its exact mean (the 1x1 level), so legibility never changes the floor's level.
-    // The albedo is stored sRGB-encoded in plain RGBA8 and decoded here (N0.3 decision F4).
-    vec3 grain=mix(srgbToLinear(mapRead(uAlbedo,uv,dUvdx,dUvdy,uHot.w).rgb),
-                   srgbToLinear(mapRead(uAlbedo,turn*uv*1.37+vec2(.31,.47),turn*dUvdx*1.37,turn*dUvdy*1.37,
-                                        uHot.w).rgb),.4);
+    // The concrete's own variation is restored around its exact mean (the 1x1 level), so legibility never changes the
+    // floor's level.
+    vec3 grain=cached?vec3(FLOOR_CACHE_READ(uCacheGrainR),FLOOR_CACHE_READ(uCacheGrainG),FLOOR_CACHE_READ(uCacheGrainB))
+                     :floorGrain(uv,dUvdx,dUvdy);
     vec3 mean=srgbToLinear(textureLod(uAlbedo,vec2(0.5),20.0).rgb);
     vec3 albedo=max(mean+(grain-mean)*uMaterial.x,vec3(0.0))*uFloorTone.x;
     // Local source light uses the same physical cloth field as the atmosphere, never a projected envelope. A grazing

@@ -124,6 +124,7 @@ COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("bursts_instances", "u32", 1),
     ("field_groups", "u32", 1),
     ("give_groups", "u32", 1),
+    ("floor_cache_key", "u32", 1),
 )
 _ENTRIES = MEMBER_ENTRIES + STREAM_ENTRIES + COUNT_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)
@@ -206,7 +207,41 @@ def project(frame: Any) -> dict[str, object]:
     values["bursts_instances"] = CAPACITIES["burst_instances"] if "bursts" in passes else 0
     values["field_groups"] = -(-int(counts.get("field_samples", 0)) // 64)
     values["give_groups"] = -(-int(counts.get("give_samples", 0)) // 64)
+    # 8.W: the floor cache only while the camera holds (the authored framing: Dynamic Zoom moves the projection every
+    # frame, so a cache there is redrawn every frame for nothing) and the yielding floor is off (it moves the hit).
+    # Off, its key holds at 0: its pass draws once and the floor never reads it.
+    cached = float(state.zoom) == 1.0 and values[member_name("floor", "uFloorGive")][1] <= 0.0
+    values[member_name("floor", "uFloorCache")] = int(cached)
+    values["floor_cache_key"] = floor_cache_key(values, recipe.floor) if cached else 0
     return values
+
+
+#: The record values the floor cache's content is a function of (8.W; ``waveform_ribbon.FLOOR_FRAGMENT``'s grain and
+#: rise): the floor's hit (its matrices and eye), the tile, the material's elongation and relief bias, the albedo's mip
+#: bias, the view's forward axis and the yielding floor's switch, each member and the components it reads.
+FLOOR_CACHE_INPUTS = (("uFloorInverseMvp", None), ("uEye", None), ("uMvp", None), ("uFloor", (0,)),
+                      ("uMaterialShape", (0, 1)), ("uHot", (3,)), ("uForward", None), ("uFloorGive", (1,)))
+
+
+def floor_cache_key(values: dict[str, object], floor: Any) -> int:
+    """The floor cache's key (ABI 60): a crc32 of the exact record values its pass reads (``FLOOR_CACHE_INPUTS``) and
+    the floor maps' paths, so its pass draws again whenever any of them changes (a collision keeps a stale cache until
+    the next change: 2^-32 a change). The record is a stateless projection of one frame, so a pure function of its
+    inputs, never a counter; the core itself redraws at any size, allocation or build change. Never 0 (the key of a
+    cache that is off)."""
+    import struct
+    import zlib
+
+    key = 0
+    for member, components in FLOOR_CACHE_INPUTS:
+        value = values[member_name("floor", member)]
+        numbers = (value,) if isinstance(value, (int, float)) else tuple(value)
+        if components is not None:
+            numbers = tuple(numbers[i] for i in components)
+        key = zlib.crc32(struct.pack(f"<{len(numbers)}d", *numbers), key)
+    for path in (floor.albedo, floor.roughness, floor.height):
+        key = zlib.crc32(str(path).encode("utf-8") + b"\0", key)
+    return (key & INT_LIMIT) or 1
 
 
 def encode(frame: Any) -> bytes:
@@ -231,4 +266,4 @@ SCHEMAS = (SCHEMA,)
 
 __all__ = ["CAPACITIES", "COUNT_ENTRIES", "FIELD_CHECKS", "FIELD_NAMES", "LAYOUT", "MEMBER_ENTRIES", "MODE_ID",
            "SCHEMA", "SCHEMAS", "SCHEMA_ID", "SETTINGS_MEMBERS", "STREAM_ENTRIES", "VERSION", "decode", "encode",
-           "flat_numbers", "project"]
+           "FLOOR_CACHE_INPUTS", "flat_numbers", "floor_cache_key", "project"]

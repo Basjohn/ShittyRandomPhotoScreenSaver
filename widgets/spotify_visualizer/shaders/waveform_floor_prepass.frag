@@ -28,6 +28,7 @@
 #define uSpecMode floor_prepass_u_spec_mode
 #define uForward floor_u_forward
 #define uFloorGiveLook floor_u_floor_give_look
+#define uFloorCache floor_u_floor_cache
 #define uFieldOrigin floor_u_field_origin
 #define uFieldSide floor_u_field_side
 #define uGradeStops floor_u_grade_stops

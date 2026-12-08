@@ -8,8 +8,9 @@ import re
 #: A pass whose members hold another pass's values names them as that pass does (one record field fills both): pass id
 #: -> (the pass it shares, the members it keeps its own). The floor's reduced pre-pass draws the floor's members
 #: (``waveform_plan.floor_prepass``) but its viewport and specular mode, the card's (the core's schema holds at most 256
-#: fields).
-SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"}))}
+#: fields); the floor cache's pass (8.W) draws them all.
+SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"})),
+                  "floor_cache": ("floor", frozenset())}
 
 #: The members the core fills itself under their own names (``mode_content.cpp``'s table), never the record or the
 #: settings: ``u_target_px``, the drawn target's pixels (``conventions.SRPSS_TARGET_CLIP_GLSL``). The Python renderer

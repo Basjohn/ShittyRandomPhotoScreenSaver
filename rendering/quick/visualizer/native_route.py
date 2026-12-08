@@ -356,6 +356,10 @@ def waveform_card_size(presentation: Any) -> tuple[int, int]:
 #: Waveform's scene targets (N5.4): the HDR scene (colour, emission, depth; 4 samples), its transparency (the ribbon
 #: body), the planar reflection (exact size, its box chain read by the floor) and the floor's reduced pre-pass.
 WAVEFORM_SCENE, WAVEFORM_OIT, WAVEFORM_REFLECTION, WAVEFORM_PREPASS = "scene", "scene_oit", "reflection", "prepass"
+#: 8.W: the floor's view-fixed terms (``waveform_ribbon.FLOOR_FRAGMENT``'s albedo grain and rise), one r32f attachment
+#: each, kept across frames while its key holds (ABI 60, ``waveform_native_schema.floor_cache_key``).
+WAVEFORM_FLOOR_CACHE, FLOOR_CACHE_ATTACHMENTS = "floor_cache", (("uCacheGrainR", "grain_r"), ("uCacheGrainG", "grain_g"),
+                                                                ("uCacheGrainB", "grain_b"), ("uCacheRise", "rise"))
 #: A pass the variant draws nothing into keeps its targets and images at one texel (bound, never read).
 _WAVEFORM_IDLE = (1, 1)
 
@@ -486,17 +490,28 @@ def waveform_program(variant: tuple) -> dict:
     opaque = (PassOutput(True, replace), PassOutput(True, add))
     lit = (PassOutput(True, light), PassOutput(True, add))
     reflection = PassSampler("uReflection", f"{WAVEFORM_REFLECTION}.colour", "linear", "clamp", "linear")
-    floor_samplers = lambda specular: (  # noqa: E731
+    # The floor cache's attachments, each read by texelFetch at the floor's own pixel (no filtering applies).
+    cache_samplers = tuple(PassSampler(name, f"{WAVEFORM_FLOOR_CACHE}.{attachment}", "nearest", "clamp")
+                           for name, attachment in FLOOR_CACHE_ATTACHMENTS)
+    floor_samplers = lambda specular, cache=cache_samplers: (  # noqa: E731
         PassSampler("uAlbedo", "albedo", "linear", "repeat", "linear"),
         PassSampler("uSlope", "slope", "linear", "repeat", "linear"),
         reflection,
         PassSampler("uRoughness", "roughness", "linear", "repeat", "linear"),
         specular,
-        fog_sampler(""), give_sampler, PassSampler("uBodyField", "field", **linear))
+        fog_sampler(""), give_sampler, PassSampler("uBodyField", "field", **linear), *cache)
     passes += [
         ModePass("sky", pack("waveform_sky.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
                  samplers=(fog_sampler(""),),
                  geometry=PassGeometry(pack("waveform_sky.vert"), vertices=3, instances="fog_draws")),
+        # 8.W: the floor's view-fixed terms into the floor cache, drawn only when its key changes (ABI 60: the core
+        # keeps the target whole otherwise); the floor reads them at its own pixel (uFloorCache). Its uSpecular, never
+        # read, is the reflection with the reflection's own sampler state (as the pre-pass's: drawn before this pass).
+        ModePass("floor_cache", pack("waveform_floor_cache.frag"), replace, target=WAVEFORM_FLOOR_CACHE,
+                 outputs=(PassOutput(True, replace),) * len(FLOOR_CACHE_ATTACHMENTS),
+                 samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular"), cache=()),
+                 geometry=PassGeometry(pack("waveform_floor_cache.vert"), vertices="mesh", mesh="floor",
+                                       storage=(("Paths", "ribbon_knots"),))),
         # The reflection term alone into its own target (it never reads the target it draws: its uSpecular is the
         # reflection, unread in this mode, with the reflection's own sampler state: OpenGL keeps one state per texture,
         # and an unmipped uSpecular there read uReflection without mips, 8 Dec); drawn only for a scene past the
@@ -529,6 +544,11 @@ def waveform_program(variant: tuple) -> dict:
         ModeTarget(WAVEFORM_REFLECTION, (TargetAttachment("colour", "rgba16f"),), size=_WAVEFORM_IDLE, depth=True,
                    mips=True, allocation="exact"),
         ModeTarget(WAVEFORM_PREPASS, (TargetAttachment("colour", "rgba16f"),), size=_WAVEFORM_IDLE, allocation="exact"),
+        # Surface-sized and bucketed beside the scene, so both allocate in lockstep: the same content origin, so the
+        # cache's pass shades the floor's own 2x2 quads (its derivatives, so its values, exactly the floor's).
+        ModeTarget(WAVEFORM_FLOOR_CACHE, tuple(TargetAttachment(attachment, "r32f")
+                                               for _name, attachment in FLOOR_CACHE_ATTACHMENTS),
+                   persistent="floor_cache_key"),
     ]
     streams = [ModeStream("ribbon_knots", "ribbon_knots", "storage", used="ribbon_knot_floats"),
                ModeStream("ribbon_cohorts", "ribbon_cohorts", "storage", used="ribbon_cohort_floats"),

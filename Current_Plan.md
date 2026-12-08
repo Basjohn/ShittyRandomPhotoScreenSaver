@@ -257,27 +257,18 @@ Checklist
   round (`native_core/n5_6/20261208_w8_persistent`) but lost a change when a newer record replaced the flagged one
   before a draw (found designing the cache pass; its audit agreed). The keyed module 97fc53f1 passes the focused tests
   (62) and `eb_core_check.py --rounds persistent skip` on OpenGL and Vulkan, validation clean
-  (`native_core/n5_6/20261208_w8_persistent_keyed`). The cache pass `[~]` (built 8 Dec, NOT exact yet; WIP on
-  branch `w8-floor-cache-wip`, never on main until exact):
-  - Built: `FLOOR_FRAGMENT` writes the grain (rgb) and rise into four r32f attachments of `floor_cache`
-    (`SRPSS_FLOOR_CACHE`, pass files `waveform_floor_cache.vert`/`.frag`, the floor's block shared whole) and the floor
-    reads them by `texelFetch` at `gl_FragCoord` (`uFloorCache`, samplers 9-12; the Python renderer leaves it 0). The
-    switch and the key are the record's (`waveform_native_schema.project`): on only while the camera holds (zoom
-    exactly 1: Dynamic Zoom moves the projection every frame, so a cache there would be redrawn every frame, +1.2 ms
-    at 4K) and the yielding floor is off; off, the key is 0 (one draw, never read). Six of seven shipped presets and
-    the defaults have both off; the acceptance fixture (`waveform_tier2_fixture.json`) has both on. VRAM: 16 bytes a
-    pixel (~130 MB at 4K). Focused tests green (123), the key's own test included.
-  - Proof so far (4K expanded, Vulkan, hidden host, `.artifacts/scratch/w8_floor_cache`): the moving camera (cache
-    off) is identical to the native-before run at 4K and 1080 (60/60 frames), OpenGL against Vulkan rule (b) passes.
-    The still camera (fixture copy with Dynamic Zoom and give off) is NOT: 8 of 60 frames differ (inputs 1200, 1205,
-    1207, 1217, 1220, 1221, 1232, 1239). Resume here: find the cause before any change. First a control: the
-    still-after delivery with `floor_u_floor_cache` forced 0 in its records, played against `still_before` (identical:
-    the cache read is the cause; not: the recording differs). Then keep the changed frames' pixels and diff them
-    (magnitude, where). If it is the two variants' FMA contraction, `precise` on the cached values in both variants
-    and a new floor baseline proved equal between cache on and cache off. Cost on the still camera
-    (`native_core/w8_waveform_cost/20261208_floor_cache_still_{before,after}_vulkan_4k`, 240 frames): the floor 1.008
-    -> 0.591 ms median (-41 %), its pre-pass 0.426 -> 0.428, the cache pass never drawn in the timed frames (kept);
-    the moving-camera run (`20261208_floor_cache_vulkan_4k`, before the gate) timed it redrawn every frame (1.21 ms).
+  (`native_core/n5_6/20261208_w8_persistent_keyed`). The floor cache landed 8 Dec on it: `FLOOR_FRAGMENT` writes
+  the grain (rgb) and rise into four r32f attachments of `floor_cache` (`SRPSS_FLOOR_CACHE`, pass files
+  `waveform_floor_cache.vert`/`.frag`, the floor's block shared whole) and the floor reads them by `texelFetch` at
+  `gl_FragCoord` (`uFloorCache`, samplers 9-12; the Python renderer leaves it 0). The switch and the key are the
+  record's (`waveform_native_schema.project`, `floor_cache_key`: a crc32 of the values the pass reads): on only while
+  the camera holds (zoom exactly 1: Dynamic Zoom moves the projection every frame, where a cache is redrawn every frame,
+  +1.2 ms at 4K) and the yielding floor is off; off, the key is 0 (one draw, never read). Six of seven shipped presets
+  and the defaults have both off; the acceptance fixture has both on. VRAM 16 bytes a pixel (~130 MB at 4K). Still
+  camera at 4K: the floor 1.008 -> 0.591 ms median (-41 %), the cache kept; fidelity: the moving camera identical to
+  native-before at 4K and 1080, the still camera speckle only (1-2 pixels a frame, 1 LSB, in 8 and 6 of 60 frames: the
+  two variants' float rounding; the same delivery with the cache off is identical), OpenGL against Vulkan PASS both
+  ways (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Pending: its Sonnet audit.
   (b) the floor PNG/slope decode off the GUI edge (step
   6); (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
   `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by

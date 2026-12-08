@@ -103,6 +103,8 @@ PASS_FILES = (
     ("waveform_floor_prepass.vert", "waveform_floor_vertex", "floor_prepass"),
     ("waveform_floor.frag", "waveform_floor_fragment", "floor"),
     ("waveform_floor_prepass.frag", "waveform_floor_fragment", "floor_prepass"),
+    ("waveform_floor_cache.vert", "waveform_floor_vertex", "floor_cache"),
+    ("waveform_floor_cache.frag", "waveform_floor_fragment", "floor_cache"),
     ("waveform_sky.vert", "waveform_sky_vertex", "sky"),
     ("waveform_sky_mirror.vert", "waveform_sky_vertex", "sky_mirror"),
     ("waveform_sky.frag", "waveform_sky_fragment", "sky"),
@@ -175,6 +177,10 @@ FILE_DEFINES = {name: ("SRPSS_NO_EMISSION", "SRPSS_GL_FORM_TARGET") for name in 
     "waveform_ribbon_light_mirror.frag", "waveform_strays_mirror.frag", "waveform_bursts_mirror.frag",
     "waveform_sky_mirror.frag")}
 FILE_DEFINES["waveform_floor_prepass.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_GL_FORM_TARGET")
+#: The floor cache (8.W): its four r32f outputs (``SRPSS_FLOOR_CACHE``), no emission, no depth, on the scene's own pixel
+#: grid (the core's row order and the item's clip, as the floor's: its texelFetch reads the texel the cache wrote).
+FILE_DEFINES["waveform_floor_cache.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_FLOOR_CACHE",
+                                             "SRPSS_SCENE_ITEM_ONLY")
 #: The passes into the targets only the floor samples (the planar reflection, the pre-pass: explicit-size, never read
 #: by the core) keep OpenGL's memory rows on the core too (``SRPSS_GL_FORM_TARGET``: no row turn,
 #: ``conventions.SRPSS_TARGET_CLIP_GLSL``): every backend puts clip -Y at memory row 0, so the floor samples them at
