@@ -3948,7 +3948,7 @@ class CommandTab(QWidget):
             "PS F:\\repo> python -m pytest tests\\test_custom_child_geometry.py -q; "
             "if ($LASTEXITCODE -eq 0) { python tests\\run_chunked.py --chunks 32 --jobs 2 --log }"
         )
-        self.script_input.setFixedHeight(92)
+        self.script_input.setFixedHeight(116)    # operator, 8 Dec: the CLI area slightly taller
         body.addWidget(self.script_input)
         options = QHBoxLayout()
         body.addLayout(options)
@@ -4024,7 +4024,7 @@ class CommandTab(QWidget):
         self.script_output.setReadOnly(True)
         self.script_output.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.script_output.document().setMaximumBlockCount(3000)
-        self.script_output.setFixedHeight(92)
+        self.script_output.setFixedHeight(176)
         self.script_output.setPlaceholderText("Captured terminal output appears here; the capped transcript is saved under .godzip_foundry/runs/.")
         results_body.addWidget(self.script_output)
         results = QHBoxLayout()
@@ -4895,11 +4895,11 @@ class GodzipFoundryWindow(QMainWindow):
     def _fit_to_screen(self) -> None:
         screen = QApplication.primaryScreen()
         if screen is None:
-            self.resize(1180, 820)
+            self.resize(1180, 880)
             return
         avail = screen.availableGeometry()
         width = min(1420, max(980, avail.width() - 100))
-        height = min(930, max(720, avail.height() - 100))
+        height = min(1000, max(720, avail.height() - 100))  # operator, 8 Dec: slightly taller
         self.resize(width, height)
 
     def _set_icon(self) -> None:
