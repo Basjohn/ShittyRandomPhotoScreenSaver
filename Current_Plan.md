@@ -266,9 +266,13 @@ Checklist
     discard, as now), the floor's own vertex stage and `floor` mesh, its block shared whole with `floor`
     (`waveform_native_names.SHARED_MEMBERS`, as `floor_prepass`), no depth (the footprint never overlaps itself). The
     floor reads `texelFetch` at its own `gl_FragCoord` when the cache is on, else computes as now.
-  - Its key `floor_cache_key` (record u32, ABI 60): a counter in the program, bumped when any input of those values
-    changes: `uFloorInverseMvp`, `uEye`, `uMvp` (the vertex stage), `uViewport`, `u_target_px`, `uFloor.x`,
-    `uMaterialShape.xy`, `uHot.w`, `uForward`, the floor maps' key, the card size. With the yielding floor on
+  - Its key `floor_cache_key` (record u32, ABI 60): the record is a stateless projection of one frame
+    (`waveform_native_schema.project`), so no counter: a crc32 of the exact record values of `uFloorInverseMvp`,
+    `uEye`, `uMvp` (the vertex stage), `uFloor.x`, `uMaterialShape.xy`, `uHot.w`, `uForward`, `uFloorGive.y` and
+    the floor maps' paths (a collision keeps a stale cache until the next change: 2^-32 a change). The size
+    (`uViewport`, a settings member at the card's size) and `u_target_px` need no key: the core redraws at any
+    content size or allocation change. `uFloorCache` (on unless the yielding floor is) is a settings member like
+    `uSpecMode`; the schema holds at most 256 fields (two more). With the yielding floor on
     (`uFloorGive.y > 0`, it moves the hit) the floor computes in place and the key holds (the cache is neither drawn
     nor read).
   - The core's room: the floor binds eight samplers and the cache adds four, so ABI 61 (landed 8 Dec, module

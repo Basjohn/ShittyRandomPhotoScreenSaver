@@ -264,8 +264,9 @@ class ModeTarget:
     #: records. Its passes are draw passes without ``when``, consecutive; the core keeps their run whole (nothing
     #: recorded) while the target holds its last drawn run (the same build, allocation and content size) and the key
     #: equals the value it was drawn at, and draws it whole otherwise, so a reallocation or a rebuild the program cannot
-    #: see never leaves it empty or stale. The program changes the key (a counter, never a hash) whenever anything its
-    #: passes read changes. Single-sampled, without mips or ``previous_frame``, not a cube.
+    #: see never leaves it empty or stale. The key is a pure function (a crc32 of the exact record values) of everything
+    #: its passes read that the core does not track itself (the size, the allocation and the build it does).
+    #: Single-sampled, without mips or ``previous_frame``, not a cube.
     persistent: str | None = None
 
     def __post_init__(self) -> None:

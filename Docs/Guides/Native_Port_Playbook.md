@@ -260,7 +260,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   record); the record keeps that run whole (no begin, no clear, nothing recorded) while the target holds its last
   drawn run (the same build, allocation generation and content size) and the key equals the value that run was drawn
   at, and draws it whole otherwise (a new build, a device rebuild, a reallocation or a resize never leaves it empty or
-  stale). The program changes the key whenever anything its passes read changes (a counter, never a hash). Keyed by
+  stale). The key is a pure function of everything its passes read that the core does not track itself (a record
+  is a stateless projection of one frame, so no counter: a crc32 of the inputs' exact record values; the core
+  tracks the size, the allocation and the build). Keyed by
   value, never by a change flag: the render thread draws the latest record, so a flag on a record a newer one replaced
   before any draw would be lost. Single-sampled, no mips, no `previous_frame`, not a cube, no transparency target of
   it; a still draws it every record. Counted: `mode_persistent_runs_kept` and `mode_persistent_runs_redrawn` (drawn
