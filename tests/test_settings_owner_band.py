@@ -138,14 +138,44 @@ def _program_window(qtbot) -> QWindow:
     return window
 
 
+_STUBS: dict[int, object] = {}
+
+
 def _lower(display_owner, lowered: bool) -> bool:
-    """The display window's own edge (``QuickDisplayWindow.set_settings_session_lowered``) on the test's window."""
+    """The display window's own edge (``QuickDisplayWindow.set_settings_session_lowered``) on the test's window (one
+    stand-in per window, so the close sees what the open lowered)."""
     from types import SimpleNamespace
 
     from rendering.quick.window import QuickDisplayWindow
 
-    stub = SimpleNamespace(flags=QuickWindowPolicy().flags, isVisible=display_owner.isVisible, winId=display_owner.winId)
+    stub = _STUBS.setdefault(id(display_owner), SimpleNamespace(
+        flags=QuickWindowPolicy().flags, isVisible=display_owner.isVisible, winId=display_owner.winId))
     return QuickDisplayWindow.set_settings_session_lowered(stub, lowered)
+
+
+def test_a_window_hidden_before_the_close_still_returns_to_the_topmost_band(qtbot, display_owner):
+    """8 Dec audit: the close skipped a hidden window, and Qt's show never restores the band, so a display window
+    hidden between the open and the close came back in the normal band, under other programs."""
+    owner = int(display_owner.winId())
+    assert _lower(display_owner, True) and not _topmost(owner)
+    display_owner.hide()
+    try:
+        assert _lower(display_owner, False) and _topmost(owner)
+    finally:
+        display_owner.show()
+        qtbot.waitUntil(display_owner.isExposed)
+    assert _topmost(owner)
+
+
+def test_control_a_window_hidden_at_the_open_is_left_alone_at_the_close(qtbot, display_owner):
+    display_owner.hide()
+    try:
+        assert not _lower(display_owner, True)
+        assert not _lower(display_owner, False)          # it was never lowered: nothing to return
+    finally:
+        display_owner.show()
+        qtbot.waitUntil(display_owner.isExposed)
+    assert _topmost(int(display_owner.winId()))
 
 
 def test_an_interactive_session_lets_settings_and_other_programs_come_over_the_displays(qtbot, display_owner):

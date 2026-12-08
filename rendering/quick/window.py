@@ -172,14 +172,21 @@ class QuickDisplayWindow(QQuickWindow):
     def set_settings_session_lowered(self, lowered: bool) -> bool:
         """While a live Settings session is open, a window its stays-on-top hint keeps on top leaves the topmost band,
         and returns at the close (R-279, ``core.windows.window_band``): Settings and the windows it opens in other
-        programs come over it. Native only (the Qt hint stays, nothing is re-created, moved or activated); a hidden
-        window, a window without the hint (its home band is the normal one, the return never raises it) or another
-        platform changes nothing. True when the band was set."""
-        if not self.flags() & Qt.WindowType.WindowStaysOnTopHint or not self.isVisible():
+        programs come over it. Native only (the Qt hint stays, nothing is re-created, moved or activated); a window
+        without the hint (its home band is the normal one, the return never raises it) or another platform changes
+        nothing. The open lowers a visible window only; the close returns exactly the windows the open lowered, hidden
+        since or not (Qt's show never restores the band: 8 Dec audit). True when the band was set."""
+        if not self.flags() & Qt.WindowType.WindowStaysOnTopHint:
+            return False
+        if lowered and not self.isVisible():
+            return False
+        if not lowered and not getattr(self, "_settings_session_band_lowered", False):
             return False
         from core.windows.window_band import set_topmost
 
-        return set_topmost(int(self.winId()), not lowered)
+        moved = set_topmost(int(self.winId()), not lowered)
+        self._settings_session_band_lowered = bool(lowered and moved)
+        return moved
 
     @property
     def display_identity(self) -> QuickDisplayIdentity:
