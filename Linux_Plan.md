@@ -94,19 +94,17 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
   no implicit API switch, photo-only/hard-cut degradation masquerading as native success, or restored Python
   renderer. Separate a WSLg/driver limit from a product defect.
-- [ ] **Name the Vulkan device in the product log (operator, 8 Dec: "Did it run hardware vulkan?"):** the 8 Dec
-  godzip run (`logs/evidence_chest/Linux_logse03be21d6f.zip`) logs only `[QUICK_BACKEND] Vulkan: the native core
-  0.1.0 (Qt 6.12.1) owns the instance`, so hardware Dozen (D3D12 on the RTX 4090) cannot be told from lavapipe.
-  It was Dozen: Debian's loader lists GPU0 "Microsoft Direct3D12 (NVIDIA GeForce RTX 4090)", discrete, Vulkan
-  1.2.305, driver Dozen (Mesa 25.0.7), and GPU1 llvmpipe (CPU); the Linux admission takes the first discrete device
-  of Vulkan 1.2 or later (`vulkan_context.cpp`), and a godzip RUN overrides no ICD (vulkaninfo, 8 Dec). The product
-  log should still say so: one `[VULKAN_DEVICE]` line from the core where it picks the physical device (name, type,
-  Vulkan API, driver, vendor and device ids; Python holds no device handle), batched into the next core build (with
-  8.3's hidden-host clear) with a child-process test that reads the line. Then attribute that run's scene_fps
-  (median 4.5, minimum 0.16, maximum 10.7 over 180 samples on two screens) between Dozen and WSLg presentation; §3's
-  real-GPU row stays the performance owner for physical desktops. The 8 Dec 21:33 run (`Linux_logs4df840eb35.zip`)
-  is the same path: scene_fps 1.5 to 7, no Vulkan error in any log; its kernel's `dxgkio_query_adapter_info: Ioctl
-  failed: -2` lines are WSL's dxg driver probing, present in every boot.
+- [ ] **The WSL run's Vulkan device and frame rate (operator, 8 Dec: "Did it run hardware vulkan?"):** it was Dozen:
+  Debian's loader lists GPU0 "Microsoft Direct3D12 (NVIDIA GeForce RTX 4090)", discrete, Vulkan 1.2.305, driver Dozen
+  (Mesa 25.0.7), and GPU1 llvmpipe (CPU); the Linux admission takes the first discrete device of Vulkan 1.2 or later
+  (`vulkan_context.cpp`), and a godzip RUN overrides no ICD (vulkaninfo, 8 Dec). Since ABI 62 (e27a94ff6) the core
+  logs `[VULKAN_DEVICE] <name> (<type>), Vulkan <x.y.z>, driver <name info> (<version>), vendor <id> device <id>` for
+  every device it makes, through Qt's log (the product's `screensaver_qml.log`); tested on Windows
+  (`test_the_hidden_host_round_passes_on_vulkan_and_names_its_device`). Left: read the line in the next godzip RUN's
+  zip, then attribute that run's scene_fps (8 Dec: median 4.5, minimum 0.16, maximum 10.7 over 180 samples on two
+  screens; 21:33: 1.5 to 7, no Vulkan error in any log; the kernel's `dxgkio_query_adapter_info: Ioctl failed: -2`
+  lines are WSL's dxg driver probing, present in every boot) between Dozen and WSLg presentation; §3's real-GPU row
+  stays the performance owner for physical desktops.
 - [ ] **The 8 Dec 21:33 RUN's keyring report (operator: "Keyring failed"):** unexplained. The helper's verdict went
   only to the RUN's console, which closed with the run; SRPSS never touched the keyring in that saver run (no
   `[PLATFORM] Secret Service` line), and the same RUN step reproduced afterward unlocks, its boot journal matching

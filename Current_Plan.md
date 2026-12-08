@@ -486,21 +486,14 @@ Checklist
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
-  - [ ] Side defect (8 Dec, found in the MSAA stills; the operator: "more important than it seems"): the far
-    horizon's hard white band and binary colour fringe are frame accumulation in the hidden host's Qt Quick target,
-    so harness stills only (evidence `visualizers/msaa_2x_vs_4x/20261208/fringe/accumulation_results.txt`). The core's
-    `createColorTarget` (`targets.cpp:67`) makes that target with `PreserveColorContents`, so Qt Quick's clear never
-    runs; under the stream player's transparent root every pixel an item leaves below alpha 1 sums its light frame
-    after frame (input 1: 147 alpha values; input 600: only 0, 254 and 255, colour the scene's divided by its alpha;
-    at alpha 0 the sky's glow plus or minus the dither saturates to 255 or stays 0). The bloom chain is clean (finite,
-    never negative); nothing divides by alpha. A window is cleared by Qt every frame and the Studio's snapshots draw
-    over an opaque backing, so the product is unaffected.
-    - [ ] Fix at the owner, in the next core build with Linux_Plan's `[VULKAN_DEVICE]` line: the hidden host's Qt
-      target clears at each frame's begin as a swapchain does (a `createColorTarget` choice, not a harness clear).
-      Test: a translucent item's frame at frame 1 and frame 50 of one record are equal (control: the 254 convergence
-      today). Then every P and L store whose frames hold translucent pixels is re-baselined (its frames change by
-      design; the reason names this box), and a decision that rested on a translucent still over a transparent root
-      since the player's root became transparent is re-taken.
+  - [ ] Side defect follow-up (8 Dec): Neon Lake's horizon band and colour fringe were frame accumulation in the
+    hidden host's Qt Quick target (harness stills only; the product never showed it), fixed at the owner in ABI 62
+    (e27a94ff6: the target clears every frame as a window's does) and confirmed on Neon Lake's input 600 (alpha graded
+    again, no saturated alpha-0 pixel, no band; evidence `visualizers/msaa_2x_vs_4x/20261208/fringe/abi62_confirm_results.txt`
+    and its contact sheets). Left: every P and L store compared on the ABI 62 module; a store that now differs only
+    where its frames hold translucent pixels is re-baselined (its frames change by design; the reason names ABI 62 and
+    this box), any other difference is a defect. Then a decision that rested on a translucent still over a transparent
+    root since the player's root became transparent is re-taken.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
@@ -558,8 +551,9 @@ Checklist
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (the split audited; step 6's prefetch audited, M1/M2
   fixed; priming's audit pending; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
-  1. Neon Lake's horizon fringe (8.3's side defect): resolved as the hidden host's uncleared Qt target (harness
-     only); its fix goes into the next core build with the `[VULKAN_DEVICE]` line, then the affected stores.
+  1. The ABI 62 store pass (8.3's side-defect follow-up): the hidden host's Qt target clears every frame since
+     e27a94ff6 (confirmed on Neon Lake), so every P and L store is compared on the 62 module and those differing
+     only at translucent pixels are re-baselined.
   2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer is in the session scratchpad's
      `imptrace`, its copy in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
   3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
