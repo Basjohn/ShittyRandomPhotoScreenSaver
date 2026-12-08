@@ -325,6 +325,20 @@ The route, all inside Debian:
 
 GPU-route runs are WSLg evidence (GPU through D3D12 translation), never native Linux driver or pacing evidence.
 
+Frame rates in WSL measure WSL's presentation, not SRPSS (8 Dec, evidence
+`linux/wsl_performance/20261208/results.txt`).
+
+- **Rendering is not the limit.** The core's hidden host renders on Dozen at about 1,800 fps, and a fixed GPU load
+  costs what it does on Windows (0.438 against 0.435 ms).
+- **Vulkan presentation is the limit.** With no DRM device, Dozen's window-system path copies every frame through
+  the CPU. A plain Qt Quick window with no SRPSS code presents at 5.1 fps at 3840x2160, 12.5 at 2560x1440 and 62
+  at 640x360; the saver's 5 fps on two such screens is that copy.
+- **OpenGL through the d3d12 driver presents better.** It holds 62 fps at 4K on Xvfb, and the saver ran at about
+  30 on the WSLg desktop, where WSLg's delivery to Windows (Weston, RDP) takes the rest.
+- **WSL users:** choose OpenGL in the Graphics Backend setting.
+- **Native Linux drivers** present without a CPU copy (NVIDIA's own driver, Mesa's RADV and ANV through DRI3 or
+  Wayland dmabuf). Their performance is proved only on a physical desktop (Linux_Plan section 3).
+
 ### GODZIP Foundry Linux RUN
 
 The Foundry's RUN tab has a **Linux** toggle (left of Refresh CLI). On, RUN launches
