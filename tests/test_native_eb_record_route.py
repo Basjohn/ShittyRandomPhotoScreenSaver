@@ -585,8 +585,10 @@ def _check_real_link_owns_the_arena(initial_mode):
         assert session_writer.name == arena.name and arena.writer_namespace() == session_writer.namespace, (
             "the worker's geometry writer is not attached to the link's arena")
         deadline = time.monotonic() + _WAIT_SECONDS
-        while not session_writer.writes:
-            assert time.monotonic() < deadline, f"the worker wrote no geometry within {_WAIT_SECONDS} s"
+        # The worker thread counts a write inside before_publish; its keys become the named lineage only at
+        # published(), so wait for both (reading between them saw no named key: 1 run in 20 under GPU load, 8 Dec).
+        while not (session_writer.writes and session_writer._named):
+            assert time.monotonic() < deadline, f"the worker wrote and published no geometry within {_WAIT_SECONDS} s"
             clock[0] += .05
             _pump(rig, .01)
         assert any(arena.holds(key) for key in session_writer._named.values()), (
