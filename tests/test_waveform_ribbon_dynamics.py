@@ -36,8 +36,10 @@ def controls():
 
 
 def primed(c=None):
+    from core.waveform_ribbon_dynamics import PRIME_KNOTS_PER_STEP
     model = WaveformDynamics(c or controls())
-    for _ in range(64):model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)
+    for _ in range(-(-model.ring.capacity//PRIME_KNOTS_PER_STEP)):
+        model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)
     assert model.ready and model.time==0.
     return model
 
@@ -429,3 +431,32 @@ def test_flow_rule_share_is_the_largest_share_meeting_both_bounds():
             assert share == pytest.approx(1.)
         assert excess(share,swell) <= 1.+1e-9
     assert bound_cases >= 10
+
+
+def test_the_priming_rate_changes_only_when_the_model_is_ready(monkeypatch):
+    """Step 6 (8 Dec): a new model primes its idle history ``PRIME_KNOTS_PER_STEP`` (32) knots a logical step, ready
+    after 8 steps instead of the former 4 a step's 64 (D1: Waveform's whole 711 ms entry hold). The knots are the same
+    whatever the rate, and so is the model from ``ready`` on: the same live inputs give equal snapshots, so the reaction
+    to music is unchanged. Control: other live inputs give other snapshots (the comparison is not vacuous)."""
+    import core.waveform_ribbon_dynamics as dyn
+
+    production = dyn.PRIME_KNOTS_PER_STEP
+
+    def run(per, lift=0.):
+        monkeypatch.setattr(dyn, 'PRIME_KNOTS_PER_STEP', per)
+        model = WaveformDynamics(controls())
+        steps = 0
+        while not model.ready:
+            model.advance(1/90, bands=(0., 0., 0.), intensity=0., presence=0.)
+            steps += 1
+        history = model.ring.packet().payload
+        live = [model.advance(1/90, bands=(.2+.01*i+lift, .5, .3), intensity=.6, presence=1.,
+                              hit=1. if i % 7 == 0 else 0.) for i in range(40)]
+        return steps, history, [(s.packet.payload, tuple(s.drives)) for s in live]
+
+    assert production == 32
+    slow, fast = run(4), run(production)
+    assert (slow[0], fast[0]) == (64, 8)
+    assert fast[1] == slow[1]
+    assert fast[2] == slow[2]
+    assert run(production, lift=.3)[2] != fast[2]

@@ -18,7 +18,9 @@ No live saver, load run, audible playback or operator intervention is needed for
   are leads only. Do not combine them into a current baseline or assume GPU work limits live draw rate.
 - Accepted Waveform L/P uses the frozen LF fixture SHA
   `96de67d43ff77906d80d8cc332efd6d44e348228cfe184917b724d792ce82048`. Its 63 undrawn priming inputs are legitimate.
-  Exact native draw checks proved there are no extra texture-wait material frames; do not retune/remove priming.
+  Exact native draw checks proved there are no extra texture-wait material frames. Priming was retuned on the
+  operator's go-ahead (8 Dec, step 6: 32 idle knots a step, not 4; Current_Plan.md 8.W (b)): a new capture from
+  this fixture has 7 undrawn priming inputs, not 63; captures made before it keep their 63.
 - The retained 900-input expanded delivery has 837 drawn inputs, 569,152 bytes per record and 476,380,224 record bytes.
   This is a concrete byte count, not proof of avoidable copying or a live bandwidth bottleneck. Trace construction,
   publication and consumption separately before proposing a schema/transport change.

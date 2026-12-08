@@ -604,6 +604,14 @@ class _PacketTerms:
         return cached[2],cached[3]
 
 
+#: Idle knots primed per logical step before a new model is ready (step 6, 8 Dec): with the ring's 256, ready after
+#: 8 steps (~89 ms at the 90 Hz cadence; 4 a step held Waveform's entry 64 steps, 711 ms, the whole of D1's entry gap).
+#: Bounded per step, not the whole history at once: the model is built inside its first logical step, and the history
+#: costs ~0.23 ms a knot (32: ~7.3 ms of the 11.11 ms step). A fixed count, never a time budget: replays and the
+#: worker's identity gates need the same steps primed on every machine.
+PRIME_KNOTS_PER_STEP = 32
+
+
 class WaveformDynamics:
     def __init__(self, controls: HybridControls):
         self.controls = controls
@@ -738,7 +746,7 @@ class WaveformDynamics:
         if not self.ready:
             # A bounded activation preparation step, not replayed/catch-up audio. Remain at the initial state until
             # the idle history is complete; prepared reveal cannot expose provisional head/tail segments.
-            stop = min(self.ring.capacity,self._primed+4)
+            stop = min(self.ring.capacity,self._primed+PRIME_KNOTS_PER_STEP)
             for index in range(self._primed,stop):
                 when = (index-(self.ring.capacity-1))/c.scene.flow.knot_hz
                 self._append(when,c.scene.flow.speed*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when,

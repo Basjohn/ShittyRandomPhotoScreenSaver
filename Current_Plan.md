@@ -293,11 +293,22 @@ Checklist
     `WaveformRibbonModel` primes its 256-knot idle history 4 knots a logical step (`core/waveform_ribbon_dynamics.py`,
     "a bounded activation preparation step"): 64 steps x 11.11 ms = 711 ms held, for 74 ms of CPU in all (worst
     step 14 ms, the first). The render side is not it (`native_warm`: 29 pipelines created in 8.7 ms, primed 31.7).
-  - [ ] Next (step 6): prime the whole idle history when the model is built (the worker's configure, off the logical
-    cadence, under the outgoing fade: ~74 ms there instead of 64 held steps). The same knots in the same order (the
-    idle history is a function of the index alone); the live reaction to music unchanged (the store compare: frames
-    equal after the 64-step shift); replay baselines that start at activation move by that shift (record it). Bar:
-    Waveform's D1 entry gap ~810 -> about the other modes' (~100 ms), then (b)'s audit and its D1 run.
+  - [~] The priming hold (step 6; the operator's go-ahead 8 Dec, superseding the Waveform performance note's "do not
+    retune priming"): `PRIME_KNOTS_PER_STEP` 4 -> 32, so a new model is ready after 8 logical steps (~89 ms) instead
+    of 64 (711 ms). Not all at once: the model is built inside the first logical step (the frame runtime's `advance`),
+    so the whole history there would be one ~58 ms step; 32 knots cost 7.3 ms a step here (0.23 ms a knot), inside the
+    11.11 ms step. A fixed count, never a time budget (replays and the worker's identity gates need the same steps
+    primed on every machine). The same knots in the same order (the idle history is a function of the index alone),
+    and the model's state at `ready` is the same, so the live reaction to music is unchanged from there (test: the
+    same live inputs after either priming give equal snapshots); replays that start at activation draw from their
+    8th input, not their 64th (their undrawn priming inputs 63 -> 7). Built 8 Dec
+    (`test_the_priming_rate_changes_only_when_the_model_is_ready`: 64 -> 8 steps, the same history, equal live
+    snapshots, a control; the 809 Waveform and ribbon tests green). D1, all nine modes switched in turn
+    (`visualizers/devcurve/live_check/20261208_priming32_all_modes_d1`): Waveform's entry gap 963 -> 409 ms, its
+    switch 1599 -> 1060 ms; the others as before (sphere 88, Extruded Spectrum 95, Neon Lake 248, EB 299, spectrum 71,
+    oscilloscope 87, bubble 102, devcurve 85). What remains of Waveform's is no GUI work (no GUI-thread Python run of
+    30 ms) but Qt's own render pass stalling 248 ms at the program change, the Neon Lake/EB class (the box below).
+    Pending: its audit.
   - [ ] PyOpenGL contamination of the native path (D1 import trace: no mode's entry pays for PyOpenGL, because the
     app's startup has already loaded it; three native paths import it): (1) Extruded Bubble's `rendering/native/extruded_bubble_shaders.py` takes its shader text from
     `rendering.gl_programs.extruded_bubble_program`, the Python GL program (imports `OpenGL.GL`: 1.1 s cold alone,
