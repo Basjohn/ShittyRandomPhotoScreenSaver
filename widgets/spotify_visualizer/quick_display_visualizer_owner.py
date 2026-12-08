@@ -393,6 +393,8 @@ class QuickDisplayVisualizerOwner:
         self._configure_services: dict[str, Any] = {}
         # The app's ThreadManager, kept from ``configure``: a mode's first-entry preparation runs on its IO pool.
         self._thread_manager: Any | None = None
+        # A mode preparation this owner started (``native_route.prepare_mode``), released once its transition settles.
+        self._preparation_held = False
         # Slice 5.5: a hidden activation's commit in flight (its reply binds the target), a first bind waiting for the
         # configure's reply, and the recovery's deadline stage (0 none, 1 the replacement, 2 after the fallback).
         self._worker_commit: dict[str, Any] | None = None
@@ -1971,6 +1973,10 @@ class QuickDisplayVisualizerOwner:
             return False
         phase = self._mode_transition_phase
         if phase == "idle":
+            if self._preparation_held:
+                # The request settled, committed (its program took what it needed while fading in) or abandoned:
+                # nothing prepared for it is kept (audit 8 Dec, M1).
+                self._release_preparation()
             if self._worker is not None and self._worker_identity is None:
                 return False                          # the engine worker's identity is not bound yet (its reply is)
             return self._sync.sync_latest()
@@ -2250,7 +2256,7 @@ class QuickDisplayVisualizerOwner:
             try:
                 from rendering.quick.visualizer.native_route import prepare_mode
 
-                prepare_mode(target, self._thread_manager)
+                self._preparation_held = prepare_mode(target, self._thread_manager) or self._preparation_held
             except Exception:
                 logger.exception("[SPOTIFY_VIS] Could not start %s's preparation", target)
         return True
@@ -3188,9 +3194,20 @@ class QuickDisplayVisualizerOwner:
                          "in %d ms) mode=%s", _ACTIVATION_TRANSACTION_DEADLINE_MS, self._controller.mode_id)
         self._signal_transition_failure("deadline:" + phase)
 
+    def _release_preparation(self) -> None:
+        self._preparation_held = False
+        try:
+            from rendering.quick.visualizer.native_route import release_preparations
+
+            release_preparations()
+        except Exception:
+            logger.exception("[SPOTIFY_VIS] Could not release a mode preparation")
+
     def retire(self) -> bool:
         if self._retired:
             return False
+        if self._preparation_held:
+            self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
         # Disarm the queued one-shot before touching Qt/engine retirement roots;
         # even a failed logical join must not make a stale transition callback

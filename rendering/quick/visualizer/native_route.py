@@ -633,53 +633,74 @@ def _waveform_target_sizes(snapshot: Any, settings: dict) -> dict:
     return waveform_sizes(snapshot)
 
 
-def _prepare_waveform() -> None:
-    """Waveform's first-entry work off the GUI thread (step 6, D1 8 Dec: its entry's longest swap gap 945 ms): the
-    modules its program, settings and record read, and its floor maps' decode (``waveform_plan.prefetch_floor_images``,
-    the shipped maps: ``Floor``'s; a recipe naming others decodes its own at the send, as before)."""
-    import core.visualizer_engine.waveform_native_schema  # noqa: F401  (the record's writer, the GUI's first frame)
-    import rendering.quick.visualizer.implementations.waveform_ribbon  # noqa: F401
-    from core.waveform_ribbon_scene import Floor
-    from rendering.quick.scene3d.waveform_plan import prefetch_floor_images
+def _prepare_waveform() -> Callable[[], None]:
+    """Waveform's first-entry work off the GUI thread (step 6, D1 8 Dec: its entry's longest swap gap 945 ms). Here, on
+    the GUI thread, only the floor decode's reservation (``waveform_prefetch``, standard library only). Returned, for
+    the pool: the modules its program, settings and record read, then the reserved decode of the shipped maps
+    (``Floor``'s; a recipe naming others decodes its own at the send, as before)."""
+    from rendering.quick.scene3d import waveform_prefetch
 
-    prefetch_floor_images(Floor())
+    reservation = waveform_prefetch.reserve()
+
+    def work() -> None:
+        import core.visualizer_engine.waveform_native_schema  # noqa: F401  (the record's writer, the GUI's first frame)
+        import rendering.quick.visualizer.implementations.waveform_ribbon  # noqa: F401
+
+        if reservation is not None:
+            from core.waveform_ribbon_scene import Floor
+            from rendering.quick.scene3d.waveform_plan import prefetched_floor_images
+
+            waveform_prefetch.fill(reservation, lambda: prefetched_floor_images(Floor()))
+
+    return work
 
 
 #: Step 6: a mode's first-entry work its program would otherwise do on the GUI thread (module imports, resource
 #: decodes), run on the app's IO pool when the mode's activation is requested (``prepare_mode``: the outgoing mode's
-#: fade-out, ~0.3 s, covers it). Each guesses nothing it cannot check: a miss costs only the work done as before.
-MODE_PREPARE: dict[str, Callable[[], None]] = {"waveform_ribbon": _prepare_waveform}
+#: fade-out, ~0.3 s, covers it). Each entry reserves on the GUI thread what its program will take and returns the
+#: pool's work. Each guesses nothing it cannot check: a miss costs only the work done as before.
+MODE_PREPARE: dict[str, Callable[[], Callable[[], None]]] = {"waveform_ribbon": _prepare_waveform}
 
 
 def _discard_waveform() -> None:
-    plan = sys.modules.get("rendering.quick.scene3d.waveform_plan")     # never loaded: nothing was prepared
-    if plan is not None:
-        plan.discard_floor_prefetch()
+    prefetch = sys.modules.get("rendering.quick.scene3d.waveform_prefetch")     # never loaded: nothing prepared
+    if prefetch is not None:
+        prefetch.discard()
 
 
-#: What a mode's preparation holds until its program takes it, dropped when another mode's activation is requested
-#: (a superseded request never keeps its decoded resources).
+#: What a mode's preparation holds until its program takes it: dropped when another mode's activation is requested,
+#: and by ``release_preparations`` once the requesting owner's transition settles (committed or abandoned) or it
+#: retires (audit 8 Dec, M1: an abandoned request held ~25 MB of floor maps).
 MODE_DISCARD: dict[str, Callable[[], None]] = {"waveform_ribbon": _discard_waveform}
 
 
-def prepare_mode(mode_id: str, thread_manager: Any | None) -> None:
+def release_preparations() -> None:
+    """Drop every mode's untaken preparation (``MODE_DISCARD``)."""
+    for discard in MODE_DISCARD.values():
+        discard()
+
+
+def prepare_mode(mode_id: str, thread_manager: Any | None) -> bool:
     """Start ``mode_id``'s preparation (``MODE_PREPARE``) on ``thread_manager``'s IO pool; nothing for a mode without
     one, or without a manager (the program then does that work itself, as before). Its failure is logged and changes
-    nothing in the same way. Every other mode's untaken preparation is dropped first (``MODE_DISCARD``)."""
+    nothing in the same way. Every other mode's untaken preparation is dropped first (``MODE_DISCARD``). True when a
+    preparation started (its owner releases it once its transition settles: ``release_preparations``)."""
     for other, discard in MODE_DISCARD.items():
         if other != str(mode_id):
             discard()
     prepare = MODE_PREPARE.get(str(mode_id))
     if prepare is None or thread_manager is None:
-        return
+        return False
+    work = prepare()
 
     def run() -> None:
         try:
-            prepare()
+            work()
         except Exception:
             logger.exception("[NATIVE_ROUTE] %s's preparation failed (its program does that work itself)", mode_id)
 
     thread_manager.submit_io_task(run)
+    return True
 
 
 def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:

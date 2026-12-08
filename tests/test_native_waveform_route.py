@@ -235,6 +235,16 @@ def test_waveforms_first_entry_never_imports_the_gl_renderer():
     assert ribbon_bursts.BURST_QUAD == waveform_plan.BURST_QUAD
 
 
+class _HeldPool:
+    """An IO pool that holds its work until the test runs it (a queue the send overtakes)."""
+
+    def __init__(self) -> None:
+        self.work: list = []
+
+    def submit_io_task(self, func):
+        self.work.append(func)
+
+
 def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkeypatch, thread_manager):
     """Step 6: Waveform's preparation decodes the floor maps on the app's IO pool (never a raw thread); the send takes that decode once (the
     same arrays), waits for it while it runs (never decoding twice), and decodes itself when nothing was prefetched."""
@@ -244,6 +254,7 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
 
     from core.waveform_ribbon_scene import Floor
     from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
     from rendering.quick.visualizer import native_route
 
     calls: list = []
@@ -256,12 +267,12 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
         return real(floor)
 
     monkeypatch.setattr(plan, "_decode_floor_images", slow)
-    # An earlier activation's prefetch, never taken, is the hand-off this test exercises: start without one.
-    monkeypatch.setattr(plan, "_FLOOR_PREFETCH", {})
-    native_route.prepare_mode("waveform_ribbon", None)        # no manager: nothing starts (the program decodes)
+    # An earlier activation's untaken reservation is the hand-off this test exercises: start without one.
+    monkeypatch.setattr(waveform_prefetch, "_RESERVED", None)
+    assert native_route.prepare_mode("waveform_ribbon", None) is False   # no manager: nothing starts (the program decodes)
     threading.Event().wait(0.2)
-    assert not calls and not plan._FLOOR_PREFETCH
-    native_route.prepare_mode("waveform_ribbon", thread_manager)  # the pool: imports, then the decode (held)
+    assert not calls and not waveform_prefetch.pending()
+    assert native_route.prepare_mode("waveform_ribbon", thread_manager)  # the pool: imports, then the decode (held)
     for _ in range(200):
         if calls:
             break
@@ -274,18 +285,60 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
     assert taker.is_alive() and not taken                    # waiting for the decode in flight, not decoding again
     release.set()
     taker.join(10)
-    assert len(calls) == 1 and taken
-    inline = plan.floor_images(Floor())                       # nothing pending now: decoded here
+    assert len(calls) == 1 and taken and not waveform_prefetch.pending()
+    inline = plan.floor_images(Floor())                       # nothing reserved now: decoded here
     assert len(calls) == 2 and set(inline) == set(taken[0]) == {"albedo", "roughness", "slope"}
     for name in inline:
         assert np.array_equal(inline[name][0], taken[0][name][0]) and inline[name][1:] == taken[0][name][1:]
-    native_route.prepare_mode("devcurve", thread_manager)     # no preparation: nothing starts
-    assert len(calls) == 2 and not plan._FLOOR_PREFETCH
-    native_route.prepare_mode("waveform_ribbon", thread_manager)   # a request superseded before its program took it
-    for _ in range(200):
-        if plan._FLOOR_PREFETCH:
-            break
-        threading.Event().wait(0.05)
-    assert plan._FLOOR_PREFETCH
-    native_route.prepare_mode("devcurve", thread_manager)     # the next request drops the decode: nothing kept
-    assert not plan._FLOOR_PREFETCH
+    assert native_route.prepare_mode("devcurve", thread_manager) is False     # no preparation: nothing starts
+    assert len(calls) == 2 and not waveform_prefetch.pending()
+
+
+def test_a_prepared_decode_never_runs_after_its_send_or_outlives_its_request(monkeypatch):
+    """Audit 8 Dec. M2: a send that overtakes the pool's queue cancels the reservation and decodes itself; the queued
+    fill then does nothing (never a second decode, never maps held after the send). M1: a reservation is dropped when
+    another mode's activation is requested or the owner releases it (its transition settled), and its fill does nothing."""
+    from core.waveform_ribbon_scene import Floor
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
+    from rendering.quick.visualizer import native_route
+
+    calls: list = []
+    monkeypatch.setattr(plan, "_decode_floor_images", lambda floor: calls.append(floor) or {"albedo": None})
+    monkeypatch.setattr(waveform_prefetch, "_RESERVED", None)
+    pool = _HeldPool()
+    assert native_route.prepare_mode("waveform_ribbon", pool) and waveform_prefetch.pending()
+    assert native_route.prepare_mode("waveform_ribbon", pool)            # a repeat request reserves nothing more
+    assert plan.floor_images(Floor()) == {"albedo": None} and len(calls) == 1   # the send overtook the queue
+    assert not waveform_prefetch.pending()
+    for work in pool.work:
+        work()                                                            # the queued preparations run late
+    assert len(calls) == 1 and not waveform_prefetch.pending()           # imports only: the fill was cancelled
+
+    pool.work.clear()
+    assert native_route.prepare_mode("waveform_ribbon", pool) and waveform_prefetch.pending()
+    native_route.release_preparations()                                   # the request settled without a send
+    assert not waveform_prefetch.pending()
+    assert native_route.prepare_mode("waveform_ribbon", pool) is True    # a fresh request after the release reserves
+    assert native_route.prepare_mode("devcurve", pool) is False and not waveform_prefetch.pending()   # superseded
+    for work in pool.work:
+        work()
+    assert len(calls) == 1 and not waveform_prefetch.pending()           # neither dropped reservation decoded
+
+
+def test_the_owner_releases_its_preparation_once_its_transition_settles(monkeypatch):
+    """M1's owner side: an owner holding a preparation releases it at its first idle sync (the request committed and
+    its program took the maps, or it was abandoned); one holding none releases nothing (never another owner's)."""
+    from rendering.quick.visualizer import native_route
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    released: list = []
+    monkeypatch.setattr(native_route, "release_preparations", lambda: released.append(True))
+    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    owner._retired, owner._worker, owner._worker_identity = False, None, None
+    owner._sync = SimpleNamespace(sync_latest=lambda: True)
+    owner._preparation_held = True
+    owner._mode_transition_phase = "idle"
+    assert owner._sync_present_transaction() is True
+    assert released == [True] and owner._preparation_held is False
+    assert owner._sync_present_transaction() is True and released == [True]

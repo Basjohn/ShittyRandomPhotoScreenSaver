@@ -277,14 +277,24 @@ Checklist
   carry its textures' generation first.
   (b) [~] Waveform's first entry off the GUI thread (step 6, 8 Dec): `waveform_plan` owns `SCENE_SAMPLES`,
   `BURST_QUAD` and `floor_vertices`, so the native route never imports the GL renderer (its Waveform imports ~0.7 s
-  cold -> 0.11 s), and `native_route.prepare_mode` (`MODE_PREPARE`: the record's modules and
-  `waveform_plan.prefetch_floor_images`) runs on a worker thread from the activation request, the floor maps' decode
-  taken once by `floor_images`. D1 (devcurve, eight switches, recorded music): Waveform's entry largest swap gap
+  cold -> 0.11 s), and `native_route.prepare_mode` (`MODE_PREPARE`: the record's modules and the floor maps' decode)
+  runs on the app's IO pool from the activation request, the decode taken once by `floor_images`. D1 (devcurve, eight switches, recorded music): Waveform's entry largest swap gap
   945 -> 963 ms, unchanged, because the gap was never GUI work (attributed 8 Dec, below); the GUI stall stacks lose the
   207 ms import stall in `waveform_program`, and the whole scene's worst frame at the entry (PERF_HUD `dt_max_ms`)
   302 -> 170 and 127 ms (single runs). Kept, not reverted: once the priming hold below is gone, these ~0.2-0.4 s of
-  GUI work (the floor decode 120-220 ms, the imports) would sit on the entry's critical path. Not accepted until its
-  audit (a thread started at activation: Opus Medium, lifecycle) and a D1 entry run after the hold's fix.
+  GUI work (the floor decode 120-220 ms, the imports) would sit on the entry's critical path. Not accepted until a D1
+  entry run after the hold's fix.
+  - [~] Audited 8 Dec (Opus Medium, lifecycle); fixed the same day. M1: an abandoned Waveform request held its
+    decoded floor maps (~25 MB) until the next Waveform entry. M2: a fill that ran after its send decoded the
+    maps a second time and held them. Now one reservation (`rendering/quick/scene3d/waveform_prefetch`,
+    standard library only, so the GUI thread's cost at the request is the reservation) settles who decodes through
+    its `Future`: the send cancels a pending one and decodes itself, waits for a running one, uses a done one whose
+    key is its floor; a cancelled fill does nothing. The owner releases what it prepared at its first idle sync
+    (committed or abandoned) and at retire (`release_preparations`); another mode's request drops it as before.
+    Tests: `tests/test_native_waveform_route.py` (taken once and waited in flight; a send overtaking the queue, the
+    late fill a no-op; release and supersede; the owner's idle release). L1, accepted: with two displays, one
+    owner's request or release drops another display's Waveform reservation; that send then decodes on the GUI
+    thread, as before step 6 (no leak, no double decode).
   - Attribution (8 Dec, D1; tools and README in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`:
     a per-process import trace, a 10 ms GUI-thread sampler, the frame trace's events per switch). During Waveform's
     810 ms gap Qt renders the scene throughout (~110 fps), the worker publishes, the GUI sends every update; only
@@ -493,8 +503,8 @@ Checklist
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - Checkpoint 8 Dec (weekly 93 %, ceiling raised to 97 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
-  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` committed (audits pending: priming, step 6's prefetch
-  at Opus Medium, the split); 8.4's formation fix `[~]` (EB's L and P to re-baseline with its reason, then its
+  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` committed (audits: the split done; step 6's prefetch
+  done and its M1/M2 fixed; priming pending); 8.4's formation fix `[~]` (EB's L and P to re-baseline with its reason, then its
   audit). Next: the Neon Lake/EB render-thread stall box in 8.W (b), Waveform's stale store. Then 8.3 Neon
   Lake (its 7.5 ms 4K scene run needs a per-pass split inside a target run), 8.W (c) on the operator's yes for
   `--load game60`, 8.V. D1 is connected (8 Dec): the D1 session list's checks can run.

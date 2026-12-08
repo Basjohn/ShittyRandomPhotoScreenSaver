@@ -15,8 +15,6 @@ volumes', world field's and yielding floor's own members are their owners' (``Ri
 from __future__ import annotations
 
 import struct
-import threading
-from concurrent.futures import Future
 
 from types import SimpleNamespace
 
@@ -27,6 +25,7 @@ from core.waveform_ribbon_scene import FLOOR_CONTACT, SPEC
 from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.scene3d import scene_samples
 from rendering.gl_programs.reflection import mirror_view
+from rendering.quick.scene3d import waveform_prefetch
 
 # Travel Direction's x mirror from the history axis into the world: one read-only constant, not rebuilt every frame.
 HISTORY_X_MIRROR = np.diag((-1., 1., 1., 1.))
@@ -48,47 +47,26 @@ def floor_vertices() -> bytes:
     return b''.join(struct.pack('3f', *c) for c in corners)
 
 
-#: Step 6: floor maps decoded ahead of their send (``prefetch_floor_images``), by map set, each taken once.
-_FLOOR_PREFETCH: dict[tuple[str, str, str], Future] = {}
-_FLOOR_PREFETCH_LOCK = threading.Lock()
-
-
-def _floor_maps(floor) -> tuple[str, str, str]:
+def floor_maps(floor) -> tuple[str, str, str]:
+    """The key of ``floor``'s maps (the prefetch's and the native route's resources')."""
     return (str(floor.albedo), str(floor.roughness), str(floor.height))
 
 
-def prefetch_floor_images(floor) -> None:
-    """Decode ``floor``'s maps now, in the calling thread (step 6: the native route's preparation worker, started at
-    Waveform's activation request, so the GUI thread never decodes them): the next :func:`floor_images` of the same maps
-    takes the result, waiting for it while it is still being decoded, so they are never decoded twice and nothing is
-    kept once taken. A prefetch of maps already pending does nothing."""
-    key = _floor_maps(floor)
-    future: Future = Future()
-    with _FLOOR_PREFETCH_LOCK:
-        if key in _FLOOR_PREFETCH:
-            return
-        _FLOOR_PREFETCH[key] = future
-    try:
-        future.set_result(_decode_floor_images(floor))
-    except BaseException as exc:       # the taker raises it, as its own decode would
-        future.set_exception(exc)
-
-
-def discard_floor_prefetch() -> None:
-    """Drop every untaken prefetch (its activation was superseded before Waveform's program took it): the decoded maps
-    are never kept past the request they were made for. A decode still running finishes into a future nobody holds."""
-    with _FLOOR_PREFETCH_LOCK:
-        _FLOOR_PREFETCH.clear()
-
-
 def floor_images(floor) -> dict:
-    """The floor's maps (a prefetched decode of the same maps is taken, waited for if still running; else decoded here):
-    see :func:`_decode_floor_images`."""
-    with _FLOOR_PREFETCH_LOCK:
-        future = _FLOOR_PREFETCH.pop(_floor_maps(floor), None)
-    if future is not None:
-        return future.result()
+    """The floor's maps: the activation request's reserved decode (``waveform_prefetch``) when it is of the same maps
+    (waited for while it runs; cancelled and done here when it has not started); else decoded here. See
+    :func:`_decode_floor_images`."""
+    future = waveform_prefetch.take()
+    if future is not None and not future.cancel():
+        key, maps = future.result()
+        if key == floor_maps(floor):
+            return maps
     return _decode_floor_images(floor)
+
+
+def prefetched_floor_images(floor) -> tuple[tuple[str, str, str], dict]:
+    """``floor``'s key and maps, decoded in the calling thread (``waveform_prefetch.fill``'s decode, on the pool)."""
+    return floor_maps(floor), _decode_floor_images(floor)
 
 
 def _decode_floor_images(floor) -> dict:
