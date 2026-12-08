@@ -35,6 +35,14 @@ def test_the_session_spec_takes_edit_still_and_drain_and_keeps_the_old_expects()
     assert parse_settings_session("cycles=1")["drain_ms"] == edits.DEFAULT_DRAIN_MS
 
 
+def test_pill_names_the_mode_only_the_modepill_edit_clicks():
+    spec = parse_settings_session("cycles=1,edit=modepill,pill=waveform_ribbon,expect=close-apply")
+    assert (spec["edit"], spec["pill"]) == ("modepill", "waveform_ribbon")
+    assert parse_settings_session("cycles=1,edit=modepill,expect=close-apply")["pill"] == ""
+    with pytest.raises(ValueError):
+        parse_settings_session("cycles=1,edit=family,pill=waveform_ribbon,expect=rebuild")
+
+
 @pytest.mark.parametrize("text", [
     "expect=live",                                    # an edit expectation needs an edit script
     "edit=family",                                    # an edit script needs an edit expectation

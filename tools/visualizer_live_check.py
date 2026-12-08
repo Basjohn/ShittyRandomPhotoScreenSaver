@@ -109,7 +109,7 @@ from tools.live_check_view_orbit import (  # noqa: E402  (stdlib-only at import)
     analyse_view_orbit, parse_orbit_reset, print_view_orbit,
 )
 from tools.live_check_settings_session import (  # noqa: E402  (stdlib-only at import)
-    analyse_settings_session, parse_settings_session, print_settings_session,
+    OPTIONS as SETTINGS_SESSION_OPTIONS, analyse_settings_session, parse_settings_session, print_settings_session,
 )
 from tools.live_check_stills import analyse_stills, parse_stills, print_stills  # noqa: E402  (stdlib-only at import)
 from tools import live_check_display_guard  # noqa: E402  (stdlib-only at import)
@@ -819,6 +819,14 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
                                          memory_probe=probe)
         driver.install()
         atexit.register(driver.finish)
+    still_driver = None
+    if stills:
+        # Full-resolution grabs of the shown display (tools/live_check_stills.py): a stills run, never T's. One driver
+        # a run: a Settings session's own stills go through it too, so one stills.json lists both (installed below, in
+        # its place among the engine patches).
+        from tools.live_check_stills import StillsDriver
+
+        still_driver = StillsDriver(stills, began=began, out_dir=out, frames=still_frames, gap_ms=still_gap_ms)
     if settings_session:
         # Open/browse/close cycles on the real Settings path, nothing patched out (tools/live_check_settings_session.py).
         from tools.live_check_settings_roundtrip import RoundTripMemoryProbe
@@ -826,7 +834,7 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
 
         probe = RoundTripMemoryProbe(roundtrip_memory, out_dir=out) if roundtrip_memory else None
         session_runner = SettingsSessionDriver(settings_session, began=began, state_path=out / "settings_session.json",
-                                               out_dir=out, memory_probe=probe, display=display)
+                                               out_dir=out, memory_probe=probe, display=display, stills=still_driver)
         session_runner.install()
         atexit.register(session_runner.finish)
     if mode_switch:
@@ -848,11 +856,7 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
         orbiter = ViewOrbitDriver(orbit_reset, began=began, state_path=out / "view_orbit.json")
         orbiter.install()
         atexit.register(orbiter.finish)
-    if stills:
-        # Full-resolution grabs of the shown display (tools/live_check_stills.py): a stills run, never T's.
-        from tools.live_check_stills import StillsDriver
-
-        still_driver = StillsDriver(stills, began=began, out_dir=out, frames=still_frames, gap_ms=still_gap_ms)
+    if still_driver is not None:
         still_driver.install()
         atexit.register(still_driver.finish)
     if transition_session:
@@ -1252,12 +1256,7 @@ def parse_app_arg(text: str) -> str:
 
 def _session_text(spec: dict) -> str:
     """The parsed ``--settings-session`` spec as the option text the runner parses again."""
-    names = {"cycles": "cycles", "dwell_ms": "dwell", "settle_ms": "settle", "browse": "browse", "first_s": "first",
-             "reopen": "reopen", "negative": "negative", "expect": "expect", "cycle_timeout_s": "timeout",
-             "control": "control", "grow": "grow", "variant": "variant", "maps": "maps",
-             "hold_ms": "hold", "hold_cycle": "hold_cycle", "transition": "transition",
-             "census": "census", "tab_first": "tab_first", "exit": "exit",
-             "edit": "edit", "still": "still", "drain_ms": "drain", "resume_s": "resume", "mix": "mix"}
+    names = {field: option for option, (field, _kind) in SETTINGS_SESSION_OPTIONS.items()}
     return ",".join(f"{names[key]}={value}" for key, value in spec.items())
 
 

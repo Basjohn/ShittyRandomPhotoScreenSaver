@@ -335,9 +335,10 @@ def _stored_preset(manager, mode_id: str) -> int | None:
         return None
 
 
-def make_pill_edit(dialog, manager) -> dict:
+def make_pill_edit(dialog, manager, prefer: str = "") -> dict:
     """``modepill``: the Visualizers tab's real visit, its entry view recorded, then another admitted mode's pill clicked
-    (the tab's own save writes the mode). Never raises; what could not be done is the record's ``error``."""
+    (the tab's own save writes the mode): ``prefer`` (``pill=MODE``) when given, else the first. Never raises; what could
+    not be done is the record's ``error``."""
     from core.settings.stored_values import same_stored_value
     from core.settings.visualizer_mode_registry import is_mode_available_on_backend
 
@@ -363,7 +364,10 @@ def make_pill_edit(dialog, manager) -> dict:
         if not choices:
             record["error"] = "no other admitted Visualizer mode has a pill and a renderer"
             return record
-        target = choices[0]
+        if prefer and prefer not in choices:
+            record["error"] = f"pill={prefer} is not another admitted Visualizer mode with a pill and a renderer"
+            return record
+        target = prefer or choices[0]
         record.update(old=old, new=target, mode=target, note="the Visualizers tab's pill (the tab's own save)")
         observe = getattr(manager, "observe_store_changes", None)
         remove = observe(lambda keys, _previous=None: seen.append(sorted(str(k) for k in keys))) if callable(observe) else None

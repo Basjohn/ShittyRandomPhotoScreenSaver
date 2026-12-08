@@ -85,7 +85,7 @@ DEFAULTS = {"cycles": 3, "dwell_ms": 1500, "settle_ms": 1500, "browse": 2, "firs
             "negative": "", "expect": "preserved", "cycle_timeout_s": 90.0, "control": 0, "grow": 0,
             "variant": "", "maps": 0, "hold_ms": 0, "hold_cycle": 1, "transition": 0,
             "census": 0, "tab_first": 0, "exit": 0, "edit": "", "still": 1, "drain_ms": DEFAULT_DRAIN_MS, "resume_s": 0.0,
-            "mix": 0}
+            "mix": 0, "pill": ""}
 
 # A bounded script in the existing driver, with a single current-run warm baseline. No profile values are authored here.
 MIXED_RECIPES = (
@@ -136,18 +136,23 @@ SWAP_GAP_LIMIT_MS = 250.0
 WARMUP_CYCLES = 1
 
 
+# The ``--settings-session`` option names and the spec field and type each sets: the one table the parser reads and
+# ``visualizer_live_check`` writes the spec back through.
+OPTIONS = {"cycles": ("cycles", int), "dwell": ("dwell_ms", int), "settle": ("settle_ms", int),
+           "browse": ("browse", int), "first": ("first_s", float), "reopen": ("reopen", int),
+           "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float),
+           "control": ("control", int), "grow": ("grow", int),
+           "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
+           "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
+           "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int),
+           "edit": ("edit", str), "still": ("still", int), "drain": ("drain_ms", int),
+           "resume": ("resume_s", float), "mix": ("mix", int), "pill": ("pill", str)}
+
+
 def parse_settings_session(text: str) -> dict:
     """``cycles=50,dwell=1500,settle=1500,browse=2,first=20,reopen=1,negative=rebuild,expect=preserved``."""
     spec = dict(DEFAULTS)
-    names = {"cycles": ("cycles", int), "dwell": ("dwell_ms", int), "settle": ("settle_ms", int),
-             "browse": ("browse", int), "first": ("first_s", float), "reopen": ("reopen", int),
-             "negative": ("negative", str), "expect": ("expect", str), "timeout": ("cycle_timeout_s", float),
-             "control": ("control", int), "grow": ("grow", int),
-             "variant": ("variant", str), "maps": ("maps", int), "hold": ("hold_ms", int),
-             "hold_cycle": ("hold_cycle", int), "transition": ("transition", int),
-             "census": ("census", int), "tab_first": ("tab_first", int), "exit": ("exit", int),
-             "edit": ("edit", str), "still": ("still", int), "drain": ("drain_ms", int),
-             "resume": ("resume_s", float), "mix": ("mix", int)}
+    names = OPTIONS
     supplied = set()
     for part in str(text).split(","):
         if not part.strip():
@@ -176,6 +181,8 @@ def parse_settings_session(text: str) -> dict:
     if spec["negative"] not in NEGATIVES or spec["expect"] not in EXPECTS:
         raise ValueError(f"--settings-session negative is one of {NEGATIVES[1:]}, expect one of {EXPECTS}")
     spec["edit"] = "+".join(parse_edit_names(spec["edit"]))
+    if spec["pill"] and "modepill" not in spec["edit"].split("+"):
+        raise ValueError("--settings-session pill=MODE names the mode edit=modepill clicks")
     if spec["drain_ms"] < 0:
         raise ValueError("--settings-session drain is a number of milliseconds")
     check_edit_spec(spec)
@@ -450,7 +457,7 @@ class SettingsSessionDriver:
     """Runner side: ``spec['cycles']`` open/browse/close cycles, one at a time, each recorded in full."""
 
     def __init__(self, spec: dict, *, began: float, state_path: Path | None, out_dir: Path | None = None,
-                 memory_probe=None, memory=None, display: int | None = None, abort=None) -> None:
+                 memory_probe=None, memory=None, display: int | None = None, abort=None, stills=None) -> None:
         from tools.live_check_settings_roundtrip import process_memory
 
         #: The screen index the run is confined to (``--display``): every top-level window of this driver is placed on
@@ -482,9 +489,10 @@ class SettingsSessionDriver:
         self._photo: dict[str, list] = {"runs": [], "displayed": []}
         self._swap_hooked: set[int] = set()
         self._cycle_started = 0.0
-        #: The stills reader of ``edit=`` cycles (``tools/live_check_stills.py``'s grab, made on first use) and whether
-        #: the Visualizer owner's activation entry is observed (``install``).
-        self._stills = None
+        #: The stills reader of ``edit=`` cycles (``tools/live_check_stills.py``'s grab: the run's ``--stills`` driver
+        #: when one is handed in, else made on first use) and whether the Visualizer owner's activation entry is
+        #: observed (``install``).
+        self._stills = stills
         self._owner_hooked = False
         self._mode_owner_hooked = False
         self._installed = False
@@ -1101,7 +1109,7 @@ class SettingsSessionDriver:
         for name in names:
             if name == "modepill":
                 dialog = self._dialog_ref() if self._dialog_ref is not None else None
-                edits["made"].append(make_pill_edit(dialog, engine.settings_manager))
+                edits["made"].append(make_pill_edit(dialog, engine.settings_manager, self.spec.get("pill", "")))
             elif name != "revert":
                 edits["made"].append(make_edit(name, engine.settings_manager))
         self._event("edits_made", index=index, names=names)
@@ -1153,7 +1161,9 @@ class SettingsSessionDriver:
             entry["error"] = repr(exc)
 
     def _stills_driver(self, engine):
-        if self._stills is None:
+        """The run's stills driver (``--stills``'s, handed in, so one ``stills.json`` lists both; a second driver on the
+        same folder overwrote it), else one of the session's own."""
+        if self._stills is None:               # the run's own is attached and revealed by its install
             from tools.live_check_stills import StillsDriver
 
             out = self.out_dir or (self.state_path.parent if self.state_path is not None else Path("."))

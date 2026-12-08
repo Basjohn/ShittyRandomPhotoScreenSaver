@@ -200,3 +200,30 @@ def test_the_runner_drains_pending_writes_at_exit(tmp_path):
     driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path, writer=writer)
     driver.finish()
     assert writer.drained
+
+
+def test_a_settings_session_grabs_through_the_runs_stills_driver(tmp_path):
+    """8 Dec: with ``--stills`` and ``--settings-session`` the session made a second driver on the same folder and its
+    ``stills.json`` replaced the run's (its ``times`` empty, the run's grabs unlisted). Handed the run's driver, the
+    session grabs through it and one ``stills.json`` lists both. Control: without one the session makes its own."""
+    from tools.live_check_settings_session import SettingsSessionDriver, parse_settings_session
+
+    window = _Window()
+    engine = _engine(window)
+    driver = stills.StillsDriver([20.0], began=0.0, out_dir=tmp_path, frames=1, gap_ms=0, grabber=_Grabber(),
+                                 writer=_Writer(), backend=lambda: "opengl")
+    driver._engine_ref = lambda: engine
+    driver._revealed = True
+    spec = parse_settings_session("cycles=1,edit=modepill,expect=close-apply")
+    session = SettingsSessionDriver(spec, began=0.0, state_path=tmp_path / "settings_session.json", out_dir=tmp_path,
+                                    stills=driver)
+    driver.fire(20.0, schedule=lambda _ms, call: call())
+    assert session._stills_driver(engine) is driver
+    session._stills_driver(engine).grab(window, 1003.0, 0)
+    state = json.loads((tmp_path / "stills.json").read_text(encoding="utf-8"))
+    assert state["times"] == [20.0] and sorted(s["at"] for s in state["stills"]) == [20.0, 1003.0]
+    assert stills.analyse_stills(state, frames=1)["failures"] == []
+    own = SettingsSessionDriver(spec, began=0.0, state_path=tmp_path / "other.json", out_dir=tmp_path / "other")
+    live = type("Engine", (), {"display_manager": engine.display_manager})()
+    made = own._stills_driver(live)
+    assert made is not driver and made.times == [] and own._stills_driver(live) is made
