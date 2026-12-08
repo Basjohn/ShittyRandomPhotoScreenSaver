@@ -218,9 +218,11 @@ def project(frame: Any) -> dict[str, object]:
 
 #: The record values the floor cache's content is a function of (8.W; ``waveform_ribbon.FLOOR_FRAGMENT``'s grain and
 #: rise): the floor's hit (its matrices and eye), the tile, the material's elongation and relief bias, the albedo's mip
-#: bias, the view's forward axis and the yielding floor's switch, each member and the components it reads.
+#: bias, the view's forward axis, the yielding floor's switch and the flat floor's (its pass returns before writing),
+#: each member and the components it reads (``tests/test_waveform_native_schema.py`` traces the pass's code against it).
 FLOOR_CACHE_INPUTS = (("uFloorInverseMvp", None), ("uEye", None), ("uMvp", None), ("uFloor", (0,)),
-                      ("uMaterialShape", (0, 1)), ("uHot", (3,)), ("uForward", None), ("uFloorGive", (1,)))
+                      ("uMaterialShape", (0, 1)), ("uHot", (3,)), ("uForward", None), ("uFloorGive", (1,)),
+                      ("uFlat", None))
 
 
 def floor_cache_key(values: dict[str, object], floor: Any) -> int:
@@ -228,7 +230,11 @@ def floor_cache_key(values: dict[str, object], floor: Any) -> int:
     the floor maps' paths, so its pass draws again whenever any of them changes (a collision keeps a stale cache until
     the next change: 2^-32 a change). The record is a stateless projection of one frame, so a pure function of its
     inputs, never a counter; the core itself redraws at any size, allocation or build change. Never 0 (the key of a
-    cache that is off)."""
+    cache that is off). Limit (audit, 8 Dec): the maps enter by path only, and the core holds a kept run across a
+    texture upload (on Vulkan a sent texture is drawn only once its job publishes), so maps changed at run time under
+    one path set, or a path change drawn before its upload publishes, would leave the cache stale. The floor's maps are
+    fixed assets (``Floor`` defaults; no setting names them): a map that becomes a setting needs the core's held run
+    to carry its textures' generation first."""
     import struct
     import zlib
 

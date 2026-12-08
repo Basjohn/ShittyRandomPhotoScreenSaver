@@ -171,3 +171,53 @@ def test_the_floor_cache_key_is_a_pure_function_of_its_inputs():
     # Negative control: a value the cache does not read (the reflection gain) keeps the key.
     unread = replace(state, scene=replace(state.scene, floor=replace(floor, reflection=floor.reflection * 2)))
     assert schema.project(_logical(unread))["floor_cache_key"] == key
+
+
+def test_the_floor_cache_key_covers_every_value_its_pass_reads():
+    """8.W (audit): every uniform the floor cache's code path reads (the floor fragment's main up to the cache's write
+    and every helper it calls, followed transitively) is in its key (``FLOOR_CACHE_INPUTS``) or named here with why it
+    needs none, so a shader edit that reads a new value cannot leave a kept cache stale."""
+    import re
+
+    from core.visualizer_engine import waveform_native_schema as schema
+    from rendering.gl_programs.waveform_ribbon import FLOOR_FRAGMENT
+
+    text = FLOOR_FRAGMENT
+
+    def body(name):
+        match = re.search(r"\n\s*\w+\s+" + name + r"\s*\([^)]*\)\s*\{", text)
+        if match is None:
+            return None
+        depth, i = 0, match.end() - 1
+        for j in range(i, len(text)):
+            depth += {"{": 1, "}": -1}.get(text[j], 0)
+            if depth == 0:
+                return text[i:j]
+        raise AssertionError(name)
+
+    # The pass's own code: the floor's main from its start through the cache's write (its `return`).
+    start = text.index("void main() {") + len("void main() {")
+    write = text.index("#ifdef SRPSS_FLOOR_CACHE\n    vec3 cache", start)
+    path = text[start:text.index("return;", write)]
+    # Gated: the cache is off (never read) while the yielding floor is on (uFloorGive.y > 0), so its helpers' values
+    # need no key.
+    gated = {"floorGiveGradient", "floorGiveDepth"}
+    seen, pending = {"main"}, [path]
+    while pending:
+        chunk = pending.pop()
+        for name in set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", chunk)) - seen - gated:
+            seen.add(name)
+            found = body(name)
+            if found is not None:
+                pending.append(found)
+    read = set(re.findall(r"\bu[A-Z]\w*\b|\bu_target_px\b", path + "".join(body(n) or "" for n in seen - {"main"})))
+    keyed = {member for member, _components in schema.FLOOR_CACHE_INPUTS}
+    needs_none = {
+        "uViewport", "u_target_px",        # a content size or allocation change redraws the target in the core
+        "uSpecMode", "uFloorCache",        # the gate itself (the cache variant's `cached` is constant false)
+        "uAlbedo", "uSlope",               # the maps: keyed by their paths (fixed assets; see floor_cache_key)
+        "uFloorGiveLook",                  # read only under the yielding floor (the cache off)
+        "uCacheGrainR", "uCacheGrainG", "uCacheGrainB", "uCacheRise",  # the floor's reads, 0.0 in the cache variant
+    }
+    assert read - keyed - needs_none == set(), read - keyed - needs_none
+    assert keyed <= read | {"uMvp"}        # uMvp: the hit's depth only; keyed, never stale
