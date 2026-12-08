@@ -271,11 +271,18 @@ Checklist
     `uMaterialShape.xy`, `uHot.w`, `uForward`, the floor maps' key, the card size. With the yielding floor on
     (`uFloorGive.y > 0`, it moves the hit) the floor computes in place and the key holds (the cache is neither drawn
     nor read).
-  - First, the core: the floor already binds `kMaxPassSamplers` (8: albedo, slope, reflection, roughness, specular,
-    fog, give, field) and the cache adds four. Raise it to 16 (ABI 61; every device's per-stage minimum: GL 16 units,
-    Vulkan 16 samplers), with `Resources::Pass::samplers` and the binding checks that size by it, a parse test at 16
-    and 17, then the native build. Not a mode-2-only floor program without the unused maps (three program variants,
+  - The core's room: the floor binds eight samplers and the cache adds four, so ABI 61 (landed 8 Dec, module
+    0e11275a, 63 focused tests) raised `kMaxPassSamplers` to 16 (every device's per-stage minimum); the cache pass is
+    its admitted case on both APIs. Not a mode-2-only floor program without the unused maps (three program variants,
     a program switch at the 1080-row edge).
+  - Touch points (read 8 Dec): `rendering/gl_programs/waveform_ribbon.py` `FLOOR_FRAGMENT` (one text for both
+    renderers: an `SRPSS_FLOOR_CACHE` define writing the four values and returning before `specular`; `uFloorCache`
+    and the four cache samplers, the Python renderer leaving it 0), `waveform_shader_files.py` (`PASS_FILES` gains
+    `waveform_floor_cache.frag`/`.vert` for a `floor_cache` pass, `FILE_DEFINES`), `tools/waveform_shader_files.py`
+    then `tools/regen_qrc.py --shaders`, `core/visualizer_engine/waveform_native_names.SHARED_MEMBERS` (the cache
+    pass shares the floor's block whole), `waveform_native_schema.py` (the record field and the settings member),
+    `rendering/quick/visualizer/native_route.py` (the target, the pass before `floor`, the floor's samplers, the key
+    counter beside `waveform_settings_values`), and the tests that hold these files and layouts.
   - Exactness risk: the two shader variants may compile the same arithmetic differently (FMA contraction); the
     stored digests decide, `precise` on the cached expressions if they differ.
   - Proof: Waveform's stored layer digests before and after, and `native_stream_cost.py`'s floor unit at 4K (deliveries
@@ -2377,6 +2384,12 @@ Other lead runs:
   as `tests/test_visualizer_glyph_row.py` does) and run it.
 
 ## 4. Runtime side requests (operator, 5 Nov; run alongside the order above)
+
+- [ ] Side defect (8 Dec, found removing the Foundry's dead CLI options): `--devsteam` is dead end to end. No
+  descriptor sets `dev_feature_gate`, and no Steam Journey scaffold exists, yet `core/dev_gates.py`, `main.py`'s
+  parser and help, the descriptors' and family catalog's gate fields, the docstrings in `core/steam/` and
+  `ui/tabs/widgets_tab_steam.py`, and the tests' `force_gate` still carry it. Remove the gate machinery or keep it with
+  no gate named, with the docstrings and Spec.md "Dev Gates" to match. `--vulkan` is live (`rendering/quick/bootstrap.py`).
 
 #### Slow startup (operator, 6 Nov)
 
