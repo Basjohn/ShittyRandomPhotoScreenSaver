@@ -379,6 +379,14 @@ pre-roll runs forever; the capture tool may verify the new window twice once whe
 A tolerated nondeterministic effect follows the existing explicit tolerance rule. Never broaden tolerance because a
 new baseline is inconvenient.
 
+**Accepted speckle (Vulkan).** A mode the operator accepted as speckle is named, with its evidence, in
+`reactivity_store.ACCEPTED_SPECKLE`; nothing else is. Its Vulkan takes play whole (no stop at the first differing
+frame), and a P run, the capture's repeat included, passes with at most that many differing frames when each is
+isolated: both neighbours equal the stored run. A reactivity change carries on over the frames after it, so neighbouring
+differences, or more than the allowance, still fail. Today: Waveform, 2 frames (8 Dec: 1 level at 2 pixels of input
+1406 of the canonical take, about 1 play in 4; synchronisation validation with shader accesses found no hazard and its
+negative control found 12). Every other mode stays byte identity.
+
 ---
 
 ## 10. P readback cost: preserve coverage, reduce transport

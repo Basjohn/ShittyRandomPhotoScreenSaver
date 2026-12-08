@@ -174,6 +174,45 @@ def test_vulkan_repeat_stops_at_first_absolute_input_without_overwriting(tmp_pat
     assert path.read_bytes() == b"existing"
 
 
+@pytest.mark.parametrize("repeat_differs, stored", [({3}, True), ({3, 4}, False), ({1, 3, 5}, False)])
+def test_accepted_speckle_mode_plays_whole_and_stores_only_isolated_repeat_differences(
+        tmp_path, monkeypatch, repeat_differs, stored):
+    out = tmp_path / "out"
+    out.mkdir()
+    args = _args(tmp_path)
+    inputs = [{"input": i, "drawn": True} for i in range(7)]
+    monkeypatch.setattr(player, "multisampled", lambda *_: True)
+    compare_differs: set[int] = set()
+
+    def run(_args, folder, api, _frames, **kwargs):
+        assert kwargs.get("expect") is None                  # an accepted-speckle take plays whole, never stops early
+        repeat = bool(kwargs.get("tag"))
+        differs = repeat_differs if repeat else compare_differs
+        rows = [{"input": i, "drawn": True, "hash": ("12" if i in differs else "34") * 32} for i in range(7)]
+        work = folder / "work"
+        work.mkdir(exist_ok=True)
+        (work / f"index_{api}{'_repeat' if repeat else ''}.json").write_text(json.dumps(rows), encoding="utf-8")
+        return {"runtime": {"abi": 53}, "drawn": 7}
+
+    monkeypatch.setattr(player, "_run_child", run)
+    path = rs.path("waveform_ribbon", "P", "vulkan", args.store_dir)
+    assert player.store_play(args, out, "waveform_ribbon", inputs) == (0 if stored else 1)
+    result = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))["results"]["vulkan"]
+    if not stored:                                           # controls: a difference that carries on, or a third one
+        assert "not deterministic" in result["error"] and not path.exists()
+        assert result["first_difference_input"] == min(repeat_differs)
+        return
+    assert result["repeat_accepted_speckle_frames"] == [3] and path.exists()
+    # The compare: one isolated frame passes as accepted speckle; two neighbouring frames fail.
+    args.store = "compare"
+    compare_differs = {5}
+    assert player.store_play(args, out, "waveform_ribbon", inputs) == 0
+    result = json.loads((out / player.REPORT_NAME).read_text(encoding="utf-8"))["results"]["vulkan"]
+    assert result["pass"] and result["accepted_speckle_frames"] == [5]
+    compare_differs = {5, 6}
+    assert player.store_play(args, out, "waveform_ribbon", inputs) == 1
+
+
 def test_target_mismatch_is_refused_before_any_render(tmp_path, monkeypatch):
     out = tmp_path / "out"
     out.mkdir()

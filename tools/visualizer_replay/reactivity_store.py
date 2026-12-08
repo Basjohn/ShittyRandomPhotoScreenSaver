@@ -54,6 +54,19 @@ ZERO = "00" * DIGEST_BYTES
 L_COLUMNS = ("record", "settings", "card", "blocks", "geometry")
 #: The guide's margin over the two-run noise floor (OpenGL multisampled frames).
 FLOOR_MARGIN = 2
+#: Accepted speckle (the guide's section 9, "First capture determinism"): modes whose Vulkan draw does not repeat byte
+#: for byte at isolated frames, accepted by the operator and never chased. A P run of such a mode passes with at most
+#: ``frames`` differing frames when each is isolated (both neighbours equal): a reactivity change carries on over the
+#: frames after it, a speckle does not. Every other mode, and every wider difference, stays byte identity.
+ACCEPTED_SPECKLE = {
+    "waveform_ribbon": {"frames": 2, "why": "1 level at 2 pixels of single frames (input 1406 of the canonical take, "
+                        "about 1 play in 4); no synchronisation hazard under validation with shader accesses (8 Dec)"},
+}
+
+
+def speckle_frames(mode: str) -> int:
+    """The isolated differing frames ``mode``'s P runs may carry (``ACCEPTED_SPECKLE``); 0 for byte identity."""
+    return int(ACCEPTED_SPECKLE.get(mode, {}).get("frames", 0))
 
 # ------------------------------------------------------------------------------------------------- tiers and material
 # ``Docs/Guides/Fast_Reactivity_Baselines.md`` sections 3-5 and 8. The recordings and their fixed windows (input
@@ -888,9 +901,15 @@ def compare_l(stored: dict, columns: dict[str, list[str]]) -> dict:
     return result
 
 
-def compare_p(stored: dict, hashes: list[str]) -> dict:
+def isolated(differing: list[int]) -> bool:
+    """Whether no two of the sorted frame indices ``differing`` are neighbours (each one's neighbours are equal)."""
+    return all(b - a > 1 for a, b in zip(differing, differing[1:]))
+
+
+def compare_p(stored: dict, hashes: list[str], *, speckle: int = 0) -> dict:
     """A native-only layer P run's frame hashes against its stored run: byte identity, or for an OpenGL
-    multisampled run (``repeat`` stored) the two-run floor with the guide's margin."""
+    multisampled run (``repeat`` stored) the two-run floor with the guide's margin. ``speckle``
+    (``speckle_frames``): up to that many isolated differing frames are accepted speckle, reported and passed."""
     old = split(stored["hashes"])
     new = [short(h) if h is None or len(h) != 2 * DIGEST_BYTES else h for h in hashes]
     repeat = split(stored["repeat"]) if stored.get("repeat") else None
@@ -898,7 +917,11 @@ def compare_p(stored: dict, hashes: list[str]) -> dict:
     if repeat is None:
         differing = [i for i, (a, b) in enumerate(zip(old, new)) if a != b]
         result.update(first_differing_frame=differing[0] if differing else None, differing_frames=len(differing))
-        result["pass"] = not differing and len(old) == len(new) and any(h != ZERO for h in new)
+        accepted = bool(differing) and len(differing) <= speckle and isolated(differing)
+        if speckle:
+            result.update(rule="byte identity, accepted speckle", speckle_allowed=speckle,
+                          accepted_speckle_frames=differing if accepted else [])
+        result["pass"] = (not differing or accepted) and len(old) == len(new) and any(h != ZERO for h in new)
         return result
     floor = sum(1 for a, b in zip(old, repeat) if a != b)
     outside = [i for i, (a, b, c) in enumerate(zip(old, repeat, new)) if c != a and c != b]

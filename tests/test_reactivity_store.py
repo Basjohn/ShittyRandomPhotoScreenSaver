@@ -78,6 +78,32 @@ def test_layer_p_is_byte_identity_unless_a_noise_floor_is_stored():
     assert rs.compare_p(stored, [h + "ff" * 24 for h in hashes])["pass"]
 
 
+def test_accepted_speckle_passes_isolated_frames_of_a_named_mode_only():
+    assert rs.speckle_frames("waveform_ribbon") == 2 and rs.speckle_frames("extruded_spectrum") == 0
+    hashes = _column(30, "p")
+    stored = {"hashes": "".join(hashes)}
+    one = list(hashes)
+    one[12] = rs.digest("speckle", "12")
+    result = rs.compare_p(stored, one, speckle=2)
+    assert result["pass"] and result["accepted_speckle_frames"] == [12]
+    assert result["rule"] == "byte identity, accepted speckle" and result["differing_frames"] == 1
+    two = list(one)
+    two[20] = rs.digest("speckle", "20")
+    assert rs.compare_p(stored, two, speckle=2)["accepted_speckle_frames"] == [12, 20]
+    assert rs.compare_p(stored, hashes, speckle=2)["accepted_speckle_frames"] == []
+    # Controls: without the allowance it is byte identity; neighbouring frames (a change carrying on) fail; a third
+    # isolated frame fails; a frame fewer fails.
+    assert not rs.compare_p(stored, one)["pass"]
+    carried = list(hashes)
+    carried[12], carried[13] = rs.digest("change", "12"), rs.digest("change", "13")
+    result = rs.compare_p(stored, carried, speckle=2)
+    assert not result["pass"] and result["first_differing_frame"] == 12 and result["accepted_speckle_frames"] == []
+    three = list(two)
+    three[25] = rs.digest("speckle", "25")
+    assert not rs.compare_p(stored, three, speckle=2)["pass"]
+    assert not rs.compare_p(stored, one[:-1], speckle=2)["pass"]
+
+
 def test_an_opengl_multisampled_run_is_judged_against_twice_its_two_run_floor():
     hashes = _column(40, "p")
     repeat = list(hashes)

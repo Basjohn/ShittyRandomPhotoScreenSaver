@@ -791,6 +791,8 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
             if entry is None or entry.get("render") != render:
                 raise rs.Refused(f"{file.name}: missing run or incompatible render scale/window; explicit capture needed")
     sampled = multisampled(mode, inputs)
+    # Accepted speckle (``rs.ACCEPTED_SPECKLE``): a Vulkan take plays whole, so isolated frames can be judged.
+    speckle = rs.speckle_frames(mode)
     report: dict = {"mode": mode, "deliveries": str(args.deliveries), "store": args.store, "key": args.key,
                     "multisampled": sampled, "render": render, "children": {}, "results": {}}
     failed = False
@@ -800,7 +802,7 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
         expect = None
         if args.store == "compare" and file.is_file():
             stored = rs.check(rs.load(file))["runs"].get(args.key)
-            if stored is not None and not stored.get("repeat"):
+            if stored is not None and not stored.get("repeat") and not speckle:
                 # A byte-identity run stops at its first differing frame (an OpenGL floor run is judged whole).
                 expect = out / f"expect_{api}.json"
                 expect.write_text(json.dumps(rs.split(stored["hashes"])), encoding="utf-8")
@@ -829,7 +831,7 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
                      "module": rs.module_identity(record.get("runtime") or {}, ROOT / args.module_dir),
                      "variants": record.get("variants")}
             if api in APIS:
-                repeat_expect = out / f"expect_{api}_repeat.json" if api == "vulkan" else None
+                repeat_expect = out / f"expect_{api}_repeat.json" if api == "vulkan" and not speckle else None
                 if repeat_expect is not None:
                     repeat_expect.write_text(json.dumps(hashes), encoding="utf-8")
                 try:
@@ -852,7 +854,15 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
                                                 or again.get("stopped_at_input") != repeat_rows[-1]["input"]):
                         raise ValueError("repeat returned an invalid first-difference prefix")
                     if stopped is None and api == "vulkan" and repeat != hashes:
-                        raise ValueError("repeat differed without reporting its first difference")
+                        if not speckle:
+                            raise ValueError("repeat differed without reporting its first difference")
+                        judged = rs.compare_p({"hashes": "".join(hashes)}, repeat, speckle=speckle)
+                        if not judged["pass"]:
+                            stopped = judged["first_differing_frame"]
+                            repeat_rows = repeat_rows[:stopped + 1]
+                            again = {**again, "stopped_at_input": repeat_rows[-1]["input"]}
+                        else:
+                            result["repeat_accepted_speckle_frames"] = judged["accepted_speckle_frames"]
                 except (OSError, ValueError, KeyError) as error:
                     report["results"][api] = {"pass": False, "error": str(error)}
                     failed = True
@@ -889,7 +899,8 @@ def store_play(args, out: Path, mode: str, inputs: list, *, header: dict | None 
                 if stopped is not None:
                     # Judged over the frames it drew: the first differing one and the count up to it.
                     against = {"hashes": stored["hashes"][:2 * rs.DIGEST_BYTES * len(hashes)]}
-                result.update(rs.compare_p(against, hashes), stored_module=stored.get("module"), stopped_at=stopped)
+                result.update(rs.compare_p(against, hashes, speckle=speckle if api == "vulkan" else 0),
+                              stored_module=stored.get("module"), stopped_at=stopped)
                 if stopped is not None:
                     result.update(first_difference_input=rows[-1]["input"],
                                   first_difference_image=record.get("first_difference_image"))

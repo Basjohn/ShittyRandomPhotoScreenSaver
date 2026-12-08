@@ -191,6 +191,14 @@ with Windows, installs a driver or service, or is imported by the product or the
   --output_file OUT.csv` (or without `--process_id` for every process, DWM included). Read GPU cost per frame from
   `GPUBusy` beside the trace's `gpu_frame`: the Windows `GPU Engine` counter (`usage_sampler`'s `gpu_busy_pct`) reads
   higher than PresentMon's per-process `GPUBusy` and inflates further when other processes share the GPU.
+- **Khronos validation layer 1.4.363.1** (LunarG-signed; `F:\Programming\Portable Installs\VulkanValidation\1.4.363.1`:
+  `VkLayer_khronos_validation.dll` and `.json` plus the reference `vk_layer_settings.txt`, taken from the Vulkan SDK
+  installer `vulkansdk-windows-X64-1.4.363.1.exe`, sha256 `c02932bd...b0113f5bfefc523dd0a6a` as LunarG publishes it,
+  because its installer needs elevation; operator's yes, 8 Dec). Nothing is registered: a probe loads it by path in
+  its own environment only, never the product or a test: `VK_ADD_LAYER_PATH=<that folder>`,
+  `VK_LOADER_LAYERS_ENABLE=VK_LAYER_KHRONOS_validation`, `VK_KHRONOS_VALIDATION_VALIDATE_SYNC=true` for
+  synchronization hazards (missing barriers between passes or frames), `VK_KHRONOS_VALIDATION_LOG_FILENAME=<file>`,
+  `VK_KHRONOS_VALIDATION_REPORT_FLAGS=error,warn`. Expect a much slower play.
 - **WPR** (`wpr.exe`, part of Windows) through `tools/scheduler_trace_capture.py`; no WPA, xperf or GPUView is installed.
 - **nvidia-smi** (the driver's) for clocks, power and cross-API utilisation.
 
