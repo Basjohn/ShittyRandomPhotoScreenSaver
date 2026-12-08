@@ -643,6 +643,16 @@ Checklist
   not the cause; it may predate it. Find which path draws a frame from another input at the harness's frame edge
   (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion. 8 Dec: it
   predates step 6 (both 7 Dec suites fail it: bubble, oscilloscope, Extruded Spectrum, sphere); 2 of 10 alone.
+  8 Dec evening suite (3f40e9853): oscilloscope again, frame index 1; passed alone after.
+- [ ] Two intermittent reds (8 Dec evening suite at 3f40e9853, `logs/pytest_chunked/20261208_183227_dc8b8a42`
+  batches 12 and 02), each passing alone right after; the suite shared the GPU with the fringe probes and a store
+  capture, so load may expose them, but a test that fails under load still names a real ordering assumption:
+  `test_native_eb_record_route.py::test_the_real_link_owns_the_arena_and_the_worker_writes_it[mode_change]` ("the
+  arena holds none of the keys the worker named": the check may read before the worker's write lands) and
+  `test_studio_shape_instrument.py::test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`
+  [shockwave_grid terrain shaper] (the press hit nothing, `(0.0, '')`, where a node was expected: geometry not
+  yet laid out at the press?). Next: run each 20 times alone and under a parallel GPU load; fix at the owner if
+  it recurs, never by loosening the assertion.
 - [ ] Waveform's stored layer L (side defect, 8 Dec): with priming forced back to 4 knots a step, Waveform still
   differs from `waveform_ribbon_L.json.xz` (stored 1 Dec) at input 63, its first drawn input, so the store went
   stale before the priming change. Attributed 8 Dec: the record and block columns differ (settings and card equal),
