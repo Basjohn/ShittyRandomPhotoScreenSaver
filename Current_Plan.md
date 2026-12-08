@@ -285,7 +285,14 @@ Checklist
   precision). Up to ~0.85 ms of 3.56 at 4K; first the camera's motion in the saver (no per-frame drift in
   `scene3d/waveform.py` or `waveform_plan.py`; confirm in the native route: a camera that moves every frame makes it a
   no-op). The yielding floor (`waveform_ribbon_floor_give`, off by default) moves the hit point with the music: with it
-  on, the cache holds only where no dent reaches, or stays off; (b) the floor PNG/slope decode off the GUI edge (step
+  on, the cache holds only where no dent reaches, or stays off. The camera (8 Dec): `waveform_camera` is the settings,
+  the card's framed view and the zoom only, so it holds between frames in the saver. The core work it needs: a
+  single-sampled target of four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across
+  frames, and its pass drawn only when its key changes (camera, item size, the floor's recipe values) without the
+  target being cleared on the frames it is skipped (`previous_frame` targets exist; whether a skipped pass's target
+  keeps its content is unread in `mode_content.cpp`: read it first). The cache pass runs the floor's own vertex stage
+  and mesh at the floor's pixel grid, so its interpolants and derivatives are the floor's bit for bit; the floor then
+  reads its texel. Proof: the touched layers' stored digests before and after, and the cost tool's floor unit; (b) the floor PNG/slope decode off the GUI edge (step
   6); (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
   `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by
   stored digests, reactivity by the store compare.
