@@ -2499,11 +2499,38 @@ def _dpapi(data: bytes, *, protect: bool) -> bytes:
         kernel32.LocalFree(blob_out.pbData)
 
 
+def _package_private_copies(path: Path) -> list[Path]:
+    """Copies of ``path`` written by a process inside a packaged (MSIX) app. Windows redirects such a process's AppData
+    writes to ``%LOCALAPPDATA%/Packages/<family>/LocalCache/Local`` and serves its reads from that copy first; the
+    process cannot tell by asking for its package (the Claude desktop app's children report none, 8 Dec), so the copy
+    itself is looked for. Paths outside the user's AppData are never redirected."""
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    try:
+        relative = Path(path).relative_to(base)
+    except ValueError:
+        return []
+    packages = base / "Packages"
+    try:
+        families = list(packages.iterdir())
+    except OSError:
+        return []
+    return sorted(copy for copy in (family / "LocalCache" / "Local" / relative for family in families) if copy.exists())
+
+
 def wsl_keyring_password(seal_path: Path | None = None) -> str:
     """This Windows user's WSL login-keyring password: 256 random bits, made once and kept sealed by DPAPI.
 
-    A sealed password is never replaced: the keyring it created opens with no other."""
-    path = Path(seal_path) if seal_path is not None else wsl_keyring_seal_path()
+    A sealed password is never replaced: the keyring it created opens with no other. The user's own seal is never
+    made inside a packaged app, nor read past a packaged app's private copy (:func:`_package_private_copies`): on
+    8 Dec an agent inside the Claude desktop app made the keyring with such a copy, and every Foundry RUN after it
+    was refused (``org.gnome.keyring.Error.Denied``)."""
+    guarded = seal_path is None
+    path = wsl_keyring_seal_path() if guarded else Path(seal_path)
+    if guarded and (copies := _package_private_copies(path)):
+        raise GodzipError(
+            f"{copies[0]} is a WSL keyring seal a packaged app wrote (Windows keeps such an app's AppData writes "
+            "private to it), so its password is not the one GODZIP Foundry's RUN sends. Delete it; make the seal "
+            "only with a Linux RUN from GODZIP Foundry.")
     try:
         sealed = path.read_bytes()
     except FileNotFoundError:
@@ -2511,6 +2538,11 @@ def wsl_keyring_password(seal_path: Path | None = None) -> str:
         path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_name(f".{path.name}.{os.getpid()}.new")
         temp.write_bytes(_dpapi(password.encode("ascii"), protect=True))
+        if guarded and _package_private_copies(temp):
+            temp.unlink(missing_ok=True)  # through the same redirection: the private copy goes
+            raise GodzipError(
+                "This process runs inside a packaged app whose AppData writes Windows keeps private: a WSL keyring "
+                "seal made here would not be GODZIP Foundry's. Make it with a Linux RUN from GODZIP Foundry.")
         try:
             os.rename(temp, path)  # Windows refuses an existing target, so a concurrent first use keeps one password
             return password

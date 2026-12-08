@@ -348,7 +348,12 @@ starts. The RUN's console closes with the run, so the same verdict (its time, th
 kept in `logs/linux/godzip/godzip_wsl_run.log`, which SRPSS's fresh start does not clear and the Linux logzip takes. A refusal leaves the keyring locked and the RUN goes on without saved credentials. Other launches (a
 terminal, a WSLg Start-menu entry) find it unlocked only after a RUN in the same WSL session. If the sealed
 password no longer opens (another Windows profile), delete it and `~/.local/share/keyrings/login.keyring` in
-Debian, then RUN again; saved Linux credentials need entering again. gnome-keyring's own `--unlock` is not used:
+Debian, then RUN again; saved Linux credentials need entering again. The seal is made and read only outside a
+packaged (MSIX) app: such an app's processes, including an agent inside the Claude desktop app, write new AppData
+files to `%LOCALAPPDATA%\Packages\<family>\LocalCache` and read that copy first, though Windows reports no
+package for them. On 8 Dec such a copy made the keyring with its own password and every Foundry RUN after it was
+refused (`org.gnome.keyring.Error.Denied`); the Foundry now refuses a seal with a packaged app's copy beside it,
+naming the file, and a first seal whose write was redirected. gnome-keyring's own `--unlock` is not used:
 it talks to the control socket, which can belong to a different daemon than the D-Bus name, and a refused
 password leaves a stray daemon. Tests: `test_godzip_foundry_linux_run.py` (Windows),
 `test_godzip_wsl_keyring_unlock.py` (Linux, a private bus and keyring).

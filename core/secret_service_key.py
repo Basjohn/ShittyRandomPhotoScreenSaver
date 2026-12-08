@@ -178,8 +178,10 @@ def user_key(*, create: bool) -> bytes:
         finally:
             _lock.release()
     except Exception as exc:
-        # Backend exception messages may contain secret bytes; log only their type.
-        logger.error("[PLATFORM] Secret Service credential key unavailable (%s)", type(exc).__name__)
+        # Backend exception messages may contain secret bytes; log only their type. This module's own refusals are
+        # fixed text naming the reason (a locked keyring, none running, a refused prompt), so they are logged whole.
+        reason = str(exc) if type(exc) is SecretServiceUnavailable else type(exc).__name__
+        logger.error("[PLATFORM] Secret Service credential key unavailable (%s)", reason)
         raise SecretServiceUnavailable("Secret Service credential key unavailable") from None
 
 

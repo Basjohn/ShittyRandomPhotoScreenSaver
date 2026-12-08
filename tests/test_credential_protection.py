@@ -132,6 +132,12 @@ def test_keyring_failure_never_persists(linux, collection, monkeypatch, tmp_path
         dpapi.save_encrypted(path, sentinel.encode())
     assert path.read_bytes() == b"existing"
     assert sentinel not in caplog.text
+    # The log names the reason: this module's own refusals whole, a backend's exception by its type only.
+    reason = {"absent": "(RuntimeError)", "locked": "(the credential key is locked; unlock it outside SRPSS)",
+              "malformed": "(the stored credential key is malformed)",
+              "duplicate": "(multiple SRPSS credential keys; refusing ambiguous key)",
+              "create-failure": "(RuntimeError)"}[problem]
+    assert f"Secret Service credential key unavailable {reason}" in caplog.text
 
 
 @pytest.mark.parametrize("platform", ["linux", "darwin"])
@@ -251,9 +257,11 @@ def test_all_callers_preserve_existing_credentials_on_key_failure(linux, collect
     assert path.read_bytes() == b"old ciphertext"
     backend = GmailBackend(oauth_manager=manager)
     backend._imap_creds_path = path
-    from core.gmail.imap_credentials import persist_imap_credentials
-    with pytest.raises(keyring.SecretServiceUnavailable):
+    from core.gmail.imap_credentials import CredentialStorageUnavailable, persist_imap_credentials
+    # IMAP's own storage failure (8bab27509: callers say Gmail accepted the credentials), caused by the key failure.
+    with pytest.raises(CredentialStorageUnavailable) as stored:
         persist_imap_credentials(backend.begin_imap_save("fake@example.com", "fake_password"))
+    assert isinstance(stored.value.__cause__, keyring.SecretServiceUnavailable)
     assert backend._imap_password is None
     with pytest.raises(keyring.SecretServiceUnavailable):
         _write_encrypted_atomic(path, b"fake")

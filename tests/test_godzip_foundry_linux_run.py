@@ -98,6 +98,44 @@ def test_the_wsl_keyring_password_is_made_once_and_kept_sealed(tmp_path):
 
 
 @windows_only
+def test_the_users_seal_is_never_made_or_read_past_a_packaged_apps_private_copy(tmp_path, monkeypatch):
+    # 8 Dec: an agent inside the Claude desktop app (a packaged app, whose AppData writes Windows keeps under
+    # Packages/<family>/LocalCache) made the keyring with its private seal; every Foundry RUN after it was refused.
+    local = tmp_path / "Local"
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    seal = core.wsl_keyring_seal_path()
+    private = local / "Packages" / "Claude_test" / "LocalCache" / "Local" / seal.relative_to(local)
+    private.parent.mkdir(parents=True)
+    private.write_bytes(b"a packaged app's own seal")
+
+    with pytest.raises(core.GodzipError, match="packaged app wrote") as refused:
+        core.wsl_keyring_password()
+    assert str(private) in str(refused.value)
+    assert not seal.exists()
+    # Control: without the private copy the user's seal is made once and kept.
+    private.unlink()
+    first = core.wsl_keyring_password()
+    assert seal.exists() and core.wsl_keyring_password() == first
+
+
+@windows_only
+def test_a_redirected_first_write_never_becomes_the_seal(tmp_path, monkeypatch):
+    local = tmp_path / "Local"
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    seal = core.wsl_keyring_seal_path()
+    real = core._package_private_copies
+    # The write lands in a packaged app's private store: only the new temporary file has a copy there.
+    monkeypatch.setattr(core, "_package_private_copies",
+                        lambda path: [Path("private")] if Path(path).name.endswith(".new") else real(path))
+
+    with pytest.raises(core.GodzipError, match="runs inside a packaged app"):
+        core.wsl_keyring_password()
+    assert not seal.exists() and not list(seal.parent.glob(".*.new"))
+    # An explicit seal (a test's) is never judged.
+    assert len(core.wsl_keyring_password(tmp_path / "explicit.dpapi")) == 64
+
+
+@windows_only
 def test_a_linux_run_carries_the_keyring_password_in_its_environment_never_its_command(tmp_path, monkeypatch):
     repo = _repo(tmp_path)
     (repo / ".venv-linux").mkdir()

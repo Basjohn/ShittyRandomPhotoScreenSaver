@@ -99,18 +99,12 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   (Mesa 25.0.7), and GPU1 llvmpipe (CPU); the Linux admission takes the first discrete device of Vulkan 1.2 or later
   (`vulkan_context.cpp`), and a godzip RUN overrides no ICD (vulkaninfo, 8 Dec). Since ABI 62 (e27a94ff6) the core
   logs `[VULKAN_DEVICE] <name> (<type>), Vulkan <x.y.z>, driver <name info> (<version>), vendor <id> device <id>` for
-  every device it makes, through Qt's log (the product's `screensaver_qml.log`); tested on Windows
-  (`test_the_hidden_host_round_passes_on_vulkan_and_names_its_device`). Left: read the line in the next godzip RUN's
-  zip, then attribute that run's scene_fps (8 Dec: median 4.5, minimum 0.16, maximum 10.7 over 180 samples on two
-  screens; 21:33: 1.5 to 7, no Vulkan error in any log; the kernel's `dxgkio_query_adapter_info: Ioctl failed: -2`
-  lines are WSL's dxg driver probing, present in every boot) between Dozen and WSLg presentation; §3's real-GPU row
-  stays the performance owner for physical desktops.
-- [ ] **The 8 Dec 21:33 RUN's keyring report (operator: "Keyring failed"):** unexplained. The helper's verdict went
-  only to the RUN's console, which closed with the run; SRPSS never touched the keyring in that saver run (no
-  `[PLATFORM] Secret Service` line), and the same RUN step reproduced afterward unlocks, its boot journal matching
-  the run's. A RUN now keeps the verdict in `logs/linux/godzip/godzip_wsl_run.log`, which the Linux logzip takes (a
-  Foundry started before 8 Dec 22:00 needs a restart for the zip). Read it in the next RUN's zip; Gmail's App
-  Password then needs saving again in a Linux RUN of Settings, since no earlier save stored it.
+  every device it makes, through Qt's log (the product's `screensaver_qml.log`); the 8 Dec 22:41 RUN's two devices
+  read `Microsoft Direct3D12 (NVIDIA GeForce RTX 4090) (discrete GPU), Vulkan 1.2.305, driver Dozen Mesa 25.0.7`.
+  Left: attribute the WSL frame rate between Dozen and WSLg presentation. Animating, it is slow, not idle (22:41:
+  scene_fps median 5.5 over 64 Glass Shatter samples, Bubble draws 4.3 a second; idle 2.8; earlier runs 1.5 to 10.7;
+  no Vulkan error in any log; the kernel's `dxgkio_query_adapter_info: Ioctl failed: -2` lines are WSL's dxg driver
+  probing, present in every boot); §3's real-GPU row stays the performance owner for physical desktops.
 Frozen Linux module discovery, origin validation and per-profile native integration have now been exercised in
 the products described in §2C. Retain exact ABI, Qt, shader and build identity checks, the original native
 manifest and the existing Windows contract; unavailable process measurements remain explicit.
