@@ -1,0 +1,442 @@
+{
+ "api": "vulkan",
+ "mode": "waveform_ribbon",
+ "scale": "card",
+ "deliveries": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.artifacts\\scratch\\lead\\w8a\\deliveries",
+ "start": 1200,
+ "warm": 60,
+ "samples": 240,
+ "warm_policy": "diagnostic_warm_all_v2",
+ "scene_units_available": true,
+ "screens": [
+  {
+   "name": "LG TV",
+   "geometry": [
+    0,
+    0,
+    2560,
+    1440
+   ],
+   "dpr": 1.5,
+   "refresh_hz": 60.0
+  }
+ ],
+ "gpu_before": {
+  "at": "03:12:40",
+  "nvidia_smi": "NVIDIA GeForce RTX 4090, 1 %, 210 MHz, 405 MHz, P8, 2871 MiB, Enabled, 38.65, 24.72 W",
+  "processes": [
+   "|    0   N/A  N/A            1872    C+G   ...y\\StartMenuExperienceHost.exe      N/A      |",
+   "|    0   N/A  N/A            2004    C+G   ...SnippingTool\\SnippingTool.exe      N/A      |",
+   "|    0   N/A  N/A            2344    C+G   ...yb3d8bbwe\\Notepad\\Notepad.exe      N/A      |",
+   "|    0   N/A  N/A            4068    C+G   ...xyewy\\ShellExperienceHost.exe      N/A      |",
+   "|    0   N/A  N/A            7604    C+G   C:\\Windows\\explorer.exe               N/A      |",
+   "|    0   N/A  N/A            8108    C+G   ..._cw5n1h2txyewy\\SearchHost.exe      N/A      |",
+   "|    0   N/A  N/A            8644    C+G   ...indows\\System32\\ShellHost.exe      N/A      |",
+   "|    0   N/A  N/A            9264    C+G   ...2txyewy\\CrossDeviceResume.exe      N/A      |",
+   "|    0   N/A  N/A           11368    C+G   ....0.4370.45\\msedgewebview2.exe      N/A      |",
+   "|    0   N/A  N/A           12472    C+G   ...\\cef.win64\\steamwebhelper.exe      N/A      |",
+   "|    0   N/A  N/A           13748    C+G   ...m Files (x86)\\Steam\\steam.exe      N/A      |",
+   "|    0   N/A  N/A           14604    C+G   ...m Files\\NZXT CAM\\NZXT CAM.exe      N/A      |",
+   "|    0   N/A  N/A           14632    C+G   ...5n1h2txyewy\\TextInputHost.exe      N/A      |",
+   "|    0   N/A  N/A           14900    C+G   ...em32\\ApplicationFrameHost.exe      N/A      |",
+   "|    0   N/A  N/A           15296    C+G   ...s\\Mozilla Firefox\\firefox.exe      N/A      |",
+   "|    0   N/A  N/A           15816    C+G   ...s\\Mozilla Firefox\\firefox.exe      N/A      |",
+   "|    0   N/A  N/A           24764    C+G   ...ntrolPanel\\SystemSettings.exe      N/A      |",
+   "|    0   N/A  N/A           35708    C+G   ..._pzs8sxrjxfjjc\\app\\claude.exe      N/A      |",
+   "|    0   N/A  N/A           36220    C+G   ...a\\Roaming\\Spotify\\Spotify.exe      N/A      |"
+  ]
+ },
+ "runtime": {
+  "module": "_srpss_native_core",
+  "version": "0.1.0",
+  "abi": 59,
+  "qt_compiled": "6.12.1",
+  "qt_runtime": "6.12.1",
+  "msc_full_ver": 194435230,
+  "py_limited_api": 50987008,
+  "with_quick": true,
+  "module_path": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\release\\native_module\\_srpss_native_core.pyd",
+  "loaded_modules": {
+   "Qt6Core.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Core.dll",
+   "Qt6Gui.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Gui.dll",
+   "Qt6Qml.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Qml.dll",
+   "Qt6Quick.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\Qt6Quick.dll",
+   "msvcp140.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\shiboken6\\MSVCP140.dll",
+   "msvcp140_1.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_1.dll",
+   "msvcp140_2.dll": "F:\\Programming\\Apps\\ShittyRandomPhotoScreenSaver\\.venv\\Lib\\site-packages\\PySide6\\MSVCP140_2.dll",
+   "vcruntime140.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140.dll",
+   "vcruntime140_1.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\VCRUNTIME140_1.dll",
+   "python3.dll": "C:\\Users\\Basjohn\\AppData\\Local\\Python\\pythoncore-3.14-64\\python3.DLL",
+   "vulkan-1.dll": null
+  }
+ },
+ "gpu_timer": {
+  "abandoned_slots": 0,
+  "backend": "Vulkan",
+  "blocking_reads": 0,
+  "created": true,
+  "deferred_releases": 0,
+  "error": "",
+  "frame_figures": 0,
+  "frames": 486,
+  "frames_in_flight": 2,
+  "latency_histogram": [
+   1,
+   479,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "latency_max": 2,
+  "latency_min": 1,
+  "max_scopes": 256,
+  "not_ready_reads": 479,
+  "over_capacity": 0,
+  "per_pass": "vulkan timestamps",
+  "queries": 4096,
+  "query_pools": 1,
+  "release_waits": 0,
+  "resolve_ns_max": 137900,
+  "resolve_ns_total": 2001300,
+  "results": 6960,
+  "ring_frames": 8,
+  "slot_busy_frames": 0,
+  "stopped": false,
+  "timed_passes": 6960,
+  "timestamp_period_ns": 1,
+  "timestamp_valid_bits": 64
+ },
+ "error": null,
+ "last_refusal": "",
+ "item_pixels": [
+  3812,
+  2132
+ ],
+ "host_pixels": [
+  3828,
+  2148
+ ],
+ "pass_names": [
+  "give_section",
+  "give_blur",
+  "field",
+  "medium",
+  "integrate",
+  "medium_mirror",
+  "integrate_mirror",
+  "sky_mirror",
+  "ribbon_mirror",
+  "strays_mirror",
+  "bursts_mirror",
+  "sky",
+  "floor_prepass",
+  "floor",
+  "ribbon_body",
+  "ribbon_resolve",
+  "ribbon_light",
+  "strays",
+  "bursts",
+  "waveform_bloom",
+  "waveform_show"
+ ],
+ "units": {
+  "-1:-:chains": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0001,
+   "max_ms": 0.0002
+  },
+  "0:give_section:unit": {
+   "n": 240,
+   "median_ms": 0.0336,
+   "p90_ms": 0.0348,
+   "max_ms": 0.0379
+  },
+  "1:give_blur:unit": {
+   "n": 240,
+   "median_ms": 0.0123,
+   "p90_ms": 0.0133,
+   "max_ms": 0.0133
+  },
+  "2:field:unit": {
+   "n": 240,
+   "median_ms": 0.0164,
+   "p90_ms": 0.0174,
+   "max_ms": 0.0184
+  },
+  "3:medium:unit": {
+   "n": 240,
+   "median_ms": 0.043,
+   "p90_ms": 0.044,
+   "max_ms": 0.3656
+  },
+  "4:integrate:unit": {
+   "n": 240,
+   "median_ms": 0.0799,
+   "p90_ms": 0.0809,
+   "max_ms": 0.4035
+  },
+  "5:medium_mirror:unit": {
+   "n": 240,
+   "median_ms": 0.0666,
+   "p90_ms": 0.0676,
+   "max_ms": 0.0717
+  },
+  "6:integrate_mirror:unit": {
+   "n": 240,
+   "median_ms": 0.0553,
+   "p90_ms": 0.0563,
+   "max_ms": 0.0594
+  },
+  "7:sky_mirror:nearest": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "7:sky_mirror:self_mips": {
+   "n": 240,
+   "median_ms": 0.0174,
+   "p90_ms": 0.0174,
+   "max_ms": 0.0195
+  },
+  "7:sky_mirror:unit": {
+   "n": 240,
+   "median_ms": 0.0983,
+   "p90_ms": 0.0993,
+   "max_ms": 0.3256
+  },
+  "11:sky:nearest": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "11:sky:self_mips": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "11:sky:unit": {
+   "n": 240,
+   "median_ms": 0.2949,
+   "p90_ms": 0.3041,
+   "max_ms": 0.7475
+  },
+  "12:floor_prepass:nearest": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.0
+  },
+  "12:floor_prepass:self_mips": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.0
+  },
+  "12:floor_prepass:unit": {
+   "n": 240,
+   "median_ms": 0.5642,
+   "p90_ms": 0.5673,
+   "max_ms": 0.8806
+  },
+  "13:floor:nearest": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "13:floor:self_mips": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "13:floor:unit": {
+   "n": 240,
+   "median_ms": 1.6819,
+   "p90_ms": 1.7756,
+   "max_ms": 2.1156
+  },
+  "14:ribbon_body:nearest": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "14:ribbon_body:self_mips": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "14:ribbon_body:unit": {
+   "n": 240,
+   "median_ms": 0.2232,
+   "p90_ms": 0.2406,
+   "max_ms": 0.5612
+  },
+  "15:ribbon_resolve:nearest": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.001
+  },
+  "15:ribbon_resolve:self_mips": {
+   "n": 240,
+   "median_ms": 0.0,
+   "p90_ms": 0.0,
+   "max_ms": 0.0
+  },
+  "15:ribbon_resolve:unit": {
+   "n": 240,
+   "median_ms": 0.3707,
+   "p90_ms": 0.3932,
+   "max_ms": 0.6902
+  },
+  "19:waveform_bloom:unit": {
+   "n": 240,
+   "median_ms": 0.0881,
+   "p90_ms": 0.0891,
+   "max_ms": 0.0932
+  },
+  "20:waveform_show:unit": {
+   "n": 240,
+   "median_ms": 0.0625,
+   "p90_ms": 0.0625,
+   "max_ms": 0.0666
+  }
+ },
+ "units_sum_per_frame": {
+  "n": 240,
+  "median_ms": 3.7176,
+  "p90_ms": 4.0195,
+  "max_ms": 4.3356
+ },
+ "whole_record": {
+  "n": 240,
+  "median_ms": 3.5662,
+  "p90_ms": 3.8925,
+  "max_ms": 4.1932
+ },
+ "checks": {
+  "whole_timed": true,
+  "whole_has_no_unit": true,
+  "every_unit_timed": true,
+  "no_error": true,
+  "units_timed": true,
+  "units_replace_the_record": true
+ },
+ "pass": true,
+ "warm_drawn": 60,
+ "gpu_after": {
+  "at": "03:12:44",
+  "nvidia_smi": "NVIDIA GeForce RTX 4090, 100 %, 2775 MHz, 10501 MHz, P0, 3101 MiB, Enabled, 53.21, 340.59 W",
+  "processes": [
+   "|    0   N/A  N/A            1872    C+G   ...y\\StartMenuExperienceHost.exe      N/A      |",
+   "|    0   N/A  N/A            2004    C+G   ...SnippingTool\\SnippingTool.exe      N/A      |",
+   "|    0   N/A  N/A            2344    C+G   ...yb3d8bbwe\\Notepad\\Notepad.exe      N/A      |",
+   "|    0   N/A  N/A            4068    C+G   ...xyewy\\ShellExperienceHost.exe      N/A      |",
+   "|    0   N/A  N/A            7604    C+G   C:\\Windows\\explorer.exe               N/A      |",
+   "|    0   N/A  N/A            8108    C+G   ..._cw5n1h2txyewy\\SearchHost.exe      N/A      |",
+   "|    0   N/A  N/A            8644    C+G   ...indows\\System32\\ShellHost.exe      N/A      |",
+   "|    0   N/A  N/A            9264    C+G   ...2txyewy\\CrossDeviceResume.exe      N/A      |",
+   "|    0   N/A  N/A           11368    C+G   ....0.4370.45\\msedgewebview2.exe      N/A      |",
+   "|    0   N/A  N/A           12472    C+G   ...\\cef.win64\\steamwebhelper.exe      N/A      |",
+   "|    0   N/A  N/A           13748    C+G   ...m Files (x86)\\Steam\\steam.exe      N/A      |",
+   "|    0   N/A  N/A           14604    C+G   ...m Files\\NZXT CAM\\NZXT CAM.exe      N/A      |",
+   "|    0   N/A  N/A           14632    C+G   ...5n1h2txyewy\\TextInputHost.exe      N/A      |",
+   "|    0   N/A  N/A           14900    C+G   ...em32\\ApplicationFrameHost.exe      N/A      |",
+   "|    0   N/A  N/A           15296    C+G   ...s\\Mozilla Firefox\\firefox.exe      N/A      |",
+   "|    0   N/A  N/A           15816    C+G   ...s\\Mozilla Firefox\\firefox.exe      N/A      |",
+   "|    0   N/A  N/A           24764    C+G   ...ntrolPanel\\SystemSettings.exe      N/A      |",
+   "|    0   N/A  N/A           24948    C+G   ...pythoncore-3.14-64\\python.exe      N/A      |",
+   "|    0   N/A  N/A           35708    C+G   ..._pzs8sxrjxfjjc\\app\\claude.exe      N/A      |",
+   "|    0   N/A  N/A           36220    C+G   ...a\\Roaming\\Spotify\\Spotify.exe      N/A      |"
+  ]
+ },
+ "seconds": 3.3,
+ "teardown": {
+  "messages": {
+   "entries": [
+    {
+     "count": 1,
+     "first_caller": "_srpss_native_core.pyd",
+     "id": "Loader Message",
+     "message": "windows_read_data_files_in_registry: Registry lookup failed to get layer manifest files.",
+     "objects": [
+      {
+       "handle": "0x203a19a0d30",
+       "type": 1
+      }
+     ],
+     "phase": "create",
+     "qt_known_false_positive": false,
+     "severity": "warning",
+     "source": "our_instance",
+     "stack": [
+      "vulkan-1.dll+0x26888",
+      "vulkan-1.dll+0x6383f",
+      "vulkan-1.dll+0x777f5",
+      "vulkan-1.dll+0x47ebd",
+      "vulkan-1.dll+0x5b065",
+      "vulkan-1.dll+0x5d33a",
+      "vulkan-1.dll+0x6c0b5",
+      "_srpss_native_core.pyd+0x15cafc",
+      "_srpss_native_core.pyd+0x165a14",
+      "_srpss_native_core.pyd+0x471b",
+      "python314.dll+0x17742",
+      "python314.dll+0x505ef",
+      "python314.dll+0x4fe89",
+      "python314.dll+0x53c37",
+      "python314.dll+0xe989f",
+      "python314.dll+0xe9f28",
+      "python314.dll+0xebefc",
+      "python314.dll+0xeac9c",
+      "python314.dll+0x162c3b",
+      "python314.dll+0x162e24",
+      "python314.dll+0x162890",
+      "python314.dll+0x1627f5",
+      "python314.dll+0x1626ee",
+      "python314.dll+0x163a71",
+      "python314.dll+0x143666",
+      "python314.dll+0x1436c3",
+      "python.exe+0x1230",
+      "KERNEL32.DLL+0x2dda7",
+      "ntdll.dll+0xc9c5c"
+     ],
+     "thread": "unnamed (tid 18240)",
+     "type": 1
+    }
+   ],
+   "entries_dropped": 0,
+   "errors": 0,
+   "per_phase": {
+    "create": {
+     "errors": 0,
+     "info": 100,
+     "qt_known_false_positives": 0,
+     "warnings": 1
+    },
+    "instance teardown": {
+     "errors": 0,
+     "info": 0,
+     "qt_known_false_positives": 0,
+     "warnings": 0
+    }
+   },
+   "warnings": 1
+  },
+  "ok": true,
+  "steps": [
+   "adopting QVulkanInstance destroyed",
+   "vkDestroyDebugUtilsMessengerEXT",
+   "vkDestroyInstance"
+  ]
+ }
+}
