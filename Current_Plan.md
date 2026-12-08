@@ -271,6 +271,11 @@ Checklist
     `uMaterialShape.xy`, `uHot.w`, `uForward`, the floor maps' key, the card size. With the yielding floor on
     (`uFloorGive.y > 0`, it moves the hit) the floor computes in place and the key holds (the cache is neither drawn
     nor read).
+  - First, the core: the floor already binds `kMaxPassSamplers` (8: albedo, slope, reflection, roughness, specular,
+    fog, give, field) and the cache adds four. Raise it to 16 (ABI 61; every device's per-stage minimum: GL 16 units,
+    Vulkan 16 samplers), with `Resources::Pass::samplers` and the binding checks that size by it, a parse test at 16
+    and 17, then the native build. Not a mode-2-only floor program without the unused maps (three program variants,
+    a program switch at the 1080-row edge).
   - Exactness risk: the two shader variants may compile the same arithmetic differently (FMA contraction); the
     stored digests decide, `precise` on the cached expressions if they differ.
   - Proof: Waveform's stored layer digests before and after, and `native_stream_cost.py`'s floor unit at 4K (deliveries
