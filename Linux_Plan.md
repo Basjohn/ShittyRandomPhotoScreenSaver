@@ -179,6 +179,11 @@ Use selected profile/API cases with explicit capability limits and separately at
     - `scripts/linux/build_from_windows.ps1` downloads them into `release/linux/deb-debian13/` and
       `release/linux/appimage/`. Its pinned-commit check also requires the packaging job. `GITPACK_KINDS` already
       names those paths.
+    - The tarball, DEB and AppImage of one version reach `release/gitpack` together or not at all (operator, 9 Dec:
+      "Appimage and Debs need to come together in the gitpack too"). A Linux Dashboard job missing any of the three
+      fails, and `collect_gitpack` moves none of them, instead of listing the missing ones as absent.
+  - Operator's rerun once it lands: Build Runner with only "Linux Dashboard" selected. It reuses the accepted Linux
+    native module in `release/linux/native_module`, so no native rebuild is needed.
   - Docs: `GitHub_Remote_Build.md` (its "local Debian lane" note), Linux_Guide's packaging section, and the comment
     beside `GITPACK_KINDS`.
   - Tests: the gitpack, remote-build and Linux contract tests.
