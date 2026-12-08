@@ -247,8 +247,14 @@ Checklist
   the card's framed view and the zoom only, so it holds between frames in the saver. The core work it needs: a
   single-sampled target of four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across
   frames, and its pass drawn only when its key changes (camera, item size, the floor's recipe values) without the
-  target being cleared on the frames it is skipped (`previous_frame` targets exist; whether a skipped pass's target
-  keeps its content is unread in `mode_content.cpp`: read it first). The cache pass runs the floor's own vertex stage
+  target being cleared on the frames it is skipped. Read 8 Dec (`mode_content.cpp`, the record loop): a scene target's
+  first run of every record begins and clears it even when its passes' `when` skips their draws, so today no target
+  keeps content across records. The core change (an ABI bump and a native build): a target declared `persistent`
+  (single-sampled, no mips, not `previous_frame`, not a transparency target) skips its whole run (no begin, no clear)
+  when every pass drawing into it is skipped and it holds the content of its last drawn run; after a new allocation, a
+  resize or a device rebuild it draws its passes whatever their `when` says, so a key Python cannot see (the core's own
+  reallocation) never leaves it empty or stale. Parse checks and a harness check that a skipped persistent run keeps its
+  pixels and a reallocated one redraws. The cache pass runs the floor's own vertex stage
   and mesh at the floor's pixel grid, so its interpolants and derivatives are the floor's bit for bit; the floor then
   reads its texel. Proof: the touched layers' stored digests before and after, and the cost tool's floor unit; (b) the floor PNG/slope decode off the GUI edge (step
   6); (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
