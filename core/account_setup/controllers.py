@@ -37,6 +37,19 @@ class SteamConnectionStatus:
 class GmailOperationResult:
     success: bool
     message: str
+    #: Gmail accepted the credentials but this system could not store them securely (never a login failure).
+    storage_unavailable: bool = False
+
+
+def storage_unavailable_message(accepted: str) -> str:
+    """What the user reads when a service accepted the credentials (``accepted``: "Gmail accepted the App
+    Password") but this system could not store them securely: never worded as the service refusing them."""
+    import sys
+
+    if sys.platform.startswith("linux"):
+        return (f"{accepted}, but it could not be stored: this system has no unlocked login keyring. "
+                "Unlock or create your login keyring, then save again. The saved connection is unchanged.")
+    return f"{accepted}, but Windows could not store it securely. The saved connection is unchanged. Please try again."
 
 
 class SteamConnectionController:
@@ -108,10 +121,20 @@ class SteamConnectionController:
             return status
         if not is_current():
             return SteamConnectionStatus("Connection setup was closed.", "cancelled", False, False)
-        save_credentials(
-            SteamCredentialPayload(api_key=normalized, profile_identifier=profile_identifier),
-            profile=self._profile,
-        )
+        try:
+            save_credentials(
+                SteamCredentialPayload(api_key=normalized, profile_identifier=profile_identifier),
+                profile=self._profile,
+            )
+        except Exception as exc:  # protection or storage refused after Steam accepted the pair: say which step failed
+            from core.logging.logger import get_logger
+
+            get_logger(__name__).warning("[STEAM] Credentials verified; secure storage unavailable (%s)",
+                                         type(exc).__name__)
+            status = SteamConnectionStatus(storage_unavailable_message("Steam accepted the API key"), "error", True,
+                                           False)
+            self._on_status(status)
+            return status
         status = SteamConnectionStatus(
             "Steam identity and API key were verified and stored securely.", "connected", True, True,
         )
@@ -156,6 +179,26 @@ class GmailConnectionController:
             result = GmailOperationResult(False, "IMAP login failed")
         self._on_status(result)
         return result
+
+    def verify_and_prepare_imap(self, backend, request, email_address: str, app_password: str):
+        """Worker operation for both Save paths: verify, then encrypt and store. Returns ``(operation, prepared)``;
+        ``prepared`` is None unless stored. A storage failure after a passed login is its own result
+        (``storage_unavailable``), never reported as Gmail refusing the credentials."""
+        from core.gmail.imap_credentials import CredentialStorageUnavailable
+
+        operation = self.test_imap(backend, email_address, app_password)
+        if not operation.success:
+            return operation, None
+        try:
+            return operation, self.prepare_verified_imap(request, operation)
+        except CredentialStorageUnavailable as exc:
+            from core.logging.logger import get_logger
+
+            get_logger(__name__).warning("[GMAIL] IMAP login passed; secure storage unavailable (%s)", exc)
+            result = GmailOperationResult(False, storage_unavailable_message("Gmail accepted the App Password"),
+                                          storage_unavailable=True)
+            self._on_status(result)
+            return result, None
 
     def prepare_verified_imap(self, request, verification):
         """Worker-only encryption/persistence after successful network verification."""

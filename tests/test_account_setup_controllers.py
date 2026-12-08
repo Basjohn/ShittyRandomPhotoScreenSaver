@@ -44,6 +44,22 @@ def test_steam_controller_validates_before_dpapi_save(monkeypatch) -> None:
 
 
 
+def test_steam_storage_failure_after_an_accepted_key_says_steam_accepted_it(monkeypatch) -> None:
+    emitted = []
+    monkeypatch.setattr("core.steam.credentials.steam_storage_available", lambda: True)
+    monkeypatch.setattr(controllers, "validate_connection",
+                        lambda **_kwargs: SimpleNamespace(status=controllers.SteamResultStatus.SUCCESS))
+    def fail(credential, **_kwargs): raise RuntimeError("Secret Service credential key unavailable")
+    monkeypatch.setattr(controllers, "save_credentials", fail)
+
+    status = controllers.SteamConnectionController(emitted.append).test_and_save_credentials(
+        "abcdef0123456789abcdef0123456789", "76561197960265728"
+    )
+
+    assert status.state == "error" and status.message.startswith("Steam accepted the API key")
+    assert "unchanged" in status.message and emitted == [status]
+
+
 def test_steam_controller_drops_verified_save_after_lifetime_closes(monkeypatch) -> None:
     # Controller flow under available strict storage (DPAPI on Windows; Linux has none yet).
     monkeypatch.setattr("core.steam.credentials.steam_storage_available", lambda: True)
@@ -124,6 +140,31 @@ def test_gmail_storage_failure_keeps_prior_backend_credentials(qapp, monkeypatch
     assert not backend._imap_creds_path.exists()
     assert backend._imap_email == "prior@example.test"
     assert backend._imap_password == "prior password"
+    backend.deleteLater()
+
+
+def test_gmail_storage_failure_after_a_passed_login_is_its_own_result(qapp, monkeypatch, tmp_path):
+    import core.gmail.gmail_backend as module
+    import core.gmail.imap_credentials as storage
+    backend = module.GmailBackend()
+    backend._imap_creds_path = tmp_path / "test.enc"
+    backend.test_imap_credentials = lambda email, password: True
+    def fail(*args, **kwargs): raise RuntimeError("Secret Service credential key unavailable")
+    monkeypatch.setattr(storage, "encrypt_user_data", fail)
+    controller = controllers.GmailConnectionController()
+    request = backend.begin_imap_save("user@example.test", "fake app password")
+    operation, prepared = controller.verify_and_prepare_imap(backend, request, "user@example.test", "fake app password")
+    assert prepared is None and operation.success is False and operation.storage_unavailable is True
+    assert operation.message.startswith("Gmail accepted the App Password") and "unchanged" in operation.message
+    assert not backend._imap_creds_path.exists()
+    backend.finish_imap_save(request)
+    # Control: a refused login stays a login failure and never reaches storage.
+    backend.test_imap_credentials = lambda email, password: False
+    monkeypatch.setattr(storage, "encrypt_user_data", lambda *a, **k: (_ for _ in ()).throw(AssertionError("stored")))
+    request = backend.begin_imap_save("user@example.test", "wrong password")
+    operation, prepared = controller.verify_and_prepare_imap(backend, request, "user@example.test", "wrong password")
+    assert prepared is None and operation == controllers.GmailOperationResult(False, "IMAP login failed")
+    backend.finish_imap_save(request)
     backend.deleteLater()
 
 

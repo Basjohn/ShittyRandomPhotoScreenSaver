@@ -456,13 +456,13 @@ class SetupPage(Page):
                         status.setText("Save was cancelled; the saved Gmail connection is unchanged.")
                     elif not result.success:
                         status.setText("Could not verify and store the Gmail connection securely. Please try again.")
+                    elif getattr(operation, "storage_unavailable", False):
+                        status.setText(operation.message)
                     else:
                         status.setText("Gmail did not accept the connection. Check your address and App Password.")
                 def verify_and_store():
-                    controller = GmailConnectionController()
-                    operation = controller.test_imap(backend, entered_email, entered_password)
-                    prepared = controller.prepare_verified_imap(request, operation) if operation.success else None
-                    return operation, prepared
+                    return GmailConnectionController().verify_and_prepare_imap(
+                        backend, request, entered_email, entered_password)
                 try:
                     self._worker(verify_and_store, done, settle)
                 except Exception:

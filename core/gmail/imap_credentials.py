@@ -17,6 +17,11 @@ from core.windows.dpapi import decrypt_user_data, encrypt_user_data
 
 logger = get_logger(__name__)
 PURPOSE = "gmail-imap"
+
+
+class CredentialStorageUnavailable(OSError):
+    """The credentials could not be protected for storage on this system (no unlocked Linux keyring, a refused
+    Windows DPAPI call). Raised only after a passed verification, so callers can say Gmail accepted them."""
 _locks: dict[Path, threading.Lock] = {}
 _locks_guard = threading.Lock()
 
@@ -152,7 +157,10 @@ def persist_imap_credentials(request: ImapSaveRequest) -> PreparedImapSave:
     if not email or not password:
         raise RuntimeError("IMAP save was cancelled")
     data = json.dumps({"email": email, "app_password": password}).encode("utf-8")
-    protected = encrypt_user_data(data, purpose=PURPOSE)
+    try:
+        protected = encrypt_user_data(data, purpose=PURPOSE)
+    except Exception as exc:
+        raise CredentialStorageUnavailable(str(exc) or type(exc).__name__) from exc
     with request.publication_lock:
         with _file_lock(request.path):
             if not request.current():

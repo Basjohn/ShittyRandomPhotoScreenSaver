@@ -280,16 +280,6 @@ Use selected profile/API cases with explicit capability limits and separately at
   product has yet loaded secretstorage, jeepney and cryptography or held a key. Proof: a credential leg in the
   packaged probe (`tools/linux_product_proof.py`) that round-trips one test key against a private gnome-keyring,
   run at the next Linux build.
-- [ ] **A storage failure reads as a Gmail refusal (operator's godzip run, 8 Dec;
-  `logs/evidence_chest/Linux_logse03be21d6f.zip`):** Gmail accepted the new App Password (`[GMAIL_IMAP] Connection
-  test successful`, three times); storing it failed because WSL's Debian user had no login keyring
-  (`ItemNotFoundException` -> `SecretServiceUnavailable`, fail-closed by design). The lane now has one, unlocked by
-  the Foundry's Linux RUN (Linux_Guide §10). Remaining: both Save paths (`ui/tabs/widgets_tab_gmail.py`,
-  `ui/onboarding/setup_page.py`) say "Could not verify and store the connection securely" for a storage failure
-  after a passed verification. The worker result must say which step failed, so the user reads that Gmail accepted
-  the password and this system has no unlocked keyring to store it (Linux: create or unlock the login keyring).
-  Check Steam's Test and Save for the same conflation. Test: a backend that verifies plus an encrypt that raises
-  `SecretServiceUnavailable` gives the storage message; a refused login keeps "IMAP login failed".
 - [x] Texture adoption and image-pool retention bound on Linux; app-volume live listener.
 - [ ] Optional: KWin/picom blur-behind for Glass on desktops that offer it (refines the opaque underlay).
 - [ ] Window Motion (main's step 7, accepted on Windows 8 Dec; Spec.md "Window Motion"): on WSL2 (WSLg, Wayland) at

@@ -75,6 +75,24 @@ def test_save_publishes_and_reenables(lifecycle):
     assert lifecycle.popups == ["show_success"]
 
 
+def test_a_storage_failure_says_gmail_accepted_the_password_not_that_login_failed(lifecycle, monkeypatch):
+    def fail(*args, **kwargs): raise RuntimeError("Secret Service credential key unavailable")
+    monkeypatch.setattr(storage, "encrypt_user_data", fail)
+    tab = lifecycle.make_tab()
+    gmail_tab._on_gmail_imap_save(tab)
+    lifecycle.manager.deliver(lifecycle.manager.run_worker())
+    assert tab.gmail_imap_save_btn.isEnabled()
+    assert tab.gmail_auth_status.text().startswith("Gmail accepted the App Password")
+    assert lifecycle.popups == ["show_warning"]
+    assert (lifecycle.backend._imap_email, lifecycle.backend._imap_password) == ("prior@example.test", "prior password")
+    assert not lifecycle.path.exists()
+    # Control: Gmail refusing the password still reads as a login failure.
+    lifecycle.backend.test_imap_credentials = lambda email, password: False
+    gmail_tab._on_gmail_imap_save(tab)
+    lifecycle.manager.deliver(lifecycle.manager.run_worker())
+    assert tab.gmail_auth_status.text() == "IMAP login failed"
+
+
 def test_tab_destroyed_after_the_file_was_written_still_publishes(lifecycle):
     tab = lifecycle.make_tab()
     gmail_tab._on_gmail_imap_save(tab)

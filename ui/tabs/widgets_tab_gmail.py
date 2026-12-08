@@ -605,10 +605,7 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
     tab.destroyed.connect(cancel_request)
 
     def _test_credentials():
-        controller = GmailConnectionController()
-        operation = controller.test_imap(backend, email_addr, app_pw)
-        prepared = controller.prepare_verified_imap(request, operation) if operation.success else None
-        return operation, prepared
+        return GmailConnectionController().verify_and_prepare_imap(backend, request, email_addr, app_pw)
 
     def _finish(result) -> None:
         def _apply_result() -> None:
@@ -653,6 +650,10 @@ def _on_gmail_imap_save(tab: WidgetsTab) -> None:
                 if status_label:
                     status_label.setText("Gmail verification or encrypted storage failed; saved connection was left unchanged.")
                 StyledPopup.show_warning(tab, "Gmail IMAP", "Could not verify and store the connection securely. Please try again.")
+            elif isinstance(operation, GmailOperationResult) and operation.storage_unavailable:
+                if status_label:
+                    status_label.setText(operation.message)
+                StyledPopup.show_warning(tab, "Gmail IMAP", operation.message)
             elif not (isinstance(operation, GmailOperationResult) and operation.success):
                 if status_label:
                     status_label.setText("IMAP login failed")
