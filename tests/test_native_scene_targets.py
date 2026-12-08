@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import sys
@@ -341,6 +342,21 @@ def test_a_persistent_target_declares_itself_single_sampled_without_mips_or_prev
     for refused in ({"samples": 4}, {"mips": True}, {"previous_frame": True}):
         with pytest.raises(ValueError, match="persistent target"):
             ModeTarget("cache", colour, size=(8, 8), persistent="key", **refused)
+
+
+@built
+@pytest.mark.qt
+def test_a_pass_takes_at_most_sixteen_samplers(core, packs, qt_app):
+    """ABI 61 (8.W): 16 samplers a pass (the Waveform floor's eight maps and its cache's four; the floor cache's
+    pass is the admitted case on both APIs); 17 are refused at the parse, before the pack is read."""
+    import scene_targets
+
+    scene, ambient = scene_targets.targets()
+    passes = list(scene_targets.passes(packs))
+    many = dataclasses.replace(passes[-1], samplers=tuple(PassSampler(f"u_s{i}", "scene.colour") for i in range(17)))
+    _refused(core, passes[:-1] + [many], (scene, ambient), "samplers is a list of at most 16")
+    header = (ROOT / "native" / "core" / "src" / "mode_content.h").read_text(encoding="utf-8")
+    assert "constexpr int kMaxPassSamplers = 16;" in header
 
 
 def _with(entry, **keys):

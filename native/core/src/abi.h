@@ -386,4 +386,6 @@
 // record began and cleared it, so no target kept content across records. runtime_info gains
 // "mode_persistent_runs_kept" and "mode_persistent_runs_redrawn"; the target layout "persistent" (the key or null).
 // Backward compatible: nothing changes for a program that declares none.
-#define SRPSS_NATIVE_CORE_ABI 60
+// 61 (Current_Plan.md 8.W (a)): a pass takes at most 16 samplers (was 8; kMaxPassSamplers, every device's per-stage
+// minimum), so the Waveform floor reads its four cache attachments beside its eight maps. Backward compatible.
+#define SRPSS_NATIVE_CORE_ABI 61

@@ -314,7 +314,9 @@ QString passUvName(PassUv uv);
 // the OpenGL warmer's pairing (gl_warm.cpp), so a warmed program is the program a record links.
 PassUv fragmentUv(const QShaderDescription &fragment);
 
-constexpr int kMaxPassSamplers = 8;
+// ABI 61 (8.W, the Waveform floor cache: the floor's eight maps and its cache's four): every device's per-stage
+// minimum (OpenGL's 16 texture units, Vulkan's maxPerStageDescriptorSamplers 16). Was 8.
+constexpr int kMaxPassSamplers = 16;
 constexpr int kMaxModeTextures = 8;
 constexpr int kMaxTextureSide = 16384;
 

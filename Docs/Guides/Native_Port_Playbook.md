@@ -270,6 +270,8 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   again. Limit: the hold is noted when the run is recorded; a submit Qt drops without a device loss would leave it
   claiming content (none observed; a device loss rebuilds and holds nothing). Trap: before ABI 60 a `when`-skipped
   pass's target was still begun and cleared.
+- ABI 61 (8.W): a pass takes at most 16 samplers (`kMaxPassSamplers`, was 8: every device's per-stage minimum), so
+  the Waveform floor reads its cache's four attachments beside its eight maps; 17 are refused at the parse.
 - Extruded Bubble uses depthless near shell and cluster fragments with the original hit and discard rules. The
   depth-backed variants still write fragment depth. The [near-layer proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_near_comparison_display/report.md)
   records the QSB interface check and byte-identical display and overscan comparisons.
