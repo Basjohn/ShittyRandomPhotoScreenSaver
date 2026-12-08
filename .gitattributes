@@ -1,9 +1,9 @@
 # SRPSS repository text-normalization policy.
-# Keep authored text stable as LF so cross-platform/editor writes do not create
-# whole-file fake diffs. Git may still check out Windows shell/installer scripts
-# as CRLF where the surrounding Windows tooling convention benefits from it.
+# Every text file is LF in the repository and in every working copy, Windows and Linux (WSL2 reads the Windows
+# checkout through /mnt), whatever core.autocrlf says: only the Windows-only script and installer types below are
+# CRLF. The checkout also sets core.autocrlf=false, so git converts nothing on checkout.
 
-* text=auto
+* text=auto eol=lf
 
 # Authored source, configuration, documentation and shader source.
 *.py       text eol=lf
