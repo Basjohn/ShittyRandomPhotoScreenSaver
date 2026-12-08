@@ -453,9 +453,10 @@ Checklist
       evidence): no mode breaks; Sphere, Waveform and Extruded Spectrum (from 8x) slightly softer, dotted edge
       pixels; Waveform's edge-on sheets continuous at 2x. 4K Vulkan, whole frame (`native_stream_cost`, hidden host):
       EB 7.30 -> 7.01 ms, Neon Lake 3.11 -> 2.76, Waveform 3.59 -> 3.22, Extruded Spectrum 0.186 -> 0.102 (from
-      8x), Sphere 0.229 -> 0.203; three runs ramped their clock (relative figures). Pending: EB's, Neon Lake's,
-      Sphere's and Extruded Spectrum's stored P re-baselined with this reason (Waveform's waits on its
-      non-reproducible frame, below). Not TAA (motion vectors for every procedural surface, ghosting on beat-driven
+      8x), Sphere 0.229 -> 0.203; three runs ramped their clock (relative figures). Stores re-baselined with this
+      reason: Extruded Spectrum's L and P (25 runs, 8 Dec, `visualizers/extruded_spectrum/store/20261208_msaa2x`).
+      Pending: EB's (13 runs) and Neon Lake's (195 runs), capturing under a milestone reason; Sphere has no store
+      (the operator, 1 Dec: an unprotected placeholder); Waveform's waits on its non-reproducible frame, below. Not TAA (motion vectors for every procedural surface, ghosting on beat-driven
       flashes, history breaks the deterministic stores; temporal AA belongs to DLSS/FSR's admitted modes); not SMAA
       as a default (an added pass that softens stars, sparks and distant bubbles and shimmers in motion). Neon
       Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
