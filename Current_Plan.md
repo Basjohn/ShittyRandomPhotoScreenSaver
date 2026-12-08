@@ -433,6 +433,18 @@ Checklist
     versus tier-derived sample requests, compare 2x against 4x for the operator, and preserve exact old Auto behaviour
     before any default change. Switching methods preserves the user's last subordinate choice for each method but never
     makes Native MSAA and temporal reconstruction simultaneously effective on the same scene input.
+    - [~] 2x against 4x, looked at (8 Dec, the operator's question; evidence `visualizers/msaa_2x_vs_4x/20261208`,
+      Vulkan and OpenGL, a runtime-patched variant, no product change). Nothing assumes four samples (the per-sample
+      shaders loop on `uSamples`/`gl_SampleID`; `scene_targets.cpp` clamps the request); the Vulkan NaN resolve was
+      only ever the rejected fast clear. 4x against 2x: EB 0.36 % of pixels at 1440p, 0.17 % at 4K, scattered
+      glow speckle, silhouettes shader-antialiased; Neon Lake 2.2 % and 1.9 %, dotted 1-pixel steps on the shore
+      and horizon, and 1x is barely further (2.3 %): its edges are mostly the ray-marched surface, which MSAA does
+      not touch. The operator: "no noticeable loss". Sources: the tier (`scene3d.py:83,85`, High 4, Balanced 2)
+      for EB, Neon Lake and Sphere; Extruded Spectrum the tier's count x2 under Smooth Edges; Waveform a fixed 4
+      (`waveform_plan.py:39`, D14 choice D); Oscilloscope 1. Next: the GPU cost per mode at 4K, 4x against 2x and
+      1x on a quiet GPU (gpu_frame with PresentMon GPUBusy; the 15 Nov figure, 0.4-0.6 ms for 4x over 1x, was
+      a plane, not EB's per-sample OIT resolve or Neon Lake's three-output target), then the default with the
+      operator.
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
     route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
     lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial
