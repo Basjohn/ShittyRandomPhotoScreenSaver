@@ -562,11 +562,19 @@ Checklist
 
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- Checkpoint 8 Dec (weekly 93 %, ceiling raised to 97 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
-  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` committed (audits: the split done; step 6's prefetch
-  done and its M1/M2 fixed; priming pending); 8.4's formation fix `[~]` (EB's L and P re-baselined 8 Dec; audited). Next: the Neon Lake/EB render-thread stall box in 8.W (b), Waveform's stale store. Then 8.3 Neon
-  Lake (its 7.5 ms 4K scene run needs a per-pass split inside a target run), 8.W (c) on the operator's yes for
-  `--load game60`, 8.V. D1 is connected (8 Dec): the D1 session list's checks can run.
+- Checkpoint 8 Dec, evening (weekly 95 %, ceiling 97 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
+  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (the split audited; step 6's prefetch audited, M1/M2
+  fixed; priming's audit pending; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
+  (EB's L and P re-baselined, audited). Next, in order:
+  1. Neon Lake's horizon fringe (8.3's side defect; the operator: "more important than it seems"): find the
+     division by alpha after the composite, then product or harness.
+  2. The 2x MSAA maximum (8.10c, decided): 2x stills of Sphere, Extruded Spectrum and Waveform, the flip, P
+     re-baselines, the 4K gain.
+  3. Waveform's store: its Vulkan frame at input 1406 is not reproducible (box below), then L and P.
+  4. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer is in the session scratchpad's
+     `imptrace`, its copy in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
+  5. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
+     yes for `--load game60`, 8.V. D1 is connected: the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. After 8.W and 8.V: EB's fused near-lens fade
