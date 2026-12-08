@@ -669,7 +669,9 @@ def open_mode_studio(tab, mode_id: str, *, adapter=None, surface_factory=None, p
                                   refresh=store.refresh_settings)
     if surface_factory is None:
         from ui.studio.surface import StudioWindowSurface
-        anchor = dialog.frameGeometry()
+        # While Settings slides in (Window Motion), the rect it settles on, never a point of its path.
+        settled = getattr(dialog, "settled_frame_geometry", None)
+        anchor = settled() if callable(settled) else dialog.frameGeometry()
         surface_factory = lambda controller: StudioWindowSurface(controller, anchor=anchor)  # noqa: E731
     def switcher(target: str):
         """Settings edits one mode page at a time: select that mode's page (the same as its pill),

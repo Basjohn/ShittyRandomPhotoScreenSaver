@@ -127,3 +127,24 @@ def test_the_group_sits_on_the_interaction_page(qt_app, settings_manager):
                 assert "Window Motion" not in [b.title() for b in other.findChildren(QGroupBox)]
     finally:
         tab.deleteLater()
+
+
+@pytest.mark.parametrize("windows", [True, False])
+def test_the_slide_rows_are_offered_on_windows_only_and_keep_their_values(qt_app, settings_manager, monkeypatch,
+                                                                          windows):
+    from core import platform_paths
+    monkeypatch.setattr(platform_paths, "IS_WINDOWS", windows)
+    slide = not require_canonical_default(SLIDE_KEY)
+    edge = next(e for e in EDGES if e != require_canonical_default(SLIDE_FROM_KEY))
+    settings_manager.set(SLIDE_KEY, slide)
+    settings_manager.set(SLIDE_FROM_KEY, edge)
+    tab = _tab(settings_manager)
+    try:
+        tab.load_from_settings()
+        for control in (tab.window_motion_slide_check, tab.window_motion_edge_combo):
+            assert control.parentWidget().isHidden() is (not windows)
+        assert tab.window_motion_fade_check.parentWidget().isHidden() is False   # the fade is offered everywhere
+        tab.window_motion_fade_check.setChecked(not tab.window_motion_fade_check.isChecked())   # a save runs
+        assert settings_manager.get(SLIDE_KEY) == slide and settings_manager.get(SLIDE_FROM_KEY) == edge
+    finally:
+        tab.deleteLater()

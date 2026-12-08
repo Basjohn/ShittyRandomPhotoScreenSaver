@@ -359,8 +359,9 @@ class WindowPresence:
         # which arms its own.
         self._end_watch()
         widget = self._widget
-        # Window Motion: a Settings fade-in still running ends at full opacity first, so the opacity a soft-hide saves
-        # (and its reveal restores) is the final one, and nothing fades while concealed (Spec.md "Window Motion").
+        # Window Motion: Settings' open motion still running (a fade-in, a slide) ends first, at full opacity on the
+        # settled rect, so the geometry and opacity a soft-hide saves (and its reveal restores) are the final ones and
+        # nothing moves or fades while concealed (Spec.md "Window Motion").
         settle = getattr(widget, "settle_window_motion", None)
         if callable(settle):
             try:

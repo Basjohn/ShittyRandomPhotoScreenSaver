@@ -723,11 +723,12 @@ class SettingsDialog(QDialog):
         # Set by Guided Setup's Finish & Run; a Settings-only launch then starts RUN.
         self.run_requested = False
         self._guided_setup_host = None
-        # Window Motion's fade (ui/settings_window_fade.py; Spec.md "Window Motion"): set up at the first show; an
-        # interactive close (close_interactively, or a native close) fades out after its prompts.
-        from ui.settings_window_fade import SettingsWindowFade
-        self._window_fade = SettingsWindowFade(self, settings_manager)
-        self._window_motion_prepared = False
+        # Window Motion (ui/settings_window_motion.py; Spec.md "Window Motion"): the fade and slide are set up at a
+        # show; the open's popups wait for its end (settled); an interactive close (close_interactively, or a native
+        # close) fades out after its prompts.
+        from ui.settings_window_motion import SettingsWindowMotion
+        self._window_motion = SettingsWindowMotion(self, settings_manager)
+        self._window_motion.settled.connect(self._on_window_motion_settled)
         self._close_interactively = False
         self._backdrop_applied = False
         # Native backdrop state is dialog-owned. Acrylic and Glass both use one
@@ -1346,6 +1347,18 @@ class SettingsDialog(QDialog):
         if _completed:
             self._wallpaper_seed.schedule()
 
+    def _schedule_no_sources_decision(self) -> None:
+        """The show's no-sources decision (Guided Setup or its prompt), once, after the open's motion (Spec.md
+        "Window Motion": the open's popups run once its motion ends)."""
+        if not self._no_sources_decision_pending or self._window_motion.opening:
+            return
+        self._no_sources_decision_pending = False
+        self._schedule_runtime_single_shot(0, self._decide_no_sources_after_show)
+
+    def _on_window_motion_settled(self) -> None:
+        if self.isVisible() and not self._closing:
+            self._schedule_no_sources_decision()
+
     def _decide_no_sources_after_show(self) -> None:
         if self._closing or not self.isVisible() or self._has_image_sources():
             return
@@ -1906,12 +1919,17 @@ class SettingsDialog(QDialog):
             self._close_interactively = False
 
     def settle_window_motion(self) -> None:
-        """A fade-in still running ends at full opacity (the Studio's presence calls this before it conceals
-        Settings, so the opacity it saves and restores is the final one)."""
-        self._window_fade.settle()
+        """The open's motion ends now, at full opacity on the settled rect (the Studio's presence calls this before it
+        conceals Settings, so the geometry and opacity it saves and restores are the final ones)."""
+        self._window_motion.settle()
+
+    def settled_frame_geometry(self) -> QRect:
+        """The frame rect Settings settles on: while it slides, the slide's end (the Studio anchors on it)."""
+        settled = self._window_motion.settled_rect()
+        return QRect(*settled) if settled is not None else self.frameGeometry()
 
     def closeEvent(self, event):
-        fade = self._window_fade
+        fade = self._window_motion
         interactive = bool(self._close_interactively or event.spontaneous())
         if fade.faded_out:
             # The close at the end of an interactive fade-out: its checks ran before the fade.
@@ -2010,10 +2028,10 @@ class SettingsDialog(QDialog):
         except Exception:
             pass
         super().closeEvent(event)
-        if self._window_fade.faded_out:
-            # Hidden now: back at full opacity, and a later show of this dialog prepares its motion again.
-            self._window_fade.reset_after_close()
-            self._window_motion_prepared = False
+        if event.isAccepted():
+            # Closed, faded or cut: every motion stops, the hidden dialog is back at full opacity on its settled rect,
+            # and a later show of this dialog runs its motion again.
+            self._window_motion.reset_after_close()
 
     def settle_pending_tab_saves(self, *, cancel: bool = False) -> list:
         """Every built tab's coalesced edit still waiting for the store: written now (close, the durability boundary)
@@ -2747,10 +2765,10 @@ class SettingsDialog(QDialog):
     def showEvent(self, event):
         show_start = time.perf_counter()
         _record_diagnostic_stage("settings_show_event_begin")
-        if not self._window_motion_prepared and not event.spontaneous():
-            # Before the native show: Windows' transition off while Fade or Slide is on; Fade starts at opacity 0.
-            self._window_motion_prepared = True
-            self._window_fade.prepare_first_show()
+        if not event.spontaneous():
+            # Before the native show, once until a close: Windows' transition off while Fade or Slide is on; Fade
+            # starts at opacity 0, Slide past its edge (never from a maximized Settings).
+            self._window_motion.prepare_show(slide_allowed=not self._is_maximized)
         super().showEvent(event)
         _record_diagnostic_stage("settings_show_event_after_super")
         # Clear the construction-time activation guard so the window can
@@ -2759,9 +2777,7 @@ class SettingsDialog(QDialog):
         _record_diagnostic_stage("settings_show_event_activation_enabled")
         self._start_background_tab_hydration()
         self._wallpaper_seed.schedule()
-        if self._no_sources_decision_pending:
-            self._no_sources_decision_pending = False
-            self._schedule_runtime_single_shot(0, self._decide_no_sources_after_show)
+        self._schedule_no_sources_decision()   # now, or at the open's motion end
 
 
         # AccentPolicy is the native composition contract for this layered
@@ -2901,13 +2917,15 @@ class SettingsDialog(QDialog):
             self.setGeometry(*settled)
 
     def _save_geometry(self):
-        """Save window geometry to settings."""
+        """Save window geometry to settings (while Settings slides, the rect it settles on)."""
         if not self._is_maximized:
+            settled = self._window_motion.settled_rect()
+            x, y, width, height = settled if settled is not None else (self.x(), self.y(), self.width(), self.height())
             self._settings.set('ui.dialog_geometry', {
-                'x': self.x(),
-                'y': self.y(),
-                'width': self.width(),
-                'height': self.height()
+                'x': x,
+                'y': y,
+                'width': width,
+                'height': height
             })
             self._settings.save()
     

@@ -674,7 +674,7 @@ Protect:
 - a Widget theme close commit updates retained typography, family projections and Visualizer chrome without replacing their owners; direct stored linked selections resolve before dialog catalogue release, no-op metadata skips presentation, and failures reach logged rebuild recovery (`test_settings_live_theme_l4.py`, `test_settings_live_theme_dialog_l4.py`);
 - Settings warms only hidden Display/Transitions; dormant tabs construct on first visit. Only SettingsManager repairs the OpenGL-only backend and hardware acceleration, without DisplayTab load/save writes; retain `test_settings_dialog.py`, `test_display_tab.py`, and `test_settings_manager.py` as targeted acceptance;
 - descriptor/load/save/default keys remain mutually complete;
-- Window Motion (`test_window_motion_settings.py`): the three `ui.window_motion` keys default from the canonical literal (never a named value), a stored value outside the edge set or a non-boolean reads as that default, the keys count as user settings for Revert Changes, and Display -> Interaction's group loads and saves them in a round trip with the edge combo enabled only while the slide is on;
+- Window Motion (`test_window_motion_settings.py`): the three `ui.window_motion` keys default from the canonical literal (never a named value), a stored value outside the edge set or a non-boolean reads as that default, the keys count as user settings for Revert Changes, and Display -> Interaction's group loads and saves them in a round trip with the edge combo enabled only while the slide is on; the slide's two rows are offered on Windows only, and elsewhere a save keeps their stored values;
 - leaving a widget page (Widgets page, tab, Guided Setup, close) with a widget routed only to disabled displays asks Switch For Me / Trust Me Bro, closing the popup stays, Switch reloads the page so no stale combo saves the old route back, and the saver reads `show_on_monitors` through the same parser (`test_widget_display_route_prompt.py`, real SettingsDialog, patched popup exec and display count);
 - compatibility normalization happens at explicit input boundaries and retired aliases do not become current output;
 - read-oriented defaults/manifest validation and runtime preset catalogue loading must not rewrite shipped Visualizer preset artifacts; explicit regeneration is the source-tree write authority and no-op manifest writes must remain byte-stable across host newline conventions;
@@ -1032,16 +1032,31 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   opacity 1, Settings is concealed after it, the exit stays one clean transition with Settings brought forward after
   the window is destroyed, and the window faded out before its retirement; Slide alone sets the attribute without a
   fade; an application quit cuts.
-- `tests/test_settings_window_fade.py` — Settings' fade (plan step 7 rung 4; `ui/settings_window_fade.py`), nothing
-  shown. Mechanics on a never-shown stand-in window that reports itself visible: with Fade and Slide off no transition
-  attribute and no opacity call, and a close goes ahead at once; Slide alone sets the attribute only; the fade-in
-  starts at opacity 0 after the attribute and only rises to 1; the fade-out swallows input at the native window, closes
-  once at its end and releases input, and the reset returns opacity 1; a close mid-fade-in fades down from where it
-  was; a cut stops the fade-out and its close never runs; a settle ends a fade-in at 1 and leaves a fade-out alone; the
-  Studio's conceal settles Settings first. The real SettingsDialog (temporary profile with an image folder): Fade off
-  closes at once with no opacity call; an interactive close fades out and finishes once (a second click waits for the
-  same fade) and comes back at opacity 1; a programmatic close cuts with Fade on, and one during the fade-out ends it
-  and closes once; Esc closes interactively; the first show prepares the motion once.
+- `tests/test_settings_window_motion.py` — Settings' fade and slide (plan step 7 rungs 4-5;
+  `ui/settings_window_motion.py`), nothing shown, a synthetic screen layout. Mechanics on a never-shown stand-in window
+  that reports itself visible: with Fade and Slide off no transition attribute, opacity call or move, and a close goes
+  ahead at once; the fade-in starts at opacity 0 after the attribute and only rises to 1; the slide starts wholly past
+  its edge, goes past the settled rect and ends exactly on it (Slide alone: no opacity call); a shared edge slides from
+  the free one; an enclosed display, a maximized Settings and Linux get no slide while the fade still runs; fade and
+  slide run together and `settled` fires once at their end; a drag (a move with the button held) ends the slide where
+  the window is while any other move is overridden; the fade-out swallows input at the native window (a recorder filter
+  installed first sees nothing until the fade ends), closes once and releases input, and the reset returns opacity 1; a
+  close mid-open fades down from where it was and moves nothing more; a cut stops the fade-out and its close never runs;
+  a settle ends the open at opacity 1 on the settled rect and leaves a fade-out alone; a close mid-slide returns the
+  hidden window to its settled rect and a later show runs the motion again; the Studio's conceal settles Settings
+  first. The real SettingsDialog (temporary profile with an image folder): Fade off closes at once with no opacity
+  call; an interactive close fades out and finishes once (a second click waits) at opacity 1 again; the title bar's
+  close and a native close event (as Alt+F4 delivers it) fade, and a second native close waits; a programmatic close
+  never asks for the fade-out, and one during the fade-out ends it, closes once and leaves opacity 1 with the motion
+  re-armed; Esc, Return and Enter close interactively; a repeated show never restarts the motion; a close mid-slide
+  saves the settled rect, which is also the Studio's anchor while sliding; the open's no-sources decision is scheduled
+  once at the motion's end (at the show without motion).
+- `tests/test_window_motion_slide_path.py` — the slide's pure path and edge choice (`ui/window_motion.py`): from each
+  edge the path starts wholly off the display and ends exactly on the settled rect; the overshoot peaks at its size along
+  the travel only, in then back with no other wobble; the operator's rig (a monitor to the right) turns Right into Left;
+  after the opposite edge the nearer perpendicular one is taken; an enclosed display gives no slide; a neighbour beside
+  part of an edge blocks only where the window would pass; the overshoot never leaves the display; over 400 seeded
+  random layouts no sampled position of a chosen path lies on another screen (a choice that ignores neighbours fails it).
 - `tests/test_studio_content_ready_reveal.py` — the Studio's content-ready reveal (plan step 7 rung 2) on the real
   controller, presence and Settings link with recording stand-in surfaces (nothing shown, no native core): a window
   awaiting content is revealed, and Settings concealed, only after its preview drew (also when the draw came before the

@@ -658,7 +658,7 @@ class DisplayTab(QWidget):
         fade_row.addWidget(self.window_motion_fade_check)
         fade_row.addStretch()
 
-        slide_row, _ = add_aligned_row(layout, "", label_width=self._LABEL_WIDTH, wrap=False)
+        slide_row_widget, slide_row, _ = add_aligned_row_widget(layout, "", label_width=self._LABEL_WIDTH, wrap=False)
         self.window_motion_slide_check = QCheckBox("Slide Settings Into Place")
         self.window_motion_slide_check.setProperty("circleIndicator", True)
         self.window_motion_slide_check.setToolTip(
@@ -670,7 +670,7 @@ class DisplayTab(QWidget):
         slide_row.addWidget(self.window_motion_slide_check)
         slide_row.addStretch()
 
-        edge_row, _ = add_aligned_row(layout, "Slide In From:", label_width=self._LABEL_WIDTH)
+        edge_row_widget, edge_row, _ = add_aligned_row_widget(layout, "Slide In From:", label_width=self._LABEL_WIDTH)
         self.window_motion_edge_combo = StyledComboBox()
         self.window_motion_edge_combo.setFixedHeight(42)
         for value, label in SLIDE_EDGES:
@@ -682,6 +682,12 @@ class DisplayTab(QWidget):
         edge_row.addWidget(self.window_motion_edge_combo)
         edge_row.addStretch()
         self._update_window_motion_edge_enabled()
+        # The slide is Windows only (Spec.md "Window Motion": Wayland clients cannot place a window, X11 desktops
+        # animate a map themselves); elsewhere its rows are not offered and their stored values stay as they are.
+        from core import platform_paths
+        if not platform_paths.IS_WINDOWS:
+            slide_row_widget.hide()
+            edge_row_widget.hide()
         return group
 
     def _update_window_motion_edge_enabled(self, _state=None) -> None:

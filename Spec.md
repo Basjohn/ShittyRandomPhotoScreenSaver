@@ -622,17 +622,28 @@ Into Place** (`ui.window_motion.slide`, default on) and **Slide In From:** (`ui.
 the canonical default. They are user settings (Revert Changes counts them) read at each open, swap and close edge, so
 no live apply exists. They cover motion only: with both off, Settings and the Studio show and close as before. The
 Studio's content-ready reveal is not one of them: it is always on (`Docs/Reference/Visualizer_Studio.md` section 4,
-Lifecycle). The Studio's fades are `Docs/Reference/Visualizer_Studio.md` section 4. **Settings' fade**
-(`ui/settings_window_fade.py`, owned by the dialog): with Fade on, Settings fades in over 600 ms (ease-out cubic) from
-its first show through the window's own opacity (a layered window: each step changes only the blend constant) and
-takes input from its first frame. An interactive close (the title bar's close, Esc or Enter, a native close such as
-Alt+F4) runs its prompts first, then fades out in 80 ms with input swallowed and closes past the fade; a programmatic
-close (the terminal exit, an aborted session, Run, the wallpaper seed's retried close) cuts as before, and one
-arriving during a fade-out ends it at once. While Fade or Slide is on, Settings sets `DWMWA_TRANSITIONS_FORCEDISABLED`
-before its first show. The Studio conceals Settings only at a settled opacity (a fade-in still running ends at once),
-so the opacity a Linux soft-hide saves and restores is the final one. Linux: X11 with a compositor fades; Wayland
-fades where the compositor honours window opacity, else Settings shows and closes at once. The slide is
-`Current_Plan.md` step 7's rung 5; until it lands the slide keys change nothing.
+Lifecycle). The Studio's fades are `Docs/Reference/Visualizer_Studio.md` section 4. **Settings' motion**
+(`ui/settings_window_motion.py`, owned by the dialog; the slide's path and edge choice are pure, `ui/window_motion.py`)
+is read at its first show and at each close. While Fade or Slide is on, Settings sets
+`DWMWA_TRANSITIONS_FORCEDISABLED` before its first show. **Fade:** Settings fades in over 600 ms (ease-out cubic)
+from its first show through the window's own opacity (a layered window: each step changes only the blend constant)
+and takes input from its first frame. An interactive close (the title bar's close, Esc or Enter, a native close such
+as Alt+F4) runs its prompts first, then fades out in 80 ms with input swallowed and closes past the fade; a
+programmatic close (the terminal exit, an aborted session, Run, the wallpaper seed's retried close) cuts as before,
+and one arriving during a fade-out ends it at once. However it closed, the hidden dialog is back at full opacity and a
+later show runs its motion again. **Slide** (Windows only): Settings enters from off screen past the chosen edge of
+the display holding its settled rect, 450 ms ease-out (cubic) to 10 logical px past that rect along its travel, then
+150 ms ease-in-out back: 600 ms, together with the fade-in. An edge shared with another monitor uses the nearest free
+edge (the opposite one, then the nearer of the two perpendicular ones); a display enclosed on all four sides, or a
+maximized Settings, gets no slide. The overshoot never leaves that display (it shrinks where Settings sits within
+10 px of the far edge), so no part of the path crosses another monitor or a DPI boundary. Input is taken throughout;
+a move Settings did not make (a drag) ends the slide where it is. While Settings slides, what is placed from its rect
+uses the settled one: the geometry a close saves and the Studio's anchor; the open's popups (the no-sources prompt)
+run once the open's motion ends. The Studio conceals Settings only once its motion settled (a running fade-in or
+slide ends at once at full opacity and the settled rect), so a Linux soft-hide saves and restores the final state.
+Linux: X11 with a compositor fades; Wayland fades where the compositor honours window opacity, else Settings shows
+and closes at once. No slide and no slide controls: Wayland clients cannot place a window, and X11 desktops animate a
+map themselves with no portable way to turn it off.
 
 Producers integrate work then publish coherent accepted current state. Presentation consumes bounded latest state with
 generation/request fencing. No producer wait for paint, paint acknowledgement, FIFO render backlog, catch-up replay or

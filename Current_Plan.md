@@ -171,34 +171,19 @@ Steps
      cloaked, revealed when its preview drew or at the 1.5 s bound, the old window held through a mode switch). The
      cloaked window's early taskbar button is accepted (operator, 7 Dec: "The button appearing on the taskbar is
      fine"); Qt's Vulkan window renders while cloaked (probe, 7 Dec: 260 swaps in 2 s, uncloaks cleanly).
-   - [ ] The Studio harness, built before rung 3 (operator, 7 Dec: "Wouldn't it be wise to have a harness capable of
-     Studio long term?"): one tool opens Settings and a Studio through the product's real path (the saver's own
-     Settings entry, then the Studio button, by messages to the app's own windows as `d1_run.py` steps do), switches
-     modes, closes the Studio and Settings, and brings back an animated WebP of each stage and the `[STUDIO] live`
-     times and time to full visibility. Real windows on Display 1 for the lead; invisible windows for agents
-     (`--hidden`, `visualizer_live_check.install_invisible_windows`). Rungs 3-5 and the proof below run through it;
-     Tooling.md row and Harness_Index entry with it.
-   - [ ] 3. Studio fades: the open crossfade over Settings and the swap crossfade (600 ms), the exit fade-out (80 ms),
-     through the shell's root opacity over a transparent window (never the window's own opacity on Vulkan); Windows'
-     transition off on the Studio window while Fade or Slide is on. `Visualizer_Studio.md` section 4 first. Tests: with
-     fade off, the native call order equals today's (`test_studio_exit_single_transition.py`'s recorder) and no DWM
-     transition attribute is set; with it on, the attribute is set before the first show, the fade ends at full
-     opacity and the exit keeps "bring forward after destroy".
-   - [~] 4. Settings fade in and out: built (8 Dec; `ui/settings_window_fade.py`, Spec.md "Window Motion"). Only an
-     interactive close fades (the title bar's close, Esc or Enter, a native close), after its prompts; programmatic
-     closes cut, and one during a fade-out ends it. Tests (`test_settings_window_fade.py`): with Fade and Slide off no
-     attribute and no opacity call; Slide alone sets the attribute only; the fade-in starts at 0 before the show and
-     ends at 1.0; the fade-out swallows input and closes once; a close mid-fade-in fades down from where it was; the
-     real dialog's interactive, programmatic and mid-fade closes; the Studio's conceal settles a fade-in first. Left:
-     the Glass and Acrylic blur during both fades, on Display 1 (D1 absent on 8 Dec; if the blur stays at full strength
-     while the content fades, apply the backdrop at the fade-in's end and remove it at the fade-out's start), and
-     WSL2 at the next Linux boundary.
-   - [ ] 5. The slide: from off screen on the chosen edge to the settled rect with a 10 px overshoot and back, 600 ms
-     (450 out, 150 back; `ui/window_motion.py`, pure); a shared edge uses the nearest free edge; off on Wayland. The saved geometry, the
-     Studio's anchor and popups scheduled at show follow the settled rect, and popups run after the motion. Tests
-     (pure): the path ends on the settled rect, its peak overshoot is 10 logical px, the free-edge choice over
-     synthetic layouts, the start rect never crosses another screen; (real dialog, offscreen) a close mid-slide saves
-     the settled rect.
+   - The Studio harness (`tools/studio_harness.py` through `d1_run.py --studio-session`; Tooling.md, Harness_Index)
+     and rung 3, the Studio's fades (`Visualizer_Studio.md` section 4), are merged (8 Dec, bc95dc167). Rung 5 and the
+     proof below run through the harness.
+   - [~] 4-5. Settings' fade and slide: built (8 Dec; `ui/settings_window_motion.py`, the slide's pure path and edge
+     choice `ui/window_motion.py`; Spec.md "Window Motion"). Only an interactive close fades (the title bar's close, Esc
+     or Enter, a native close), after its prompts; programmatic closes cut, and one during a fade-out ends it; however
+     it closed, the hidden dialog is back at opacity 1 on its settled rect. The slide (Windows only; its controls are
+     hidden elsewhere) takes the nearest free edge, never a maximized Settings, and its overshoot stays on the display;
+     a drag ends it; the saved geometry and the Studio's anchor follow the settled rect, and the open's no-sources
+     decision runs at the motion's end. Tests: `test_settings_window_motion.py`, `test_window_motion_slide_path.py`,
+     `test_window_motion_settings.py` (TestSuite.md). Left: the Glass and Acrylic blur during both fades and the slide's
+     look, on Display 1 (D1 absent on 8 Dec; if the blur stays at full strength while the content fades, apply the
+     backdrop at the fade-in's end and remove it at the fade-out's start), and WSL2 at the next Linux boundary.
    - [ ] Proof (lead, Display 1, after rung 5): an animated WebP of Settings open and close and the Studio's open, swap
      and exit, under Normal and Glass; the time to full visibility against today's.
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
