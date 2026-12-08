@@ -112,6 +112,10 @@ RUN_DEFAULT_FLAGS = (
     "--fresh",
 )
 
+#: Switches main.py still strips but that change nothing, so RUN does not offer them. ``--devsteam`` sets
+#: ``core.dev_gates``'s "steam" gate, which no product widget descriptor names (``dev_feature_gate``) any more.
+RUN_FLAGS_WITHOUT_EFFECT = frozenset({"--devsteam"})
+
 RUN_FLAG_ALIASES = {
     "-d": "--debug",
     "-v": "--verbose",
@@ -134,7 +138,6 @@ RUN_FLAG_DESCRIPTIONS = {
     "--studio": "Visualizer Studio lifecycle (open, commits, close, Settings reveal)",
     "--noupdates": "Disable automatic Gmail/Reddit/Weather retrievals",
     "--fresh": "Clear current logs before starting",
-    "--devsteam": "Show the unfinished Steam Journey scaffold",
     "--vulkan": "Run on Vulkan (what has landed natively; unported modes are not offered)",
 }
 
@@ -1866,9 +1869,9 @@ def selective_sync_from_remote(
     )
 
 
-def collect_log_files(repo_root: Path) -> list[Path]:
-    """Return direct loose files in /logs, excluding ZIPs and subfolders."""
-    logs = repo_root.resolve() / "logs"
+def collect_log_files(repo_root: Path, *, linux: bool = False) -> list[Path]:
+    """Return direct loose files in /logs (``linux``: the Linux runs' ``logs/linux``), excluding ZIPs and subfolders."""
+    logs = linux_log_dir(repo_root) if linux else repo_root.resolve() / "logs"
     if not logs.is_dir():
         return []
     result = [path for path in logs.iterdir() if path.is_file() and path.suffix.lower() != ".zip"]
@@ -2028,10 +2031,10 @@ def discover_zip_candidates(
     return [path for _stamp, path in project[:cap]]
 
 
-def suggested_logzip_path(repo_root: Path, output_dir: Path | None = None) -> Path:
+def suggested_logzip_path(repo_root: Path, output_dir: Path | None = None, *, linux: bool = False) -> Path:
     destination = Path(output_dir).expanduser().resolve() if output_dir is not None else repo_root.resolve().parent
     destination.mkdir(parents=True, exist_ok=True)
-    base = f"logs{git_head(repo_root)[:10]}"
+    base = f"{LINUX_LOGZIP_PREFIX if linux else ''}logs{git_head(repo_root)[:10]}"
     candidate = destination / f"{base}.zip"
     index = 2
     while candidate.exists():
@@ -2045,10 +2048,16 @@ def create_logzip(
     selected_names: Sequence[str] | None = None,
     *,
     output_dir: Path | None = None,
+    linux: bool = False,
 ) -> LogzipResult:
-    """Create a verified ZIP from direct loose /logs files without deleting sources."""
+    """Create a verified ZIP from direct loose /logs files without deleting sources.
+
+    ``linux`` zips the WSL2 runs' ``logs/linux`` instead, named with the ``Linux_`` prefix; it takes no selection.
+    """
     repo_root = repo_root.resolve()
-    files = collect_log_files(repo_root)
+    if linux and selected_names is not None:
+        raise GodzipError("A Linux LOGZIP takes every loose logs/linux file; it has no selection")
+    files = collect_log_files(repo_root, linux=linux)
     by_name = {path.name: (path, path.name) for path in files}
     if selected_names is None:
         selected_pairs = [(path, path.name) for path in files]
@@ -2073,8 +2082,8 @@ def create_logzip(
                 selected_pairs.append(pair)
     selected = [path for path, _arc in selected_pairs]
     if not selected:
-        raise GodzipError("No loose /logs files selected")
-    output = suggested_logzip_path(repo_root, output_dir)
+        raise GodzipError("No loose logs/linux files" if linux else "No loose /logs files selected")
+    output = suggested_logzip_path(repo_root, output_dir, linux=linux)
     temp = output.with_name(f".{output.name}.{os.getpid()}.tmp")
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as archive:
@@ -2131,7 +2140,7 @@ def discover_run_flags(repo_root: Path) -> tuple[str, ...]:
     seen: set[str] = set()
     for raw in raw_flags:
         flag = RUN_FLAG_ALIASES.get(raw, raw)
-        if not flag.startswith("--") or flag in seen:
+        if not flag.startswith("--") or flag in seen or flag in RUN_FLAGS_WITHOUT_EFFECT:
             continue
         seen.add(flag)
         canonical.append(flag)
@@ -2436,22 +2445,44 @@ def repo_venv_python(repo_root: Path) -> Path:
     return root / ".venv" / "bin" / "python"
 
 
-def build_run_command(
-    repo_root: Path,
-    entrypoint: str,
-    flags: Sequence[str],
-) -> tuple[str, ...]:
-    root = Path(repo_root).resolve()
+#: The WSL2 distribution Linux RUNs use (Linux_Guide.md section 10).
+WSL_DISTRO = "Debian"
+#: ``scripts/linux/setup.sh``'s default venv: beside the Windows ``.venv`` in a checkout shared through ``/mnt``.
+LINUX_VENV_DIR = ".venv-linux"
+#: Where a Linux RUN's product logs go (``--log-dir``); Windows runs and their LOGZIPs never read it.
+LINUX_LOG_SUBDIR = ("logs", "linux")
+LINUX_LOGZIP_PREFIX = "Linux_"
+#: WSLg has no DRI device (the GPU is ``/dev/dxg``), so Mesa falls back to llvmpipe unless told to use its d3d12
+#: Gallium driver. Vulkan needs no variable: dozen, where installed, outranks lavapipe (Linux_Guide.md section 10).
+WSL_GPU_ENV = (("GALLIUM_DRIVER", "d3d12"),)
+
+
+def wsl_path(path: Path | str) -> str:
+    """The WSL ``/mnt/<drive>/...`` path of a Windows drive path (``F:\\a\\b`` -> ``/mnt/f/a/b``)."""
+    raw = str(path).replace("\\", "/")
+    match = re.fullmatch(r"([A-Za-z]):(/.*)?", raw)
+    if match is None:
+        raise GodzipError(f"Only a drive-letter path maps into WSL: {path}")
+    rest = (match.group(2) or "/").rstrip("/")
+    return f"/mnt/{match.group(1).lower()}{rest}"
+
+
+def linux_log_dir(repo_root: Path) -> Path:
+    return Path(repo_root).resolve().joinpath(*LINUX_LOG_SUBDIR)
+
+
+def linux_venv_ready(repo_root: Path) -> bool:
+    """Whether ``.venv-linux`` exists (its ``pyvenv.cfg``: Windows cannot follow the venv's Linux symlinks)."""
+    return (Path(repo_root) / LINUX_VENV_DIR / "pyvenv.cfg").is_file()
+
+
+def _validated_run(root: Path, entrypoint: str, flags: Sequence[str]) -> tuple[Path, list[str]]:
     entrypoint = str(entrypoint).strip()
     if entrypoint not in RUN_ENTRYPOINTS:
         raise GodzipError(f"Unsupported RUN entrypoint: {entrypoint}")
     script = root / entrypoint
     if not script.is_file():
         raise GodzipError(f"RUN entrypoint does not exist: {script}")
-    python_exe = repo_venv_python(root)
-    if not python_exe.is_file():
-        raise GodzipError(f"Repo venv Python is missing: {python_exe}")
-
     accepted = set(discover_run_flags(root))
     chosen: list[str] = []
     seen: set[str] = set()
@@ -2463,6 +2494,45 @@ def build_run_command(
             continue
         seen.add(flag)
         chosen.append(flag)
+    return script, chosen
+
+
+def build_linux_run_command(
+    repo_root: Path,
+    entrypoint: str,
+    flags: Sequence[str],
+) -> tuple[str, ...]:
+    """The RUN command through WSL2 Debian: the shared checkout at ``/mnt/<drive>/...``, its ``.venv-linux``, the
+    d3d12 GPU route and the logs in ``logs/linux``."""
+    root = Path(repo_root).resolve()
+    _script, chosen = _validated_run(root, entrypoint, flags)
+    if not linux_venv_ready(root):
+        raise GodzipError(
+            f"{LINUX_VENV_DIR} is missing: in WSL run scripts/linux/setup.sh from {wsl_path(root)} (Linux_Guide.md §10)"
+        )
+    linux_root = wsl_path(root)
+    return (
+        "wsl.exe", "-d", WSL_DISTRO, "--cd", linux_root, "--exec", "/usr/bin/env",
+        *(f"{name}={value}" for name, value in WSL_GPU_ENV),
+        f"{linux_root}/{LINUX_VENV_DIR}/bin/python", str(entrypoint).strip(), *chosen,
+        f"--log-dir={wsl_path(linux_log_dir(root))}",
+    )
+
+
+def build_run_command(
+    repo_root: Path,
+    entrypoint: str,
+    flags: Sequence[str],
+    *,
+    linux: bool = False,
+) -> tuple[str, ...]:
+    root = Path(repo_root).resolve()
+    if linux:
+        return build_linux_run_command(root, entrypoint, flags)
+    script, chosen = _validated_run(root, entrypoint, flags)
+    python_exe = repo_venv_python(root)
+    if not python_exe.is_file():
+        raise GodzipError(f"Repo venv Python is missing: {python_exe}")
     return (str(python_exe), str(script), *chosen)
 
 
@@ -2472,15 +2542,17 @@ def launch_run_command(
     flags: Sequence[str],
     *,
     keep_console_open: bool = False,
+    linux: bool = False,
 ) -> subprocess.Popen:
     """Launch SRPSS in an independent console and return immediately.
 
     On Windows, the normal path launches Python directly with CREATE_NEW_CONSOLE;
     that console therefore closes naturally when SRPSS exits.  The opt-in
     keep-open path uses ``cmd /k`` so the console deliberately survives.
+    ``linux`` launches ``wsl.exe`` (:func:`build_linux_run_command`) the same way; it exits with the Linux process.
     """
     root = Path(repo_root).resolve()
-    command = build_run_command(root, entrypoint, flags)
+    command = build_run_command(root, entrypoint, flags, linux=linux)
     kwargs: dict = {"cwd": str(root)}
     if os.name == "nt":
         kwargs["creationflags"] = int(getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010))
@@ -2498,6 +2570,12 @@ __all__ = [
     "FORMAT_NAME",
     "FORMAT_VERSION",
     "GitChange",
+    "LINUX_LOGZIP_PREFIX",
+    "RUN_FLAGS_WITHOUT_EFFECT",
+    "build_linux_run_command",
+    "linux_log_dir",
+    "linux_venv_ready",
+    "wsl_path",
     "GodzipDiffResult",
     "GodzipError",
     "LogzipResult",

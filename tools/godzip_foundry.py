@@ -276,6 +276,10 @@ from godzip_foundry_core import (  # noqa: E402
     inspect_pull,
     is_transfer_note_markdown,
     launch_run_command,
+    build_linux_run_command,
+    LINUX_VENV_DIR,
+    WSL_DISTRO,
+    wsl_path,
     move_paths_to_deleteme,
     read_debris_manifest,
     repo_venv_python,
@@ -333,7 +337,7 @@ def modified_stamp(path: Path) -> str:
         return "date unknown"
 
 
-_LOGZIP_NAME_RE = re.compile(r"^logs(?P<head>[0-9a-f]{10})(?:\d+)?\.zip$", re.IGNORECASE)
+_LOGZIP_NAME_RE = re.compile(r"^(?:Linux_)?logs(?P<head>[0-9a-f]{10})(?:\d+)?\.zip$", re.IGNORECASE)
 _GODZIP_NAME_RE = re.compile(
     r"^GODZIP_(?P<head>[0-9a-f]{10})(?:_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4})?.*\.zip$",
     re.IGNORECASE,
@@ -3374,6 +3378,7 @@ class RunTab(QWidget):
         self._auto_logzip_wait_thread: threading.Thread | None = None
         self._auto_logzip_generation = 0
         self._auto_logzip_open_folder_on_completion = False
+        self._auto_logzip_linux = False
         self._loaded_once = False
         self.runWaitFinished.connect(self._run_wait_finished)
         self._build_ui()
@@ -3416,6 +3421,15 @@ class RunTab(QWidget):
         self.python_label.setObjectName("faint")
         self.python_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         row.addWidget(self.python_label, 1)
+        self.linux_toggle = QPushButton("Linux")
+        self.linux_toggle.setCheckable(True)
+        self.linux_toggle.setToolTip(
+            "On: RUN goes through WSL2 Debian (wsl.exe): the checkout at /mnt/<drive>/..., its .venv-linux, Mesa's "
+            "d3d12 GPU route, logs in logs/linux; the automatic LOGZIP is named Linux_logs<HEAD>.zip. "
+            "Off: the Windows .venv."
+        )
+        self.linux_toggle.toggled.connect(self._linux_toggled)
+        row.addWidget(self.linux_toggle)
         refresh = QPushButton("Refresh CLI")
         refresh.clicked.connect(self.refresh_flags)
         row.addWidget(refresh)
@@ -3528,6 +3542,7 @@ class RunTab(QWidget):
                 col = index % 3
                 self.flags_grid.addWidget(check, row, col)
 
+            self.linux_toggle.setChecked(bool(settings.get("run_linux", False)))
             auto_logzip = bool(settings.get("run_auto_logzip_after_exit", False))
             self.open_logzip_folder.setChecked(bool(settings.get("run_open_logzip_folder_after_zip", False)))
             self.auto_logzip.setChecked(auto_logzip)
@@ -3535,8 +3550,7 @@ class RunTab(QWidget):
             self.keep_console.setChecked(
                 bool(settings.get("run_keep_console_open", False)) and not auto_logzip
             )
-            python_exe = repo_venv_python(self.repo_root)
-            self.python_label.setText(str(python_exe))
+            self._show_python()
         except Exception as exc:
             self._flags = ()
             self._clear_flag_widgets()
@@ -3569,6 +3583,17 @@ class RunTab(QWidget):
         if not self._building:
             self._update_preview()
 
+    def _show_python(self) -> None:
+        if self.linux_toggle.isChecked():
+            self.python_label.setText(f"WSL {WSL_DISTRO}: {wsl_path(self.repo_root)}/{LINUX_VENV_DIR}/bin/python")
+        else:
+            self.python_label.setText(str(repo_venv_python(self.repo_root)))
+
+    def _linux_toggled(self, _checked: bool) -> None:
+        if not self._building:
+            self._show_python()
+        self._selection_changed()
+
     def _keep_console_toggled(self, checked: bool) -> None:
         if checked and self.auto_logzip.isChecked():
             self.auto_logzip.setChecked(False)
@@ -3583,6 +3608,11 @@ class RunTab(QWidget):
     def _display_command(self) -> str:
         entrypoint = self.entrypoint_combo.currentText() or "main.py"
         flags = self.selected_flags()
+        if self.linux_toggle.isChecked():
+            try:
+                return subprocess.list2cmdline(list(build_linux_run_command(self.repo_root, entrypoint, flags)))
+            except Exception:
+                pass  # _update_preview shows why it cannot run; preview the Windows form meanwhile
         if os.name == "nt":
             parts = [r".\.venv\Scripts\python.exe", rf".\{entrypoint}", *flags]
         else:
@@ -3596,10 +3626,12 @@ class RunTab(QWidget):
                 self.repo_root,
                 self.entrypoint_combo.currentText() or "main.py",
                 self.selected_flags(),
+                linux=self.linux_toggle.isChecked(),
             )
             self.launch_button.setEnabled(True)
             self.run_status.setText(
-                "Ready — launches in a dedicated console" +
+                ("Ready (WSL2 Debian, GPU d3d12) — " if self.linux_toggle.isChecked() else "Ready — ")
+                + "launches in a dedicated console" +
                 (" that stays open after exit." if self.keep_console.isChecked() else " that closes when SRPSS exits.")
                 + (" LOGZIP will be created after SRPSS exits." if self.auto_logzip.isChecked() else "")
                 + (" Its folder will open when ready." if self.auto_logzip.isChecked()
@@ -3615,13 +3647,16 @@ class RunTab(QWidget):
         keep_open = self.keep_console.isChecked()
         auto_logzip = self.auto_logzip.isChecked()
         open_folder_after_zip = auto_logzip and self.open_logzip_folder.isChecked()
+        linux = self.linux_toggle.isChecked()
         try:
             process = launch_run_command(
                 self.repo_root,
                 entrypoint,
                 flags,
                 keep_console_open=keep_open,
+                linux=linux,
             )
+            _save_local_setting(self.repo_root, "run_linux", linux)
             _save_local_setting(self.repo_root, "run_entrypoint", entrypoint)
             _save_local_setting(self.repo_root, "run_flags", flags)
             _save_local_setting(self.repo_root, "run_keep_console_open", keep_open)
@@ -3636,11 +3671,13 @@ class RunTab(QWidget):
                 + (" LOGZIP will be created only after the SRPSS process exits." if auto_logzip else "")
             )
             if auto_logzip:
-                self._start_auto_logzip_wait(process, open_folder_after_zip=open_folder_after_zip)
+                self._start_auto_logzip_wait(process, open_folder_after_zip=open_folder_after_zip, linux=linux)
         except Exception as exc:
             self.window.show_error("RUN launch failed", exc)
 
-    def _start_auto_logzip_wait(self, process: subprocess.Popen, *, open_folder_after_zip: bool) -> None:
+    def _start_auto_logzip_wait(
+        self, process: subprocess.Popen, *, open_folder_after_zip: bool, linux: bool = False,
+    ) -> None:
         """Wait off the UI thread for the actual SRPSS process, without polling.
 
         The watcher is deliberately daemon-owned by Foundry. Closing Foundry may
@@ -3652,7 +3689,9 @@ class RunTab(QWidget):
         generation = self._auto_logzip_generation
         self._auto_logzip_process = process
         self._auto_logzip_open_folder_on_completion = open_folder_after_zip
+        self._auto_logzip_linux = linux
         self.launch_button.setEnabled(False)
+        self.linux_toggle.setEnabled(False)
         self.auto_logzip.setEnabled(False)
         self.open_logzip_folder.setEnabled(False)
         self.keep_console.setEnabled(False)
@@ -3705,6 +3744,9 @@ class RunTab(QWidget):
         self._auto_logzip_wait_thread = None
         open_folder_after_zip = self._auto_logzip_open_folder_on_completion
         self._auto_logzip_open_folder_on_completion = False
+        linux = self._auto_logzip_linux
+        self._auto_logzip_linux = False
+        self.linux_toggle.setEnabled(True)
         self.auto_logzip.setEnabled(True)
         self.open_logzip_folder.setEnabled(self.auto_logzip.isChecked())
         self.keep_console.setEnabled(True)
@@ -3714,11 +3756,11 @@ class RunTab(QWidget):
             self.window.show_error("RUN completion watch failed", detail)
             return
 
-        logs = collect_log_files(self.repo_root)
+        logs = collect_log_files(self.repo_root, linux=linux)
         if not logs:
             message = (
-                f"SRPSS exited with code {detail}; Auto-LOGZIP skipped because /logs "
-                "has no direct loose files."
+                f"SRPSS exited with code {detail}; Auto-LOGZIP skipped because "
+                + ("logs/linux" if linux else "/logs") + " has no direct loose files."
             )
             self.window.set_status(message)
             self.run_status.setText(message)
@@ -3741,7 +3783,7 @@ class RunTab(QWidget):
 
         self.window.run_task(
             "SRPSS exited — creating automatic LOGZIP…",
-            lambda: create_chest_logzip(self.repo_root),
+            lambda: create_chest_logzip(self.repo_root, linux=linux),
             completed,
             error_title="Automatic LOGZIP creation failed",
         )

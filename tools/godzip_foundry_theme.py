@@ -355,6 +355,7 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QPushButton {{ background: {button_surface}; color: {button_text}; border: 1.5px solid {button_border}; border-radius: 8px; padding: 7px 13px; min-height: 20px; font-weight: 600; }}
         QPushButton:hover {{ background: {button_hover}; }}
         QPushButton:pressed {{ background: {button_pressed}; }}
+        QPushButton:checked {{ background: {button_pressed}; border-color: {action_border}; }}
         QPushButton:disabled {{ color: {helper}; border-color: {helper}; background: {subsection}; }}
         QPushButton#primaryButton {{ background: {action_surface}; color: {action_text}; border: 1.75px solid {action_border}; font-weight: 800; padding: 9px 16px; }}
         QPushButton#primaryButton:hover {{ background: {action_hover}; }}
