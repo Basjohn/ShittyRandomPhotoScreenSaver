@@ -155,20 +155,51 @@ Use selected profile/API cases with explicit capability limits and separately at
   target Debian baseline for versioned linked Depends. Both final stages passed real owner analysis after
   the licensed bzip2 alias/provider correction; the original incomplete payload remains a negative control. Debian `dpkg-shlibdeps`/binutils must be available explicitly;
   private package downloads alone do not establish a working toolchain or dependency closure.
+- [ ] **The Build Runner makes the DEB and AppImage** (operator, 9 Dec: "I did a full linux build using the build
+  runner but the appimage and deb were never made?").
+  - Cause: the GitHub Linux job uploads only the tarball. The 5.1.5 DEB and AppImage (3 Dec) were assembled by hand
+    in WSL Debian 13. `collect_gitpack` only gathers them when they exist for the build's version (`GITPACK_KINDS`,
+    `tools/github_remote_build.py`), so the 8 Dec 23:09 batch (run 48162627664, 5.1.51) delivered the tarball alone.
+  - Route, with no second compilation: `.github/workflows/linux-build.yml` gains a packaging job, `needs: build`, in
+    a `debian:trixie` container (the DEB's named baseline).
+    - It takes the build job's verified tarball (tar keeps modes and links) and stages both layouts with
+      `linux_package_stage.py`. Its probe runs the payload, so the container carries the 3 Dec receipt's Depends
+      (`.artifacts/evidence/build/linux_products/20261203_final/deb-packaging/*-dependencies.json`) plus python3,
+      binutils and dpkg-dev.
+    - It then runs `linux_deb_dependencies.py` and `linux_deb_package.py`, with the 3 Dec maintainer value as a
+      workflow constant.
+    - For the AppImage it runs `linux_appimage_package.py --tool-extract-and-run` (a container has no FUSE) with the
+      pinned tool and runtime, then `linux_appimage_extract.py` and the hidden `linux_smoke_dist.py` on the
+      extracted AppRun.
+  - A third job, in a clean `debian:trixie`, installs the DEB with apt. Its Depends must resolve on their own: this is
+    the clean-baseline install the DEB box asks for. It then runs the hidden smoke on `/usr/bin/srpss-<profile>`.
+  - Outputs:
+    - Artifacts `srpss-linux-<profile>-deb` and `srpss-linux-<profile>-appimage`, with their receipts in the proofs
+      artifact.
+    - `scripts/linux/build_from_windows.ps1` downloads them into `release/linux/deb-debian13/` and
+      `release/linux/appimage/`. Its pinned-commit check also requires the packaging job. `GITPACK_KINDS` already
+      names those paths.
+  - Docs: `GitHub_Remote_Build.md` (its "local Debian lane" note), Linux_Guide's packaging section, and the comment
+    beside `GITPACK_KINDS`.
+  - Tests: the gitpack, remote-build and Linux contract tests.
+  - Runtime pin: the `continuous` runtime asset still matches the pin (sha256 `617aa773…`, checked 9 Dec). A changed
+    asset refuses by policy and needs a pin review; the tagged `20251108` is a different, older build.
+  - Done when one Build Runner Linux Dashboard job leaves its version's tarball, DEB and AppImage in `release/gitpack`,
+    each with its receipt.
 - [ ] **Finish DEB release integration:** local assembly, actual installed launchers (`/s` native Vulkan
   drawing/transition and `/c`), same-version reinstall, both installation/removal orders, tar coexistence with
   explicit keep-data flags and three authored-data preservation markers passed for both profiles in Debian 13.
   Completed evidence belongs in `Linux_Native_Core_Investigation.md`, not another replay checklist.
   Exercise a version-changing upgrade and clean supported-baseline dependency install in release automation;
   Debian 13 dependency names do not establish Ubuntu support. Bind the package to its dependency/runtime-input
-  receipts and expose both profiles through Build Runner without another compilation. No publication is implied.
+  receipts and expose both profiles through Build Runner (the box above). No publication is implied.
   Use `tools/linux_deb_package.py`; the guide owns its CLI. Do not rerun the tar installer as root or replace
   authored data. Optional Screensaver idle activation stays user-controlled; no lock-screen/autostart feature.
 - [ ] **Finish AppImage release integration:** use the implemented `linux_appimage_package.py` and
   `linux_appimage_extract.py` with the guide's selected-profile commands and central toolchain pins. Both images
   assembled from the existing payloads and passed exact extraction/inventory, hidden Vulkan AppRun `/s` and `/c`,
   relocated-path and test-owned shared-data checks. Do not repeat these as source-only preparation.
-  Integrate assembly/receipts into the existing Linux release owner without another compilation; exercise
+  Integrate assembly/receipts into the Linux release job (the Build Runner box above); exercise
   replacement by a later-version image in the clean-baseline release check. Retain host prerequisites and
   user-controlled idle/desktop integration; do not add an installer/initializer or automatic desktop writes.
   Normal FUSE mount/launch is an environment watchlist item: Debian WSL has no suitable fusermount executable.
