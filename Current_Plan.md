@@ -507,8 +507,18 @@ Checklist
       zero. The bright glow becomes the white band the same way, so the band is an artefact too, not glow.
       `composite.cpp:208` blends it as premultiplied content (no division), so the divider lies between Qt's
       blend and the bytes the core reads.
-    - Next: find that division (the core's readback in `module.cpp`, the hidden host's window target and format,
-      any layer or effect over the item), then decide whether the product path has it. If it does, the
+    - Measured 8 Dec evening (scene targets read back beside the frame; `fringe/targets_results.txt`): at all
+      8,770 fringe pixels of input 600 (Studio clip, 1440p, Vulkan) the scene's colour, emission and shafts are
+      exactly zero, so the light there is the bloom's glow alone, written at alpha 0. Neon Lake's
+      `u_hdr_exposure` is 0 (no tone-map division); the bloom chain is bounded (`bloom_down_first.frag`'s weight
+      is at most 1); `composite.frag` and Qt's material blend premultiplied content; the Python readback is raw.
+      Bloom strength x0.25 keeps 41,618 alpha-0 pixels at 255 (x1 53,172; x4 61,642): per-pixel binary values
+      from a quarter of a smooth half-resolution glow, so some step does map small positive light to 255.
+      Falsified: accumulation in a target loaded rather than cleared (nine more frames of one input moved 173 of
+      537,960 alpha-0 channels). Unexplained: 10,551 alpha-0 channels hold graded values.
+    - Next: read the composite's own GPU inputs and output at the fringe pixels (the bloom level it samples, the
+      core surface it writes), which needs a core readback of post-stage textures (a core change and build),
+      then decide whether the product path has it. If it does, the
       operator sees the band and fringe wherever the glow crosses empty sky. If only the harness has it, every
       stored still of an additive-light-over-transparent mode is affected (EB's glow, Neon Lake's sky). Then the
       fix where the division is, and a non-finite guard in the bloom's first step regardless.
