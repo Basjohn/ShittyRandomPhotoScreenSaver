@@ -696,6 +696,11 @@ def test_teardown_failures_never_leave_settings_concealed(qt_app, dialog_tab, no
     _assert_settings_restored(controller, dialog)
     if failing != "refresh":
         assert controller.close_failures, "the failing step is reported"
+    if failing == "surface":
+        # The injected failure left the surface unretired: retire it for real, so its native viewport and packet
+        # mapping never outlive the test (they were collected at interpreter exit with buffers still exported).
+        monkeypatch.undo()
+        surface.retire()
 
 
 def test_settings_going_away_closes_the_studio(qt_app, dialog_tab, no_gl_checks):
