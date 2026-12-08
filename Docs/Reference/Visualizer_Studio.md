@@ -712,8 +712,8 @@ control.
   swaps in 2 s while cloaked, unthrottled; it uncloaks cleanly), so the preview's first frame arrives before the
   reveal.
 - **Studio fades (plan step 7 rung 3; Display -> Interaction -> Window Motion, Fade).** With Fade on, the Studio fades
-  in 600 ms (ease-out cubic) over Settings at its open and over the held old window at a mode switch, and out in 80 ms
-  at an exit, through the shell root's opacity over a transparent window (`StudioWindowSurface.FADE_IN_MS` /
+  in 600 ms (ease-out cubic) over Settings at its open and over the held old window at a mode switch, and out in 150 ms
+  at an exit (operator, 8 Dec: "Give Studio exit a slightly longer fade 150ms"; Settings' own close stays 80 ms), through the shell root's opacity over a transparent window (`StudioWindowSurface.FADE_IN_MS` /
   `FADE_OUT_MS`; never the window's own opacity: on Vulkan that would make the presented window layered). The native
   composite honours the inherited opacity, so the preview fades with the chrome. Open and swap: the window renders at
   full opacity while cloaked (so its preview's draw is seen); the reveal request turns the root's opacity to 0 and the

@@ -273,6 +273,10 @@ Use selected profile/API cases with explicit capability limits and separately at
   run at the next Linux build.
 - [x] Texture adoption and image-pool retention bound on Linux; app-volume live listener.
 - [ ] Optional: KWin/picom blur-behind for Glass on desktops that offer it (refines the opaque underlay).
+- [ ] Window Motion (main's step 7, accepted on Windows 8 Dec; Spec.md "Window Motion"): on WSL2 (WSLg, Wayland) at
+  the next Linux boundary, on the operator's yes: the Studio's content-ready reveal and fades run in-scene; Settings
+  fades where the compositor honours window opacity, else shows and closes at once; no slide and no slide controls.
+  Each branch is unit-tested on Windows (`test_settings_window_motion.py`, `test_window_motion_settings.py`).
 
 ### Phase 3: test suite on Linux
 

@@ -325,7 +325,7 @@ class StudioWindowSurface(QObject):
     #: Swapped frames between the reveal request and the uncloak (the first may be a frame queued before the request).
     REVEAL_AFTER_SWAPS = 2
     FADE_IN_MS = 600
-    FADE_OUT_MS = 80
+    FADE_OUT_MS = 150             # the exit (operator, 8 Dec: "a slightly longer fade 150ms")
 
     def __init__(self, controller, *, anchor: QRect | None = None, theme=None) -> None:
         super().__init__()

@@ -3088,7 +3088,7 @@ class StudioController(QObject):
             self._disconnect_surface(surface)
             fade = getattr(surface, "fade_out_and_retire", None)
             if fade_out and covering is not None and covering is window and callable(fade):
-                fade()                              # the user's exit with Fade on: out in 80 ms, then the retirement
+                fade()                              # the user's exit with Fade on: out in 150 ms, then the retirement
             else:
                 surface.retire()
 

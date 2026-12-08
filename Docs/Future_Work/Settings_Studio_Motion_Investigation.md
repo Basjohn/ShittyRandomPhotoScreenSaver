@@ -394,7 +394,8 @@ The operator's answers (7 Dec):
    wait if the wait can be artifact free"). The toggles cover motion only.
 2. The default slide direction is **Top** (`"top"`).
 3. Shared edges use the nearest free edge. Rung 6 (the region clip) is not funded.
-4. Closing has a very quick fade: 80 ms for Settings and the Studio; instant with Fade off. (The opening figure first
+4. Closing has a very quick fade: 80 ms for Settings and the Studio (the Studio's exit 150 ms since the operator's
+   8 Dec review: "Give Studio exit a slightly longer fade 150ms"); instant with Fade off. (The opening figure first
    given here, about 180 ms, is superseded by decision 5.)
 5. Opening is slower (operator, 7 Dec, of the quick fade and slide seen on a show: "At least 3x too fast"): the fade-in
    (Settings, the Studio's open and swap) and the slide take 600 ms each and run together; the slide is 450 ms out to

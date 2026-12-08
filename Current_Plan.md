@@ -122,7 +122,6 @@ Context
   cost remains an optimization priority.
 - Side by side: step 8 takes the slots it can use, and step 6 and the needed fixes (the NF residual defects below, the
   N5.x residuals that are real faults) take the rest.
-- Step 7 (window motion) runs in the operator's Opus agent slot beside them (operator, 7 Dec).
 - No frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
   put off because other load is running: a take under load is the real-life case, recorded with its conditions.
 - Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes from it only when no step above
@@ -140,52 +139,11 @@ Steps
    - [ ] The first-entry resource work on the GUI edge: Waveform's floor PNG/slope decode and Shockwave Grid's basin mesh
      (83 ms at most, R-281). Move each off the GUI edge at its owner and prove the switch's longest GUI stall before and
      after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched.
-7. **Window motion for Settings and the Studio** (operator, 7 Dec: "low cost improved settings and studio
-   summonings/creations"; "Gentle project like fade out and ins"; the slide "with a slight gently wobble of 10px extra
-   then 10px back"; "optional but defaulted on. Current behaviour as the features off"; "Yes, rungs 1-5"). The study,
-   its causes, costs, files and risks: `Docs/Future_Work/Settings_Studio_Motion_Investigation.md`. It runs in the
-   operator's Opus agent slot beside steps 6 and 8. Overhead while navigating stays at zero (tab and pill changes are
-   untouched); the open motion's length is the operator's (below), and the window takes input from its first frame.
-   - Decided (operator, 7 Dec: "Default top direction. Studio should always wait if the wait can be artifact free.
-     Nearest free edge sounds fine. Closing can have a very quick fade or no fade"): the Studio's content-ready reveal
-     is always on, provided the wait shows no artifact (no shell, partial frame, blank or black flash, or Settings
-     flicker); the toggles cover motion only. The default slide direction is Top. An edge shared with another monitor
-     falls back to the nearest free edge; the exact-direction clip (the study's rung 6) is not funded. Closing fades in
-     80 ms (Settings and the Studio); with Fade off it is instant.
-   - Decided (operator, 7 Dec, of a show's quick fade and slide: "At least 3x too fast"; it was Windows' own transition,
-     none of ours is built): opening takes 600 ms, the fade-in (Settings, the Studio's open and swap) and the slide
-     together, the slide 450 ms out to the 10 px overshoot and 150 ms back (ease-out cubic, then ease-in-out). While Fade
-     or Slide is on, Settings and the Studio window set `DWMWA_TRANSITIONS_FORCEDISABLED` before their first show, so
-     Windows' animation never stacks on ours; with both off nothing changes. The study's B and C and its decisions 4-6
-     carry the figures.
-   - Decided, the motion's Linux form (decided by the lead, 7 Dec, from the operator's "How will this work with the linux port?"):
-     the Studio's content-ready reveal and its fades are in-scene (the shell root's opacity over a transparent window),
-     so they run wherever the window has alpha: every Wayland compositor and X11 with a compositing manager; without
-     one (bare X11) the Studio reveals at its first frame and cuts, as today. Settings' fade is the window's opacity:
-     X11 with a compositor; on Wayland only where the compositor honours window opacity, else instant. The slide and
-     its controls are Windows only: Wayland clients cannot place a window, and on X11 the desktop's own map animation
-     (GNOME's zoom, KDE's effects) would stack on it with no portable way to turn it off. The DWM cloak and transition
-     attributes are Windows only (`core.platform_paths` branches; Linux imports nothing of them). Linux is proved by
-     unit tests of each branch here and on WSL2 (WSLg, Wayland) at the next Linux boundary, on the operator's yes.
-   - Rungs 1 and 2 are merged (7 Dec): the keys and the Window Motion group; the Studio's content-ready reveal (shown
-     cloaked, revealed when its preview drew or at the 1.5 s bound, the old window held through a mode switch). The
-     cloaked window's early taskbar button is accepted (operator, 7 Dec: "The button appearing on the taskbar is
-     fine"); Qt's Vulkan window renders while cloaked (probe, 7 Dec: 260 swaps in 2 s, uncloaks cleanly).
-   - The Studio harness (`tools/studio_harness.py` through `d1_run.py --studio-session`; Tooling.md, Harness_Index)
-     and rung 3, the Studio's fades (`Visualizer_Studio.md` section 4), are merged (8 Dec, bc95dc167). Rung 5 and the
-     proof below run through the harness.
-   - [~] 4-5. Settings' fade and slide: built (8 Dec; `ui/settings_window_motion.py`, the slide's pure path and edge
-     choice `ui/window_motion.py`; Spec.md "Window Motion"). Only an interactive close fades (the title bar's close, Esc
-     or Enter, a native close), after its prompts; programmatic closes cut, and one during a fade-out ends it; however
-     it closed, the hidden dialog is back at opacity 1 on its settled rect. The slide (Windows only; its controls are
-     hidden elsewhere) takes the nearest free edge, never a maximized or straddling Settings, and its overshoot stays on
-     the display; a press or a maximize settles it at once; the saved geometry and the Studio's anchor follow the settled rect, and the open's no-sources
-     decision runs at the motion's end. Tests: `test_settings_window_motion.py`, `test_window_motion_slide_path.py`,
-     `test_window_motion_settings.py` (TestSuite.md). Left: the Glass and Acrylic blur during both fades and the slide's
-     look, on Display 1 (D1 absent on 8 Dec; if the blur stays at full strength while the content fades, apply the
-     backdrop at the fade-in's end and remove it at the fade-out's start), and WSL2 at the next Linux boundary.
-   - [ ] Proof (lead, Display 1, after rung 5): an animated WebP of Settings open and close and the Studio's open, swap
-     and exit, under Normal and Glass; the time to full visibility against today's.
+7. **Window motion for Settings and the Studio**: closed 8 Dec (operator: "Very good! Give Studio exit a slightly
+   longer fade 150ms and otherwise perfect. We can move on."). Owners: Spec.md "Window Motion" (the keys, Settings'
+   fade and slide), `Docs/Reference/Visualizer_Studio.md` section 4 (the Studio's reveal and fades, its exit 150 ms),
+   the study `Docs/Future_Work/Settings_Studio_Motion_Investigation.md`; the harness `tools/studio_harness.py`. Its
+   Linux proof is `Linux_Plan.md` Phase 2's Window Motion box.
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
    further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
