@@ -94,6 +94,15 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
   no implicit API switch, photo-only/hard-cut degradation masquerading as native success, or restored Python
   renderer. Separate a WSLg/driver limit from a product defect.
+- [ ] **Name the Vulkan device in the product log (operator, 8 Dec: "Did it run hardware vulkan?"):** the 8 Dec
+  godzip run (`logs/evidence_chest/Linux_logse03be21d6f.zip`) logs only `[QUICK_BACKEND] Vulkan: the native core
+  0.1.0 (Qt 6.12.1) owns the instance`, so hardware Dozen (D3D12 on the RTX 4090) cannot be told from lavapipe.
+  By code path it was Dozen: the Linux admission takes the first discrete device of Vulkan 1.2 or later, Dozen
+  lists as discrete, and godzip sets only `GALLIUM_DRIVER=d3d12`. Log the admitted device once, on both OSes, when
+  the core's device first exists: name, type, Vulkan API and driver version, through the existing
+  `vulkan_device_facts`. Test: the line names the device in a hidden-host run. Then attribute that run's scene_fps
+  (median 4.5, minimum 0.16, maximum 10.7 over 180 samples on two screens) between Dozen and WSLg presentation; §3's
+  real-GPU row stays the performance owner for physical desktops.
 Frozen Linux module discovery, origin validation and per-profile native integration have now been exercised in
 the products described in §2C. Retain exact ABI, Qt, shader and build identity checks, the original native
 manifest and the existing Windows contract; unavailable process measurements remain explicit.
@@ -271,6 +280,19 @@ Use selected profile/API cases with explicit capability limits and separately at
   product has yet loaded secretstorage, jeepney and cryptography or held a key. Proof: a credential leg in the
   packaged probe (`tools/linux_product_proof.py`) that round-trips one test key against a private gnome-keyring,
   run at the next Linux build.
+- [ ] **Gmail IMAP save on WSL (operator's godzip run, 8 Dec; `logs/evidence_chest/Linux_logse03be21d6f.zip`):**
+  Gmail accepted the new App Password (`[GMAIL_IMAP] Connection test successful`, three times). The save failed
+  after it: the Debian user's gnome-keyring has no login (default) collection, so `secret_service_key.user_key`
+  ends at `ItemNotFoundException` -> `SecretServiceUnavailable`, and SRPSS by design never creates a collection or
+  prompts (the credential box above). Two parts. (1) Product message: both Save paths
+  (`ui/tabs/widgets_tab_gmail.py`, `ui/onboarding/setup_page.py`) report a storage failure after a passed
+  verification as "Could not verify and store the connection securely", which reads as a Gmail refusal. The worker
+  result must say which step failed, so the user reads that Gmail accepted the password and this system has no
+  unlocked keyring to store it (Linux: create or unlock the login keyring). Check Steam's Test and Save for the same
+  conflation. Test: a backend that verifies plus an encrypt that raises `SecretServiceUnavailable` gives the storage
+  message; a refused login keeps "IMAP login failed". (2) The WSL lane: a login keyring for the Debian user,
+  created and unlocked outside SRPSS (for example by godzip's launch), is environment provisioning and needs the
+  operator's yes. A desktop session's PAM-unlocked login keyring needs neither.
 - [x] Texture adoption and image-pool retention bound on Linux; app-volume live listener.
 - [ ] Optional: KWin/picom blur-behind for Glass on desktops that offer it (refines the opaque underlay).
 - [ ] Window Motion (main's step 7, accepted on Windows 8 Dec; Spec.md "Window Motion"): on WSL2 (WSLg, Wayland) at

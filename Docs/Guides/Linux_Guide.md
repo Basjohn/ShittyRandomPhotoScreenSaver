@@ -117,7 +117,7 @@ contract; SRPSS itself is never configured through environment variables). One o
 | Volume slider, mute, volume OSD | PulseAudio/PipeWire through `pactl` |
 | Held-left orbit | works; the cursor is not confined to the card (Wayland forbids it) |
 | Links from widgets | open directly in the default browser |
-| Gmail OAuth / Steam credentials | not persisted yet (no Linux keyring decision); IMAP password stored owner-only |
+| Gmail (OAuth and IMAP) and Steam credentials | encrypted with one per-user key held in the Secret Service keyring (your unlocked login keyring); with no unlocked keyring they are not saved, and SRPSS never creates or unlocks one |
 | Reddit secure-desktop helper, `.scr`, installer, `/p` | Windows-only |
 
 Anything unavailable says so once in the log with a `[PLATFORM]` line.
