@@ -77,8 +77,9 @@ def _is_show(call: ast.Call) -> bool:
 
 
 def _protects(node: ast.AST, receiver: str, pattern: Pattern, method: str) -> bool:
-    # The window the call shows: the receiver, its top-level, or for a combo's showPopup its popup window.
-    targets = {receiver, f"{receiver}.window()"}
+    # The window the call shows: the receiver, its top-level (``window()``, or a surface's ``window`` attribute), or for
+    # a combo's showPopup its popup window.
+    targets = {receiver, f"{receiver}.window()", f"{receiver}.window"}
     if method == "showPopup":
         targets.add(f"{receiver}.view().window()")
     for call in ast.walk(node):
@@ -244,6 +245,7 @@ def test_each_route_of_the_pattern_is_accepted_and_only_for_its_own_receiver():
         f"def test_d():\n    w = make()\n    w.setAttribute(Qt.WidgetAttribute.{pattern.never_on_screen_attribute}, True)\n"
         "    w.show()\n",
         f"def test_e():\n    control = make()\n    {helper}(control.window())\n    control.show()\n",
+        f"def test_i():\n    surface = make()\n    {helper}(surface.window)\n    surface.show()\n",
     ]
     for source in accepted:
         assert visible_shows_in_source(source, pattern) == [], source

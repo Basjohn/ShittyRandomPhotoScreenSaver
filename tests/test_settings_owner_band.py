@@ -162,6 +162,7 @@ def test_a_window_hidden_before_the_close_still_returns_to_the_topmost_band(qtbo
     try:
         assert _lower(display_owner, False) and _topmost(owner)
     finally:
+        keep_off_screen(display_owner)
         display_owner.show()
         qtbot.waitUntil(display_owner.isExposed)
     assert _topmost(owner)
@@ -173,6 +174,7 @@ def test_control_a_window_hidden_at_the_open_is_left_alone_at_the_close(qtbot, d
         assert not _lower(display_owner, True)
         assert not _lower(display_owner, False)          # it was never lowered: nothing to return
     finally:
+        keep_off_screen(display_owner)
         display_owner.show()
         qtbot.waitUntil(display_owner.isExposed)
     assert _topmost(int(display_owner.winId()))

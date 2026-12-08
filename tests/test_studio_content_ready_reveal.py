@@ -12,6 +12,7 @@ import logging
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
 
+from tests._invisible_windows import keep_off_screen
 from tests.test_studio_exit_every_mode import light_adapter
 
 FIRST, SECOND = "spectrum", "sphere"
@@ -460,6 +461,7 @@ class _ShownWindow:
         for name in ("show", "raise_", "requestActivate"):
             setattr(window, name, lambda *_a, n=name: self.window_calls.append(n))
         self.surface.apply_backdrop = lambda: True
+        keep_off_screen(self.surface.window)  # its show is a recorder above; the pattern's route all the same
         self.surface.revealed.connect(lambda: self.seen.append("revealed"))
         self.surface.failed.connect(lambda message: self.seen.append(f"failed: {message}"))
         self.surface.show()
