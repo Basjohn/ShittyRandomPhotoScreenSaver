@@ -486,46 +486,21 @@ Checklist
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
-  - [ ] Side defect (8 Dec, found in the MSAA stills; the operator: "more important than it seems"): a hard white
-    band along the far horizon with a fringe of pure red, yellow, magenta, green and cyan pixels in the sky above
-    it (1440p, a test-owned fixture: 52,725 pixels exactly 0 or 255 per channel; 9,614 two-valued colours).
-    - Proved: per-pixel noise, keyed to the pixel's position and deterministic (inputs 600 and 1800 share 8,888
-      of them, position and colour; Vulkan and OpenGL 9,550 of 9,614); present at 1x, 2x and 4x; in the composite's
-      raw output (`native/core/src/module.cpp`'s readback; nothing in the harness divides by alpha), at alpha 0,
-      so the product shows it wherever it composites. A bloom level is half-resolution and smooth, so the noise
-      enters at full resolution: the scene colour under empty sky or a position hash (both dithers key on it).
-    - Read with care: the composite discards a sky pixel (scene alpha 0) unless its glow is over 1/512
-      (`composite_overlay_glow.frag:76`). So the ablations that remove it (bloom 0; horizon thickness 0, then glass
-      0; the skyline's emission off) may only hide the noise by letting the sky discard; they do not make the
-      glow its source. The skyline's colour off adds 7,000 binary pixels (its alpha-blended colour covers part).
-    - Falsified: additive stacking of the skyline's lifted copies (emission blended by max: band and fringe
-      stay); MSAA extrapolation of the skyline's varyings (clamped: 0.001 % of pixels change; 1x already had it).
-      Not the sky's strength, clouds, stars, body or the readback.
-    - Attributed 8 Dec (no render: the integer hash recomputed in numpy over the stored frame): the noise is the
-      composite's own dither (`native/core/shaders/composite_overlay_glow.frag:83-84`, keyed on `local`, rows up
-      from the item's bottom). Each channel is 255 where the dither's sign is positive: agreement R 0.62, G 0.79,
-      B 0.81 (R least: its glow is positive whatever the dither); frame coordinates give chance (0.50), so not the
-      sky pass's dither. The composite writes light (faint glow plus or minus one step) at alpha 0, and a later
-      step multiplies it by a huge factor (positive to 255, zero or negative to 0): a division by an alpha near
-      zero. The bright glow becomes the white band the same way, so the band is an artefact too, not glow.
-      `composite.cpp:208` blends it as premultiplied content (no division), so the divider lies between Qt's
-      blend and the bytes the core reads.
-    - Measured 8 Dec evening (scene targets read back beside the frame; `fringe/targets_results.txt`): at all
-      8,770 fringe pixels of input 600 (Studio clip, 1440p, Vulkan) the scene's colour, emission and shafts are
-      exactly zero, so the light there is the bloom's glow alone, written at alpha 0. Neon Lake's
-      `u_hdr_exposure` is 0 (no tone-map division); the bloom chain is bounded (`bloom_down_first.frag`'s weight
-      is at most 1); `composite.frag` and Qt's material blend premultiplied content; the Python readback is raw.
-      Bloom strength x0.25 keeps 41,618 alpha-0 pixels at 255 (x1 53,172; x4 61,642): per-pixel binary values
-      from a quarter of a smooth half-resolution glow, so some step does map small positive light to 255.
-      Falsified: accumulation in a target loaded rather than cleared (nine more frames of one input moved 173 of
-      537,960 alpha-0 channels). Unexplained: 10,551 alpha-0 channels hold graded values.
-    - Next: read the composite's own GPU inputs and output at the fringe pixels (the bloom level it samples, the
-      core surface it writes), which needs a core readback of post-stage textures (a core change and build),
-      then decide whether the product path has it. If it does, the
-      operator sees the band and fringe wherever the glow crosses empty sky. If only the harness has it, every
-      stored still of an additive-light-over-transparent mode is affected (EB's glow, Neon Lake's sky). Then the
-      fix where the division is, and a non-finite guard in the bloom's first step regardless.
-      Evidence `visualizers/msaa_2x_vs_4x/20261208/fringe`.
+  - [ ] Side defect (8 Dec, found in the MSAA stills; the operator: "more important than it seems"): the far
+    horizon's hard white band and binary colour fringe are frame accumulation in the hidden host's Qt Quick target,
+    so harness stills only (evidence `visualizers/msaa_2x_vs_4x/20261208/fringe/accumulation_results.txt`). The core's
+    `createColorTarget` (`targets.cpp:67`) makes that target with `PreserveColorContents`, so Qt Quick's clear never
+    runs; under the stream player's transparent root every pixel an item leaves below alpha 1 sums its light frame
+    after frame (input 1: 147 alpha values; input 600: only 0, 254 and 255, colour the scene's divided by its alpha;
+    at alpha 0 the sky's glow plus or minus the dither saturates to 255 or stays 0). The bloom chain is clean (finite,
+    never negative); nothing divides by alpha. A window is cleared by Qt every frame and the Studio's snapshots draw
+    over an opaque backing, so the product is unaffected.
+    - [ ] Fix at the owner, in the next core build with Linux_Plan's `[VULKAN_DEVICE]` line: the hidden host's Qt
+      target clears at each frame's begin as a swapchain does (a `createColorTarget` choice, not a harness clear).
+      Test: a translucent item's frame at frame 1 and frame 50 of one record are equal (control: the 254 convergence
+      today). Then every P and L store whose frames hold translucent pixels is re-baselined (its frames change by
+      design; the reason names this box), and a decision that rested on a translucent still over a transparent root
+      since the player's root became transparent is re-taken.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
@@ -579,12 +554,12 @@ Checklist
 
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- Checkpoint 8 Dec, late evening (weekly 97 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
+- Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (the split audited; step 6's prefetch audited, M1/M2
   fixed; priming's audit pending; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
-  1. Neon Lake's horizon fringe (8.3's side defect; the operator: "more important than it seems"): find the
-     division by alpha after the composite, then product or harness.
+  1. Neon Lake's horizon fringe (8.3's side defect): resolved as the hidden host's uncleared Qt target (harness
+     only); its fix goes into the next core build with the `[VULKAN_DEVICE]` line, then the affected stores.
   2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer is in the session scratchpad's
      `imptrace`, its copy in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
   3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's

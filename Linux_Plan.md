@@ -101,10 +101,18 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   1.2.305, driver Dozen (Mesa 25.0.7), and GPU1 llvmpipe (CPU); the Linux admission takes the first discrete device
   of Vulkan 1.2 or later (`vulkan_context.cpp`), and a godzip RUN overrides no ICD (vulkaninfo, 8 Dec). The product
   log should still say so: one `[VULKAN_DEVICE]` line from the core where it picks the physical device (name, type,
-  Vulkan API, driver, vendor and device ids; Python holds no device handle), batched into the next core build (8.3's
-  fringe readback) with a child-process test that reads the line. Then attribute that run's scene_fps
+  Vulkan API, driver, vendor and device ids; Python holds no device handle), batched into the next core build (with
+  8.3's hidden-host clear) with a child-process test that reads the line. Then attribute that run's scene_fps
   (median 4.5, minimum 0.16, maximum 10.7 over 180 samples on two screens) between Dozen and WSLg presentation; §3's
-  real-GPU row stays the performance owner for physical desktops.
+  real-GPU row stays the performance owner for physical desktops. The 8 Dec 21:33 run (`Linux_logs4df840eb35.zip`)
+  is the same path: scene_fps 1.5 to 7, no Vulkan error in any log; its kernel's `dxgkio_query_adapter_info: Ioctl
+  failed: -2` lines are WSL's dxg driver probing, present in every boot.
+- [ ] **The 8 Dec 21:33 RUN's keyring report (operator: "Keyring failed"):** unexplained. The helper's verdict went
+  only to the RUN's console, which closed with the run; SRPSS never touched the keyring in that saver run (no
+  `[PLATFORM] Secret Service` line), and the same RUN step reproduced afterward unlocks, its boot journal matching
+  the run's. A RUN now keeps the verdict in `logs/linux/godzip/godzip_wsl_run.log`, which the Linux logzip takes (a
+  Foundry started before 8 Dec 22:00 needs a restart for the zip). Read it in the next RUN's zip; Gmail's App
+  Password then needs saving again in a Linux RUN of Settings, since no earlier save stored it.
 Frozen Linux module discovery, origin validation and per-profile native integration have now been exercised in
 the products described in §2C. Retain exact ABI, Qt, shader and build identity checks, the original native
 manifest and the existing Windows contract; unavailable process measurements remain explicit.
