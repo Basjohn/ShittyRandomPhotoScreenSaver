@@ -58,7 +58,10 @@ Rules this reducer enforces:
   glyph's "full display there", an expanded hop) comes back there at the next readiness while that display is live
   (``GenerationReady.away_live``): the new owner is admitted at its ordinary placement, so the one evaluation is
   the excursion's move (``BeginTransfer`` ending expanded, unanimated, origin RESTORE), the ordinary display staying
-  the return. It writes nothing (the intent already stands); a refused move expands on the ordinary display.
+  the return. It writes nothing (the intent already stands); a refused move expands on the ordinary display. The state
+  lives in the display manager's coordinator: a runtime rebuild that replaces the manager resolves at the ordinary
+  placement, as startup does. A user's collapse a retirement interrupts stands (the retirement writes its clear and
+  drops the excursion); a hop it interrupts restores to the display the hop left (whether its move landed is unknown).
 * **Rollback.** A failed enter restores ORDINARY without touching the intent and without retrying; a failed or lost
   transfer restores the source exactly as it was; a mode request held for a capable -> incapable collapse that is
   then rejected re-expands the still-active capable mode (the mode never changed, so the intent still stands).
@@ -918,7 +921,7 @@ def _display_lost(state: TakeoverState, event: DisplayLost) -> Step:
     if state.display is not None and event.display == state.display:
         # The owning display is gone: the generation retires under the existing barriers; the intent survives and
         # the replacement generation re-evaluates it at its readiness edge.
-        return _applied(replace(state, phase=Phase.RETIRING), RetireTakeover("topology"))
+        return _retire(state, "topology")
     if state.phase is Phase.TRANSFER_PENDING and event.display == state.transfer_target:
         return _transfer_rollback(state)
     return _unchanged(state, Outcome.IGNORED, "not the owning or target display")
@@ -978,17 +981,31 @@ def _edit_resolution_declined(state: TakeoverState, event: EditResolutionDecline
     return _applied(replace(state, edit_expand_press=None, edit_collapse_press=None))
 
 
+def _retire(state: TakeoverState, reason: str, *, terminal: bool = False) -> Step:
+    """The generation's state retires; the intent persists. A user's collapse still running is the exception: a return
+    to the ordinary display holds its intent clear until the move commits, and the retirement ends the view anyway, so
+    the collapse stands now (the clear is written and the excursion dropped), never re-expanded at the next readiness
+    (8 Dec audit)."""
+    writes: tuple[Action, ...] = ()
+    if state.phase is Phase.EXITING and state.txn_origin is Origin.USER:
+        state = replace(state, ordinary_display=None)
+        if state.requested:
+            state, writes = replace(state, requested=False, clear_intent_at_rest=False), (PersistIntent(False),)
+    return _applied(replace(state, phase=Phase.RETIRING, terminal=terminal or state.terminal), *writes,
+                    RetireTakeover(reason))
+
+
 def _settings_opened(state: TakeoverState, event: SettingsOpened) -> Step:
     # Today's teardown: the intent persists, the state dies with the generation.
-    return _applied(replace(state, phase=Phase.RETIRING), RetireTakeover("settings"))
+    return _retire(state, "settings")
 
 
 def _owner_retired(state: TakeoverState, event: OwnerRetired) -> Step:
-    return _applied(replace(state, phase=Phase.RETIRING), RetireTakeover(str(event.reason) or "owner"))
+    return _retire(state, str(event.reason) or "owner")
 
 
 def _shutdown(state: TakeoverState, event: Shutdown) -> Step:
-    return _applied(replace(state, phase=Phase.RETIRING, terminal=True), RetireTakeover("shutdown"))
+    return _retire(state, "shutdown", terminal=True)
 
 
 _HANDLERS = {

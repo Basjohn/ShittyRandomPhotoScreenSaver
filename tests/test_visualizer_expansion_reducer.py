@@ -473,6 +473,10 @@ SCENARIOS += [
     ("an incapable mode chosen in Settings clears the intent instead",
      [*EXCURSION, SettingsOpened(GEN), ready(requested=True, gen=2, capable=False, away=True)],
      [*EXCURSION_TRACE, "applied dormant Persist[False]"]),
+    ("a user's collapse back to the ordinary display that Settings interrupts stands: no restore anywhere",
+     [*EXCURSION, glyph(1, False, disp=B), SettingsOpened(GEN), ready(gen=2, away=True)],
+     [*EXCURSION_TRACE[:3], "applied exiting BeginExit[user]", "applied retiring Persist[False],Retire[settings]",
+      "applied ordinary"]),
     ("a view on its ordinary display is restored in place",
      [*EXPAND_BY_USER, SettingsOpened(GEN), ready(requested=True, gen=2, away=True)],
      [*EXPANDED_TRACE, "applied retiring Retire[settings]", "applied enter_pending BeginEnter[restore,still]"]),
@@ -628,7 +632,10 @@ def _check(s0: tk.TakeoverState, event: tk.Event, step: tk.Step) -> None:
             assert any(isinstance(a, BeginExit) and a.reason.value == "user" for a in actions), ctx
         elif isinstance(event, _NON_WRITERS):
             incapable_edge = isinstance(event, (ModeActivated, GenerationReady)) and not event.mode_capable
-            assert incapable_edge or getattr(s0, "clear_intent_at_rest", False), ctx
+            # A retirement ends a user's collapse still running (a return that held its clear): the collapse stands.
+            user_collapse_retired = (s0.phase is Phase.EXITING and s0.txn_origin is tk.Origin.USER
+                                     and any(isinstance(a, RetireTakeover) for a in actions))
+            assert incapable_edge or user_collapse_retired or getattr(s0, "clear_intent_at_rest", False), ctx
             assert s1.phase not in (Phase.ENTERING, Phase.EXPANDED, Phase.TRANSFER_PENDING), ctx
         assert s1.requested is writes[0].requested, ctx
     elif not isinstance(event, GenerationReady):

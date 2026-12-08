@@ -1348,7 +1348,10 @@ can most geometry normally."
     display is live (operator, 8 Dec: after a Settings close that changed the mode, the Fullscreen sent to the
     other display came back on the Visualizer's own): the owner is admitted at its ordinary placement as before, and
     the readiness's one evaluation is the excursion's move there, ending display-wide, unanimated (before reveal),
-    the ordinary display staying the return. A refused move expands on the ordinary display, as before. Edit
+    the ordinary display staying the return. A refused move expands on the ordinary display, as before. The
+    excursion lives in the display manager's takeover coordinator, so a runtime rebuild that replaces the manager
+    resolves at the ordinary placement, as startup does. A user's collapse that a retirement interrupts stands: the
+    retirement writes the clear the return was holding and drops the excursion. Edit
     and ordinary display moves still commit at the CUSTOM owner.
   - **The other paths that move or re-admit the Visualizer (1C.2 box 6, audited 12 Nov):**
     - *Edit's display hop from an arrow* (Edit's arrows, and the hover transfer arrows: `_route_hover_edit_glyph`
