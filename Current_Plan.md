@@ -280,12 +280,43 @@ Checklist
   cold -> 0.11 s), and `native_route.prepare_mode` (`MODE_PREPARE`: the record's modules and
   `waveform_plan.prefetch_floor_images`) runs on a worker thread from the activation request, the floor maps' decode
   taken once by `floor_images`. D1 (devcurve, eight switches, recorded music): Waveform's entry largest swap gap
-  945 -> 963 ms, unchanged; its GUI stall stacks: the 207 ms import stall in `waveform_program` is gone (57 ms left
-  in `mode.py program`), so the remaining ~0.8 s is not on the GUI thread. Not accepted: next, attribute it (the render
-  thread's program build, pipeline creates and pack loads; `native_warm` in the run's logs), then its audit (a thread
-  started at activation: Opus Medium, lifecycle). Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`
-  (the other modes' gaps 71-303 ms before, 73-232 after) and
-  `visualizers/extruded_bubble/live_check/20261208_step6_waveform_entry_stacks*_d1`. (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
+  945 -> 963 ms, unchanged, because the gap was never GUI work (attributed 8 Dec, below); the GUI stall stacks lose the
+  207 ms import stall in `waveform_program`, and the whole scene's worst frame at the entry (PERF_HUD `dt_max_ms`)
+  302 -> 170 and 127 ms (single runs). Kept, not reverted: once the priming hold below is gone, these ~0.2-0.4 s of
+  GUI work (the floor decode 120-220 ms, the imports) would sit on the entry's critical path. Not accepted until its
+  audit (a thread started at activation: Opus Medium, lifecycle) and a D1 entry run after the hold's fix.
+  - Attribution (8 Dec, D1; tools and README in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`:
+    a per-process import trace, a 10 ms GUI-thread sampler, the frame trace's events per switch). During Waveform's
+    810 ms gap Qt renders the scene throughout (~110 fps), the worker publishes, the GUI sends every update; only
+    `native_visualizer_draw` stops. The GUI thread sits in Qt's event loop (no Python run over 30 ms). The cause is a
+    designed hold: `waveform_frame_ready` holds every frame until the ribbon's model is `ready`, and
+    `WaveformRibbonModel` primes its 256-knot idle history 4 knots a logical step (`core/waveform_ribbon_dynamics.py`,
+    "a bounded activation preparation step"): 64 steps x 11.11 ms = 711 ms held, for 74 ms of CPU in all (worst
+    step 14 ms, the first). The render side is not it (`native_warm`: 29 pipelines created in 8.7 ms, primed 31.7).
+  - [ ] Next (step 6): prime the whole idle history when the model is built (the worker's configure, off the logical
+    cadence, under the outgoing fade: ~74 ms there instead of 64 held steps). The same knots in the same order (the
+    idle history is a function of the index alone); the live reaction to music unchanged (the store compare: frames
+    equal after the 64-step shift); replay baselines that start at activation move by that shift (record it). Bar:
+    Waveform's D1 entry gap ~810 -> about the other modes' (~100 ms), then (b)'s audit and its D1 run.
+  - [ ] PyOpenGL contamination of the native path (D1 import trace: no mode's entry pays for PyOpenGL, because the
+    app's startup has already loaded it; three native paths import it): (1) Extruded Bubble's `rendering/native/extruded_bubble_shaders.py` takes its shader text from
+    `rendering.gl_programs.extruded_bubble_program`, the Python GL program (imports `OpenGL.GL`: 1.1 s cold alone,
+    285 ms on the app's GUI thread at startup, whatever the starting mode); (2) Waveform's value path
+    (`implementations.waveform_ribbon`, called by the record's `project`) imports six `rendering.quick.scene3d` GL
+    modules (`floor_give`, `fog_volume`, `ribbon`, `ribbon_bursts`, `waveform`, `pulse_rim`) at its first encode;
+    (3) Extruded Spectrum's `implementations.extruded_spectrum` imports `scene3d.shadows`. The worker process never
+    loads `OpenGL.GL`. Fix in that order: GL-free owners for the text and values these read (as `waveform_plan`
+    became), then one guard test per native mode (a fresh interpreter: its program, resources and encode never load
+    `OpenGL.GL`; generalise `test_waveforms_first_entry_never_imports_the_gl_renderer`), then the app's startup
+    without PyOpenGL, then an audit of PyOpenGL's remaining consumers (`gl_programs/mip_chain.py`, the `scene3d`
+    modules) for whether it can leave the product (startup time, frozen size).
+  - [ ] Neon Lake and Extruded Bubble entries (D1): the native draw pauses ~265 ms and Qt's own render pass ~145 ms
+    (`quick_before_rendering`), a render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and
+    48 in 11.3 ms, so not pipeline creates); attribute it inside the core's program change (target allocation, texture
+    and mesh uploads, first records) before any fix.
+  Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`, `20261208_import_trace_all_modes_d1`,
+  `visualizers/extruded_bubble/live_check/20261208_step6_waveform_entry_stacks*_d1`,
+  `20261208_waveform_entry_gui_samples_d1`. (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
   `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by
   stored digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
@@ -407,8 +438,9 @@ Checklist
 
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- Checkpoint 8 Dec (weekly 92 %, resets 11 Dec 21:00): 8.W (a) landed and audited; 8.W (b) `[~]` committed, its
-  remaining ~0.8 s entry gap to attribute on the render thread, then its Opus Medium audit (8.W above). Then 8.3 Neon
+- Checkpoint 8 Dec (weekly 92 %, resets 11 Dec 21:00): 8.W (a) landed and audited; 8.W (b) `[~]` committed; its
+  ~0.8 s entry gap attributed to the ribbon's priming hold (8.W (b) above: the hold's fix first, then (b)'s Opus Medium
+  audit, then the PyOpenGL contamination and the Neon Lake/EB render-thread stall boxes there). Then 8.3 Neon
   Lake (its 7.5 ms 4K scene run needs a per-pass split inside a target run), 8.W (c) on the operator's yes for
   `--load game60`, 8.V. D1 is connected (8 Dec): the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
