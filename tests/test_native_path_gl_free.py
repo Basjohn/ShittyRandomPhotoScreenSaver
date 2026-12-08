@@ -15,6 +15,9 @@ NATIVE_ROOTS = ("rendering/native", "rendering/quick/visualizer", "rendering/gl_
                 "widgets/spotify_visualizer")
 #: Under a root but not the native path: PyOpenGL's own dispatch helper (its GL consumers' only).
 NOT_NATIVE = {"rendering.gl_programs.mip_chain"}
+#: Outside the roots but on the native path: the photo transitions' native scene and background layer (8 Dec:
+#: ``native_scene.motion_geometry`` read ``scene3d.target``'s bucket, loading PyOpenGL at a run's first frame).
+NATIVE_MODULES = {"rendering.quick.transitions.native_scene", "rendering.quick.render.native_background"}
 
 
 def _module(path: Path) -> str:
@@ -84,7 +87,8 @@ def test_the_native_path_imports_no_module_that_loads_pyopengl():
     assert "rendering.quick.scene3d.waveform" in loading      # control: the Python renderer's scene is found
     offenders = {}
     for name, (tree, package) in trees.items():
-        if not name.startswith(tuple(r.replace("/", ".") for r in NATIVE_ROOTS)) or name in NOT_NATIVE:
+        native = name.startswith(tuple(r.replace("/", ".") for r in NATIVE_ROOTS)) or name in NATIVE_MODULES
+        if not native or name in NOT_NATIVE:
             continue
         bad = sorted(_imports(tree, name, package, load_time_only=False) & loading)
         if bad:

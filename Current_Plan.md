@@ -349,9 +349,15 @@ Checklist
     Audited 8 Dec (Sonnet): moved code identical, the bucket rule equal, no import cycle; the guard's analysis
     hardened from its findings (a package's relative imports anchor at the package, an import names its parent
     packages, module-level `try`/`if` imports count; controls for each). Pending: a D1 run of all nine modes with
-    the importer trace (startup without `OpenGL.GL`); then
-    PyOpenGL's remaining consumers (`main.py`'s `gl_error_policy`, `offscreen_target`, `mip_chain`, the
-    `scene3d` GL classes and their tools, labs and harnesses) audited for whether it can leave the product.
+    the importer trace (startup without `OpenGL.GL`).
+    PyOpenGL's remaining consumers, statically audited 8 Dec: `gl_error_policy` imports the bare package (its
+    flags); `mip_chain` and `offscreen_target` import `OpenGL.GL` inside the functions that call GL; the modules
+    that load it at import are `scene3d`'s Python GL renderer (15, `target` among them), which nothing outside
+    `scene3d` reaches any more, the registries' string-named `scene3d` modules included. The one runtime path
+    left, fixed: the photo transitions' `native_scene.motion_geometry` read `scene3d.target._bucket`, loading
+    PyOpenGL at a motion-blurred 3D run's first frame; it reads `native.scene_targets.bucket_pixels` (the same
+    rule, pinned by `test_native_scene_targets`), and the guard covers `native_scene` and `native_background`.
+    Whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses) stays open.
   - [ ] Neon Lake and Extruded Bubble entries (D1): the native draw pauses ~265 ms and Qt's own render pass ~145 ms
     (`quick_before_rendering`), a render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and
     48 in 11.3 ms, so not pipeline creates); attribute it inside the core's program change (target allocation, texture

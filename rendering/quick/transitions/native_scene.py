@@ -278,10 +278,11 @@ class MotionGeometry:
 
 
 def motion_geometry(pixels: tuple[int, int]) -> MotionGeometry:
+    from rendering.native.scene_targets import bucket_pixels
     from rendering.quick.scene3d.motion import motion_blur_tile
-    from rendering.quick.scene3d.target import _bucket
 
-    width, height = _bucket(int(pixels[0])), _bucket(int(pixels[1]))
+    # The native owner of SceneTarget's bucket rule (``scene3d.target`` loads PyOpenGL: 8 Dec, step 6's split).
+    width, height = bucket_pixels(int(pixels[0])), bucket_pixels(int(pixels[1]))
     tile = motion_blur_tile(height)
     return MotionGeometry((width, height), tile, (-(-width // tile), -(-height // tile)))
 
