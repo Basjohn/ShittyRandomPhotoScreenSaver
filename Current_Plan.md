@@ -457,7 +457,8 @@ Checklist
       reason: Extruded Spectrum's L and P (25 runs, 8 Dec, `visualizers/extruded_spectrum/store/20261208_msaa2x`).
       EB's L and P (13 runs, `visualizers/extruded_bubble/store/20261208_msaa2x_b`). Neon Lake's L and P (195 runs,
       every one stored, `visualizers/shockwave_grid/store/20261208_msaa2x_b`). Sphere has no store
-      (the operator, 1 Dec: an unprotected placeholder); Waveform's waits on its non-reproducible frame, below. Not TAA (motion vectors for every procedural surface, ghosting on beat-driven
+      (the operator, 1 Dec: an unprotected placeholder). Waveform's L and P (5 runs, every one stored, under its
+      accepted speckle, `visualizers/waveform_ribbon/store/20261208_msaa2x_speckle`). Not TAA (motion vectors for every procedural surface, ghosting on beat-driven
       flashes, history breaks the deterministic stores; temporal AA belongs to DLSS/FSR's admitted modes); not SMAA
       as a default (an added pass that softens stars, sparks and distant bubbles and shimmers in motion). Neon
       Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
@@ -578,18 +579,15 @@ Checklist
 
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- Checkpoint 8 Dec, evening (weekly 95 %, ceiling 97 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
+- Checkpoint 8 Dec, late evening (weekly 97 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (the split audited; step 6's prefetch audited, M1/M2
   fixed; priming's audit pending; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
   1. Neon Lake's horizon fringe (8.3's side defect; the operator: "more important than it seems"): find the
      division by alpha after the composite, then product or harness.
-  2. The 2x MSAA maximum (8.10c, decided): 2x stills of Sphere, Extruded Spectrum and Waveform, the flip, P
-     re-baselines, the 4K gain.
-  3. Waveform's store: its Vulkan frame at input 1406 is not reproducible (box below), then L and P.
-  4. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer is in the session scratchpad's
+  2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer is in the session scratchpad's
      `imptrace`, its copy in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
-  5. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
+  3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
      yes for `--load game60`, 8.V. D1 is connected: the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
@@ -652,18 +650,10 @@ Checklist
   yet laid out at the press?). Watch: if it recurs, find the ordering at its owner, never loosen the assertion.
   Its sibling in that suite (batch 12, the EB record route's arena keys on a mode change, 1 of 20 under load) was
   the test's own read between the worker's write and its publication, fixed in the test's wait (0 of 20 after).
-- [ ] Waveform's stored layer L (side defect, 8 Dec): with priming forced back to 4 knots a step, Waveform still
-  differs from `waveform_ribbon_L.json.xz` (stored 1 Dec) at input 63, its first drawn input, so the store went
-  stale before the priming change. Attributed 8 Dec: the record and block columns differ (settings and card equal),
-  and the floor cache (03209db13) added record members (`waveform_native_schema.py`, `waveform_native_members.py`)
-  and its block member without re-baselining: a layout change, the logic proved by its own audit. Re-baseline run
-  8 Dec (both reasons): L captured (5,455 inputs of `nightsolong_acousticsoft1`'s canonical take), but P refused,
-  "Vulkan capture is not deterministic" at input 1406 (two plays of one input differ), so nothing was written.
-  A second side defect, and the store stays stale until it is attributed: Waveform's Vulkan frame at input 1406
-  is not reproducible. Candidates: the boxed render-parity race (it predates step 6), the floor cache's upload
-  against its first use, a compute pass read before its write. Next: replay inputs 1390-1410 twice with
-  `native_stream_player`, locate the first differing pixels and pass, then re-baseline. Evidence
-  `visualizers/waveform_ribbon/store/20261208_capture_floor_cache_priming32`.
+- Waveform's Vulkan frame at input 1406 (8 Dec): 1 level at 2 pixels of that single frame in about 1 play in 4,
+  never carried on; synchronisation validation with shader accesses found no hazard (its negative control found 12).
+  Accepted speckle (operator, 8 Dec): `reactivity_store.ACCEPTED_SPECKLE`, rule in Fast_Reactivity_Baselines.md
+  section 9; L and P re-baselined under it. Evidence `visualizers/waveform_ribbon/store/20261208_1406_repro`.
 - [~] Resource packs Qt refused (side defect, 8 Dec; 16 suite reds: Guided Setup, onboarding paint, qrc assets):
   `onboarding_assets.rcc` (13:49, the Linux/WSL work's hour) carried rcc's header flag 0x04, zstd, which the Windows
   wheels' Qt cannot read; its provenance called it current because the toolchain identity names package versions,
