@@ -164,6 +164,33 @@ def test_the_hidden_host_round_passes_on_opengl(tmp_path):
     assert record["live_hosts_at_end"] == 0
 
 
+def test_the_hidden_host_round_passes_on_vulkan_and_names_its_device(tmp_path):
+    """The hidden round on Vulkan (8.3, ABI 62: its frames start cleared there too), and the core's device logged once
+    as it is chosen: name, type, Vulkan and driver version, vendor and device ids (Linux_Plan's [VULKAN_DEVICE])."""
+    import os
+    import re
+    import subprocess
+
+    record_path = tmp_path / "child.json"
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "native" / "core" / "python" / "host_check.py"), "--child", "--api", "vulkan",
+         "--rounds", "hidden", "--repo", str(ROOT), "--module-dir", str(MODULE_DIR), "--out-dir", str(tmp_path),
+         "--child-json", str(record_path)],
+        capture_output=True, text=True, timeout=600, cwd=str(ROOT),
+        env={**os.environ, "QT_FORCE_STDERR_LOGGING": "1"})
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    assert not record.get("error"), record.get("error")
+    hidden = record["hidden"]
+    assert hidden["pass"], {k: v for k, v in hidden.get("checks", {}).items() if not v} or hidden.get("error")
+    assert record["live_hosts_at_end"] == 0
+    assert (record.get("instance_teardown") or {}).get("ok") is True
+    lines = re.findall(
+        r"\[VULKAN_DEVICE\] .+ \((?:discrete GPU|integrated GPU|virtual GPU|CPU|other)\), Vulkan \d+\.\d+\.\d+, "
+        r"driver .+ \(0x[0-9a-f]{8}\), vendor 0x[0-9a-f]{4} device 0x[0-9a-f]{4}", proc.stderr)
+    assert lines, proc.stderr[-2000:]
+
+
 def test_the_composite_rounds_pass_on_opengl(tmp_path):
     """N2.4's harness, its hidden rounds in their own process: texels one to one under pixel shift, CUSTOM scale and
     quarter turns, plan 1C.4's clip contract on the native item in every display style, overflow held to the display

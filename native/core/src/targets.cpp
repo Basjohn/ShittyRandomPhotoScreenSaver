@@ -42,7 +42,7 @@ void ColorTarget::reset()
 }
 
 bool createColorTarget(QRhi *rhi, const QSize &size, const QByteArray &name, ColorTarget *out, QString *error,
-                       bool withDepthStencil, QRhiTexture::Format format)
+                       bool qtQuickTarget, QRhiTexture::Format format)
 {
     out->reset();
     out->texture.reset(rhi->newTexture(format, size, 1,
@@ -54,7 +54,7 @@ bool createColorTarget(QRhi *rhi, const QSize &size, const QByteArray &name, Col
         return false;
     }
     QRhiTextureRenderTargetDescription description { QRhiColorAttachment(out->texture.get()) };
-    if (withDepthStencil) {
+    if (qtQuickTarget) {
         out->depthStencil.reset(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, size, 1));
         out->depthStencil->setName(name + QByteArrayLiteral(" depth-stencil"));
         if (!out->depthStencil->create()) {
@@ -64,7 +64,10 @@ bool createColorTarget(QRhi *rhi, const QSize &size, const QByteArray &name, Col
         }
         description.setDepthStencilBuffer(out->depthStencil.get());
     }
-    out->renderTarget.reset(rhi->newTextureRenderTarget(description, QRhiTextureRenderTarget::PreserveColorContents));
+    // Rule B: the core's own targets keep their contents (a pass loads; the core clears where it means to). A Qt Quick
+    // target is a window's image: its pass clears (8.3).
+    out->renderTarget.reset(rhi->newTextureRenderTarget(
+        description, qtQuickTarget ? QRhiTextureRenderTarget::Flags() : QRhiTextureRenderTarget::PreserveColorContents));
     out->renderTarget->setName(name);
     out->renderPass.reset(out->renderTarget->newCompatibleRenderPassDescriptor());
     out->renderTarget->setRenderPassDescriptor(out->renderPass.get());

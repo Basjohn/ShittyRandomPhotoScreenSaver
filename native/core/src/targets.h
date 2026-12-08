@@ -33,7 +33,7 @@ struct ColorTarget
 {
     // Destroyed in reverse order: the render target, its pass descriptor, the depth-stencil buffer, then the texture.
     RhiOwned<QRhiTexture> texture;
-    RhiOwned<QRhiRenderBuffer> depthStencil; // only a Qt Quick target's (createColorTarget's withDepthStencil)
+    RhiOwned<QRhiRenderBuffer> depthStencil; // only a Qt Quick target's (createColorTarget's qtQuickTarget)
     RhiOwned<QRhiRenderPassDescriptor> renderPass;
     RhiOwned<QRhiTextureRenderTarget> renderTarget;
     // N5.2h, OpenGL only: the same texture's render target without PreserveColorContents (its pass clears the whole
@@ -61,11 +61,13 @@ struct ColorTarget
 quint64 nextTargetGeneration();
 
 // An RGBA8 target the core owns: a render target, read back as a transfer source, keeping its contents (rule B).
-// `withDepthStencil`: a depth-stencil buffer beside it, which Qt Quick needs when it renders into the target (its opaque
-// items are drawn front to back against the depth buffer and its clips use the stencil; Qt creates none for a target
-// handed over with QQuickRenderTarget::fromRhiRenderTarget). Not preserved: Qt Quick clears it at every pass.
+// `qtQuickTarget`: a target Qt Quick renders into (the hidden host's), made as a window's swapchain image is: a
+// depth-stencil buffer beside it (its opaque items are drawn front to back against the depth buffer and its clips use
+// the stencil; Qt creates none for a target handed over with QQuickRenderTarget::fromRhiRenderTarget), and neither
+// preserved, so Qt Quick's pass clears both at every frame (the colour to its window's). 8.3: a preserved colour was
+// never cleared, so every pixel an item left below alpha 1 summed its light frame after frame.
 bool createColorTarget(QRhi *rhi, const QSize &size, const QByteArray &name, ColorTarget *out, QString *error,
-                       bool withDepthStencil = false, QRhiTexture::Format format = QRhiTexture::RGBA8);
+                       bool qtQuickTarget = false, QRhiTexture::Format format = QRhiTexture::RGBA8);
 
 // N5.2h: on OpenGL, the target's clearing render target (a pass begun on it clears the whole texture to the pass's clear
 // colour, as a full-target clearing draw did, without that draw's fragments), made for the target's generation when

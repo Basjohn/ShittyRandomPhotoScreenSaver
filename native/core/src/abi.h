@@ -388,4 +388,9 @@
 // Backward compatible: nothing changes for a program that declares none.
 // 61 (Current_Plan.md 8.W (a)): a pass takes at most 16 samplers (was 8; kMaxPassSamplers, every device's per-stage
 // minimum), so the Waveform floor reads its four cache attachments beside its eight maps. Backward compatible.
-#define SRPSS_NATIVE_CORE_ABI 61
+// 62 (Current_Plan.md 8.3's side defect): a hidden host's Qt Quick target is cleared at every frame, as a window's
+// swapchain image is, to a transparent window colour: host_read's frame holds that frame's drawing alone. Before 62 the
+// target was preserved (Qt Quick's clear never ran), so a pixel an item left below alpha 1 summed its light frame after
+// frame; a frame over an opaque item is unchanged. Every Vulkan device made logs "[VULKAN_DEVICE] <name> (<type>),
+// Vulkan <x.y.z>, driver <name info> (<version>), vendor <id> device <id>" through Qt's log (Linux_Plan).
+#define SRPSS_NATIVE_CORE_ABI 62

@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 61  # 8.W (a): 16 samplers a pass (60: persistent scene targets, kept while held and keyed).
+EXPECTED_ABI = 62  # 8.3: a hidden host clears its Qt Quick target every frame (61: 16 samplers a pass).
 HOST_KINDS = ("window", "hidden")
 
 

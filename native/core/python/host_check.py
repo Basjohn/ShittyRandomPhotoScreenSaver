@@ -106,6 +106,13 @@ Rectangle {
 }
 """
 
+#: 8.3 (ABI 62): a still translucent half over nothing (alpha 128, premultiplied red 128) and an empty half.
+CLEARED_QML = b"""import QtQuick
+Item {
+    Rectangle { x: parent.width / 2; width: parent.width / 2; height: parent.height; color: "#80ff0000" }
+}
+"""
+
 TRANSLUCENT_QML = b"""import QtQuick
 Item {
     Rectangle { x: parent.width / 2; width: parent.width / 2; height: parent.height; color: "#80ff0000" }
@@ -472,6 +479,49 @@ def _probe_hidden(host, analyse) -> tuple[object, dict]:
                                                                                          "error": "no readback"})
 
 
+def cleared_each_frame(core, engine, app) -> tuple[dict, dict]:
+    """8.3 (ABI 62): a hidden host's frame starts cleared, as a window's does. A still translucent item reads the same
+    at its first frame and twenty frames on, its alpha its own; before 62 the preserved target summed it frame after
+    frame (alpha climbing to 254 or 255). Its own host, so nothing an earlier step drew is under it."""
+    import numpy as np
+    from PySide6.QtCore import QSizeF, QUrl
+    from PySide6.QtQml import QQmlComponent
+
+    component = QQmlComponent(engine)
+    component.setData(CLEARED_QML, QUrl())
+    item = component.create()
+    if item is None:
+        raise RuntimeError(f"the cleared-frame content did not load: {component.errorString()}")
+    item.setSize(QSizeF(*HOST_SIZE))
+    host = core.hidden_host(*HOST_SIZE)
+    try:
+        host.set_content(item)
+        first = host.read()
+        host.frames(20)
+        later = host.read()
+    finally:
+        host.close()
+        _drop_item(app, item)
+
+    def rows(frame):
+        return np.frombuffer(frame.rgba, np.uint8)[: frame.width * frame.height * 4].reshape(
+            frame.height, frame.width, 4)
+
+    early, late = rows(first), rows(later)
+    width = first.width
+    drawn, empty = late[:, 3 * width // 4], late[:, width // 4]
+    record = {"first_frame": first.frame, "later_frame": later.frame,
+              "drawn_pixel_first": early[first.height // 2, 3 * width // 4].tolist(),
+              "drawn_pixel_later": late[later.height // 2, 3 * width // 4].tolist()}
+    checks = {
+        "every_frame_starts_cleared": first.rgba == later.rgba,
+        "a_translucent_pixel_keeps_its_alpha": bool(np.all(np.abs(drawn[:, 3].astype(int) - 128) <= 1)
+                                                    and np.all(np.abs(drawn[:, 0].astype(int) - 128) <= 1)),
+        "nothing_drawn_stays_transparent": bool(np.all(empty == 0)),
+    }
+    return record, checks
+
+
 def round_hidden(core, engine, app, api: str, out: Path) -> dict:
     from probe_analysis import analyse, negative_verdict
 
@@ -571,6 +621,8 @@ def round_hidden(core, engine, app, api: str, out: Path) -> dict:
     finally:
         record["negative_control_close"] = control.close()
         _drop_item(app, item2)
+    record["cleared"], cleared_checks = cleared_each_frame(core, engine, app)
+    checks.update(cleared_checks)
     record["checks"] = checks
     record["pass"] = all(checks.values())
     return record

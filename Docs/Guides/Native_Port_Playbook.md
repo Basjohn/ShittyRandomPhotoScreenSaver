@@ -274,6 +274,11 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   pass's target was still begun and cleared.
 - ABI 61 (8.W): a pass takes at most 16 samplers (`kMaxPassSamplers`, was 8: every device's per-stage minimum), so
   the Waveform floor reads its cache's four attachments beside its eight maps; 17 are refused at the parse.
+- ABI 62 (8.3): a hidden host's Qt Quick target is cleared at every frame to a transparent window colour, as a
+  window's swapchain image is (`createColorTarget`'s `qtQuickTarget`). Trap: before 62 it was preserved, so under a
+  transparent root a pixel an item left below alpha 1 summed its light frame after frame (Neon Lake's sky glow plus or
+  minus the dither saturated to a white band and a binary colour fringe; alpha converged to 254 or 255). Stores and
+  stills from a transparent root before 62 hold that sum. The core's own targets stay preserved (rule B).
 - Extruded Bubble uses depthless near shell and cluster fragments with the original hit and discard rules. The
   depth-backed variants still write fragment depth. The [near-layer proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_near_comparison_display/report.md)
   records the QSB interface check and byte-identical display and overscan comparisons.

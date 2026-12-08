@@ -16,6 +16,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QThread>
+#include <QtGui/QColor>
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QOpenGLFunctions>
 #include <QtQuick/QQuickGraphicsConfiguration>
@@ -973,6 +974,9 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
     s.guiThread = currentThreadNumber();
     s.control = new QQuickRenderControl;
     s.window = new QQuickWindow(s.control); // never shown
+    // 8.3: Qt Quick clears its target to the window's colour at every frame; transparent, so a frame's alpha is what
+    // its items drew, as the first frame's always was (QQuickWindow's default is opaque white).
+    s.window->setColor(Qt::transparent);
     s.applyLogicalSize();
     s.timestamps = timestamps;
     if (timestamps) {
@@ -1250,7 +1254,8 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
                 read->height = result.pixelSize.height();
                 read->yUpInFramebuffer = rhi->isYUpInFramebuffer();
                 read->frame = s.frames + 1;
-                // Rule C: the readback left the target in a transfer layout and its next pass loads it.
+                // Rule C: the readback left the target in a transfer layout. Its next pass clears it (a Qt Quick
+                // target, 8.3), which any layout allows; the prime stays as the load's layout, harmless before a clear.
                 read->prime = primeForLoadOutsideFrame(rhi, s.target.texture.get());
             }
         });

@@ -396,6 +396,34 @@ struct Instance
 
 Instance *g_instance = nullptr;
 
+// Linux_Plan (8 Dec, "Did it run hardware vulkan?"): the device a window or hidden host of this core renders on, named
+// once per device made, in Qt's log (the product's screensaver_qml.log): a desktop GPU, WSL's Dozen on D3D12 or a CPU
+// device (lavapipe) read alike. The driver's own name and version string where the device has Vulkan 1.2.
+void logChosenDevice(const Instance &inst, VkPhysicalDevice physical, const VkPhysicalDeviceProperties &props)
+{
+    const char *type = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? "discrete GPU"
+        : props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU            ? "integrated GPU"
+        : props.deviceType == VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU               ? "virtual GPU"
+        : props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU                       ? "CPU"
+                                                                                : "other";
+    QByteArray driver = QByteArrayLiteral("(no driver properties)");
+    auto getProperties2 = inst.loader.get<PFN_vkGetPhysicalDeviceProperties2>(inst.instance,
+                                                                              "vkGetPhysicalDeviceProperties2");
+    if (getProperties2 && props.apiVersion >= VK_API_VERSION_1_2) {
+        VkPhysicalDeviceDriverProperties driverProps = {};
+        driverProps.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
+        VkPhysicalDeviceProperties2 props2 = {};
+        props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        props2.pNext = &driverProps;
+        getProperties2(physical, &props2);
+        driver = QByteArray(driverProps.driverName) + ' ' + QByteArray(driverProps.driverInfo);
+    }
+    qInfo("[VULKAN_DEVICE] %s (%s), Vulkan %u.%u.%u, driver %s (0x%08x), vendor 0x%04x device 0x%04x",
+          props.deviceName, type, VK_API_VERSION_MAJOR(props.apiVersion), VK_API_VERSION_MINOR(props.apiVersion),
+          VK_API_VERSION_PATCH(props.apiVersion), driver.trimmed().constData(), props.driverVersion, props.vendorID,
+          props.deviceID);
+}
+
 // N3.2: each created device's facts (vulkanDeviceFacts), written on the GUI thread, read by any.
 QMutex g_factsMutex;
 QHash<quint64, QJsonObject> g_deviceFacts;
@@ -1025,6 +1053,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
 #endif
     VkPhysicalDeviceProperties props = {};
     getProperties(physDev, &props);
+    logChosenDevice(*inst, physDev, props);
 
     uint32_t familyCount = 0;
     getQueueFamilies(physDev, &familyCount, nullptr);
