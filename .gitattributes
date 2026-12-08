@@ -24,6 +24,10 @@
 .gitignore text eol=lf
 .gitattributes text eol=lf
 
+# POSIX shell scripts run under Linux (WSL2 reads the Windows checkout through /mnt): bash refuses CRLF
+# (a carriage return after `set -euo pipefail` is an invalid option), so they are LF in every working copy.
+*.sh       text eol=lf
+
 # Windows-native script/installer entry points.
 *.ps1      text eol=crlf
 *.bat      text eol=crlf
