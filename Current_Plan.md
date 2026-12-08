@@ -270,8 +270,22 @@ Context
 Checklist
 
 - [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched: (a) its GPU cost, the surface 3.53 ms a
-  frame at 4K expanded (7 Dec attribution above; 3.93 in the 29 Nov survey), split per pass with
-  `visualizer_live_check.py --gpu-units` and cut exactly first; (b) the floor PNG/slope decode off the GUI edge (step
+  frame at 4K expanded (7 Dec attribution above; 3.93 in the 29 Nov survey), cut exactly first. Split (8 Dec, hidden
+  host, no display: `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, item 3812x2132,
+  240 frames from input 1200; `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median, the
+  units 3.72: the floor 1.69, its pre-pass 0.56, the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the
+  rest under 0.1 each. The floor and its pre-pass are 60 %: the first exact cut is there. The floor by variant (8 Dec,
+  same take, attribution only, the source restored and the packs rebaked byte-identical;
+  `w8_waveform_cost/20261208_floor_variant_*`): of its 1.70 ms the albedo grain (two anisotropic reads) is 0.38, the
+  broad slope (two anisotropic reads) 0.39 plus 0.11 in the pre-pass, the ground light 0.15, the fog volume read twice
+  0.015 (noise: not worth a change); the rest (~0.8: the ray hit, the mist, the 4x-sample writes) stays. Next: the
+  grain, the slope and its rise are view-fixed (world position and its screen gradients only), so with the camera still
+  they are the same every frame: cache them per pixel in a single-sample 32-bit float target re-drawn only when the
+  camera, the item size or the preset changes, and read them back (exact: the same arithmetic, stored at full
+  precision). Up to ~0.85 ms of 3.56 at 4K; first the camera's motion in the saver (no per-frame drift in
+  `scene3d/waveform.py` or `waveform_plan.py`; confirm in the native route: a camera that moves every frame makes it a
+  no-op). The yielding floor (`waveform_ribbon_floor_give`, off by default) moves the hit point with the music: with it
+  on, the cache holds only where no dent reaches, or stays off; (b) the floor PNG/slope decode off the GUI edge (step
   6); (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
   `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by
   stored digests, reactivity by the store compare.
