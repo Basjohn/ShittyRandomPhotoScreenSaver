@@ -288,7 +288,7 @@ def grouped_jobs(jobs: Sequence[Job]) -> tuple[tuple[str, tuple[Job, ...]], ...]
     groups: dict[str, list[Job]] = {}
     for job in jobs:
         if job.key.startswith("linux_") or job.key.endswith("_linux"):
-            label = "Optional Linux builds"
+            label = "Linux builds on GitHub"
         elif job.kind == "github":
             label = "Windows builds on GitHub"
         elif job.kind == "inno":
@@ -297,7 +297,7 @@ def grouped_jobs(jobs: Sequence[Job]) -> tuple[tuple[str, tuple[Job, ...]], ...]
             label = "Local Windows builds"
         groups.setdefault(label, []).append(job)
     for label, members in groups.items():
-        if label == "Optional Linux builds":
+        if label == "Linux builds on GitHub":
             members.sort(key=lambda job: not job.key.startswith("native_module"))
     return tuple((label, tuple(members)) for label, members in groups.items())
 
@@ -902,13 +902,14 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
     """GitHub Remote: the two Nuitka products build on GitHub (the venv workers, same outputs); the Reddit Helper
     and the installers stay local and are the venv mode's own jobs, unchanged: an installer compiles whatever
     ``release/`` holds, exactly as on the venv tab (operator, 8 Nov: "It's supposed to be local, github has no say"),
-    after this run's GitHub products are published when they are selected. The optional Linux screensaver and
-    GitHub-only Linux Dashboard jobs each use the same ``scripts/linux/build_from_windows.ps1`` with a separate
+    after this run's GitHub products are published when they are selected. The optional Linux screensaver and the
+    GitHub-only Linux Dashboard (a default) each use the same ``scripts/linux/build_from_windows.ps1`` with a separate
     profile, artifact and GitHub run, on the pre-flight's pinned commit (``_job_arguments``).
 
     The native modules compile on GitHub through their one workflow (``native-module.yml``, Current_Plan.md item 8b)
     and are validated and published into ``release/<key>`` like a product: ``native_module`` is the product's native
-    core (``native/core``). It is not pre-selected and no standalone module installer is offered."""
+    core (``native/core``). Both cores are defaults with the Linux Dashboard (the operator, 8 Dec 2026: "Build runners
+    defaults needs to include both cores and the linux dashboard"); no standalone module installer is offered."""
     from tools import github_remote_build as remote
 
     by_key = {job.key: job for job in jobs_for_mode("venv", repo_root)}
@@ -923,7 +924,6 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
             repo_root / ".github" / "workflows" / target.workflow,
             repo_root / "release" / target.payload_dirs[0],
             repo_root / "release" / target.primary,
-            default_selected=False,
         )
         for target in remote.MODULE_TARGETS.values()
     )
@@ -941,7 +941,6 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
             repo_root / "scripts" / "linux" / "build_from_windows.ps1",
             repo_root / "release" / "linux",
             repo_root / "release" / "linux" / f"SRPSS-{APP_VERSION}-linux-dashboard-x86_64.tar.gz",
-            default_selected=False,
         ),
         *native_jobs,
     )
@@ -3916,7 +3915,8 @@ def run_headless(selected_keys: Sequence[str] | None = None, *, out: Callable[[s
                  iscc_override: Path | None = None) -> int:
     """GitHub Remote without the window: the tab's own pre-flight and pipeline, its events printed.
 
-    ``selected_keys`` None selects what the tab pre-selects (both GitHub builds, the Reddit Helper when stale).
+    ``selected_keys`` None selects what the tab pre-selects (both GitHub builds, both native cores, the Linux
+    Dashboard, the installers, the Reddit Helper when stale), less any default the pre-flight marks unavailable.
     Ctrl+C is the Emergency Stop: it ends the local step and cancels the runs on GitHub.
     """
     mode: ModeName = "github"
@@ -3934,6 +3934,12 @@ def run_headless(selected_keys: Sequence[str] | None = None, *, out: Callable[[s
             job.key for job in jobs
             if job.default_selected and (job.key != "reddit_helper" or helper.needs_rebuild)
         }
+        # As the tab unticks an unavailable row, a default the pre-flight cannot run drops out instead of blocking
+        # the rest (the native cores while HEAD is unpushed; a Linux build without gh or its accepted native manifest).
+        dropped = selected & preflight.unavailable_jobs
+        if dropped:
+            out("[FOUNDRY] Not selected (unavailable): " + ", ".join(names[job.key] for job in jobs if job.key in dropped))
+            selected -= dropped
     else:
         selected = set(selected_keys)
     unknown = sorted(selected - set(names))

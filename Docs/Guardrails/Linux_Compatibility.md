@@ -77,7 +77,8 @@ that stay true.
   packaging format must not become a second application, settings owner, renderer or compile pipeline.
   Linux artifact names, output paths, hashes, commit/profile/platform metadata, retrieval and atomic staging
   must be distinct from the Windows equivalents. Linux jobs never block, rewrite or change default selection
-  of Windows jobs. No WSL dependency in Windows build/run paths.
+  of Windows jobs: a Linux job may be a default itself (the Linux Dashboard and core, 8 Dec 2026), but an
+  unavailable one drops out of the default instead of blocking it. No WSL dependency in Windows build/run paths.
 - Package-owned files are immutable; mutable user settings, logs and curated-data initialization use the
   existing per-OS path/data owners. Preserve both profile identities and co-installation, upgrade and removal
   contracts; never remove the other profile's data or write an operator's home as root. Do not overwrite

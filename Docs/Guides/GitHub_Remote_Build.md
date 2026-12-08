@@ -36,9 +36,14 @@ native core and the P1 harness) have their own workflow on the same contract (se
 3. Read the pre-flight line. It names exactly what GitHub will build: `GitHub builds origin/main @ 1a2b3c4d: <subject>`.
    It warns when your local HEAD is not that commit (unpushed commits) or when you have uncommitted changes, which
    are not part of the remote build.
-4. Tick **Screensaver + Diagnostic (GitHub)**, **Dashboard (GitHub)** or both. **Reddit Helper (local)** is
-   pre-selected when its fingerprint says it is stale, and the two installers are pre-selected as on the venv tab;
-   optionally tick **Linux Screensaver (GitHub runner)**, **Linux Dashboard (GitHub runner)**, or both.
+4. The defaults are ticked (the operator, 8 Dec 2026: both cores and the Linux Dashboard): **Screensaver +
+   Diagnostic (GitHub)**, **Dashboard (GitHub)**, **Native Core Module (GitHub)**, **Linux Native Core Module
+   (GitHub)** and **Linux Dashboard (GitHub runner)**. **Reddit Helper (local)** is pre-selected when its
+   fingerprint says it is stale, and the two installers are pre-selected as on the venv tab; **Linux Screensaver
+   (GitHub runner)** stays optional. A default the pre-flight marks unavailable (the native cores while local HEAD
+   is not the pushed commit; a Linux build without `gh` or an accepted Linux native manifest) is unticked and
+   greyed, never a blocker; the headless `--run` drops it from its default with a `Not selected (unavailable)`
+   line, and an explicit `--select` of it refuses.
 5. **Start Selected.** Each dispatch is acknowledged by exact run visibility before the next request starts; queued/building products then execute in parallel on separate runners. Each
    row shows `Queued`, `Building`, `Downloading`, `Validating`, `Publishing`; the progress line shows the runner's
    current step, and a **GitHub run** link opens the run in your browser. Each selected Linux profile also starts
@@ -199,7 +204,8 @@ Its `source` input accepts only `native/core` (`Current_Plan.md` item 8b, N0.9 a
 
 It is a target of the same contract as the products: the workflow compiles it, `tools/github_remote_build.py`
 dispatches (with `source=<folder>`), follows, cancels, downloads and validates it, and **Native Core Module (GitHub)**
-on this tab runs it. It is not pre-selected; products carry the core, with no standalone module installer.
+on this tab runs it. It is pre-selected with the Linux core (8 Dec 2026), and drops out of the default while local
+HEAD is not the pushed commit; products carry the core either way, with no standalone module installer.
 The workflow is reusable (`workflow_call`): every product run calls it for `native/core` and publishes the core in
 `release\native_module` on the runner (section "What gets checked before anything is replaced"); only this target's own
 retrieval publishes `release\native_module` locally, a product retrieval does not.
@@ -374,4 +380,4 @@ Linux desktop behavior, frozen product support or package installation; `Linux_P
 
 Build Foundry groups Windows GitHub builds, local workers, local installers and optional Linux jobs, retaining their existing defaults. Its short-work-area sizing includes the native frame so footer actions remain reachable.
 
-The shared remote owner acknowledges each request before sending the next; it does not wait for build completion. Optional Linux product subprocesses begin after common admission and admit the next profile only after their pinned SHA/profile/token/run-ID receipt. The shared remote owner retains its visibility budget. Linux product scripts bound individual prechecks/dispatch calls, drain both output streams concurrently and terminate the owned process tree on timeout. Their discovery deadline includes CLI time; artifact download has a separate longer bound, while the build watch remains cancellable. The scripts own lookup and failure; their coordinator waits for receipt or worker completion, including cancellation, without a second deadline from process startup. Once acknowledged, the product wrapper checks long-build status once per minute (`gh run watch --interval 60`); this does not delay admission. A CLI/network error can follow server acceptance: it retains the possibly accepted request for exact-token discovery, then blocks later admissions on unresolved uncertainty and prints recovery identity. An unbound startup failure cannot acknowledge or assign a run to the request. Cancellation still discovers/cancels accepted work; independent results are retained. Modeled fake-transport regressions establish client admission behavior, not GitHub's underlying service cause.
+The shared remote owner acknowledges each request before sending the next; it does not wait for build completion. Linux product subprocesses begin after common admission and admit the next profile only after their pinned SHA/profile/token/run-ID receipt. The shared remote owner retains its visibility budget. Linux product scripts bound individual prechecks/dispatch calls, drain both output streams concurrently and terminate the owned process tree on timeout. Their discovery deadline includes CLI time; artifact download has a separate longer bound, while the build watch remains cancellable. The scripts own lookup and failure; their coordinator waits for receipt or worker completion, including cancellation, without a second deadline from process startup. Once acknowledged, the product wrapper checks long-build status once per minute (`gh run watch --interval 60`); this does not delay admission. A CLI/network error can follow server acceptance: it retains the possibly accepted request for exact-token discovery, then blocks later admissions on unresolved uncertainty and prints recovery identity. An unbound startup failure cannot acknowledge or assign a run to the request. Cancellation still discovers/cancels accepted work; independent results are retained. Modeled fake-transport regressions establish client admission behavior, not GitHub's underlying service cause.

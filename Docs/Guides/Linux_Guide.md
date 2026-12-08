@@ -209,8 +209,8 @@ skipped), so new Windows includes reach Linux automatically; `tests/test_build_l
 Windows too and fails if any declaration stops being read. A local build takes about an hour on four cores.
 
 From Windows (no WSL, Hyper-V or Docker; needs only the GitHub CLI, `winget install GitHub.cli` then
-`gh auth login`): select the needed optional Linux product in Build Runner's GitHub Remote tab, or use its
-headless command. The accepted Linux native manifest must already be staged in `release/linux/native_module`.
+`gh auth login`): Build Runner's GitHub Remote tab pre-selects the Linux Dashboard and the Linux native core (the
+Linux Screensaver is optional), or use its headless command. The accepted Linux native manifest must already be staged in `release/linux/native_module`.
 
 ```powershell
 .venv\Scripts\python.exe tools/build_runner.py --mode github --run --select linux_dashboard

@@ -164,7 +164,7 @@ def _module_target(key: str, payload: str, module: str, source: str) -> RemoteTa
 
 
 # The native core, built by the native workflow and published into ``release/<payload dir>`` like a product,
-# never selected by default. ``native_module`` is the product's native core (D5.7; the workflow's default source);
+# selected by default in Build Runner (both targets, 8 Dec 2026). ``native_module`` is the product's native core (D5.7; the workflow's default source);
 # P1 source remains historical evidence and is no longer a build target.
 MODULE_TARGETS: dict[str, RemoteTarget] = {
     "native_module": _module_target("native_module", "native_module", "_srpss_native_core", "native/core"),

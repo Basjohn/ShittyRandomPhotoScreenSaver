@@ -557,7 +557,7 @@ def test_the_github_tab_offers_the_remote_products_and_local_steps(tmp_path):
     assert list(github) == ["screensaver", "dashboard", "reddit_helper", "screensaver_installer", "dashboard_installer",
                             "linux_screensaver", "linux_dashboard", *remote.MODULE_TARGETS]
     assert github["linux_screensaver"] == venv["linux_screensaver"] and not github["linux_screensaver"].default_selected     # the other tabs' own job
-    assert "linux_dashboard" not in venv and not github["linux_dashboard"].default_selected
+    assert "linux_dashboard" not in venv and github["linux_dashboard"].default_selected        # a default (8 Dec)
     assert github["linux_dashboard"].kind == github["linux_screensaver"].kind and github["linux_dashboard"].script == github["linux_screensaver"].script
     for key in ("screensaver", "dashboard"):
         assert github[key].kind == "github" and github[key].script == tmp_path / remote.WORKFLOW_PATH
@@ -1017,7 +1017,8 @@ def test_the_headless_run_drives_the_tabs_own_pipeline(monkeypatch):
     lines = []
     assert build_runner.run_headless(None, out=lines.append) == 0
     assert seen["selected"] == {"screensaver", "dashboard", "reddit_helper",       # what the tab pre-selects (the
-                                "screensaver_installer", "dashboard_installer"}    # venv tab's installers included)
+                                "screensaver_installer", "dashboard_installer",   # venv tab's installers included,
+                                "native_module", "native_module_linux", "linux_dashboard"}  # both cores, 8 Dec)
     assert lines[0] == f"[FOUNDRY] GitHub builds {commit.describe()}" and lines[-1].endswith("successfully.")
     assert build_runner.run_headless(["screensaver", "bogus"], out=lines.append) == 2
     printed = []

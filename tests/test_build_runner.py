@@ -66,7 +66,7 @@ def test_job_groups_retain_every_original_job_and_separate_optional_linux(mode, 
     flattened = [job for _label, members in groups for job in members]
     assert len(flattened) == len(jobs)
     assert {id(job) for job in flattened} == {id(job) for job in jobs}
-    linux = dict(groups)["Optional Linux builds"]
+    linux = dict(groups)["Linux builds on GitHub"]
     assert all(job.key.startswith("linux_") or job.key.endswith("_linux") for job in linux)
     if any(job.key == "native_module_linux" for job in linux):
         assert linux[0].key == "native_module_linux"

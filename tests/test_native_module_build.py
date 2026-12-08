@@ -613,12 +613,12 @@ def test_an_unpushed_commit_is_never_built(tmp_path, monkeypatch):
 # ------------------------------------------------------------------------------------------- Build Runner's tab
 
 
-def test_the_github_tab_offers_the_core_unselected_and_publishing_into_release(tmp_path):
+def test_the_github_tab_offers_the_core_selected_and_publishing_into_release(tmp_path):
     github = {job.key: job for job in build_runner.jobs_for_mode("github", tmp_path)}
     venv = {job.key for job in build_runner.jobs_for_mode("venv", tmp_path)}
     for target in (NATIVE,):
         job = github[target.key]
-        assert job.kind == "github" and not job.default_selected and target.key not in venv
+        assert job.kind == "github" and job.default_selected and target.key not in venv      # both cores, 8 Dec
         assert job.script == tmp_path / remote.NATIVE_WORKFLOW_PATH and (ROOT / remote.NATIVE_WORKFLOW_PATH).is_file()
         assert job.output_dir == tmp_path / "release" / target.payload_dirs[0]
         assert job.artifacts == (tmp_path / "release" / target.primary,)
@@ -655,7 +655,7 @@ def test_the_module_alone_dispatches_only_itself_and_runs_no_local_step(monkeypa
     assert events[-1][:2] == ("pipeline_done", True)
 
 
-def test_the_headless_run_selects_a_module_only_when_asked(monkeypatch):
+def test_the_headless_run_selects_both_cores_by_default_and_drops_an_unavailable_default(monkeypatch):
     commit = remote.PushedCommit("work", "c" * 40, "x", "c" * 40)
     monkeypatch.setattr(build_runner, "run_preflight", lambda mode, **_kw: build_runner.PreflightResult(
         remote_commit=commit))
@@ -671,8 +671,18 @@ def test_the_headless_run_selects_a_module_only_when_asked(monkeypatch):
     assert build_runner.run_headless(None, out=lambda _line: None) == 0
     assert build_runner.run_headless(["native_module"], out=lambda _line: None) == 0
     assert build_runner.run_headless(["native_spike"], out=lambda _line: None) != 0
-    assert not set(remote.MODULE_TARGETS) & seen[0]
+    assert set(remote.MODULE_TARGETS) <= seen[0] and "linux_dashboard" in seen[0]
+    assert "linux_screensaver" not in seen[0]
     assert seen[1:] == [{"native_module"}]
+    # An unpushed HEAD makes the cores unavailable: they leave the default (as the tab unticks them), the rest runs;
+    # asked for explicitly, one refuses.
+    monkeypatch.setattr(build_runner, "run_preflight", lambda mode, **_kw: build_runner.PreflightResult(
+        remote_commit=commit, unavailable_jobs=set(remote.MODULE_TARGETS)))
+    lines = []
+    assert build_runner.run_headless(None, out=lines.append) == 0
+    assert not set(remote.MODULE_TARGETS) & seen[-1] and {"screensaver", "dashboard"} <= seen[-1]
+    assert any(line.startswith("[FOUNDRY] Not selected (unavailable): ") for line in lines)
+    assert build_runner.run_headless(["native_module"], out=lambda _line: None) == 2
 
 
 def _preflight_with(monkeypatch, commit, *, registered=True):
