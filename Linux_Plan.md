@@ -94,17 +94,6 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
   stays default; explicitly selected OpenGL 4.6 Core remains supported. Missing GPU/features refuse loudly;
   no implicit API switch, photo-only/hard-cut degradation masquerading as native success, or restored Python
   renderer. Separate a WSLg/driver limit from a product defect.
-- [ ] **WSL's frame rate is WSL's presentation (operator, 8 Dec: "I fear putting out a build that will perform terribly
-  for normal users").**
-  - WSL's Vulkan device is Dozen on the RTX 4090. The core's `[VULKAN_DEVICE]` line (ABI 62) reads
-    `Microsoft Direct3D12 (NVIDIA GeForce RTX 4090) (discrete GPU), Vulkan 1.2.305, driver Dozen Mesa 25.0.7`.
-  - Attributed (evidence `linux/wsl_performance/20261208/results.txt`; Linux_Guide §10, GPU route):
-    - Rendering costs the GPU what it does on Windows: the hidden host runs at about 1,800 fps, and a fixed load takes
-      0.438 against 0.435 ms.
-    - A plain Qt Quick window with no SRPSS code presents at 5.1 fps on Dozen at 4K and 12.5 at 1440p, which is the
-      saver's 5 fps.
-    - OpenGL through the d3d12 driver holds 62 on Xvfb; the saver ran at about 30 on the WSLg desktop.
-  - Left: the physical-desktop proof (§3's real-GPU row; WSL cannot give it).
 Frozen Linux module discovery, origin validation and per-profile native integration have now been exercised in
 the products described in §2C. Retain exact ABI, Qt, shader and build identity checks, the original native
 manifest and the existing Windows contract; unavailable process measurements remain explicit.

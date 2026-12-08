@@ -337,7 +337,8 @@ Frame rates in WSL measure WSL's presentation, not SRPSS (8 Dec, evidence
   30 on the WSLg desktop, where WSLg's delivery to Windows (Weston, RDP) takes the rest.
 - **WSL users:** choose OpenGL in the Graphics Backend setting.
 - **Native Linux drivers** present without a CPU copy (NVIDIA's own driver, Mesa's RADV and ANV through DRI3 or
-  Wayland dmabuf). Their performance is proved only on a physical desktop (Linux_Plan section 3).
+  Wayland dmabuf). Users run SRPSS natively, so WSL's frame rate is no measure of the Linux build (closed by the
+  operator, 8 Dec).
 
 ### GODZIP Foundry Linux RUN
 
