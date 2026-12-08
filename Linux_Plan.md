@@ -97,10 +97,12 @@ mesh buffers, visualizer arithmetic, bloom, defocus and compositing. These remai
 - [ ] **Name the Vulkan device in the product log (operator, 8 Dec: "Did it run hardware vulkan?"):** the 8 Dec
   godzip run (`logs/evidence_chest/Linux_logse03be21d6f.zip`) logs only `[QUICK_BACKEND] Vulkan: the native core
   0.1.0 (Qt 6.12.1) owns the instance`, so hardware Dozen (D3D12 on the RTX 4090) cannot be told from lavapipe.
-  By code path it was Dozen: the Linux admission takes the first discrete device of Vulkan 1.2 or later, Dozen
-  lists as discrete, and godzip sets only `GALLIUM_DRIVER=d3d12`. Log the admitted device once, on both OSes, when
-  the core's device first exists: name, type, Vulkan API and driver version, through the existing
-  `vulkan_device_facts`. Test: the line names the device in a hidden-host run. Then attribute that run's scene_fps
+  It was Dozen: Debian's loader lists GPU0 "Microsoft Direct3D12 (NVIDIA GeForce RTX 4090)", discrete, Vulkan
+  1.2.305, driver Dozen (Mesa 25.0.7), and GPU1 llvmpipe (CPU); the Linux admission takes the first discrete device
+  of Vulkan 1.2 or later (`vulkan_context.cpp`), and a godzip RUN overrides no ICD (vulkaninfo, 8 Dec). The product
+  log should still say so: one `[VULKAN_DEVICE]` line from the core where it picks the physical device (name, type,
+  Vulkan API, driver, vendor and device ids; Python holds no device handle), batched into the next core build (8.3's
+  fringe readback) with a child-process test that reads the line. Then attribute that run's scene_fps
   (median 4.5, minimum 0.16, maximum 10.7 over 180 samples on two screens) between Dozen and WSLg presentation; §3's
   real-GPU row stays the performance owner for physical desktops.
 Frozen Linux module discovery, origin validation and per-profile native integration have now been exercised in
