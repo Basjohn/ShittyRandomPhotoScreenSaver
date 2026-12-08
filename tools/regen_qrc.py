@@ -31,7 +31,13 @@ from typing import Callable, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 QRC_PATH = ROOT / "ui" / "resources" / "assets.qrc"
 OUTPUT_PATH = ROOT / "ui" / "resources" / "assets.rcc"
-_PROVENANCE_SCHEMA = 2
+#: 3 (8 Dec): packs are zlib-compressed by name (``_RCC_COMPRESSION``); a schema-2 pack may be zstd and is rebuilt.
+_PROVENANCE_SCHEMA = 3
+#: Every pack is zlib-compressed, whichever toolchain builds it. rcc picks zstd when its own Qt has it (Linux wheels),
+#: and a Qt without zstd (the Windows wheels) refuses that pack outright: 8 Dec, a WSL build into the shared checkout
+#: made ``onboarding_assets.rcc`` (header flag 0x04, zstd) that Windows could not register, with provenance that called
+#: it current (the toolchain identity names package versions, not the codecs rcc was built with).
+_RCC_COMPRESSION = ("-compress-algo", "zlib")
 # The probe runs inside the selected interpreter, so it names that interpreter's wheel layout:
 # Windows wheels ship ``PySide6/rcc.exe``; Linux wheels ship ``PySide6/Qt/libexec/rcc``.
 _IDENTITY_PROBE = (
@@ -263,6 +269,7 @@ def _compile_target(
             str(toolchain.rcc_executable),
             "-binary",
             str(target.qrc_path),
+            *_RCC_COMPRESSION,
             "-o",
             str(temporary_output),
         ]
@@ -712,7 +719,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
     parser.add_argument("--qrc", type=Path, help="operate on one explicit manifest")
-    parser.add_argument("--output", type=Path, help="binary .rcc output for --qrc")
+    parser.add_argument("--output", type=Path,
+                        help="binary .rcc output for --qrc (default: that product manifest's own pack)")
     parser.add_argument("--check", action="store_true", help="fail if regeneration is needed")
     parser.add_argument("--shaders", action="store_true",
                         help="the shader packs (rendering/quick/qml/shaders and the Visualizer modes' "
@@ -750,11 +758,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.qrc is None and args.output is not None:
         print("QRC regeneration failed: --output requires --qrc", file=sys.stderr)
         return 2
-    targets = (
-        (QrcTarget(args.qrc, args.output or OUTPUT_PATH),)
-        if args.qrc is not None
-        else resource_targets()
-    )
+    if args.qrc is not None and args.output is None:
+        # A product manifest's own pack; never another's (8 Dec: --qrc onboarding_assets.qrc alone once wrote the
+        # onboarding assets over assets.rcc, the core pack every window needs).
+        own = [t for t in resource_targets() if t.qrc_path.resolve() == args.qrc.resolve()]
+        if not own:
+            print("QRC regeneration failed: --qrc outside the product's packs needs --output", file=sys.stderr)
+            return 2
+        args.output = own[0].output_path
+    targets = (QrcTarget(args.qrc, args.output),) if args.qrc is not None else resource_targets()
     try:
         if args.check:
             python_path = Path(args.python)

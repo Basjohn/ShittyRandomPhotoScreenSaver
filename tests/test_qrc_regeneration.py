@@ -203,6 +203,13 @@ def test_selected_pyside_rcc_compiles_a_tiny_fixture(tmp_path: Path) -> None:
     assert status.current is True
     assert output.stat().st_size > 0
     assert output.with_name(output.name + ".provenance.json").is_file()
+    # zlib, never zstd (8 Dec: a zstd pack from a Linux rcc is refused by a Qt without zstd), and it registers.
+    header = output.read_bytes()[:24]
+    assert header[:4] == b"qres" and int.from_bytes(header[20:24], "big") & 0x4 == 0
+    from PySide6.QtCore import QResource
+
+    assert QResource.registerResource(str(output), "/regen_qrc_fixture")
+    QResource.unregisterResource(str(output), "/regen_qrc_fixture")
     generated_mtime = output.stat().st_mtime_ns
     os.utime(source, ns=(generated_mtime + 1, generated_mtime + 1))
     assert regen_qrc.ensure_qrc_current(
@@ -473,3 +480,16 @@ def test_venv_preparation_stops_before_build_mutation_and_normal_shares_venv(mon
     build_runner.prepare_qrc_environment("normal", object())
     assert len(calls) == 1 and "-PrepareEnvironmentOnly" in calls[0]
     assert build_runner.qrc_python_for_mode("normal", Path("X:/repo")) == build_runner.qrc_python_for_mode("venv", Path("X:/repo"))
+
+
+def test_one_manifest_without_output_targets_its_own_pack_never_the_core_one(monkeypatch, tmp_path: Path) -> None:
+    """8 Dec: ``--qrc onboarding_assets.qrc`` alone wrote the onboarding assets over ``assets.rcc``. A product manifest
+    alone now names its own pack; any other manifest needs ``--output``."""
+    seen = []
+    monkeypatch.setattr(regen_qrc, "ensure_qrc_targets_current",
+                        lambda *, python_executable, targets: seen.extend(targets) or ())
+    onboarding = next(t for t in regen_qrc.resource_targets() if t.output_path != regen_qrc.OUTPUT_PATH)
+    assert regen_qrc.main(["--qrc", str(onboarding.qrc_path)]) == 0
+    assert [t.output_path for t in seen] == [onboarding.output_path] != [regen_qrc.OUTPUT_PATH]
+    qrc, _output, _source = _qrc_fixture(tmp_path)
+    assert regen_qrc.main(["--qrc", str(qrc)]) == 2 and len(seen) == 1

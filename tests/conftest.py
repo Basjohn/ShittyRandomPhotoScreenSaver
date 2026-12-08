@@ -296,8 +296,27 @@ def pytest_collection_modifyitems(config, items):
     items[:] = selected
 
 
+def _ensure_resource_packs() -> None:
+    """The binary Qt resource packs are generated and gitignored (34 MB, recompressed on every asset change), so a
+    fresh checkout or worktree has none and every UI import fails. A missing pack is built here once from the
+    manifests (``tools/regen_qrc.py``, the selected toolchain, provenance and all); a present one is left alone (its
+    staleness is ``test_qt_resource_assets``'s). Two sessions starting together in a fresh worktree may both build: the
+    loser's publish can fail on the winner's registered file, and is fine once every pack exists."""
+    from tools import regen_qrc
+
+    targets = regen_qrc.resource_targets()
+    if all(target.output_path.is_file() for target in targets):
+        return
+    try:
+        regen_qrc.ensure_qrc_targets_current(python_executable=sys.executable, targets=targets)
+    except regen_qrc.QrcRegenerationError:
+        if not all(target.output_path.is_file() for target in targets):
+            raise
+
+
 def pytest_sessionstart(session):
-    """Keep storage-path resolution deterministic for the whole suite."""
+    """Keep storage-path resolution deterministic for the whole suite; build missing resource packs first."""
+    _ensure_resource_packs()
     try:
         from core.settings.storage_paths import reset_module_cache
         reset_module_cache()
