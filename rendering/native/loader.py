@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 59  # Step 6: warm units primed on the job thread first (content status: 24 items).
+EXPECTED_ABI = 60  # 8.W (a): persistent scene targets (a run kept whole while its "when" is 0 and it holds).
 HOST_KINDS = ("window", "hidden")
 
 

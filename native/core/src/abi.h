@@ -376,4 +376,12 @@
 // compile ns, the units waited on, those created in-frame after the wait, those skipped, and the source's prime edges
 // and units not ended yet (queued or priming). The job service's state carries "primes"; its backend's "primes", "prime_render_passes" and
 // "prime_binding_sets". OpenGL and a device without a job queue are unchanged.
-#define SRPSS_NATIVE_CORE_ABI 59
+// 60 (Current_Plan.md 8.W (a), the Waveform floor cache): a scene target may declare "persistent": true (single-
+// sampled, no mips, no previous_frame, not a cube; its passes draw passes, consecutive and sharing one "when" field,
+// no transparency target of it). The record keeps its run whole (no begin, no clear, nothing recorded) while the field
+// is 0 and the target holds its last drawn run (the same build, allocation generation and content size), and draws it
+// whole otherwise, the field whatever it says. Before 60 a target's first run of every record began and cleared it
+// even when "when" skipped its draws, so no target kept content across records. runtime_info gains
+// "mode_persistent_runs_kept" and "mode_persistent_runs_redrawn"; the target layout "persistent". Backward
+// compatible: nothing changes for a program that declares none.
+#define SRPSS_NATIVE_CORE_ABI 60

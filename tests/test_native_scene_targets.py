@@ -333,6 +333,51 @@ def test_the_admission_refuses_with_its_reasons(core, packs, qt_app):
              "has no attachment")
 
 
+def test_a_persistent_target_declares_itself_single_sampled_without_mips_or_previous_frame():
+    """ABI 60 (8.W): the face's ``persistent`` (the Waveform floor cache's target)."""
+    colour = (TargetAttachment("colour", "rgba8"),)
+    assert ModeTarget("cache", colour, size=(8, 8), persistent=True).declaration()["persistent"] is True
+    assert "persistent" not in ModeTarget("cache", colour, size=(8, 8)).declaration()
+    for refused in ({"samples": 4}, {"mips": True}, {"previous_frame": True}):
+        with pytest.raises(ValueError, match="persistent target"):
+            ModeTarget("cache", colour, size=(8, 8), persistent=True, **refused)
+
+
+def _with(entry, **keys):
+    """``entry`` with raw keys added to its declaration, its class kept (``program_json`` still finds its packs)."""
+    import copy
+
+    base = type(entry)
+    cls = type(f"With{base.__name__}", (base,), {"declaration": lambda self: dict(base.declaration(self), **keys)})
+    made = copy.copy(entry)
+    object.__setattr__(made, "__class__", cls)
+    return made
+
+
+@built
+@pytest.mark.qt
+def test_a_persistent_target_is_one_run_of_draw_passes_sharing_one_when(core, packs, qt_app):
+    """ABI 60 (8.W): admitted with its passes consecutive and sharing one ``when``; refused without a ``when``,
+    with its passes split by a capture, and multisampled (the core's own check, past the face's)."""
+    import scene_targets
+
+    scene, ambient = scene_targets.targets()
+    passes = list(scene_targets.passes(packs))
+    at = next(i for i, p in enumerate(passes) if getattr(p, "name", "") == "ambient")
+    timed = list(passes)
+    timed[at] = _with(passes[at], when="w")
+    kept = ModeTarget("ambient", ambient.colour, size=ambient.size, persistent=True)
+    layout = core.mode_program_layout(timed, (scene, kept))
+    assert layout["targets"][1]["persistent"] is True and layout["targets"][0]["persistent"] is False
+    _refused(core, passes, (scene, kept), "persistent target 'ambient'")       # no "when"
+    split = [_with(p, when="w") if getattr(p, "target", None) == "scene" and isinstance(p, ModePass) else p
+             for p in passes]                                                   # planes, nearer | capture | after
+    single = ModeTarget("scene", scene.colour, depth=True)
+    _refused(core, split, (_with(single, persistent=True), ambient), "persistent target 'scene'")
+    _refused(core, timed, (scene, _with(ModeTarget("ambient", ambient.colour, size=ambient.size, samples=4),
+                                        persistent=True)), "a persistent target is single-sampled")
+
+
 @built
 @pytest.mark.qt
 def test_a_target_read_before_any_pass_drew_it_is_declared_and_single_sampled(core, packs, qt_app):

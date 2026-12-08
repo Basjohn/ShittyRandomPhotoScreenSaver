@@ -1193,6 +1193,10 @@ private:
     void reportCheck();
     // ABI 42 (N5.6): the entry's "when" field is 0 at this record (counted: mode_entries_skipped).
     bool entrySkipped(int index) const;
+    // ABI 60 (8.W): the entry's "when" field is 0 at this record, uncounted.
+    bool whenZero(int index) const;
+    // ABI 60 (8.W): the record's current run is a persistent target's, drawn whole: its passes ignore "when".
+    bool m_runDrawsWhole = false;
     ComputeTrack m_compute[kMaxModePasses];
     bool m_dispatch[kMaxModePasses] = {};
     quint64 m_computeProgram = 0;            // the program the tracks are of

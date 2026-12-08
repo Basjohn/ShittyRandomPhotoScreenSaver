@@ -3173,6 +3173,38 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             return false;
         }
     }
+    // ABI 60 (8.W): a persistent target is drawn by draw passes alone (no step, depth clear or transparency target
+    // onto it), consecutive (one run a record) and sharing one "when" field (its run is kept whole or drawn whole).
+    for (int t = 0; t < int(program.targets.size()); ++t) {
+        if (!program.targets.at(t).persistent)
+            continue;
+        int first = -1;
+        int previous = -1;
+        QByteArray when;
+        bool plain = true;
+        for (int p = 0; p < int(program.passes.size()); ++p) {
+            const ModePass &pass = program.passes.at(p);
+            if (pass.target != t || pass.capture)
+                continue;                     // a capture reads it (what it holds)
+            plain = plain && pass.stage == StageKind::None && !pass.compute && !pass.stepOfItsOwn() && pass.face < 0;
+            if (first < 0) {
+                first = p;
+                when = pass.when;
+            } else if (p != previous + 1 || pass.when != when) {
+                plain = false;
+            }
+            previous = p;
+        }
+        bool owned = false;
+        for (const TargetDeclaration &other : program.targets)
+            owned = owned || other.owner == t;
+        if (!plain || when.isEmpty() || owned) {
+            *error = QStringLiteral("persistent target '%1': its passes are draw passes, consecutive, sharing one "
+                                    "\"when\" field, and no transparency target is of it")
+                         .arg(QString::fromLatin1(program.targets.at(t).name));
+            return false;
+        }
+    }
     // ABI 42 (N5.6): at most one check entry ("readback") a program, its buffer not a geometry buffer.
     int checks = 0;
     for (const ModePass &pass : program.passes) {
@@ -5308,6 +5340,15 @@ struct ModeContent::Resources
     bool scissorEnabled = true; // harness control: a changed flag rebuilds pipelines before recording
     quint32 conventionsOffset = 0; // N3.2: the conventions block's offset in the arena
     quint64 meshObjects = 0;    // N3.2: the meshes the vertex input layouts were built over
+    // ABI 60 (8.W): what each persistent target holds since its last drawn run in this build: its allocation's
+    // generation (0: nothing drawn yet; nextTargetGeneration starts at 1) and its content size. A new build (a device
+    // rebuild, a new program, new texture objects) holds nothing, so its first record draws the run whole.
+    struct Held
+    {
+        quint64 generation = 0;
+        QSize content;
+    };
+    Held held[kMaxSceneTargets];
 };
 
 namespace {
@@ -6834,8 +6875,9 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
                            quint32 triangleVertices)
 {
     Q_UNUSED(rhi);
-    if (entrySkipped(index))
-        return;                               // ABI 42 (N5.6): no work this record (its "when" field is 0)
+    // ABI 42 (N5.6): no work this record (its "when" field is 0); ABI 60: unless its persistent run is drawn whole.
+    if (!m_runDrawsWhole && entrySkipped(index))
+        return;
     const ModeProgram &program = m_source->drawnProgram();
     const ModePass &pass = program.passes.at(index);
     Resources &r = *m_res;
@@ -7092,7 +7134,7 @@ quint32 ModeContent::computeGroups(QRhi *rhi, const ModePass &pass, int axis) co
     return limit > 0 && groups > quint32(limit) ? ~0u : groups; // ~0: past the device's limit (not dispatched)
 }
 
-bool ModeContent::entrySkipped(int index) const
+bool ModeContent::whenZero(int index) const
 {
     const ModePass &pass = m_source->drawnProgram().passes.at(index);
     if (pass.when.isEmpty())
@@ -7101,7 +7143,12 @@ bool ModeContent::entrySkipped(int index) const
     const fa::Field *field = schema ? schema->field(pass.when) : nullptr;
     if (!field || field->kind != fa::FieldKind::U32 || field->count != 1)
         return false;                         // refused at the accept; drawn as declared
-    if (recordU32At(m_source->frameRecord(), field->offset) != 0)
+    return recordU32At(m_source->frameRecord(), field->offset) == 0;
+}
+
+bool ModeContent::entrySkipped(int index) const
+{
+    if (!whenZero(index))
         return false;
     countEntrySkipped();
     return true;
@@ -8465,6 +8512,25 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // resolves ordered after their last store (audit 2, H1: defect B's UNDEFINED transition), cleared by a draw
             // over the whole allocation at its first run of the record, the passes over its content viewport.
             SceneTargets::Target &t = *m_targets.target(runTarget);
+            // ABI 60 (8.W): a persistent target's run (all its passes: one "when" field, the parse's rule) is kept
+            // whole (no begin, no clear, nothing recorded) while its field is 0 and the target holds its last drawn
+            // run: this build's, at the same allocation generation (a new allocation or a resize makes a new one) and
+            // content size. Otherwise it is drawn whole, its field whatever it says, so nothing the program cannot
+            // see (the core's own reallocation, a rebuild) leaves it empty or stale.
+            if (t.decl.persistent) {
+                const Resources::Held &h = r.held[runTarget];
+                const bool held = h.generation != 0 && h.generation == t.generation && h.content == t.content;
+                if (held && entrySkipped(i)) {
+                    for (int k = i + 1; k <= last; ++k)
+                        entrySkipped(k);      // one field: each of the run's passes is skipped, counted alike
+                    countPersistentRun(true);
+                    i = last + 1;
+                    continue;
+                }
+                if (!held && whenZero(i))
+                    countPersistentRun(false); // drawn whole for what it lost, its field 0
+                m_runDrawsWhole = true;
+            }
             // N5.2h: the run's unit (primes, passes, the pass's own resolves at endPass), then its nearest copies and
             // its self mips, each timed apart under time_scene_passes.
             // Under time_scene_run_parts too (OpenGL only, gpu_timer.h) the unit is three parts: its opening, each pass
@@ -8548,6 +8614,10 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                     drawRunPass(k);
             }
             cb->endPass();
+            if (m_runDrawsWhole) {
+                m_runDrawsWhole = false;      // ABI 60: the persistent target now holds this run's content
+                r.held[runTarget] = { t.generation, t.content };
+            }
             if (brackets)
                 timed.emplace(brackets, rhi, cb, i, GpuUnitPart::Nearest); // the run's unit ends here (N5.2h)
             recordNearest(cb, runTarget, last, readback); // D14 point 10: what a later pass or the readback reads

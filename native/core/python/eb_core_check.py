@@ -17,6 +17,10 @@ Rounds (each with its control):
             draws; mode_entries_skipped counts each skipped record. The defocus step and its near layer skipped at 0:
             the frame equals the program without the layer, stage_defocus_records flat. Control: the program-only form
             (no "when") still draws at 0.
+  persistent  ABI 60 (8.W): a persistent target's run (two passes, one "when") kept whole at 0 (its pixels over
+            records, mode_persistent_runs_kept each), drawn whole at 1, and redrawn whole at 0 after a resize within
+            its bucket (the content) and past it (a new allocation; mode_persistent_runs_redrawn). Control: the same
+            program without "persistent" clears the target at 0 (every target did before ABI 60).
   readback  D4's pair-check kernel as a "once" entry with a "readback": read once (check_readbacks +1, about 2 KB), its
             report in the state ("check") exact as DriftSolver.check judges it, taken at a later record (records go on),
             flat over a steady run, the harness readback never used. Control: the kernel without its error terms is
@@ -61,7 +65,7 @@ import host_check  # noqa: E402
 
 APIS = ("opengl", "vulkan")
 ROUNDS = ("limits", "skip", "readback", "geometry", "probe", "compute_bindings", "geometry_projection",
-          "geometry_hold")
+          "geometry_hold", "persistent")
 CHILD_TIMEOUT_S = 1800
 _ALLOWED_ENV: set[str] = set()
 OUT: Path | None = None     # the child's evidence folder (set by child)
@@ -70,7 +74,7 @@ CARD = (64, 64)
 FILL = [0.25, 0.5, 0.75, 1.0]
 EXTRA = [0.5, 0.25, 0.0, 0.0]
 CODES = {"skip": 210, "skip_plain": 211, "defocus": 212, "defocus_plain": 213, "geometry": 214,
-         "geometry_none": 215, "geometry_hold": 216}
+         "geometry_none": 215, "geometry_hold": 216, "persistent": 217, "persistent_plain": 218}
 
 FILL_FRAG = """#version 440
 layout(std140, binding = 18) uniform Fill { vec4 u_fill; };
@@ -577,6 +581,71 @@ def round_skip(core, engine, app, api: str, packs: dict) -> dict:
         finally:
             _close(scene, host, app)
         facts["defocus"] = _defocus_skip(core, engine, app, host, packs, checks)
+    finally:
+        host.close()
+        host_check._flush_deletes(app)
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
+
+
+def round_persistent(core, engine, app, api: str, packs: dict) -> dict:
+    import numpy as np
+    from rendering.native.mode import ModePass, ModeTarget, TargetAttachment
+
+    checks, facts = {}, {}
+    colour = (TargetAttachment("colour", "rgba8"),)
+    base = _with(ModePass("base", packs["fill.frag"], "replace", target="cache"), when="w")
+    extra = _with(ModePass("extra", packs["extra.frag"], "additive", target="cache"), when="w")
+    settings = {"u_fill": FILL, "u_extra": EXTRA}
+    entries = (("w", "u32", 1),)
+    to8 = lambda v: np.round(np.clip(np.array(v), 0, 1) * 255).astype(np.uint8)  # noqa: E731
+    both = to8(np.array(FILL) + np.array(EXTRA))
+    near = lambda a, b: bool((np.abs(a.astype(np.int16) - b.astype(np.int16)) <= 1).all())  # noqa: E731
+    host = _host(core, CARD)
+    try:
+        scene = _streamed(core, engine, host, "persistent", (base, extra),
+                          (ModeTarget("cache", colour, size=(16, 16), persistent=True),), settings, entries, {"w": 1})
+        try:
+            drawn = _targets(scene, publish={"w": 1})["cache.colour"]
+            before = _live(core)
+            held = _targets(scene, publish={"w": 0})["cache.colour"]
+            for _ in range(9):
+                scene.draw(1, w=0)
+            later = _targets(scene, publish={"w": 0})["cache.colour"]
+            after = _live(core)
+            facts["kept"] = _delta(after, before, "mode_persistent_runs_kept")
+            facts["skipped"] = _delta(after, before, "mode_entries_skipped")
+            facts["redrawn_while_held"] = _delta(after, before, "mode_persistent_runs_redrawn")
+            resized = {}
+            for label, size in (("within_bucket", (24, 24)), ("new_allocation", (100, 100))):
+                scene.mode.target_size("cache", size)
+                before = _live(core)
+                pixels = _targets(scene, publish={"w": 0})["cache.colour"]
+                after = _live(core)
+                resized[label] = {"shape": list(pixels.shape[:2]), "want": list(size),
+                                  "redrawn": _delta(after, before, "mode_persistent_runs_redrawn"),
+                                  "pixel": pixels[0, 0].tolist(), "whole": near(pixels, both)}
+            facts["resized"] = resized
+            facts["pixels"] = {"drawn": drawn[0, 0].tolist(), "held": held[0, 0].tolist(),
+                               "later": later[0, 0].tolist(), "want": both.tolist()}
+            checks["drawn_at_1"] = near(drawn, both)
+            checks["kept_whole_at_0"] = near(held, both) and near(later, both)
+            checks["each_record_at_0_kept"] = facts["kept"] >= 10 and facts["redrawn_while_held"] == 0
+            checks["redrawn_whole_at_a_resize"] = all(
+                r["shape"] == [r["want"][1], r["want"][0]] and r["whole"] and r["redrawn"] >= 1
+                for r in resized.values())
+            checks["no_failure"] = not scene.mode.state().get("content_failing")
+        finally:
+            _close(scene, host, app)
+        # Control: the same program without "persistent": the target's first run of the record clears it at 0.
+        scene = _streamed(core, engine, host, "persistent_plain", (base, extra),
+                          (ModeTarget("cache", colour, size=(16, 16)),), settings, entries, {"w": 1})
+        try:
+            _targets(scene, publish={"w": 1})
+            cleared = _targets(scene, publish={"w": 0})["cache.colour"]
+            facts["control_pixel"] = cleared[0, 0].tolist()
+            checks["control_undeclared_is_cleared_at_0"] = int(cleared.max()) == 0
+        finally:
+            _close(scene, host, app)
     finally:
         host.close()
         host_check._flush_deletes(app)
@@ -1451,7 +1520,8 @@ def child(args) -> dict:
     packs = load_packs(out)
     rounds = {"limits": round_limits, "skip": round_skip, "readback": round_readback, "geometry": round_geometry,
               "probe": round_probe, "compute_bindings": round_compute_bindings,
-              "geometry_projection": round_geometry_projection, "geometry_hold": round_geometry_hold}
+              "geometry_projection": round_geometry_projection, "geometry_hold": round_geometry_hold,
+              "persistent": round_persistent}
     try:
         for name in args.rounds:
             if vulkan:

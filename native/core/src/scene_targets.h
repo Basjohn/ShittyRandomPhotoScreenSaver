@@ -173,6 +173,12 @@ struct TargetDeclaration
     // ABI 49 (N5.3): derived: a depth-clear entry clears this target's depth between runs ({"name", "clear_depth":
     // <target>}), so its objects hold a depth-clearing render target beside the render target (Target's).
     bool depthClear = false;
+    // ABI 60 (8.W, the Waveform floor cache): "persistent": a target that keeps its content across records. Its
+    // passes are draw passes, consecutive (one run a record) and sharing one "when" field (the program's parse); the
+    // record skips that run whole (no begin, no clear) while the field is 0 and the target holds its last drawn run's
+    // content (mode_content.cpp: the same build, allocation generation and content size), and draws it whole
+    // otherwise, the field whatever it says. Single-sampled, no mips, no previous_frame, not a cube.
+    bool persistent = false;
 
     bool surfaceSized() const { return size.isEmpty(); }
     bool transparency() const { return !transparencyOf.isEmpty(); }
@@ -184,7 +190,8 @@ struct TargetDeclaration
 
 // {"name", "size": "surface" | [w, h], "colour": [{"name", "format", "clear"?: [r, g, b, a], "resolve"?: "average" |
 // "nearest"}, ...], "depth"?: bool, "samples"?: n, "previous_frame"?: bool (single-sampled only), "mips"?: bool,
-// "allocation"?: "bucket" | "exact" (ABI 33), "cube"?: bool (ABI 42)}; false with the reason.
+// "allocation"?: "bucket" | "exact" (ABI 33), "cube"?: bool (ABI 42), "persistent"?: bool (ABI 60)}; false with
+// the reason.
 bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QString *error);
 // N3.4 (D17 point 2): each transparency target's owner resolved (declared before it, surface-sized, with depth, not a
 // transparency target, one transparency target an owner), its borrowed attachments checked (the owner's, never its
