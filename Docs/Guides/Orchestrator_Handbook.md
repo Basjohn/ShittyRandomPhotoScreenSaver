@@ -221,6 +221,17 @@ Agents can stop at any moment, and **an agent of an earlier session cannot be re
   - **At 90 %:** no new dispatch and no new build round.
   - **A usage-limit warning:** the same as 85 %. Write the handover state into the plan: one box per interrupted
     agent, with its branch, last commits and what is left.
+  - **The weekly ceiling (operator, 8 Dec 2026):** the cap the operator sets that week (95, 97, 99 % or other) is
+    a gentle handbrake, not a cliff. Below it, work as usual; captures, measurements, tests, docs and plan records
+    are cheap and project critical and continue even past it, each stored, checkpointed and documented so nothing
+    is paid for twice. When the ceiling itself is reached (the operator names the handoff point; 8 Dec: 99 % that
+    session), the lead writes three things, none tracked by git (both files are gitignored):
+    1. `WeekHighlights.md` at the repository root: the previous week's new gains and features in non-technical
+       terms, from the commits and diffs.
+    2. `handoff.md` at the repository root: for a new session to pick up the work, the lead's thinking and
+       workflow. The session that reads it deletes it afterwards.
+    3. The upcoming tasks in order, with a rough percentage of progress for the one in hand (in `handoff.md` and in
+       the closing message).
 - **After a cut-off in the same session:** always resume the same agent with SendMessage, and tell it about any
   handover commit. Never start a fresh agent for the same task unless its context is over about 200k; then start a fresh successor from its journal, per 7a. Its transcript holds the analysis. On 13 Nov a
   fresh start threw away an Extruded Bubble agent's reading, after its empty worktree had been cleaned up.

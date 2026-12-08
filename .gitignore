@@ -293,3 +293,6 @@ tools/onboarding_sources/
 # these packs first; ui/resources/registration.py loads them at runtime.
 /ui/resources/*.rcc
 /ui/resources/*.rcc.provenance.json
+# The lead's weekly-ceiling notes (operator, 8 Dec 2026): never tracked.
+/WeekHighlights.md
+/handoff.md
