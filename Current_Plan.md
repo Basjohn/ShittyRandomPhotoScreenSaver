@@ -494,10 +494,20 @@ Checklist
     - Falsified: additive stacking of the skyline's lifted copies (emission blended by max: band and fringe
       stay); MSAA extrapolation of the skyline's varyings (clamped: 0.001 % of pixels change; 1x already had it).
       Not the sky's strength, clouds, stars, body or the readback.
-    - Next: a float readback of the scene target's colour and emission at the composite's input for this frame
-      (a hidden-host hook), then its source: the sky pass's dither over a near-transparent sky
-      (`neon_lake_basin_program.py:1447`) or the composite's own (`:83`) under an amplifying step. Then whether
-      the operator's presets show it, the fix at the source, and a non-finite guard in the bloom's first step.
+    - Attributed 8 Dec (no render: the integer hash recomputed in numpy over the stored frame): the noise is the
+      composite's own dither (`native/core/shaders/composite_overlay_glow.frag:83-84`, keyed on `local`, rows up
+      from the item's bottom). Each channel is 255 where the dither's sign is positive: agreement R 0.62, G 0.79,
+      B 0.81 (R least: its glow is positive whatever the dither); frame coordinates give chance (0.50), so not the
+      sky pass's dither. The composite writes light (faint glow plus or minus one step) at alpha 0, and a later
+      step multiplies it by a huge factor (positive to 255, zero or negative to 0): a division by an alpha near
+      zero. The bright glow becomes the white band the same way, so the band is an artefact too, not glow.
+      `composite.cpp:208` blends it as premultiplied content (no division), so the divider lies between Qt's
+      blend and the bytes the core reads.
+    - Next: find that division (the core's readback in `module.cpp`, the hidden host's window target and format,
+      any layer or effect over the item), then decide whether the product path has it. If it does, the
+      operator sees the band and fringe wherever the glow crosses empty sky. If only the harness has it, every
+      stored still of an additive-light-over-transparent mode is affected (EB's glow, Neon Lake's sky). Then the
+      fix where the division is, and a non-finite guard in the bloom's first step regardless.
       Evidence `visualizers/msaa_2x_vs_4x/20261208/fringe`.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
