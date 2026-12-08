@@ -309,18 +309,34 @@ Checklist
     oscilloscope 87, bubble 102, devcurve 85). What remains of Waveform's is no GUI work (no GUI-thread Python run of
     30 ms) but Qt's own render pass stalling 248 ms at the program change, the Neon Lake/EB class (the box below).
     Pending: its audit.
-  - [ ] PyOpenGL contamination of the native path (D1 import trace: no mode's entry pays for PyOpenGL, because the
-    app's startup has already loaded it; three native paths import it): (1) Extruded Bubble's `rendering/native/extruded_bubble_shaders.py` takes its shader text from
-    `rendering.gl_programs.extruded_bubble_program`, the Python GL program (imports `OpenGL.GL`: 1.1 s cold alone,
-    285 ms on the app's GUI thread at startup, whatever the starting mode); (2) Waveform's value path
-    (`implementations.waveform_ribbon`, called by the record's `project`) imports six `rendering.quick.scene3d` GL
-    modules (`floor_give`, `fog_volume`, `ribbon`, `ribbon_bursts`, `waveform`, `pulse_rim`) at its first encode;
-    (3) Extruded Spectrum's `implementations.extruded_spectrum` imports `scene3d.shadows`. The worker process never
-    loads `OpenGL.GL`. Fix in that order: GL-free owners for the text and values these read (as `waveform_plan`
-    became), then one guard test per native mode (a fresh interpreter: its program, resources and encode never load
-    `OpenGL.GL`; generalise `test_waveforms_first_entry_never_imports_the_gl_renderer`), then the app's startup
-    without PyOpenGL, then an audit of PyOpenGL's remaining consumers (`gl_programs/mip_chain.py`, the `scene3d`
-    modules) for whether it can leave the product (startup time, frozen size).
+  - [~] PyOpenGL contamination of the native path (operator 8 Dec: "improving architecture, not leaving debt"). The D1
+    import trace over all nine modes (`visualizers/devcurve/import_trace/20261208_gl_importers_all_modes_d1`, every
+    module that imports PyOpenGL logged even when already loaded): the 2D modes (spectrum, oscilloscope, bubble,
+    devcurve), Sphere, Neon Lake and the worker process import none; the app's startup loaded `OpenGL.GL` through
+    Extruded Bubble's native shaders (`gl_programs.extruded_bubble_program` taking GLSL from `scene3d.defocus`,
+    `probe` and `target`, which imports `shafts`: 285 ms on the GUI thread, 1.1 s cold), so every later import was
+    free; Extruded Spectrum's values imported `scene3d.shadows`, Waveform's eight `scene3d` GL modules, and EB's and
+    Neon Lake's values `scene3d.target._bucket` and `shafts`. Built 8 Dec: every GL-free definition the native path
+    read moved to a GL-free owner, the GL modules importing it back (their GL classes, tests, tools and labs
+    unchanged): the scene target's emission/OIT text -> `gl_programs/scene3d.py`; `gl_programs/scene3d_defocus.py`,
+    `scene3d_probe.py` (text, tap count, face rotation and projection), `scene3d_shafts.py` (the shafts' source,
+    GLSL and program declarations, their names public); `scene3d/shadow_geometry.py`; `scene3d/ribbon_values.py`
+    (`RibbonValues`, grade, sweep, bursts' values); `scene3d/waveform_values.py` (floor give, fog volume, pulse rim,
+    colour grade, field values). EB's and Neon Lake's values read the native bucket owner
+    (`native.scene_targets.bucket_pixels`, the same rule) instead of the Python renderer's private `_bucket`.
+    Guard: `tests/test_native_path_gl_free.py` (every import, function-local ones too, under the native path's roots
+    against the modules that load PyOpenGL at module level, transitively; a control). Proof: importing EB's, Neon
+    Lake's, Extruded Spectrum's and Waveform's native paths and `native_route` leaves `OpenGL.GL` unloaded; layer L
+    identical to the store for six modes and EB's full set (`native_core/step6_gl_split/20261208_store_l_<mode>`;
+    Waveform's store is the side defect below); EB's packs 38/38 current, the split byte-identical. The chunked suite
+    (8 Dec): every red attributed and fixed but the boxed render-parity race (Watchlist), among them step 6's own
+    prefetch thread, which `test_policy_compliance` refused as a raw `threading.Thread`: `prepare_mode` now runs on
+    the app's ThreadManager IO pool (the owner keeps the manager `configure` gives it; none, nothing is prepared),
+    and a request for another mode drops an untaken preparation (`MODE_DISCARD`: a superseded Waveform request held
+    its decoded floor maps until the next Waveform entry; a test's leftover found it).
+    Pending: a D1 run of all nine modes with the importer trace (startup without `OpenGL.GL`), its audit; then
+    PyOpenGL's remaining consumers (`main.py`'s `gl_error_policy`, `offscreen_target`, `mip_chain`, the
+    `scene3d` GL classes and their tools, labs and harnesses) audited for whether it can leave the product.
   - [ ] Neon Lake and Extruded Bubble entries (D1): the native draw pauses ~265 ms and Qt's own render pass ~145 ms
     (`quick_before_rendering`), a render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and
     48 in 11.3 ms, so not pipeline creates); attribute it inside the core's program change (target allocation, texture
@@ -426,6 +442,26 @@ Checklist
     fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
     looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
     surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
+    Cause (read 8 Dec): the cluster's vertex stage (`CLUSTER` in `gl_programs/extruded_bubble_program.py`) multiplies
+    each member's alpha by its own `ebLens` factor, and the fragment blends the members' alphas by the union's
+    smooth-min weights: per pixel, so a member fading at the lens takes its side of the shared surface (and the neck
+    toward it) with it while its partner stays whole, the half formation cut off. Blending by the fusion's weights (the
+    suggestion above) is what it does already. The blur had the same fault (the canonical take's input 4659, cluster
+    0: the larger member's projected share crosses `wide` and blurs, its partner stays sharp, operator 8 Dec "shouldn't
+    both bubbles there be blurry?"), and so did the logic: a Pop collision pops only the smaller member and leaving
+    (water surface, end plane, world edge) is per bubble, so a formation could lose one side while the rest stayed.
+    Fix [~], a formation is one body (operator, 8 Dec: formations never unfuse, so pops and lifetime are shared):
+    render: one lens factor (members' least) and one lens circle (members' largest, the one its near-layer routing
+    already used) for the whole formation; logic (`extruded_bubble_simulation.py`): a member that starts to pop or to
+    leave takes every member with it at the same step. Fade-in differences (a member fuses at alpha >= 0.6) stay
+    blended by the weights: a fade-in, never a cut. Packs rebaked (`tools/eb_native_shaders.py`). Built 8 Dec: the
+    render half's stills (`visualizers/extruded_bubble/near_lens_fusion/20261208_formation_stills`, the canonical
+    take's input 4659 drawn from one delivery stream with HEAD's packs and the new ones): before, the smaller member
+    sharp beside its blurred, faded partner; after, the formation blurred and faded as one, every changed pixel inside
+    it (the ordinary bubble beside it unchanged). The stored P compare with the fade alone changed that one frame of
+    4660. Tests: `test_a_formation_pops_and_retires_as_one` (pop and leave, one opacity step for step; an unfused
+    control), the prune test exercising removal directly; EB's 63 simulation and shader files green. Pending: EB's
+    L and P re-baselined with this reason, the audit.
 - [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness; remaining
   mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
@@ -449,9 +485,10 @@ Checklist
 
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- Checkpoint 8 Dec (weekly 92 %, resets 11 Dec 21:00): 8.W (a) landed and audited; 8.W (b) `[~]` committed; its
-  ~0.8 s entry gap attributed to the ribbon's priming hold (8.W (b) above: the hold's fix first, then (b)'s Opus Medium
-  audit, then the PyOpenGL contamination and the Neon Lake/EB render-thread stall boxes there). Then 8.3 Neon
+- Checkpoint 8 Dec (weekly 93 %, ceiling raised to 97 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
+  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` committed (audits pending: priming, step 6's prefetch
+  at Opus Medium, the split); 8.4's formation fix `[~]` (EB's L and P to re-baseline with its reason, then its
+  audit). Next: the Neon Lake/EB render-thread stall box in 8.W (b), Waveform's stale store. Then 8.3 Neon
   Lake (its 7.5 ms 4K scene run needs a per-pass split inside a target run), 8.W (c) on the operator's yes for
   `--load game60`, 8.V. D1 is connected (8 Dec): the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
@@ -505,7 +542,25 @@ Checklist
   waveform_ribbon): one whole frame differs between the worker and in-process paths at a varying index (1, 3, 73),
   regions and frame counts equal. It draws on the hidden OpenGL production scene, so ABI 59's prime (Vulkan only) is
   not the cause; it may predate it. Find which path draws a frame from another input at the harness's frame edge
-  (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion.
+  (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion. 8 Dec: it
+  predates step 6 (both 7 Dec suites fail it: bubble, oscilloscope, Extruded Spectrum, sphere); 2 of 10 alone.
+- [ ] Waveform's stored layer L (side defect, 8 Dec): with priming forced back to 4 knots a step, Waveform still
+  differs from `waveform_ribbon_L.json.xz` (stored 1 Dec) at input 63 (blocks), so the store went stale before the
+  priming change (the 2 Dec commits or the floor cache's new block member `uFloorCache`, 03209db13): attribute it
+  (a stash of the split rules the split out), then re-baseline L and P with priming 32 and record both reasons.
+- [~] Resource packs Qt refused (side defect, 8 Dec; 16 suite reds: Guided Setup, onboarding paint, qrc assets):
+  `onboarding_assets.rcc` (13:49, the Linux/WSL work's hour) carried rcc's header flag 0x04, zstd, which the Windows
+  wheels' Qt cannot read; its provenance called it current because the toolchain identity names package versions,
+  not the codecs rcc was built with. Fixed [~]: `regen_qrc.py` passes `-compress-algo zlib` (every runtime reads
+  it) under provenance schema 3 (a schema-2 pack may be zstd and rebuilds once); `--qrc` alone targets that
+  product manifest's own pack (it defaulted to `assets.rcc`, and wrote the onboarding assets over the core pack once
+  today), any other manifest needs `--output`. Worktrees (operator, 8 Dec: "worktrees often forget the rcc"): the
+  packs stay generated and ignored (30 MB recompressed per asset change would bloat history and be a second, stale
+  truth); `tests/conftest.py` builds a missing pack at session start (proved: both removed, one session rebuilt them,
+  schema 3, zlib, registering). Tests: the real-rcc fixture's header and registration, the own-pack default.
+  Pending: its audit.
+- Evidence folders hold no runnable `.py`: `test_no_srpss_environment_reads` scans the whole tree, so a measurement
+  script kept as evidence is stored `.py.txt` (8 Dec: the import trace's `sitecustomize.py`).
 
 ### Item 1. Operator-reported defects first
 
