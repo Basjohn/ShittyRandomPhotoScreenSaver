@@ -207,3 +207,72 @@ def test_the_route_sends_the_floor_once_and_each_size_to_its_kind(monkeypatch):
     content._resources_for("waveform_ribbon", _snapshot(floor=replace(snapshot.logical.mode_state.scene.floor,
                                                                         albedo="other.png")))
     assert len(sent) == 3
+
+
+def test_waveforms_first_entry_never_imports_the_gl_renderer():
+    """Step 6 (D1 8 Dec: Waveform's entry stalled the GUI ~0.7 s importing PyOpenGL and the GL programs): the route's
+    Waveform program and resources import only the GL-free plan, never ``scene3d.waveform``, ``scene3d.ribbon_bursts``
+    or PyOpenGL. Run in a fresh interpreter, so modules other tests loaded do not hide an import."""
+    import subprocess
+    import sys
+
+    probe = (
+        "import sys\n"
+        "from rendering.quick.visualizer import native_route as r\n"
+        "r.waveform_program(((0.0, 0.0, 0.0),))\n"
+        "from rendering.quick.scene3d.waveform_plan import BURST_QUAD, SCENE_SAMPLES, floor_vertices\n"
+        "bad = [m for m in ('OpenGL.GL', 'rendering.quick.scene3d.waveform', 'rendering.quick.scene3d.ribbon_bursts')"
+        " if m in sys.modules]\n"
+        "print('BAD', bad)\n")
+    result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "BAD []" in result.stdout, result.stdout
+    # The GL renderer's modules read the same values from their owner.
+    from rendering.quick.scene3d import ribbon_bursts, waveform, waveform_plan
+
+    assert waveform.SCENE_SAMPLES == waveform_plan.SCENE_SAMPLES == 4
+    assert waveform.floor_vertices() == waveform_plan.floor_vertices()
+    assert ribbon_bursts.BURST_QUAD == waveform_plan.BURST_QUAD
+
+
+def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkeypatch):
+    """Step 6: Waveform's preparation decodes the floor maps on a worker thread; the send takes that decode once (the
+    same arrays), waits for it while it runs (never decoding twice), and decodes itself when nothing was prefetched."""
+    import threading
+
+    import numpy as np
+
+    from core.waveform_ribbon_scene import Floor
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.visualizer import native_route
+
+    calls: list = []
+    release = threading.Event()
+    real = plan._decode_floor_images
+
+    def slow(floor):
+        calls.append(threading.current_thread().name)
+        release.wait(10)
+        return real(floor)
+
+    monkeypatch.setattr(plan, "_decode_floor_images", slow)
+    native_route.prepare_mode("waveform_ribbon")              # the worker: imports, then the decode (held)
+    for _ in range(200):
+        if calls:
+            break
+        threading.Event().wait(0.05)
+    assert calls and calls[0].startswith("srpss-prepare-waveform_ribbon")
+    taken: list = []
+    taker = threading.Thread(target=lambda: taken.append(plan.floor_images(Floor())))
+    taker.start()
+    threading.Event().wait(0.2)
+    assert taker.is_alive() and not taken                    # waiting for the decode in flight, not decoding again
+    release.set()
+    taker.join(10)
+    assert len(calls) == 1 and taken
+    inline = plan.floor_images(Floor())                       # nothing pending now: decoded here
+    assert len(calls) == 2 and set(inline) == set(taken[0]) == {"albedo", "roughness", "slope"}
+    for name in inline:
+        assert np.array_equal(inline[name][0], taken[0][name][0]) and inline[name][1:] == taken[0][name][1:]
+    native_route.prepare_mode("devcurve")                     # no preparation: nothing starts
+    assert len(calls) == 2 and not plan._FLOOR_PREFETCH

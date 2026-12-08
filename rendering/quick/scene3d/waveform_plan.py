@@ -14,6 +14,10 @@ volumes', world field's and yielding floor's own members are their owners' (``Ri
 """
 from __future__ import annotations
 
+import struct
+import threading
+from concurrent.futures import Future
+
 from types import SimpleNamespace
 
 import numpy as np
@@ -21,14 +25,66 @@ import numpy as np
 from core.ribbon_continuation import continuation_bounds, frustum_axial_span
 from core.waveform_ribbon_scene import FLOOR_CONTACT, SPEC
 from rendering.gl_programs.mist import FOG_OFF
+from rendering.gl_programs.scene3d import scene_samples
 from rendering.gl_programs.reflection import mirror_view
 
 # Travel Direction's x mirror from the history axis into the world: one read-only constant, not rebuilt every frame.
 HISTORY_X_MIRROR = np.diag((-1., 1., 1., 1.))
 HISTORY_X_MIRROR.setflags(write=False)
 
+# The scene's own constants, owned here (GL-free) so the native route's program and resources never import the Python
+# renderer's GL modules: ``scene3d.waveform`` and ``scene3d.ribbon_bursts`` pull PyOpenGL and the GL programs, ~0.7 s
+# cold on the GUI thread at Waveform's first entry (step 6, D1 8 Dec). Those modules import them from here.
+# The scene target's multisampling: Waveform Ribbon's declared fixed request (N3.1, D14 choice D: 4 whatever the tier),
+# through the one sampling owner.
+SCENE_SAMPLES = scene_samples(None, fixed=4)
+#: The sparks' quad: four corners (x, y) of a triangle strip over the unit square (the native core's ``burst_quad``).
+BURST_QUAD = (0., 0., 1., 0., 0., 1., 1., 1.)
+
+
+def floor_vertices() -> bytes:
+    """Retained coverage footprint; the fragment evaluates the actual infinite world plane."""
+    corners = ((0., 0., 0.), (1., 0., 0.), (1., 0., 1.), (0., 0., 0.), (1., 0., 1.), (0., 0., 1.))
+    return b''.join(struct.pack('3f', *c) for c in corners)
+
+
+#: Step 6: floor maps decoded ahead of their send (``prefetch_floor_images``), by map set, each taken once.
+_FLOOR_PREFETCH: dict[tuple[str, str, str], Future] = {}
+_FLOOR_PREFETCH_LOCK = threading.Lock()
+
+
+def _floor_maps(floor) -> tuple[str, str, str]:
+    return (str(floor.albedo), str(floor.roughness), str(floor.height))
+
+
+def prefetch_floor_images(floor) -> None:
+    """Decode ``floor``'s maps now, in the calling thread (step 6: the native route's preparation worker, started at
+    Waveform's activation request, so the GUI thread never decodes them): the next :func:`floor_images` of the same maps
+    takes the result, waiting for it while it is still being decoded, so they are never decoded twice and nothing is
+    kept once taken. A prefetch of maps already pending does nothing."""
+    key = _floor_maps(floor)
+    future: Future = Future()
+    with _FLOOR_PREFETCH_LOCK:
+        if key in _FLOOR_PREFETCH:
+            return
+        _FLOOR_PREFETCH[key] = future
+    try:
+        future.set_result(_decode_floor_images(floor))
+    except BaseException as exc:       # the taker raises it, as its own decode would
+        future.set_exception(exc)
+
 
 def floor_images(floor) -> dict:
+    """The floor's maps (a prefetched decode of the same maps is taken, waited for if still running; else decoded here):
+    see :func:`_decode_floor_images`."""
+    with _FLOOR_PREFETCH_LOCK:
+        future = _FLOOR_PREFETCH.pop(_floor_maps(floor), None)
+    if future is not None:
+        return future.result()
+    return _decode_floor_images(floor)
+
+
+def _decode_floor_images(floor) -> dict:
     """The floor's maps as both renderers upload them, rows top first: ``albedo`` and ``roughness`` RGBA8 (colour
     sRGB-encoded, decoded by the floor shader), and ``slope`` RGBA16F, the height's slope per uv unit by periodic
     central differences (r, g; b 0, a 1), baked once so the floor fetches two values instead of eight. Each entry:

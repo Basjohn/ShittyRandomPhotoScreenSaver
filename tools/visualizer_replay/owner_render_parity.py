@@ -206,7 +206,7 @@ def single_sample_scene_targets():
     """Every scene target opened single-sampled, for the block: ``SceneTarget.begin`` takes one sample whatever its
     caller asks for (a tier's overlay samples, Waveform Ribbon's fixed four). Nothing else about a draw changes: the
     same passes, programs, post chain and tier. The native route's Waveform program takes the same single sample
-    (``native_route.waveform_program`` reads ``waveform.SCENE_SAMPLES`` when it builds): rule (a) judges a multisampled
+    (``native_route.waveform_program`` reads ``waveform_plan.SCENE_SAMPLES`` when it builds): rule (a) judges a multisampled
     scene by its single-sampled form, as the transitions' (D8 point 1; the proof guide, section 3), and its 4x form by
     rule (b) (N5.4: P's first run compared the route's 4x scene with Python's single-sampled one). Extruded Bubble's
     native program variant is its tier's samples (``extruded_bubble_program.variant_of`` reads ``_scene_samples``), so
@@ -216,7 +216,9 @@ def single_sample_scene_targets():
     from rendering.quick.visualizer.implementations import extruded_bubble
 
     begin = SceneTarget.begin
-    samples_before = waveform.SCENE_SAMPLES
+    from rendering.quick.scene3d import waveform_plan
+
+    samples_before = waveform_plan.SCENE_SAMPLES
     bubble_samples = extruded_bubble._scene_samples
 
     def single(self, frame, samples, *args, **kwargs):
@@ -224,13 +226,13 @@ def single_sample_scene_targets():
         return begin(self, frame, 1, *args, **kwargs)
 
     SceneTarget.begin = single
-    waveform.SCENE_SAMPLES = 1
+    waveform.SCENE_SAMPLES = waveform_plan.SCENE_SAMPLES = 1
     extruded_bubble._scene_samples = lambda parameters: 1
     try:
         yield
     finally:
         SceneTarget.begin = begin
-        waveform.SCENE_SAMPLES = samples_before
+        waveform.SCENE_SAMPLES = waveform_plan.SCENE_SAMPLES = samples_before
         extruded_bubble._scene_samples = bubble_samples
 
 

@@ -28,11 +28,9 @@ from rendering.quick.scene3d.ribbon import GRADE_STOPS, RibbonPrimitive, ribbon_
 from rendering.quick.scene3d.ribbon_bursts import RibbonBurstRenderer
 from rendering.quick.scene3d.waveform_field import WaveformField
 from rendering.quick.scene3d.target import SceneTarget
-from rendering.gl_programs.scene3d import scene_samples
 
-# The scene target's multisampling: Waveform Ribbon's declared fixed request (N3.1, D14 choice D: 4 whatever the tier),
-# through the one sampling owner.
-SCENE_SAMPLES = scene_samples(None, fixed=4)
+# The scene target's multisampling and the floor's footprint: their owner is the GL-free plan (step 6).
+from rendering.quick.scene3d.waveform_plan import SCENE_SAMPLES, floor_vertices  # noqa: E402,F401
 ROOT=Path(__file__).resolve().parents[3]
 
 
@@ -83,12 +81,6 @@ def colour_grade(recipe, react: float) -> tuple:
     nodes = tuple((p, tuple(float(v) for v in np.clip(a[i] + (b[i] - a[i])*react, 0., 1.)))
                   for i, p in enumerate(positions))
     return (nodes, recipe.grade_range, *recipe.grade_share)
-
-
-def floor_vertices() -> bytes:
-    """Retained coverage footprint; the fragment evaluates the actual infinite world plane."""
-    corners = ((0.,0.,0.),(1.,0.,0.),(1.,0.,1.),(0.,0.,0.),(1.,0.,1.),(0.,0.,1.))
-    return b''.join(struct.pack('3f', *c) for c in corners)
 
 
 #: The floor maps' level chains (N5.4, the lead's decision of 21 Nov: every level chain a sampler reads is the box

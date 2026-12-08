@@ -409,7 +409,7 @@ def waveform_program(variant: tuple) -> dict:
         TransparencyResolve,
         TransparencyTarget,
     )
-    from rendering.quick.scene3d.waveform import SCENE_SAMPLES
+    from rendering.quick.scene3d.waveform_plan import SCENE_SAMPLES
 
     (backdrop,) = variant
     pack = _shader_pack
@@ -632,9 +632,45 @@ def _waveform_target_sizes(snapshot: Any, settings: dict) -> dict:
     return waveform_sizes(snapshot)
 
 
+def _prepare_waveform() -> None:
+    """Waveform's first-entry work off the GUI thread (step 6, D1 8 Dec: its entry's longest swap gap 945 ms): the
+    modules its program, settings and record read, and its floor maps' decode (``waveform_plan.prefetch_floor_images``,
+    the shipped maps: ``Floor``'s; a recipe naming others decodes its own at the send, as before)."""
+    import core.visualizer_engine.waveform_native_schema  # noqa: F401  (the record's writer, the GUI's first frame)
+    import rendering.quick.visualizer.implementations.waveform_ribbon  # noqa: F401
+    from core.waveform_ribbon_scene import Floor
+    from rendering.quick.scene3d.waveform_plan import prefetch_floor_images
+
+    prefetch_floor_images(Floor())
+
+
+#: Step 6: a mode's first-entry work its program would otherwise do on the GUI thread (module imports, resource
+#: decodes), run on a worker thread when the mode's activation is requested (``prepare_mode``: the outgoing mode's
+#: fade-out, ~0.3 s, covers it). Each guesses nothing it cannot check: a miss costs only the work done as before.
+MODE_PREPARE: dict[str, Callable[[], None]] = {"waveform_ribbon": _prepare_waveform}
+
+
+def prepare_mode(mode_id: str) -> None:
+    """Start ``mode_id``'s preparation (``MODE_PREPARE``) on a worker thread; nothing for a mode without one. Its
+    failure is logged and changes nothing: the program then does that work itself, as before."""
+    prepare = MODE_PREPARE.get(str(mode_id))
+    if prepare is None:
+        return
+
+    def run() -> None:
+        try:
+            prepare()
+        except Exception:
+            logger.exception("[NATIVE_ROUTE] %s's preparation failed (its program does that work itself)", mode_id)
+
+    import threading
+
+    threading.Thread(target=run, name=f"srpss-prepare-{mode_id}", daemon=True).start()
+
+
 def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:
     """Waveform's meshes and floor maps (N5.4): (their key, a sender onto a ``NativeMode``). The floor's footprint
-    (``waveform.floor_vertices``, six vec3 corners) and the sparks' quad (``ribbon_bursts.BURST_QUAD``), and the floor's
+    (``waveform_plan.floor_vertices``, six vec3 corners) and the sparks' quad (``waveform_plan.BURST_QUAD``), and the floor's
     albedo, roughness (RGBA8) and slope (RGBA16F) maps with their chains (``waveform_plan.floor_images``, the Python
     renderer's same bytes), sent once per floor: the item keeps them across programs."""
     floor = snapshot.logical.mode_state.scene.floor
@@ -642,9 +678,7 @@ def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:
 
     def send(item: Any) -> None:
         from rendering.native.mode import MeshAttribute, RecordLayout
-        from rendering.quick.scene3d.ribbon_bursts import BURST_QUAD
-        from rendering.quick.scene3d.waveform import floor_vertices
-        from rendering.quick.scene3d.waveform_plan import floor_images
+        from rendering.quick.scene3d.waveform_plan import BURST_QUAD, floor_images, floor_vertices
 
         item.mesh("floor", floor_vertices(), RecordLayout(12, (MeshAttribute("aPosition", 3, 0),)))
         item.mesh("burst_quad", struct.pack("8f", *BURST_QUAD), RecordLayout(8, (MeshAttribute("aPosition", 2, 0),)))

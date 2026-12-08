@@ -244,7 +244,8 @@ Checklist
   `scene3d/waveform.py` or `waveform_plan.py`; confirm in the native route: a camera that moves every frame makes it a
   no-op). The yielding floor (`waveform_ribbon_floor_give`, off by default) moves the hit point with the music: with it
   on, the cache holds only where no dent reaches, or stays off. The camera (8 Dec): `waveform_camera` is the settings,
-  the card's framed view and the zoom only, so it holds between frames in the saver. The core work it needs: a
+  the card's framed view and the zoom only, so it holds between frames in the saver unless Dynamic Zoom is on (the zoom
+  moves the projection every frame; the cache is then off, below). The core work it needs: a
   single-sampled target of four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across
   frames, and its pass drawn only when its key changes (camera, item size, the floor's recipe values) without the
   target being cleared on the frames it is skipped. Read 8 Dec (`mode_content.cpp`, the record loop): a scene target's
@@ -268,9 +269,23 @@ Checklist
   camera at 4K: the floor 1.008 -> 0.591 ms median (-41 %), the cache kept; fidelity: the moving camera identical to
   native-before at 4K and 1080, the still camera speckle only (1-2 pixels a frame, 1 LSB, in 8 and 6 of 60 frames: the
   two variants' float rounding; the same delivery with the cache off is identical), OpenGL against Vulkan PASS both
-  ways (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Pending: its Sonnet audit.
-  (b) the floor PNG/slope decode off the GUI edge (step
-  6); (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
+  ways (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Audited 8 Dec (e47764e1f): the key
+  gains `uFlat` (the pass returns before writing on a flat floor), and
+  `test_the_floor_cache_key_covers_every_value_its_pass_reads` traces the pass's code against `FLOOR_CACHE_INPUTS`,
+  each exemption named. Limit (`floor_cache_key`'s docstring): the maps enter by path only and the core holds a kept
+  run across a texture upload, harmless while they are fixed assets; a map that becomes a setting needs the held run to
+  carry its textures' generation first.
+  (b) [~] Waveform's first entry off the GUI thread (step 6, 8 Dec): `waveform_plan` owns `SCENE_SAMPLES`,
+  `BURST_QUAD` and `floor_vertices`, so the native route never imports the GL renderer (its Waveform imports ~0.7 s
+  cold -> 0.11 s), and `native_route.prepare_mode` (`MODE_PREPARE`: the record's modules and
+  `waveform_plan.prefetch_floor_images`) runs on a worker thread from the activation request, the floor maps' decode
+  taken once by `floor_images`. D1 (devcurve, eight switches, recorded music): Waveform's entry largest swap gap
+  945 -> 963 ms, unchanged; its GUI stall stacks: the 207 ms import stall in `waveform_program` is gone (57 ms left
+  in `mode.py program`), so the remaining ~0.8 s is not on the GUI thread. Not accepted: next, attribute it (the render
+  thread's program build, pipeline creates and pack loads; `native_warm` in the run's logs), then its audit (a thread
+  started at activation: Opus Medium, lifecycle). Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`
+  (the other modes' gaps 71-303 ms before, 73-232 after) and
+  `visualizers/extruded_bubble/live_check/20261208_step6_waveform_entry_stacks*_d1`. (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
   `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by
   stored digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
@@ -392,6 +407,10 @@ Checklist
 
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
+- Checkpoint 8 Dec (weekly 92 %, resets 11 Dec 21:00): 8.W (a) landed and audited; 8.W (b) `[~]` committed, its
+  remaining ~0.8 s entry gap to attribute on the render thread, then its Opus Medium audit (8.W above). Then 8.3 Neon
+  Lake (its 7.5 ms 4K scene run needs a per-pass split inside a target run), 8.W (c) on the operator's yes for
+  `--load game60`, 8.V. D1 is connected (8 Dec): the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. After 8.W and 8.V: EB's fused near-lens fade

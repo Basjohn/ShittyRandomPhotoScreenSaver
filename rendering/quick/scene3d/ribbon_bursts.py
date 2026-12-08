@@ -17,8 +17,8 @@ from rendering.quick.scene3d.ribbon import GRADE_OFF
 from rendering.quick.scene3d.uniforms import PassBlocks
 
 
-#: The sparks' quad: four corners (x, y) of a triangle strip over the unit square (the native core's ``burst_quad``).
-BURST_QUAD=(0.,0.,1.,0.,0.,1.,1.,1.)
+#: The sparks' quad: its owner is the GL-free plan (the native route reads it without this module, step 6).
+from rendering.quick.scene3d.waveform_plan import BURST_QUAD  # noqa: E402
 
 
 def burst_values(*,mvp,now,viewport,mist,grade):

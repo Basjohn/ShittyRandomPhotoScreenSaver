@@ -2241,6 +2241,15 @@ class QuickDisplayVisualizerOwner:
             current,
             target,
         )
+        if target != current:
+            # Step 6: the incoming mode's first-entry work (imports, resource decodes) starts on a worker thread now,
+            # under the outgoing fade, instead of on this thread when its program is built.
+            try:
+                from rendering.quick.visualizer.native_route import prepare_mode
+
+                prepare_mode(target)
+            except Exception:
+                logger.exception("[SPOTIFY_VIS] Could not start %s's preparation", target)
         return True
 
     def _activate_pending_mode(self, now: float) -> None:
