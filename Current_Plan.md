@@ -257,11 +257,24 @@ Checklist
   round (`native_core/n5_6/20261208_w8_persistent`) but lost a change when a newer record replaced the flagged one
   before a draw (found designing the cache pass; its audit agreed). The keyed module 97fc53f1 passes the focused tests
   (62) and `eb_core_check.py --rounds persistent skip` on OpenGL and Vulkan, validation clean
-  (`native_core/n5_6/20261208_w8_persistent_keyed`). Next, the cache pass: the Waveform program bumps a
-  floor-cache counter whenever an input of the grain or the rise changes (the camera, the item size, the floor's
-  material uniforms, the albedo and slope textures) and keeps the cache off with the yielding floor on; the pass runs the floor's own vertex stage
-  and mesh at the floor's pixel grid, so its interpolants and derivatives are the floor's bit for bit; the floor then
-  reads its texel. Proof: the touched layers' stored digests before and after, and the cost tool's floor unit; (b) the floor PNG/slope decode off the GUI edge (step
+  (`native_core/n5_6/20261208_w8_persistent_keyed`). Next, the cache pass (design read 8 Dec, nothing built yet):
+  - What it holds: the floor fragment's raw `grain` (rgb, before the mean and `uMaterial.x`) and `rise`, four `r32f`
+    attachments of a target `waveform_floor_cache`, surface-sized and bucketed like `WAVEFORM_SCENE` and declared in
+    every Waveform program beside it, so both allocate in lockstep: the same content origin, so the same 2x2
+    derivative quads (an `exact` or later-made target could shift the row parity and change every derivative).
+  - The pass `floor_cache`: `waveform_floor_fragment.glsl` built with a define writing those four outputs (misses
+    discard, as now), the floor's own vertex stage and `floor` mesh, its block shared whole with `floor`
+    (`waveform_native_names.SHARED_MEMBERS`, as `floor_prepass`), no depth (the footprint never overlaps itself). The
+    floor reads `texelFetch` at its own `gl_FragCoord` when the cache is on, else computes as now.
+  - Its key `floor_cache_key` (record u32, ABI 60): a counter in the program, bumped when any input of those values
+    changes: `uFloorInverseMvp`, `uEye`, `uMvp` (the vertex stage), `uViewport`, `u_target_px`, `uFloor.x`,
+    `uMaterialShape.xy`, `uHot.w`, `uForward`, the floor maps' key, the card size. With the yielding floor on
+    (`uFloorGive.y > 0`, it moves the hit) the floor computes in place and the key holds (the cache is neither drawn
+    nor read).
+  - Exactness risk: the two shader variants may compile the same arithmetic differently (FMA contraction); the
+    stored digests decide, `precise` on the cached expressions if they differ.
+  - Proof: Waveform's stored layer digests before and after, and `native_stream_cost.py`'s floor unit at 4K (deliveries
+    re-recorded: the record gains a field). (b) the floor PNG/slope decode off the GUI edge (step
   6); (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
   `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by
   stored digests, reactivity by the store compare.
