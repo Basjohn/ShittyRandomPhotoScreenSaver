@@ -647,3 +647,47 @@ def test_water_and_bead_motion_are_slow_in_idle_and_speed_up_during_playback_wit
     assert loud_surface > quiet_surface * 4.0
     assert loud_beads > quiet_beads * 2.5
     segment(False, 0.0, 12.0)  # gentle release, no reversal or snap to another phase
+
+
+@pytest.mark.parametrize("fate", ["pop", "leave"])
+def test_a_formation_pops_and_retires_as_one(fate):
+    """Formations never unfuse (operator, 8 Dec): one member popping (a Pop collision picks one) or leaving (per
+    member at the water surface, end plane or world edge) takes the whole formation, at the same step and the same
+    opacity, so a fused surface never fades on one side. Control: the same start without fusion fades one alone."""
+    from copy import deepcopy
+    from dataclasses import replace
+    controls = ExtrudedBubbleControls(large_count=(2., 2.), mid_count=(0., 0.), collision=(1., 0., 0.),
+                                      stream_speed=(0., 0.), drift=(0., 0.), sway=0.)
+    seed = ExtrudedBubbleSimulation(2)
+    seed.advance(_music(STEP, True, .5), controls)
+    assert len(seed._bubbles) == 2
+    for i, bubble in enumerate(seed._bubbles):
+        bubble.x, bubble.y, bubble.z = i * .25 * bubble.current_radius, 0., 0.
+        bubble.alpha = 1.
+
+    def run(simulation, controls):
+        first, second = simulation._bubbles[0], simulation._bubbles[1]
+        if fate == "pop":
+            first.pop_alpha, first.popping = first.alpha, 0.0
+        else:
+            first.leaving = True
+        alphas = []
+        for _ in range(int(4.0 / STEP)):
+            simulation.advance(_music(STEP, True, .5), controls)
+            alphas.append((first.alpha, second.alpha))
+        return alphas
+
+    fused = deepcopy(seed)
+    fused.advance(_music(STEP, True, .5), controls)
+    assert fused._clusters and fused._bubbles[0].cluster == fused._bubbles[1].cluster >= 0
+    members = {b.ident for b in fused._bubbles}
+    alphas = run(fused, controls)
+    assert all(a == b for a, b in alphas)                  # one opacity, step for step
+    assert alphas[0][0] < 1.0 and alphas[-1] == (0.0, 0.0) and fused._clusters == {}
+    assert not members & {b.ident for b in fused._bubbles}  # both retired (the inlet may refill with new ones)
+    apart = deepcopy(seed)
+    bounce = replace(controls, collision=(0., 0., 1.))
+    apart.advance(_music(STEP, True, .5), bounce)
+    assert not apart._clusters
+    control = run(apart, bounce)
+    assert control[-1][0] == 0.0 and control[-1][1] == 1.0  # unfused: only the one fades

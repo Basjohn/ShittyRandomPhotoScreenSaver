@@ -22,9 +22,10 @@ idle size converges to a contracted constant rather than continuing periodic bre
 
 **Collisions.** Overlapping bubbles admitted by ``collision_scope`` resolve once per contact, chosen by the
 Fuse / Pop / Bounce shares from the pair's identities: Fuse joins them into a cluster (at most ``CLUSTER_MAX``
-members) that then moves as one; Pop fades the smaller one out softly; Bounce sends them apart along the
-contact normal with a decaying separation velocity. A popping bubble keeps its space until its fade ends, so
-neither the survivor nor a third bubble slides through it; no pair is left grinding against another.
+members) that then moves, pops and retires as one; Pop fades the smaller one (its whole formation) out softly;
+Bounce sends them apart along the contact normal with a decaying separation velocity. A popping bubble keeps its
+space until its fade ends, so neither the survivor nor a third bubble slides through it; no pair is left grinding
+against another.
 """
 from __future__ import annotations
 
@@ -1031,6 +1032,21 @@ class ExtrudedBubbleSimulation:
         # _outside(b), written out with its per-axis bounds (each `half + WORLD_MARGIN`, as summed there) hoisted.
         (cx, cy, cz), surface_scene = WORLD_CENTER, controls.surface_scene
         bx, by, bz = (h + WORLD_MARGIN for h in WORLD_HALF)
+        # A formation is one body (operator, 8 Dec: formations never unfuse, so pops and lifetime are shared): a member
+        # that pops (a Pop collision picks one member) or leaves (water surface, end plane, world edge: per member)
+        # takes every member with it at this same step, so no fused surface ever fades on one side.
+        by_ident = {b.ident: b for b in self._bubbles} if self._clusters else {}
+        for cluster in self._clusters.values():
+            members = [by_ident[i] for i in cluster.members if i in by_ident]
+            popping = max((m.popping for m in members), default=-1.0)
+            if popping >= 0.0:
+                for m in members:
+                    if m.popping < 0.0:
+                        m.pop_alpha, m.popping = m.alpha, popping
+            elif any(m.leaving or abs(m.x - cx) > bx + (r := m.current_radius) or abs(m.y - cy) > by + r
+                     or abs(m.z - cz) > bz + r or (surface_scene and m.y - r > WATER_SURFACE_Y) for m in members):
+                for m in members:
+                    m.leaving = True
         for b in self._bubbles:
             if b.popping >= 0.0:
                 b.popping += dt

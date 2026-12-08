@@ -1167,7 +1167,7 @@ flat out vec4 vSpheres[3];
 flat out vec4 vBound;
 flat out vec4 vInfo;
 flat out vec3 vAlphas;
-flat out vec3 vLensCircles;
+flat out float vLensCircle;       // the formation's one lens circle
 """ + SCENE3D_SPHERES_VERTEX_GLSL + EB_LENS_GLSL + """
 void main() {
     vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
@@ -1178,19 +1178,31 @@ void main() {
     centre /= float(count);
     float bound = 0.0;
     vAlphas = aAlphas;
-    vLensCircles = vec3(0.0);
+    vec3 circles = vec3(0.0);
     float coc = 0.0;
+    // A fused formation is one body at the lens (operator's defect, 30 Nov; 8 Dec): one near-lens factor, its members'
+    // least, and one lens circle, its members' largest (the circle its near-layer routing reads). A member's own
+    // factor or circle blended by the union's weights faded or blurred only its side of the shared surface: half a
+    // formation cut off, or one member sharp beside a blurred partner. The members' logical alphas stay blended by the
+    // weights in the fragment: the logic pops and retires a formation as one, so they differ only while fading in.
+    float lensFade = 1.0;
     for (int i = 0; i < 3; ++i) {
         vSpheres[i] = vec4(uWorldToView * (world[i].xyz - uEye), world[i].w);
         if (i < count) {
             bound = max(bound, distance(centre, world[i].xyz) + world[i].w);
             vec2 lens = ebLens(vSpheres[i], uProjection, uFrameSize,
                               uFocus, uAperture, uNearCoc, uNearMax);
-            vAlphas[i] *= lens.y;
-            vLensCircles[i] = lens.x;
-            if (vAlphas[i] > 0.0) coc = max(coc, lens.x);
+            lensFade = min(lensFade, lens.y);
+            circles[i] = lens.x;
         }
     }
+    for (int i = 0; i < 3; ++i) {
+        if (i < count) {
+            vAlphas[i] *= lensFade;
+            if (vAlphas[i] > 0.0) coc = max(coc, circles[i]);
+        }
+    }
+    vLensCircle = coc;
     vBound = vec4(uWorldToView * (centre - uEye), bound + aInfo.y);
     vInfo = aInfo;
     if (max(vAlphas.x, max(vAlphas.y, vAlphas.z)) <= 0.0) {
@@ -1208,7 +1220,7 @@ flat in vec4 vSpheres[3];
 flat in vec4 vBound;
 flat in vec4 vInfo;
 flat in vec3 vAlphas;
-flat in vec3 vLensCircles;
+flat in float vLensCircle;
 void main() {
     vec2 ndc = uvToNdc(fragUv(uFrameSize)) - uLensShift;
     vec3 ray = framedRayDirection(ndc, uTan);
@@ -1255,14 +1267,13 @@ void main() {
     // The same smooth-min weights as the union surface, not the first member's alpha.
     float distance_ = length(point - s[0].xyz) - s[0].w;
     float opacity = vAlphas[0];
-    float circle = vLensCircles[0];
+    float circle = vLensCircle;
     for (int i = 1; i < 3; ++i) {
         if (i >= int(vInfo.x)) break;
         float nextDistance = length(point - s[i].xyz) - s[i].w;
         float weight = vInfo.y > 0.0 ? clamp(0.5 + 0.5 * (nextDistance - distance_) / vInfo.y, 0.0, 1.0)
                                     : (distance_ < nextDistance ? 1.0 : 0.0);
         opacity = mix(vAlphas[i], opacity, weight);
-        circle = mix(vLensCircles[i], circle, weight);
         distance_ = sceneSmoothMin(distance_, nextDistance, vInfo.y);
     }
     float alpha = shaded.a * coverage * opacity;

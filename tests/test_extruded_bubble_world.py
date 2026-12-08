@@ -172,7 +172,11 @@ def test_pruning_each_member_preserves_survivor_positions_and_only_connected_uni
     for _ in range(600):                      # let the union finish merging, so only pruning can move anyone
         sim.advance(MusicInput(1/120,False),controls)
     before={b.ident:(b.x,b.y,b.z) for b in sim._bubbles}
-    sim._bubbles[victim].popping=2.4
+    # A member gone. A pop or a leaving member now takes its whole formation (test_a_formation_pops_and_retires_as_one),
+    # so the prune's own contract is exercised directly: removal as the fades step does it, then the prune.
+    gone=sim._bubbles[victim].ident
+    sim._bubbles=[b for b in sim._bubbles if b.ident!=gone]
+    sim._prune_clusters()
     sim.advance(MusicInput(0.,False),controls)
     sim.advance(MusicInput(.01,False),controls)
     for b in sim._bubbles:
