@@ -178,8 +178,8 @@ Steps
      choice `ui/window_motion.py`; Spec.md "Window Motion"). Only an interactive close fades (the title bar's close, Esc
      or Enter, a native close), after its prompts; programmatic closes cut, and one during a fade-out ends it; however
      it closed, the hidden dialog is back at opacity 1 on its settled rect. The slide (Windows only; its controls are
-     hidden elsewhere) takes the nearest free edge, never a maximized Settings, and its overshoot stays on the display;
-     a drag ends it; the saved geometry and the Studio's anchor follow the settled rect, and the open's no-sources
+     hidden elsewhere) takes the nearest free edge, never a maximized or straddling Settings, and its overshoot stays on
+     the display; a press or a maximize settles it at once; the saved geometry and the Studio's anchor follow the settled rect, and the open's no-sources
      decision runs at the motion's end. Tests: `test_settings_window_motion.py`, `test_window_motion_slide_path.py`,
      `test_window_motion_settings.py` (TestSuite.md). Left: the Glass and Acrylic blur during both fades and the slide's
      look, on Display 1 (D1 absent on 8 Dec; if the blur stays at full strength while the content fades, apply the

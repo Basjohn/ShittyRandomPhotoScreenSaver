@@ -8,8 +8,8 @@ the durations are the modules' own constants, the motion choices are the canonic
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRect, Qt
-from PySide6.QtGui import QCloseEvent, QKeyEvent, QShowEvent
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPointF, QRect, Qt
+from PySide6.QtGui import QCloseEvent, QKeyEvent, QMouseEvent, QShowEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
@@ -82,12 +82,11 @@ def transitions(monkeypatch):
 
 @pytest.fixture
 def screens(monkeypatch):
-    """One display, Windows, no button held; a test changes ``layout`` or ``dragging`` as it needs."""
+    """One display and Windows; a test changes ``layout`` as it needs."""
     from core import platform_paths
-    state = {"layout": (DISPLAY, [DISPLAY]), "dragging": False}
+    state = {"layout": (DISPLAY, [DISPLAY])}
     monkeypatch.setattr(platform_paths, "IS_WINDOWS", True)
     monkeypatch.setattr(motion_module, "_screen_layout", lambda settled: state["layout"])
-    monkeypatch.setattr(motion_module, "_user_dragging", lambda: state["dragging"])
     return state
 
 
@@ -181,24 +180,56 @@ def test_fade_and_slide_run_together_and_settle_once(transitions, screens):
     assert window.windowOpacity() == pytest.approx(1.0) and (window.x(), window.y()) == SETTLED[:2]
 
 
-def test_a_drag_ends_the_slide_where_it_is_and_any_other_move_is_overridden(transitions, screens):
+def test_a_move_from_elsewhere_mid_slide_is_overridden_and_the_slide_still_settles(transitions, screens):
     window = _Window()
     motion = SettingsWindowMotion(window, _Settings(fade=False, slide=True))
     motion.prepare_show()
     QTest.qWait(SLIDE_MS // 4)
-    QWidget.move(window, 50, 60)                                    # a move without the button (a system move)
+    QWidget.move(window, 50, 60)                                    # a system move (no press on the window)
     QTest.qWait(SLIDE_MS + 200)
-    assert (window.x(), window.y()) == SETTLED[:2]                  # overridden: the slide still settles
+    assert (window.x(), window.y()) == SETTLED[:2]
 
+
+@pytest.mark.parametrize("kind", [QEvent.Type.MouseButtonPress, QEvent.Type.NonClientAreaMouseButtonPress])
+def test_a_press_on_the_window_settles_the_slide_before_it_is_handled(transitions, screens, kind):
     window = _Window()
-    motion = SettingsWindowMotion(window, _Settings(fade=False, slide=True))
+    window.winId()
+    handle = window.windowHandle()
+    seen: list[tuple[int, int]] = []
+
+    class _Late(QObject):                                           # runs after the motion's filter: sees the press
+        def eventFilter(self, watched, event):  # noqa: N802 (Qt)
+            if event.type() == kind:
+                seen.append((window.x(), window.y()))
+            return False
+
+    late = _Late()
+    handle.installEventFilter(late)
+    motion = SettingsWindowMotion(window, _Settings(fade=True, slide=True))
     settled = _settled_count(motion)
     motion.prepare_show()
     QTest.qWait(SLIDE_MS // 4)
-    screens["dragging"] = True
-    QWidget.move(window, 50, 60)                                    # the user drags it
-    QTest.qWait(SLIDE_MS + 200)
-    assert (window.x(), window.y()) == (50, 60) and not motion.sliding and settled == [1]
+    assert (window.x(), window.y()) != SETTLED[:2]
+    point = QPointF(20, 10)
+    press = QMouseEvent(kind, point, handle.mapToGlobal(point), Qt.MouseButton.LeftButton,
+                        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    QCoreApplication.sendEvent(handle, press)
+    assert seen == [SETTLED[:2]]                                    # the press arrives with the window settled
+    assert not motion.sliding and motion.fading_in and settled == []   # the fade-in goes on; settled at its end
+    moves = len(window.moves)
+    QTest.qWait(FADE_IN_MS + 200)
+    assert len(window.moves) == moves and settled == [1]
+    QCoreApplication.sendEvent(handle, press)                       # the filter left with the slide
+    assert len(window.moves) == moves
+
+
+def test_the_real_screen_layout_names_the_display_holding_the_rect():
+    from PySide6.QtGui import QGuiApplication
+    primary = QGuiApplication.primaryScreen().geometry()
+    inside = (primary.x() + 10, primary.y() + 10, max(1, primary.width() // 4), max(1, primary.height() // 4))
+    display, screens = motion_module._screen_layout(inside)
+    assert display == (primary.x(), primary.y(), primary.width(), primary.height())
+    assert display in screens and len(screens) == len(QGuiApplication.screens())
 
 
 def test_the_fade_out_swallows_input_at_the_native_window_then_closes_once(transitions, screens):
@@ -439,7 +470,21 @@ def test_the_opens_popups_wait_for_its_motion(dialog):
     assert decide not in dialog.scheduled and dialog._window_motion.opening
     QTest.qWait(max(FADE_IN_MS, SLIDE_MS) + 200)
     assert dialog.scheduled.count(decide) == 1                     # once, at the motion's end
-    assert dialog.settled_frame_geometry() == dialog.frameGeometry()
+
+
+def test_a_maximize_mid_slide_starts_from_the_settled_rect_and_stays_maximized(dialog):
+    _set_motion(dialog, False, slide=True)
+    settled = _show(dialog)
+    QTest.qWait(SLIDE_MS // 4)
+    assert dialog._window_motion.sliding
+    dialog._apply_maximized_geometry()
+    maximized = dialog.geometry()
+    assert not dialog._window_motion.sliding
+    assert dialog._normal_geometry == QRect(*settled)              # the restore goes back to the settled rect
+    QTest.qWait(SLIDE_MS + 200)
+    assert dialog.geometry() == maximized                          # never pulled back along the path
+    dialog._restore_from_maximize()
+    assert dialog.geometry() == QRect(*settled)
 
 
 def test_without_motion_the_opens_popups_are_scheduled_at_the_show(dialog):

@@ -1038,8 +1038,9 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   ahead at once; the fade-in starts at opacity 0 after the attribute and only rises to 1; the slide starts wholly past
   its edge, goes past the settled rect and ends exactly on it (Slide alone: no opacity call); a shared edge slides from
   the free one; an enclosed display, a maximized Settings and Linux get no slide while the fade still runs; fade and
-  slide run together and `settled` fires once at their end; a drag (a move with the button held) ends the slide where
-  the window is while any other move is overridden; the fade-out swallows input at the native window (a recorder filter
+  slide run together and `settled` fires once at their end; a press on the native window (client or title area)
+  settles the slide before the press is delivered (a filter installed earlier sees the settled position) while the
+  fade-in goes on, and the filter leaves with the slide; a move from elsewhere is overridden; the fade-out swallows input at the native window (a recorder filter
   installed first sees nothing until the fade ends), closes once and releases input, and the reset returns opacity 1; a
   close mid-open fades down from where it was and moves nothing more; a cut stops the fade-out and its close never runs;
   a settle ends the open at opacity 1 on the settled rect and leaves a fade-out alone; a close mid-slide returns the
@@ -1049,13 +1050,16 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   close and a native close event (as Alt+F4 delivers it) fade, and a second native close waits; a programmatic close
   never asks for the fade-out, and one during the fade-out ends it, closes once and leaves opacity 1 with the motion
   re-armed; Esc, Return and Enter close interactively; a repeated show never restarts the motion; a close mid-slide
-  saves the settled rect, which is also the Studio's anchor while sliding; the open's no-sources decision is scheduled
-  once at the motion's end (at the show without motion).
+  saves the settled rect, which is also the Studio's anchor while sliding; a maximize mid-slide keeps the settled rect
+  for its restore and is never pulled back along the path; the open's no-sources decision is scheduled once at the
+  motion's end (at the show without motion). The real screen layout helper names the display holding a rect on the
+  primary screen; the slide's mechanics otherwise use the synthetic layout.
 - `tests/test_window_motion_slide_path.py` — the slide's pure path and edge choice (`ui/window_motion.py`): from each
   edge the path starts wholly off the display and ends exactly on the settled rect; the overshoot peaks at its size along
   the travel only, in then back with no other wobble; the operator's rig (a monitor to the right) turns Right into Left;
   after the opposite edge the nearer perpendicular one is taken; an enclosed display gives no slide; a neighbour beside
-  part of an edge blocks only where the window would pass; the overshoot never leaves the display; over 400 seeded
+  part of an edge blocks only where the window would pass; a settled rect reaching onto another screen gets no slide
+  (alone, it slides); the overshoot never leaves the display; over 400 seeded
   random layouts no sampled position of a chosen path lies on another screen (a choice that ignores neighbours fails it).
 - `tests/test_studio_content_ready_reveal.py` — the Studio's content-ready reveal (plan step 7 rung 2) on the real
   controller, presence and Settings link with recording stand-in surfaces (nothing shown, no native core): a window

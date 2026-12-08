@@ -11,9 +11,10 @@ nothing starts on a dialog that is closing.
 
 **Slide** (Windows only): from wholly past the chosen edge of the display holding the settled rect, onto it with the
 overshoot, together with the fade-in; the path and the edge are pure (``ui/window_motion.py``). Each step is a
-``move()``: DWM moves the retained bitmap, no repaint. A move the slide did not make while the user holds the left
-button (a drag) ends it where the window is; any other move is overridden by the next step, so the slide always ends
-on the settled rect.
+``move()``: DWM moves the retained bitmap, no repaint. A press anywhere on the window (the start of a drag, a resize
+grip, the maximize button, a click) settles the slide at once, before the press is handled, so every gesture that
+moves or sizes Settings starts from the settled rect; a move from anywhere else is overridden by the next step. The
+slide always ends on the settled rect.
 
 The dialog owns this object (a child, holding the dialog weakly: R-270), decides which closes are interactive and runs
 the open's popups at :attr:`settled`. Input is taken from the first frame of the open.
@@ -23,7 +24,7 @@ from __future__ import annotations
 import weakref
 from typing import Callable
 
-from PySide6.QtCore import QEasingCurve, QEvent, QObject, Qt, QVariantAnimation, Signal
+from PySide6.QtCore import QEasingCurve, QEvent, QObject, QVariantAnimation, Signal
 
 from core import platform_paths
 from core.logging.logger import get_logger
@@ -33,14 +34,17 @@ logger = get_logger(__name__)
 
 FADE_IN_MS = 600
 FADE_OUT_MS = 80
-#: A readback within this many logical px of the slide's own last move is that move (high-DPI rounding).
-_OWN_MOVE_TOLERANCE_PX = 2
 
 _INPUT_EVENTS = frozenset({
     QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
     QEvent.Type.MouseMove, QEvent.Type.Wheel, QEvent.Type.KeyPress, QEvent.Type.KeyRelease,
     QEvent.Type.ShortcutOverride, QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate, QEvent.Type.TouchEnd,
     QEvent.Type.TabletPress, QEvent.Type.TabletMove, QEvent.Type.TabletRelease, QEvent.Type.ContextMenu,
+})
+#: A press on the window settles a running slide before the press is handled.
+_PRESS_EVENTS = frozenset({
+    QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.NonClientAreaMouseButtonPress,
+    QEvent.Type.NonClientAreaMouseButtonDblClick, QEvent.Type.TouchBegin, QEvent.Type.TabletPress,
 })
 
 
@@ -60,11 +64,6 @@ def _screen_layout(settled: Rect) -> tuple[Rect, list[Rect]] | None:
     return _rect(screen.geometry()), [_rect(other.geometry()) for other in QGuiApplication.screens()]
 
 
-def _user_dragging() -> bool:
-    from PySide6.QtGui import QGuiApplication
-    return bool(QGuiApplication.mouseButtons() & Qt.MouseButton.LeftButton)
-
-
 class SettingsWindowMotion(QObject):
     """One dialog's fade and slide."""
 
@@ -79,8 +78,8 @@ class SettingsWindowMotion(QObject):
         self._slide_animation: QVariantAnimation | None = None
         self._path: SlidePath | None = None
         self._settled_rect: Rect | None = None   # while sliding: where the window settles
-        self._placed: tuple[int, int] | None = None
-        self._swallowing = None                  # the native window whose input is swallowed during the fade-out
+        self._watched = None                     # the native window this filter watches (a slide's presses)
+        self._swallow = False                    # ... and swallows all input on (a fade-out)
         self._opacity_changed = False
         self._open_pending = False               # an open's motion runs: ``settled`` follows at its end
         self.prepared = False                    # the motion of this show was set up (until the close resets it)
@@ -157,6 +156,7 @@ class SettingsWindowMotion(QObject):
         self._path = slide_path(edge, settled, display)
         self._settled_rect = settled
         self._place(dialog, self._path.start)
+        self._watch(dialog.windowHandle())
         self._slide_animation = self._animate(0.0, float(SLIDE_MS), SLIDE_MS, QEasingCurve.Type.Linear,
                                               self._step_slide, self._slid)
 
@@ -166,10 +166,7 @@ class SettingsWindowMotion(QObject):
         self._maybe_settled()
 
     def _slid(self) -> None:
-        dialog, path = self._dialog(), self._path
-        if dialog is not None and path is not None and not self._moved_by_user(dialog):
-            self._place(dialog, path.end)
-        self._clear_slide()
+        self._settle_slide()
         self._maybe_settled()
 
     def _maybe_settled(self) -> None:
@@ -179,19 +176,26 @@ class SettingsWindowMotion(QObject):
 
     def settle(self) -> None:
         """The open's motion ends now: full opacity, the settled rect (the Studio conceals Settings only once settled:
-        a Linux soft-hide saves and restores geometry and opacity). Nothing while fading out."""
-        dialog = self._dialog()
+        a Linux soft-hide saves and restores geometry and opacity; a maximize starts from the settled rect). Nothing
+        while fading out."""
         if self.fading_in:
             self._fade_animation = self._stop(self._fade_animation)
             self.fading_in = False
+            dialog = self._dialog()
             if dialog is not None:
                 self._set_opacity(dialog, 1.0)
-        if self.sliding:
-            self._slide_animation = self._stop(self._slide_animation)
-            if dialog is not None and self._path is not None:
-                self._place(dialog, self._path.end)
-            self._clear_slide()
+        self._settle_slide()
         self._maybe_settled()
+
+    def _settle_slide(self) -> None:
+        """A running slide ends on the settled rect."""
+        if not self.sliding:
+            return
+        dialog, path = self._dialog(), self._path
+        self._slide_animation = self._stop(self._slide_animation)
+        if dialog is not None and path is not None:
+            dialog.move(int(path.end[0]), int(path.end[1]))
+        self._clear_slide()
 
     # ------------------------------------------------------------------------------------------------------ close
 
@@ -206,13 +210,14 @@ class SettingsWindowMotion(QObject):
             return False
         self._stop_open()
         self.fading_out = True
-        self._swallow_input(dialog.windowHandle())
+        self._watch(dialog.windowHandle())
+        self._swallow = True
         self._fade_animation = self._animate(float(dialog.windowOpacity()), 0.0, FADE_OUT_MS,
                                              QEasingCurve.Type.OutCubic, self._step_opacity, self._faded_out)
         return True
 
     def _faded_out(self) -> None:
-        self._release_input()
+        self._unwatch()
         self.fading_out = False
         self.faded_out = True
         self._fade_animation = self._retire(self._fade_animation)
@@ -224,7 +229,7 @@ class SettingsWindowMotion(QObject):
         """A programmatic close during the fade-out: the fade stops (its close never runs) and input is released; the
         caller closes now."""
         self._fade_animation = self._stop(self._fade_animation)
-        self._release_input()
+        self._unwatch()
         self.fading_out = False
 
     def reset_after_close(self) -> None:
@@ -234,7 +239,7 @@ class SettingsWindowMotion(QObject):
         path = self._path
         self._stop_open()
         if path is not None and dialog is not None:
-            self._place(dialog, path.end)
+            dialog.move(int(path.end[0]), int(path.end[1]))
         self.cut()
         self.faded_out = False
         self.prepared = False
@@ -263,33 +268,18 @@ class SettingsWindowMotion(QObject):
 
     def _place(self, dialog, position: tuple[int, int]) -> None:
         dialog.move(int(position[0]), int(position[1]))
-        self._placed = (int(position[0]), int(position[1]))
-
-    def _moved_by_user(self, dialog) -> bool:
-        placed = self._placed
-        if placed is None:
-            return False
-        moved = (abs(dialog.x() - placed[0]) > _OWN_MOVE_TOLERANCE_PX
-                 or abs(dialog.y() - placed[1]) > _OWN_MOVE_TOLERANCE_PX)
-        return moved and _user_dragging()
 
     def _step_slide(self, value) -> None:
         dialog, path = self._dialog(), self._path
-        if dialog is None or path is None:
-            return
-        if self._moved_by_user(dialog):
-            # A drag took the window: the slide ends where it is (the drag's release settles the placement).
-            self._slide_animation = self._stop(self._slide_animation)
-            self._clear_slide()
-            self._maybe_settled()
-            return
-        self._place(dialog, path.position(float(value)))
+        if dialog is not None and path is not None:
+            self._place(dialog, path.position(float(value)))
 
     def _clear_slide(self) -> None:
         self._path = None
         self._settled_rect = None
-        self._placed = None
         self._slide_animation = self._retire(self._slide_animation)
+        if not self._swallow:
+            self._unwatch()
 
     def _animate(self, start: float, end: float, duration_ms: int, easing, step: Callable,
                  finished: Callable[[], None]) -> QVariantAnimation:
@@ -318,14 +308,17 @@ class SettingsWindowMotion(QObject):
 
     # ---------------------------------------------------------------------------------------------------- input
 
-    def _swallow_input(self, window) -> None:
-        self._release_input()
+    def _watch(self, window) -> None:
+        if window is self._watched:
+            return
+        self._unwatch()
         if window is not None:
             window.installEventFilter(self)
-            self._swallowing = window
+            self._watched = window
 
-    def _release_input(self) -> None:
-        window, self._swallowing = self._swallowing, None
+    def _unwatch(self) -> None:
+        window, self._watched = self._watched, None
+        self._swallow = False
         if window is not None:
             try:
                 window.removeEventFilter(self)
@@ -333,8 +326,14 @@ class SettingsWindowMotion(QObject):
                 pass
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802 (Qt)
-        # Installed only on the swallowed window, only while fading out.
-        return self._swallowing is not None and event.type() in _INPUT_EVENTS
+        # Installed on the dialog's native window only while sliding (presses settle the slide, then go on) or fading
+        # out (all input is swallowed).
+        if self._swallow:
+            return event.type() in _INPUT_EVENTS
+        if self.sliding and event.type() in _PRESS_EVENTS:
+            self._settle_slide()
+            self._maybe_settled()
+        return False
 
 
 __all__ = ["FADE_IN_MS", "FADE_OUT_MS", "SettingsWindowMotion"]

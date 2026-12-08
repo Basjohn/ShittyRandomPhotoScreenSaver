@@ -88,6 +88,13 @@ def test_a_neighbour_beside_only_part_of_the_edge_blocks_only_where_the_window_w
     assert choose_edge("top", under_neighbour, display, screens) == "bottom"
 
 
+def test_a_settled_rect_reaching_onto_another_screen_gets_no_slide():
+    display_1, display_2 = (0, 0, 2560, 1440), (2560, 0, 2560, 1440)
+    straddling = (2000, 300, 1100, 760)                               # mostly on DISPLAY1, partly on DISPLAY2
+    assert choose_edge("top", straddling, display_1, (display_1, display_2)) is None
+    assert choose_edge("top", straddling, display_1, (display_1,)) == "top"   # control: alone, it slides
+
+
 def test_the_overshoot_never_leaves_the_display():
     display = (0, 0, 2560, 1440)
     flush_bottom = (600, 1440 - 760, 1100, 760)

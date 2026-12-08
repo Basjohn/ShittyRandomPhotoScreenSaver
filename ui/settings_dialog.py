@@ -2705,6 +2705,8 @@ class SettingsDialog(QDialog):
         return screen.availableGeometry() if screen is not None else self.geometry()
 
     def _apply_maximized_geometry(self) -> None:
+        # A slide still running ends first: the normal rect kept for the restore is the settled one (Window Motion).
+        self._window_motion.settle()
         self._normal_geometry = self.geometry()
         self._is_maximized = True
         available = self._screen_available_rect()

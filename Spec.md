@@ -634,10 +634,12 @@ and one arriving during a fade-out ends it at once. However it closed, the hidde
 later show runs its motion again. **Slide** (Windows only): Settings enters from off screen past the chosen edge of
 the display holding its settled rect, 450 ms ease-out (cubic) to 10 logical px past that rect along its travel, then
 150 ms ease-in-out back: 600 ms, together with the fade-in. An edge shared with another monitor uses the nearest free
-edge (the opposite one, then the nearer of the two perpendicular ones); a display enclosed on all four sides, or a
-maximized Settings, gets no slide. The overshoot never leaves that display (it shrinks where Settings sits within
+edge (the opposite one, then the nearer of the two perpendicular ones); a display enclosed on all four sides, a
+Settings reaching onto another monitor, or a maximized Settings gets no slide. The overshoot never leaves that display (it shrinks where Settings sits within
 10 px of the far edge), so no part of the path crosses another monitor or a DPI boundary. Input is taken throughout;
-a move Settings did not make (a drag) ends the slide where it is. While Settings slides, what is placed from its rect
+a press anywhere on Settings (a drag, a resize grip, the maximize button, a click) or a maximize settles the slide at
+once, before it is handled, so every gesture starts from the settled rect; a move from elsewhere is overridden, and
+the slide always ends on the settled rect. While Settings slides, what is placed from its rect
 uses the settled one: the geometry a close saves and the Studio's anchor; the open's popups (the no-sources prompt)
 run once the open's motion ends. The Studio conceals Settings only once its motion settled (a running fade-in or
 slide ends at once at full opacity and the settled rect), so a Linux soft-hide saves and restores the final state.

@@ -71,8 +71,11 @@ def edge_order(preferred: str, settled: Rect, display: Rect) -> tuple[str, ...]:
 
 def choose_edge(preferred: str, settled: Rect, display: Rect, screens: Iterable[Rect]) -> str | None:
     """The nearest free edge in :func:`edge_order`: the first whose start rect lies on no other screen. None: the
-    display is enclosed for this rect (no slide)."""
+    display is enclosed for this rect, or the settled rect itself reaches onto another screen (no slide: its path
+    could not stay on one display)."""
     others = [tuple(screen) for screen in screens if tuple(screen) != tuple(display)]
+    if any(_overlaps(tuple(settled), other) for other in others):
+        return None
     for edge in edge_order(preferred, settled, display):
         start = start_rect(edge, settled, display)
         if not any(_overlaps(start, other) for other in others):
