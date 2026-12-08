@@ -226,14 +226,14 @@ def test_shared_closure_reports_only_needed_providers(tmp_path):
     assert result == (used,) and problems == []
 
 
-def test_target_selection_and_optional_job_are_platform_specific():
+def test_target_selection_and_default_cores_are_platform_specific():
     from tools import build_runner
     assert remote.module_target_for_source('native/core').key == 'native_module'
     assert remote.module_target_for_source('native/core', 'linux-x86_64') is TARGET
     assert TARGET.module_name == '_srpss_native_core'
     jobs = {job.key: job for job in build_runner.jobs_for_mode('github')}
-    assert jobs[TARGET.key].script.name == TARGET.workflow and not jobs[TARGET.key].default_selected
-    assert jobs['native_module'].script.name == 'native-module.yml' and not jobs['native_module'].default_selected
+    assert jobs[TARGET.key].script.name == TARGET.workflow and jobs[TARGET.key].default_selected     # both cores, 8 Dec
+    assert jobs['native_module'].script.name == 'native-module.yml' and jobs['native_module'].default_selected
 
 
 def test_missing_linux_workflow_only_disables_its_optional_row(monkeypatch):
