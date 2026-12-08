@@ -13,6 +13,8 @@ Linux only, development only. One owner for how a harness runs the unmodified
   SRPSS uses but advertises 4.5, so the child alone gets Mesa's version
   override. Real Linux GPU drivers (NVIDIA, radeonsi, iris) expose 4.6 natively;
   this override is a test-environment knob, never product configuration.
+* **Software, always.** The child is pinned to llvmpipe and lavapipe
+  (``MESA_SOFTWARE_RENDERING``) even where the shell selects a GPU route.
 
 Evidence from this path covers lifecycle, correctness and rendered pixels.
 It is never performance, frame pacing or Windows evidence.
@@ -57,6 +59,13 @@ if len(sys.argv) > 5 and sys.argv[5] == "native-smoke":
 
 # Lets Mesa llvmpipe create the production OpenGL 4.6 Core context (see module docstring).
 MESA_GL46_OVERRIDE = {"MESA_GL_VERSION_OVERRIDE": "4.6", "MESA_GLSL_VERSION_OVERRIDE": "460"}
+
+#: The headless route stays software whatever the shell exports: the Debian WSL2 profile selects the d3d12 GPU
+#: route (``GALLIUM_DRIVER=d3d12``) and dozen outranks lavapipe for Vulkan (Linux_Guide.md section 10).
+MESA_SOFTWARE_RENDERING = {
+    "GALLIUM_DRIVER": "llvmpipe",
+    "VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/lvp_icd.json",
+}
 
 #: The host desktop's compositor socket. Inherited (WSLg exports ``WAYLAND_DISPLAY=wayland-0``), Qt selects its
 #: Wayland platform over the private Xvfb ``DISPLAY`` and every child window opens on the visible desktop. A Wayland
@@ -116,9 +125,12 @@ def child_env(display: str, profile: Path, logs: Path) -> dict[str, str]:
         "XDG_DATA_HOME": str(profile / "data"),
         "XDG_STATE_HOME": str(profile / "state"),
         **MESA_GL46_OVERRIDE,
+        **MESA_SOFTWARE_RENDERING,
     }
-    # Windows-shaped variables must not leak in from a parent shell, nor the host desktop's display.
-    for name in ("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "QT_QPA_PLATFORM", *HOST_DESKTOP_VARIABLES):
+    # Windows-shaped variables must not leak in from a parent shell, nor the host desktop's display, nor the
+    # older Vulkan driver-list variable (VK_DRIVER_FILES above names lavapipe).
+    for name in ("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "QT_QPA_PLATFORM", "VK_ICD_FILENAMES",
+                 *HOST_DESKTOP_VARIABLES):
         env.pop(name, None)
     return env
 

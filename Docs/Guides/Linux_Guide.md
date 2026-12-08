@@ -264,6 +264,7 @@ Windows contract on any OS uses the `windows_platform` fixture or a stated skip
 | `[PLATFORM] Visualizer audio capture needs parec` | install `pulseaudio-utils` |
 | Qt `xcb` plugin errors | `scripts/linux/setup.sh --system-deps` installs the xcb libraries |
 | Settings looks flat/opaque | expected: Linux has no Glass/Acrylic compositor primitive (§5) |
+| WSLg `glxinfo -B` says llvmpipe | no DRI device under WSLg: the GPU route sets `GALLIUM_DRIVER=d3d12` (§10, GPU route) |
 
 
 ## 10. Debian WSL2 testing from the Windows agents
@@ -296,6 +297,43 @@ Only the lead requests required permissions/provisioning. Do not install another
 default WSL, Hyper-V, emulator or Windows graphics configuration. Microsoft references:
 [WSL commands](https://learn.microsoft.com/en-us/windows/wsl/basic-commands) and
 [filesystem placement](https://learn.microsoft.com/en-us/windows/wsl/filesystems).
+
+### GPU route (WSLg, provisioned 8 Dec)
+
+WSLg exposes the GPU as `/dev/dxg` (the Windows driver's user-mode libraries in `/usr/lib/wsl/lib`), never as a
+DRI render node, so Xwayland reports no DRI3 device and Mesa's loader falls back to its software path, whose
+default Gallium driver is llvmpipe; Vulkan has only lavapipe because Debian's `mesa-vulkan-drivers` (trixie 25.0.7
+and backports 26.1) does not build dozen. Nothing in the shell, `/etc/environment` or the repo forced software.
+The route, all inside Debian:
+
+- OpenGL: `/etc/profile.d/srpss-wsl-gpu.sh` exports `GALLIUM_DRIVER=d3d12` (unless already set) when `/dev/dxg`
+  exists, so every login shell (`wsl -d Debian`, `bash -l`) runs Mesa's d3d12 driver:
+  `D3D12 (NVIDIA GeForce RTX 4090)`, OpenGL 4.6 Core natively (no version override), on X11, Wayland and
+  surfaceless EGL. A `wsl.exe -- <command>` without a login shell does not read the profile: pass the variable.
+- Vulkan: dozen (`microsoft-experimental`) built from Debian's own `mesa 25.0.7-2+deb13u1` source into
+  `/opt/mesa-dzn`, registered by `/etc/vulkan/icd.d/dzn_icd.json`. `vulkaninfo --summary` lists
+  `Microsoft Direct3D12 (NVIDIA GeForce RTX 4090)` (Dozen, Vulkan 1.2, discrete) as GPU0 and lavapipe as GPU1;
+  Mesa's device-select layer puts the discrete GPU first. Dozen is not a conformant Vulkan 1.3 driver: a Vulkan
+  feature the product needs may still be missing there, and its result is GPU evidence only once checked.
+  A Debian Mesa upgrade leaves `/opt/mesa-dzn` at 25.0.7; rebuild it from the new source when they diverge.
+- Software for one command: `GALLIUM_DRIVER=llvmpipe` (OpenGL) and
+  `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json` (Vulkan). `LIBGL_ALWAYS_SOFTWARE=1` alone does not
+  undo `GALLIUM_DRIVER=d3d12`. The private Xvfb harnesses (`tools/linux_headless.py` `child_env`) set both
+  themselves, so software proofs stay software whatever the shell exports.
+- Check, without a window: `glxinfo -B`, `eglinfo -B -p surfaceless`, `vulkaninfo --summary` in a login shell.
+
+GPU-route runs are WSLg evidence (GPU through D3D12 translation), never native Linux driver or pacing evidence.
+
+### GODZIP Foundry Linux RUN
+
+The Foundry's RUN tab has a **Linux** toggle (left of Refresh CLI). On, RUN launches
+`wsl.exe -d Debian --cd /mnt/<drive>/<checkout> --exec /usr/bin/env GALLIUM_DRIVER=d3d12
+/mnt/<drive>/<checkout>/.venv-linux/bin/python <entrypoint> <flags> --log-dir=/mnt/<drive>/<checkout>/logs/linux`
+in its own console. This is the one deliberate exception to running against the shared checkout: an operator
+RUN of the working tree, not a proof. It needs `.venv-linux` in that checkout (`scripts/linux/setup.sh` run there
+from WSL, once; `setup.sh` also regenerates the Qt resource packs) and a Linux native module beside the Windows one
+for the native route. Its windows open on the desktop through WSLg. The automatic LOGZIP zips the loose files of
+`logs/linux` into `logs/evidence_chest` as `Linux_logs<HEAD>[n].zip`, a retention series of its own.
 
 ### Isolated source and testing
 
