@@ -230,6 +230,8 @@ class QuickDisplayVisualizerOwner:
     _ordinary_presentation_runtime: Any = None
     _expanded_overlays_drawn = False
     _expanded_display_style = "default"
+    # Mode preparation default (none held); the activation hook and _release_preparation own the instance value.
+    _preparation_held = False
     # Engine-worker path class defaults (in process until __init__ reads the path); the worker path owns the values.
     _engine_worker_admitted = False
     _retiring = False            # set first by retire(), joined or not (A9-L1)

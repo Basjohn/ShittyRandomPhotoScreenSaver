@@ -230,7 +230,7 @@ def test_waveforms_first_entry_never_imports_the_gl_renderer():
     # The GL renderer's modules read the same values from their owner.
     from rendering.quick.scene3d import ribbon_bursts, waveform, waveform_plan
 
-    assert waveform.SCENE_SAMPLES == waveform_plan.SCENE_SAMPLES == 4
+    assert waveform.SCENE_SAMPLES == waveform_plan.SCENE_SAMPLES == 2
     assert waveform.floor_vertices() == waveform_plan.floor_vertices()
     assert ribbon_bursts.BURST_QUAD == waveform_plan.BURST_QUAD
 

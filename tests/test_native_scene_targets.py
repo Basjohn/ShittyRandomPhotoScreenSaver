@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS, scene_samples
+from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS, SCENE_SAMPLES_MAX, scene_samples
 from rendering.native import loader
 from rendering.native.mode import CapturePass, ModePass, ModeTarget, PassOutput, PassSampler, TargetAttachment, \
     program_json
@@ -153,15 +153,16 @@ def test_every_visualizer_request_is_its_former_expression(tier):
     for smooth in (False, True):
         parameters = {"scene3d_detail": tier, "extruded_spectrum_smooth_edges": smooth,
                       "extruded_spectrum_face_mirror": 0.5, "backdrop": None}
-        assert extruded_quality(parameters)[0] == detail.overlay_samples * (2 if smooth else 1)
-    # Declared fixed requests ignore the tier (D14 choice D).
-    assert scene_samples(detail, fixed=4) == 4 and scene_samples(detail, fixed=1) == 1
+        assert extruded_quality(parameters)[0] == (detail.overlay_samples if smooth else min(1, detail.overlay_samples))
+    # Declared fixed requests ignore the tier (D14 choice D); every request is at most SCENE_SAMPLES_MAX (8 Dec).
+    assert scene_samples(detail, fixed=2) == 2 and scene_samples(detail, fixed=1) == 1
+    assert scene_samples(detail, fixed=8) == SCENE_SAMPLES_MAX == 2 and detail.overlay_samples <= SCENE_SAMPLES_MAX
 
 
 def test_the_fixed_requests_are_declared_once_through_the_owner():
     from rendering.quick.scene3d import waveform
 
-    assert waveform.SCENE_SAMPLES == scene_samples(None, fixed=4)
+    assert waveform.SCENE_SAMPLES == scene_samples(None, fixed=2) == 2
     with pytest.raises(ValueError):
         scene_samples(None)                                                     # a tier request needs its tier
 

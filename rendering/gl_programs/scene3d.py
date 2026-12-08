@@ -78,9 +78,14 @@ class Scene3DDetail:
 # draw straight into Quick's. High and Balanced honour each transition's post-effect
 # settings; Performance and KAK none. KAK keeps only the essential: no optional effect, and
 # every density at its lowest bounded setting.
+#: A Visualizer scene target's most samples (the operator, 8 Dec 2026: "even just going to 2x MSAA maximum would be a
+#: gain if nothing breaks"; nothing broke: Docs/Future_Work/Native_Core_P3_Decisions.md D14 point 7's amendment).
+#: Transitions keep their own Antialiasing choice and the tier's ``samples``.
+SCENE_SAMPLES_MAX = 2
+
 SCENE3D_DETAIL_TIERS: dict[str, Scene3DDetail] = {
     "High": Scene3DDetail("High", 4, True, 1.0, post_effects=True, grid_cells=192,
-                          overlay_samples=4, reflections=True),
+                          overlay_samples=SCENE_SAMPLES_MAX, reflections=True),
     "Balanced": Scene3DDetail("Balanced", 0, True, 0.6, post_effects=True, grid_cells=128,
                               overlay_samples=2, reflections=True),
     "Performance": Scene3DDetail("Performance", 0, False, 0.3, grid_cells=64, reflections=True),
@@ -112,19 +117,20 @@ def scene3d_samples(detail: Scene3DDetail, choice: object) -> int:
     return detail.samples
 
 
-def scene_samples(detail: Scene3DDetail | None, *, overlay_factor: int = 1, fixed: int | None = None,
-                  at_least: int = 0) -> int:
+def scene_samples(detail: Scene3DDetail | None, *, fixed: int | None = None, at_least: int = 0) -> int:
     """The one owner of a Visualizer scene target's requested multisampling (N3.1, decision D14 point 7; a transition's
-    request is :func:`scene3d_samples`, its Antialiasing choice or the tier's): the tier's ``overlay_samples`` times
-    the mode's declared ``overlay_factor`` (Extruded Spectrum's Smooth Edges doubles it), or the mode's declared
-    ``fixed`` count (Waveform Ribbon's 4, the Oscilloscope's 1: kept as declared, choice D), at least ``at_least``.
+    request is :func:`scene3d_samples`, its Antialiasing choice or the tier's): the tier's ``overlay_samples``, or the
+    mode's declared ``fixed`` count (Waveform Ribbon's 2, the Oscilloscope's 1: declared, choice D), at least
+    ``at_least``.
     This is the request; the native core clamps it to what the device supports (``scene_targets.h``), the Python
-    renderer's ``SceneTarget`` to the GL limits."""
+    renderer's ``SceneTarget`` to the GL limits. At most ``SCENE_SAMPLES_MAX`` (8 Dec 2026, D14 point 7's amendment)."""
     if fixed is not None:
-        return max(int(at_least), int(fixed))
-    if detail is None:
+        requested = int(fixed)
+    elif detail is None:
         raise ValueError("a tier-derived sample request needs the 3D Detail tier")
-    return max(int(at_least), int(detail.overlay_samples) * int(overlay_factor))
+    else:
+        requested = int(detail.overlay_samples)
+    return min(SCENE_SAMPLES_MAX, max(int(at_least), requested))
 
 
 def scene3d_post_effect(detail: Scene3DDetail, choice: object) -> bool:

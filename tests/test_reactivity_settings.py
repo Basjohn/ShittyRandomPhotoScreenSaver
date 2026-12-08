@@ -130,12 +130,13 @@ def test_actual_owner_initial_and_target_activation_select_native_program_sample
             return variant(snapshot),scene.samples
         expected=scene_samples(scene3d_detail(tier),at_least=1)
         assert samples()==((expected,),expected)
-        if tier!='High':
-            assert expected!=scene_samples(scene3d_detail('High'),at_least=1)
+        # The target tier's count differs, so only a replaced presentation passes.
+        other='High' if tier=='Performance' else 'Performance'
+        assert expected!=scene_samples(scene3d_detail(other),at_least=1)
         # A target activation must replace stale presentation state as the
         # initial binding does; the stripped logical config cannot do this.
         apply_presentation_vis_mode_kwargs(owner.controller.presentation_state,
-                                          {'scene3d_detail':'Performance' if tier=='High' else 'High'})
+                                          {'scene3d_detail':other})
         inputs=gate.activation_inputs(rig.widgets,mode,acceptance_presentation=selected.presentation)
         assert 'scene3d_detail' not in inputs['resolved_activation'].resolved_config
         assert owner.request_preset_change(mode,**inputs)

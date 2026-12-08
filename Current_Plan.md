@@ -445,17 +445,21 @@ Checklist
       1x on a quiet GPU (gpu_frame with PresentMon GPUBusy; the 15 Nov figure, 0.4-0.6 ms for 4x over 1x, was
       a plane, not EB's per-sample OIT resolve or Neon Lake's three-output target), then the default with the
       operator.
-    - [ ] Decided 8 Dec (the operator: "even just going to 2x MSAA maximum would be a gain if nothing breaks"):
-      2x is the visualizers' most. High's `overlay_samples` 4 -> 2 (EB, Neon Lake, Sphere); Extruded Spectrum's
-      Smooth Edges is capped at 2 (High x2 is 8x today); Waveform's fixed 4 -> 2. Before the flip: 2x stills of
-      the three modes not yet compared (Sphere; Extruded Spectrum 8x against 2x; Waveform, whose edge-on sheets are
-      the most sample-sensitive content: its minimum width in `ribbon.py:301` assumes MSAA, not four samples).
-      After it: each changed mode's P re-baselined with this reason, the 4K GPU gain measured per mode. The
-      Anti-aliasing row (Auto / Off / 2x / 4x) stays 8.10c's. Not TAA (motion vectors for every procedural
-      surface, ghosting on beat-driven flashes, history breaks the deterministic stores; temporal AA belongs to
-      DLSS/FSR's admitted modes); not SMAA as a default (an added pass that softens stars, sparks and distant
-      bubbles and shimmers in motion). Neon Lake's stair-steps are its ray-marched surface, which no MSAA count
-      touches: analytic (fwidth) antialiasing there, inside 8.3.
+    - [~] 2x is the visualizers' most (the operator, 8 Dec: "even just going to 2x MSAA maximum would be a gain if
+      nothing breaks"; rule: `Docs/Future_Work/Native_Core_P3_Decisions.md` D14 point 7's amendment). Landed:
+      `scene3d.SCENE_SAMPLES_MAX` 2, enforced by `scene_samples`; High's `overlay_samples` 2 (EB, Neon Lake, Sphere);
+      Waveform's fixed 2; Extruded Spectrum's Smooth Edges the tier's count on, single-sampled off (a factor under a
+      2x cap had no effect). Transitions keep their Antialiasing choice. Checked first (`more/` beside the first
+      evidence): no mode breaks; Sphere, Waveform and Extruded Spectrum (from 8x) slightly softer, dotted edge
+      pixels; Waveform's edge-on sheets continuous at 2x. 4K Vulkan, whole frame (`native_stream_cost`, hidden host):
+      EB 7.30 -> 7.01 ms, Neon Lake 3.11 -> 2.76, Waveform 3.59 -> 3.22, Extruded Spectrum 0.186 -> 0.102 (from
+      8x), Sphere 0.229 -> 0.203; three runs ramped their clock (relative figures). Pending: EB's, Neon Lake's,
+      Sphere's and Extruded Spectrum's stored P re-baselined with this reason (Waveform's waits on its
+      non-reproducible frame, below). Not TAA (motion vectors for every procedural surface, ghosting on beat-driven
+      flashes, history breaks the deterministic stores; temporal AA belongs to DLSS/FSR's admitted modes); not SMAA
+      as a default (an added pass that softens stars, sparks and distant bubbles and shimmers in motion). Neon
+      Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
+      antialiasing there, inside 8.3.
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
     route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
     lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial

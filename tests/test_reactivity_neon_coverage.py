@@ -51,7 +51,8 @@ def test_named_edges_and_static_authored_terrain_reach_real_predicate_and_builde
     configuration = settings.resolved_configuration(MODE, run)
     edge = settings.SETTING_EDGES[MODE][run]
     grown = edge['shockwave_grid_terrain'].policy == 'stored'
-    expected = (4, edge['shockwave_grid_glow'] > 0, edge['shockwave_grid_sky_enabled'],
+    from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
+    expected = (scene_samples(scene3d_detail(store.CANONICAL_DETAIL)), edge['shockwave_grid_glow'] > 0, edge['shockwave_grid_sky_enabled'],
         edge['shockwave_grid_sun_enabled'], edge['shockwave_grid_sun_rays_enabled'],
         edge['shockwave_grid_wire_display'] != 'Glass', edge['shockwave_grid_water_lines'] > 0,
         edge['shockwave_grid_water_reflection'] > 0, grown)

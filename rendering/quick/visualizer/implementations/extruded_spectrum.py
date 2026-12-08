@@ -35,14 +35,15 @@ _MAX_BARS = SPECTRUM_MAX_BARS
 
 def extruded_quality(parameters) -> tuple[int, float]:
     """(samples, Mirror Faces strength) for the activation's 3D Detail tier: the tier's overlay
-    multisampling, doubled by Smooth Edges; Mirror Faces off where the tier has no reflections or
+    multisampling with Smooth Edges on, single-sampled with it off (8 Dec 2026: at most 2x, so a factor had no effect); Mirror Faces off where the tier has no reflections or
     no wallpaper is there to reflect (the ``backdrop`` parameter)."""
     detail = scene3d_detail(parameter(parameters, "scene3d_detail"))
     smooth = bool(parameter(parameters, "extruded_spectrum_smooth_edges"))
     mirror = float(parameter(parameters, "extruded_spectrum_face_mirror")) if detail.reflections else 0.0
     if parameter(parameters, "backdrop") is None:
         mirror = 0.0
-    return scene_samples(detail, overlay_factor=2 if smooth else 1), mirror
+    samples = scene_samples(detail)
+    return (samples if smooth else min(1, samples)), mirror
 
 
 def extruded_bar_records(levels, peaks, count: int, order=None) -> bytes:

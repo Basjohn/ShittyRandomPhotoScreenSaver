@@ -535,7 +535,8 @@ def _es_variants() -> dict[tuple, str]:
     from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 
     detail = scene3d_detail(CANONICAL_DETAIL)
-    samples = sorted({scene_samples(detail, overlay_factor=factor) for factor in (1, 2)})
+    tier = scene_samples(detail)
+    samples = sorted({tier, min(1, tier)})                  # Smooth Edges on and off (8 Dec: no factor)
     return {(sample, bars, reflection, ghost):
             ('transparent negative: no material draw' if bars is None and not reflection and not ghost else
              f'{bars or "no base bars"}; reflection {reflection}; ghost {ghost}')

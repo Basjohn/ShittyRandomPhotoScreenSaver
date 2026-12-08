@@ -34,9 +34,10 @@ HISTORY_X_MIRROR.setflags(write=False)
 # The scene's own constants, owned here (GL-free) so the native route's program and resources never import the Python
 # renderer's GL modules: ``scene3d.waveform`` and ``scene3d.ribbon_bursts`` pull PyOpenGL and the GL programs, ~0.7 s
 # cold on the GUI thread at Waveform's first entry (step 6, D1 8 Dec). Those modules import them from here.
-# The scene target's multisampling: Waveform Ribbon's declared fixed request (N3.1, D14 choice D: 4 whatever the tier),
-# through the one sampling owner.
-SCENE_SAMPLES = scene_samples(None, fixed=4)
+# The scene target's multisampling: Waveform Ribbon's declared fixed request (N3.1, D14 choice D: whatever the tier),
+# through the one sampling owner; 2 since 8 Dec 2026 (the visualizers' most; its edge-on sheets stay continuous: the
+# minimum width in ``ribbon.py`` needs multisampling, not four samples).
+SCENE_SAMPLES = scene_samples(None, fixed=2)
 #: The sparks' quad: four corners (x, y) of a triangle strip over the unit square (the native core's ``burst_quad``).
 BURST_QUAD = (0., 0., 1., 0., 0., 1., 1., 1.)
 

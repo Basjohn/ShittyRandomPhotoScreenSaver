@@ -1518,6 +1518,14 @@ to the GL limits.
    is reported in the content's state. The Python renderer keeps its GL clamp until it retires. Waveform's 4 and the
    Oscilloscope's 1 stay declared fixed requests (choice D: no pixel moves); whether they follow the tier is an operator
    look and cost question for later, and blocks nothing.
+   *Amended 8 Dec 2026 (the operator: "even just going to 2x MSAA maximum would be a gain if nothing breaks"):* a
+   Visualizer's request is at most 2 (`SCENE_SAMPLES_MAX`, enforced by the same owner). High's `overlay_samples` is 2,
+   as Balanced's; Waveform's fixed count is 2; Extruded Spectrum's Smooth Edges is the tier's count on, single-sampled
+   off (no factor: doubling a 2x cap would leave the switch without effect). Transitions keep their own Antialiasing
+   choice and tier `samples`. Evidence (`visualizers/msaa_2x_vs_4x/20261208`): no mode breaks; 2x against the old count
+   is equivalent (EB) or slightly softer (Neon Lake, Sphere, Waveform, Extruded Spectrum from 8x); edge-on Waveform
+   sheets stay continuous; at 4K on Vulkan the frame saves 0.29 ms (EB), 0.35 (Neon Lake), 0.37 (Waveform), 0.08
+   (Extruded Spectrum), 0.03 (Sphere). The per-mode Anti-aliasing row (Auto / Off / 2x / 4x) is plan 8.10c's.
 8. *Multisampled targets resolve first* (D5.6 row 7): each attachment a sampler reads gets a resolve texture
    (`QRhiColorAttachment::setResolveTexture`), and depth a depth resolve (`setDepthResolveTexture`, where the device
    reports `QRhi::ResolveDepthStencil`; one sample's depth, not the nearest; choice E; **the depth half is superseded

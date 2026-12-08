@@ -28,8 +28,8 @@ def test_named_settings_reach_every_high_tuple_through_actual_capture_and_builde
     configuration = settings.resolved_configuration(MODE, run)
     edge = settings.SETTING_EDGES[MODE][run]
     alpha = edge['extruded_spectrum_bar_fill_color'].alpha
-    expected = (scene_samples(scene3d_detail(configuration.presentation.scene3d_detail),
-                              overlay_factor=2 if edge['extruded_spectrum_smooth_edges'] else 1),
+    tier = scene_samples(scene3d_detail(configuration.presentation.scene3d_detail))
+    expected = (tier if edge['extruded_spectrum_smooth_edges'] else min(1, tier),
                 {255: 'opaque', 128: 'translucent', 0: None}[alpha],
                 edge['extruded_spectrum_reflection'] > 0, edge['extruded_spectrum_ghosting_enabled'])
     actual = store._es_variant_of_configuration(configuration)
@@ -196,7 +196,7 @@ def test_coverage_reuses_the_registered_production_snapshot_predicate(monkeypatc
     configuration = _configuration(extruded_spectrum_smooth_edges=False)
     actual = store._es_variant_of_configuration(configuration)
     assert len(seen) == 1 and seen[0].logical.common.bar_count > 0
-    assert actual[0] == 4
+    assert actual[0] == 1  # Smooth Edges off renders single-sampled (D14 point 7).
 
 
 
