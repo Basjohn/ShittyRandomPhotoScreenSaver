@@ -32,7 +32,7 @@ def test_floor_and_mist_ranges_follow_passage_independently_of_light_routing():
     values['waveform_ribbon_floor_brightness']=[.2,2.]
     values['waveform_ribbon_fog_density']=[.01,.1]
     config=CompiledWaveformSettings(values);model=WaveformDynamics(config.controls)
-    for _ in range(64):model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)
+    while not model.ready:model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)  # primed, no more
     quiet=config.scene(model.snapshot())
     for _ in range(90):snapshot=model.advance(1/90,bands=(.8,.7,.6),intensity=.9,presence=1.)
     hot=config.scene(snapshot)

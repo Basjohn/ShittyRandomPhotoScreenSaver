@@ -20,7 +20,7 @@ def settings():
 def observed(values,snapshot=None):
     config=CompiledWaveformSettings(values);model=WaveformDynamics(config.controls)
     if snapshot is None:
-        for _ in range(64):model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)
+        while not model.ready:model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)  # primed, no more
         for index in range(60):
             snapshot=model.advance(1/90,bands=(.45,.5,.55),intensity=.5,presence=1.,hit=.8 if index in (20,50) else 0.)
     scene=config.scene(snapshot)

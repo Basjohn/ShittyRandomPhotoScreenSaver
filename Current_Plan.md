@@ -308,7 +308,9 @@ Checklist
     switch 1599 -> 1060 ms; the others as before (sphere 88, Extruded Spectrum 95, Neon Lake 248, EB 299, spectrum 71,
     oscilloscope 87, bubble 102, devcurve 85). What remains of Waveform's is no GUI work (no GUI-thread Python run of
     30 ms) but Qt's own render pass stalling 248 ms at the program change, the Neon Lake/EB class (the box below).
-    Pending: its audit.
+    Audited 8 Dec (Sonnet): sound (priming returns before time advances; nothing reads the old rate). Onsets are now
+    admitted from the 8th step, not the 64th (the intended gain; the model's reaction from ready is unchanged); three
+    tests that primed a fixed 64 steps now prime until ready.
   - [~] PyOpenGL contamination of the native path (operator 8 Dec: "improving architecture, not leaving debt"). The D1
     import trace over all nine modes (`visualizers/devcurve/import_trace/20261208_gl_importers_all_modes_d1`, every
     module that imports PyOpenGL logged even when already loaded): the 2D modes (spectrum, oscilloscope, bubble,
@@ -334,7 +336,10 @@ Checklist
     the app's ThreadManager IO pool (the owner keeps the manager `configure` gives it; none, nothing is prepared),
     and a request for another mode drops an untaken preparation (`MODE_DISCARD`: a superseded Waveform request held
     its decoded floor maps until the next Waveform entry; a test's leftover found it).
-    Pending: a D1 run of all nine modes with the importer trace (startup without `OpenGL.GL`), its audit; then
+    Audited 8 Dec (Sonnet): moved code identical, the bucket rule equal, no import cycle; the guard's analysis
+    hardened from its findings (a package's relative imports anchor at the package, an import names its parent
+    packages, module-level `try`/`if` imports count; controls for each). Pending: a D1 run of all nine modes with
+    the importer trace (startup without `OpenGL.GL`); then
     PyOpenGL's remaining consumers (`main.py`'s `gl_error_policy`, `offscreen_target`, `mip_chain`, the
     `scene3d` GL classes and their tools, labs and harnesses) audited for whether it can leave the product.
   - [ ] Neon Lake and Extruded Bubble entries (D1): the native draw pauses ~265 ms and Qt's own render pass ~145 ms
@@ -460,8 +465,10 @@ Checklist
     sharp beside its blurred, faded partner; after, the formation blurred and faded as one, every changed pixel inside
     it (the ordinary bubble beside it unchanged). The stored P compare with the fade alone changed that one frame of
     4660. Tests: `test_a_formation_pops_and_retires_as_one` (pop and leave, one opacity step for step; an unfused
-    control), the prune test exercising removal directly; EB's 63 simulation and shader files green. Pending: EB's
-    L and P re-baselined with this reason, the audit.
+    control), the prune test exercising removal directly; EB's 63 simulation and shader files green. Audited 8 Dec
+    (Sonnet): sound but for a leaving formation whose members' alphas differ (one fused while fading in): the dimmer
+    reached zero and was pruned first. Fixed: a leaving formation's members fade in proportion, all gone at the same
+    step (the test covers alpha .7 for pop and leave). Pending: EB's L and P re-baselined with this reason.
 - [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness; remaining
   mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
@@ -545,9 +552,11 @@ Checklist
   (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion. 8 Dec: it
   predates step 6 (both 7 Dec suites fail it: bubble, oscilloscope, Extruded Spectrum, sphere); 2 of 10 alone.
 - [ ] Waveform's stored layer L (side defect, 8 Dec): with priming forced back to 4 knots a step, Waveform still
-  differs from `waveform_ribbon_L.json.xz` (stored 1 Dec) at input 63 (blocks), so the store went stale before the
-  priming change (the 2 Dec commits or the floor cache's new block member `uFloorCache`, 03209db13): attribute it
-  (a stash of the split rules the split out), then re-baseline L and P with priming 32 and record both reasons.
+  differs from `waveform_ribbon_L.json.xz` (stored 1 Dec) at input 63, its first drawn input, so the store went
+  stale before the priming change. Attributed 8 Dec: the record and block columns differ (settings and card equal),
+  and the floor cache (03209db13) added record members (`waveform_native_schema.py`, `waveform_native_members.py`)
+  and its block member without re-baselining: a layout change, the logic proved by its own audit. Next: re-baseline
+  L and P with both reasons (the floor cache's record, priming 32), after EB's capture.
 - [~] Resource packs Qt refused (side defect, 8 Dec; 16 suite reds: Guided Setup, onboarding paint, qrc assets):
   `onboarding_assets.rcc` (13:49, the Linux/WSL work's hour) carried rcc's header flag 0x04, zstd, which the Windows
   wheels' Qt cannot read; its provenance called it current because the toolchain identity names package versions,
@@ -558,7 +567,8 @@ Checklist
   packs stay generated and ignored (30 MB recompressed per asset change would bloat history and be a second, stale
   truth); `tests/conftest.py` builds a missing pack at session start (proved: both removed, one session rebuilt them,
   schema 3, zlib, registering). Tests: the real-rcc fixture's header and registration, the own-pack default.
-  Pending: its audit.
+  Audited 8 Dec (Sonnet): conftest also rebuilds a present pack whose provenance schema is older (proved), and a
+  failed build warns instead of aborting every session.
 - Evidence folders hold no runnable `.py`: `test_no_srpss_environment_reads` scans the whole tree, so a measurement
   script kept as evidence is stored `.py.txt` (8 Dec: the import trace's `sitecustomize.py`).
 

@@ -17,7 +17,7 @@ def test_three_card_state_migrates_once_preserving_identity_values_and_visible_c
     config=CompiledWaveformSettings(values)
     assert config.controls.count==3 and len(config.controls.cards)==4
     model=WaveformDynamics(config.controls)
-    for _ in range(64):snapshot=model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)
+    while not model.ready:snapshot=model.advance(1/90,bands=(0.,0.,0.),intensity=0.,presence=0.)  # primed, no more
     paths=np.frombuffer(snapshot.packet.payload,np.float32).reshape(4,-1,4)
     assert (paths[:3,2,3]>0).all() and paths[3,2,3]==0.
     for _ in range(180):snapshot=model.advance(1/90,bands=(.8,.7,.6),intensity=.9,presence=1.,

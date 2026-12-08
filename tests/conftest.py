@@ -298,20 +298,32 @@ def pytest_collection_modifyitems(config, items):
 
 def _ensure_resource_packs() -> None:
     """The binary Qt resource packs are generated and gitignored (34 MB, recompressed on every asset change), so a
-    fresh checkout or worktree has none and every UI import fails. A missing pack is built here once from the
-    manifests (``tools/regen_qrc.py``, the selected toolchain, provenance and all); a present one is left alone (its
-    staleness is ``test_qt_resource_assets``'s). Two sessions starting together in a fresh worktree may both build: the
-    loser's publish can fail on the winner's registered file, and is fine once every pack exists."""
+    fresh checkout or worktree has none and every UI import fails. A pack that is missing, or whose provenance schema
+    is older than ``regen_qrc``'s (schema 2 may be zstd, which the Windows Qt refuses), is built here once from the
+    manifests (``tools/regen_qrc.py``: the selected toolchain, a temporary file and an atomic replace). A current one
+    is left alone without a toolchain probe (its content staleness is ``test_qt_resource_assets``'s). A build that
+    fails warns and lets the session run: only the tests that need the packs fail, with the registration's message.
+    Two sessions starting together may both build; the loser's publish can fail on the winner's registered file."""
+    import json
+    import warnings
+
     from tools import regen_qrc
 
+    def needs_build(target) -> bool:
+        try:
+            provenance = json.loads(target.provenance_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return True
+        return not target.output_path.is_file() or provenance.get("schema") != regen_qrc._PROVENANCE_SCHEMA
+
     targets = regen_qrc.resource_targets()
-    if all(target.output_path.is_file() for target in targets):
+    if not any(needs_build(target) for target in targets):
         return
     try:
         regen_qrc.ensure_qrc_targets_current(python_executable=sys.executable, targets=targets)
-    except regen_qrc.QrcRegenerationError:
-        if not all(target.output_path.is_file() for target in targets):
-            raise
+    except regen_qrc.QrcRegenerationError as exc:
+        if any(needs_build(target) for target in targets):
+            warnings.warn(f"resource packs could not be built ({exc}); UI tests will fail to register them")
 
 
 def pytest_sessionstart(session):

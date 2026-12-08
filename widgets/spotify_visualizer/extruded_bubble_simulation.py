@@ -1034,8 +1034,11 @@ class ExtrudedBubbleSimulation:
         bx, by, bz = (h + WORLD_MARGIN for h in WORLD_HALF)
         # A formation is one body (operator, 8 Dec: formations never unfuse, so pops and lifetime are shared): a member
         # that pops (a Pop collision picks one member) or leaves (water surface, end plane, world edge: per member)
-        # takes every member with it at this same step, so no fused surface ever fades on one side.
+        # takes every member with it at this same step, so no fused surface ever fades on one side. A leaving formation's
+        # members fade in proportion (a member fuses at alpha >= 0.6, maybe still fading in): every one reaches zero at
+        # the same step, never the dimmer one pruned while its partner still shows.
         by_ident = {b.ident: b for b in self._bubbles} if self._clusters else {}
+        leave_share: dict[int, float] = {}
         for cluster in self._clusters.values():
             members = [by_ident[i] for i in cluster.members if i in by_ident]
             popping = max((m.popping for m in members), default=-1.0)
@@ -1045,8 +1048,11 @@ class ExtrudedBubbleSimulation:
                         m.pop_alpha, m.popping = m.alpha, popping
             elif any(m.leaving or abs(m.x - cx) > bx + (r := m.current_radius) or abs(m.y - cy) > by + r
                      or abs(m.z - cz) > bz + r or (surface_scene and m.y - r > WATER_SURFACE_Y) for m in members):
+                lead = max(m.alpha for m in members)
                 for m in members:
                     m.leaving = True
+                    if 0.0 < m.alpha < lead:
+                        leave_share[m.ident] = m.alpha / lead
         for b in self._bubbles:
             if b.popping >= 0.0:
                 b.popping += dt
@@ -1055,7 +1061,8 @@ class ExtrudedBubbleSimulation:
             elif b.leaving or (abs(b.x - cx) > bx + (r := b.current_radius) or abs(b.y - cy) > by + r
                                or abs(b.z - cz) > bz + r or (surface_scene and b.y - r > WATER_SURFACE_Y)):
                 b.leaving = True
-                b.alpha = max(0.0, b.alpha - dt / _FADE_OUT)
+                share = leave_share.get(b.ident)
+                b.alpha = max(0.0, b.alpha - dt / _FADE_OUT if share is None else b.alpha - dt / _FADE_OUT * share)
             else:
                 b.alpha = min(1.0, b.alpha + dt / _FADE_IN)
             if b.alpha > 0.0 or (b.popping < 0.0 and not b.leaving):
