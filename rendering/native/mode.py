@@ -189,6 +189,19 @@ class PassSampler:
                 "mips": self.mips}
 
 
+def _one_state_per_texture(samplers: tuple[PassSampler, ...], what: str) -> None:
+    """A pass (or compute entry) binds each texture with one sampler state. OpenGL keeps sampler state on the texture
+    (Qt applies a combined sampler's state with glTexParameteri), so two samplers of one texture with different states
+    both read with whichever was applied last: Waveform's floor pre-pass read its mipped reflection without mips on
+    OpenGL (8 Dec). An unread placeholder takes the bound texture's own state."""
+    seen: dict[str, PassSampler] = {}
+    for sampler in samplers:
+        first = seen.setdefault(sampler.texture, sampler)
+        if (first.filter, first.wrap, first.mips) != (sampler.filter, sampler.wrap, sampler.mips):
+            raise ValueError(f"{what}: {first.name} and {sampler.name} bind texture {sampler.texture!r} with different "
+                             f"sampler states (OpenGL keeps one state per texture)")
+
+
 @dataclass(frozen=True)
 class TargetAttachment:
     """N3.1: one colour attachment of a scene target: its name, its format, the value its clearing draw writes and,
@@ -509,6 +522,7 @@ class ModePass:
 
     def __post_init__(self) -> None:
         _blend_declaration(self.blend)
+        _one_state_per_texture(self.samplers, f"pass {self.name!r}")
         if self.face is not None and not (0 <= int(self.face) < CUBE_FACES and self.viewport == "content"
                                           and (self.geometry is None or self.geometry.cull == "none")):
             raise ValueError(f"a cube face is 0 to {CUBE_FACES - 1}, drawn unculled over the content viewport")
@@ -706,6 +720,7 @@ class ComputePass:
     readback: str | None = None
 
     def __post_init__(self) -> None:
+        _one_state_per_texture(self.samplers, f"compute entry {self.name!r}")
         if self.readback is not None and self.trigger != "once":
             raise ValueError("a readback is a \"once\" entry's (a check)")
         if (self.groups is None) == (self.over is None):

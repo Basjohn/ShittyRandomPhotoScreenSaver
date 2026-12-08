@@ -234,6 +234,24 @@ def test_the_face_declares_samplers_only_for_a_pass_that_binds_them():
             PassSampler("uOldTex", "old", **bad)
 
 
+def test_a_pass_binds_each_texture_with_one_sampler_state():
+    """OpenGL keeps sampler state on the texture: two samplers of one texture with different states in one pass read
+    with whichever Qt applied last (8 Dec, Waveform's floor pre-pass). One state per texture is admitted."""
+    from rendering.native.mode import ComputePass, ModePass, PassSampler
+
+    mipped = PassSampler("uReflection", "reflection", "linear", "clamp", "linear")
+    same = PassSampler("uSpecular", "reflection", "linear", "clamp", "linear")
+    ModePass("floor", b"x", "replace", (mipped, same, PassSampler("uOther", "other")))
+    ComputePass("blur", b"", groups=(1, 1, 1), samplers=(mipped, same))
+    for other in ({"mips": "none"}, {"filter": "nearest"}, {"wrap": "repeat"}):
+        unmipped = PassSampler("uSpecular", "reflection", **{"filter": "linear", "wrap": "clamp", "mips": "linear",
+                                                            **other})
+        with pytest.raises(ValueError, match="uReflection and uSpecular"):
+            ModePass("floor", b"x", "replace", (mipped, unmipped))
+        with pytest.raises(ValueError, match="different sampler states"):
+            ComputePass("blur", b"", groups=(1, 1, 1), samplers=(mipped, unmipped))
+
+
 def test_the_harness_measures_see_a_level_and_a_flip():
     import numpy as np
 

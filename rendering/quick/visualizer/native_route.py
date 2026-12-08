@@ -31,6 +31,7 @@ new frame). Each is armed for one firing and re-runs the item's update.
 """
 from __future__ import annotations
 
+import dataclasses
 import struct
 import uuid
 import weakref
@@ -484,27 +485,32 @@ def waveform_program(variant: tuple) -> dict:
     # The scene: opaque colour, emission added (``SceneTarget.emission_writes``).
     opaque = (PassOutput(True, replace), PassOutput(True, add))
     lit = (PassOutput(True, light), PassOutput(True, add))
+    reflection = PassSampler("uReflection", f"{WAVEFORM_REFLECTION}.colour", "linear", "clamp", "linear")
     floor_samplers = lambda specular: (  # noqa: E731
         PassSampler("uAlbedo", "albedo", "linear", "repeat", "linear"),
         PassSampler("uSlope", "slope", "linear", "repeat", "linear"),
-        PassSampler("uReflection", f"{WAVEFORM_REFLECTION}.colour", "linear", "clamp", "linear"),
+        reflection,
         PassSampler("uRoughness", "roughness", "linear", "repeat", "linear"),
-        PassSampler("uSpecular", specular, **linear),
+        specular,
         fog_sampler(""), give_sampler, PassSampler("uBodyField", "field", **linear))
     passes += [
         ModePass("sky", pack("waveform_sky.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
                  samplers=(fog_sampler(""),),
                  geometry=PassGeometry(pack("waveform_sky.vert"), vertices=3, instances="fog_draws")),
         # The reflection term alone into its own target (it never reads the target it draws: its uSpecular is the
-        # reflection, unread in this mode); drawn only for a scene past the pre-pass height.
+        # reflection, unread in this mode, with the reflection's own sampler state: OpenGL keeps one state per texture,
+        # and an unmipped uSpecular there read uReflection without mips, 8 Dec); drawn only for a scene past the
+        # pre-pass height.
         ModePass("floor_prepass", pack("waveform_floor_prepass.frag"), replace, target=WAVEFORM_PREPASS,
-                 outputs=(PassOutput(True, replace),), samplers=floor_samplers(f"{WAVEFORM_REFLECTION}.colour"),
+                 outputs=(PassOutput(True, replace),),
+                 samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular")),
                  geometry=PassGeometry(pack("waveform_floor_prepass.vert"), vertices="mesh", mesh="floor",
                                        instances="floor_prepass_draws", storage=(("Paths", "ribbon_knots"),))),
         # The floor reads its pre-pass (uSpecMode 2) or evaluates the reflection term itself (0, the pre-pass target
         # one texel, bound and never read).
         ModePass("floor", pack("waveform_floor.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
-                 depth_test="less", depth_write=True, samplers=floor_samplers(f"{WAVEFORM_PREPASS}.colour"),
+                 depth_test="less", depth_write=True,
+                 samplers=floor_samplers(PassSampler("uSpecular", f"{WAVEFORM_PREPASS}.colour", **linear)),
                  geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
                                        storage=(("Paths", "ribbon_knots"),)))]
     passes += [ribbon("ribbon_body", "waveform_ribbon_body.frag", "", WAVEFORM_OIT, add,

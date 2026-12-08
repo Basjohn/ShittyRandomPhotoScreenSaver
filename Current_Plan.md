@@ -459,11 +459,18 @@ Checklist
 
 ### Item 1. Operator-reported defects first
 
-- [ ] Defect (operator, 8 Dec, a dual-display run): "The floor of waveform has degraded in fidelity tremendously when
-  fullscreen." Waveform's floor in Fullscreen is blocky and smeared (the operator's still); find when it changed and
-  restore the floor's fidelity at Fullscreen's size, with a test, judged on stills against an earlier build's at
-  Fullscreen on D1. (The same report's "switched to the wrong display" is fixed: a Fullscreen excursion comes back on
-  its display after a re-admission.)
+- [~] Defect (operator, 8 Dec, a dual-display run): "The floor of waveform has degraded in fidelity tremendously when
+  fullscreen." The run was on OpenGL (the default profile stores `opengl`; Dashboard stores `vulkan`). Past 1080 rows
+  the floor's reflection term runs in its pre-pass, which bound the reflection mipped as `uReflection` and unmipped as
+  its unread `uSpecular` (since the native program, 9c697a483, 21 Nov; OpenGL drew the native route from the 29 Nov
+  flip). OpenGL keeps one sampler state per texture, so the pre-pass read the reflection without mips: sharp stacked
+  copies of the ribbons. Fixed: the placeholder takes the reflection's state, and a pass declaration refuses one texture
+  under two states (`rendering/native/mode.py`; Native_Port_Playbook N4.a). Hidden 4K replay
+  (`native_stream_player.py --apis opengl vulkan`, `.artifacts/evidence/visualizers/waveform_ribbon/gl_floor/`): OpenGL
+  against Vulkan failed 6 of 6 frames before, passes 6 of 6 after; Vulkan's frames are byte-identical before and after.
+  Left: an OpenGL Fullscreen still on D1 (`visualizer_live_check.py --setting 'display.render_backend_mode="opengl"'`;
+  D1 was absent when the fix landed). (The report's "switched to the wrong display" is fixed: a Fullscreen excursion
+  comes back on its display after a re-admission.)
 - [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high and
   medium findings, then the Build Foundry's port from Tkinter to PySide6.
 - [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`

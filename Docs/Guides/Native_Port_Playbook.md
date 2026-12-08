@@ -128,7 +128,11 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   fragment.
 - Traps: a core member meaning two things (`u_resolution` against `u_target_px`, D13 point 2); a placeholder texture
   drawing a wrong picture (D13 "Rejected"); a refused program retried every update (audit 3 L2); a stream bound again
-  keeps its schema (D13 point 6; audit 4 H1).
+  keeps its schema (D13 point 6; audit 4 H1). One texture bound through two samplers of one pass (or compute entry)
+  with different states: OpenGL keeps sampler state on the texture, so both read with whichever Qt applied last
+  (8 Dec: Waveform's floor pre-pass bound its reflection mipped as `uReflection` and unmipped as the unread
+  `uSpecular`, so OpenGL's Fullscreen floor read the reflection without mips: sharp stacked copies of the ribbons). A
+  pass declaration refuses it (`rendering/native/mode.py`); an unread placeholder takes the bound texture's own state.
 - Proof: standard; `fullscreen_pass_check.py`, `transition_route_check.py` (rule (a) exact for the seven, scatter caps
   per D12), textures' lifetime counts (`composite_live`).
 

@@ -54,6 +54,23 @@ def test_one_program_holds_every_stage_with_nothing_unread():
     assert program_json(other["passes"], other["targets"], other["streams"], images=other["images"])[0] != declared
 
 
+def test_the_floor_prepass_placeholder_reads_the_reflection_with_its_own_mips():
+    """Operator, 8 Dec: OpenGL's Fullscreen floor (the pre-pass engaged past 1080 rows) was sharp stacked copies of the
+    ribbons: the pre-pass bound the reflection mipped as uReflection and unmipped as its unread uSpecular, and OpenGL
+    keeps one sampler state per texture. The floor's own uSpecular is the pre-pass target, unmipped."""
+    from rendering.quick.visualizer.native_route import WAVEFORM_PREPASS, WAVEFORM_REFLECTION, waveform_program, \
+        waveform_variant
+
+    passes = {p.name: p for p in waveform_program(waveform_variant(_snapshot()))["passes"]}
+    state = lambda s: (s.texture, s.filter, s.wrap, s.mips)  # noqa: E731
+    prepass = {s.name: s for s in passes["floor_prepass"].samplers}
+    assert state(prepass["uSpecular"]) == state(prepass["uReflection"]) \
+        == (f"{WAVEFORM_REFLECTION}.colour", "linear", "clamp", "linear")
+    floor = {s.name: s for s in passes["floor"].samplers}
+    assert state(floor["uSpecular"]) == (f"{WAVEFORM_PREPASS}.colour", "linear", "clamp", "none")
+    assert state(floor["uReflection"]) == state(prepass["uReflection"])
+
+
 def test_a_frame_is_published_only_for_its_drawn_cards_view(monkeypatch):
     """Item 2's design (D5.5): the route publishes a Waveform frame only when its framed view is the drawn card's;
     before the scene's first view and across a resize edge the frame is held."""
