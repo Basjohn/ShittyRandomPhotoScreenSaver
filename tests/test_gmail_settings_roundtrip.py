@@ -236,7 +236,6 @@ def test_gmail_is_not_dev_gated() -> None:
     # The rendering/widget_factories.py + widget_setup*.py plumbing was retired;
     # widget creation now lives in widget_descriptors.py and the Quick widget host.
     sources = [
-        Path("core/dev_gates.py"),
         Path("ui/tabs/widgets_tab.py"),
         Path("ui/tabs/widgets_tab_gmail.py"),
         Path("rendering/widget_descriptors.py"),

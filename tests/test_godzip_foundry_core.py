@@ -582,7 +582,7 @@ def _add_runtime_surface(repo: Path, *, windows_venv: bool = False) -> None:
         "--debug", "-d", "--verbose", "-v", "--perf",
         "--usage", "--handle-attribution", "--viz", "--geo", "--set", "--life", "--cache",
         "--steam", "--feeds", "--noupdates",
-        "--fresh", "--devsteam",
+        "--fresh",
     ]
     (repo / "main.py").write_text(
         "def parse_screensaver_args():\n"

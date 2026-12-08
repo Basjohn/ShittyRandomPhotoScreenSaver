@@ -134,8 +134,8 @@ and the existing diagnostic capture path for visual acceptance; an isolated rend
 
 Keep automatic updates enabled for ordinary reproductions: `--noupdates` suppresses
 automatic Gmail/Reddit/Weather retrievals and changes the workload. Omit `--fresh` when
-preserving prior evidence. `--devsteam` and `--abc-drive` alter the UI/workload and belong
-only in captures specifically testing those paths. `--viz-switch-telemetry` admits
+preserving prior evidence. `--abc-drive` alters the UI/workload and belongs
+only in captures specifically testing that path. `--viz-switch-telemetry` admits
 boundary telemetry without activating the A/B/C driver. `--gui-stall-stacks` requires
 `--frame-trace`. Full diagnostic logging is evidence collection, not a performance baseline.
 

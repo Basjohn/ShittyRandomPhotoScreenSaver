@@ -112,10 +112,6 @@ RUN_DEFAULT_FLAGS = (
     "--fresh",
 )
 
-#: Switches main.py still strips but that change nothing, so RUN does not offer them. ``--devsteam`` sets
-#: ``core.dev_gates``'s "steam" gate, which no product widget descriptor names (``dev_feature_gate``) any more.
-RUN_FLAGS_WITHOUT_EFFECT = frozenset({"--devsteam"})
-
 RUN_FLAG_ALIASES = {
     "-d": "--debug",
     "-v": "--verbose",
@@ -138,7 +134,6 @@ RUN_FLAG_DESCRIPTIONS = {
     "--studio": "Visualizer Studio lifecycle (open, commits, close, Settings reveal)",
     "--noupdates": "Disable automatic Gmail/Reddit/Weather retrievals",
     "--fresh": "Clear current logs before starting",
-    "--vulkan": "Run on Vulkan (what has landed natively; unported modes are not offered)",
 }
 
 
@@ -2140,7 +2135,7 @@ def discover_run_flags(repo_root: Path) -> tuple[str, ...]:
     seen: set[str] = set()
     for raw in raw_flags:
         flag = RUN_FLAG_ALIASES.get(raw, raw)
-        if not flag.startswith("--") or flag in seen or flag in RUN_FLAGS_WITHOUT_EFFECT:
+        if not flag.startswith("--") or flag in seen:
             continue
         seen.add(flag)
         canonical.append(flag)
@@ -2571,7 +2566,6 @@ __all__ = [
     "FORMAT_VERSION",
     "GitChange",
     "LINUX_LOGZIP_PREFIX",
-    "RUN_FLAGS_WITHOUT_EFFECT",
     "build_linux_run_command",
     "linux_log_dir",
     "linux_venv_ready",

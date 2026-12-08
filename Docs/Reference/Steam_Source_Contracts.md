@@ -8,7 +8,7 @@ mean and which endpoint families are admitted. It is **not** a feasibility backl
 ## Rules
 
 - Achievement Pulse, Abandonment Issues, Friend Pulse, and Steam Settings are visible without a development flag.
-  Games You Follow uses the persisted `steam_progress` identity and is not an unfinished `--devsteam` scaffold.
+  Games You Follow uses the persisted `steam_progress` identity.
 - User Steam API keys/profile identifiers are credentials, not settings.
 - Credential persistence accepts Windows DPAPI or Linux AES-GCM backed by the user's Secret Service
   keyring, only on the matching platform. Linux never persists or accepts plaintext credential blobs.
@@ -51,7 +51,7 @@ mean and which endpoint families are admitted. It is **not** a feasibility backl
 
 ### Achievement Pulse
 
-- Proceeds through the implemented cache-first path without `--devsteam` because synthetic fixtures cover recent games, owned games, achievement lists, schema names/totals, private/unavailable states, and empty achievement responses; the card remains disabled by default until the user enables it.
+- Proceeds through the implemented cache-first path because synthetic fixtures cover recent games, owned games, achievement lists, schema names/totals, private/unavailable states, and empty achievement responses; the card remains disabled by default until the user enables it.
 - Steam exposes per-app achievement records rather than an account-wide unlock activity feed. Dynamic selection therefore treats up to five recent-play rows as a bounded candidate set, ranks candidates with known positive unlock timestamps newest-first, and retains recent-play order as a stable fallback behind timestamped candidates when evidence is missing or zero.
 - Custom selection persists by app id, not title text.
 - `Most Recent`, `Recent #2` through `Recent #5`, Previous, and cached Settings labels consume the same achievement-recency order. A stale or forced refresh may fetch at most five candidate achievement records through existing cache/coalescing/backoff work, then fetch schema only for the selected app. The resolver retains that app's newest five unlocked achievements, ordered by unlock time and mapped through schema display names. Missing schema labels fall back to the achievement row without exposing internal ids when a user-facing name is available.
@@ -60,7 +60,7 @@ mean and which endpoint families are admitted. It is **not** a feasibility backl
 
 ### Friend Pulse
 
-- Proceeds through the implemented cache-first path without `--devsteam`; the card remains disabled by default until the user enables it.
+- Proceeds through the implemented cache-first path; the card remains disabled by default until the user enables it.
 - Maintained fixtures cover private friend list, empty friend list, current-game summaries, missing avatars, and partial player summaries.
 - The 10-minute Friend Pulse source window is **freshness only**. Any coherent last-good FriendList/PlayerSummaries cache remains usable indefinitely as cached/stale data; a failed refresh returns that cache and does not clear or overwrite it. Explicit account/cache reset or cache corruption/schema rejection are separate boundaries.
 - Default display is a complete online-first roster with offline friends filling remaining viewport space; playing/change
@@ -69,7 +69,7 @@ mean and which endpoint families are admitted. It is **not** a feasibility backl
 
 ### Abandonment Issues
 
-- Proceeds through the implemented cache-first path without `--devsteam`; the card remains disabled by default until the user enables it.
+- Proceeds through the implemented cache-first path; the card remains disabled by default until the user enables it.
 - Smart candidates must be owned, have a displayable title, exceed the configured accidental-launch floor, have an individually verified `rtime_last_played`, exceed the configured minimum inactivity threshold, not appear in the bounded recent list, and not be in Never Show.
 - Default ranking prefers games with 15-119 minutes of play and at least 26 weeks of verified inactivity. An already-existing local Achievement Pulse snapshot may further prefer two or fewer unlocked achievements or demote an all-unlocked snapshot, but this is ranking evidence only and never a claim that the game is finished.
 - Achievement evidence is cache-only while choosing: runtime probes at most 12 exact cache paths on the IO worker, prioritizing current/pinned identity before the shortlist. It does not enumerate cache directories, request candidate achievements, or sweep the library; unknown counts remain neutral. After the selected identity is committed, the same worker may fetch only that app's `GetPlayerAchievements` record when `ACHIEVEMENTS` or `LAST UNLOCK` is enabled. The exact record reuses Achievement Pulse's cache key and process-shared source lock/backoff, remains fresh for 24 hours automatically, enriches only the committed card, and cannot rerank or trigger another candidate request.

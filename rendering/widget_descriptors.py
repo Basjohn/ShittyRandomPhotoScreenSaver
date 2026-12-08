@@ -11,7 +11,6 @@ from functools import lru_cache
 from importlib import import_module
 from typing import Any, Callable, Dict, Iterable, Mapping
 
-from core.dev_gates import gate_signature, is_named_gate_enabled
 
 from core.settings.defaults import get_default_setting
 from rendering.custom_child_geometry import (
@@ -88,15 +87,6 @@ STEAM_SERVICE_RUNTIME_CONTRACTS: tuple[str, ...] = (
 )
 
 
-def _descriptor_env_signature() -> tuple[tuple[str, str | None], ...]:
-    """Return the relevant environment signature for descriptor activation."""
-
-    return tuple(
-        (f"gate:{name}", "true" if enabled else "false")
-        for name, enabled in gate_signature()
-    )
-
-
 @dataclass(frozen=True)
 class FactoryWidgetDescriptor:
     """Descriptor for a factory-backed overlay widget family."""
@@ -112,13 +102,6 @@ class FactoryWidgetDescriptor:
     base_enabled_gate: bool = False
     factory_shadows_kwarg: bool = False
     inject_shadows_into_config: bool = False
-    dev_feature_gate: str | None = None
-
-    def is_enabled_in_environment(self) -> bool:
-        """Return whether this descriptor is active in the current environment."""
-        if self.dev_feature_gate:
-            return is_named_gate_enabled(self.dev_feature_gate)
-        return True
 
     def build_widget_config(
         self,
@@ -169,18 +152,7 @@ FACTORY_WIDGET_DESCRIPTORS: tuple[FactoryWidgetDescriptor, ...] = (
 def get_factory_widget_descriptors() -> tuple[FactoryWidgetDescriptor, ...]:
     """Return the canonical registry for factory-backed overlay widgets."""
 
-    return _get_active_factory_widget_descriptors(_descriptor_env_signature())
-
-
-@lru_cache(maxsize=1)
-def _get_active_factory_widget_descriptors(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> tuple[FactoryWidgetDescriptor, ...]:
-    return tuple(
-        descriptor
-        for descriptor in FACTORY_WIDGET_DESCRIPTORS
-        if descriptor.is_enabled_in_environment()
-    )
+    return FACTORY_WIDGET_DESCRIPTORS
 
 
 @dataclass(frozen=True)
@@ -206,12 +178,6 @@ class WidgetSettingsSectionDescriptor:
     programmatic_dependency_section_ids: tuple[str, ...] = ()
     default_selected: bool = False
     method_name: str | None = None
-    dev_feature_gate: str | None = None
-
-    def is_enabled_in_environment(self) -> bool:
-        if self.dev_feature_gate:
-            return is_named_gate_enabled(self.dev_feature_gate)
-        return True
 
     def resolve_builder(self, owner: Any) -> Callable[..., Any]:
         """Return the concrete builder callable for this section."""
@@ -700,7 +666,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
 def get_widget_settings_section_descriptors() -> tuple[WidgetSettingsSectionDescriptor, ...]:
     """Return the canonical WidgetsTab section registry for the current environment."""
 
-    return _get_active_widget_settings_section_descriptors(_descriptor_env_signature())
+    return WIDGET_SETTINGS_SECTION_DESCRIPTORS
 
 
 def get_widgets_tab_settings_section_descriptors() -> tuple[WidgetSettingsSectionDescriptor, ...]:
@@ -717,17 +683,6 @@ def get_widgets_tab_settings_section_descriptors() -> tuple[WidgetSettingsSectio
         descriptor
         for descriptor in get_widget_settings_section_descriptors()
         if descriptor.section_id != "visualizers"
-    )
-
-
-@lru_cache(maxsize=1)
-def _get_active_widget_settings_section_descriptors(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> tuple[WidgetSettingsSectionDescriptor, ...]:
-    return tuple(
-        descriptor
-        for descriptor in WIDGET_SETTINGS_SECTION_DESCRIPTORS
-        if descriptor.is_enabled_in_environment()
     )
 
 
@@ -877,13 +832,11 @@ WIDGET_CUSTOM_POSITION_OPTION_DESCRIPTORS: tuple[WidgetCustomPositionOptionDescr
 def get_widget_custom_resize_lock_descriptors() -> tuple[WidgetCustomResizeLockDescriptor, ...]:
     """Return descriptor-owned CUSTOM size-lock metadata for WidgetsTab."""
 
-    return _get_active_widget_custom_resize_lock_descriptors(_descriptor_env_signature())
+    return _get_active_widget_custom_resize_lock_descriptors()
 
 
 @lru_cache(maxsize=1)
-def _get_active_widget_custom_resize_lock_descriptors(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> tuple[WidgetCustomResizeLockDescriptor, ...]:
+def _get_active_widget_custom_resize_lock_descriptors() -> tuple[WidgetCustomResizeLockDescriptor, ...]:
     # Lock scopes are widget/family-owned, not Settings-page-owned. Steam is one
     # lazy Settings section but intentionally exposes independent Achievement /
     # Abandonment / Friend Pulse CUSTOM lock descriptors. Filtering by section_id
@@ -900,13 +853,11 @@ def _get_active_widget_custom_resize_lock_descriptors(
 def get_widget_custom_position_option_descriptors() -> tuple[WidgetCustomPositionOptionDescriptor, ...]:
     """Return descriptor-owned WidgetsTab metadata for enabling the Custom slot."""
 
-    return _get_active_widget_custom_position_option_descriptors(_descriptor_env_signature())
+    return _get_active_widget_custom_position_option_descriptors()
 
 
 @lru_cache(maxsize=1)
-def _get_active_widget_custom_position_option_descriptors(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> tuple[WidgetCustomPositionOptionDescriptor, ...]:
+def _get_active_widget_custom_position_option_descriptors() -> tuple[WidgetCustomPositionOptionDescriptor, ...]:
     active_widget_ids = {descriptor.widget_id for descriptor in get_widget_runtime_descriptors()}
     return tuple(
         descriptor
@@ -921,7 +872,7 @@ def get_widget_section_index_map(
     """Return section id -> subtab index mapping for the active descriptor set."""
 
     if descriptors is None:
-        return dict(_get_default_widget_section_index_map(_descriptor_env_signature()))
+        return dict(_get_default_widget_section_index_map())
     descriptor_iter = descriptors
     return {
         descriptor.section_id: idx
@@ -930,9 +881,7 @@ def get_widget_section_index_map(
 
 
 @lru_cache(maxsize=1)
-def _get_default_widget_section_index_map(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> dict[str, int]:
+def _get_default_widget_section_index_map() -> dict[str, int]:
     return {
         descriptor.section_id: idx
         for idx, descriptor in enumerate(get_widget_settings_section_descriptors())
@@ -976,7 +925,7 @@ def get_widget_settings_section_descriptor(
     if not isinstance(section_id, str) or not section_id:
         return None
     if descriptors is None:
-        return _get_default_widget_settings_section_descriptor_map(_descriptor_env_signature()).get(section_id)
+        return _get_default_widget_settings_section_descriptor_map().get(section_id)
     descriptor_iter = descriptors
     for descriptor in descriptor_iter:
         if descriptor.section_id == section_id:
@@ -985,9 +934,7 @@ def get_widget_settings_section_descriptor(
 
 
 @lru_cache(maxsize=1)
-def _get_default_widget_settings_section_descriptor_map(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> dict[str, WidgetSettingsSectionDescriptor]:
+def _get_default_widget_settings_section_descriptor_map() -> dict[str, WidgetSettingsSectionDescriptor]:
     return {
         descriptor.section_id: descriptor
         for descriptor in get_widget_settings_section_descriptors()
@@ -1397,12 +1344,6 @@ class WidgetRuntimeDescriptor:
     docked_to: str = "none"
     writes_custom_position_key: bool = True
     writes_custom_monitor_key: bool = True
-    dev_feature_gate: str | None = None
-
-    def is_enabled_in_environment(self) -> bool:
-        if self.dev_feature_gate:
-            return is_named_gate_enabled(self.dev_feature_gate)
-        return True
 
     def matches_settings_key(self, setting_key: str) -> bool:
         return any(setting_key.startswith(prefix) for prefix in self.settings_prefixes)
@@ -2436,18 +2377,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
 def get_widget_runtime_descriptors() -> tuple[WidgetRuntimeDescriptor, ...]:
     """Return the canonical runtime capability descriptors."""
 
-    return _get_active_widget_runtime_descriptors(_descriptor_env_signature())
-
-
-@lru_cache(maxsize=1)
-def _get_active_widget_runtime_descriptors(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> tuple[WidgetRuntimeDescriptor, ...]:
-    return tuple(
-        descriptor
-        for descriptor in WIDGET_RUNTIME_DESCRIPTORS
-        if descriptor.is_enabled_in_environment()
-    )
+    return WIDGET_RUNTIME_DESCRIPTORS
 
 
 def get_live_refresh_handlers_for_settings_key(setting_key: str) -> tuple[str, ...]:
@@ -2477,13 +2407,11 @@ def get_live_refresh_handlers() -> tuple[str, ...]:
 def get_widget_runtime_descriptor(widget_id: str) -> WidgetRuntimeDescriptor | None:
     """Return the canonical runtime descriptor for one widget id."""
 
-    return _get_widget_runtime_descriptor_map(_descriptor_env_signature()).get(widget_id)
+    return _get_widget_runtime_descriptor_map().get(widget_id)
 
 
 @lru_cache(maxsize=1)
-def _get_widget_runtime_descriptor_map(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> dict[str, WidgetRuntimeDescriptor]:
+def _get_widget_runtime_descriptor_map() -> dict[str, WidgetRuntimeDescriptor]:
     return {
         descriptor.widget_id: descriptor
         for descriptor in get_widget_runtime_descriptors()
@@ -2537,9 +2465,7 @@ def get_active_member_widget_ids(family_id: str) -> tuple[str, ...]:
     """Return the family's member widget ids that are active in this environment.
 
     Family membership comes from the neutral catalog; per-member runtime
-    availability (currently the ``--devsteam``-only Steam Journey scaffold) is resolved here
-    from the runtime widget descriptors, which remain the runtime dev-gate
-    consumers.
+    availability is resolved here from the runtime widget descriptors.
     """
 
     family = get_widget_family_descriptor(family_id)
@@ -2942,13 +2868,11 @@ def get_widget_runtime_descriptor_by_attr_name(attr_name: str) -> WidgetRuntimeD
     target = str(attr_name or "").strip()
     if not target:
         return None
-    return _get_widget_runtime_descriptor_attr_map(_descriptor_env_signature()).get(target)
+    return _get_widget_runtime_descriptor_attr_map().get(target)
 
 
 @lru_cache(maxsize=1)
-def _get_widget_runtime_descriptor_attr_map(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> dict[str, WidgetRuntimeDescriptor]:
+def _get_widget_runtime_descriptor_attr_map() -> dict[str, WidgetRuntimeDescriptor]:
     return {
         descriptor.attr_name: descriptor
         for descriptor in get_widget_runtime_descriptors()
@@ -3020,12 +2944,6 @@ class WidgetStackPreviewDescriptor:
     monitor_attr_name: str
     fields: tuple[WidgetPreviewFieldDescriptor, ...]
     family_enabled_attr_name: str | None = None
-    dev_feature_gate: str | None = None
-
-    def is_enabled_in_environment(self) -> bool:
-        if self.dev_feature_gate:
-            return is_named_gate_enabled(self.dev_feature_gate)
-        return True
 
     def build_preview_section(self, owner: Any) -> Dict[str, Any]:
         section = {
@@ -3335,11 +3253,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
 def get_widget_stack_preview_descriptors() -> tuple[WidgetStackPreviewDescriptor, ...]:
     """Return canonical WidgetsTab stack-preview descriptors."""
 
-    return tuple(
-        descriptor
-        for descriptor in WIDGET_STACK_PREVIEW_DESCRIPTORS
-        if descriptor.is_enabled_in_environment()
-    )
+    return WIDGET_STACK_PREVIEW_DESCRIPTORS
 
 
 def get_widget_default_init_descriptors() -> tuple[WidgetDefaultInitDescriptor, ...]:

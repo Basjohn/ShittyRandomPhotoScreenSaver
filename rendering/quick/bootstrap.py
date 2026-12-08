@@ -11,8 +11,8 @@ graphics backend once, and every answer about it comes from here (:func:`active_
 - The product start (``main.py``'s RUN and CONFIG, never PREVIEW, which shows nothing:
   ``configure_quick_graphics(from_setting=True)``) runs the Graphics Backend
   setting (Settings -> Display, ``display.render_backend_mode``: ``core.settings.render_backend``), read once here
-  before Qt exists; a change applies at the next start. The diagnostic switch ``--graphics-backend=<name>`` (or
-  ``--vulkan``; ``core.diagnostics.experiment_flags``, never an environment variable) overrides it for that run.
+  before Qt exists; a change applies at the next start. The diagnostic switch ``--graphics-backend=<name>``
+  (``core.diagnostics.experiment_flags``, never an environment variable) overrides it for that run.
   Every other caller (tests, tools, harnesses) names its backend or runs the switch, else OpenGL: none of them
   reads the operator's profile.
 - On Vulkan every product Qt Quick window renders on a device of the native core's, given to it before its first

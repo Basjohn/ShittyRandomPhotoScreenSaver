@@ -7,22 +7,9 @@ Both use this catalog to map a stable ``family_id`` to its member runtime widget
 ids.
 
 This module is the single source of truth for family membership. It imports no
-QWidget/Quick/provider/renderer code — only the neutral
-``core.dev_gates`` authority — so ``core.settings.capability_activation``,
+QWidget/Quick/provider/renderer code, so ``core.settings.capability_activation``,
 Settings SETUP, and the runtime can consult it without dragging in presentation
-or family-implementation modules.
-
-Membership vs availability:
-
-- *Membership* (which widget ids belong to which family) lives here and is
-  environment-independent.
-- Family-level *availability* (a family may be gated to a specific env) is
-  expressed here via the neutral ``core.dev_gates`` / env authority.
-- Member-level runtime availability (currently the ``--devsteam``-only Steam Journey scaffold)
-  is a runtime concern resolved from the runtime widget descriptors, so
-  ``rendering.widget_descriptors.get_active_member_widget_ids`` — not this module —
-  owns it. This keeps one dev-gate authority (``core.dev_gates``) without
-  duplicating per-member gate bindings here.
+or family-implementation modules. Membership is environment-independent.
 
 The Spotify visualizer participates in application-level capability activation
 through this catalog (family ``visualizers``, which *requires* the ``media``
@@ -35,16 +22,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
-from core.dev_gates import gate_signature, is_named_gate_enabled
-
-
-def _family_env_signature() -> tuple[tuple[str, str | None], ...]:
-    """Return the neutral environment signature for family availability."""
-
-    return tuple(
-        (f"gate:{name}", "true" if enabled else "false")
-        for name, enabled in gate_signature()
-    )
 
 
 @dataclass(frozen=True)
@@ -60,12 +37,6 @@ class WidgetFamilyDescriptor:
     # This is the single neutral dependency authority (e.g. Visualizers requires
     # Media); do not scatter per-family ``if family_id == ...`` checks elsewhere.
     required_family_ids: tuple[str, ...] = ()
-    dev_feature_gate: str | None = None
-
-    def is_enabled_in_environment(self) -> bool:
-        if self.dev_feature_gate:
-            return is_named_gate_enabled(self.dev_feature_gate)
-        return True
 
 
 WIDGET_FAMILY_DESCRIPTORS: tuple[WidgetFamilyDescriptor, ...] = (
@@ -203,45 +174,27 @@ def get_widget_member_label(widget_id: str) -> str:
 
 
 def get_widget_family_catalog() -> tuple[WidgetFamilyDescriptor, ...]:
-    """Return the full static family catalog, ignoring environment gating."""
+    """Return the full static family catalog."""
 
     return WIDGET_FAMILY_DESCRIPTORS
 
 
 def get_widget_family_descriptors() -> tuple[WidgetFamilyDescriptor, ...]:
-    """Return widget family capabilities available in this environment.
+    """Return the widget family capabilities."""
 
-    A family is available when it is environment-enabled at the family level
-    (a family may require a specific env). Member-level runtime gating is
-    resolved separately by the runtime descriptors.
-    """
-
-    return _get_active_widget_family_descriptors(_family_env_signature())
-
-
-@lru_cache(maxsize=1)
-def _get_active_widget_family_descriptors(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> tuple[WidgetFamilyDescriptor, ...]:
-    return tuple(
-        family
-        for family in WIDGET_FAMILY_DESCRIPTORS
-        if family.is_enabled_in_environment()
-    )
+    return WIDGET_FAMILY_DESCRIPTORS
 
 
 def get_widget_family_descriptor(family_id: str) -> WidgetFamilyDescriptor | None:
-    """Return one environment-available widget family descriptor by id."""
+    """Return one widget family descriptor by id."""
 
     if not isinstance(family_id, str) or not family_id:
         return None
-    return _get_widget_family_descriptor_map(_family_env_signature()).get(family_id)
+    return _get_widget_family_descriptor_map().get(family_id)
 
 
 @lru_cache(maxsize=1)
-def _get_widget_family_descriptor_map(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> dict[str, WidgetFamilyDescriptor]:
+def _get_widget_family_descriptor_map() -> dict[str, WidgetFamilyDescriptor]:
     return {
         family.family_id: family
         for family in get_widget_family_descriptors()
@@ -258,13 +211,11 @@ def get_family_id_for_widget(widget_id: str) -> str | None:
 
     if not isinstance(widget_id, str) or not widget_id:
         return None
-    return _get_widget_id_to_family_map(_family_env_signature()).get(widget_id)
+    return _get_widget_id_to_family_map().get(widget_id)
 
 
 @lru_cache(maxsize=1)
-def _get_widget_id_to_family_map(
-    _env_signature: tuple[tuple[str, str | None], ...],
-) -> dict[str, str]:
+def _get_widget_id_to_family_map() -> dict[str, str]:
     mapping: dict[str, str] = {}
     for family in get_widget_family_descriptors():
         for widget_id in family.member_widget_ids:

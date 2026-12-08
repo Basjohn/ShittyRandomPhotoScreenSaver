@@ -3,8 +3,7 @@
 Building or loading this section must not decrypt credentials, scan cache
 directories, fetch assets, or submit provider work. It may read one bounded
 recent-games cache record on shared IO to label Achievement Pulse choices.
-Achievement Pulse, Abandonment Issues, and Friend Pulse are public; only the
-unfinished Steam Journey scaffold stays dev-gated.
+Achievement Pulse, Abandonment Issues, and Friend Pulse are public.
 """
 from __future__ import annotations
 

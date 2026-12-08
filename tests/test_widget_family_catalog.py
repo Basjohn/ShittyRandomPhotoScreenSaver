@@ -8,7 +8,6 @@ QWidget/Quick/provider import.
 """
 from __future__ import annotations
 
-from core import dev_gates
 from rendering.widget_descriptors import (
     get_active_member_widget_ids,
     get_family_id_for_widget,
@@ -92,15 +91,8 @@ def test_clocks_family_owns_all_three_clocks():
     assert family.member_widget_ids == ("clock", "clock2", "clock3")
 
 
-def test_steam_family_admits_followed_news_via_canonical_member_without_dev_gate():
+def test_steam_family_admits_followed_news_via_canonical_member():
     import rendering.widget_descriptors as wd
 
-    dev_gates.force_gate(steam=False)
-    try:
-        active = set(wd.get_active_member_widget_ids("steam"))
-        assert {"steam_progress", "achievement_pulse", "abandonment_issues", "friend_pulse"} <= active
-        # This remains an OFF-by-default ordinary member, independent of --devsteam.
-        dev_gates.force_gate(steam=True)
-        assert set(wd.get_active_member_widget_ids("steam")) == active
-    finally:
-        dev_gates.force_gate(steam=False)
+    active = set(wd.get_active_member_widget_ids("steam"))
+    assert {"steam_progress", "achievement_pulse", "abandonment_issues", "friend_pulse"} <= active

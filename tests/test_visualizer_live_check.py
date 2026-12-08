@@ -474,7 +474,7 @@ def test_live_report_requires_a_measured_swap_in_an_active_steady_window(
     from tools.frame_trace_report import HEADER, MAGIC, RECORD
     from tools.visualizer_live_check import _report, build_parser
 
-    args = build_parser().parse_args(["--mode", mode, "--app-arg=--vulkan"])
+    args = build_parser().parse_args(["--mode", mode, "--app-arg=--graphics-backend=vulkan"])
     if not worker:
         args.app_arg.append("--viz-in-process")
     logs = tmp_path / "logs"

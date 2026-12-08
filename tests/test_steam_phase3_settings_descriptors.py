@@ -8,7 +8,6 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QDialog, QGroupBox, QLabel, QLineEdit, QToolButton, QWidget
 
-from core.dev_gates import force_gate, is_steam_enabled
 from core.settings.defaults import get_default_settings
 from rendering.widget_descriptors import (
     STEAM_SERVICE_RUNTIME_CONTRACTS,
@@ -39,97 +38,79 @@ def _set_combo_data(combo, value: object) -> None:
     combo.setCurrentIndex(index)
 
 
-def _with_steam_gate(enabled: bool):
-    prior = is_steam_enabled()
-    force_gate(steam=enabled)
-    return prior
-
-
-def _restore_steam_gate(prior: bool) -> None:
-    force_gate(steam=prior)
-
-
 def _steam_settings_module():
     """Resolve the live lazy-loaded Steam section module for handler tests."""
     return importlib.import_module("ui.tabs.widgets_tab_steam")
 
 
 def test_all_steam_members_have_public_runtime_and_custom_descriptors() -> None:
-    prior = _with_steam_gate(False)
-    try:
-        substantive = set(STEAM_WIDGET_IDS)
-        factory_ids = {descriptor.settings_key for descriptor in get_factory_widget_descriptors()}
-        runtime_ids = {descriptor.widget_id for descriptor in get_widget_runtime_descriptors()}
-        preview_ids = {descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()}
-        custom_ids = {descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()}
+    substantive = set(STEAM_WIDGET_IDS)
+    factory_ids = {descriptor.settings_key for descriptor in get_factory_widget_descriptors()}
+    runtime_ids = {descriptor.widget_id for descriptor in get_widget_runtime_descriptors()}
+    preview_ids = {descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()}
+    custom_ids = {descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()}
 
-        assert not substantive.intersection(factory_ids)
-        assert substantive.issubset(runtime_ids & preview_ids & custom_ids)
-        assert "steam" in {descriptor.section_id for descriptor in get_widget_settings_section_descriptors()}
-    finally:
-        _restore_steam_gate(prior)
+    assert not substantive.intersection(factory_ids)
+    assert substantive.issubset(runtime_ids & preview_ids & custom_ids)
+    assert "steam" in {descriptor.section_id for descriptor in get_widget_settings_section_descriptors()}
 
 
-def test_steam_descriptors_remain_complete_with_optional_dev_gate() -> None:
-    prior = _with_steam_gate(True)
-    try:
-        factory_keys = [descriptor.settings_key for descriptor in get_factory_widget_descriptors()]
-        runtime_ids = [descriptor.widget_id for descriptor in get_widget_runtime_descriptors()]
-        custom_ids = [descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()]
-        preview_ids = [descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()]
-        resize_sections = {descriptor.section_id: descriptor for descriptor in get_widget_custom_resize_lock_descriptors()}
-        section = next(
-            descriptor for descriptor in get_widget_settings_section_descriptors()
-            if descriptor.section_id == "steam"
-        )
+def test_steam_descriptors_remain_complete() -> None:
+    factory_keys = [descriptor.settings_key for descriptor in get_factory_widget_descriptors()]
+    runtime_ids = [descriptor.widget_id for descriptor in get_widget_runtime_descriptors()]
+    custom_ids = [descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()]
+    preview_ids = [descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()]
+    resize_sections = {descriptor.section_id: descriptor for descriptor in get_widget_custom_resize_lock_descriptors()}
+    section = next(
+        descriptor for descriptor in get_widget_settings_section_descriptors()
+        if descriptor.section_id == "steam"
+    )
 
-        assert not set(STEAM_WIDGET_IDS).intersection(factory_keys)
-        for widget_id in {"achievement_pulse", "abandonment_issues"}:
-            assert widget_id in runtime_ids
-            assert widget_id in custom_ids
-            assert widget_id in preview_ids
-            assert get_service_runtime_contracts(widget_id) == STEAM_SERVICE_RUNTIME_CONTRACTS
-        assert "friend_pulse" in runtime_ids
-        assert "friend_pulse" in custom_ids
-        assert "friend_pulse" in preview_ids
-        assert {
-            "shared_generation_owner",
-            "privacy_reprojection",
-            "visible_row_avatar_hydration",
-        }.issubset(get_service_runtime_contracts("friend_pulse"))
-        assert "steam_progress" in runtime_ids
-        assert "steam_progress" in custom_ids
-        assert "steam_progress" in preview_ids
-        followed = next(d for d in get_widget_runtime_descriptors() if d.widget_id == "steam_progress")
-        assert tuple(role.role_id for role in followed.custom_child_roles) == (
-            "header", "refresh", "story_tiles", "overflow_summary"
-        )
+    assert not set(STEAM_WIDGET_IDS).intersection(factory_keys)
+    for widget_id in {"achievement_pulse", "abandonment_issues"}:
+        assert widget_id in runtime_ids
+        assert widget_id in custom_ids
+        assert widget_id in preview_ids
+        assert get_service_runtime_contracts(widget_id) == STEAM_SERVICE_RUNTIME_CONTRACTS
+    assert "friend_pulse" in runtime_ids
+    assert "friend_pulse" in custom_ids
+    assert "friend_pulse" in preview_ids
+    assert {
+        "shared_generation_owner",
+        "privacy_reprojection",
+        "visible_row_avatar_hydration",
+    }.issubset(get_service_runtime_contracts("friend_pulse"))
+    assert "steam_progress" in runtime_ids
+    assert "steam_progress" in custom_ids
+    assert "steam_progress" in preview_ids
+    followed = next(d for d in get_widget_runtime_descriptors() if d.widget_id == "steam_progress")
+    assert tuple(role.role_id for role in followed.custom_child_roles) == (
+        "header", "refresh", "story_tiles", "overflow_summary"
+    )
 
-        assert section.persisted_widget_keys == ("steam",) + STEAM_WIDGET_IDS
-        assert section.builder_module == "ui.tabs.widgets_tab_steam"
-        assert section.loader_name == "load_steam_settings"
-        assert section.saver_name == "save_steam_settings"
-        assert resize_sections["steam_achievement_pulse"].widget_ids == ("achievement_pulse",)
-        assert resize_sections["steam_abandonment_issues"].widget_ids == ("abandonment_issues",)
-        assert resize_sections["steam_friend_pulse"].widget_ids == ("friend_pulse",)
-        assert {
-            resize_sections["steam_achievement_pulse"].settings_section_id,
-            resize_sections["steam_abandonment_issues"].settings_section_id,
-            resize_sections["steam_friend_pulse"].settings_section_id,
-        } == {"steam"}
-        assert set(resize_sections["steam_achievement_pulse"].control_attrs) == {
-            "achievement_pulse_font_size",
-            "achievement_pulse_artwork_shape",
-            "achievement_pulse_square_artwork_size",
-        }
-        assert set(resize_sections["steam_abandonment_issues"].control_attrs) == {
-            "abandonment_issues_font_size",
-            "abandonment_issues_artwork_shape",
-            "abandonment_issues_artwork_size",
-        }
-        assert "friend_pulse_font_size" not in resize_sections["steam_achievement_pulse"].control_attrs
-    finally:
-        _restore_steam_gate(prior)
+    assert section.persisted_widget_keys == ("steam",) + STEAM_WIDGET_IDS
+    assert section.builder_module == "ui.tabs.widgets_tab_steam"
+    assert section.loader_name == "load_steam_settings"
+    assert section.saver_name == "save_steam_settings"
+    assert resize_sections["steam_achievement_pulse"].widget_ids == ("achievement_pulse",)
+    assert resize_sections["steam_abandonment_issues"].widget_ids == ("abandonment_issues",)
+    assert resize_sections["steam_friend_pulse"].widget_ids == ("friend_pulse",)
+    assert {
+        resize_sections["steam_achievement_pulse"].settings_section_id,
+        resize_sections["steam_abandonment_issues"].settings_section_id,
+        resize_sections["steam_friend_pulse"].settings_section_id,
+    } == {"steam"}
+    assert set(resize_sections["steam_achievement_pulse"].control_attrs) == {
+        "achievement_pulse_font_size",
+        "achievement_pulse_artwork_shape",
+        "achievement_pulse_square_artwork_size",
+    }
+    assert set(resize_sections["steam_abandonment_issues"].control_attrs) == {
+        "abandonment_issues_font_size",
+        "abandonment_issues_artwork_shape",
+        "abandonment_issues_artwork_size",
+    }
+    assert "friend_pulse_font_size" not in resize_sections["steam_achievement_pulse"].control_attrs
 
 
 def test_steam_defaults_include_shared_preferences_and_valid_cards() -> None:
@@ -209,224 +190,204 @@ def test_lazy_widgets_tab_does_not_import_steam_settings_section_on_general_open
     qt_app,
     settings_manager,
 ) -> None:
-    prior = _with_steam_gate(True)
     sys.modules.pop("ui.tabs.widgets_tab_steam", None)
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "clock"})
     try:
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "clock"})
-        try:
-            assert hasattr(tab, "clock_enabled")
-            assert not hasattr(tab, "steam_privacy_mode")
-            assert "ui.tabs.widgets_tab_steam" not in sys.modules
-        finally:
-            tab.deleteLater()
+        assert hasattr(tab, "clock_enabled")
+        assert not hasattr(tab, "steam_privacy_mode")
+        assert "ui.tabs.widgets_tab_steam" not in sys.modules
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_steam_settings_section_load_save_roundtrip_is_non_secret_and_inert(qt_app, settings_manager) -> None:
-    prior = _with_steam_gate(True)
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            assert hasattr(tab, "steam_privacy_mode")
-            assert not hasattr(tab, "abandonment_issues_rotation_interval_minutes")
-            assert tab.steam_enabled.isChecked() is bool(
-                get_default_settings()["widgets"]["steam"]["enabled"]
-            )
-            assert any(box.title() == "Steam Widget" for box in tab.findChildren(QGroupBox))
-            tab.steam_enabled.setChecked(True)
-            assert tab._steam_controls_container.isHidden() is False
-            tab.steam_show_connection_info_icon.setChecked(False)
-            tab.steam_refresh_minutes.setValue(5)
-            tab.steam_enabled.setChecked(False)
-            assert tab._steam_controls_container.isHidden() is True
-            assert _find_toggle(tab, "Layout") is not None
-            assert _find_toggle(tab, "Appearance") is not None
-            assert _find_toggle(tab, "Content") is not None
-            tab.steam_progress_enabled.setChecked(True)
-            tab._set_combo_text(tab.steam_progress_position, "Center")
-            tab._set_combo_text(tab.steam_progress_monitor_combo, "1")
-            tab.steam_progress_font_family.setCurrentFont(QFont("Jost"))
-            tab.steam_progress_font_size.setValue(18)
-            _set_combo_data(tab.achievement_pulse_selection_mode, "custom")
-            tab.achievement_pulse_custom_appid.setValue(367520)
-            tab.achievement_pulse_show_artwork.setChecked(False)
-            _set_combo_data(tab.achievement_pulse_artwork_shape, "square")
-            tab.achievement_pulse_square_artwork_size.setValue(190)
-            tab.achievement_pulse_double_capsules.setChecked(False)
-            tab.achievement_pulse_progress_pulse.setChecked(False)
-            tab.achievement_pulse_shelf_style.setChecked(True)
-            tab.achievement_pulse_capsule_font_size.setValue(22)
-            assert tab.achievement_pulse_square_artwork_size.isEnabled() is False
-            tab.achievement_pulse_show_latest.setChecked(False)
-            tab.achievement_pulse_show_latest_artwork.setChecked(False)
-            tab.achievement_pulse_latest_unlock_count.setValue(5)
-            tab.achievement_pulse_show_previous.setChecked(False)
-            tab.achievement_pulse_show_source.setChecked(False)
-            tab.achievement_pulse_capsule_fill_color_btn.color_changed.emit(QColor(12, 34, 56, 78))
-            tab.achievement_pulse_capsule_border_color_btn.color_changed.emit(QColor(90, 87, 65, 43))
-            _set_combo_data(tab.abandonment_issues_selection_mode, "pinned_game")
-            tab.abandonment_issues_pinned_game.addItem("Fixture Game", 101)
-            tab.abandonment_issues_pinned_game.setCurrentIndex(
-                tab.abandonment_issues_pinned_game.count() - 1
-            )
-            tab.abandonment_issues_minimum_playtime_minutes.setValue(20)
-            tab.abandonment_issues_preferred_max_playtime_hours.setValue(6)
-            tab.abandonment_issues_preferred_max_unlocked_achievements.setValue(1)
-            tab.abandonment_issues_minimum_inactivity_weeks.setValue(24)
-            tab.abandonment_issues_preferred_minimum_inactivity_weeks.setValue(52)
-            tab.abandonment_issues_never_show_appids.setText("440, 570; 440")
-            _set_combo_data(tab.abandonment_issues_artwork_shape, "wide")
-            tab.abandonment_issues_artwork_size.setValue(175)
-            tab.abandonment_issues_guilt_desaturater.setChecked(True)
-            tab.abandonment_issues_guilt_desaturation_strength.setValue(65)
-            tab.abandonment_issues_show_rediscovery_message.setChecked(False)
-            tab.abandonment_issues_show_achievements.setChecked(False)
-            tab.abandonment_issues_show_last_played.setChecked(False)
-            tab.abandonment_issues_show_queue.setChecked(True)
-            tab.abandonment_issues_accent_color_btn.color_changed.emit(
-                QColor(180, 110, 55, 170)
-            )
-            _set_combo_data(tab.friend_pulse_view_mode, "rows")
-            tab.friend_pulse_visible_row_capacity.setValue(12)
-            tab.friend_pulse_show_names.setChecked(False)
-            tab.friend_pulse_show_online_count.setChecked(False)
-            tab.friend_pulse_name_font_size.setValue(17)
+        assert hasattr(tab, "steam_privacy_mode")
+        assert not hasattr(tab, "abandonment_issues_rotation_interval_minutes")
+        assert tab.steam_enabled.isChecked() is bool(
+            get_default_settings()["widgets"]["steam"]["enabled"]
+        )
+        assert any(box.title() == "Steam Widget" for box in tab.findChildren(QGroupBox))
+        tab.steam_enabled.setChecked(True)
+        assert tab._steam_controls_container.isHidden() is False
+        tab.steam_show_connection_info_icon.setChecked(False)
+        tab.steam_refresh_minutes.setValue(5)
+        tab.steam_enabled.setChecked(False)
+        assert tab._steam_controls_container.isHidden() is True
+        assert _find_toggle(tab, "Layout") is not None
+        assert _find_toggle(tab, "Appearance") is not None
+        assert _find_toggle(tab, "Content") is not None
+        tab.steam_progress_enabled.setChecked(True)
+        tab._set_combo_text(tab.steam_progress_position, "Center")
+        tab._set_combo_text(tab.steam_progress_monitor_combo, "1")
+        tab.steam_progress_font_family.setCurrentFont(QFont("Jost"))
+        tab.steam_progress_font_size.setValue(18)
+        _set_combo_data(tab.achievement_pulse_selection_mode, "custom")
+        tab.achievement_pulse_custom_appid.setValue(367520)
+        tab.achievement_pulse_show_artwork.setChecked(False)
+        _set_combo_data(tab.achievement_pulse_artwork_shape, "square")
+        tab.achievement_pulse_square_artwork_size.setValue(190)
+        tab.achievement_pulse_double_capsules.setChecked(False)
+        tab.achievement_pulse_progress_pulse.setChecked(False)
+        tab.achievement_pulse_shelf_style.setChecked(True)
+        tab.achievement_pulse_capsule_font_size.setValue(22)
+        assert tab.achievement_pulse_square_artwork_size.isEnabled() is False
+        tab.achievement_pulse_show_latest.setChecked(False)
+        tab.achievement_pulse_show_latest_artwork.setChecked(False)
+        tab.achievement_pulse_latest_unlock_count.setValue(5)
+        tab.achievement_pulse_show_previous.setChecked(False)
+        tab.achievement_pulse_show_source.setChecked(False)
+        tab.achievement_pulse_capsule_fill_color_btn.color_changed.emit(QColor(12, 34, 56, 78))
+        tab.achievement_pulse_capsule_border_color_btn.color_changed.emit(QColor(90, 87, 65, 43))
+        _set_combo_data(tab.abandonment_issues_selection_mode, "pinned_game")
+        tab.abandonment_issues_pinned_game.addItem("Fixture Game", 101)
+        tab.abandonment_issues_pinned_game.setCurrentIndex(
+            tab.abandonment_issues_pinned_game.count() - 1
+        )
+        tab.abandonment_issues_minimum_playtime_minutes.setValue(20)
+        tab.abandonment_issues_preferred_max_playtime_hours.setValue(6)
+        tab.abandonment_issues_preferred_max_unlocked_achievements.setValue(1)
+        tab.abandonment_issues_minimum_inactivity_weeks.setValue(24)
+        tab.abandonment_issues_preferred_minimum_inactivity_weeks.setValue(52)
+        tab.abandonment_issues_never_show_appids.setText("440, 570; 440")
+        _set_combo_data(tab.abandonment_issues_artwork_shape, "wide")
+        tab.abandonment_issues_artwork_size.setValue(175)
+        tab.abandonment_issues_guilt_desaturater.setChecked(True)
+        tab.abandonment_issues_guilt_desaturation_strength.setValue(65)
+        tab.abandonment_issues_show_rediscovery_message.setChecked(False)
+        tab.abandonment_issues_show_achievements.setChecked(False)
+        tab.abandonment_issues_show_last_played.setChecked(False)
+        tab.abandonment_issues_show_queue.setChecked(True)
+        tab.abandonment_issues_accent_color_btn.color_changed.emit(
+            QColor(180, 110, 55, 170)
+        )
+        _set_combo_data(tab.friend_pulse_view_mode, "rows")
+        tab.friend_pulse_visible_row_capacity.setValue(12)
+        tab.friend_pulse_show_names.setChecked(False)
+        tab.friend_pulse_show_online_count.setChecked(False)
+        tab.friend_pulse_name_font_size.setValue(17)
 
-            preview = build_widget_stack_preview_config(tab)
-            assert preview["steam_progress"]["enabled"] is False
-            assert preview["steam_progress"]["position"] == "Center"
-            tab.steam_enabled.setChecked(True)
-            assert build_widget_stack_preview_config(tab)["steam_progress"]["enabled"] is True
-            tab.steam_enabled.setChecked(False)
+        preview = build_widget_stack_preview_config(tab)
+        assert preview["steam_progress"]["enabled"] is False
+        assert preview["steam_progress"]["position"] == "Center"
+        tab.steam_enabled.setChecked(True)
+        assert build_widget_stack_preview_config(tab)["steam_progress"]["enabled"] is True
+        tab.steam_enabled.setChecked(False)
 
-            steam_payload, progress_payload, *_rest = collect_widget_section_save_result(tab, "steam")
-            assert steam_payload["enabled"] is False
-            assert steam_payload["privacy_mode"] == tab.steam_privacy_mode.currentText()
-            assert steam_payload["show_connection_info_icon"] is False
-            assert steam_payload["refresh_minutes"] == 5
-            assert progress_payload["enabled"] is True
-            assert progress_payload["position"] == "Center"
-            assert progress_payload["font_family"] == "Jost"
-            assert "api_key" not in steam_payload
-            assert "profile_identifier" not in steam_payload
-            achievement_payload = collect_widget_section_save_result(tab, "steam")[2]
-            assert achievement_payload["selection_mode"] == "custom"
-            assert achievement_payload["custom_appid"] == 367520
-            assert achievement_payload["show_artwork"] is False
-            assert achievement_payload["artwork_shape"] == "square"
-            assert achievement_payload["square_artwork_size"] == 190
-            assert achievement_payload["double_capsules"] is False
-            assert achievement_payload["progress_pulse"] is False
-            assert achievement_payload["shelf_style"] is True
-            assert achievement_payload["capsule_font_size"] == 22
-            assert "double_capsule_long_data" not in achievement_payload
-            assert achievement_payload["show_latest"] is False
-            assert achievement_payload["show_latest_achievement_artwork"] is False
-            assert achievement_payload["latest_unlock_count"] == 5
-            assert achievement_payload["show_previous"] is False
-            assert achievement_payload["show_source"] is False
-            assert achievement_payload["capsule_fill_color"] == [12, 34, 56, 78]
-            assert achievement_payload["capsule_border_color"] == [90, 87, 65, 43]
-            abandonment_payload = collect_widget_section_save_result(tab, "steam")[3]
-            assert abandonment_payload["selection_mode"] == "pinned_game"
-            assert abandonment_payload["pinned_appid"] == 101
-            assert "minimum_playtime_hours" not in abandonment_payload
-            assert abandonment_payload["minimum_playtime_minutes"] == 20
-            assert abandonment_payload["preferred_max_playtime_hours"] == 6
-            assert abandonment_payload["preferred_max_unlocked_achievements"] == 1
-            assert abandonment_payload["minimum_inactivity_weeks"] == 24
-            assert abandonment_payload["preferred_minimum_inactivity_weeks"] == 52
-            assert "rotation_interval_minutes" not in abandonment_payload
-            assert abandonment_payload["never_show_appids"] == [440, 570]
-            assert abandonment_payload["artwork_shape"] == "wide"
-            assert abandonment_payload["artwork_size"] == 175
-            assert abandonment_payload["guilt_desaturater"] is True
-            assert abandonment_payload["guilt_desaturation_strength"] == 65
-            assert abandonment_payload["show_rediscovery_message"] is False
-            assert abandonment_payload["show_achievements"] is False
-            assert abandonment_payload["show_last_played"] is False
-            assert abandonment_payload["show_queue"] is True
-            assert abandonment_payload["accent_color"] == [180, 110, 55, 170]
-            friend_payload = collect_widget_section_save_result(tab, "steam")[4]
-            assert friend_payload["view_mode"] == "rows"
-            assert friend_payload["visible_row_capacity"] == 12
-            assert friend_payload["show_names"] is False
-            assert friend_payload["show_online_count"] is False
-            assert friend_payload["name_font_size"] == 17
-        finally:
-            tab.deleteLater()
+        steam_payload, progress_payload, *_rest = collect_widget_section_save_result(tab, "steam")
+        assert steam_payload["enabled"] is False
+        assert steam_payload["privacy_mode"] == tab.steam_privacy_mode.currentText()
+        assert steam_payload["show_connection_info_icon"] is False
+        assert steam_payload["refresh_minutes"] == 5
+        assert progress_payload["enabled"] is True
+        assert progress_payload["position"] == "Center"
+        assert progress_payload["font_family"] == "Jost"
+        assert "api_key" not in steam_payload
+        assert "profile_identifier" not in steam_payload
+        achievement_payload = collect_widget_section_save_result(tab, "steam")[2]
+        assert achievement_payload["selection_mode"] == "custom"
+        assert achievement_payload["custom_appid"] == 367520
+        assert achievement_payload["show_artwork"] is False
+        assert achievement_payload["artwork_shape"] == "square"
+        assert achievement_payload["square_artwork_size"] == 190
+        assert achievement_payload["double_capsules"] is False
+        assert achievement_payload["progress_pulse"] is False
+        assert achievement_payload["shelf_style"] is True
+        assert achievement_payload["capsule_font_size"] == 22
+        assert "double_capsule_long_data" not in achievement_payload
+        assert achievement_payload["show_latest"] is False
+        assert achievement_payload["show_latest_achievement_artwork"] is False
+        assert achievement_payload["latest_unlock_count"] == 5
+        assert achievement_payload["show_previous"] is False
+        assert achievement_payload["show_source"] is False
+        assert achievement_payload["capsule_fill_color"] == [12, 34, 56, 78]
+        assert achievement_payload["capsule_border_color"] == [90, 87, 65, 43]
+        abandonment_payload = collect_widget_section_save_result(tab, "steam")[3]
+        assert abandonment_payload["selection_mode"] == "pinned_game"
+        assert abandonment_payload["pinned_appid"] == 101
+        assert "minimum_playtime_hours" not in abandonment_payload
+        assert abandonment_payload["minimum_playtime_minutes"] == 20
+        assert abandonment_payload["preferred_max_playtime_hours"] == 6
+        assert abandonment_payload["preferred_max_unlocked_achievements"] == 1
+        assert abandonment_payload["minimum_inactivity_weeks"] == 24
+        assert abandonment_payload["preferred_minimum_inactivity_weeks"] == 52
+        assert "rotation_interval_minutes" not in abandonment_payload
+        assert abandonment_payload["never_show_appids"] == [440, 570]
+        assert abandonment_payload["artwork_shape"] == "wide"
+        assert abandonment_payload["artwork_size"] == 175
+        assert abandonment_payload["guilt_desaturater"] is True
+        assert abandonment_payload["guilt_desaturation_strength"] == 65
+        assert abandonment_payload["show_rediscovery_message"] is False
+        assert abandonment_payload["show_achievements"] is False
+        assert abandonment_payload["show_last_played"] is False
+        assert abandonment_payload["show_queue"] is True
+        assert abandonment_payload["accent_color"] == [180, 110, 55, 170]
+        friend_payload = collect_widget_section_save_result(tab, "steam")[4]
+        assert friend_payload["view_mode"] == "rows"
+        assert friend_payload["visible_row_capacity"] == 12
+        assert friend_payload["show_names"] is False
+        assert friend_payload["show_online_count"] is False
+        assert friend_payload["name_font_size"] == 17
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_achievement_selection_names_are_bracketed_without_changing_saved_mode(qt_app, settings_manager) -> None:
-    prior = _with_steam_gate(False)
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            combo = tab.achievement_pulse_selection_mode
-            module = _steam_settings_module()
-            module._set_achievement_selection_mode(combo, "recent_3")
-            spy = QSignalSpy(combo.currentIndexChanged)
+        combo = tab.achievement_pulse_selection_mode
+        module = _steam_settings_module()
+        module._set_achievement_selection_mode(combo, "recent_3")
+        spy = QSignalSpy(combo.currentIndexChanged)
 
-            module._apply_achievement_selection_titles(
-                tab,
-                ("Baldur's Gate 3", "Soulstone Survivors", "Celeste"),
-            )
+        module._apply_achievement_selection_titles(
+            tab,
+            ("Baldur's Gate 3", "Soulstone Survivors", "Celeste"),
+        )
 
-            assert combo.itemText(0) == "Most Recent (Baldur's Gate 3)"
-            assert combo.itemText(1) == "Recent #2 (Soulstone Survivors)"
-            assert combo.itemText(2) == "Recent #3 (Celeste)"
-            assert combo.itemText(3) == "Recent #4"
-            assert combo.itemText(5) == "Custom App ID"
-            assert combo.currentData() == "recent_3"
-            assert spy.count() == 0
-        finally:
-            tab.deleteLater()
+        assert combo.itemText(0) == "Most Recent (Baldur's Gate 3)"
+        assert combo.itemText(1) == "Recent #2 (Soulstone Survivors)"
+        assert combo.itemText(2) == "Recent #3 (Celeste)"
+        assert combo.itemText(3) == "Recent #4"
+        assert combo.itemText(5) == "Custom App ID"
+        assert combo.currentData() == "recent_3"
+        assert spy.count() == 0
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_steam_settings_section_uses_standard_collapsible_buckets(qt_app, settings_manager) -> None:
-    prior = _with_steam_gate(True)
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            checks = (
-                ("Connection & Privacy", "steam", "connection"),
-                ("Games You Follow", "steam", "steam_progress"),
-                ("Achievement Pulse", "steam", "achievement_pulse"),
-                ("Abandonment Issues", "steam", "abandonment_issues"),
-                ("Friend Pulse", "steam", "friend_pulse"),
-            )
-            for text, section, bucket in checks:
-                toggle = _find_toggle(tab._steam_container, text)
-                assert toggle is not None, f"Missing Steam bucket toggle: {text}"
-                assert toggle.isChecked() is False
-                toggle.click()
-                qt_app.processEvents()
-                assert tab.get_widget_bucket_state(section, bucket) is True
-        finally:
-            tab.deleteLater()
+        checks = (
+            ("Connection & Privacy", "steam", "connection"),
+            ("Games You Follow", "steam", "steam_progress"),
+            ("Achievement Pulse", "steam", "achievement_pulse"),
+            ("Abandonment Issues", "steam", "abandonment_issues"),
+            ("Friend Pulse", "steam", "friend_pulse"),
+        )
+        for text, section, bucket in checks:
+            toggle = _find_toggle(tab._steam_container, text)
+            assert toggle is not None, f"Missing Steam bucket toggle: {text}"
+            assert toggle.isChecked() is False
+            toggle.click()
+            qt_app.processEvents()
+            assert tab.get_widget_bucket_state(section, bucket) is True
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
-def test_games_you_follow_bucket_available_without_dev_gate(qt_app, settings_manager) -> None:
-    prior = _with_steam_gate(False)
+def test_games_you_follow_bucket_available(qt_app, settings_manager) -> None:
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            for label in ("Achievement Pulse", "Abandonment Issues", "Friend Pulse"):
-                promoted = _find_toggle(tab._steam_container, label)
-                assert promoted is not None and promoted.isHidden() is False
-            followed = _find_toggle(tab._steam_container, "Games You Follow")
-            assert followed is not None and followed.isHidden() is False
-        finally:
-            tab.deleteLater()
+        for label in ("Achievement Pulse", "Abandonment Issues", "Friend Pulse"):
+            promoted = _find_toggle(tab._steam_container, label)
+            assert promoted is not None and promoted.isHidden() is False
+        followed = _find_toggle(tab._steam_container, "Games You Follow")
+        assert followed is not None and followed.isHidden() is False
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_steam_connection_controls_stay_inert_until_explicit_user_action(
@@ -434,33 +395,29 @@ def test_steam_connection_controls_stay_inert_until_explicit_user_action(
     settings_manager,
     monkeypatch,
 ) -> None:
-    prior = _with_steam_gate(True)
     checks: list[bool] = []
+    monkeypatch.setattr(
+        "ui.tabs.widgets_tab_steam.get_storage_status",
+        lambda **_kwargs: checks.append(True) or type(
+            "Status",
+            (),
+            {"storage_available": True, "has_credentials": False, "message": "Steam is not connected."},
+        )(),
+    )
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        monkeypatch.setattr(
-            "ui.tabs.widgets_tab_steam.get_storage_status",
-            lambda **_kwargs: checks.append(True) or type(
-                "Status",
-                (),
-                {"storage_available": True, "has_credentials": False, "message": "Steam is not connected."},
-            )(),
-        )
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            assert tab.steam_connect_id_btn.text() == "Connect ID"
-            assert tab.steam_connect_api_key_btn.text() == "Connect API KEY"
-            assert tab.steam_access_status.text() == "Please Connect Both For Access"
-            assert checks == [True]
+        assert tab.steam_connect_id_btn.text() == "Connect ID"
+        assert tab.steam_connect_api_key_btn.text() == "Connect API KEY"
+        assert tab.steam_access_status.text() == "Please Connect Both For Access"
+        assert checks == [True]
 
-            tab.steam_check_connection_btn.click()
-            assert checks == [True, True]
-            assert tab.steam_connection_status.text() == "Steam is not connected."
-            assert tab.steam_saved_connection_feedback.text() == "Reconnection Needed"
-            assert tab.steam_saved_connection_feedback.isHidden() is False
-        finally:
-            tab.deleteLater()
+        tab.steam_check_connection_btn.click()
+        assert checks == [True, True]
+        assert tab.steam_connection_status.text() == "Steam is not connected."
+        assert tab.steam_saved_connection_feedback.text() == "Reconnection Needed"
+        assert tab.steam_saved_connection_feedback.isHidden() is False
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_saved_connection_status_hydrates_green_on_every_settings_open(
@@ -468,62 +425,53 @@ def test_saved_connection_status_hydrates_green_on_every_settings_open(
     settings_manager,
     monkeypatch,
 ) -> None:
-    prior = _with_steam_gate(True)
     checks: list[bool] = []
-    try:
-        monkeypatch.setattr(
-            "ui.tabs.widgets_tab_steam.get_storage_status",
-            lambda **_kwargs: checks.append(True) or type(
-                "Status",
-                (),
-                {"storage_available": True, "has_credentials": True, "message": "Connected."},
-            )(),
-        )
-        for _index in range(2):
-            tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-            try:
-                assert tab.steam_identity_check.text() == "Connected"
-                assert tab.steam_api_key_check.text() == "Connected"
-                assert tab.steam_access_status.text() == "Steam Account Access Is Ready."
-                assert tab.steam_connection_status.text() == "Saved Steam Identity and API Key Are Available."
-                assert tab.steam_saved_connection_feedback.isHidden() is True
-            finally:
-                tab.deleteLater()
-                qt_app.processEvents()
-        assert checks == [True, True]
-    finally:
-        _restore_steam_gate(prior)
+    monkeypatch.setattr(
+        "ui.tabs.widgets_tab_steam.get_storage_status",
+        lambda **_kwargs: checks.append(True) or type(
+            "Status",
+            (),
+            {"storage_available": True, "has_credentials": True, "message": "Connected."},
+        )(),
+    )
+    for _index in range(2):
+        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
+        try:
+            assert tab.steam_identity_check.text() == "Connected"
+            assert tab.steam_api_key_check.text() == "Connected"
+            assert tab.steam_access_status.text() == "Steam Account Access Is Ready."
+            assert tab.steam_connection_status.text() == "Saved Steam Identity and API Key Are Available."
+            assert tab.steam_saved_connection_feedback.isHidden() is True
+        finally:
+            tab.deleteLater()
+            qt_app.processEvents()
+    assert checks == [True, True]
 
 
 def test_saved_connection_check_preserves_pending_openid_identity(qt_app, settings_manager, monkeypatch) -> None:
-    prior = _with_steam_gate(True)
+    monkeypatch.setattr(
+        "ui.tabs.widgets_tab_steam.get_storage_status",
+        lambda **_kwargs: type(
+            "Status",
+            (),
+            {"storage_available": True, "has_credentials": False, "message": "Steam is not connected."},
+        )(),
+    )
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        monkeypatch.setattr(
-            "ui.tabs.widgets_tab_steam.get_storage_status",
-            lambda **_kwargs: type(
-                "Status",
-                (),
-                {"storage_available": True, "has_credentials": False, "message": "Steam is not connected."},
-            )(),
-        )
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            tab._steam_pending_profile_identifier = "76561197960265728"
+        tab._steam_pending_profile_identifier = "76561197960265728"
 
-            _steam_settings_module()._on_steam_check_saved_connection(tab)
+        _steam_settings_module()._on_steam_check_saved_connection(tab)
 
-            assert tab._steam_pending_profile_identifier == "76561197960265728"
-            assert tab.steam_identity_check.text() == "Connected"
-            assert tab.steam_api_key_check.text() == "Not connected"
-            assert tab.steam_connection_status.text() == "Steam ID is linked. Add your Web API key to finish connecting."
-        finally:
-            tab.deleteLater()
+        assert tab._steam_pending_profile_identifier == "76561197960265728"
+        assert tab.steam_identity_check.text() == "Connected"
+        assert tab.steam_api_key_check.text() == "Not connected"
+        assert tab.steam_connection_status.text() == "Steam ID is linked. Add your Web API key to finish connecting."
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_open_api_key_page_pivots_immediately_to_paste_dialog(qt_app, settings_manager, monkeypatch) -> None:
-    prior = _with_steam_gate(True)
     opened: list[tuple[str, bool, str]] = []
     shown: list[bool] = []
 
@@ -536,72 +484,61 @@ def test_open_api_key_page_pivots_immediately_to_paste_dialog(qt_app, settings_m
         def exec(self) -> int:
             return 0
 
+    module = _steam_settings_module()
+    monkeypatch.setattr(module, "StyledPopup", _OpenPopup)
+    monkeypatch.setattr(
+        module,
+        "open_url",
+        lambda url, *, prefer_direct, source: opened.append((url, prefer_direct, source)) or True,
+    )
+    monkeypatch.setattr(module, "_show_api_key_dialog", lambda _tab: shown.append(True))
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        module = _steam_settings_module()
-        monkeypatch.setattr(module, "StyledPopup", _OpenPopup)
-        monkeypatch.setattr(
-            module,
-            "open_url",
-            lambda url, *, prefer_direct, source: opened.append((url, prefer_direct, source)) or True,
-        )
-        monkeypatch.setattr(module, "_show_api_key_dialog", lambda _tab: shown.append(True))
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            module._on_steam_connect_api_key(tab)
+        module._on_steam_connect_api_key(tab)
 
-            assert opened == [("https://steamcommunity.com/dev/apikey", True, "steam_settings")]
-            assert shown == [True]
-        finally:
-            tab.deleteLater()
+        assert opened == [("https://steamcommunity.com/dev/apikey", True, "steam_settings")]
+        assert shown == [True]
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_steam_api_key_dialog_uses_app_styling_and_visible_input(qt_app, settings_manager) -> None:
-    prior = _with_steam_gate(True)
     observed: dict[str, object] = {}
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            def _inspect_and_close() -> None:
-                dialog = tab.findChild(QDialog, "steamApiKeyDialog")
-                assert dialog is not None
-                input_field = dialog.findChild(QLineEdit, "steamApiKeyInput")
-                assert input_field is not None
-                observed["echo_mode"] = input_field.echoMode()
-                observed["style"] = dialog.styleSheet()
-                message_label = next(
-                    label for label in dialog.findChildren(QLabel) if "localhost" in label.text()
-                )
-                observed["message"] = message_label.text()
-                observed["message_style"] = message_label.styleSheet()
-                observed["frameless"] = bool(dialog.windowFlags() & Qt.WindowType.FramelessWindowHint)
-                dialog.reject()
+        def _inspect_and_close() -> None:
+            dialog = tab.findChild(QDialog, "steamApiKeyDialog")
+            assert dialog is not None
+            input_field = dialog.findChild(QLineEdit, "steamApiKeyInput")
+            assert input_field is not None
+            observed["echo_mode"] = input_field.echoMode()
+            observed["style"] = dialog.styleSheet()
+            message_label = next(
+                label for label in dialog.findChildren(QLabel) if "localhost" in label.text()
+            )
+            observed["message"] = message_label.text()
+            observed["message_style"] = message_label.styleSheet()
+            observed["frameless"] = bool(dialog.windowFlags() & Qt.WindowType.FramelessWindowHint)
+            dialog.reject()
 
-            QTimer.singleShot(0, _inspect_and_close)
-            _steam_settings_module()._show_api_key_dialog(tab)
+        QTimer.singleShot(0, _inspect_and_close)
+        _steam_settings_module()._show_api_key_dialog(tab)
 
-            assert observed["echo_mode"] == QLineEdit.EchoMode.Normal
-            assert "#steamApiKeyDialogSurface" in observed["style"]
-            assert "<b>localhost</b>" in observed["message"]
-            assert "font-size: 13px" in observed["message_style"]
-            assert observed["frameless"] is True
-        finally:
-            tab.deleteLater()
+        assert observed["echo_mode"] == QLineEdit.EchoMode.Normal
+        assert "#steamApiKeyDialogSurface" in observed["style"]
+        assert "<b>localhost</b>" in observed["message"]
+        assert "font-size: 13px" in observed["message_style"]
+        assert observed["frameless"] is True
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()
 
 
 def test_steam_connection_bucket_opens_from_persisted_target_state(qt_app, settings_manager) -> None:
-    prior = _with_steam_gate(True)
+    settings_manager.set("ui.widget_bucket_states", {"steam:connection": True})
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
-        settings_manager.set("ui.widget_bucket_states", {"steam:connection": True})
-        tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-        try:
-            toggle = _find_toggle(tab._steam_container, "Connection & Privacy")
-            assert toggle is not None
-            assert toggle.isChecked() is True
-        finally:
-            tab.deleteLater()
+        toggle = _find_toggle(tab._steam_container, "Connection & Privacy")
+        assert toggle is not None
+        assert toggle.isChecked() is True
     finally:
-        _restore_steam_gate(prior)
+        tab.deleteLater()

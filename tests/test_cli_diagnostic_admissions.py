@@ -62,15 +62,20 @@ def test_parse_screensaver_args_ignores_new_admissions(monkeypatch):
     assert preview_hwnd is None
 
 
-def test_a_bare_vulkan_launch_runs_the_saver_and_godzip_foundry_offers_it(monkeypatch):
-    # The operator launches ``main.py --vulkan`` alone (no /s), from the shell or GODZIP Foundry's flag list.
+def test_a_bare_graphics_backend_launch_runs_the_saver_and_the_retired_vulkan_alias_is_gone(monkeypatch):
+    # ``main.py --graphics-backend=vulkan`` alone (no /s) runs the saver; the retired ``--vulkan`` alias is no
+    # experiment token, no filtered switch and not offered by GODZIP Foundry's RUN flag list.
     import tools.godzip_foundry_core as foundry
 
     monkeypatch.setattr(main, "_is_frozen_build", lambda: False)
-    monkeypatch.setattr(main.sys, "argv", ["main.py", ef.VULKAN_FLAG])
+    monkeypatch.setattr(main.sys, "argv", ["main.py", f"{ef.GRAPHICS_BACKEND_FLAG}=vulkan"])
     mode, _preview = main.parse_screensaver_args()
     assert mode is main.ScreensaverMode.RUN
-    assert ef.VULKAN_FLAG in foundry.discover_run_flags(main.Path(main.__file__).parent)
+    assert not hasattr(ef, "VULKAN_FLAG")
+    assert ef.experiment_flag_tokens(["main.py", "--vulkan"]) == ()
+    assert ef.parse_experiment_flags(["main.py", "--vulkan"]).graphics_backend is None
+    offered = foundry.discover_run_flags(main.Path(main.__file__).parent)
+    assert "--vulkan" not in offered and "--devsteam" not in offered
 
 
 def test_inactive_admissions_read_disabled_until_startup_activates_them():

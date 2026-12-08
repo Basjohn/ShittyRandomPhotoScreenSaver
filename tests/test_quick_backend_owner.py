@@ -180,7 +180,7 @@ def _product_state(tmp_path: Path, monkeypatch) -> Path:
 
 @pytest.mark.usefixtures("windows_backend_policy")
 def test_a_caller_other_than_the_product_start_reads_and_keeps_no_product_record(tmp_path, monkeypatch):
-    # 29 Nov: a tool run with --vulkan wrote a pending record into the operator's folder (and could eat a real one).
+    # 29 Nov: a tool run on Vulkan wrote a pending record into the operator's folder (and could eat a real one).
     product = _product_state(tmp_path, monkeypatch)
     crash = _write(product, "1", {"backend": "vulkan", "state": "failed", "pid": 1,
                                   "started": "2026-11-29T00:00:00+00:00", "reason": "TEST INPUT"})

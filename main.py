@@ -298,9 +298,8 @@ def parse_screensaver_args() -> tuple[ScreensaverMode, int | None]:
     - --feeds - Enable FEEDS source/artwork/runtime sidecar diagnostics
     - --studio - Enable the Visualizer Studio lifecycle sidecar (screensaver_studio.log)
     - --noupdates - Disable automatic Gmail/Reddit/Weather retrievals; manual refresh still works
-    - --devsteam - Show the unfinished Steam Journey scaffold
-    - --vulkan - Run this start on Vulkan whatever the Graphics Backend setting says (short for
-      --graphics-backend=vulkan; --graphics-backend=opengl runs this start on OpenGL; core.diagnostics.experiment_flags)
+    - --graphics-backend=<opengl|vulkan> - Run this start on that backend whatever the Graphics Backend setting says
+      (core.diagnostics.experiment_flags)
     
     Returns:
         tuple: (ScreensaverMode, preview_window_handle)
@@ -309,7 +308,7 @@ def parse_screensaver_args() -> tuple[ScreensaverMode, int | None]:
     _filtered = {
         "--debug", "-d", "--verbose", "-v", "--perf", "--usage", "--handle-attribution", "--viz", "--geo", "--set", "--life", "--cache", "--steam", "--feeds", "--studio",
         "--noupdates", "--frame-trace", "--gui-stall-stacks",
-        "--fresh", "--devsteam", "--vulkan",
+        "--fresh",
     }
     # Diagnostic experiment admissions (--abc-drive[=|space]<A|B|C>,
     # --viz-switch-telemetry) are owned by the diagnostics resolver, not by mode
@@ -1034,7 +1033,7 @@ def main(*, entrypoint: str = "main"):
     # Parse the opt-in diagnostic experiment admissions once, here, and activate
     # them deliberately before any engine/visualizer construction so the P1
     # boundary telemetry is admitted (or, in ordinary launches, provably absent).
-    # This is a diagnostics resolver, not a product feature gate (dev_gates).
+    # This is a diagnostics resolver, not a product feature gate.
     try:
         from core.diagnostics.experiment_flags import (
             activate_experiment_flags,
@@ -1134,7 +1133,7 @@ def main(*, entrypoint: str = "main"):
 
     # Configure Qt Quick/OpenGL globally BEFORE creating QApplication.
     try:
-        # The Graphics Backend setting, read once here (the --vulkan / --graphics-backend= switch overrides it).
+        # The Graphics Backend setting, read once here (the --graphics-backend= switch overrides it).
         # PREVIEW (/p, Windows' Screen Saver dialog) shows nothing: it is not a product start, so it neither reads
         # the setting nor reads or keeps the Vulkan start records (it would eat a real start's crash record).
         quick_bootstrap = configure_quick_graphics(reason="startup",

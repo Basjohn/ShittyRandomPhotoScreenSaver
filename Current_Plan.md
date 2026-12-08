@@ -2389,12 +2389,6 @@ Other lead runs:
 
 ## 4. Runtime side requests (operator, 5 Nov; run alongside the order above)
 
-- [ ] Side defect (8 Dec, found removing the Foundry's dead CLI options): `--devsteam` is dead end to end. No
-  descriptor sets `dev_feature_gate`, and no Steam Journey scaffold exists, yet `core/dev_gates.py`, `main.py`'s
-  parser and help, the descriptors' and family catalog's gate fields, the docstrings in `core/steam/` and
-  `ui/tabs/widgets_tab_steam.py`, and the tests' `force_gate` still carry it. Remove the gate machinery or keep it with
-  no gate named, with the docstrings and Spec.md "Dev Gates" to match. `--vulkan` is live (`rendering/quick/bootstrap.py`).
-
 #### Slow startup (operator, 6 Nov)
 
 **Context**

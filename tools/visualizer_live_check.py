@@ -136,7 +136,7 @@ def engine_worker_path(app_args) -> bool:
 
 def run_backend_request(app_args, out: Path) -> str:
     """The Qt Quick backend the run's saver asks for, as its product start resolves it: the switch in ``app_args``
-    (``--app-arg=--vulkan`` / ``--app-arg=--graphics-backend=<name>``), else the Graphics Backend setting of the
+    (``--app-arg=--graphics-backend=<name>``), else the Graphics Backend setting of the
     run's profile copy (``<out>/profile``). What it actually ran after a start-up fallback is in its log."""
     from core.diagnostics.experiment_flags import parse_experiment_flags
     from core.settings.render_backend import read_render_backend_setting

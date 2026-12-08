@@ -43,47 +43,16 @@ from rendering.widget_descriptors import (
     resolve_widget_section_index_from_view_state,
     sync_custom_layout_restore_routes,
 )
-from core.dev_gates import force_gate, is_steam_enabled
 
 
-def test_steam_dev_gate_is_cli_owned_and_test_overridable():
-    prior_steam_gate = is_steam_enabled()
-    try:
-        force_gate(steam=False)
-        assert is_steam_enabled() is False
-        force_gate(steam=True)
-        assert is_steam_enabled() is True
-    finally:
-        force_gate(steam=prior_steam_gate)
+def test_the_retired_steam_dev_gate_machinery_is_gone():
+    import importlib.util
+    import dataclasses
 
-
-def test_widget_descriptors_accept_named_steam_dev_gate():
-    prior_steam_gate = is_steam_enabled()
-    try:
-        factory_descriptor = FactoryWidgetDescriptor(
-            settings_key="steam_progress",
-            attr_name="steam_progress_widget",
-            factory_name="steam_progress",
-            dev_feature_gate="steam",
-        )
-        section_descriptor = WidgetSettingsSectionDescriptor(
-            section_id="steam",
-            button_label="Steam",
-            button_attr_name="_btn_steam",
-            container_attr_name="_steam_container",
-            method_name="build_steam_ui",
-            dev_feature_gate="steam",
-        )
-
-        force_gate(steam=False)
-        assert factory_descriptor.is_enabled_in_environment() is False
-        assert section_descriptor.is_enabled_in_environment() is False
-
-        force_gate(steam=True)
-        assert factory_descriptor.is_enabled_in_environment() is True
-        assert section_descriptor.is_enabled_in_environment() is True
-    finally:
-        force_gate(steam=prior_steam_gate)
+    assert importlib.util.find_spec("core.dev_gates") is None
+    for cls in (FactoryWidgetDescriptor, WidgetSettingsSectionDescriptor):
+        assert "dev_feature_gate" not in {field.name for field in dataclasses.fields(cls)}
+        assert not hasattr(cls, "is_enabled_in_environment")
 
 
 def test_widget_settings_section_descriptors_default_order():

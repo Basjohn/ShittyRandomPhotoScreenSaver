@@ -1,7 +1,6 @@
 """Unrelated hydrated-page edits preserve supported, unexposed authored styling."""
 import pytest
 
-from core.dev_gates import force_gate, is_steam_enabled
 from ui.tabs.widgets_tab import WidgetsTab
 
 
@@ -23,8 +22,6 @@ def settings_manager(qt_app, tmp_path):
 def test_page_save_preserves_hidden_style_until_explicit_theme_reset(qt_app, settings_manager, page, section, field, value):
     from ui.tabs.widgets_tab_defaults import _reset_family_color_overrides_to_theme
 
-    prior = is_steam_enabled()
-    force_gate(steam=True)
     authored = {"color": [23, 45, 67, 210], "bg_color": [67, 45, 23, 170], "border_color": [90, 80, 70, 220]}
     defaults = settings_manager.get_widget_defaults(section)
     assert authored.keys() <= defaults.keys()
@@ -48,4 +45,3 @@ def test_page_save_preserves_hidden_style_until_explicit_theme_reset(qt_app, set
         if tab is not None:
             tab.deleteLater()
             qt_app.processEvents()
-        force_gate(steam=prior)

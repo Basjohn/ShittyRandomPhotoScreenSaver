@@ -104,7 +104,7 @@ owner; it never accepts an API switch or photo-only degraded path as native succ
 ([Linux compatibility](Docs/Guardrails/Linux_Compatibility.md#6-rendering)). The backend asked for is
 the Settings → Display → Quality → "Graphics Backend" row (Vulkan, OpenGL; Vulkan by default) on
 `display.render_backend_mode` (`core/settings/render_backend.py`), read once by the bootstrap at the product start;
-`--vulkan` / `--graphics-backend=<name>` overrides it for one start. A change applies at the next start, never in a
+`--graphics-backend=<name>` overrides it for one start. A change applies at the next start, never in a
 running process, and the row says so; when this start fell back to OpenGL the row shows the reason. A profile from
 before the row existed (its `opengl` was a repair, not a choice) reads as the default once and is stamped. The key
 is per machine and never travels in an SST transfer.

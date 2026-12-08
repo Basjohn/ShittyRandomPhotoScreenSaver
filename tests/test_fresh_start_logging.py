@@ -67,8 +67,8 @@ def test_parse_screensaver_args_ignores_handle_attribution_flag(monkeypatch) -> 
     assert preview_hwnd is None
 
 
-def test_parse_screensaver_args_ignores_steam_dev_and_trace_flags(monkeypatch) -> None:
-    monkeypatch.setattr(main.sys, "argv", ["main.py", "--devsteam", "--steam", "/c"])
+def test_parse_screensaver_args_ignores_steam_and_trace_flags(monkeypatch) -> None:
+    monkeypatch.setattr(main.sys, "argv", ["main.py", "--steam", "/c"])
 
     mode, preview_hwnd = main.parse_screensaver_args()
 

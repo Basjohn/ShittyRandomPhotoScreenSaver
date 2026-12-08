@@ -133,7 +133,7 @@ def test_without_a_switch_the_product_start_runs_the_setting_read_once(tmp_path,
     assert chosen is bootstrap.active_quick_backend()
 
 
-@pytest.mark.parametrize("token", [ef.VULKAN_FLAG, f"{ef.GRAPHICS_BACKEND_FLAG}=opengl",
+@pytest.mark.parametrize("token", [f"{ef.GRAPHICS_BACKEND_FLAG}=opengl",
                                    f"{ef.GRAPHICS_BACKEND_FLAG}=vulkan"])
 def test_the_switch_overrides_the_setting_and_nothing_reads_it(tmp_path, token):
     expected = ef.parse_experiment_flags(["main.py", token]).graphics_backend
@@ -186,7 +186,7 @@ def test_the_live_check_resolves_a_runs_backend_as_its_saver_does(tmp_path):
     _write_profile(profile, {"render_backend_mode": _not_the_default()},
                    {RENDER_BACKEND_CHOICE_METADATA_KEY: 1})
     assert run_backend_request([], tmp_path) == _not_the_default()
-    assert run_backend_request([ef.VULKAN_FLAG], tmp_path) == "vulkan"
+    assert run_backend_request([f"{ef.GRAPHICS_BACKEND_FLAG}=vulkan"], tmp_path) == "vulkan"
     assert run_backend_request([f"{ef.GRAPHICS_BACKEND_FLAG}=opengl"], tmp_path) == "opengl"
 
 
@@ -195,7 +195,7 @@ def test_preflip_rows_without_a_backend_token_stay_on_opengl():
 
     pinned = pinned_backend_args([])
     assert ef.parse_experiment_flags(["x", *pinned]).graphics_backend == "opengl"
-    for tokens in ([ef.VULKAN_FLAG], [f"{ef.GRAPHICS_BACKEND_FLAG}=vulkan", "--viz-in-process"]):
+    for tokens in ([f"{ef.GRAPHICS_BACKEND_FLAG}=opengl"], [f"{ef.GRAPHICS_BACKEND_FLAG}=vulkan", "--viz-in-process"]):
         assert pinned_backend_args(list(tokens)) == list(tokens)
 
 

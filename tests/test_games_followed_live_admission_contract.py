@@ -42,9 +42,6 @@ def test_existing_steam_progress_settings_identity_is_only_defaults_authority():
     assert '("steam_progress", "Games You Follow", "Top Right")' in settings
     assert 'is_steam_enabled()' not in settings
     assert 'visible=key != "steam_progress"' not in settings
-    assert 'dev_feature_gate="steam"' not in _text("rendering/widget_descriptors.py")[
-        _text("rendering/widget_descriptors.py").index('widget_id="steam_progress"'):
-        _text("rendering/widget_descriptors.py").index('widget_id="achievement_pulse"')]
     assert 'require_canonical_default("widgets.steam_progress")' in model
     assert 'widgets.games_you_follow' not in defaults
     steam_progress = snapshot['widgets']['steam_progress']
@@ -75,7 +72,6 @@ def test_live_descriptor_is_public_with_grouped_custom_roles_and_no_dev_gate():
     block = descriptor_source.split('widget_id="steam_progress",', 1)[1].split('widget_id="achievement_pulse",', 1)[0]
     assert 'custom_child_roles=FOLLOWED_CHILD_ROLES' in block
     assert 'content_extent_axes=("horizontal", "vertical")' in block
-    assert 'dev_feature_gate=' not in block
     assert 'settings_section_id="steam"' in block
     qt_binder = _text("rendering/quick/widgets/family_binder.py")
     assert 'GamesYouFollowFamilyAdapter(on_steam_action_requested=steam_open_requested)' in qt_binder

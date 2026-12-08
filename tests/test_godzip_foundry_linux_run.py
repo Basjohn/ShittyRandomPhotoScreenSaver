@@ -30,7 +30,7 @@ def _repo(tmp_path: Path) -> Path:
     subprocess.run(["git", "-C", str(repo), "commit", "-m", "base"], check=True, capture_output=True)
     (repo / "main.py").write_text(
         "def parse_screensaver_args():\n"
-        "    _filtered = {'--debug', '-d', '--fresh', '--devsteam', '--vulkan'}\n"
+        "    _filtered = {'--debug', '-d', '--fresh'}\n"
         "    return _filtered\n",
         encoding="utf-8",
     )
@@ -55,15 +55,15 @@ def test_linux_run_command_goes_through_wsl_with_the_gpu_route_and_linux_logs(tm
     (repo / ".venv-linux" / "pyvenv.cfg").write_text("version = 3.14\n", encoding="utf-8")
     linux_root = core.wsl_path(repo.resolve())
 
-    command = core.build_run_command(repo, "main.py", ["-d", "--vulkan", "--debug"], linux=True)
+    command = core.build_run_command(repo, "main.py", ["-d", "--debug"], linux=True)
 
     assert command == (
         "wsl.exe", "-d", "Debian", "--cd", linux_root, "--exec", "/usr/bin/env", "GALLIUM_DRIVER=d3d12",
-        f"{linux_root}/.venv-linux/bin/python", "main.py", "--debug", "--vulkan",
+        f"{linux_root}/.venv-linux/bin/python", "main.py", "--debug",
         f"--log-dir={linux_root}/logs/linux",
     )
     with pytest.raises(core.GodzipError, match="not accepted"):
-        core.build_run_command(repo, "main.py", ["--devsteam"], linux=True)
+        core.build_run_command(repo, "main.py", ["--vulkan"], linux=True)
     # Off, RUN stays on the Windows venv.
     python_exe = core.repo_venv_python(repo)
     python_exe.parent.mkdir(parents=True)
@@ -71,19 +71,14 @@ def test_linux_run_command_goes_through_wsl_with_the_gpu_route_and_linux_logs(tm
     assert core.build_run_command(repo, "main.py", ["--debug"])[0] == str(python_exe)
 
 
-def test_run_offers_vulkan_but_not_the_effectless_devsteam(tmp_path):
-    repo = _repo(tmp_path)
-    flags = core.discover_run_flags(repo)
-    assert "--vulkan" in flags and "--devsteam" not in flags
-    assert "--devsteam" not in core.RUN_FLAG_DESCRIPTIONS
+def test_run_offers_the_filtered_switches_only(tmp_path):
+    flags = core.discover_run_flags(_repo(tmp_path))
+    assert flags == ("--debug", "--fresh")
+    assert "--vulkan" not in core.RUN_FLAG_DESCRIPTIONS and "--devsteam" not in core.RUN_FLAG_DESCRIPTIONS
 
 
-def test_devsteam_is_effectless_and_vulkan_is_consumed():
-    # --devsteam sets core.dev_gates' "steam" gate; no production widget descriptor names that gate.
-    for name in ("rendering/widget_descriptors.py", "core/settings/widget_family_catalog.py"):
-        text = (REPO_ROOT / name).read_text(encoding="utf-8")
-        assert 'dev_feature_gate="steam"' not in text and "dev_feature_gate='steam'" not in text
-    # --vulkan picks the Qt Quick backend for the start (rendering/quick/bootstrap.py).
+def test_the_backend_is_chosen_by_graphics_backend_not_a_run_switch():
+    # The Qt Quick backend of a start is the Graphics Backend setting or ``--graphics-backend=<name>``.
     assert "graphics_backend_request()" in (REPO_ROOT / "rendering/quick/bootstrap.py").read_text(encoding="utf-8")
 
 

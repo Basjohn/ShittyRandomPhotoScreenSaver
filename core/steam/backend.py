@@ -1,9 +1,8 @@
 """Steam Web API endpoint metadata and safe fixture-friendly transport.
 
 This module describes supported Steam sources and fetches through an injected
-opener, but tests must not perform live network calls. Only the unfinished Steam
-Journey scaffold remains behind ``--devsteam``; all admitted cards share this
-same bounded transport authority.
+opener, but tests must not perform live network calls. All admitted cards share
+this same bounded transport authority.
 """
 from __future__ import annotations
 

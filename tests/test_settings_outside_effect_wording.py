@@ -9,7 +9,6 @@ from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
 from core.animation import AnimationManager
-from core.dev_gates import force_gate, is_steam_enabled
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
@@ -44,12 +43,9 @@ def dialog(tmp_path):
     for family in ("gmail", "steam"):
         set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
-    prior_steam = is_steam_enabled()
-    force_gate(steam=True)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
     yield dialog
-    force_gate(steam=prior_steam)
     dialog.close()
     QCoreApplication.processEvents()
     dialog.deleteLater()
