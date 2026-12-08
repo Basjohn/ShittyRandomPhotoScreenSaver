@@ -295,8 +295,9 @@ jobs:
           stage="$PWD/build/packages/deb-stage"
           version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$stage/stage_manifest.json")"
           python3 tools/linux_deb_dependencies.py --stage "$stage" --output "$PWD/build/packages/deb-dependencies.json"
-          # The package's maintainer is the built commit's author: the identity that commit already publishes.
-          maintainer="$(git log -1 --format='%an <%ae>' HEAD)"
+          # The package's maintainer is the built commit's author: the identity that commit already publishes. The
+          # container's root does not own the runner's checkout, so git needs this one command's exception.
+          maintainer="$(git -c safe.directory="$PWD" log -1 --format='%an <%ae>' HEAD)"
           python3 tools/linux_deb_package.py --stage "$stage" --dependencies "$PWD/build/packages/deb-dependencies.json" \
             --output "$PWD/build/packages/srpss-${BUILD_PROFILE}_${version}_amd64.deb" --maintainer "$maintainer"
 
