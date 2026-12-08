@@ -155,39 +155,22 @@ Use selected profile/API cases with explicit capability limits and separately at
   target Debian baseline for versioned linked Depends. Both final stages passed real owner analysis after
   the licensed bzip2 alias/provider correction; the original incomplete payload remains a negative control. Debian `dpkg-shlibdeps`/binutils must be available explicitly;
   private package downloads alone do not establish a working toolchain or dependency closure.
-- [~] **The Build Runner makes the DEB and AppImage** (operator, 9 Dec: "I did a full linux build using the build
-  runner but the appimage and deb were never made?"). Implemented; the proof run is pending.
-  - Cause: the GitHub Linux job uploaded only the tarball. The 5.1.5 DEB and AppImage (3 Dec) were assembled by hand in
-    WSL Debian 13, and `collect_gitpack` only gathered what existed, so the 8 Dec 23:09 batch (run 48162627664, 5.1.51)
-    delivered the tarball alone.
-  - Route: `.github/workflows/linux-build.yml` compiles once and fans out; Linux_Guide §7 ("Build the Linux product")
-    owns the description. Its pieces:
-    - the build job stages, assembles, unpacks and smokes the AppImage;
-    - job `deb` (Debian 13) reads the dependencies and assembles the DEB;
-    - job `deb-install` (clean Debian 13) apt-installs the DEB and probes its launcher;
-    - `build_from_windows.ps1` moves all three only when all three arrived for one version;
-    - `collect_gitpack` takes a job's set whole and fails the batch on a partial set (operator, 9 Dec: "Appimage and
-      Debs need to come together in the gitpack too").
-  - Done when one Build Runner "Linux Dashboard" job (it reuses the accepted native module, no native rebuild) leaves
-    its version's tarball, DEB and AppImage in `release/gitpack`, with receipts in
-    `.artifacts/evidence/build/linux_packages/`.
-  - Runtime pin: the `continuous` runtime asset matched the pin on 9 Dec (sha256 `617aa773…`). A changed asset refuses
-    by policy and needs a pin review; the tagged `20251108` is a different, older build.
 - [ ] **Finish DEB release integration:** local assembly, actual installed launchers (`/s` native Vulkan
   drawing/transition and `/c`), same-version reinstall, both installation/removal orders, tar coexistence with
   explicit keep-data flags and three authored-data preservation markers passed for both profiles in Debian 13.
   Completed evidence belongs in `Linux_Native_Core_Investigation.md`, not another replay checklist.
-  Exercise a version-changing upgrade and clean supported-baseline dependency install in release automation;
-  Debian 13 dependency names do not establish Ubuntu support. Bind the package to its dependency/runtime-input
-  receipts and expose both profiles through Build Runner (the box above). No publication is implied.
+  The Build Runner's Linux job builds the DEB from the compiled payload and installs it on a clean Debian 13
+  (`linux-build.yml` job `deb-install`, Linux_Guide §7; 5.1.51 proved in run 48179791209). Its dependency receipt is
+  bound and kept in `.artifacts/evidence/build/linux_packages/`. Remaining: a version-changing upgrade in that job.
+  Debian 13 dependency names do not establish Ubuntu support. No publication is implied.
   Use `tools/linux_deb_package.py`; the guide owns its CLI. Do not rerun the tar installer as root or replace
   authored data. Optional Screensaver idle activation stays user-controlled; no lock-screen/autostart feature.
 - [ ] **Finish AppImage release integration:** use the implemented `linux_appimage_package.py` and
   `linux_appimage_extract.py` with the guide's selected-profile commands and central toolchain pins. Both images
   assembled from the existing payloads and passed exact extraction/inventory, hidden Vulkan AppRun `/s` and `/c`,
   relocated-path and test-owned shared-data checks. Do not repeat these as source-only preparation.
-  Integrate assembly/receipts into the Linux release job (the Build Runner box above); exercise
-  replacement by a later-version image in the clean-baseline release check. Retain host prerequisites and
+  The Build Runner's Linux job assembles, unpacks and smokes the image (Linux_Guide §7; 5.1.51 proved in run
+  48179791209). Remaining: replacement by a later-version image in the clean-baseline release check. Retain host prerequisites and
   user-controlled idle/desktop integration; do not add an installer/initializer or automatic desktop writes.
   Normal FUSE mount/launch is an environment watchlist item: Debian WSL has no suitable fusermount executable.
   Extraction is explicitly separate evidence, not a FUSE pass; this unavailable environment check does not
