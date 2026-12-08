@@ -711,6 +711,27 @@ control.
   "The button appearing on the taskbar is fine"). Qt's Vulkan window keeps rendering while cloaked (probe, 7 Dec: 260
   swaps in 2 s while cloaked, unthrottled; it uncloaks cleanly), so the preview's first frame arrives before the
   reveal.
+- **Studio fades (plan step 7 rung 3; Display -> Interaction -> Window Motion, Fade).** With Fade on, the Studio fades
+  in 600 ms (ease-out cubic) over Settings at its open and over the held old window at a mode switch, and out in 80 ms
+  at an exit, through the shell root's opacity over a transparent window (`StudioWindowSurface.FADE_IN_MS` /
+  `FADE_OUT_MS`; never the window's own opacity: on Vulkan that would make the presented window layered). The native
+  composite honours the inherited opacity, so the preview fades with the chrome. Open and swap: the window renders at
+  full opacity while cloaked (so its preview's draw is seen); the reveal request turns the root's opacity to 0 and the
+  window colour to transparent, the uncloak follows at the second swapped frame, and the fade-in starts there; at its
+  end the colour is restored (black under Normal), the surface reports `faded`, and only then is Settings concealed, the
+  old window retired and the controller's `presented` emitted (`[STUDIO] shown in full mode=... N ms after open (fade |
+  cut)`). A forced reveal (bound, ceiling) shows the window at full opacity without a fade, and a window that was not
+  cloaked fades in from its first frame. Exit (the user's own closes: Close, Esc, the window's X; a failure, the
+  application's quit, a lost window or Settings going away cut): Settings is revealed beneath as
+  before, the surface swallows input and fades out, then retires itself (the queued hide and destruction), and Settings
+  comes forward after the window is destroyed, as before. A native close (Alt+F4, the taskbar's or the system menu's
+  Close) that starts a fade-out is ignored by the window (Qt 6 destroys the platform window on an accepted Close), so
+  the fade's retirement destroys it; without a fade it is accepted as always. An application quit retires every window
+  still fading out at once (`surface.cut_fading_out` on `aboutToQuit`), and a window lost mid-fade stops its fade and
+  is released. While Fade or Slide is on, the window sets
+  `DWMWA_TRANSITIONS_FORCEDISABLED` before its first show (Windows only, `core.platform_paths` branch), so Windows' own
+  show animation never stacks on ours. With Fade off the Studio cuts as before and with both off nothing is set.
+  Linux: the in-scene fades run wherever the window has alpha; nothing of DWM is imported.
 - **Mode switch keeps the old Studio.** The switch settles the draft, cuts off the old bridge and stops its playback,
   but **holds the old window** (its last frame on screen, its input swallowed by a window event filter, its
   `closeRequested` still closing the Studio) while the next mode's window is built cloaked on top at the old window's

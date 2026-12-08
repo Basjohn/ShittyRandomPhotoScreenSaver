@@ -1019,6 +1019,19 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   is shown once beneath the Studio window, painted while covered, and comes forward exactly once, after the window is
   gone; no opacity change or material re-applied. Negative control: the former reveal in front is named; a window
   whose retirement fails never leaves Settings behind it.
+- `tests/test_studio_fades.py` — the Studio's fades (plan step 7 rung 3). Controller half (stand-in surfaces): Settings
+  is concealed and `presented` emitted only when the fade-in ends; a swap keeps the old window until the next one faded
+  in; Close, Esc and the window's X fade out while quit and Settings going away cut; a close during the fade-in never
+  conceals Settings; a forced reveal cuts in. Window half (native core; the real `StudioWindowSurface.show()` on the
+  real SettingsDialog, `test_studio_exit_single_transition.py`'s recorder, the window's show / raise / activation and
+  the DWM calls, every root-opacity and window-colour change and the host's retirement recorded, nothing on screen):
+  with Fade and Slide off the recorded sequence (Close button and a native close event) equals today's as recorded on
+  the code before rung 3, with no opacity, colour or transition call; a native close event (as Alt+F4 delivers it) with
+  Fade on is ignored, keeps the platform window, fades and then destroys it; a second close, a quit (`aboutToQuit`)
+  and a window loss during the fade-out each end it once and leave no fading surface held; with Fade on the attribute comes before the show, the fade-in ends at
+  opacity 1, Settings is concealed after it, the exit stays one clean transition with Settings brought forward after
+  the window is destroyed, and the window faded out before its retirement; Slide alone sets the attribute without a
+  fade; an application quit cuts.
 - `tests/test_studio_content_ready_reveal.py` — the Studio's content-ready reveal (plan step 7 rung 2) on the real
   controller, presence and Settings link with recording stand-in surfaces (nothing shown, no native core): a window
   awaiting content is revealed, and Settings concealed, only after its preview drew (also when the draw came before the

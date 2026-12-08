@@ -29,6 +29,31 @@ QML_DIR = Path(__file__).resolve().parent / "qml"
 # Wrappers of windows/engines awaiting deferred deletion. Python must not drop the last
 # reference first (that would delete the native object synchronously from Python).
 _RETIRING: set[QObject] = set()
+# Studio surfaces fading out at an exit: the controller has let go of them, so they are held here until they retire.
+_FADING_OUT: set[QObject] = set()
+
+
+def cut_fading_out() -> None:
+    """The application quits: every Studio window still fading out retires now (its fade stopped), so its queued hide,
+    destruction and engine release run while the event loop still does, never at interpreter teardown."""
+    for surface in tuple(_FADING_OUT):
+        try:
+            surface.retire()
+        except Exception:
+            logger.exception("[STUDIO] Retiring a fading Studio window at quit failed")
+        _FADING_OUT.discard(surface)
+
+
+_QUIT_HOOKED: list = []
+
+
+def _cut_fading_out_at_quit() -> None:
+    """Connect ``cut_fading_out`` to the application's ``aboutToQuit`` once (at the first fade-out)."""
+    app = QGuiApplication.instance()
+    if app is None or any(hooked is app for hooked in _QUIT_HOOKED):
+        return
+    app.aboutToQuit.connect(cut_fading_out)
+    _QUIT_HOOKED.append(app)
 
 
 def _keep_until_destroyed(obj: QObject) -> None:
@@ -225,9 +250,16 @@ class StudioShellHost:
 class _StudioQuickWindow(QQuickWindow):
     closeRequested = Signal()
 
+    #: Set by the surface when an exit fades this window out: Qt 6 destroys the platform window on an accepted Close,
+    #: so a native close (Alt+F4, the taskbar's or the system menu's Close) is then ignored and the fade's own
+    #: retirement destroys the window. Without a fade the close is accepted, as always.
+    fading_out = False
+
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         event.accept()
         self.closeRequested.emit()
+        if self.fading_out:
+            event.ignore()
 
 
 def material_mode(theme) -> str:
@@ -276,17 +308,24 @@ class StudioWindowSurface(QObject):
     Content-ready reveal (``Docs/Reference/Visualizer_Studio.md`` section 4): ``show`` shows the window cloaked and
     without activation where DWM can cloak it (``awaits_content``); ``reveal`` uncloaks it at the second swapped frame
     after the request (so the composed picture is a frame drawn after the preview was), raises and activates it, and
-    emits ``revealed``. A window that could not be cloaked was shown as before and reveals at once."""
+    emits ``revealed``. A window that could not be cloaked was shown as before and reveals at once.
+
+    Fades (section 4, Studio fades; the controller's ``motion``): with Fade on the shell root fades in over
+    ``FADE_IN_MS`` from the reveal (``faded`` at its end) and out over ``FADE_OUT_MS`` at an exit
+    (``fade_out_and_retire``); with Fade or Slide on, Windows' own show transition is off."""
 
     frameStarted = Signal()
     presented = Signal()
     revealed = Signal()
+    faded = Signal()
     closeRequested = Signal()
     lost = Signal()
     failed = Signal(str)
 
     #: Swapped frames between the reveal request and the uncloak (the first may be a frame queued before the request).
     REVEAL_AFTER_SWAPS = 2
+    FADE_IN_MS = 600
+    FADE_OUT_MS = 80
 
     def __init__(self, controller, *, anchor: QRect | None = None, theme=None) -> None:
         super().__init__()
@@ -340,6 +379,12 @@ class StudioWindowSurface(QObject):
         self._reveal_swaps = 0             # swapped frames still to wait before the uncloak (0: no reveal pending)
         self._placement: tuple[QRect, bool, QRect | None] | None = None
         self._input_swallower: _SwallowInput | None = None
+        motion = getattr(controller, "motion", None)
+        self.fades = bool(getattr(motion, "fade", False))
+        self._motion_on = self.fades or bool(getattr(motion, "slide", False))
+        self.fading_in = False
+        self._fade_prepared = False          # the root is at opacity 0 for a fade-in not yet started
+        self._fade = None                    # the running opacity animation (owned here, stopped at retirement)
         # The window is handed to the native core before its first show (N5.8), as every product window: its scene
         # is then drawn by the screensaver's own route. A window the core refuses (or a process without a core: the
         # degraded display) has no scene, and the Studio does not open (``StudioShellHost``).
@@ -380,7 +425,9 @@ class StudioWindowSurface(QObject):
             window.setGeometry(initial_geometry(self._anchor))
         from core import platform_paths
         if platform_paths.IS_WINDOWS:
-            from core.windows.dwm_cloak import set_cloaked
+            from core.windows.dwm_cloak import disable_transitions, set_cloaked
+            if self._motion_on and not disable_transitions(int(window.winId())):
+                logger.info("[STUDIO] Windows' show transition could not be turned off for the Studio window")
             # Shown without activation: Settings keeps its look until the reveal (Qt reads this property at the show).
             window.setProperty("_q_showWithoutActivating", True)
             self._cloaked = set_cloaked(int(window.winId()), True)
@@ -388,6 +435,8 @@ class StudioWindowSurface(QObject):
                 window.setProperty("_q_showWithoutActivating", False)
                 logger.info("[STUDIO] The window could not be cloaked: it is shown at its first frame")
         self.awaits_content = self._cloaked
+        if self.fades and not self._cloaked:
+            self._prepare_fade_in()          # shown at once: it fades in from its first frame
         window.show()
         from ui.app_icon import native_window_has_icon
         if native_window_has_icon(window) is False:
@@ -402,15 +451,79 @@ class StudioWindowSurface(QObject):
         if self._retired:
             return
         if not self._cloaked:
+            if self._fade_prepared:
+                self._start_fade_in()
             self.revealed.emit()
             return
         if force:
+            # The swaps did not come: shown as it is, at full opacity, without a fade (late, never invisible).
             self._reveal_swaps = 0
+            self._cancel_fade_in()
             self._uncloak()
             return
+        if self.fades and self._reveal_swaps == 0:
+            self._prepare_fade_in()          # the frames swapped before the uncloak are at opacity 0
         if self._reveal_swaps == 0:
             self._reveal_swaps = self.REVEAL_AFTER_SWAPS
         self.window.update()
+
+    # ------------------------------------------------------------------ fades (section 4, Studio fades)
+    def _restore_colour(self) -> None:
+        self.window.setColor(Qt.GlobalColor.transparent if self.material != "off" else Qt.GlobalColor.black)
+
+    def _prepare_fade_in(self) -> None:
+        self.host.root.setOpacity(0.0)
+        self.window.setColor(Qt.GlobalColor.transparent)     # under Normal too: the fade shows what lies beneath
+        self._fade_prepared = True
+
+    def _cancel_fade_in(self) -> None:
+        if self._fade_prepared:
+            self._fade_prepared = False
+            self.host.root.setOpacity(1.0)
+            self._restore_colour()
+
+    def _animate_opacity(self, to: float, duration_ms: int, finished) -> None:
+        from PySide6.QtCore import QEasingCurve, QPropertyAnimation
+        if self._fade is not None:
+            self._fade.stop()
+        animation = QPropertyAnimation(self.host.root, b"opacity", self)
+        animation.setStartValue(float(self.host.root.opacity()))
+        animation.setEndValue(float(to))
+        animation.setDuration(int(duration_ms))
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.finished.connect(finished)
+        self._fade = animation
+        animation.start()
+
+    def _start_fade_in(self) -> None:
+        self._fade_prepared = False
+        self.fading_in = True
+        self._animate_opacity(1.0, self.FADE_IN_MS, self._on_faded_in)
+
+    def _on_faded_in(self) -> None:
+        if self._retired or not self.fading_in:
+            return
+        self.fading_in = False
+        self._fade = None
+        self._restore_colour()
+        self.faded.emit()
+
+    def fade_out_and_retire(self) -> None:
+        """An exit with Fade on: no input, the shell fades out over ``FADE_OUT_MS``, then the window retires (its
+        queued hide and destruction). A window not on screen, or without Fade, retires at once."""
+        if self._retired:
+            return
+        if not self.fades or self._cloaked or not self.window.isVisible():
+            self.retire()
+            return
+        self.hold()
+        self.fading_in = False
+        self._fade_prepared = False
+        self.window.fading_out = True           # a native close arriving now is ignored (the retirement destroys)
+        self.window.setColor(Qt.GlobalColor.transparent)
+        _FADING_OUT.add(self)
+        _cut_fading_out_at_quit()
+        self._animate_opacity(0.0, self.FADE_OUT_MS, self.retire)
 
     def _uncloak(self) -> None:
         from core.windows.dwm_cloak import set_cloaked
@@ -424,6 +537,8 @@ class StudioWindowSurface(QObject):
         window.setProperty("_q_showWithoutActivating", False)
         window.raise_()
         window.requestActivate()
+        if self._fade_prepared:
+            self._start_fade_in()
         self.revealed.emit()
 
     def hold(self) -> None:
@@ -534,7 +649,15 @@ class StudioWindowSurface(QObject):
     def _on_destroyed(self, *_args) -> None:
         if not self._retired:
             self._retired = True
+            self._stop_fade()                   # lost mid-fade: no finished will come
             self.lost.emit()
+
+    def _stop_fade(self) -> None:
+        self.fading_in = False
+        fade, self._fade = self._fade, None
+        if fade is not None:
+            fade.stop()
+        _FADING_OUT.discard(self)
 
     def retire(self) -> None:
         """Hide, then destroy: Quick invalidates the scene graph on its render thread (GL released there)."""
@@ -542,6 +665,7 @@ class StudioWindowSurface(QObject):
             return
         self._retired = True
         self._reveal_swaps = 0                  # a cloaked window is hidden and destroyed cloaked: never seen
+        self._stop_fade()
         window = self.window
         for signal, slot in ((window.afterAnimating, self.frameStarted.emit),
                              (window.closeRequested, self.closeRequested.emit),

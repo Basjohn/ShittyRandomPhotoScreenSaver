@@ -1277,6 +1277,10 @@ def _runner(args) -> int:
     driver = D1Driver(args.step, display=args.display, out=out, crops=args.crop, item=args.item,
                       crop_size=args.crop_size, zoom=args.zoom)
     driver.install()
+    if getattr(args, "studio_session", None):
+        from tools import studio_harness           # the Studio harness's session, inside this saver process
+        studio_harness.StudioSessionDriver(json.loads(args.studio_session), out=out, display=args.display,
+                                           hidden=args.hidden).install()
     salter = None
     if getattr(args, "salt_packs", None) is not None:
         # Step 6 rung 3: every pack this process hands the native core salted (tools/pack_salt.py), before the app.
@@ -1314,6 +1318,8 @@ def runner_command(args, out: Path) -> list[str]:
     command += [f"--setting={key}={json.dumps(value)}" for key, value in args.setting]
     if getattr(args, "salt_packs", None) is not None:
         command += [f"--salt-packs={args.salt_packs}"] + (["--salt-floats"] if args.salt_floats else [])
+    if getattr(args, "studio_session", None):
+        command += [f"--studio-session={args.studio_session}"]
     return command
 
 
@@ -1601,6 +1607,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="with --salt-packs: also flip the low mantissa bit of every float constant (rung 1's "
                              "third salt; changes the drawn image by one ulp, so only when the first two did not "
                              "make the pipelines cold)")
+    parser.add_argument("--studio-session", metavar="JSON",
+                        help="harness: the Studio session tools/studio_harness.py drives inside the saver (Settings "
+                             "opened by the run's key step, the Studio button, a mode switch, the exits); set by that "
+                             "tool, never by hand")
     parser.add_argument("--runner", action="store_true", help=argparse.SUPPRESS)
     return parser
 
@@ -1700,6 +1710,7 @@ def main(argv=None) -> int:
                 "hidden": args.hidden, "with_hidden_display": args.with_hidden_display,
                 "diag": args.diag, "app_arg": args.app_arg, "clip": args.clip,
                 "salt_packs": args.salt_packs, "salt_floats": args.salt_floats,
+                "studio_session": json.loads(args.studio_session) if args.studio_session else None,
                 "destination": str(destination)}
         (out / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
         outcome = supervise(runner_command(args, out), log_path=out / "runner.txt",

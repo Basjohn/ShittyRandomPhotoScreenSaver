@@ -428,6 +428,34 @@ only with `--hidden`. `--help` prints the ready recipes (the first: Spline Curve
   `pack_salt.json` holds the presalt time, the calls, each delivered pack and what was kept unsalted. Tests:
   `tests/test_pack_salt.py`.
 
+### Studio harness (`tools/studio_harness.py`; plan step 7)
+
+Settings and a Studio through the product's real path, in one `d1_run.py` run of the saver on one display
+(`--studio-session`): `--settings-at` seconds after the first reveal the saver's own Settings entry (the context menu's
+Settings action on that display's window; the saver has no Settings key), then the Visualizers page and the mode's
+OPEN STUDIO button (a press and release queued to the button, d1_run's in-process route), a mode switch through the
+shell picker's `modeSwitchRequested`, the shell's Close (`requestCloseFrom("close button")`) and the dialog's own close.
+Each stage (`settings_open`, `studio_open`, `studio_swap`, `studio_exit`, `settings_close`) is grabbed every 50 ms until
+its edge plus `--dwell`, and written as one animated WebP; `studio_harness.json` holds the timeline, every `[STUDIO]`
+line (the `live` lines listed apart) and each stage's time to full visibility (Settings: shown at opacity 1; the Studio:
+its controller's `presented`; the exit: the Studio window destroyed with Settings back; the close: Settings hidden).
+
+```powershell
+.venv\Scripts\python.exe tools\studio_harness.py --hidden --mode spectrum --switch-to sphere --label before
+```
+
+- **Hidden (agents):** every window is presented with an empty window region before its first show (the saver's
+  through `install_invisible_windows`, Settings and the Studio window here), tooltips and `StyledPopup`s are never shown,
+  and the displays never rejoin the topmost band at the Settings session's close (an invisible window is never
+  topmost); `d1_run`'s guard kills the run if any window could show a pixel. Frames are composed in process: Settings
+  rendered by Qt at its window opacity, each Studio window (the held old one too) read back from its swap chain with
+  alpha (`d1_run._FrameGrab`), at their places over a grey backdrop. It proves the plumbing and the times, not the
+  composed desktop. Each grab costs the GUI thread (`frame_grab_ms`: mean about 8 ms, longest about 40 ms).
+- **Visible (the lead, Display 1 only):** the same run without `--hidden`; each frame is the display's own picture.
+- **Output:** layout `studio/harness` (`.artifacts/evidence/studio/harness/<YYYYMMDD>_<label>/`): the five WebPs,
+  `studio_harness.json`, and d1_run's own files (`summary.json`, `d1_state.json`, `logs/`). A stage that misses its
+  edge in 25 s fails the session, which then closes the Studio and Settings.
+
 ### Fullscreen Visualizer display styles, offscreen (`tools/expanded_display_styles_evidence.py`; 1D.2)
 
 Each display style (Default, Borders To Edge, Hide Borders) of a 2D and a 3D framed mode on the hidden production host
