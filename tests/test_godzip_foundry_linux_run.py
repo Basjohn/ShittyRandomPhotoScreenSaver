@@ -151,6 +151,10 @@ def test_linux_logzip_takes_logs_linux_with_its_own_prefixed_series(tmp_path):
     (repo / "logs" / "screensaver.log").write_text("windows\n", encoding="utf-8")
     (repo / "logs" / "linux" / "screensaver.log").write_text("linux\n", encoding="utf-8")
     (repo / "logs" / "linux" / "screensaver_perf.log").write_text("perf\n", encoding="utf-8")
+    (repo / "logs" / "linux" / "godzip").mkdir()                          # the RUN's keyring verdict (wsl_run.sh)
+    (repo / "logs" / "linux" / "godzip" / "godzip_wsl_run.log").write_text("helper exit 0\n", encoding="utf-8")
+    (repo / "logs" / "godzip").mkdir()                                    # control: Windows logs take no subfolder
+    (repo / "logs" / "godzip" / "stray.log").write_text("no\n", encoding="utf-8")
     head = core.git_head(repo)[:10]
 
     assert [p.name for p in core.collect_log_files(repo)] == ["screensaver.log"]
@@ -162,7 +166,7 @@ def test_linux_logzip_takes_logs_linux_with_its_own_prefixed_series(tmp_path):
 
     assert windows.zip_path.name == f"logs{head}.zip"
     assert linux[0].zip_path.name == f"Linux_logs{head}.zip"
-    assert linux[0].files == ("screensaver.log", "screensaver_perf.log")
+    assert linux[0].files == ("godzip_wsl_run.log", "screensaver.log", "screensaver_perf.log")
     chest = retention.logzip_chest(repo)
     kept = sorted(p.name for p in chest.iterdir())
     # Five Linux archives kept; the Windows series of the same HEAD is untouched.

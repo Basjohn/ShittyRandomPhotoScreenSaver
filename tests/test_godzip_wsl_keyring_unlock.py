@@ -103,12 +103,18 @@ def test_the_run_script_feeds_the_helper_and_never_the_command(tmp_path):
     run = subprocess.run(["sh", str(script), "sh", "-c", probe], env=env, capture_output=True, timeout=30)
 
     assert run.returncode == 7                                            # the command's own exit status
-    assert run.stdout.strip() == b"child=unset"
+    assert run.stdout.splitlines()[-1] == b"child=unset"
     assert received.read_bytes() == b"abc123"                             # on stdin, without a newline
     assert received.with_name("received.args").read_text().split() == [
         "-I", f"{root.resolve()}/scripts/linux/wsl_keyring_unlock.py"]
-    # Control: without the variable nothing is unlocked and the command still runs.
+    # The verdict outlives the RUN's console: in logs/linux/godzip (SRPSS's fresh start clears only logs/linux's
+    # own files), shown on the console too, never holding the password.
+    verdict = root / "logs" / "linux" / "godzip" / "godzip_wsl_run.log"
+    lines = verdict.read_text(encoding="utf-8").splitlines()
+    assert lines[-1] == "helper exit 0" and len(lines) == 2              # the time, then the helper's exit status
+    assert b"helper exit 0" in run.stdout and b"abc123" not in verdict.read_bytes()
+    # Control: without the variable nothing is unlocked, no earlier verdict is left beside it, and the command runs.
     received.unlink()
     env.pop("GODZIP_WSL_KEYRING")
     assert subprocess.run(["sh", str(script), "true"], env=env, timeout=30).returncode == 0
-    assert not received.exists()
+    assert not received.exists() and not verdict.exists()

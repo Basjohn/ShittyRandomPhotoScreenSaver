@@ -344,7 +344,8 @@ environment variable `GODZIP_WSL_KEYRING`, forwarded into WSL only, never on a c
 to `scripts/linux/wsl_keyring_unlock.py`, which sends it over an encrypted Secret Service session to the daemon that
 owns `org.freedesktop.secrets` (gnome-keyring's master-password calls: no prompt; the first RUN creates the
 keyring), prints one `[GODZIP] WSL login keyring ...` line in the console and unsets the variable before SRPSS
-starts. A refusal leaves the keyring locked and the RUN goes on without saved credentials. Other launches (a
+starts. The RUN's console closes with the run, so the same verdict (its time, the line, the helper's exit status) is
+kept in `logs/linux/godzip/godzip_wsl_run.log`, which SRPSS's fresh start does not clear and the Linux logzip takes. A refusal leaves the keyring locked and the RUN goes on without saved credentials. Other launches (a
 terminal, a WSLg Start-menu entry) find it unlocked only after a RUN in the same WSL session. If the sealed
 password no longer opens (another Windows profile), delete it and `~/.local/share/keyrings/login.keyring` in
 Debian, then RUN again; saved Linux credentials need entering again. gnome-keyring's own `--unlock` is not used:

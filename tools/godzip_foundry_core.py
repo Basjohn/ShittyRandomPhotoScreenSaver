@@ -1866,11 +1866,14 @@ def selective_sync_from_remote(
 
 
 def collect_log_files(repo_root: Path, *, linux: bool = False) -> list[Path]:
-    """Return direct loose files in /logs (``linux``: the Linux runs' ``logs/linux``), excluding ZIPs and subfolders."""
+    """Return direct loose files in /logs (``linux``: the Linux runs' ``logs/linux``, with the RUN's keyring verdict in
+    its ``godzip`` folder, which SRPSS's fresh start does not clear), excluding ZIPs and other subfolders."""
     logs = linux_log_dir(repo_root) if linux else repo_root.resolve() / "logs"
     if not logs.is_dir():
         return []
-    result = [path for path in logs.iterdir() if path.is_file() and path.suffix.lower() != ".zip"]
+    folders = (logs, logs / "godzip") if linux else (logs,)
+    result = [path for folder in folders if folder.is_dir() for path in folder.iterdir()
+              if path.is_file() and path.suffix.lower() != ".zip"]
     result.sort(key=lambda path: path.name.casefold())
     return result
 
