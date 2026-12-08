@@ -336,11 +336,11 @@ def test_the_admission_refuses_with_its_reasons(core, packs, qt_app):
 def test_a_persistent_target_declares_itself_single_sampled_without_mips_or_previous_frame():
     """ABI 60 (8.W): the face's ``persistent`` (the Waveform floor cache's target)."""
     colour = (TargetAttachment("colour", "rgba8"),)
-    assert ModeTarget("cache", colour, size=(8, 8), persistent=True).declaration()["persistent"] is True
+    assert ModeTarget("cache", colour, size=(8, 8), persistent="key").declaration()["persistent"] == "key"
     assert "persistent" not in ModeTarget("cache", colour, size=(8, 8)).declaration()
     for refused in ({"samples": 4}, {"mips": True}, {"previous_frame": True}):
         with pytest.raises(ValueError, match="persistent target"):
-            ModeTarget("cache", colour, size=(8, 8), persistent=True, **refused)
+            ModeTarget("cache", colour, size=(8, 8), persistent="key", **refused)
 
 
 def _with(entry, **keys):
@@ -356,26 +356,26 @@ def _with(entry, **keys):
 
 @built
 @pytest.mark.qt
-def test_a_persistent_target_is_one_run_of_draw_passes_sharing_one_when(core, packs, qt_app):
-    """ABI 60 (8.W): admitted with its passes consecutive and sharing one ``when``; refused without a ``when``,
-    with its passes split by a capture, and multisampled (the core's own check, past the face's)."""
+def test_a_persistent_target_is_one_run_of_draw_passes_without_when(core, packs, qt_app):
+    """ABI 60 (8.W): admitted with its key and its passes consecutive; refused with a ``when`` on its pass, with its
+    passes split by a capture, multisampled, and with a key that is not an identifier (the core's own checks, past the
+    face's). The key's field is checked against the record at the accept (the harness's round)."""
     import scene_targets
 
     scene, ambient = scene_targets.targets()
     passes = list(scene_targets.passes(packs))
     at = next(i for i, p in enumerate(passes) if getattr(p, "name", "") == "ambient")
+    kept = ModeTarget("ambient", ambient.colour, size=ambient.size, persistent="ambient_key")
+    layout = core.mode_program_layout(passes, (scene, kept))
+    assert layout["targets"][1]["persistent"] == "ambient_key" and layout["targets"][0]["persistent"] is None
     timed = list(passes)
     timed[at] = _with(passes[at], when="w")
-    kept = ModeTarget("ambient", ambient.colour, size=ambient.size, persistent=True)
-    layout = core.mode_program_layout(timed, (scene, kept))
-    assert layout["targets"][1]["persistent"] is True and layout["targets"][0]["persistent"] is False
-    _refused(core, passes, (scene, kept), "persistent target 'ambient'")       # no "when"
-    split = [_with(p, when="w") if getattr(p, "target", None) == "scene" and isinstance(p, ModePass) else p
-             for p in passes]                                                   # planes, nearer | capture | after
-    single = ModeTarget("scene", scene.colour, depth=True)
-    _refused(core, split, (_with(single, persistent=True), ambient), "persistent target 'scene'")
-    _refused(core, timed, (scene, _with(ModeTarget("ambient", ambient.colour, size=ambient.size, samples=4),
-                                        persistent=True)), "a persistent target is single-sampled")
+    _refused(core, timed, (scene, kept), "persistent target 'ambient'")         # a "when" on its pass
+    _refused(core, passes, (_with(scene, persistent="scene_key"), ambient),      # planes, nearer | capture | after
+             "persistent target 'scene'")
+    _refused(core, passes, (scene, _with(ModeTarget("ambient", ambient.colour, size=ambient.size, samples=4),
+                                         persistent="k")), "a persistent target is single-sampled")
+    _refused(core, passes, (scene, _with(ambient, persistent="Not-a-field")), "persistent names a record u32 field")
 
 
 @built

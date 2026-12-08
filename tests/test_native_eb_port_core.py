@@ -563,12 +563,12 @@ def skip_is_wired(mode_cpp: str) -> bool:
     """A pass's "when" (a record u32) is read at each record: 0 skips a draw (inside drawPass, so a run's passes, a
     resolve and a composite alike) and a defocus step before any of its passes; the entry's own parser never sees it."""
     draw = _function(mode_cpp, "void ModeContent::drawPass(", "const ModeProgram &program = m_source->drawnProgram();")
-    skipped = _function(mode_cpp, "bool ModeContent::whenZero(int index) const", "void ModeContent::reportCheck()")
+    skipped = _function(mode_cpp, "bool ModeContent::entrySkipped(int index) const", "void ModeContent::reportCheck()")
     record = _function(mode_cpp, "void ModeContent::recordPasses(", "bool ModeContent::record(")
     defocus_skip = record.find("if (pass.stage == StageKind::Defocus && entrySkipped(i)) {")
     defocus = record.find("recordDefocus(rhi, cb, i, &pending, cleared, readback);")
-    return ("if (!m_runDrawsWhole && entrySkipped(index))\n        return;" in draw
-            and "return recordU32At(m_source->frameRecord(), field->offset) == 0;" in skipped
+    return ("if (entrySkipped(index))\n        return;" in draw
+            and "if (recordU32At(m_source->frameRecord(), field->offset) != 0)\n        return false;" in skipped
             and "countEntrySkipped();" in skipped
             and 0 <= defocus_skip < defocus
             and 'o.remove(QStringLiteral("when"));' in mode_cpp)
@@ -580,7 +580,7 @@ def test_a_record_with_no_work_skips_the_entries_that_say_so():
     # Negative control (the box's): the program-only form, whose zero-shell record still pays (the defocus step and the
     # draws recorded whatever the record holds).
     program_only = mode_cpp.replace("        if (pass.stage == StageKind::Defocus && entrySkipped(i)) {",
-                                    "        if (false) {").replace("    if (!m_runDrawsWhole && entrySkipped(index))\n        return;",
+                                    "        if (false) {").replace("    if (entrySkipped(index))\n        return;",
                                                                    "")
     assert not skip_is_wired(program_only)
     assert not skip_is_wired(mode_cpp.replace("        if (pass.stage == StageKind::Defocus && entrySkipped(i)) {",
@@ -588,30 +588,45 @@ def test_a_record_with_no_work_skips_the_entries_that_say_so():
     assert '"mode_entries_skipped"' in _source("module.cpp")
 
 
-def test_a_persistent_target_run_is_kept_whole_or_drawn_whole():
-    """ABI 60 (8.W): the record keeps a persistent target's run whole only while its field is 0 and the target holds
-    its last drawn run (this build, its allocation generation and content size); otherwise every pass of the run draws,
-    its field whatever it says, and the target then holds that run. The parse admits one run of draw passes sharing
-    one field. The built proof is eb_core_check.py --rounds persistent."""
-    mode_cpp = _source("mode_content.cpp")
+def persistent_is_wired(mode_cpp: str) -> bool:
+    """ABI 60 (8.W): the record keeps a persistent target's run whole only while the target holds its last drawn run
+    (this build, its allocation generation and content size) and its key equals the value that run was drawn at;
+    otherwise the run draws whole and the target then holds it, unless a draw of it was missed (audit)."""
     loop = _function(mode_cpp, "void ModeContent::recordPasses(", "\n}\n")
-    keep = loop[loop.index("            if (t.decl.persistent) {"):]
+    keep = loop[loop.index("            std::optional<Resources::Held> holds;"):]
     keep = keep[:keep.index("            // N5.2h: the run's unit")]
-    held = "h.generation != 0 && h.generation == t.generation && h.content == t.content"
-    assert held in keep and "if (held && entrySkipped(i)) {" in keep and "m_runDrawsWhole = true;" in keep
-    assert "countPersistentRun(true);" in keep and "countPersistentRun(false);" in keep
-    assert "r.held[runTarget] = { t.generation, t.content };" in loop[loop.index(keep):]
-    draw = _function(mode_cpp, "void ModeContent::drawPass(", "\n}\n")
-    assert "if (!m_runDrawsWhole && entrySkipped(index))" in draw
-    assert draw.count("entrySkipped(index)") == 1  # the one guard, with its exception
+    return ("h.generation != 0 && h.generation == t.generation && h.content == t.content" in keep
+            and "if (held && h.key == key) {" in keep and "countPersistentRun(true);" in keep
+            and "holds = Resources::Held { t.generation, t.content, key };" in keep
+            and "const quint64 missedBefore = m_drawsMissed;" in keep
+            and "r.held[runTarget] = m_drawsMissed == missedBefore ? *holds : Resources::Held {};" in loop)
+
+
+def test_a_persistent_target_run_is_kept_by_its_key_or_drawn_whole():
+    """By value, never by a change flag (a record the render thread never draws loses no change); the parse admits
+    one run of draw passes without "when"; the accept checks the key; a refused draw or a gone source holds nothing.
+    Controls: a run kept on its hold alone (the key ignored) and one held after a missed draw are told apart. The built
+    proof is eb_core_check.py --rounds persistent."""
+    mode_cpp = _source("mode_content.cpp")
+    assert persistent_is_wired(mode_cpp)
+    assert not persistent_is_wired(mode_cpp.replace("if (held && h.key == key) {", "if (held) {"))
+    assert not persistent_is_wired(mode_cpp.replace(
+        "m_drawsMissed == missedBefore ? *holds : Resources::Held {};", "*holds;"))
+    refuse = _function(mode_cpp, "void ModeContent::refuseDraw(", "\n}\n")
+    assert "++m_drawsMissed;" in refuse
+    assert "++m_drawsMissed;                      // ABI 60: a persistent run holds nothing\n        return;" in mode_cpp
     rule = mode_cpp[mode_cpp.index("    // ABI 60 (8.W): a persistent target is drawn by draw passes alone"):]
     rule = rule[:rule.index("    // ABI 42 (N5.6): at most one check entry")]
     for needed in ("pass.stage == StageKind::None", "!pass.compute", "!pass.stepOfItsOwn()", "pass.face < 0",
-                   "p != previous + 1 || pass.when != when", "when.isEmpty()", "other.owner == t"):
+                   "pass.when.isEmpty()", "p == previous + 1", "first < 0 || owned", "other.owner == t"):
         assert needed in rule, needed
+    check = _function(mode_cpp, "bool ModeProgram::check(", "\n}\n")
+    assert "if (t.persistentKey == schema->fields[i].name)" in check
+    assert "if (t.persistent && t.persistentKey == field)" in _function(mode_cpp, "bool ModeProgram::coreReads(",
+                                                                          "\n}\n")
     targets_cpp = _source("scene_targets.cpp")
     assert "d.persistent && (d.samples != 1 || d.mips || d.previousFrame || d.cube)" in targets_cpp
-    assert 'o.insert(QStringLiteral("persistent"), persistent);' in targets_cpp
+    assert "d.persistent = !d.persistentKey.isEmpty();" in targets_cpp
     module_cpp = _source("module.cpp")
     assert '"mode_persistent_runs_kept"' in module_cpp and '"mode_persistent_runs_redrawn"' in module_cpp
 

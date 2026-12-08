@@ -255,15 +255,21 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   environment step: what they make is read later); the program puts it on every entry of the absent work. Proof:
   `eb_core_check.py --rounds skip` (the frame equals the program without the layer; control: the program-only
   form still draws).
-- ABI 60 (8.W, the Waveform floor cache): a `"persistent": true` target keeps its content across records. Its
-  passes are draw passes, consecutive (one run a record) and sharing one `"when"` field; the record skips that run
-  whole (no begin, no clear) while the field is 0 and the target holds its last drawn run (the same build, the same
-  allocation generation, the same content size), and draws it whole otherwise, the field whatever it says (a new
-  build, a device rebuild, a reallocation or a resize never leaves it empty or stale). Single-sampled, no mips, no
-  `previous_frame`, not a cube, no transparency target of it. Counted: `mode_persistent_runs_kept` and
-  `mode_persistent_runs_redrawn` (drawn for what it lost while its field was 0). Proof: `eb_core_check.py --rounds
-  persistent` (kept pixels at 0 over records, redrawn at a resize; control: the same program undeclared clears it).
-  Trap: before ABI 60 a skipped pass's target was still begun and cleared (its first run of every record).
+- ABI 60 (8.W, the Waveform floor cache): a target declaring `"persistent": "<record u32 field>"` keeps its
+  content across records, keyed by that field. Its passes are draw passes without `"when"`, consecutive (one run a
+  record); the record keeps that run whole (no begin, no clear, nothing recorded) while the target holds its last
+  drawn run (the same build, allocation generation and content size) and the key equals the value that run was drawn
+  at, and draws it whole otherwise (a new build, a device rebuild, a reallocation or a resize never leaves it empty or
+  stale). The program changes the key whenever anything its passes read changes (a counter, never a hash). Keyed by
+  value, never by a change flag: the render thread draws the latest record, so a flag on a record a newer one replaced
+  before any draw would be lost. Single-sampled, no mips, no `previous_frame`, not a cube, no transparency target of
+  it; a still draws it every record. Counted: `mode_persistent_runs_kept` and `mode_persistent_runs_redrawn` (drawn
+  for what it lost, its key unchanged). Proof: `eb_core_check.py --rounds persistent` (kept over records and across a
+  settings change at one key, redrawn at a new key and at a resize within and past its bucket; control: undeclared,
+  the target is cleared by its run). A run with a refused draw (or a source gone) holds nothing and is drawn whole
+  again. Limit: the hold is noted when the run is recorded; a submit Qt drops without a device loss would leave it
+  claiming content (none observed; a device loss rebuilds and holds nothing). Trap: before ABI 60 a `when`-skipped
+  pass's target was still begun and cleared.
 - Extruded Bubble uses depthless near shell and cluster fragments with the original hit and discard rules. The
   depth-backed variants still write fragment depth. The [near-layer proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_near_comparison_display/report.md)
   records the QSB interface check and byte-identical display and overscan comparisons.

@@ -210,7 +210,7 @@ struct MeshBufferCounts
     qint64 drawsRefused = 0;    // audit 4: pass draws refused for a count their buffers do not hold (H2, M1)
     qint64 entriesSkipped = 0;  // ABI 42 (N5.6): entries a record skipped (its "when" field 0: no work)
     qint64 persistentKept = 0;  // ABI 60 (8.W): persistent targets' runs a record kept whole (nothing recorded)
-    qint64 persistentRedrawn = 0; // ABI 60: their runs drawn whole for what they lost, their field 0
+    qint64 persistentRedrawn = 0; // ABI 60: their runs drawn whole for what they lost, their key unchanged
 };
 MeshBufferCounts meshBufferCounts();
 void countDrawRefused();

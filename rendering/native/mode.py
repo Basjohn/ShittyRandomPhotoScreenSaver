@@ -260,12 +260,13 @@ class ModeTarget:
     #: exact allocation, a D32F depth its faces share when ``depth``): each face drawn by passes declaring their
     #: ``face``, then one :class:`PrefilterStep` makes its levels before any pass samples it.
     cube: bool = False
-    #: ABI 60 (8.W, the Waveform floor cache): a target that keeps its content across records. Its passes are draw
-    #: passes, consecutive and sharing one ``when`` field; the core keeps their run whole (nothing recorded) while the
-    #: field is 0 and the target holds its last drawn run (the same build, allocation and content size), and draws it
-    #: whole otherwise, so a reallocation or a rebuild the program cannot see never leaves it empty or stale.
-    #: Single-sampled, without mips or ``previous_frame``, not a cube.
-    persistent: bool = False
+    #: ABI 60 (8.W, the Waveform floor cache): a record u32 field keying the target's content, which it keeps across
+    #: records. Its passes are draw passes without ``when``, consecutive; the core keeps their run whole (nothing
+    #: recorded) while the target holds its last drawn run (the same build, allocation and content size) and the key
+    #: equals the value it was drawn at, and draws it whole otherwise, so a reallocation or a rebuild the program cannot
+    #: see never leaves it empty or stale. The program changes the key (a counter, never a hash) whenever anything its
+    #: passes read changes. Single-sampled, without mips or ``previous_frame``, not a cube.
+    persistent: str | None = None
 
     def __post_init__(self) -> None:
         if self.cube and (self.size is None or int(self.size[0]) != int(self.size[1]) or len(self.colour) != 1
@@ -300,7 +301,7 @@ class ModeTarget:
         if self.cube:
             entry["cube"] = True
         if self.persistent:
-            entry["persistent"] = True
+            entry["persistent"] = str(self.persistent)
         return entry
 
 

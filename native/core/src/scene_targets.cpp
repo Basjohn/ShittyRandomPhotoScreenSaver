@@ -295,7 +295,8 @@ QJsonObject TargetDeclaration::toJson() const
     o.insert(QStringLiteral("allocation"), exact ? QStringLiteral("exact") : QStringLiteral("bucket"));
     o.insert(QStringLiteral("cube"), cube);                                            // ABI 42
     o.insert(QStringLiteral("depth_clear"), depthClear);                               // ABI 49
-    o.insert(QStringLiteral("persistent"), persistent);                                // ABI 60
+    o.insert(QStringLiteral("persistent"), persistent ? QJsonValue(QString::fromLatin1(persistentKey))  // ABI 60
+                                                     : QJsonValue());
     return o;
 }
 
@@ -410,8 +411,8 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
                                          "\"clear\"?: [r, g, b, a], \"resolve\"?: average or nearest}, 1 to %1], "
                                          "\"depth\"?: true or false, "
                                          "\"samples\"?: 1 to %2, \"previous_frame\"?: true or false, \"mips\"?: "
-                                         "true or false, \"allocation\"?: bucket or exact, \"persistent\"?: true "
-                                         "or false}")
+                                         "true or false, \"allocation\"?: bucket or exact, \"persistent\"?: a "
+                                         "record u32 field}")
                                 .arg(kMaxTargetColour).arg(kMaxSceneSamples);
     if (!value.isObject()) {
         *error = shape;
@@ -598,14 +599,16 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
             return false;
         }
     }
-    // ABI 60 (8.W): a persistent target keeps its content across records: single-sampled (no resolve kept beside
-    // it), no mips (a chain is made after each run), no previous_frame (it is read after its run), not a cube.
+    // ABI 60 (8.W): a persistent target keeps its content across records, keyed by a record u32 field (checked against
+    // the schema at the accept): single-sampled (no resolve kept beside it), no mips (a chain is made after each run),
+    // no previous_frame (it is read after its run), not a cube.
     const QJsonValue persistent = o.value(QStringLiteral("persistent"));
-    if (!persistent.isUndefined() && !persistent.isBool()) {
-        *error = QStringLiteral("target '%1': persistent is true or false").arg(label);
+    if (!persistent.isUndefined() && !(persistent.isString() && identifier(persistent.toString().toLatin1()))) {
+        *error = QStringLiteral("target '%1': persistent names a record u32 field (its content's key)").arg(label);
         return false;
     }
-    d.persistent = persistent.toBool(false);
+    d.persistentKey = persistent.toString().toLatin1();
+    d.persistent = !d.persistentKey.isEmpty();
     if (d.persistent && (d.samples != 1 || d.mips || d.previousFrame || d.cube)) {
         *error = QStringLiteral("target '%1': a persistent target is single-sampled, without mips or previous_frame, "
                                 "and not a cube").arg(label);

@@ -1088,8 +1088,8 @@ python native/core/python/compute_pass_check.py --module-dir release/native_modu
 # storage declarations and per-entry bindings independently, and checks clear/copy counts and quiescence on resize.
 # geometry_projection uses the drift projector and authored geometry bytes with the existing D3 arena fixture to
 # check initial residency, repeats, capacity growth, rebase and activation replacement on the native reader.
-# persistent (ABI 60, 8.W): a persistent target's run kept whole at "when" 0 (its pixels over records), redrawn whole
-# at a resize with its field 0; control: the same program without "persistent" clears the target at 0.
+# persistent (ABI 60, 8.W): a persistent target's run kept whole at one key (its pixels over records and across a
+# settings change), redrawn whole at a new key and at a resize; control: undeclared, its run clears it.
 python native/core/python/eb_core_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis opengl vulkan] [--rounds limits skip readback geometry probe compute_bindings geometry_projection persistent] [--label n56_core]
 # N3.9: a display move's GPU-held history (a mode's storage buffers, Extruded Bubble's drift) carried inside the core.

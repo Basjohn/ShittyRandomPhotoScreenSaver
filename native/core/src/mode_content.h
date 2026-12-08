@@ -1022,6 +1022,9 @@ private:
     // holding `held`. The reason is made, and noted in the mesh-buffer state, once at the refusal's edge; the record's
     // reason names it.
     void refuseDraw(int index, int what, quint64 asked, quint64 held);
+    // ABI 60 (8.W, its audit): draws this content left undone (refused, or a source gone). A persistent target's run
+    // that missed one holds nothing, so its next record draws it whole again.
+    quint64 m_drawsMissed = 0;
     // N3.2: the passes' blocks into the arena's CPU copy (a batched pass: one copy a batch, its u_srpss_batch set).
     void fillArena();
     // N3.2: the drawn passes' meshes all uploaded.
@@ -1193,10 +1196,8 @@ private:
     void reportCheck();
     // ABI 42 (N5.6): the entry's "when" field is 0 at this record (counted: mode_entries_skipped).
     bool entrySkipped(int index) const;
-    // ABI 60 (8.W): the entry's "when" field is 0 at this record, uncounted.
-    bool whenZero(int index) const;
-    // ABI 60 (8.W): the record's current run is a persistent target's, drawn whole: its passes ignore "when".
-    bool m_runDrawsWhole = false;
+    // ABI 60 (8.W): a persistent target's key at this record (false: a still, or no such field: drawn every record).
+    bool persistentKey(const TargetDeclaration &decl, quint32 *key) const;
     ComputeTrack m_compute[kMaxModePasses];
     bool m_dispatch[kMaxModePasses] = {};
     quint64 m_computeProgram = 0;            // the program the tracks are of
