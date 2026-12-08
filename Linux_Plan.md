@@ -155,42 +155,24 @@ Use selected profile/API cases with explicit capability limits and separately at
   target Debian baseline for versioned linked Depends. Both final stages passed real owner analysis after
   the licensed bzip2 alias/provider correction; the original incomplete payload remains a negative control. Debian `dpkg-shlibdeps`/binutils must be available explicitly;
   private package downloads alone do not establish a working toolchain or dependency closure.
-- [ ] **The Build Runner makes the DEB and AppImage** (operator, 9 Dec: "I did a full linux build using the build
-  runner but the appimage and deb were never made?").
-  - Cause: the GitHub Linux job uploads only the tarball. The 5.1.5 DEB and AppImage (3 Dec) were assembled by hand
-    in WSL Debian 13. `collect_gitpack` only gathers them when they exist for the build's version (`GITPACK_KINDS`,
-    `tools/github_remote_build.py`), so the 8 Dec 23:09 batch (run 48162627664, 5.1.51) delivered the tarball alone.
-  - Route, with no second compilation: `.github/workflows/linux-build.yml` gains a packaging job, `needs: build`, in
-    a `debian:trixie` container (the DEB's named baseline).
-    - It takes the build job's verified tarball (tar keeps modes and links) and stages both layouts with
-      `linux_package_stage.py`. Its probe runs the payload, so the container carries the 3 Dec receipt's Depends
-      (`.artifacts/evidence/build/linux_products/20261203_final/deb-packaging/*-dependencies.json`) plus python3,
-      binutils and dpkg-dev.
-    - It then runs `linux_deb_dependencies.py` and `linux_deb_package.py`, with the 3 Dec maintainer value as a
-      workflow constant.
-    - For the AppImage it runs `linux_appimage_package.py --tool-extract-and-run` (a container has no FUSE) with the
-      pinned tool and runtime, then `linux_appimage_extract.py` and the hidden `linux_smoke_dist.py` on the
-      extracted AppRun.
-  - A third job, in a clean `debian:trixie`, installs the DEB with apt. Its Depends must resolve on their own: this is
-    the clean-baseline install the DEB box asks for. It then runs the hidden smoke on `/usr/bin/srpss-<profile>`.
-  - Outputs:
-    - Artifacts `srpss-linux-<profile>-deb` and `srpss-linux-<profile>-appimage`, with their receipts in the proofs
-      artifact.
-    - `scripts/linux/build_from_windows.ps1` downloads them into `release/linux/deb-debian13/` and
-      `release/linux/appimage/`. Its pinned-commit check also requires the packaging job. `GITPACK_KINDS` already
-      names those paths.
-    - The tarball, DEB and AppImage of one version reach `release/gitpack` together or not at all (operator, 9 Dec:
-      "Appimage and Debs need to come together in the gitpack too"). A Linux Dashboard job missing any of the three
-      fails, and `collect_gitpack` moves none of them, instead of listing the missing ones as absent.
-  - Operator's rerun once it lands: Build Runner with only "Linux Dashboard" selected. It reuses the accepted Linux
-    native module in `release/linux/native_module`, so no native rebuild is needed.
-  - Docs: `GitHub_Remote_Build.md` (its "local Debian lane" note), Linux_Guide's packaging section, and the comment
-    beside `GITPACK_KINDS`.
-  - Tests: the gitpack, remote-build and Linux contract tests.
-  - Runtime pin: the `continuous` runtime asset still matches the pin (sha256 `617aa773…`, checked 9 Dec). A changed
-    asset refuses by policy and needs a pin review; the tagged `20251108` is a different, older build.
-  - Done when one Build Runner Linux Dashboard job leaves its version's tarball, DEB and AppImage in `release/gitpack`,
-    each with its receipt.
+- [~] **The Build Runner makes the DEB and AppImage** (operator, 9 Dec: "I did a full linux build using the build
+  runner but the appimage and deb were never made?"). Implemented; the proof run is pending.
+  - Cause: the GitHub Linux job uploaded only the tarball. The 5.1.5 DEB and AppImage (3 Dec) were assembled by hand in
+    WSL Debian 13, and `collect_gitpack` only gathered what existed, so the 8 Dec 23:09 batch (run 48162627664, 5.1.51)
+    delivered the tarball alone.
+  - Route: `.github/workflows/linux-build.yml` compiles once and fans out; Linux_Guide §7 ("Build the Linux product")
+    owns the description. Its pieces:
+    - the build job stages, assembles, unpacks and smokes the AppImage;
+    - job `deb` (Debian 13) reads the dependencies and assembles the DEB;
+    - job `deb-install` (clean Debian 13) apt-installs the DEB and probes its launcher;
+    - `build_from_windows.ps1` moves all three only when all three arrived for one version;
+    - `collect_gitpack` takes a job's set whole and fails the batch on a partial set (operator, 9 Dec: "Appimage and
+      Debs need to come together in the gitpack too").
+  - Done when one Build Runner "Linux Dashboard" job (it reuses the accepted native module, no native rebuild) leaves
+    its version's tarball, DEB and AppImage in `release/gitpack`, with receipts in
+    `.artifacts/evidence/build/linux_packages/`.
+  - Runtime pin: the `continuous` runtime asset matched the pin on 9 Dec (sha256 `617aa773…`). A changed asset refuses
+    by policy and needs a pin review; the tagged `20251108` is a different, older build.
 - [ ] **Finish DEB release integration:** local assembly, actual installed launchers (`/s` native Vulkan
   drawing/transition and `/c`), same-version reinstall, both installation/removal orders, tar coexistence with
   explicit keep-data flags and three authored-data preservation markers passed for both profiles in Debian 13.

@@ -187,8 +187,11 @@ AppImage only. The Linux Screensaver is never collected. Nothing else lands ther
   A failed or aborted batch moves nothing.
 - An item arrives under a temporary name and replaces its previous version in one rename (no half-written file under
   the real name); older versions of the same kind are removed from `gitpack`.
-- The DEB (`release\linux\deb-debian13\`) and AppImage (`release\linux\appimage\`) come from the local Debian lane, not
-  from the batch's Linux job: they are collected when they exist for the build's version, otherwise listed as not found.
+- The Linux Dashboard job brings down its tarball (`release\linux\`), DEB (`release\linux\deb-debian13\`) and AppImage
+  (`release\linux\appimage\`) from one GitHub run (`Docs/Guides/Linux_Guide.md`, "Package staging and DEB assembly").
+  A job's items are one set and move together or not at all (operator, 9 Dec: "Appimage and Debs need to come together
+  in the gitpack too"). If part of a succeeded job's set is missing, none of it moves, the rest stays where the job put
+  it, and the batch fails, naming both. An item that was never there is listed as not found.
 - A moved item is no longer at its old path (`release\installers\`, `release\linux\`): a Linux Dashboard tarball for the
   WSL lane (`Docs/Guides/Linux_Guide.md`) is then read from `release\gitpack\`. The pre-flight does not warn about a
   missing installer that sits in `gitpack`.

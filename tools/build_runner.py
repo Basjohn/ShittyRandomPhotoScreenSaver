@@ -3662,10 +3662,16 @@ class BuildRunnerApp:
                         by_key["dashboard"].output_dir.parent,
                         [key for key, result in every_result.items() if result.returncode == 0],
                         APP_VERSION, batch_ok=True)
+                    if collected.held:
+                        # Part of a succeeded job's set is missing: gitpack takes a set whole, so the batch fails.
+                        all_ok = False
+                        message = (f"All selected jobs completed, but a set for release/{remote.GITPACK_DIR} is "
+                                   "incomplete. Not found to collect: " + ", ".join(collected.absent) + ". "
+                                   "Left where their job put them: " + ", ".join(collected.held) + ".")
+                    elif collected.absent:
+                        message += " Not found to collect: " + ", ".join(collected.absent) + "."
                     if collected.moved:
                         message += f" Collected {len(collected.moved)} item(s) into release/{remote.GITPACK_DIR}."
-                    if collected.absent:
-                        message += " Not found to collect: " + ", ".join(collected.absent) + "."
                 except (remote.RemoteBuildError, OSError) as exc:
                     all_ok = False
                     message = f"Pipeline completed, but collecting into release/{remote.GITPACK_DIR} failed: {exc}"

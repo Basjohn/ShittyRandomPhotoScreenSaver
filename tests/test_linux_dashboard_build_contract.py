@@ -103,6 +103,36 @@ def test_workflow_and_dispatch_have_distinct_linux_artifact_authorities() -> Non
     assert "\"$($remoteSha):.github/workflows/linux-build.yml\"" in dispatcher
 
 
+def test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_together() -> None:
+    """Operator, 9 Dec: the Build Runner's Linux build makes the DEB and AppImage, and they reach gitpack together."""
+    workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
+    dispatcher = (ROOT / "scripts/linux/build_from_windows.ps1").read_text(encoding="utf-8")
+    jobs = workflow.split("\njobs:\n", 1)[1]
+    build = jobs.split("\n  build:\n", 1)[1].split("\n  deb:\n", 1)[0]
+    deb = jobs.split("\n  deb:\n", 1)[1].split("\n  deb-install:\n", 1)[0]
+    install = jobs.split("\n  deb-install:\n", 1)[1]
+    assert workflow.count("tools/linux_build.py") == 1 and "tools/linux_build.py" in build    # compiled once
+    assert "for layout in deb appdir" in build and "tools/linux_package_stage.py" in build
+    assert "tools/linux_appimage_package.py" in build and "tools/linux_appimage_extract.py" in build
+    assert "--launcher build/packages/appimage-extracted/AppRun" in build
+    # The DEB's dependencies are read on its named baseline, then it installs on a clean one before the run passes.
+    assert "    needs: build\n" in deb and "    container: debian:trixie\n" in deb
+    assert "tools/linux_deb_dependencies.py" in deb and "tools/linux_deb_package.py" in deb
+    assert "    needs: deb\n" in install and "    container: debian:trixie\n" in install
+    assert install.index("./${packages[0]}") < install.index("python3")   # nothing provisioned before the DEB
+    assert "run_probe(" in install and "launch_path=Path(f\"/usr/bin/{binary}\")" in install
+    for name in ("srpss-linux-dashboard-appimage", "srpss-linux-screensaver-appimage",
+                 "srpss-linux-dashboard-deb", "srpss-linux-screensaver-deb"):
+        assert f"'{name}'" in workflow
+    # The dispatcher refuses a pinned workflow without the packages, and checks all three before moving any.
+    assert "$sourceWorkflow.Contains(\"'$artifact-deb'\")" in dispatcher
+    assert "$sourceWorkflow.Contains(\"'$artifact-appimage'\")" in dispatcher
+    downloads = dispatcher.index("'run', 'download'")
+    first_move = dispatcher.index("Move-Item", downloads)
+    assert dispatcher.rindex("nothing was moved", 0, first_move) > downloads
+    assert "Folder = 'deb-debian13'" in dispatcher and "Folder = 'appimage'" in dispatcher
+
+
 def test_generated_installers_are_valid_bash_when_available(tmp_path: Path) -> None:
     bash = shutil.which("bash")
     if not bash:

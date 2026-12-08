@@ -201,9 +201,10 @@ SHADERS_DIR = "shaders"
 # ``release/gitpack``: the one flat folder the operator publishes from (4 Dec). It is the last stage of a build batch
 # (``collect_gitpack``), declared here once by artifact kind. A kind is collected only when the Build Runner job that
 # makes it succeeded in the batch. ``{version}`` is the batch's app version. The Linux Screensaver is never listed
-# ("wayland is hostile to screensavers generally"). The DEB and AppImage come from the local Debian lane, not from
-# the batch's own Linux job, so they are collected when they are there for this version; an item that is not there is
-# reported as absent, never invented.
+# ("wayland is hostile to screensavers generally"). The Linux Dashboard job leaves its tarball, DEB and AppImage
+# (``.github/workflows/linux-build.yml`` makes all three from one payload), and a job's kinds move together or not at
+# all (operator, 9 Dec: "Appimage and Debs need to come together in the gitpack too"): an item that is not there is
+# reported as absent, never invented, and holds back the rest of its job's set.
 GITPACK_DIR = "gitpack"
 
 
@@ -966,6 +967,7 @@ def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[
 class GitpackResult:
     moved: tuple[Path, ...] = ()
     absent: tuple[str, ...] = ()          # built kinds whose file was not there (reported, never invented)
+    held: tuple[str, ...] = ()            # present items left where their job put them: their set is incomplete
 
 
 def gitpack_has(release_dir: Path, job_key: str) -> bool:
@@ -981,12 +983,16 @@ def collect_gitpack(release_dir: Path, built: Sequence[str], version: str, *, ba
     collected here can feed a later validator, probe, manifest or installer. ``built`` are the jobs that succeeded in
     this batch: only their kinds move, earlier items of the other kinds stay. A batch that did not wholly succeed
     (``batch_ok`` false) moves nothing. Every item arrives under a temporary name and replaces its older self in one
-    rename, so a half-written file never carries the real name; an item that is not there is reported as absent."""
+    rename, so a half-written file never carries the real name. A job's kinds are one set: an item that is not there
+    is reported as absent and the rest of its set stays where its job left it (``held``), so ``gitpack`` never mixes a
+    new tarball with an older DEB or AppImage."""
     if not batch_ok:
         return GitpackResult()
     wanted = [(kind, release_dir / kind.folder / kind.filename(version)) for kind in GITPACK_KINDS if kind.job in built]
-    present = [(kind, path) for kind, path in wanted if path.is_file()]
+    incomplete = {kind.job for kind, path in wanted if not path.is_file()}
+    present = [(kind, path) for kind, path in wanted if path.is_file() and kind.job not in incomplete]
     absent = tuple(kind.filename(version) for kind, path in wanted if not path.is_file())
+    held = tuple(path.name for kind, path in wanted if path.is_file() and kind.job in incomplete)
     folder = release_dir / GITPACK_DIR
     moved: list[Path] = []
     if present:
@@ -1017,7 +1023,7 @@ def collect_gitpack(release_dir: Path, built: Sequence[str], version: str, *, ba
         for older in folder.glob(kind.family):
             if older != final and older.is_file():
                 older.unlink(missing_ok=True)
-    return GitpackResult(tuple(moved), absent)
+    return GitpackResult(tuple(moved), absent, held)
 
 
 # ------------------------------------------------------------------------------------------------- GitHub CLI

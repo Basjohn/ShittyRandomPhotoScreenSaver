@@ -140,12 +140,29 @@ def test_a_refused_replace_puts_the_new_item_back_where_it_came_from(tmp_path, m
     assert (release / "installers" / INSTALLERS[1]).read_bytes() == b"new"      # the only new copy survives
 
 
-def test_an_item_that_is_not_there_is_reported_absent_not_invented(tmp_path):
+def test_an_incomplete_linux_set_moves_nothing_and_names_what_is_missing(tmp_path):
+    """Operator, 9 Dec: "Appimage and Debs need to come together in the gitpack too"."""
     release = tmp_path / "release"
-    _put(release, f"linux/{DASHBOARD_LINUX[0]}")
+    tarball = _put(release, f"linux/{DASHBOARD_LINUX[0]}")
+    _put(release, f"gitpack/SRPSS-{OLD}-linux-dashboard-x86_64.tar.gz", b"old set")
+    _put(release, f"gitpack/srpss-dashboard_{OLD}_amd64.deb", b"old set")
     result = remote.collect_gitpack(release, ("linux_dashboard",), VERSION, batch_ok=True)
-    assert sorted(_gitpack(release)) == [DASHBOARD_LINUX[0]]
-    assert sorted(result.absent) == sorted(DASHBOARD_LINUX[1:])
+    assert sorted(result.absent) == sorted(DASHBOARD_LINUX[1:]) and result.held == (DASHBOARD_LINUX[0],)
+    assert not result.moved and tarball.read_bytes() == b"new"                     # left where its job put it
+    assert sorted(_gitpack(release)) == [f"SRPSS-{OLD}-linux-dashboard-x86_64.tar.gz",  # the older set is untouched
+                                         f"srpss-dashboard_{OLD}_amd64.deb"]
+
+
+@pytest.mark.parametrize("missing", DASHBOARD_LINUX)
+def test_any_one_missing_item_holds_back_the_other_two_but_not_the_installers(tmp_path, missing):
+    release = tmp_path / "release"
+    for path in _tree(release).values():
+        if path.name == missing:
+            path.unlink()
+    result = remote.collect_gitpack(release, FULL, VERSION, batch_ok=True)
+    assert result.absent == (missing,)
+    assert sorted(result.held) == sorted(name for name in DASHBOARD_LINUX if name != missing)
+    assert sorted(_gitpack(release)) == sorted(INSTALLERS)                          # a set is per job
 
 
 def test_the_declared_kinds_match_the_jobs_that_make_them(tmp_path):
@@ -163,7 +180,7 @@ def test_the_declared_kinds_match_the_jobs_that_make_them(tmp_path):
 # ------------------------------------------------------------------------------------------------ the pipeline
 
 
-def _run_pipeline(monkeypatch, tmp_path, *, failing: str = "", selected=None):
+def _run_pipeline(monkeypatch, tmp_path, *, failing: str = "", selected=None, missing: str = ""):
     """The real GitHub pipeline worker with the remote step and the jobs stubbed: a job that succeeds leaves the
     file the real job would leave under the temporary release tree."""
     jobs = build_runner.jobs_for_mode("github", tmp_path)
@@ -183,7 +200,7 @@ def _run_pipeline(monkeypatch, tmp_path, *, failing: str = "", selected=None):
     def run_job(job, _preflight, *, process_owner, on_output=None):
         order.append(job.key)
         ok = job.key != failing
-        if ok and job.key.endswith("_installer"):
+        if ok and job.key.endswith("_installer") and job.key != missing:
             _put(tmp_path / "release", f"installers/{job.expected_artifact.name}", b"installer " + job.key.encode())
         return build_runner.JobResult(0 if ok else 1, "Completed" if ok else "failed", Path("log"), job.output_dir)
 
@@ -220,6 +237,28 @@ def test_a_failed_validation_of_a_product_collects_nothing(monkeypatch, tmp_path
     events, _order = _run_pipeline(monkeypatch, tmp_path, failing="dashboard")
     assert not (tmp_path / "release" / remote.GITPACK_DIR).exists()
     assert events[-1][1] is False
+
+
+def test_a_partial_set_fails_the_batch_and_names_what_was_held(monkeypatch, tmp_path):
+    real = remote.collect_gitpack
+
+    def collect(release, built, version, *, batch_ok):
+        _put(release, f"linux/SRPSS-{version}-linux-dashboard-x86_64.tar.gz")     # the tarball alone came down
+        return real(release, [*built, "linux_dashboard"], version, batch_ok=batch_ok)
+
+    monkeypatch.setattr(remote, "collect_gitpack", collect)
+    events, _order = _run_pipeline(monkeypatch, tmp_path)
+    done = events[-1]
+    version = build_runner.APP_VERSION
+    assert done[0] == "pipeline_done" and done[1] is False and "incomplete" in done[2]
+    assert f"srpss-dashboard_{version}_amd64.deb" in done[2] and f"SRPSS-{version}-linux-dashboard-x86_64.tar.gz" in done[2]
+    assert sorted(_gitpack(tmp_path / "release")) == sorted(INSTALLERS)            # the complete sets still move
+
+
+def test_a_wholly_absent_item_is_reported_without_failing_the_batch(monkeypatch, tmp_path):
+    # The job runner already fails a job whose expected file is missing; collection only reports it.
+    events, _order = _run_pipeline(monkeypatch, tmp_path, missing="dashboard_installer")
+    assert events[-1][1] is True and f"Not found to collect: {INSTALLERS[1]}" in events[-1][2]
 
 
 def test_installers_alone_collect_only_themselves(monkeypatch, tmp_path):

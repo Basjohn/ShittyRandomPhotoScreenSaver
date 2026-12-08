@@ -5,7 +5,9 @@
 .DESCRIPTION
     The build runs on a GitHub-hosted Ubuntu runner (.github/workflows/linux-build.yml);
     this script triggers it for a pushed branch, follows it, and downloads the
-    resulting profile-specific tarball into -OutDir. -Profile dashboard builds main_dashboard.py; the
+    resulting profile-specific tarball into -OutDir, its DEB into -OutDir\deb-debian13 and its AppImage into
+    -OutDir\appimage. The three arrive together or not at all; their receipts go to
+    .artifacts\evidence\build\linux_packages. -Profile dashboard builds main_dashboard.py; the
     default -Profile screensaver builds main.py.
 
     Requirements: the GitHub CLI (`winget install GitHub.cli`, then `gh auth login`)
@@ -141,13 +143,19 @@ try {
     # Verify the pinned workflow and builder before dispatching.
     $artifact = if ($Profile -eq 'dashboard') { 'srpss-linux-dashboard' } else { 'srpss-linux-screensaver' }
     $pattern = if ($Profile -eq 'dashboard') { 'SRPSS-*-linux-dashboard-x86_64.tar.gz' } else { 'SRPSS-*-linux-screensaver-x86_64.tar.gz' }
+    # The DEB and AppImage of the same run: artifact, file pattern and the -OutDir subfolder each lands in.
+    $packages = @(
+        @{ Artifact = "$artifact-deb"; Pattern = "srpss-$($Profile)_*_amd64.deb"; Folder = 'deb-debian13' },
+        @{ Artifact = "$artifact-appimage"; Pattern = "SRPSS-*-linux-$Profile-x86_64.AppImage"; Folder = 'appimage' }
+    )
     $entrypoint = if ($Profile -eq 'dashboard') { 'main_dashboard.py' } else { 'main.py' }
     $sourceWorkflow = Invoke-Checked git @('show', "$($remoteSha):.github/workflows/linux-build.yml")
     $sourceBuilder = Invoke-Checked git @('show', "$($remoteSha):tools/linux_build.py")
     $hasProductWorkflow = (
         $sourceWorkflow.Contains('native_run_id:') -and
         $sourceWorkflow.Contains('--profile "$BUILD_PROFILE"') -and
-        $sourceWorkflow.Contains($artifact) -and $sourceWorkflow.Contains($pattern))
+        $sourceWorkflow.Contains($artifact) -and $sourceWorkflow.Contains($pattern) -and
+        $sourceWorkflow.Contains("'$artifact-deb'") -and $sourceWorkflow.Contains("'$artifact-appimage'"))
     $hasProductBuilder = (
         $sourceBuilder.Contains($entrypoint) -and
         $sourceBuilder.Contains("srpss-$Profile") -and
@@ -189,14 +197,37 @@ try {
     $staging = Join-Path $OutDir ('.linux-download-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     try {
-        Invoke-Checked gh @('run', 'download', $runId, '--name', $artifact, '--dir', $staging) -TimeoutSeconds 600 | Out-Null
-        $files = @(Get-ChildItem -LiteralPath $staging -Filter $pattern -File)
-        if ($files.Count -ne 1 -or $files[0].Length -le 0) {
-            throw "Expected one nonempty $pattern from GitHub artifact $artifact, found $($files.Count)"
+        # Download and check all three before any moves: the tarball, DEB and AppImage arrive together or not at all.
+        $arrivals = @()
+        foreach ($item in @(@{ Artifact = $artifact; Pattern = $pattern; Folder = '' }) + $packages) {
+            $download = Join-Path $staging $item.Artifact
+            Invoke-Checked gh @('run', 'download', $runId, '--name', $item.Artifact, '--dir', $download) -TimeoutSeconds 600 | Out-Null
+            $files = @(Get-ChildItem -LiteralPath $download -Filter $item.Pattern -File)
+            if ($files.Count -ne 1 -or $files[0].Length -le 0) {
+                throw "Expected one nonempty $($item.Pattern) from GitHub artifact $($item.Artifact), found $($files.Count); nothing was moved"
+            }
+            $arrivals += @{ File = $files[0]; Folder = $item.Folder; Receipts = @(Get-ChildItem -LiteralPath $download -Filter '*.json' -File) }
         }
-        $destination = Join-Path $OutDir $files[0].Name
-        Move-Item -LiteralPath $files[0].FullName -Destination $destination -Force
-        Write-Host "[LINUX-BUILD] $destination"
+        $version = [regex]::Match($arrivals[0].File.Name, "^SRPSS-(.+)-linux-$Profile-x86_64\.tar\.gz$").Groups[1].Value
+        foreach ($name in @("srpss-$($Profile)_$($version)_amd64.deb", "SRPSS-$version-linux-$Profile-x86_64.AppImage")) {
+            if (-not $version -or -not ($arrivals | Where-Object { $_.File.Name -eq $name })) {
+                throw "The run's tarball, DEB and AppImage name different versions (tarball $($arrivals[0].File.Name)); nothing was moved"
+            }
+        }
+        $label = (Get-Date -Format 'yyyyMMdd') + "_$($Profile)_$($version)_run$runId"
+        $evidence = Join-Path $Root ".artifacts\evidence\build\linux_packages\$label"
+        New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+        foreach ($arrival in $arrivals) {
+            $folder = if ($arrival.Folder) { Join-Path $OutDir $arrival.Folder } else { $OutDir }
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+            $destination = Join-Path $folder $arrival.File.Name
+            Move-Item -LiteralPath $arrival.File.FullName -Destination $destination -Force
+            foreach ($receipt in $arrival.Receipts) {
+                Move-Item -LiteralPath $receipt.FullName -Destination (Join-Path $evidence $receipt.Name) -Force
+            }
+            Write-Host "[LINUX-BUILD] $destination"
+        }
+        Write-Host "[LINUX-BUILD] Package receipts: $evidence"
     } finally {
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
     }

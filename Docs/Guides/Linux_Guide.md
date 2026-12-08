@@ -71,10 +71,11 @@ For an intentionally rebuilt DEB with the same package version, use
 place. Verify `/usr/lib/srpss-dashboard/payload/rendering/native/product_native_identity.json` (or the Screensaver
 equivalent) against the intended compiled source, rather than treating the version string as build identity.
 
-The local Dashboard DEB is `release/linux/deb-debian13/srpss-dashboard_5.1.5_amd64.deb`; after installation run
-`srpss-dashboard` (or `/usr/bin/srpss-dashboard`). The local Dashboard AppImage is
-`release/linux/appimage/SRPSS-5.1.5-linux-dashboard-x86_64.AppImage`. Its explicitly verified WSLg launch mode is
-`./SRPSS-5.1.5-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. (After a Build
+The Build Runner's Linux Dashboard job brings down the Dashboard DEB as
+`release/linux/deb-debian13/srpss-dashboard_<version>_amd64.deb`; after installation run
+`srpss-dashboard` (or `/usr/bin/srpss-dashboard`). The Dashboard AppImage is
+`release/linux/appimage/SRPSS-<version>-linux-dashboard-x86_64.AppImage`. Its explicitly verified WSLg launch mode is
+`./SRPSS-<version>-linux-dashboard-x86_64.AppImage --appimage-extract-and-run` after `chmod +x` if needed. (After a Build
 Runner batch that built the Linux Dashboard, the DEB, the AppImage and the Dashboard tarball are moved to
 `release/gitpack/`; the Linux Screensaver tarball stays in `release/linux/`.) The actual
 AppImage runtime temporarily extracts, runs its own application and removes that temporary tree on exit; this
@@ -219,9 +220,25 @@ Linux Screensaver is optional), or use its headless command. The accepted Linux 
 ```
 
 The Runner delegates to `scripts/linux/build_from_windows.ps1` with the exact native run and product commit.
-Each selected profile runs `.github/workflows/linux-build.yml` on a GitHub Ubuntu 22.04 runner (build, smoke test) and downloads
-the distinct tarballs into `release\linux` (`SRPSS-<version>-linux-screensaver-x86_64.tar.gz` and
-`SRPSS-<version>-linux-dashboard-x86_64.tar.gz`). Both Linux builds can run concurrently with Windows jobs;
+Each selected profile runs `.github/workflows/linux-build.yml`, which compiles once and makes three formats:
+- **Ubuntu 22.04 runner:**
+  - builds and smoke-tests the payload;
+  - stages its DEB and AppDir layouts;
+  - assembles the AppImage with the pinned tool and runtime, unpacks it, and smoke-tests its AppRun.
+- **Debian 13 container (job `deb`):** reads the DEB's linked dependencies on its named baseline and assembles it. The
+  maintainer field is the built commit's author.
+- **Clean Debian 13 container (job `deb-install`):** installs the DEB with apt, so its Depends must resolve from Debian's
+  archive alone, then runs the packaged native probe through `/usr/bin/srpss-<profile>`.
+
+The script downloads all three only once the whole run passes, checks that they name one version, and only then moves
+them:
+- `SRPSS-<version>-linux-<profile>-x86_64.tar.gz` into `release\linux`;
+- `srpss-<profile>_<version>_amd64.deb` into `release\linux\deb-debian13`;
+- `SRPSS-<version>-linux-<profile>-x86_64.AppImage` into `release\linux\appimage`.
+
+Their receipts go to `.artifacts/evidence/build/linux_packages/`. The installed DEB gets the probe only; the drawn
+smoke covers the same bytes as the tarball and the unpacked AppImage. Both Linux builds can run concurrently with
+Windows jobs;
 the remote build path requires no local Linux compiler or running WSL. WSL is a separate testing lane (§10).
 Dashboard installs to `~/.local/opt/srpss-dashboard` and links `~/.local/bin/srpss-dashboard`; recognized legacy
 `srpss-mc` migration follows §2. Screensaver retains its `~/.local/opt/srpss` installation identity.
@@ -452,6 +469,9 @@ establish missing sources: inspect the first initialization/display error before
 Both product entrypoints accept `--native-core-probe /absolute/path/report.json --platform offscreen` as the first argument. This diagnostic uses the canonical loader, records the native module hash and loaded Qt origins, and attaches an unshown host without opening a GPU device or changing Settings. Compiled probes must load the packaged module; source checks may pass `--module-dir` explicitly. The old `native/core/python/frozen_probe.py --out ...` build entry delegates to the same implementation. A source report is not frozen-product acceptance; actual Nuitka discovery and packaged origins must pass in the built executable.
 
 ### Package staging and DEB assembly
+
+The Build Runner's Linux job runs these same tools on GitHub (§7). The commands below are the manual route, for a
+payload built elsewhere or a failure investigated by hand.
 
 Compile each needed profile once, then reuse that verified payload for tarball, DEB and AppImage. Ordinary
 Windows-only edits do not require a Linux build or format replay unless they affect shared runtime inputs,

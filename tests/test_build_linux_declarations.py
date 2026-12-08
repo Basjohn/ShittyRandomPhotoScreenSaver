@@ -275,8 +275,11 @@ def test_failed_compiled_payload_quarantine_is_selected_profile_and_never_accept
     accepted = next(step for step in steps if "uses: actions/upload-artifact@" in step and "x86_64.tar.gz" in step)
     # With no status override the runner's default success() guard skips publication after failed proof.
     assert "        if:" not in accepted or "        if: success()\n" in accepted
-    proof_steps = [step for step in steps if "tools/linux_build.py" in step or "tools/linux_smoke_dist.py" in step]
-    assert len(proof_steps) == 2
+    proof_tools = ("tools/linux_build.py", "tools/linux_smoke_dist.py", "tools/linux_package_stage.py",
+                   "tools/linux_appimage_package.py", "tools/linux_deb_dependencies.py", "run_probe(")
+    proof_steps = [step for step in steps if any(tool in step for tool in proof_tools)]
+    # Build, its smoke, staging, the AppImage (assembled, unpacked, smoked), the DEB and its installed probe.
+    assert len(proof_steps) == 6
     for step in proof_steps:
         assert "continue-on-error: true" not in step, "proof failure must remain a job failure"
 
