@@ -479,6 +479,26 @@ Checklist
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
+  - [ ] Side defect (8 Dec, found in the MSAA stills; the operator: "more important than it seems"): a hard white
+    band along the far horizon with a fringe of pure red, yellow, magenta, green and cyan pixels in the sky above
+    it (1440p, a test-owned fixture: 52,725 pixels exactly 0 or 255 per channel; 9,614 two-valued colours).
+    - Proved: per-pixel noise, keyed to the pixel's position and deterministic (inputs 600 and 1800 share 8,888
+      of them, position and colour; Vulkan and OpenGL 9,550 of 9,614); present at 1x, 2x and 4x; in the composite's
+      raw output (`native/core/src/module.cpp`'s readback; nothing in the harness divides by alpha), at alpha 0,
+      so the product shows it wherever it composites. A bloom level is half-resolution and smooth, so the noise
+      enters at full resolution: the scene colour under empty sky or a position hash (both dithers key on it).
+    - Read with care: the composite discards a sky pixel (scene alpha 0) unless its glow is over 1/512
+      (`composite_overlay_glow.frag:76`). So the ablations that remove it (bloom 0; horizon thickness 0, then glass
+      0; the skyline's emission off) may only hide the noise by letting the sky discard; they do not make the
+      glow its source. The skyline's colour off adds 7,000 binary pixels (its alpha-blended colour covers part).
+    - Falsified: additive stacking of the skyline's lifted copies (emission blended by max: band and fringe
+      stay); MSAA extrapolation of the skyline's varyings (clamped: 0.001 % of pixels change; 1x already had it).
+      Not the sky's strength, clouds, stars, body or the readback.
+    - Next: a float readback of the scene target's colour and emission at the composite's input for this frame
+      (a hidden-host hook), then its source: the sky pass's dither over a near-transparent sky
+      (`neon_lake_basin_program.py:1447`) or the composite's own (`:83`) under an amplifying step. Then whether
+      the operator's presets show it, the fix at the source, and a non-finite guard in the bloom's first step.
+      Evidence `visualizers/msaa_2x_vs_4x/20261208/fringe`.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
