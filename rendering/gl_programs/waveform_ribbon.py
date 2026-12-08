@@ -14,7 +14,7 @@ if WORLD_FIELD_GLSL.count(_PATHS_AT_0) != 1:
     raise RuntimeError("the world field reads the packet at storage binding 0 once")
 _FLOOR_WORLD_FIELD_GLSL = WORLD_FIELD_GLSL.replace(
     _PATHS_AT_0, f"layout(std430,binding={FLOOR_PATHS_BINDING}) readonly buffer Paths")
-from rendering.quick.scene3d.target import SCENE_EMISSION_OUTPUT_GLSL
+from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL
 
 FLOOR_VERTEX = "#version 460 core\n" + SRPSS_TARGET_CLIP_VERTEX_GLSL + """
 layout(location=0) in vec3 aPosition;

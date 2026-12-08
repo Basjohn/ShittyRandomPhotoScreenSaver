@@ -22,7 +22,7 @@ from rendering.gl_programs.neon_lake_basin_options import (
 from rendering.gl_programs.shockwave_grid_program import (
     shockwave_amplitude, shockwave_grid_cells, shockwave_idle, shockwave_wave_speed,
 )
-from rendering.quick.scene3d.shafts import ShaftLight
+from rendering.gl_programs.scene3d_shafts import ShaftLight
 from ..implementation_values import parameter, rgba
 
 

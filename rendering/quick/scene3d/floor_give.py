@@ -1,5 +1,6 @@
 """The yielding floor's fixed-world field, reduced once per frame on GPU without readback or camera inputs."""
 from OpenGL import GL as gl
+from rendering.quick.scene3d.waveform_values import (EDGE_FADE, floor_give_values)
 from PySide6.QtGui import QOpenGLContext
 from rendering.quick import gl_query
 from rendering.quick.scene3d.compute import DispatchBlocks,bound_image,dispatch
@@ -13,8 +14,6 @@ from rendering.gl_programs.ribbon import RIBBON_GRADE_STOPS
 # Texture unit the yielding floor's field is bound to for the floor and ribbon passes (clear of the floor's 0-4, the
 # mist's 8-12 and 15 and the world field's 14).
 FLOOR_GIVE_UNIT=13
-# The field fades to the plane over this many world units inside each end of its span: no edge in the floor.
-EDGE_FADE=8.
 
 
 def _texture(width,height):
@@ -24,20 +23,6 @@ def _texture(width,height):
             (gl.GL_TEXTURE_WRAP_S,gl.GL_CLAMP_TO_EDGE),(gl.GL_TEXTURE_WRAP_T,gl.GL_CLAMP_TO_EDGE)):
         gl.glTextureParameteri(texture,key,value)
     return texture
-
-
-def floor_give_values(packet,*,translation,floor,contact,camber,side=1.):
-    """(sections' dispatch members, blur's dispatch members, ``uFloorGive``) of the yielding floor (GL-free, N5.4: the
-    Python dispatches' and the native record's one owner)."""
-    first,last,samples=floor.give_span;samples=int(samples)
-    height,gap,_softness=(float(v) for v in contact)
-    step=(last-first)/(samples-1)
-    # The grade stays zero: the sections read only the light's presence.
-    sections={'uFieldOrigin':(*(float(a+b) for a,b in zip(packet.world_origin,translation)),packet.instances),
-              'uFieldSide':float(side),'uGrade':(0.,0.,0.,0.),'uGradeStops':[(0.,0.,0.,0.)]*RIBBON_GRADE_STOPS,
-              'uGiveSpan':(first,last,samples,EDGE_FADE),'uGiveShape':(height+gap,floor.give_softness,float(camber),0.)}
-    blur={'uGiveBlur':(samples,floor.give_blur/step,floor.give,floor.give_radius)}
-    return sections,blur,(first-.5*step,1./(last-first+step),floor.give_depth,step)
 
 
 class FloorGiveField:

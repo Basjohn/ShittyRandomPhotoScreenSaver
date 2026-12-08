@@ -25,7 +25,7 @@ from rendering.gl_programs.extruded_spectrum_program import (
 )
 from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
 from rendering.quick.scene3d.frame import reach_item_frame
-from rendering.quick.scene3d.shadows import directional_shadow_vector, extruded_shadow_length
+from rendering.quick.scene3d.shadow_geometry import directional_shadow_vector, extruded_shadow_length
 
 from ..implementation_values import parameter, rgba
 from .spectrum import compute_quick_spectrum_layout

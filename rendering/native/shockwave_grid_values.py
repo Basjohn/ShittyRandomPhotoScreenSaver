@@ -121,7 +121,7 @@ def card_geometry(presentation: Any) -> dict:
     (``drawn_card_frame``)."""
     from rendering.gl_programs.neon_lake_basin_program import basin_pixel_scale
     from rendering.quick.scene3d.frame import item_pixel_rect, orient_visualizer_scene_frame
-    from rendering.quick.scene3d.target import _bucket
+    from rendering.native.scene_targets import bucket_pixels as _bucket
     from rendering.quick.visualizer.framed_view import drawn_card_frame
     from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
 

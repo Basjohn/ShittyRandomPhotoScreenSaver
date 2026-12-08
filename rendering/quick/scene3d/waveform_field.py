@@ -1,22 +1,13 @@
 """One fixed-world cloth field, reduced once per frame on GPU without readback or camera inputs."""
 import numpy as np
 from OpenGL import GL as gl
+from rendering.quick.scene3d.waveform_values import (field_values)
 from PySide6.QtGui import QOpenGLContext
 from rendering.quick import gl_query
 from rendering.quick.scene3d.compute import DispatchBlocks,bound_image,dispatch
 from rendering.quick.scene3d.resources import MeshResources,warm_programs
 from rendering.quick.scene3d.ribbon import ribbon_grade
 from rendering.gl_programs.waveform_atmosphere import FIELD_BLOCK,FIELD_COMPUTE,FIELD_ROWS,FIELD_RIBBONS
-
-
-def field_values(packet,*,translation,span,grade,side=1.):
-    """The world field's dispatch members (GL-free, N5.4: the Python dispatch's and the native record's one owner)."""
-    first,last,samples=span
-    values=ribbon_grade(grade[0],grade[1],grade[3])
-    return {'uFieldOrigin':(*(float(a+b) for a,b in zip(packet.world_origin,translation)),packet.instances),
-            'uFieldSide':float(side),'uGrade':tuple(values['uGrade']),
-            'uGradeStops':[tuple(stop) for stop in np.asarray(values['uGradeStops'],np.float32).reshape(6,4)],
-            'uFieldSpan':(first,last,int(samples),packet.instances)}
 
 
 class WaveformField:

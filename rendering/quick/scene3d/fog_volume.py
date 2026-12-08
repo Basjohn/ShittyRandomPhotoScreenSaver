@@ -18,6 +18,7 @@ import weakref
 
 import numpy as np
 from OpenGL import GL as gl
+from rendering.quick.scene3d.waveform_values import (fog_volume_values)
 from PySide6.QtGui import QOpenGLContext
 
 from rendering.gl_programs.fog_volume import (FOG_COMPOSITE_BLOCK, FOG_COMPOSITE_FRAGMENT, FOG_FULLSCREEN_VERTEX,
@@ -31,29 +32,6 @@ from .compute import DispatchBlocks, bound_image, dispatch
 from .uniforms import PassBlocks
 
 MAX_FOG_CELLS = 256*256*128
-
-
-def fog_volume_values(*, view, lens, depth_range, grid, focus_depth=0.):
-    """(the dispatches' volume members, the receivers' mist members) of one camera's volume (GL-free, N5.4: the Python
-    dispatch's and the native record's one owner). ``view``: world->view (4x4, numpy row-major); ``lens``: Perspective
-    (tangent x, y); ``depth_range``: positive (near, far) view depth; ``grid``: the volume's (x, y, slices)."""
-    view = np.asarray(view, float)
-    near, far = (float(v) for v in depth_range)
-    if (view.shape != (4, 4) or not np.isfinite(view).all() or not near < far
-            or not all(math.isfinite(v) for v in (near,far)) or near<=0):
-        raise ValueError('Fog update needs a finite ordered positive depth range')
-    ext_x, ext_y = float(lens[0]), float(lens[1])
-    if not (ext_x > 0 and ext_y > 0 and math.isfinite(ext_x) and math.isfinite(ext_y)):
-        raise ValueError('Fog lens extents must be finite and positive')
-    focus=float(focus_depth)
-    if not math.isfinite(focus) or (focus!=0. and not near<focus<far):
-        raise ValueError('Fog focus must lie inside the admitted depth interval')
-    lens4 = (ext_x, ext_y, 0., 4. if focus else 0.)  # .z unused (was the retired Orthographic flag)
-    range4 = (near, far, float(grid[2]), 1.+focus)
-    # std140 mat4 is column-major: the inverse view's columns (as glUniformMatrix4fv with transpose did).
-    inverse = tuple(np.linalg.inv(view).astype(np.float32).flatten(order='F'))
-    return ({"uFogInvView": inverse, "uFogLens": lens4, "uFogRange": range4},
-            dict(uFogVolume=FOG_TEXTURE_UNIT, uFogView=tuple(view.flatten(order='F')), uFogLens=lens4, uFogRange=range4))
 
 
 class FogVolume:

@@ -14,39 +14,9 @@ import math
 from collections.abc import Iterator, Sequence
 
 from OpenGL import GL as gl
+from rendering.quick.scene3d.shadow_geometry import (directional_shadow_vector, extruded_shadow_length)
 
 from .passes import blend_scope
-
-
-def extruded_shadow_length(reach: str) -> float:
-    """Two authored distances, never a new shadow-direction authority."""
-    if reach == 'Nearby':
-        return 0.045
-    if reach == 'Distant':
-        return 0.22
-    raise ValueError(f'unsupported Extruded shadow reach {reach!r}')
-
-
-def directional_shadow_vector(resolved_offset: Sequence[object], length: float) -> tuple[float, float]:
-    """Return a world-space shadow vector using the canonical resolved direction only.
-
-    The display owner has already projected ``widgets.shadows.direction`` into a signed card
-    offset.  A Scene3D consumer keeps its own geometry magnitude, while this shared seam keeps
-    the one global orientation authority: a cardinal direction has a zero perpendicular axis and
-    a diagonal retains both signs.  It deliberately does not reuse the card offset's magnitude.
-    """
-    if len(resolved_offset) != 2:
-        raise ValueError("resolved shadow offset needs two coordinates")
-    magnitude = float(length)
-    if not math.isfinite(magnitude) or magnitude < 0.0:
-        raise ValueError("directional shadow length must be finite and non-negative")
-    x, y = (float(value) for value in resolved_offset)
-    if not math.isfinite(x) or not math.isfinite(y):
-        raise ValueError("resolved shadow offset must be finite")
-    return (
-        math.copysign(magnitude, x) if abs(x) > 1e-9 else 0.0,
-        math.copysign(magnitude, y) if abs(y) > 1e-9 else 0.0,
-    )
 
 
 @contextmanager

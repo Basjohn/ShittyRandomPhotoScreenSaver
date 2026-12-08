@@ -186,7 +186,7 @@ def _extruded_envelope(
             and float(parameters["extruded_spectrum_shadow_strength"]) > 0.0):
         shadow_color = presentation.shell_style["shadow_color"]
         if len(shadow_color) < 4 or float(shadow_color[3]) > 0.0:
-            from rendering.quick.scene3d.shadows import directional_shadow_vector, extruded_shadow_length
+            from rendering.quick.scene3d.shadow_geometry import directional_shadow_vector, extruded_shadow_length
 
             shadow_vector = directional_shadow_vector(
                 presentation.shell_style['shadow_offset'],

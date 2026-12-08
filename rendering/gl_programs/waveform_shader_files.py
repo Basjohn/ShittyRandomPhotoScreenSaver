@@ -48,7 +48,7 @@ def sorted_body(body: str) -> str:
     """The ribbon body's sorted pack text: its order-independent outputs replaced by ``SORTED_GLSL`` and its emission
     moved to location 1 (the owner's emission attachment), nothing else changed. The Python renderer always draws the
     order-independent form; the native core draws this only where its gate refuses order independence."""
-    from rendering.quick.scene3d.target import SCENE_OIT_GLSL
+    from rendering.gl_programs.scene3d import SCENE_OIT_GLSL
 
     if body.count(SCENE_OIT_GLSL) != 1 or body.count("layout(location=2) out vec4 Emission;") != 1:
         raise ValueError("the ribbon body holds SCENE_OIT_GLSL once and its emission at location 2")

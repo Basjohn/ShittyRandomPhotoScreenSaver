@@ -31,6 +31,9 @@ import ctypes
 import math
 
 from OpenGL import GL as gl
+from rendering.gl_programs.scene3d_defocus import (DEFOCUS_TAPS)
+
+from rendering.gl_programs.scene3d_defocus import SCENE_DEFOCUS_GLSL
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
@@ -38,17 +41,7 @@ from rendering.quick import gl_query
 from rendering.quick.render.gl_resources import compile_program, delete_program
 from rendering.quick.scene3d.uniforms import PassBlocks
 
-DEFOCUS_TAPS = 64
 _FINE_TAPS = 32
-
-SCENE_DEFOCUS_GLSL = """
-layout(location=0) out vec4 DefocusColour;
-layout(location=1) out vec4 DefocusCircle;
-void sceneDefocusWrite(vec3 premultiplied, float alpha, float cocPixels) {
-    DefocusColour = vec4(premultiplied, alpha);
-    DefocusCircle = vec4(cocPixels * alpha, alpha, 0.0, 1.0);
-}
-"""
 
 _VERTEX = """#version 460 core
 void main() {

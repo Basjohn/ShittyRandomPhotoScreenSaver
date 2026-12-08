@@ -79,13 +79,9 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
     from core.ribbon_style import RibbonSparks
     from core.waveform_ribbon_scene import FLOOR_CONTACT
     from rendering.gl_programs.mist import FOG_OFF
-    from rendering.quick.scene3d.floor_give import floor_give_values
-    from rendering.quick.scene3d.fog_volume import fog_volume_values
-    from rendering.quick.scene3d.pulse_rim import pulse_rim_values
-    from rendering.quick.scene3d.ribbon import RibbonValues, STRAY_SEGMENTS, _sweep_axis
-    from rendering.quick.scene3d.ribbon_bursts import burst_values
-    from rendering.quick.scene3d.waveform import colour_grade
-    from rendering.quick.scene3d.waveform_field import field_values
+    from rendering.quick.scene3d.ribbon_values import RibbonValues, STRAY_SEGMENTS, _sweep_axis, burst_values
+    from rendering.quick.scene3d.waveform_values import (colour_grade, field_values, floor_give_values,
+                                                         fog_volume_values, pulse_rim_values)
     from rendering.quick.scene3d.waveform_plan import (field_receiver_values, floor_prepass, floor_prepass_size,
                                                        floor_values, fog_focus, fog_grid, frame_geometry,
                                                        history_mist, history_mvp, medium_values, reflection_size,

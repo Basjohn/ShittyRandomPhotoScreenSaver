@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import weakref
 import numpy as np
 from OpenGL import GL as gl
+from rendering.quick.scene3d.ribbon_values import (burst_values)
 from PySide6.QtGui import QOpenGLContext
 from core.ribbon_bursts import CAPACITY, STRIDE
 from rendering.gl_programs.portable import pack_block
@@ -19,12 +20,6 @@ from rendering.quick.scene3d.uniforms import PassBlocks
 
 #: The sparks' quad: its owner is the GL-free plan (the native route reads it without this module, step 6).
 from rendering.quick.scene3d.waveform_plan import BURST_QUAD  # noqa: E402
-
-
-def burst_values(*,mvp,now,viewport,mist,grade):
-    """The event sparks' pass-block members (GL-free, N5.4: the Python draw's and the native record's one owner)."""
-    return {'uMist':(0.,0.,1.,1.),'uMistShape':(0.,0.,0.,0.),**FOG_OFF,**mist,**GRADE_OFF,**grade,
-            'uMvp':tuple(mvp),'uNow':now,'uViewport':tuple(viewport)}
 
 
 class RibbonBurstRenderer:

@@ -74,7 +74,8 @@ from typing import Iterator
 from rendering.lazy_gl import gl_module
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
-from rendering.gl_programs.scene3d import SCENE_OUTPUT_DITHER_GLSL, Scene3DBlockLayout
+from rendering.gl_programs.scene3d import (SCENE_EMISSION_GLSL, SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL,
+                                          SCENE_OUTPUT_DITHER_GLSL, Scene3DBlockLayout)
 from rendering.quick import gl_query
 
 from .frame import SceneFrame, item_pixel_rect, item_quad_vertex_source, scene_output_frame
@@ -160,42 +161,6 @@ void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy) - uOrigin;
     if (any(lessThan(texel, ivec2(0))) || any(greaterThanEqual(texel, uExtent))) discard;
     FragColor = vec4(sceneResolved(texel).rgb, 1.0);
-}
-"""
-
-# What an overlay pass writes to its emission output: the light, with its brightness in alpha
-# (the bloom chain's bright pass scales colour to alpha's brightness).
-SCENE_EMISSION_GLSL = """
-vec4 sceneEmission(vec3 light) {
-    return vec4(light, dot(light, vec3(0.2126, 0.7152, 0.0722)));
-}
-"""
-# An opaque or added pass's emission output at location 1 (``emission_writes``). A program drawn into a target without
-# an emission attachment (Waveform's planar reflection, the floor's pre-pass) is compiled with ``SRPSS_NO_EMISSION``
-# defined: the write lands in a plain variable, so the program writes one output per attachment, as the native core
-# requires; OpenGL drops a write past the attachments, so the Python renderer draws either form alike.
-SCENE_EMISSION_OUTPUT_GLSL = """#ifdef SRPSS_NO_EMISSION
-vec4 Emission;
-#else
-layout(location=1) out vec4 Emission;
-#endif
-"""
-
-# What a pass drawn inside ``transparent_writes()`` writes: its premultiplied colour and coverage, weighted by depth
-# so nearer surfaces count for more (McGuire and Bavoil's equation 10 on view depth, in scene units), into the
-# accumulation (location 0) and revealage (location 1). Emission, when the target has it, goes to location 2.
-SCENE_OIT_GLSL = """
-layout(location = 0) out vec4 SceneAccum;
-layout(location = 1) out vec4 SceneReveal;
-void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
-    float z = abs(viewDepth);
-    float weight = clamp(10.0 / (1e-5 + pow(z / 5.0, 2.0) + pow(z / 200.0, 6.0)), 1e-2, 3e3);
-    weight *= clamp(alpha * 10.0, 0.0, 1.0) + 0.01;
-    // The accumulation is half float (max ~65504): a layer's weighted light stays <= 2048, so about 32 bright
-    // (HDR) layers at the eye still sum finitely (unbounded, near giants overflowed to infinity / NaN).
-    weight = min(weight, 2048.0 / max(1.0, max(max(premultiplied.r, premultiplied.g), premultiplied.b)));
-    SceneAccum = vec4(premultiplied, alpha) * weight;
-    SceneReveal = vec4(alpha);
 }
 """
 

@@ -3,7 +3,7 @@ from rendering.gl_programs.mist import FOG_TEXTURE_UNIT, MIST_GLSL
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.ribbon import RIBBON_GRADE_GLSL
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
-from rendering.quick.scene3d.target import SCENE_EMISSION_OUTPUT_GLSL
+from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL
 
 # As authored for OpenGL; ``VERTEX`` and ``FRAGMENT`` below are their portable form (N1.6).
 _VERTEX="""

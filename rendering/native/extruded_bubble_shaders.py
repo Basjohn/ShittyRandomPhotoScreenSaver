@@ -242,7 +242,7 @@ def sorted_text(fragment: str) -> str:
     writes depth; the depth test it keeps decides nothing either way, since nothing before the glass writes the scene's
     depth (the backdrop and the specks draw with it off, as ``extruded_bubble_program`` declares), so every fragment in
     the frustum passes against the cleared far plane whichever depth it carries."""
-    from rendering.quick.scene3d.target import SCENE_OIT_GLSL
+    from rendering.gl_programs.scene3d import SCENE_OIT_GLSL
 
     emission = "layout(location=2) out vec4 Emission;"
     if fragment.count(SCENE_OIT_GLSL) != 1 or fragment.count(emission) != 1:

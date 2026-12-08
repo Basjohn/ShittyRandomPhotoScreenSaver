@@ -370,7 +370,7 @@ def card_geometry(presentation: Any) -> dict:
     ``framed_aperture_scale``, ``SceneTarget.allocation``, ``_ShaftTargets.size``)."""
     from dataclasses import replace
 
-    from rendering.quick.scene3d.target import _bucket
+    from rendering.native.scene_targets import bucket_pixels as _bucket
     from rendering.quick.visualizer.native_route import waveform_card_size
     from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
 
@@ -386,8 +386,8 @@ def card_geometry(presentation: Any) -> dict:
 
 def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     """The route's settings by name (``<program>_<member>``, ``<program>_<member>@<pass>``, the post steps' own)."""
-    from rendering.quick.scene3d.defocus import DEFOCUS_TAPS
-    from rendering.quick.scene3d.probe import scene3d_probe_face_rotation, scene3d_probe_projection
+    from rendering.gl_programs.scene3d_defocus import DEFOCUS_TAPS
+    from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation, scene3d_probe_projection
     from rendering.gl_programs.extruded_bubble_scene import camera
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb

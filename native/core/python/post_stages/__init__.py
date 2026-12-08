@@ -156,8 +156,8 @@ void main()
 
 
 def _product():
-    from rendering.quick.scene3d.defocus import SCENE_DEFOCUS_GLSL
-    from rendering.quick.scene3d.target import SCENE_EMISSION_GLSL, SCENE_OIT_GLSL
+    from rendering.gl_programs.scene3d import SCENE_EMISSION_GLSL, SCENE_OIT_GLSL
+    from rendering.gl_programs.scene3d_defocus import SCENE_DEFOCUS_GLSL
 
     return SCENE_OIT_GLSL, SCENE_EMISSION_GLSL, SCENE_DEFOCUS_GLSL
 

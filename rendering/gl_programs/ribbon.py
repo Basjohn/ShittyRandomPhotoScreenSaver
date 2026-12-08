@@ -17,7 +17,7 @@ from core.ribbon_geometry import MAX_PATH_SAMPLES
 from core.waveform_ribbon_dynamics import PULSE_GRID
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
-from rendering.quick.scene3d.target import SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL
+from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL
 
 # The grade in three parts so a compute program can carry its two uniforms in a block (``RIBBON_GRADE_FIELDS``) while
 # the draws keep ``RIBBON_GRADE_GLSL`` as it is.

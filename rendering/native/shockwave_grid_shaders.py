@@ -98,7 +98,7 @@ def _block_names(program: str) -> frozenset:
 
 def _layout(program: str):
     if program == RAYS_PROGRAM:
-        from rendering.quick.scene3d.shafts import _GATHER_BLOCK
+        from rendering.gl_programs.scene3d_shafts import GATHER_BLOCK as _GATHER_BLOCK
 
         return _GATHER_BLOCK
     from rendering.native.shockwave_grid_values import block_layout
@@ -269,7 +269,9 @@ def _native(text: str, program: str, constants: dict[str, int], comment: str) ->
 
 def _rays_files() -> dict[str, str]:
     from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
-    from rendering.quick.scene3d.shafts import _DOWNSAMPLE_FRAGMENT, _GATHER_FRAGMENT, SHAFT_TAPS
+    from rendering.gl_programs.scene3d_shafts import DOWNSAMPLE_FRAGMENT as _DOWNSAMPLE_FRAGMENT
+    from rendering.gl_programs.scene3d_shafts import GATHER_FRAGMENT as _GATHER_FRAGMENT
+    from rendering.gl_programs.scene3d_shafts import SHAFT_TAPS
 
     fine = _replaced(_GATHER_FRAGMENT, "vec2 way = (uLight - vUv) * uReach;",
                      f"vec2 way = (uLight - vUv) * (uReach / {SHAFT_TAPS}.0);")

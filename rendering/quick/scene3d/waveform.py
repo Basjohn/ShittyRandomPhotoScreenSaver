@@ -6,6 +6,7 @@ from dataclasses import replace
 from contextlib import contextmanager, nullcontext
 import numpy as np
 from OpenGL import GL as gl
+from rendering.quick.scene3d.waveform_values import (colour_grade, gradient_at)
 from PySide6.QtGui import QOpenGLContext
 from rendering.quick import gl_query
 from core.ribbon_packet import KNOT_ROWS
@@ -57,30 +58,6 @@ def unclipped_prepasses():
     try:yield
     finally:
         if clipped:gl.glEnable(gl.GL_SCISSOR_TEST)
-
-def gradient_at(stops, t) -> np.ndarray:
-    """Colours of gradient nodes ``((position, rgb), ...)`` at positions ``t``, exactly as RIBBON_GRADE_GLSL eases
-    between neighbouring nodes."""
-    t = np.asarray(t, float)
-    colour = np.broadcast_to(np.asarray(stops[0][1], float), t.shape + (3,)).copy()
-    for (p0, _), (p1, c1) in zip(stops, stops[1:]):
-        u = np.clip((t - p0)/(p1 - p0), 0., 1.)
-        colour += (np.asarray(c1, float) - colour)*(u*u*(3. - 2.*u))[..., None]
-    return colour
-
-
-def colour_grade(recipe, react: float) -> tuple:
-    """(nodes, x range, sheet share, mist share) from the recipe's low/high gradients at a reactivity: both are
-    evaluated at the union of their node positions and blended linearly there."""
-    react = min(max(float(react), 0.), 1.)
-    low, high = recipe.palette['low'], recipe.palette['high']
-    positions = sorted({float(p) for p, _ in (*low, *high)})
-    if len(positions) > GRADE_STOPS:
-        raise ValueError(f'The low and high gradients together use more than {GRADE_STOPS} node positions')
-    a, b = gradient_at(low, positions), gradient_at(high, positions)
-    nodes = tuple((p, tuple(float(v) for v in np.clip(a[i] + (b[i] - a[i])*react, 0., 1.)))
-                  for i, p in enumerate(positions))
-    return (nodes, recipe.grade_range, *recipe.grade_share)
 
 
 #: The floor maps' level chains (N5.4, the lead's decision of 21 Nov: every level chain a sampler reads is the box
@@ -140,7 +117,6 @@ def _slope_texture(height: np.ndarray) -> int:
                             {"rgba16f": program})
     finally:
         delete_program(program)
-
 
 
 class WaveformScene:

@@ -29,21 +29,20 @@ import ctypes
 import math
 
 from OpenGL import GL as gl
+from rendering.gl_programs.scene3d_probe import (
+    _FACES,
+    _cross,
+    scene3d_probe_face_rotation,
+    scene3d_probe_projection,
+)
+
+from rendering.gl_programs.scene3d_probe import SCENE3D_PROBE_GLSL
 
 from rendering.gl_programs.portable import portable_program
 from rendering.quick import gl_query
 from rendering.quick.render.gl_resources import compile_program, delete_program
 from rendering.quick.scene3d.uniforms import PassBlocks
 
-# (forward, up) per face in GL's cube-map order and convention.
-_FACES = (
-    ((1.0, 0.0, 0.0), (0.0, -1.0, 0.0)),
-    ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)),
-    ((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
-    ((0.0, -1.0, 0.0), (0.0, 0.0, -1.0)),
-    ((0.0, 0.0, 1.0), (0.0, -1.0, 0.0)),
-    ((0.0, 0.0, -1.0), (0.0, -1.0, 0.0)),
-)
 
 _PREFILTER_VERTEX = """#version 460 core
 out vec2 vNdc;
@@ -108,27 +107,6 @@ _PREFILTER_VERTEX, _, _ = portable_program(_PREFILTER_VERTEX, (), block="ProbePr
 _, (_PREFILTER_FRAGMENT,), _PREFILTER_BLOCK = portable_program(None, (_PREFILTER_FRAGMENT,), block="ProbePrefilter",
                                                                samplers={"uSource": 0})
 
-SCENE3D_PROBE_GLSL = """
-#ifndef SCENE3D_PROBE_GLSL
-#define SCENE3D_PROBE_GLSL
-vec3 sceneProbe(samplerCube probe, vec3 direction, float blur, float levels) {
-    return textureLod(probe, direction, clamp(blur, 0.0, 1.0) * max(levels - 1.0, 0.0)).rgb;
-}
-#endif
-"""
-
-
-def _cross(a, b):
-    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
-
-
-def scene3d_probe_face_rotation(face: int) -> tuple[float, ...]:
-    """The face's world-to-view rotation, row-major: rows right, up, -forward."""
-    forward, up = _FACES[face]
-    right = _cross(forward, up)
-    back = tuple(-v for v in forward)
-    return (*right, *up, *back)
-
 
 # The faces' rotations as the prefilter's block holds them: column-major (glProgramUniformMatrix3fv took the row-major
 # rotations transposed).
@@ -145,12 +123,6 @@ def scene3d_probe_face_of(direction) -> int:
     if ay >= az:
         return 2 if y > 0 else 3
     return 4 if z > 0 else 5
-
-
-def scene3d_probe_projection(near: float, far: float) -> tuple[float, ...]:
-    """A 90-degree square perspective projection, column-major."""
-    return (1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, (far + near) / (near - far), -1.0,
-            0.0, 0.0, 2.0 * far * near / (near - far), 0.0)
 
 
 class SceneProbe:

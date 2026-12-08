@@ -7,7 +7,7 @@ from rendering.gl_programs.ribbon import (RIBBON_GRADE_FIELDS, RIBBON_GRADE_FUNC
 from rendering.gl_programs.scene3d import SCENE3D_COMPUTE_BLOCK_BINDING, Scene3DBlockLayout
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
-from rendering.quick.scene3d.target import SCENE_EMISSION_OUTPUT_GLSL
+from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL
 
 FIELD_RIBBONS=RIBBON_CAPACITY
 FIELD_ROWS=FIELD_RIBBONS*2

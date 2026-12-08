@@ -14,9 +14,9 @@ from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
 from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_SPHERES_VERTEX_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
 from rendering.gl_programs.framed_camera import FRAMED_CAMERA_GLSL
-from rendering.quick.scene3d.defocus import SCENE_DEFOCUS_GLSL
-from rendering.quick.scene3d.probe import SCENE3D_PROBE_GLSL
-from rendering.quick.scene3d.target import SCENE_OIT_GLSL
+from rendering.gl_programs.scene3d import SCENE_OIT_GLSL
+from rendering.gl_programs.scene3d_defocus import SCENE_DEFOCUS_GLSL
+from rendering.gl_programs.scene3d_probe import SCENE3D_PROBE_GLSL
 from widgets.spotify_visualizer.extruded_bubble_material_paths import SCENE_CYCLE_FLOOR
 
 COMMON = FRAMED_CAMERA_GLSL + """
