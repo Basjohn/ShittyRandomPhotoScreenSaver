@@ -561,6 +561,20 @@ if (
     Copy-Item -LiteralPath $Exe.FullName -Destination $PackageDir -Force
 }
 
+# Third-party notices: a plain third_party_notices folder beside the SCR in the package (the installer puts it in
+# {app}), written from this build's own Nuitka report (Docs/Guides/Third_Party_Notices.md). No installer page or UI.
+Push-Location $Root
+try {
+    & $VenvPython (Join-Path $Root 'tools\third_party_notices.py') --report $NuitkaReportFile --product-root $PackageDir
+    $NoticesExit = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+if ($NoticesExit -ne 0) {
+    Write-Host "[BUILD-VENV] Third-party notices refused this build (see the [NOTICES] line above)."
+    exit 1
+}
+
 $packagedPrimaryPath = Join-Path $PackageDir $primaryArtifact.Name
 $loggingCfgPath = [System.IO.Path]::ChangeExtension($packagedPrimaryPath, ".logging.cfg")
 try {

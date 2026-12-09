@@ -487,6 +487,20 @@ try {
     exit 1
 }
 
+# Third-party notices: a plain third_party_notices folder beside the program, written from this build's own
+# Nuitka report (Docs/Guides/Third_Party_Notices.md). No installer page or UI shows it.
+Push-Location $Root
+try {
+    & $VenvPython (Join-Path $Root 'tools\third_party_notices.py') --report $NuitkaReportFile --product-root $Exe.DirectoryName
+    $NoticesExit = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+if ($NoticesExit -ne 0) {
+    Write-Host "[BUILD-VENV] Third-party notices refused this build (see the [NOTICES] line above)."
+    exit 1
+}
+
 $loggingCfgPath = Join-Path $Exe.DirectoryName "$($Exe.BaseName).logging.cfg"
 try {
     if ($Console) {

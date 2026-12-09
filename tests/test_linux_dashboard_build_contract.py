@@ -26,7 +26,9 @@ def test_linux_nuitka_profiles_share_declarations_but_not_entrypoint(tmp_path: P
     assert "--output-filename=srpss-screensaver" in standard
     assert "--output-filename=srpss-dashboard" in dashboard
     assert any(arg == "--include-data-dir=presets=presets" for arg in standard)
-    assert {arg for arg in standard if not arg.startswith(("--output-dir=", "--output-filename=")) and arg != "main.py"} == {arg for arg in dashboard if not arg.startswith(("--output-dir=", "--output-filename=")) and arg != "main_dashboard.py"}
+    per_output = ("--output-dir=", "--output-filename=", "--report=")
+    assert f"--report={tmp_path / 'dashboard' / 'nuitka-report.xml'}" in dashboard
+    assert {arg for arg in standard if not arg.startswith(per_output) and arg != "main.py"} == {arg for arg in dashboard if not arg.startswith(per_output) and arg != "main_dashboard.py"}
     assert all("-linux" not in arg for arg in standard if arg.startswith("--output-filename="))
 
 
@@ -250,8 +252,16 @@ def test_linux_build_publishes_separate_profile_tarballs_without_interference(tm
         assert (dist / "install.sh").is_file()
         assert not dist.with_name(dist.name + ".tar.gz").exists()        # checked before anything is published
 
+    def fake_notices(dist: Path, output_dir: Path, version: str) -> None:
+        # Notices come from this profile's own Nuitka report, before the contract scans the payload.
+        assert output_dir == tmp_path / "build" / dist.name.split("-linux-")[1].removesuffix("-x86_64")
+        assert version == linux_build._app_version()
+        (dist / "third_party_notices").mkdir()
+        (dist / "third_party_notices" / "README.txt").write_text("notices", encoding="utf-8")
+
     def fake_payload_contract(dist: Path, profile: str, proof: Path) -> None:
         placed(dist)
+        assert (dist / "third_party_notices" / "README.txt").is_file()
         checked.append(profile)
 
     def fake_probe(binary: Path, report: Path) -> dict:
@@ -262,6 +272,7 @@ def test_linux_build_publishes_separate_profile_tarballs_without_interference(tm
     monkeypatch.setattr(linux_build.subprocess, "run", fake_nuitka_run)
     monkeypatch.setattr(linux_build, "_write_payload_extras", fake_extras)
     monkeypatch.setattr(linux_build, "bundle_bzip_runtime", lambda dist: {})
+    monkeypatch.setattr(linux_build, "write_product_notices", fake_notices)
     monkeypatch.setattr(linux_build, "assert_payload_contract", fake_payload_contract)
     monkeypatch.setattr(github_remote_build, "validate_linux_product_native", fake_validate)
     monkeypatch.setattr(linux_product_proof, "run_probe", fake_probe)

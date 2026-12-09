@@ -15,7 +15,8 @@ def payload_fixture(tmp_path, profile):
     root = tmp_path / f"SRPSS-1.2.3-linux-{profile}-x86_64"
     for relative in (linux_build.PROFILES[profile][1], "install.sh", "srpss.png", "resources/tutuogg.ogg",
                      "resources/jedimodeyall.mp3", "rendering/native/_srpss_native_core.abi3.so",
-                     "rendering/native/remote_build_manifest.json", "rendering/native/product_native_identity.json"):
+                     "rendering/native/remote_build_manifest.json", "rendering/native/product_native_identity.json",
+                     "third_party_notices/README.txt", "third_party_notices/SRPSS/LICENSE.txt"):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"immutable fixture: " + relative.encode())

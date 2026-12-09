@@ -74,6 +74,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | --- | --- |
 | current work / next sequence | `Current_Plan.md` |
 | GitHub Remote builds: Windows products/installers and isolated Windows/Linux native module jobs, validation and recovery | `Docs/Guides/GitHub_Remote_Build.md`; `tools/github_remote_build.py`, `.github/workflows/windows-build.yml`, `.github/workflows/native-module-linux.yml` |
+| Third-party notices in every frozen product (where they land, how they are traced from the Nuitka report, what refuses a build) | `Docs/Guides/Third_Party_Notices.md`; `tools/third_party_notices.py`, `resources/licenses/` |
 | Linux: run/install/build/test, profile install identities/migration, shared-payload DEB/AppImage assembly and Debian WSL2 how-to / live native port, package checklist and gaps / Windows continuity and isolation rules | `Docs/Guides/Linux_Guide.md` (install §2, build §7, private media services §8, package staging and format verification, WSL §10) / `Linux_Plan.md` §2 / `Docs/Guardrails/Linux_Compatibility.md`; global sequence: `Current_Plan.md` 8.20; `core/platform_paths.py`; source/environment findings: `Docs/Future_Work/Linux_Native_Core_Investigation.md` |
 | R151 Steam cache publication and Settings UTC: focused Windows gate accepted, full rerun not requested | `Docs/Historical_Bugs/R-151_Steam_Cache_Windows_Publication_Race_And_Python314_Timestamps.md` |
 | R149 Python 3.14 full-test failures, Steam cache WinError 32, NumPy BLAS introspection and 35-minute runtime review | `Docs/Contracts.md` |

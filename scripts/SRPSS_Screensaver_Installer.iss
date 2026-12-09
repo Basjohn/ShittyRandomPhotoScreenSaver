@@ -65,6 +65,9 @@ Source: ".\..\SRPSS.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Main screensaver from the canonical release payload.
 Source: ".\..\release\screensaver\SRPSS_Screensaver.scr"; DestDir: "{sys}"; Flags: ignoreversion
 
+; Third-party notices written by the build beside the SCR. A plain folder in {app}; no wizard page shows it.
+Source: ".\..\release\screensaver\third_party_notices\*"; DestDir: "{app}\third_party_notices"; Flags: recursesubdirs createallsubdirs ignoreversion
+
 ; Immutable provider logos are Qt resources in the SCR. Do not resurrect loose
 ; image copies here; ui/resources/assets.qrc is the runtime authority.
 

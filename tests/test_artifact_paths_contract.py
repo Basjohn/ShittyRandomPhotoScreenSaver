@@ -40,6 +40,7 @@ NOT_EVIDENCE = {
     "tools/regen_qrc.py": "product QRC resource packs in ui/resources and the Qt Quick shader packs beside their "
                           "sources (--shaders)",
     "tools/linux_build.py": "release build output (release/linux)",
+    "tools/third_party_notices.py": "the frozen product's third_party_notices folder; --report is the build's Nuitka report, read",
     "tools/build_runner.py": "release builds and the build log under logs/",
     "tools/github_remote_build.py": "GitHub Remote release builds (release/, logs/) and the runner's build manifest "
                                     "in its workspace root, which the workflow uploads",

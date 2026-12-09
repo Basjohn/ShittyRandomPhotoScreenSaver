@@ -213,6 +213,19 @@ def assert_payload_contract(dist: Path, profile: str, proof: Path) -> None:
         raise ValueError(f"unresolved private Qt dependencies in frozen payload: {', '.join(missing)}")
 
 
+def nuitka_report_path(output_dir: Path) -> Path:
+    return output_dir / "nuitka-report.xml"
+
+
+def write_product_notices(dist: Path, output_dir: Path, version: str) -> Path:
+    """The payload's third_party_notices folder, from this build's Nuitka report (bzip2 joins it)."""
+    from tools.third_party_notices import assert_notices, write_notices
+    notices = write_notices(dist, nuitka_report_path(output_dir), version=version,
+                            extra={"bzip2": dist / "runtime_inputs" / "bzip2" / "copyright"})
+    assert_notices(dist)
+    return notices
+
+
 def nuitka_arguments(output_dir: Path, jobs: int, profile: str = "screensaver") -> list[str]:
     assert_qml_import_contract()
     entrypoint, binary, _install_id = PROFILES[profile]
@@ -223,6 +236,8 @@ def nuitka_arguments(output_dir: Path, jobs: int, profile: str = "screensaver") 
         "--assume-yes-for-downloads",
         f"--output-dir={output_dir}",
         f"--output-filename={binary}",
+        # The report names every shipped file; third_party_notices reads it (nuitka_report_path).
+        f"--report={nuitka_report_path(output_dir)}",
         *portable_windows_arguments(),
         *qt_prune_arguments(),
         entrypoint,
@@ -773,6 +788,7 @@ def build(output: Path, jobs: int, dry_run: bool, profile: str = "screensaver", 
     (native_dest / "product_native_identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     _write_payload_extras(dist, profile)
     bundle_bzip_runtime(dist)
+    write_product_notices(dist, build_dir, version)
     # Test this executable's actual Nuitka import/origin layout before publishing
     # any format. The unshown probe does not open a GPU or alter a user profile.
     from tools.linux_product_proof import run_probe

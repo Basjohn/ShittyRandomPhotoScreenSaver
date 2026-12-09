@@ -19,6 +19,7 @@ def fixture_stage(tmp_path, monkeypatch):
     for relative in (PROFILES[profile][1], "install.sh", "srpss.png", "resources/tutuogg.ogg",
                      "resources/jedimodeyall.mp3", "rendering/native/_srpss_native_core.abi3.so",
                      "rendering/native/remote_build_manifest.json", "rendering/native/product_native_identity.json",
+                     "third_party_notices/README.txt", "third_party_notices/SRPSS/LICENSE.txt",
                      "PySide6/libQt6Core.so.6", "numpy.libs/libopenblas.so", "libpyside6.abi3.so.6.12"):
         path = source / relative
         path.parent.mkdir(parents=True, exist_ok=True)

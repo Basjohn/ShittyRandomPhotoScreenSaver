@@ -81,6 +81,14 @@ def _desktop(profile: str, binary: str, *, settings: bool = False) -> str:
             "Categories=Graphics;Settings;\nTerminal=false\n")
 
 
+def _deb_copyright(notices: str, licence: Path) -> str:
+    return ("ShittyRandomPhotoScreenSaver (SRPSS)\n"
+            "Source: https://github.com/Basjohn/ShittyRandomPhotoScreenSaver\n\n"
+            f"SRPSS itself is MIT-licensed:\n\n{licence.read_text(encoding='utf-8').rstrip()}\n\n"
+            "This package also contains third-party software (Python, Qt for Python, FFmpeg and others).\n"
+            f"Their licences and notices are in {notices}/ (start with README.txt).\n")
+
+
 def _publish(source: Path, destination: Path) -> None:
     """Atomic no-replace directory publication, including an existing empty directory."""
     if os.name == "nt":
@@ -116,7 +124,8 @@ def stage(payload: Path, profile: str, layout: str, output: Path, *,
         raise ValueError("payload must retain its canonical version/profile directory name")
     for relative in (binary, "install.sh", "srpss.png", "resources/tutuogg.ogg", "resources/jedimodeyall.mp3",
                      "rendering/native/_srpss_native_core.abi3.so", "rendering/native/remote_build_manifest.json",
-                     "rendering/native/product_native_identity.json"):
+                     "rendering/native/product_native_identity.json", "third_party_notices/README.txt",
+                     "third_party_notices/SRPSS/LICENSE.txt"):
         path = payload / relative
         if not path.is_file() or path.stat().st_size == 0:
             raise ValueError(f"required payload file missing/empty: {relative}")
@@ -148,6 +157,11 @@ def stage(payload: Path, profile: str, layout: str, output: Path, *,
         for settings in (False, True):
             _write(applications / f"{binary}{'-settings' if settings else ''}.desktop",
                    _desktop(profile, binary, settings=settings))
+        if layout == "deb":
+            # Debian's copyright file points at the payload's notices, which the AppImage and tarball carry too.
+            _write(staged / "usr" / "share" / "doc" / binary / "copyright", _deb_copyright(
+                "/" + (destination / "third_party_notices").relative_to(staged).as_posix(),
+                (destination / "third_party_notices" / "SRPSS" / "LICENSE.txt")))
         icon = staged / "usr" / "share" / "pixmaps" / f"{binary}.png"
         icon.parent.mkdir(parents=True)
         shutil.copy2(destination / "srpss.png", icon)

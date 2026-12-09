@@ -1,0 +1,188 @@
+"""Third-party notices are written from the build's own Nuitka report, and refuse what they cannot describe."""
+from __future__ import annotations
+
+import importlib.metadata as metadata
+import json
+import platform
+import sys
+from pathlib import Path
+
+import pytest
+
+from tools import third_party_notices as tpn
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _report(tmp_path: Path, *, sources: list[str], distributions: dict[str, str], mode: str = "standalone",
+            python: str | None = None) -> Path:
+    modules = "\n".join(f'  <module name="m{i}" kind="CompiledPythonModule" source_path="{s}" />'
+                        for i, s in enumerate(sources))
+    dists = "\n".join(f'    <distribution name="{n}" version="{v}" installer="pip" />' for n, v in distributions.items())
+    report = tmp_path / "report.xml"
+    report.write_text(
+        f"<?xml version='1.0' encoding='utf8'?>\n"
+        f'<nuitka-compilation-report nuitka_version="4.2" mode="{mode}" completion="yes">\n{modules}\n'
+        f"  <distributions>\n{dists}\n  </distributions>\n"
+        f'  <python python_version="{python or platform.python_version()}" />\n'
+        f"</nuitka-compilation-report>\n", encoding="utf-8")
+    return report
+
+
+def _file_of(distribution: str, suffix: str) -> str:
+    dist = metadata.distribution(distribution)
+    entry = next(e for e in dist.files if str(e).replace("\\", "/").endswith(suffix))
+    return str(Path(dist.locate_file(entry)).resolve())
+
+
+def test_a_report_names_its_owners_and_the_folder_carries_their_licences(tmp_path: Path) -> None:
+    idna = metadata.distribution("idna")
+    report = _report(tmp_path, sources=[_file_of("idna", "idna/core.py"),
+                                        str(Path(json.__file__).resolve()),        # Python's own stdlib
+                                        str(ROOT / "tools" / "third_party_notices.py")],  # SRPSS's own
+                     distributions={"idna": idna.version})
+    notices = tpn.write_notices(tmp_path / "product", report, version="9.9.9", linux=False)
+    readme = (notices / "README.txt").read_text(encoding="utf-8")
+    assert "SRPSS) 9.9.9" in readme and f"idna {idna.version}" in readme
+    assert f"Python {platform.python_version()}" in readme and "Nuitka" in readme
+    assert (notices / f"idna-{idna.version}").is_dir() and any((notices / f"idna-{idna.version}").rglob("LICENSE*"))
+    assert (notices / f"Python-{platform.python_version()}" / "LICENSE.txt").is_file()
+    assert (notices / "Nuitka-" f"{metadata.version('Nuitka')}" / "LICENSE-RUNTIME.txt").is_file()
+    assert (notices / "SRPSS" / "LICENSE.txt").read_bytes() == (ROOT / "LICENSE").read_bytes()
+    for name in tpn.VENDORED_TEXTS:
+        assert (notices / "licenses" / name).read_bytes() == (tpn.LICENSE_TEXTS / name).read_bytes()
+    assert not list(notices.glob("FFmpeg-*")) and not (tmp_path / "product" / "third_party_notices.partial").exists()
+    with pytest.raises(tpn.NoticeError, match="already exists"):
+        tpn.write_notices(tmp_path / "product", report, version="9.9.9", linux=False)
+
+
+def test_the_qt_wheels_get_the_lgpl_note_not_their_commercial_placeholder(tmp_path: Path) -> None:
+    shiboken = metadata.distribution("shiboken6")
+    report = _report(tmp_path, sources=[_file_of("shiboken6", "shiboken6/__init__.py")],
+                     distributions={"shiboken6": shiboken.version})
+    notices = tpn.write_notices(tmp_path / "product", report, version="1", linux=False)
+    folder = notices / f"shiboken6-{shiboken.version}"
+    assert "LGPL version 3" in (folder / "NOTICE-SRPSS.txt").read_text(encoding="utf-8")
+    assert not [p for p in folder.rglob("*") if "commercial" in p.name.lower()]
+    tpn.assert_notices(tmp_path / "product")
+
+
+def test_a_onefile_report_also_carries_nuitkas_inline_zstd_licence(tmp_path: Path) -> None:
+    report = _report(tmp_path, sources=[], distributions={}, mode="onefile")
+    notices = tpn.write_notices(tmp_path / "product", report, version="1", linux=False)
+    assert (notices / f"Nuitka-{metadata.version('Nuitka')}" / "zstd-LICENSE.txt").is_file()
+
+
+def test_a_report_from_another_interpreter_is_refused(tmp_path: Path) -> None:
+    report = _report(tmp_path, sources=[], distributions={}, python="2.7.18")
+    with pytest.raises(tpn.NoticeError, match="Python 2.7.18"):
+        tpn.write_notices(tmp_path / "product", report, version="1", linux=False)
+    assert not (tmp_path / "product").exists()
+
+
+def test_an_owner_at_another_version_than_the_report_is_refused(tmp_path: Path) -> None:
+    report = _report(tmp_path, sources=[_file_of("idna", "idna/core.py")], distributions={"idna": "0.0.1"})
+    with pytest.raises(tpn.NoticeError, match="names idna 0.0.1"):
+        tpn.build_owners(report, linux=False)
+
+
+def test_a_shipped_file_with_no_owner_is_refused_on_windows(tmp_path: Path) -> None:
+    stray = tmp_path / "elsewhere" / "stray.dll"
+    stray.parent.mkdir()
+    stray.write_bytes(b"x")
+    report = _report(tmp_path, sources=[str(stray)], distributions={})
+    with pytest.raises(tpn.NoticeError, match="belongs to no distribution"):
+        tpn.build_owners(report, linux=False)
+
+
+def test_a_linux_system_library_brings_its_package_copyright(tmp_path: Path) -> None:
+    library = tmp_path / "system" / "libfoo.so.1"
+    library.parent.mkdir()
+    library.write_bytes(b"\x7fELF")
+    copyright_file = tmp_path / "copyright"
+    copyright_file.write_text("Files: *\nLicense: Zlib\n", encoding="utf-8")
+    seen = []
+
+    def owner(path: str):
+        seen.append(path)
+        return "libfoo1", "1.2-3", copyright_file
+
+    report = _report(tmp_path, sources=[str(library)], distributions={})
+    notices = tpn.write_notices(tmp_path / "product", report, version="1", linux=True, system_owner=owner,
+                                extra={"bzip2": copyright_file})
+    assert seen == [tpn._norm(library.resolve())]
+    assert (notices / "libfoo1-1.2-3" / "copyright").read_text(encoding="utf-8").startswith("Files: *")
+    assert (notices / "bzip2" / "copyright").is_file() and "libfoo1 1.2-3" in (notices / "README.txt").read_text()
+
+
+def _ffmpeg(tmp_path: Path, *, licence: str = "LGPL version 2.1 or later", configure: str = "") -> Path:
+    library = tmp_path / "avcodec-63.dll"
+    configure = configure or "--prefix=/x --disable-programs --enable-shared --disable-static"
+    library.write_bytes(b"\x00junk\x00libavcodec license: " + licence.encode() + b"\x00FFmpeg version 9.0.2\x00"
+                        + configure.encode() + b"\x00")
+    return library
+
+
+def test_the_ffmpeg_notice_reads_its_licence_version_and_configure_line(tmp_path: Path) -> None:
+    text, texts = tpn.ffmpeg_notice([_ffmpeg(tmp_path)])
+    assert texts == ["LGPL-2.1.txt"]
+    assert text.startswith("FFmpeg 9.0.2") and "ffmpeg-9.0.2.tar.xz" in text and "--enable-shared" in text
+    _text, texts = tpn.ffmpeg_notice([_ffmpeg(tmp_path, licence="LGPL version 3 or later")])
+    assert texts == ["LGPL-3.0.txt", "GPL-3.0.txt"]
+
+
+@pytest.mark.parametrize("licence, configure, message", [
+    ("GPL version 2 or later", "", "not the LGPL"),
+    ("LGPL version 2.1 or later", "--prefix=/x --enable-gpl --enable-shared", "--enable-gpl"),
+    ("LGPL version 2.1 or later", "--prefix=/x --enable-nonfree --enable-shared", "--enable-nonfree"),
+])
+def test_ffmpeg_with_gpl_or_non_free_parts_is_refused(tmp_path: Path, licence, configure, message) -> None:
+    with pytest.raises(tpn.NoticeError, match=message):
+        tpn.ffmpeg_notice([_ffmpeg(tmp_path, licence=licence, configure=configure)])
+
+
+def test_ffmpeg_without_its_licence_string_is_refused(tmp_path: Path) -> None:
+    library = tmp_path / "libavutil.so.61"
+    library.write_bytes(b"no strings here")
+    with pytest.raises(tpn.NoticeError, match="was not found"):
+        tpn.ffmpeg_notice([library])
+
+
+def test_a_product_shipping_ffmpeg_or_qt_without_their_notice_is_refused(tmp_path: Path) -> None:
+    product = tmp_path / "product"
+    (product / "third_party_notices" / "licenses").mkdir(parents=True)
+    (product / "third_party_notices" / "README.txt").write_text("index", encoding="utf-8")
+    for name in tpn.VENDORED_TEXTS:
+        (product / "third_party_notices" / "licenses" / name).write_text(name, encoding="utf-8")
+    tpn.assert_notices(product)
+    (product / "avcodec-63.dll").write_bytes(b"x")
+    with pytest.raises(tpn.NoticeError, match="FFmpeg"):
+        tpn.assert_notices(product)
+    (product / "third_party_notices" / "FFmpeg-9.0.2").mkdir()
+    (product / "third_party_notices" / "FFmpeg-9.0.2" / "NOTICE.txt").write_text("n", encoding="utf-8")
+    (product / "libQt6Core.so.6").write_bytes(b"x")
+    with pytest.raises(tpn.NoticeError, match="Qt"):
+        tpn.assert_notices(product)
+
+
+def test_the_vendored_licence_texts_are_the_full_fsf_texts() -> None:
+    heads = {"LGPL-2.1.txt": "GNU LESSER GENERAL PUBLIC LICENSE\n\t\t       Version 2.1, February 1999",
+             "LGPL-3.0.txt": "GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007",
+             "GPL-3.0.txt": "GNU GENERAL PUBLIC LICENSE\n\t\t       Version 3, 29 June 2007"}
+    for name, head in heads.items():
+        data = (tpn.LICENSE_TEXTS / name).read_bytes()
+        assert b"\r" not in data and head in data.decode("utf-8")
+    assert "END OF TERMS AND CONDITIONS" in (tpn.LICENSE_TEXTS / "GPL-3.0.txt").read_text(encoding="utf-8")
+
+
+def test_every_frozen_build_writes_notices_and_the_screensaver_installer_installs_them() -> None:
+    dashboard = (ROOT / "scripts" / "venv" / "build_nuitka_dashboard_onedir.ps1").read_text(encoding="utf-8")
+    screensaver = (ROOT / "scripts" / "venv" / "build_nuitka.ps1").read_text(encoding="utf-8")
+    assert "third_party_notices.py') --report $NuitkaReportFile --product-root $Exe.DirectoryName" in dashboard
+    assert dashboard.index("third_party_notices.py") < dashboard.index("-SourcePath $Exe.DirectoryName")
+    assert "third_party_notices.py') --report $NuitkaReportFile --product-root $PackageDir" in screensaver
+    assert screensaver.index("third_party_notices.py") < screensaver.index("-SourcePath $PackageDir")
+    installer = (ROOT / "scripts" / "SRPSS_Screensaver_Installer.iss").read_text(encoding="utf-8")
+    assert 'release\\screensaver\\third_party_notices\\*"; DestDir: "{app}\\third_party_notices"' in installer
+    for script in (ROOT / "scripts").glob("*.iss"):
+        assert "LicenseFile" not in script.read_text(encoding="utf-8"), "notices never become a wizard page"

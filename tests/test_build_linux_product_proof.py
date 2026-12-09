@@ -146,6 +146,7 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
     monkeypatch.setattr(linux_build, "nuitka_arguments", lambda *args: ["fake-compile"])
     monkeypatch.setattr(linux_build, "_write_payload_extras", lambda *args: None)
     monkeypatch.setattr(linux_build, "bundle_bzip_runtime", lambda *args: {})
+    monkeypatch.setattr(linux_build, "write_product_notices", lambda *args: None)
     def payload_check(*args):
         if refusal == 'payload':
             raise ValueError('payload refusal')
