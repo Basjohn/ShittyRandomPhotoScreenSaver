@@ -211,21 +211,40 @@ def _nuitka_owner(onefile: bool) -> Owner:
     return owner
 
 
-def default_system_owner(path: str) -> tuple[str, str, Path]:
+def _merged_usr_variants(path: str) -> list[str]:
+    """The names dpkg may have registered for one file on a merged-/usr system (/lib is /usr/lib)."""
+    names = [path, os.path.realpath(path)]
+    for name in list(names):
+        if name.startswith("/usr/lib/") or name.startswith("/usr/lib64/"):
+            names.append(name[len("/usr"):])
+        elif name.startswith("/lib/") or name.startswith("/lib64/"):
+            names.append("/usr" + name)
+    return list(dict.fromkeys(names))
+
+
+def default_system_owner(path: str, *, runner=subprocess.run,
+                         doc_root: Path = Path("/usr/share/doc")) -> tuple[str, str, Path]:
     """Debian/Ubuntu package (name, version, copyright file) that installed a shared library."""
-    tried = [path, os.path.realpath(path)]
-    tried += ["/usr" + p for p in list(tried) if p.startswith("/lib")]
-    for candidate in dict.fromkeys(tried):
-        result = subprocess.run(["dpkg-query", "-S", candidate], capture_output=True, text=True, timeout=30)
+    packages: set[str] = set()
+    for candidate in _merged_usr_variants(path):
+        result = runner(["dpkg-query", "-S", candidate], capture_output=True, text=True, timeout=30)
         if result.returncode == 0 and result.stdout.strip():
-            package = result.stdout.strip().splitlines()[0].split(":", 1)[0].split(",")[0].strip()
-            version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", package], capture_output=True,
-                                     text=True, timeout=30, check=True).stdout.strip()
-            copyright_file = Path("/usr/share/doc") / package / "copyright"
-            if not copyright_file.is_file():
-                raise NoticeError(f"{package} (owner of {path}) has no {copyright_file}")
-            return package, version, copyright_file
-    raise NoticeError(f"no installed package owns {path}")
+            # "libbz2-1.0:amd64: /lib/x86_64-linux-gnu/libbz2.so.1.0.4"; diversion lines carry no owner.
+            for line in result.stdout.strip().splitlines():
+                owner, _, registered = line.rpartition(": ")
+                if owner and not owner.startswith("diversion by") and registered == candidate:
+                    packages.update(name.strip().split(":", 1)[0] for name in owner.split(","))
+            if packages:
+                break
+    if len(packages) != 1:
+        raise NoticeError(f"no single installed package owns {path} (dpkg named {sorted(packages)})")
+    package = packages.pop()
+    version = runner(["dpkg-query", "-W", "-f=${Version}", package], capture_output=True, text=True,
+                     timeout=30, check=True).stdout.strip()
+    copyright_file = doc_root / package / "copyright"
+    if not version or not copyright_file.is_file():
+        raise NoticeError(f"{package} (owner of {path}) has no version or no {copyright_file}")
+    return package, version, copyright_file
 
 
 def ffmpeg_notice(libraries: list[Path]) -> tuple[str, list[str]]:
@@ -276,6 +295,7 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
     distributions: dict[str, metadata.Distribution] = {}
     systems: dict[str, tuple[str, str, Path]] = {}
     ffmpeg: list[Path] = []
+    unowned: list[str] = []  # every refusal of this kind at once, not one per build
     for source in sources:
         if FFMPEG_LIBRARY.match(os.path.basename(source)):
             ffmpeg.append(Path(source))
@@ -285,14 +305,20 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
             distributions[key] = distribution
             by_distribution.setdefault(key, []).append(source)
         elif any(_within(source, site) for site in site_roots) or "site-packages" in Path(source).parts:
-            raise NoticeError(f"{source} ships in this build but no installed distribution lists it")
+            unowned.append(f"{source}: no installed distribution lists it")
         elif _within(source, repo) or any(_within(source, prefix) for prefix in prefixes):
             continue  # SRPSS's own files, or Python's (its licence is always included)
         elif linux:
-            package, version, copyright_file = (system_owner or default_system_owner)(source)
+            try:
+                package, version, copyright_file = (system_owner or default_system_owner)(source)
+            except NoticeError as exc:
+                unowned.append(str(exc))
+                continue
             systems.setdefault(package, (package, version, copyright_file))
         else:
-            raise NoticeError(f"{source} ships in this build but belongs to no distribution, Python or SRPSS")
+            unowned.append(f"{source}: belongs to no distribution, Python or SRPSS")
+    if unowned:
+        raise NoticeError("shipped files without an owner:\n  " + "\n  ".join(unowned))
 
     # Every Nuitka product embeds the Python runtime and links Nuitka's runtime library.
     owners = [_python_owner(), _nuitka_owner(root.get("mode") == "onefile")]

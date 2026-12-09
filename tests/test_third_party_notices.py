@@ -6,6 +6,7 @@ import json
 import platform
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -91,7 +92,7 @@ def test_a_shipped_file_with_no_owner_is_refused_on_windows(tmp_path: Path) -> N
     stray.parent.mkdir()
     stray.write_bytes(b"x")
     report = _report(tmp_path, sources=[str(stray)], distributions={})
-    with pytest.raises(tpn.NoticeError, match="belongs to no distribution"):
+    with pytest.raises(tpn.NoticeError, match="without an owner"):
         tpn.build_owners(report, linux=False)
 
 
@@ -113,6 +114,43 @@ def test_a_linux_system_library_brings_its_package_copyright(tmp_path: Path) -> 
     assert seen == [tpn._norm(library.resolve())]
     assert (notices / "libfoo1-1.2-3" / "copyright").read_text(encoding="utf-8").startswith("Files: *")
     assert (notices / "bzip2" / "copyright").is_file() and "libfoo1 1.2-3" in (notices / "README.txt").read_text()
+
+
+def test_a_merged_usr_library_finds_the_package_that_registered_its_lib_name(tmp_path: Path) -> None:
+    # Ubuntu 22.04 registers libbz2 under /lib; the build resolves it to /usr/lib (run 48199697568).
+    registered = "/lib/x86_64-linux-gnu/libbz2.so.1.0.4"
+    (tmp_path / "libbz2-1.0").mkdir()
+    (tmp_path / "libbz2-1.0" / "copyright").write_text("bzip2", encoding="utf-8")
+    calls = []
+
+    def runner(command, **kwargs):
+        calls.append(command[-1])
+        if command[1] == "-W":
+            return SimpleNamespace(returncode=0, stdout="1.0.8-5build1")
+        hit = command[-1] == registered
+        return SimpleNamespace(returncode=0 if hit else 1,
+                               stdout=f"libbz2-1.0:amd64: {registered}\n" if hit else "")
+
+    owner = tpn.default_system_owner("/usr/lib/x86_64-linux-gnu/libbz2.so.1.0.4", runner=runner, doc_root=tmp_path)
+    assert owner == ("libbz2-1.0", "1.0.8-5build1", tmp_path / "libbz2-1.0" / "copyright")
+    assert registered in calls
+    with pytest.raises(tpn.NoticeError, match="no single installed package"):
+        tpn.default_system_owner("/usr/lib/x86_64-linux-gnu/libnone.so.1", runner=runner, doc_root=tmp_path)
+
+
+def test_every_unowned_file_is_named_in_one_refusal(tmp_path: Path) -> None:
+    strays = []
+    for name in ("a.so", "b.so"):
+        strays.append(tmp_path / name)
+        strays[-1].write_bytes(b"x")
+
+    def owner(path: str):
+        raise tpn.NoticeError(f"no single installed package owns {path}")
+
+    report = _report(tmp_path, sources=[str(s) for s in strays], distributions={})
+    with pytest.raises(tpn.NoticeError) as refused:
+        tpn.build_owners(report, linux=True, system_owner=owner)
+    assert "a.so" in str(refused.value) and "b.so" in str(refused.value)
 
 
 def _ffmpeg(tmp_path: Path, *, licence: str = "LGPL version 2.1 or later", configure: str = "") -> Path:

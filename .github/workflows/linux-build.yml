@@ -175,6 +175,7 @@ jobs:
           path: |
             .artifacts/evidence/build/linux_product_native/
             .artifacts/evidence/display/linux_smoke_dist/
+            release/linux/build/*/nuitka-report.xml
             build/packages/*.json
             build/packages/*.log
             build/packages/*-stage/stage_manifest.json
