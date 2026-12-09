@@ -138,6 +138,20 @@ def test_a_merged_usr_library_finds_the_package_that_registered_its_lib_name(tmp
         tpn.default_system_owner("/usr/lib/x86_64-linux-gnu/libnone.so.1", runner=runner, doc_root=tmp_path)
 
 
+def test_a_file_several_wheels_list_goes_to_the_wheel_that_ships_its_own_files() -> None:
+    # Linux run 48200961694 credited PySide6_Pdf for the PySide6/__init__.py every PySide6 wheel lists.
+    def wheel(name):
+        return SimpleNamespace(metadata={"Name": name})
+
+    essentials, pdf, webengine, lonely_a, lonely_b = map(wheel, ("PySide6_Essentials", "PySide6_Pdf",
+                                                                 "PySide6_WebEngine", "alpha", "beta"))
+    chosen = tpn.attribute_shared({"PySide6/__init__.py": (pdf, essentials, webengine),
+                                   "PySide6/QtCore.so": (essentials,),
+                                   "shared/only.py": (lonely_b, lonely_a)})
+    assert chosen["PySide6/__init__.py"] is essentials and chosen["PySide6/QtCore.so"] is essentials
+    assert chosen["shared/only.py"] is lonely_b  # no exclusive owner: still attributed, never dropped
+
+
 def test_every_unowned_file_is_named_in_one_refusal(tmp_path: Path) -> None:
     strays = []
     for name in ("a.so", "b.so"):

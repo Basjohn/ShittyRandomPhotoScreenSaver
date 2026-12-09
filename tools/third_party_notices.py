@@ -116,12 +116,26 @@ def shipped_sources(root: ET.Element, cwd: Path) -> list[str]:
 
 
 @lru_cache(maxsize=1)
-def _record_index() -> dict[str, metadata.Distribution]:
-    index: dict[str, metadata.Distribution] = {}
+def _record_index() -> dict[str, tuple[metadata.Distribution, ...]]:
+    """Every distribution whose RECORD lists a file (the PySide6 wheels all list PySide6/__init__.py)."""
+    index: dict[str, dict[str, metadata.Distribution]] = {}
     for distribution in metadata.distributions():
+        key = _canonical(distribution.metadata["Name"])
         for entry in distribution.files or ():
-            index.setdefault(_norm(Path(distribution.locate_file(entry)).resolve()), distribution)
-    return index
+            index.setdefault(_norm(Path(distribution.locate_file(entry)).resolve()), {}).setdefault(key, distribution)
+    return {path: tuple(owners[k] for k in sorted(owners)) for path, owners in index.items()}
+
+
+def attribute_shared(owned: dict[str, tuple[metadata.Distribution, ...]]) -> dict[str, metadata.Distribution]:
+    """One owner per shipped file. A file several wheels list goes to one that also ships a file of its own,
+    so a wheel ships only when something only it provides ships (PySide6_Pdf's copy of PySide6/__init__.py
+    does not make it shipped). With no such owner, the first by name keeps the file attributed."""
+    exclusive = {_canonical(owners[0].metadata["Name"]) for owners in owned.values() if len(owners) == 1}
+    chosen = {}
+    for source, owners in owned.items():
+        preferred = [d for d in owners if _canonical(d.metadata["Name"]) in exclusive]
+        chosen[source] = (preferred or list(owners))[0]
+    return chosen
 
 
 def _canonical(name: str) -> str:
@@ -296,10 +310,11 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
     systems: dict[str, tuple[str, str, Path]] = {}
     ffmpeg: list[Path] = []
     unowned: list[str] = []  # every refusal of this kind at once, not one per build
+    attributed = attribute_shared({source: records[source] for source in sources if source in records})
     for source in sources:
         if FFMPEG_LIBRARY.match(os.path.basename(source)):
             ffmpeg.append(Path(source))
-        distribution = records.get(source)
+        distribution = attributed.get(source)
         if distribution is not None:
             key = _canonical(distribution.metadata["Name"])
             distributions[key] = distribution
