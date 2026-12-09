@@ -2853,8 +2853,12 @@ Other lead runs:
     both Windows builds, the Screensaver installer's `{app}`, the Linux payload (so tarball, DEB and AppImage) and
     the DEB's `/usr/share/doc/<package>/copyright` (Docs/Guides/Third_Party_Notices.md). Proved locally against the
     8 Dec Dashboard and Screensaver reports (31 owners plus FFmpeg 9.0.2, LGPL 2.1+; 475 KB).
-  - Open: a Linux Dashboard Build Runner run proving the Linux report, `dpkg` owners, the DEB copyright and the
-    AppImage; the next operator-called Windows build proving both installers carry the folder.
+  - Linux proved: Build Runner run 48204590916 (a72944bd5). The tarball and DEB each carry 125 notice entries:
+    Python 3.14.10, Nuitka, the shipped wheels (PySide6_Essentials, PySide6_Addons and shiboken6 only), FFmpeg
+    9.0.2 with its Linux configure line, and six Ubuntu packages through `dpkg` (libbz2-1.0, libffi8, liblzma5,
+    libssl3, libuuid1, libzstd1). The DEB's copyright names the payload folder. The AppImage is assembled from the
+    same stage, which requires the folder.
+  - Open: the next operator-called Windows build proving both installers carry the folder.
   - Open: the Reddit helper (PyInstaller, installed to `{commonappdata}\SRPSS\helper`) redistributes Python,
     requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices; it writes no Nuitka report,
     so it needs its own owner source (PyInstaller's analysis TOC) before the same generator can serve it.
