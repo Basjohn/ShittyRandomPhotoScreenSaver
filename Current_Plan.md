@@ -2847,6 +2847,19 @@ Other lead runs:
 - [ ] `release/gitpack` and receipt replacement; the installers' v3 reset lines (downgrade to an older executable stays
   unsupported without the documented reverse tool; injected fault tests do not certify real power loss).
 - [ ] L5-j: the promoted live-Settings profiles, once.
+- [ ] **Third-party notices ship with every product** (side defect found 9 Dec, answering the operator's FFmpeg
+  licensing question).
+  - What we redistribute: the frozen products carry LGPL libraries as separate shared libraries:
+    - Qt 6 and PySide6/Shiboken6;
+    - FFmpeg 9.0.2 (LGPL 2.1+), Qt Multimedia's `avcodec`, `avformat`, `avutil`, `swresample` and `swscale`, whose
+      configure line has no GPL or non-free parts.
+    - Permissive libraries (Pillow, bzip2 and others) also require their notices.
+  - What ships today: the 5.1.51 Linux tarball's only license file is `runtime_inputs/bzip2/copyright`, and
+    `scripts/SRPSS_*_Installer.iss` install none.
+  - Fix: one generated notices folder in the payload, the installers, the DEB and the AppImage. It holds license
+    texts, copyright lines, and the exact Qt and FFmpeg versions with FFmpeg's configure line and a source pointer.
+  - Test: a build whose bundled LGPL libraries lack their notice is refused. Keep those libraries replaceable shared
+    libraries.
 
 #### Conditional evidence only
 
