@@ -22,14 +22,14 @@ from types import SimpleNamespace
 from typing import Any, Iterable, Mapping
 
 from core.settings.visualizer_mode_settings import (
-    SceneCameraPosition, ScenePath, Triangle, require_mode_settings,
+    SceneCameraPosition, ScenePath, Toggle, Triangle, require_mode_settings,
 )
 from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import PassRestart
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.schema import (
-    SCALAR, CardSpec, SceneObject, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
+    QUIET_PEAK, SCALAR, CardSpec, SceneObject, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
     settings_label, spec_properties,
 )
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
