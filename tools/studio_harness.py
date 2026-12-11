@@ -105,6 +105,10 @@ class StudioSessionDriver:
         self.spec = dict(spec)
         self.mode = str(self.spec["mode"])
         self.switch_to = str(self.spec["switch_to"])
+        # Plan 13.1: ``--switch-to none`` exits from the opened mode; ``commits`` ([property id, JSON value] pairs) are
+        # committed through the bridge, one per dwell, once the first mode is fully visible (the operator's path).
+        self.commits = [tuple(pair) for pair in self.spec.get("commits", ())]
+        self.save = bool(self.spec.get("save", False))   # Save (Custom only) after the commits
         self.dwell_s = float(self.spec.get("dwell", 0.8))
         self.out = Path(out)
         self.display = int(display)
@@ -347,8 +351,28 @@ class StudioSessionDriver:
 
         controller.presented.connect(presented)
         controller.closed.connect(lambda: self.event("studio_closed"))
-        self._until(lambda: self._presented_count >= 1, lambda: self._after(self.dwell_s, self._switch_mode),
+        self._until(lambda: self._presented_count >= 1, lambda: self._after(self.dwell_s, self._commit_next),
                     "the Studio fully visible")
+
+    def _commit_next(self) -> None:
+        if not self.commits:
+            if self.save:
+                self.save = False
+                store = getattr(self.controller, "store", None)
+                curated = getattr(store, "_curated_index", lambda: None)()
+                if curated is not None:     # never write a curated preset's file (presets are the operator's)
+                    self.fail(f"save refused: the selected slot is curated preset {curated}, not Custom")
+                    return
+                self.event("studio_save")
+                self.controller.bridge.saveCurrent()
+                self._after(self.dwell_s, self._commit_next)
+                return
+            self._exit_studio() if self.switch_to == "none" else self._switch_mode()
+            return
+        property_id, value = self.commits.pop(0)
+        self.event("studio_commit", property_id=property_id, value=value)
+        self.controller.bridge.commitValue(property_id, 0, value)
+        self._after(self.dwell_s, self._commit_next)
 
     def _switch_mode(self) -> None:
         self.stage = "studio_swap"
@@ -563,6 +587,13 @@ def _pil_frames(frames: list) -> list:
 
 # -- parent: the d1_run run ----------------------------------------------------------------------------------------------
 
+def _commit_pair(text: str) -> tuple:
+    property_id, _, value = text.partition("=")
+    if not property_id or not value:
+        raise argparse.ArgumentTypeError("expected PROPERTY_ID=JSON")
+    return property_id, json.loads(value)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--display", type=int, default=1, help="the display (default 1; never 0)")
@@ -576,11 +607,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seconds", type=float, default=90.0, help="the saver's --exit-after (default 90)")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, help="output folder (default layout studio/harness)")
     parser.add_argument("--label", help="run label for the default output folder")
+    parser.add_argument("--commit", action="append", default=[], type=_commit_pair, metavar="PROPERTY_ID=JSON",
+                        help="a Studio edit committed once the first mode is fully visible (repeatable, one per dwell)")
+    parser.add_argument("--save", action="store_true",
+                        help="Save after the commits; refused unless the mode's selected slot is Custom")
+    parser.add_argument("--setting", action="append", default=[], metavar="DOTTED.KEY=JSON",
+                        help="passed to d1_run (repeatable), e.g. widgets.spotify_visualizer.expanded_display_requested=true")
     return parser
 
 
 def d1_arguments(args, out: Path) -> list[str]:
-    session = {"mode": args.mode, "switch_to": args.switch_to, "dwell": args.dwell, "settings_at": args.settings_at}
+    session = {"mode": args.mode, "switch_to": args.switch_to, "dwell": args.dwell, "settings_at": args.settings_at,
+               "commits": [list(pair) for pair in args.commit], "save": bool(args.save)}
     argv = ["--display", str(args.display), "--seconds", f"{args.seconds:g}", "--mode", args.mode,
             "--clip", str(args.clip), "--out", str(out),
             f"--studio-session={json.dumps(session, separators=(',', ':'))}",
@@ -589,12 +627,14 @@ def d1_arguments(args, out: Path) -> list[str]:
         argv.append("--hidden")
     if args.profile is not None:
         argv += ["--profile", str(args.profile)]
+    for setting in args.setting:
+        argv += ["--setting", setting]
     return argv
 
 
 def _activation(args) -> dict:
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
-    return build_visualizer_mode_activation([args.mode, args.switch_to])
+    return build_visualizer_mode_activation([args.mode] + ([] if args.switch_to == "none" else [args.switch_to]))
 
 
 def main(argv=None) -> int:

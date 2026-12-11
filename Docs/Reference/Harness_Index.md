@@ -444,6 +444,16 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
 .venv\Scripts\python.exe tools\studio_harness.py --hidden --mode spectrum --switch-to sphere --label before
 ```
 
+- **The edit-and-save path (plan 13.1, 11 Dec):** `--commit PROPERTY_ID=JSON` (repeatable) commits Studio edits through
+  the bridge's `commitValue`, one per dwell, once the first mode is fully visible; `--save` then runs Save, and is
+  refused unless the mode's selected slot is Custom (a curated preset's file is never written); `--switch-to none`
+  exits from the opened mode without a swap; `--setting DOTTED.KEY=JSON` (repeatable) is passed to `d1_run`. The
+  operator's 9 Dec path, with Waveform fullscreen on the display:
+
+```powershell
+.venv\Scripts\python.exe tools\studio_harness.py --hidden --mode waveform_ribbon --switch-to none --commit waveform_ribbon_pulse_rim=2.5 --save --setting widgets.spotify_visualizer.expanded_display_requested=true --setting 'widgets.spotify_visualizer.preset_waveform_ribbon=7' --label operator_path
+```
+
 - **Hidden (agents):** every window is presented with an empty window region before its first show (the saver's
   through `install_invisible_windows`, Settings and the Studio window here), tooltips and `StyledPopup`s are never shown,
   and the displays never rejoin the topmost band at the Settings session's close (an invisible window is never
