@@ -252,22 +252,12 @@ Checklist
     it keeps, the harness) is shared source, and the Linux core is the same `native/core` built by the same workflow.
     None touches a `Q_OS_LINUX` path. Before the merge, the branch's `native_module_linux` builds and passes its own
     validation on GitHub. A WSL2 run comes only at the next major boundary, with the operator's yes.
-  - [ ] 13.1c BLOCKS THE MERGE. An access violation on the operator's Waveform path, 2 of 9 branch runs (`cef21e9fc`
-    `20261212_s131_fixed2_waveform`; `59621188b`'s keeper build `20261212_s131_keeper_waveform_b`), 0 of 4 on main so
-    far: on a swapchain window's Quick render thread, `QRhi::beginFrame` completing a texture readback
-    (`finishActiveReadbacks`) into a freed `QRhiReadbackResult` (dump 1: `result->data.resizeForOverwrite` on UTF-16
-    text; dump 2: copying `result->completed` into Qt's 64-byte callback list, the impl pointer's target `#pragma `
-    text). Both at the instant the third Vulkan device comes up (the hidden host, for the Appearance workspace's rendered
-    cards: `[VULKAN_DEVICE]` in `screensaver_qml.log`, the logs end that second); the GUI thread idle in the event loop.
-    No core readback ran in those sessions (`readbacks_kept` 0 throughout; probes off). Cause (12 Dec): the Studio
-    harness's own swap-chain grab (`tools/d1_run.py` `_FrameGrab`, a 1 s timeout, requested every composite frame)
-    kept its `QRhiReadbackResult` only on the grab; a grab timed out while the Studio window rendered nothing was
-    dropped, Python freed the result, and Qt completed it at the window's next frame into memory the hidden host's
-    creation had reused. A harness defect, pre-existing; the product makes no such read-back. Fixed in `d1_run`
-    (`_keep_readback`: every result kept until Qt filled it; `GRABS_ABANDONED_IN_FLIGHT`, reported by the Studio
-    harness as `grabs_abandoned_in_flight`). Proof running: eight operator-path runs on the branch with cdb attached
-    (scratch `s131_hunt.py`, dumps to `D:\TEMP\Scratch\s131_hunt`): no fault, with abandoned grabs counted. The
-    core's keeper stays (a real lifetime hole for the storage, capture and check readbacks).
+  - [~] 13.1c The access violation on the operator's Waveform path (2 of 9 branch runs): R-283. Fixed in the harness:
+    `tools/d1_run.py`'s grab freed its `QRhiReadbackResult` while Qt still completed it. The core's own readbacks had
+    the same hole and are now kept by `keepReadbackUntilDone`. Proof (12 Dec): 8 operator-path runs with cdb attached
+    (`20261212_s131_hunt_branch_0..7`), then the five runs on the cleaned core `385d1361`
+    (`20261212_s131_dedup_*`). 13 of 13 runs had no fault, and the crash's trigger (`grabs_abandoned_in_flight`)
+    fired in 5 of them. The dedup runs also watched the foreground: no steal.
     Related watch item: "UI frozen after closing a Studio" (section 5).
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
   (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute

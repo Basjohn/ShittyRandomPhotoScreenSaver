@@ -97,4 +97,4 @@ the frame driver. Both were redundant and are removed. The frame driver's own in
 - `3d12af35` (the registry fixes), every job-output mode's Studio (`20261212_s131_final_*`: Waveform twice, Sphere,
   Extruded Spectrum, Neon Lake): each Studio window released its own job images at its invalidation (3, 3, 2, 2, 1),
   nothing stayed retiring, the barrier completed, exit 0, no fault.
-- The readback keeper's build, the same five runs (`20261212_s131_keeper_*`): see the plan box.
+- The readback keeper's build, the same five runs (`20261212_s131_keeper_*`): Waveform b hit R-283's harness defect (an access violation, not this bug). After that fix and with the redundant QRhi note removed (`385d1361`), the five runs `20261212_s131_dedup_*` all pass. Released at invalidation: 3, 3, 2, 2 and 1, the same as before, now through `window->rhi()` alone. Left to services: 0 in every sample.

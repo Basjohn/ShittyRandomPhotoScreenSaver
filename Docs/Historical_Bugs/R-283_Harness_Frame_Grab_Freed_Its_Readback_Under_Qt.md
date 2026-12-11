@@ -1,6 +1,6 @@
 # R-283: The harness's frame grab freed its read-back under Qt (an access violation in QRhi::beginFrame)
 
-Status: [~] fixed, proof running. Plan: `Current_Plan.md` 13.1c. Found while proving R-282 (12 Dec).
+Status: [~] fixed and proven on the branch; merge pending. Plan: `Current_Plan.md` 13.1c. Found while proving R-282 (12 Dec).
 
 ## Symptom
 
@@ -57,5 +57,13 @@ freed-memory crash inside `QRhi::beginFrame` with text in the bad pointer is thi
 
 ## Proof
 
-Eight operator-path runs on the branch with `cdbX64` attached (a full dump on a second-chance access violation;
-scratch `s131_hunt.py`, dumps to `D:\TEMP\Scratch\s131_hunt`): see the plan box.
+Thirteen runs in total, with no fault in any:
+- Eight operator-path runs on the branch with `cdbX64` attached, set to write a full dump on a second-chance access
+  violation (`20261212_s131_hunt_branch_0..7`). No dump was written. The old crash's trigger (a grab dropped while Qt
+  held its read-back, `grabs_abandoned_in_flight`) fired in 4 of them.
+- The five Studio runs on the cleaned core `385d1361` (`20261212_s131_dedup_*`), where the trigger fired once more.
+
+Before the fix, the same path crashed 2 of 9 runs.
+
+The hunt also found the hidden Studio window taking the foreground: it asked for activation, which an empty region does
+not prevent. It now carries `WindowDoesNotAcceptFocus`, and the dedup runs watched the foreground with no steal.
