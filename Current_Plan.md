@@ -250,8 +250,8 @@ Checklist
   - Prove after the merge: the same five runs from main pass, and the canonical fast proof is green on ABI 63.
   - Linux: nothing to port. Every change here (`surfaces`, `host_adapter`, `frame_driver`, `rhi_owned` and the read-backs
     it keeps, the harness) is shared source, and the Linux core is the same `native/core` built by the same workflow.
-    None touches a `Q_OS_LINUX` path. Before the merge, the branch's `native_module_linux` builds and passes its own
-    validation on GitHub. A WSL2 run comes only at the next major boundary, with the operator's yes.
+    None touches a `Q_OS_LINUX` path. The branch's `native_module_linux` built and passed its own validation on
+    GitHub (`be58f9ce`, 12 Dec). A WSL2 run comes only at the next major boundary, with the operator's yes.
   - [~] 13.1c The access violation on the operator's Waveform path (2 of 9 branch runs): R-283. Fixed in the harness:
     `tools/d1_run.py`'s grab freed its `QRhiReadbackResult` while Qt still completed it. The core's own readbacks had
     the same hole and are now kept by `keepReadbackUntilDone`. Proof (12 Dec): 8 operator-path runs with cdb attached
