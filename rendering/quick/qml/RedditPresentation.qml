@@ -405,7 +405,7 @@ OverlayWidget {
                 }
 
                 width: contentColumn.width
-                visible: index < redditRoot.effectiveVisibleCount
+                visible: !!redditRoot && index < redditRoot.effectiveVisibleCount
                 height: visible ? redditRoot.extentRowHeight : 0.0
                 readonly property bool canActivate: visible
                     && redditRoot.redditModel.interactionEnabled
@@ -541,7 +541,7 @@ OverlayWidget {
 
                 Rectangle {
                     objectName: "redditPostSeparator_" + postRow.index
-                    visible: redditRoot.redditModel.showSeparators
+                    visible: !!redditRoot && redditRoot.redditModel.showSeparators
                         && postRow.index < redditRoot.effectiveVisibleCount - 1
                     anchors.left: parent.left
                     anchors.right: parent.right

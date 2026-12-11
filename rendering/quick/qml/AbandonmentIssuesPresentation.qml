@@ -946,11 +946,11 @@ OverlayWidget {
                             objectName: "abandonmentLedgerShelf_" + fieldId
                             readonly property int row: Math.floor(index / 2)
                             readonly property int column: index % 2
-                            x: column * (ledgerGroupFrame.shelfWidth + 12.0)
-                            y: row * (ledgerGroupFrame.shelfHeight
-                                + abandonmentRoot.canonicalShelfGap)
-                            width: ledgerGroupFrame.shelfWidth
-                            height: ledgerGroupFrame.shelfHeight
+                            x: ledgerGroupFrame ? column * (ledgerGroupFrame.shelfWidth + 12.0) : 0.0
+                            y: ledgerGroupFrame ? row * (ledgerGroupFrame.shelfHeight
+                                + abandonmentRoot.canonicalShelfGap) : 0.0
+                            width: ledgerGroupFrame ? ledgerGroupFrame.shelfWidth : 0.0
+                            height: ledgerGroupFrame ? ledgerGroupFrame.shelfHeight : 0.0
 
                             Rectangle {
                                 anchors.left: parent.left
