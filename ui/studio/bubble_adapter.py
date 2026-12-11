@@ -1,6 +1,6 @@
 """Bubble's Studio adapter: schema, deterministic evaluator, fixtures and renderer, on the shared Studio framework.
 
-Truthfulness (Bubble Temporal Fidelity, ``Docs/Guardrails/Bubble_Temporal_Fidelity.md``): the Studio changes no
+Truthfulness: the Studio changes no
 Bubble simulation, timing or render code and never re-implements any of it. Every preview frame is integrated by the
 production logical step itself (``tick_pipeline.dispatch_bubble_simulation``, reached through the controller's own
 ``active_logical_tick_hook``) on a ``VisualizerRuntimeController`` configured by the production offline path
@@ -41,7 +41,7 @@ from ui.studio.technical import (RAINBOW_GROUP, TECHNICAL_GROUP, admit_rainbow, 
 
 MODE = "bubble"
 PREFIX = "bubble_"
-STEP = 1.0 / 90.0             # Bubble's authored logical service class (BTF 5.1)
+STEP = 1.0 / 90.0             # Bubble's authored logical service class
 PREROLL = 3.0                 # inputs before t = 0 so the population has spawned and settled into the music
 DURATION = 10.0
 SEED = 1729                   # the production replay's mode-generator seed (``feature_replay.REPLAY_SEED``)

@@ -3,7 +3,7 @@
 Every spawn, drift and bounce draw comes from the simulation's own ``random.Random``, never the process RNG: unseeded
 (production) it seeds from OS entropy, as the process RNG does; gates and replays seed it per simulation, through the
 runtime controller (``seed_mode_generators``), so no gate seeds the process RNG and a stray process-RNG draw in the
-tick diverges (``test_visualizer_engine_live.py``). Bubble Temporal Fidelity: only the generator's source changed (the
+tick diverges (``test_visualizer_engine_live.py``). Only the generator's source changed (the
 same draws in the same order: the slice's evidence compares the pre-change simulation seeded through the process RNG
 frame for frame)."""
 from __future__ import annotations

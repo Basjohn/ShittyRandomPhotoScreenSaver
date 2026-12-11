@@ -2,7 +2,7 @@
 
 Structural: no preset values or UI wording are pinned. Truthfulness is proven against Bubble's production owners:
 the frames the Studio evaluates are the production live path's frames (offline replay through ``logical_tick``),
-byte for byte, and the production renderer draws them identically. Bubble Temporal Fidelity: one production
+byte for byte, and the production renderer draws them identically. One production
 logical step per input tick, nothing batched or decimated, and the app's random stream untouched. Nothing shows a
 window (the shell renders through QQuickRenderControl; the Settings dialog is never shown).
 """
