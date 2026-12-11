@@ -493,9 +493,11 @@ Checklist
     and its contact sheets). Left: the P re-proof, P only, by the method in `Docs/Guides/Fast_Reactivity_Baselines.md`
     section 9.1. L cannot move: it does not render. That is a measurement correction, not a reactivity re-baseline.
     Every P reference predates 62 and was taken through a target that never cleared, with no card fill under the item.
-    Expectations (lead, 11 Dec, from the code and history; the compare decides):
-    - Neon Lake (192 P runs): proved to differ. Its sky is alpha 94, and its stored frames hold only alpha 0, 254
-      and 255.
+    No P compare has run on 62 yet, so nothing has failed; this is a check against the stored references, and a mode
+    is re-captured only where its check fails and the failure is attributed. Expectations (lead, 11 Dec, from the code
+    and history; the compare decides):
+    - Neon Lake (192 P runs): expected to differ. Its sky is alpha 94; the fringe evidence's frame (input 600) held
+      only alpha 0, 254 and 255 on 61 and 177 graded values on 62.
     - Spectrum, Oscilloscope, Bubble and Spline Curve (captured 1-2 Dec on ABI 57): carded, with alpha 0 wherever they
       draw nothing in the harness, so expected to differ wherever their content moves. About 60 render and logic
       commits since their capture also reach P, so the ABI 61 module decides which change moved what.
@@ -504,8 +506,9 @@ Checklist
       carrying on, and Waveform's speckle never carries on, so both are opaque where their pixels moved.
     - Sphere: no store.
     The only change since the 8 Dec captures (EB, Extruded Spectrum, Neon Lake, Waveform; 19:30-21:21) that touches
-    visualizer logic or rendering is 62 itself. Its prerequisite is an ABI 61 module rebuilt from e27a94ff6's parent
-    (GitHub, into a side folder, never over `release/native_module`; the original run's artifact is gone). Then
+    visualizer logic or rendering is 62 itself, so their failures are attributed by elimination. Only a failing 1-2 Dec
+    store needs an ABI 61 module rebuilt from e27a94ff6's parent (GitHub, into a side folder, never over
+    `release/native_module`; the original run's artifact is gone). Then
     the 8 Dec 2x-against-4x MSAA stills for Neon Lake and Extruded Spectrum are re-taken on 62 before 2x stands for
     them.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
@@ -566,7 +569,8 @@ Checklist
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
   1. The ABI 62 P re-proof (8.3's side-defect follow-up; method `Fast_Reactivity_Baselines.md` section 9.1): P only,
-     L untouched, on the operator's go (11 Dec).
+     L untouched; a compare first (none has run on 62), a capture only where it fails and is attributed; on the
+     operator's go (11 Dec).
   2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer's kept copy is
      `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
   3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's

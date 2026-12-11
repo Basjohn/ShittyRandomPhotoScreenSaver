@@ -99,6 +99,42 @@ authority, not background reading.
 This containment is intentionally short. It exists to prevent large wrong turns, not to turn every small task into
 ceremony.
 
+### 1b. Standing helpers (operator, 11 Dec 2026)
+
+Two helpers stand outside the roster cap on one condition: idle, they cost nothing. Neither runs unless a hook names
+it, and a hook spends no model tokens: it is a local script that adds one line to the lead's context. Each trigger
+costs one helper turn. If the lead measures either as wasteful or untrustworthy, both are dropped (operator's rule)
+and this section records why.
+
+- **Wiring.** Script `C:\Users\Basjohn\.claude\hooks\srpss_helpers.py`, state `srpss_helpers.json` beside it (helper
+  ids, use counts, last synced sha), both outside the repo. The hooks sit in this repo's `.claude/settings.local.json`
+  (gitignored): SessionStart with matcher `compact` runs `compact`; PostToolUse on Bash|PowerShell runs `push`, which is
+  silent unless the command was a `git push` from the main checkout and `origin/main` moved past the synced sha with
+  commits other than `Docs sync` ones. The script's own docstring lists its commands: `set <role> <agent id>` after a
+  spawn, `clear <role>` when a helper is retired or gone, `init` to re-arm at `origin/main` after a gap, `show`.
+- **Plan reminder.** Haiku 5.5, effort high, Explore type (read-only), no worktree, lead session only. After each
+  compaction the lead sends one line naming the task in hand. Spawn brief: "You remind the SRPSS lead of
+  `Current_Plan.md` after its context compactions. Now read its outline (`grep -n '^#'`), 'Resume here' and the
+  Guardrails list it opens with; nothing else yet. On each request (one line naming the task in hand) grep the plan and
+  the docs it cites for that task's terms, and reply in at most 25 lines: the boxes, rules, forbidden lists and open
+  decisions that bear on the task, each with its section number, plus any line of those that changed since your last
+  answer (`git log -p -n 5 -- Current_Plan.md`). Quote, don't paraphrase rules. Never edit, never advise beyond the
+  plan, never spawn." Its answer is a pointer: the lead still rereads the sections it names.
+- **Doc keeper.** Sonnet 5.5, effort medium, general-purpose, `isolation: "worktree"`. Triggered by the push notice.
+  Spawn brief: "You keep `Index.md`, `Docs/Contracts.md` and `Current_Plan.md` free of staleness after the lead's
+  pushes. Each request names a range `old..new` on main. Per request: `git rebase main` in your worktree (drops your
+  commits the lead already cherry-picked); `git log --stat` and `git diff` the range; grep the three docs for every
+  path, section, box, symbol and term the range touches and read only the hits' surroundings (never the docs whole).
+  Fix only plain staleness the range causes: a pointer to a moved, renamed or deleted file or section, a landed box
+  still open or a done paragraph left behind, a figure or fact the diff contradicts. No new rules, no rewording, no
+  design or priority calls: each of those is one line in your reply. Follow `Docs/Guardrails/Agent_Worktree_Rules.md`.
+  One pathspec commit `Docs sync old..new: <what>`, never push. Reply in at most 10 lines: the sha and what changed,
+  or 'no staleness' and no commit." The lead cherry-picks the commit (the subject must survive, so no merge commit)
+  and pushes it with its next batch; the hook skips ranges made only of `Docs sync` commits, so there is no loop.
+- **Rotation.** The hook says when a helper has served eight triggers: retire it after that answer, `clear` its role,
+  and the next trigger spawns a fresh one (the keeper's worktree goes through `tools/agent_handover.py --retire`;
+  never remove a worktree holding a junction). A helper that reports about 150k context is retired the same way.
+
 ## 2. Where everything is
 
 | What | Where |
@@ -341,9 +377,11 @@ defaults, the installer script) are committed and pushed at once, silently.
 - **Compaction by size: about 400k tokens** (operator, 6 Dec: "Set your context to 400k/40"; it replaces 27 Nov's
   250k, which replaced 60/70 % of the window). Over 76 agents (17-27 Nov), 76 % of weighted spend was cache re-reads:
   every turn re-reads the whole context, and agents ran at 400k on average and peaked at 650-780k under the 70 %
-  override on a 1M window. The operator's user settings set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` (400k of 1M), shared
-  with agents. The lead's desktop session does not honour it (it reported 97 % on 27 Nov and again on 11 Dec), so the
-  lead reads its own context with `get_usage` each turn and asks the operator to compact near 400k. An agent close to completion is left to finish instead, and an agent that will not
+  override on a 1M window. The operator's user settings set `"autoCompactWindow": 400000`, shared with agents (11 Dec;
+  it replaced the `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` env, which the lead's desktop session never honoured: it
+  reported 97 % on 27 Nov and again on 11 Dec). The lead still reads its own context with `get_usage` each turn; if
+  it passes about 400k uncompacted, the setting is not honoured and the lead asks the operator to compact. An agent
+  close to completion is left to finish instead, and an agent that will not
   be used again is never compacted. Journals, the plan and evidence on disk carry what compaction drops; keep the
   plan's resume box current.
 - **Turns per brief, not context size** (lead, 28 Nov, operator's question "is rebuilding context worse?"; 29

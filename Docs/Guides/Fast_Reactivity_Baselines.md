@@ -419,8 +419,11 @@ pixel is opaque.
 **The re-proof, P only, one mode at a time:**
 1. Compare the mode's stored P on the 62 module (`--store compare --layers P --apis vulkan`). A pass ends it: the
    mode's frames are opaque wherever it ever drew.
-2. A failure is attributed against an ABI 61 module rebuilt from e27a94ff6's parent, whose core differs from 62 only
-   by the clear.
+2. A failure is attributed before anything is captured.
+   - A store captured on ABI 61 (the header's commit; the 8 Dec stores) is attributed by elimination when
+     `git log <that commit>..HEAD` shows no commit reaching visualizer logic or rendering other than e27a94ff6.
+   - Any other failing store is attributed against an ABI 61 module rebuilt from e27a94ff6's parent, whose core
+     differs from 62 only by the clear. The rebuild is made only when such a store fails.
    - The 61 module must reproduce the stored hashes. If it does not, something since the capture moved P, and that
      is a defect to attribute first.
    - In the first differing frames, every pixel that differs between 61 and 62 must be one the 62 frame holds below
