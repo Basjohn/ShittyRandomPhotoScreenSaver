@@ -255,11 +255,15 @@ Checklist
     text; dump 2: copying `result->completed` into Qt's 64-byte callback list, the impl pointer's target `#pragma `
     text). Both at the instant the third Vulkan device comes up (the hidden host, for the Appearance workspace's rendered
     cards: `[VULKAN_DEVICE]` in `screensaver_qml.log`, the logs end that second); the GUI thread idle in the event loop.
-    No core readback ran in those sessions (`readbacks_kept` 0 throughout; probes off), so the stale entry is not one
-    the core kept. The keeper (`keepReadbackUntilDone`) stays: a real lifetime hole for the storage, capture and check
-    readbacks. Next: alternate branch and main runs with cdb attached (second-chance AV, `.dump /ma`) to D:\TEMP, to
-    say whether it is pre-existing and to read the stale entry (its size and format name the texture) and which QRhi.
-    Minidumps hold no heap. Scripts: the lead's scratch `s131_hunt.py`.
+    No core readback ran in those sessions (`readbacks_kept` 0 throughout; probes off). Cause (12 Dec): the Studio
+    harness's own swap-chain grab (`tools/d1_run.py` `_FrameGrab`, a 1 s timeout, requested every composite frame)
+    kept its `QRhiReadbackResult` only on the grab; a grab timed out while the Studio window rendered nothing was
+    dropped, Python freed the result, and Qt completed it at the window's next frame into memory the hidden host's
+    creation had reused. A harness defect, pre-existing; the product makes no such read-back. Fixed in `d1_run`
+    (`_keep_readback`: every result kept until Qt filled it; `GRABS_ABANDONED_IN_FLIGHT`, reported by the Studio
+    harness as `grabs_abandoned_in_flight`). Proof running: eight operator-path runs on the branch with cdb attached
+    (scratch `s131_hunt.py`, dumps to `D:\TEMP\Scratch\s131_hunt`): no fault, with abandoned grabs counted. The
+    core's keeper stays (a real lifetime hole for the storage, capture and check readbacks).
     Related watch item: "UI frozen after closing a Studio" (section 5).
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
   (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
