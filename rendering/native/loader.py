@@ -372,7 +372,9 @@ class NativeCore:
     #: The work a runtime destruction barrier waits for (audit N38 M3): only work in flight, which ends by itself (a job
     #: queued or running, a release queued to its job thread, a replaced output waiting for the frames that sampled it,
     #: which the window renders on its own since M2, or releases at its scene graph's invalidation when it renders no
-    #: more, driver or not: ABI 63, plan 13.1). What a live item holds (its textures, a job output shown as a front,
+    #: more, driver or not, and the hidden host at the end of its synchronous frame: ABI 63, R-282. A window hidden with
+    #: its scene graph kept would release only at its next frame: the windows hosting native items drop theirs when
+    #: hidden, ``rendering/quick/window.py`` and ``ui/studio/surface.py``; a new host must too). What a live item holds (its textures, a job output shown as a front,
     #: a copy not yet uploaded) is not counted: the counts are process-wide, so a native item outside the retiring
     #: generation (another display's background layer, a surviving window) would hold the barrier to its timeout, the
     #: fail-closed exit. Each item's own resources are proved released by its destruction (``composite_live``).
