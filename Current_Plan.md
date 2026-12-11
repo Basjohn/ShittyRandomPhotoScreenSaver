@@ -790,6 +790,10 @@ Checklist
   plan is this box.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14, AC-15 and AC-16 (same checklist).
+- [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report,
+  so it ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
+  `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for
+  an unowned file; its build proof joins the next build worth making (section 5's frozen release gate).
 
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 
@@ -2847,21 +2851,9 @@ Other lead runs:
 - [ ] `release/gitpack` and receipt replacement; the installers' v3 reset lines (downgrade to an older executable stays
   unsupported without the documented reverse tool; injected fault tests do not certify real power loss).
 - [ ] L5-j: the promoted live-Settings profiles, once.
-- [~] **Third-party notices ship with every product** (side defect found 9 Dec, answering the operator's FFmpeg
-  licensing question; operator: no change to user content, no pop-ups).
-  - Landed: `tools/third_party_notices.py` writes `third_party_notices/` from each build's Nuitka report, wired into
-    both Windows builds, the Screensaver installer's `{app}`, the Linux payload (so tarball, DEB and AppImage) and
-    the DEB's `/usr/share/doc/<package>/copyright` (Docs/Guides/Third_Party_Notices.md). Proved locally against the
-    8 Dec Dashboard and Screensaver reports (31 owners plus FFmpeg 9.0.2, LGPL 2.1+; 475 KB).
-  - Linux proved: Build Runner run 48204590916 (a72944bd5). The tarball and DEB each carry 125 notice entries:
-    Python 3.14.10, Nuitka, the shipped wheels (PySide6_Essentials, PySide6_Addons and shiboken6 only), FFmpeg
-    9.0.2 with its Linux configure line, and six Ubuntu packages through `dpkg` (libbz2-1.0, libffi8, liblzma5,
-    libssl3, libuuid1, libzstd1). The DEB's copyright names the payload folder. The AppImage is assembled from the
-    same stage, which requires the folder.
-  - Open: the next operator-called Windows build proving both installers carry the folder.
-  - Open: the Reddit helper (PyInstaller, installed to `{commonappdata}\SRPSS\helper`) redistributes Python,
-    requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices; it writes no Nuitka report,
-    so it needs its own owner source (PyInstaller's analysis TOC) before the same generator can serve it.
+- Watch, not a task (operator, 11 Dec: "a watchlist for the next build we deem worthy of a build"): both Windows
+  installers carry `third_party_notices/` (the Dashboard's onedir payload, the Screensaver installer's `{app}` line).
+  Linux is proved; `Docs/Guides/Third_Party_Notices.md` owns the proof.
 
 #### Conditional evidence only
 

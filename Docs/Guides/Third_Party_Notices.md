@@ -58,3 +58,17 @@ The build fails, naming the cause, when the notices cannot describe it honestly:
   README says so.
 - Tests: `tests/test_third_party_notices.py` (owners, refusals, FFmpeg facts, the build and installer wiring, no
   `LicenseFile` wizard page), plus the Linux stage and build-order tests.
+
+## Proof so far
+
+- Locally against the 8 Dec Dashboard and Screensaver reports: 31 owners plus FFmpeg 9.0.2 (LGPL 2.1+), 475 KB.
+- Linux: Build Runner run 48204590916 (a72944bd5). The tarball and DEB each carry 125 entries: Python 3.14.10,
+  Nuitka, the shipped wheels (PySide6_Essentials, PySide6_Addons and shiboken6 only), FFmpeg 9.0.2 with its Linux
+  configure line, and six Ubuntu packages through `dpkg` (libbz2-1.0, libffi8, liblzma5, libssl3, libuuid1,
+  libzstd1). The DEB's copyright names the payload folder; the AppImage is assembled from the same stage, which
+  requires the folder.
+- Windows installers: checked at the next build worth making (`Current_Plan.md` section 5, frozen release gate),
+  not a build of its own.
+- Not covered: the Reddit helper (PyInstaller, installed to `{commonappdata}\SRPSS\helper`) writes no Nuitka report,
+  so it ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer without notices
+  (`Current_Plan.md` item 6).
