@@ -6,12 +6,18 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current session roster (operator, 6 Dec 2026; supersedes older provider trials and pauses below):**
-The primary agent continues on main and owns design/review. Terra 6.1 High performs the requested light historical
-commit audit and independent audits at coherent milestones of new work, not every edit. Mechanical delegated work
-uses Sonnet 5.5 where available; general implementation uses Sol 6.1+ Medium, complex implementation Sol High;
-Astra 6.2 High is reserved for rare serious decisions. Current user authorization overrides historical Codex pauses.
-No extra implementers are needed for the present bounded recovery slice. Check live quota before dispatch.
+**Current roster (operator, 11 Dec 2026; supersedes the 6 Dec roster and every slot table, cap and provider below
+until the operator changes it):** the lead does the hardest work itself (design, owners, lifecycle, the native core)
+on main. Beside it:
+- at most one Opus 5.5 Medium agent, with a tight but detailed brief, to help the lead or run a side activity at the
+  same time;
+- Sonnet 5.5 for audits, mechanical workhorse work, research and documents: Medium wherever it suffices, High only
+  where the work needs it.
+
+No orchestration beyond this unless the operator says so: no Codex (Terra, Sol, Astra), no Opus High builders or
+first passes, and Fable only on the operator's request. An audit where a missed defect loses data or where
+owner/lifecycle code changed goes to Sonnet High, or to the Opus Medium agent when it is free. Check live quota
+before dispatch.
 
 **Models and effort levels are never written in `Current_Plan.md`** (operator, 5 Dec 2026). A plan box names the
 work, its risk and whether an independent audit is required. Which model takes it is decided at dispatch from this
@@ -22,7 +28,7 @@ section.
   operator). Use the strongest reasoning model actually available and treat `Current_Plan.md`'s current roster as
   the session authority; historical model assignments below are examples, not permission to trust a degraded model
   with unbounded architectural interpretation.
-- **Fable 5.2 High** is used rarely, as a one-off audit at a major architectural milestone (for example a native
+- **Fable 5.2 High** is used only on the operator's request, as a one-off audit at a major architectural milestone (for example a native
   core stage closing, a backend switch). The lead asks for it by spawning one agent with `model: "fable"`, a
   fixed question and a brief that names the few documents it may edit (the decision documents and the plan,
   never product code, tests or builds); nobody else edits the plan while it runs; nothing else runs on Fable.
@@ -43,6 +49,8 @@ section.
   never block the lead, and are paused whenever the operator has disabled Codex delegation (out of quota);
   their CLI and setup are in `C:\Users\Basjohn\.local\share\codex-claude-bridge\README.md`.
 
+  The current roster above sets today's cap. The table, the 28 Nov cap and "first pass High" below are kept for
+  when the operator opens more slots; they grant none now.
   The cap (operator, 28 Nov): at most three agents at once, two Opus 5.5 Medium drivers and Sonnet 5.5 Medium or
   Haiku 5.5 High workhorses; High only where it truly pays. Plus one **fourth, cheap-only slot** (operator, 28 Nov):
   Haiku 5.5 High or Sonnet 5.5 Medium, mechanical runs whose result does not depend on machine load only (layer L
@@ -330,12 +338,12 @@ defaults, the installer script) are committed and pushed at once, silently.
   interesting its root cause. A non-blocking residual on an accepted or low-priority mode never gets a slot, an agent
   or a build (21 Nov: chasing Spline Curve's residual cost a Medium slot, two builds and a core change re-proved on
   every mode). Weigh a fix's blast radius against its priority.
-- **Compaction by size: about 250k tokens** (operator, 27 Nov, after the lead's spend study; replaces 60/70 % of the
-  window). Over 76 agents (17-27 Nov), 76 % of weighted spend was cache re-reads: every turn re-reads the whole
-  context, and agents ran at 400k on average and peaked at 650-780k under the 70 % override on a 1M window. The
-  operator's user settings set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=25` (250k of 1M). The lead's desktop session may not
-  honour it (it reported 97 % on 27 Nov), so the lead reads its own context with `get_usage` each turn and asks the
-  operator to compact near 250k. An agent close to completion is left to finish instead, and an agent that will not
+- **Compaction by size: about 400k tokens** (operator, 6 Dec: "Set your context to 400k/40"; it replaces 27 Nov's
+  250k, which replaced 60/70 % of the window). Over 76 agents (17-27 Nov), 76 % of weighted spend was cache re-reads:
+  every turn re-reads the whole context, and agents ran at 400k on average and peaked at 650-780k under the 70 %
+  override on a 1M window. The operator's user settings set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` (400k of 1M), shared
+  with agents. The lead's desktop session does not honour it (it reported 97 % on 27 Nov and again on 11 Dec), so the
+  lead reads its own context with `get_usage` each turn and asks the operator to compact near 400k. An agent close to completion is left to finish instead, and an agent that will not
   be used again is never compacted. Journals, the plan and evidence on disk carry what compaction drops; keep the
   plan's resume box current.
 - **Turns per brief, not context size** (lead, 28 Nov, operator's question "is rebuilding context worse?"; 29
@@ -365,7 +373,7 @@ defaults, the installer script) are committed and pushed at once, silently.
   This refines "related work continues" below; it does not replace it.
 - **Related work continues; unrelated work starts fresh.** An agent's every turn re-reads its whole context. Next
   work that builds on what an agent already holds (its branch, its findings, the proof of its own change) goes to
-  that agent by `SendMessage`; it compacts itself by size (about 250k tokens, section 7a). Unrelated work gets a fresh agent with a short brief
+  that agent by `SendMessage`; it compacts itself by size (about 400k tokens, section 7a). Unrelated work gets a fresh agent with a short brief
   (section 3), never a resumed one carrying another item's context. Interim "waiting" notices need no reply;
   follow-ups go only when they change what the agent does.
 - **Proofs after acceptance are regression guards.** A core change re-proves only the modes it is likely to touch;

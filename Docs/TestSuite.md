@@ -62,7 +62,9 @@ admissions). `tests/conftest.py` setting `APPDATA` / `LOCALAPPDATA` (and `XDG_*`
 operator's real settings, and a test handing `QT_QPA_PLATFORM` to a child process it launches, are **test
 isolation, not product flags**: they configure the harness's own process tree, are never a way to select product
 behaviour, and are accepted. Removing them would risk real user data; do not "fix" them, and do not widen them into
-a product switch.
+a product switch. The same holds for `QT_FORCE_STDERR_LOGGING=1`, which a live native test sets in the environment of
+the check script it runs as a child so it can read that child's `qInfo` lines on Windows (Qt otherwise logs them to the
+debugger, not stderr). It goes on the test's child only, never on the product.
 The independently runnable Neon mesh/projection regression avoids the shared fixture:
 
 ```powershell

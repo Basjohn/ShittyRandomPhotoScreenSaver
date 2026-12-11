@@ -77,6 +77,9 @@ agents actually made:
 - **An Edit that does not match.** Make `old_string` unique by including a neighbouring line; if the file was
   changed by a script or a merge since you read it, read that region again before editing.
 - **`python -c`, command chains, pipes, `cd`.** Refused by the worktree isolation, every time. Write a script.
+- **A scripted edit that flips line endings.** The repository is LF (`.gitattributes` `eol=lf`), but Python's
+  `Path.write_text` on Windows writes CRLF. Git normalises the commit, but the working copy then looks wholly
+  changed. Write with `newline="\n"` or `write_bytes`.
 
 ## Progress journal (so that an interrupted agent's work can be taken over)
 
