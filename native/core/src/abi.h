@@ -393,4 +393,9 @@
 // target was preserved (Qt Quick's clear never ran), so a pixel an item left below alpha 1 summed its light frame after
 // frame; a frame over an opaque item is unchanged. Every Vulkan device made logs "[VULKAN_DEVICE] <name> (<type>),
 // Vulkan <x.y.z>, driver <name info> (<version>), vendor <id> device <id>" through Qt's log (Linux_Plan).
-#define SRPSS_NATIVE_CORE_ABI 62
+// 63 (Current_Plan.md 13.1, R-282): a window's retire list is released at its window's sceneGraphInvalidated, outside a
+// frame after QRhi::finish, whether a frame driver is attached or not. Before 63 only an attached driver released it
+// there, so job outputs retired by the nodes of a window whose driver detached first (the Studio's retirement) waited
+// for frames that never came and held a destruction barrier to its timeout. job_counts gains
+// "job_images_released_at_invalidation". Backward compatible.
+#define SRPSS_NATIVE_CORE_ABI 63

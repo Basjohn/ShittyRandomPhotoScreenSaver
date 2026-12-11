@@ -35,6 +35,7 @@ QAtomicInteger<int> g_liveSurfaces { 0 };
 QAtomicInteger<int> g_liveResources { 0 };
 QAtomicInteger<int> g_retiring { 0 };          // N3.8: retire entries in every window
 QAtomicInteger<qint64> g_leftToServices { 0 }; // entries a registry left to their services when it went
+QAtomicInteger<qint64> g_invalidationReleased { 0 }; // 13.1: entries released at their window's invalidation
 QAtomicInteger<quint64> g_drawnGenerations { 0 }; // N5.7b: a surface's drawn frames, process-unique
 
 quint64 nextDrawnGeneration()
@@ -416,6 +417,12 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
                 live->frameRendered();
         }, Qt::DirectConnection);
+        // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread, the QRhi
+        // still alive; the window as context removes it with the window).
+        QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
+                live->releaseAtInvalidation(window->rhi());
+        }, Qt::DirectConnection);
     }
     return surfaces;
 }
@@ -602,6 +609,26 @@ int WindowSurfaces::releaseAllRetired()
     for (const Retired &r : all)
         r.service->release(r.output);
     return int(all.size());
+}
+
+int WindowSurfaces::releaseAtInvalidation(QRhi *rhi)
+{
+    // Plan 13.1 (R-282): Qt deleted the window's nodes before this signal, and their releaseFront retired the job
+    // outputs they showed into this list. No frame of this window follows, so releaseRetired's frame edge never comes;
+    // a driver still attached does this same release in its own handler (FrameDriver::onSceneGraphInvalidated), but a
+    // driver detached first (the Studio's retirement detaches its viewport before the window goes) is no longer
+    // connected. Outside any frame, after QRhi::finish (the frames that sampled them completed), as the driver does.
+    if (!retiring() || !rhi || rhi->isRecordingFrame())
+        return 0;
+    rhi->finish();
+    const int released = releaseAllRetired();
+    g_invalidationReleased.fetchAndAddRelaxed(released);
+    return released;
+}
+
+qint64 WindowSurfaces::invalidationReleasedTotal()
+{
+    return g_invalidationReleased.loadRelaxed();
 }
 
 int WindowSurfaces::retiringTotal()

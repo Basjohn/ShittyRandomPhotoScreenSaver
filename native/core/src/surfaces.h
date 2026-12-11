@@ -219,6 +219,11 @@ public:
     qint64 frameRequests() const { return m_frameRequests.loadRelaxed(); }
     // Render thread, outside a frame, after QRhi::finish(): every entry goes.
     int releaseAllRetired();
+    // Render thread, at the window's sceneGraphInvalidated (plan 13.1): QRhi::finish(), then every entry goes, whether
+    // a driver is attached or not; nothing when nothing is retiring. Returns the entries released.
+    int releaseAtInvalidation(QRhi *rhi);
+    // Any thread: entries released at their window's invalidation, every window (13.1's proof).
+    static qint64 invalidationReleasedTotal();
     // Any thread: entries waiting in every window (the destruction barrier's reading), and the ones left to their
     // services when a registry went.
     static int retiringTotal();

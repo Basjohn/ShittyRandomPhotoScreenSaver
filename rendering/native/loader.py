@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 62  # 8.3: a hidden host clears its Qt Quick target every frame (61: 16 samplers a pass).
+EXPECTED_ABI = 63  # 13.1: a window's retire list goes at its invalidation (62: a hidden host clears every frame).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -371,7 +371,8 @@ class NativeCore:
 
     #: The work a runtime destruction barrier waits for (audit N38 M3): only work in flight, which ends by itself (a job
     #: queued or running, a release queued to its job thread, a replaced output waiting for the frames that sampled it,
-    #: which the window renders on its own since M2). What a live item holds (its textures, a job output shown as a front,
+    #: which the window renders on its own since M2, or releases at its scene graph's invalidation when it renders no
+    #: more, driver or not: ABI 63, plan 13.1). What a live item holds (its textures, a job output shown as a front,
     #: a copy not yet uploaded) is not counted: the counts are process-wide, so a native item outside the retiring
     #: generation (another display's background layer, a surviving window) would hold the barrier to its timeout, the
     #: fail-closed exit. Each item's own resources are proved released by its destruction (``composite_live``).

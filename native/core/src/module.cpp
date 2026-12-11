@@ -1718,6 +1718,8 @@ QJsonObject jobCountsObject()
     QJsonObject o = srpss_core::jobCountsJson();
     o.insert(QStringLiteral("job_images_retiring"), srpss_core::WindowSurfaces::retiringTotal());
     o.insert(QStringLiteral("job_images_left_to_services"), double(srpss_core::WindowSurfaces::leftToServicesTotal()));
+    o.insert(QStringLiteral("job_images_released_at_invalidation"),
+             double(srpss_core::WindowSurfaces::invalidationReleasedTotal()));
     return o;
 }
 
