@@ -198,6 +198,10 @@ class StudioSessionDriver:
 
         def harness_surface_show(surface):
             if driver.hidden:
+                # Never the foreground: the Studio window asks for activation at its show and at each raise
+                # (ui/studio/surface.py), and an empty region does not stop Windows from moving the foreground to it,
+                # which took the operator's focus from a game (12 Dec). Qt refuses requestActivate on this flag.
+                surface.window.setFlag(Qt.WindowType.WindowDoesNotAcceptFocus, True)
                 _set_empty_region(int(surface.window.winId()))
             driver.event("studio_window_shown", mode=getattr(surface, "_harness_mode", None))
             return surface_show(surface)

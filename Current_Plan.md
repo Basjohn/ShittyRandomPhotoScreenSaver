@@ -282,6 +282,12 @@ Checklist
   attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
   the deliberate maximum the product captures, or remake it at idle. Also landed with R-283: the gap log's default
   cause no longer claims "no frame was requested".
+- [ ] 13.2u Side defect (R-283's crashed runs, 12 Dec): a saver that dies (crash, kill) leaves its multiprocessing
+  workers running for good. Two (15 and 31 MB, idle) were still alive 32 and 78 minutes after their savers'
+  access violations; `core/process/supervisor.py` has no parent-death watch. Owner fix, both platforms: each worker's
+  loop also waits on `multiprocessing.parent_process().sentinel` and exits when it signals. On Windows, the supervisor
+  could add a Job object with KILL_ON_JOB_CLOSE. Proof: a test kills a supervised parent and asserts its workers end
+  within a bound.
 - [ ] 13.3 The one pause owner (design section 3, decisions 1-4).
   - Every trigger enters and leaves through it. Settings' park and fade become its `settings_session` reason with no
     change of behaviour or timing.
