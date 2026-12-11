@@ -324,7 +324,7 @@ def test_the_driver_takes_no_stills_when_asked_not_to_and_records_a_missing_wind
 def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     class Manager:
-        def set_settings_session_park(self, parked):
+        def apply_pause_state(self, state, previous):
             return True
 
         def _on_image_displayed(self, *a): ...
@@ -358,7 +358,8 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
                        manager_class=Manager, session_module=module, owner_class=Owner)
         driver._current = {}
         driver.phase = "open"
-        Manager().set_settings_session_park(False)
+        from engine.pause_owner import PAUSE_SETTINGS_SESSION, PauseState
+        Manager().apply_pause_state(PauseState(), PauseState(reasons=frozenset({PAUSE_SETTINGS_SESSION})))
         driver.phase = "closing"
         activation = {"settings_model": 1, "resolved_activation": 1, "technical_cache": {},
                       "logical_kwargs": {}, "presentation_kwargs": {}}

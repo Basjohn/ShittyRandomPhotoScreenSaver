@@ -414,7 +414,12 @@ def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypa
     engine._state = EngineState.RUNNING
     engine._rotation_timer = timer = Timer()
     engine._display_power = authority = SimpleNamespace(generation=1, is_on=False)
-    engine.display_manager = SimpleNamespace(set_display_power=lambda on, generation: applied.append((on, generation)))
+    from engine.pause_owner import PauseOwner
+
+    # The edge registers with the pause owner, whose sink (the live generation) applies it.
+    engine.pause_owner = PauseOwner()
+    engine.pause_owner.bind(SimpleNamespace(apply_pause_state=lambda state, previous: applied.append(
+        (state.display_power_on, state.display_power_generation)) if previous is not None else None))
     engine._display_selection_suspended = lambda: False
     engine._on_display_power_changed(False, 1)
     assert not timer.active and applied == [(False, 1)] and ticker == [True]
@@ -449,12 +454,13 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     owner, controller = _owner(engine_source)
     steps = []
     logical = controller.start_logical_runtime(step=steps.append, interval_s=0.005)
-    from tests._display_manager_doubles import bare_display_manager
+    from tests._display_manager_doubles import bare_display_manager, bound_pause_owner
 
     manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_owner=owner,
                                    _display_power_on=True, _display_power_generation=0)
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
     engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager
+    engine.pause_owner = bound_pause_owner(manager)
     engine._display_power = authority
     engine._display_selection_suspended = lambda: False
     authority.power_changed.connect(engine._on_display_power_changed)

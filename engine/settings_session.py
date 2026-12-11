@@ -43,6 +43,7 @@ from core.settings.session_changes import (
 from core.settings.stored_values import same_stored_value
 from core.settings.store_write_back import SECTION_WRITE_ROOTS, write_back_store_values  # noqa: F401 (re-export)
 from core.threading.manager import ThreadManager
+from engine.pause_owner import PAUSE_SETTINGS_SESSION
 
 if TYPE_CHECKING:
     from engine.screensaver_engine import ScreensaverEngine
@@ -476,16 +477,23 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
         removed = engine.settings_manager.observe_store_changes(session.record)
         session._remove_observer = removed
         session.observed = removed is not None
-        # Park the Visualizer, then the displays' PAUSED overlay fades in FIRST (operator, 6 Dec: "The pause fade can be
-        # first"): the dialog is built and shown once it is up, so its construction never shares the GUI thread with
-        # the fade. A manager without the fade (or nothing to fade) builds at once.
-        manager.set_settings_session_park(True)
+        # Pause (the pause owner's settings_session reason: the Visualizer parks, widget work and provider cadences
+        # stop, transitions become the Crossfade), then the displays' PAUSED overlay fades in FIRST (operator, 6 Dec:
+        # "The pause fade can be first"): the dialog is built and shown once it is up, so its construction never
+        # shares the GUI thread with the fade. A manager without the fade (or nothing to fade) builds at once.
+        _set_session_pause(engine, True)
         fade_in = getattr(manager, "fade_in_settings_paused", None)
         if not (callable(fade_in) and fade_in(partial(_build_after_the_pause_fade, engine, session))):
             _build_and_show(engine, session)
     except Exception:
         logger.exception("[SETTINGS_SESSION] Settings could not open; the display runtime keeps running")
         _abandon_open(engine, session)
+
+
+def _set_session_pause(engine: ScreensaverEngine, active: bool) -> bool:
+    """The session's one pause entry: the engine's pause owner's ``settings_session`` reason. Whether the live
+    generation's Visualizer park changed (another reason still present keeps it parked)."""
+    return bool(engine.pause_owner.set_reason(PAUSE_SETTINGS_SESSION, bool(active)))
 
 
 def _build_after_the_pause_fade(engine: ScreensaverEngine, session: SettingsSession) -> None:
@@ -639,7 +647,7 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     if session.barrier is not None:
         session.barrier.cancel_for_terminal_shutdown()
     try:
-        engine.display_manager.set_settings_session_park(False)
+        _set_session_pause(engine, False)
     except Exception:
         logger.debug("[SETTINGS_SESSION] Unpark after an abandoned open failed", exc_info=True)
     engine._active_settings_dialog = None
@@ -1069,7 +1077,7 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
         nonlocal collect_ms
         collect_ms = _collect_closed_dialog(engine)         # the close's one collection, after the renewal's retirements
         resumed["ran"] = True
-        resumed["value"] = bool(manager.set_settings_session_park(False))
+        resumed["value"] = _set_session_pause(engine, False)
 
     reason = apply_live_appearance(manager, plan, resume, renew=True)
     if reason is not None:
@@ -1079,7 +1087,7 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
             # The ordinary changed close stops with the Visualizer parked: the fallback rebuild starts from that state,
             # not from an unparked (possibly mid-activation) owner.
             try:
-                manager.set_settings_session_park(True)
+                _set_session_pause(engine, True)
             except Exception:
                 logger.debug("[SETTINGS_SESSION] Re-park before the fallback failed", exc_info=True)
         return None
@@ -1207,6 +1215,9 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         lifecycle_window.open_window("settings")      # closed by the replacement's reveal
         try:
             engine.stop(exit_app=False, reason="settings")
+            # The retired generation left the pause owner in its teardown, still paused, as the full stop always took
+            # it; the replacement binds unpaused.
+            _set_session_pause(engine, False)
         except Exception:
             engine._settings_dialog_active = False
             logger.critical("[LIFECYCLE] Settings close aborted because runtime teardown failed", exc_info=True)
@@ -1218,9 +1229,10 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         )
         return
 
-    # The generation was kept: the renewal applied in place (it collected and unparked in its own order). Every close on
+    # The generation was kept: the renewal applied in place (it collected and unpaused in its own order). Every close on
     # the session's own generation carries a plan (the empty one above), so without one the generation is not the
-    # session's: deferred rebuilds make that unreachable; if it ever happens the new generation was never parked by us.
+    # session's: deferred rebuilds make that unreachable; if it ever happens the new generation was bound paused by the
+    # pause owner, and the session's reason ends here with no renewal.
     manager = getattr(engine, "display_manager", None)
     resumed = thawed = False
     try:
@@ -1229,8 +1241,9 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         else:
             collect_ms = _collect_closed_dialog(engine)
             if manager is not None:
-                logger.critical("[SETTINGS_SESSION] The display generation changed during the session serial=%s; not "
-                                "unparking a manager the session never parked", session.serial)
+                logger.critical("[SETTINGS_SESSION] The display generation changed during the session serial=%s; its "
+                                "pause ends without a renewal", session.serial)
+            resumed = _set_session_pause(engine, False)
     finally:
         engine._settings_session = None
         engine._settings_dialog_active = False

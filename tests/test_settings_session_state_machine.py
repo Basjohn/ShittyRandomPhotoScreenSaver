@@ -19,6 +19,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
 from core.settings import session_changes
 from engine import engine_handlers as h
 from engine import settings_session as s
+from tests._display_manager_doubles import bound_pause_owner, paused_edges
 
 _HOOKS = {"show": None, "close": None}
 
@@ -159,7 +160,8 @@ class _Rig:
         manager = SimpleNamespace(
             displays=[], _runtime_generation=4,
             cancel_custom_layout_session=lambda: False, wake_media_runtime=lambda: None,
-            set_settings_session_park=lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True,
+            apply_pause_state=paused_edges(
+                lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True),
             # R-279: the display windows' band edge (out of the topmost band while the session's windows are held).
             set_settings_session_lowered=lambda on: rig.calls.append(("band", bool(on))) or 1,
             # The kept close is the gentle partial rebuild: a snapshot, the renewal, the unpark, then finish.
@@ -177,7 +179,9 @@ class _Rig:
             _settings_session=None, _settings_dialog_active=False, _active_settings_dialog=None,
             _sources_changed_during_settings=False, _deferred_monitor_count=None,
             _pending_runtime_destruction_barrier=None, _get_state=lambda: SimpleNamespace(name="RUNNING"),
-            stop=lambda **kw: rig.stops.append(kw), _on_monitors_changed=lambda n: None)
+            # The real stop's teardown unbinds the retiring generation from the pause owner (engine_lifecycle).
+            stop=lambda **kw: rig.stops.append(kw) or rig.engine.pause_owner.unbind(rig.engine.display_manager),
+            _on_monitors_changed=lambda n: None, pause_owner=bound_pause_owner(manager))
         self.engine._freeze_revealed_generation = types.MethodType(
             _screensaver_engine()._freeze_revealed_generation, self.engine)
 
@@ -413,7 +417,7 @@ def test_close_without_a_runtime_key_unparks_once_and_keeps_the_runtime(rig):
     rig.dialog.finished.emit(0)
     assert session.state == s.CLOSING
     rig.drain()
-    _assert_fully_ended(rig, [True, False])         # `set_settings_session_park(False)` in _after_dialog_destroyed
+    _assert_fully_ended(rig, [True, False])         # the pause owner's unpause in _after_dialog_destroyed
     assert rig.collected == 1 and rig.stops == []
     assert rig.engine._sources_changed_during_settings is False     # the keep path leaves the flag as legacy does
     assert _Animations.instances[0].cleaned == 1    # once: _finish_close retires it, nothing retires it twice
@@ -628,13 +632,17 @@ def test_a_monitor_change_during_a_session_is_deferred_and_replayed_once_after_a
     assert rig.park == [True, False]
 
 
-def test_a_close_never_unparks_a_manager_the_session_did_not_park(rig):
+def test_a_close_ends_the_pause_through_the_owner_never_on_a_manager_it_does_not_hold(rig):
     rig.open()
     rig.engine.display_manager = SimpleNamespace(
-        displays=[], _runtime_generation=9, set_settings_session_park=lambda on: rig.park.append(("other", on)))
+        displays=[], _runtime_generation=9,
+        apply_pause_state=paused_edges(lambda on: rig.park.append(("other", on))))
     rig.dialog.finished.emit(0)
     rig.drain()
-    assert rig.park == [True]                                           # the identity comparison in _after_dialog_destroyed
+    # Not the session's generation (the identity comparison in _after_dialog_destroyed): no renewal; the session's reason
+    # ends at the owner, whose bound sink is the only one that hears it.
+    assert ("other", False) not in rig.park and rig.park == [True, False]
+    assert rig.engine.pause_owner.paused is False
     assert rig.engine._settings_session is None and rig.engine._settings_dialog_active is False
 
 

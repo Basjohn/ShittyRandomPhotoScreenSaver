@@ -19,6 +19,7 @@ from PySide6.QtGui import QColor, QImage
 
 import engine.image_pipeline as pipeline
 from engine.display_manager import DisplayManager
+from engine.pause_owner import PauseState
 from rendering.display_modes import DisplayMode
 from rendering.quick.display_image_route import presentation_image_from_processed_qimage
 from rendering.quick.display_processing import DisplayProcessingDescriptor
@@ -165,7 +166,7 @@ def test_negative_control_without_a_cover_no_display_crossfades(host_for):
     host = host_for()
     requests = host.batch(11, covered=None)
     assert {request.transition_id for request in requests.values()} == {_EFFECT}
-    assert host.manager.covered_crossfade_screens() == frozenset()
+    assert host.manager.crossfade_screens() == frozenset()
 
 
 def test_negative_control_a_cover_on_an_unselected_display_changes_nothing(host_for):
@@ -221,7 +222,7 @@ def test_negative_control_idle_preparation_without_a_cover_warms_the_effect_ever
 
 _BOUND = (
     "_selected_destination_screen_indices", "_reset_quick_transition_batch", "_begin_quick_transition_batch",
-    "_finish_quick_transition_batch_if_complete", "set_transition_work_pending", "covered_crossfade_screens",
+    "_finish_quick_transition_batch_if_complete", "set_transition_work_pending", "crossfade_screens",
 )
 
 
@@ -232,7 +233,7 @@ def _manager(screens=(0, 1), *, current=None, covered=None):
         displays=[SimpleNamespace(screen_index=screen) for screen in screens],
         current_images=dict(current or {}),
         _transition_work_pending=False, _quick_transition_batch_spec=None, _quick_transition_spec_resolved=False,
-        _quick_transition_batch_seed=None, _quick_batch_crossfade_screens=frozenset(),
+        _quick_transition_batch_seed=None, _quick_batch_crossfade_screens=frozenset(), _pause_state=PauseState(),
         _quick_transition_paths={}, _quick_batch_expected_screens=set(), _quick_batch_published_screens=set(),
         _expanded_display_coordinator=SimpleNamespace(
             covered_unit=None if covered is None else SimpleNamespace(screen_index=covered)),
@@ -336,3 +337,33 @@ def test_the_covered_display_is_an_ordinary_destination_of_the_batch(worker, sam
     assert sorted(manager.presented) == [0, 1] and manager.current_images[1] != "b"
     assert manager.idle == [True] and not manager._transition_work_pending
     assert len(engine._display_image_history[-1]) == 2 and engine._display_image_history[-1][1].name != "b"
+
+
+# --- paused (Pause_Controls_and_Hidden_Work.md decision 3): every display crossfades, the batch's own timing --------
+
+def test_while_paused_every_display_crossfades_with_the_batchs_own_timing(host_for):
+    """The negative control is the unpaused batch of the same seed (``control``): the authored effect everywhere."""
+    host = host_for()
+    for seed in (5, 2**63 + 9):
+        control = host.batch(seed, covered=None)
+        host.manager._pause_state = PauseState(reasons=frozenset({"user"}))
+        try:
+            paused = host.batch(seed, covered=None)
+        finally:
+            host.manager._pause_state = PauseState()
+        assert {request.transition_id for request in control.values()} == {_EFFECT}
+        for screen, run in paused.items():
+            assert run.transition_id == "crossfade" and run.parameters == ()
+            assert run.duration_ms == control[screen].duration_ms
+    assert host.manager.crossfade_screens() == frozenset()
+
+
+def test_the_pause_is_read_once_as_the_batch_opens(host_for):
+    host = host_for()
+    control = host.batch(19, covered=None)
+    host.open(19)
+    host.manager._pause_state = PauseState(reasons=frozenset({"settings_session"}))    # paused after the batch opened
+    try:
+        assert host.present() == control
+    finally:
+        host.manager._pause_state = PauseState()

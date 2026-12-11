@@ -75,8 +75,8 @@ class VisualizerHostServices:
     volume_step: Callable[[int], bool]
     refresh_context_menus: Callable[[], None]
     refresh_transfer_glyphs: Callable[[], None]
-    # An open Settings session's park, as the manager records it (an owner built during the session starts parked).
-    settings_session_parked: Callable[[], bool] = lambda: False
+    # The pause owner's paused state, as the manager last applied it (an owner built while paused starts parked).
+    paused: Callable[[], bool] = lambda: False
 
 
 def resolve_visualizer_card_shadow_kwargs(
@@ -445,6 +445,7 @@ class VisualizerHostBinding:
             return False
 
         from widgets.spotify_visualizer.quick_display_visualizer_owner import (
+            PARK_REASON_PAUSED,
             QuickDisplayVisualizerOwner,
         )
         from widgets.spotify_visualizer.technical_config import (
@@ -518,9 +519,9 @@ class VisualizerHostBinding:
             if not services.display_power_on():
                 # Built while the displays are off: start parked, holding no capture.
                 owner.set_display_power(False)
-            if services.settings_session_parked():
-                # Built while a Settings session is open: start parked, so the session's close reaches it.
-                owner.set_settings_session_park(True)
+            if services.paused():
+                # Built while paused (a Settings session open, for one): start parked, so the pause's end reaches it.
+                owner.set_park_reason(PARK_REASON_PAUSED, True)
             owner.start()
             services.record_admission(owner, chosen)
             services.publish_view_orbit_admission()
@@ -747,6 +748,20 @@ class VisualizerHostBinding:
             target.screen_index,
         )
         return True
+
+    # ----------------------------------------------------- pause
+
+    def apply_paused(self, paused: bool) -> bool:
+        """The pause owner's paused edge (``DisplayManager.apply_pause_state``): the admitted owner parks or unparks
+        for its ``paused`` reason. An owner admitted later reads ``services.paused`` at construction. Returns whether
+        the park changed (False with no admitted owner)."""
+
+        owner = self._services.admitted_owner()
+        if owner is None:
+            return False
+        from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_PAUSED
+
+        return bool(owner.set_park_reason(PARK_REASON_PAUSED, bool(paused)))
 
     # ----------------------------------------------------- release / retire
 

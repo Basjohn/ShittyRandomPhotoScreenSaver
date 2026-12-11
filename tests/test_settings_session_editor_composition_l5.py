@@ -19,6 +19,7 @@ def test_settings_cancels_runtime_edit_before_layout_or_guided_setup_owns_a_draf
     runtime_edit = manager._quick_custom_layout_owner
     assert runtime_edit.is_active
     rig.engine.display_manager = manager
+    rig.engine.pause_owner.bind(manager)               # the engine binds its live generation to the pause owner
     rig.open()
     dialog, active = rig.dialog, rig.engine._settings_session
     assert not runtime_edit.is_active and rig.stops == []

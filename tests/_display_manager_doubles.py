@@ -17,6 +17,8 @@ follow the real surfaces instead of a copied list:
   ``QuickDisplayRuntime`` (its scene and input controllers default to the setter doubles), each name checked against
   the real class.
 * ``quick_display_identity``: a real ``QuickDisplayIdentity`` for a hidden display (no QScreen, no window).
+* ``paused_edges`` / ``bound_pause_owner``: a stand-in manager's pause sink, and the engine's real ``PauseOwner``
+  bound to a manager.
 """
 from __future__ import annotations
 
@@ -82,6 +84,27 @@ def bare_display_manager(**attributes: Any):
     for name, value in attributes.items():
         setattr(manager, name, value)
     return manager
+
+
+def paused_edges(on_edge):
+    """A stand-in manager's ``apply_pause_state`` (the pause owner's sink): ``on_edge(paused)`` runs at each paused
+    edge, as the Settings session's park did before the pause owner; its answer is the sink's. Nothing else applies."""
+
+    def apply_pause_state(state, previous):
+        if previous is None or state.paused == previous.paused:
+            return False
+        return on_edge(state.paused)
+
+    return apply_pause_state
+
+
+def bound_pause_owner(manager: Any):
+    """The engine's ``PauseOwner`` with ``manager`` bound as its sink (as ``ScreensaverEngine._initialize_display``)."""
+    from engine.pause_owner import PauseOwner
+
+    owner = PauseOwner()
+    owner.bind(manager)
+    return owner
 
 
 def _setter_double(cls: type, overrides: dict[str, Any]) -> SimpleNamespace:

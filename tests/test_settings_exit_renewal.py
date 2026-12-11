@@ -23,6 +23,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine import settings_session as s
+from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_PAUSED
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_family_presence_l3a import (  # noqa: F401  (fixtures)
     REBUILD,
@@ -137,9 +138,14 @@ def _record_order(m):
     retire = QuickDisplayPresenter.retire_live_family_widget
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget",
                           lambda self, widget_id: events.append(("retire", widget_id)) or retire(self, widget_id))
-    park = m.manager.set_settings_session_park
-    m.monkeypatch.setattr(m.manager, "set_settings_session_park",
-                          lambda parked: events.append(("park", bool(parked))) or park(parked))
+    apply_pause = m.manager.apply_pause_state
+
+    def recorded_pause(state, previous):
+        if previous is not None and state.paused != previous.paused:
+            events.append(("park", state.paused))                       # the pause owner's paused edge: the park
+        return apply_pause(state, previous)
+
+    m.monkeypatch.setattr(m.manager, "apply_pause_state", recorded_pause)
     return events
 
 
@@ -629,12 +635,16 @@ def test_each_exit_replaces_the_visualizer_owner_built_parked_and_resumed(vrig):
     parks: dict = {}
     owner_class = type(first)
 
-    def park(self, parked):
-        parks.setdefault(id(self), []).append(bool(parked))
-        self.session_parked = bool(parked)
+    real_park = owner_class.set_park_reason
+
+    def park(self, reason, active):
+        if reason != PARK_REASON_PAUSED:
+            return real_park(self, reason, active)
+        parks.setdefault(id(self), []).append(bool(active))
+        self.session_parked = bool(active)
         return True
 
-    m.monkeypatch.setattr(owner_class, "set_settings_session_park", park)
+    m.monkeypatch.setattr(owner_class, "set_park_reason", park)
     seen = [first]
     for _ in range(2):
         _visit(m)

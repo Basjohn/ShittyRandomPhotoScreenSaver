@@ -19,6 +19,8 @@ from types import SimpleNamespace
 import pytest
 
 from engine import settings_live_apply as live
+from engine.pause_owner import PAUSE_SETTINGS_SESSION
+from tests._display_manager_doubles import bound_pause_owner
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
 from tests.test_settings_live_mode_switch_l3d import _fresh_start
@@ -579,7 +581,8 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
 
     m = real_owner_rig
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
-    m.manager.set_settings_session_park(True)
+    pause = bound_pause_owner(m.manager)
+    pause.set_reason(PAUSE_SETTINGS_SESSION, True)
 
     def original_failure(*_args, **_kwargs):
         raise RuntimeError("original construct failure")
@@ -611,7 +614,7 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
         assert owner.is_retired and unit.visualizer_owner is None
         assert m.manager._quick_visualizer_owner is None and m.manager._quick_visualizer_unit is None
     finally:
-        m.manager.set_settings_session_park(False)
+        pause.set_reason(PAUSE_SETTINGS_SESSION, False)
 
 
 def test_negative_control_s5_a_unit_that_keeps_the_detached_real_owner_keeps_it(real_owner_rig, monkeypatch):
@@ -633,6 +636,18 @@ def test_negative_control_s5_a_unit_that_keeps_the_detached_real_owner_keeps_it(
 
 # --- S2: the close's one collection runs after the retire, before the unpark ----------------------------------------------
 
+def _record_paused_edges(m, events: list):
+    """The pause owner's paused edges as the manager applies them, recorded as the session's park ("park", paused)."""
+    real_apply = type(m.manager).apply_pause_state
+
+    def apply(self, state, previous):
+        if previous is not None and state.paused != previous.paused:
+            events.append(("park", state.paused))
+        return real_apply(self, state, previous)
+
+    m.monkeypatch.setattr(type(m.manager), "apply_pause_state", apply)
+
+
 def _record_order(m, events: list):
     m.monkeypatch.setattr(m.rig.engine, "_gc_policy",
                           SimpleNamespace(thaw_for_runtime_retirement=lambda: events.append("thaw") or True,
@@ -640,11 +655,10 @@ def _record_order(m, events: list):
                                           freeze_stable_generation=lambda: events.append("freeze") or True),
                           raising=False)
     manager_type = type(m.manager)
-    real_commit, real_park = manager_type._commit_quick_visualizer_presence, manager_type.set_settings_session_park
+    real_commit = manager_type._commit_quick_visualizer_presence
     m.monkeypatch.setattr(manager_type, "_commit_quick_visualizer_presence",
                           lambda self, enabled: events.append("retire") or real_commit(self, enabled))
-    m.monkeypatch.setattr(manager_type, "set_settings_session_park",
-                          lambda self, parked: events.append(("park", parked)) or real_park(self, parked))
+    _record_paused_edges(m, events)
 
 
 def test_s2_a_presence_close_thaws_first_collects_once_after_the_retire_and_freezes_last(vrig):
@@ -681,10 +695,9 @@ def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, m
 
 def _record_presence_order(m, events: list):
     manager_type = type(m.manager)
-    real_park, real_ready = manager_type.set_settings_session_park, manager_type._expanded_display_ready
+    real_ready = manager_type._expanded_display_ready
     real_admit = manager_type._admit_live_visualizer
-    m.monkeypatch.setattr(manager_type, "set_settings_session_park",
-                          lambda self, parked: events.append(("park", parked)) or real_park(self, parked))
+    _record_paused_edges(m, events)
     m.monkeypatch.setattr(manager_type, "_expanded_display_ready",
                           lambda self: events.append("expanded ready") or real_ready(self))
     m.monkeypatch.setattr(manager_type, "_admit_live_visualizer",

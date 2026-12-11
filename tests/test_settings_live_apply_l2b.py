@@ -18,6 +18,7 @@ from core.settings.session_changes import ABSENT
 from engine import settings_live_apply as live
 from engine import settings_session as s
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (the journal tests' rig fixture)
+from tests._display_manager_doubles import paused_edges
 
 
 # --- the classifier ----------------------------------------------------------------------------------------------------
@@ -174,7 +175,8 @@ def live_rig(rig):  # noqa: F811
     manager.apply_live_expanded_overlays = lambda: order.append("overlays")
     manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
     manager.apply_live_context_menus = lambda: order.append("menus")
-    manager.set_settings_session_park = lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True
+    manager.apply_pause_state = paused_edges(
+        lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True)
     rig.order = order
     rig.live_manager = manager
     return rig
@@ -329,7 +331,7 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, monkeypa
         return True
 
     if where == "unpark":
-        manager.set_settings_session_park = park_refusing_the_unpark
+        manager.apply_pause_state = paused_edges(park_refusing_the_unpark)
     else:
         attribute = {"snapshot": "replace_widgets_snapshots", "chrome": "apply_live_card_chrome",
                      "renewal": "renew_live_presentation", "finish": "finish_live_presence",

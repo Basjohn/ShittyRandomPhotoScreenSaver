@@ -608,14 +608,16 @@ class SettingsSessionDriver:
                 pass
             return result
 
-        park = manager_class.set_settings_session_park
+        apply_pause = manager_class.apply_pause_state
 
-        def recorded_park(manager, parked, *args, **kwargs):
-            result = park(manager, parked, *args, **kwargs)
-            driver._note("park_calls", {"parked": bool(parked), "result": bool(result)})
+        def recorded_pause(manager, state, previous, *args, **kwargs):
+            # The pause owner's edges as the live generation applies them: a paused edge is the session's park.
+            result = apply_pause(manager, state, previous, *args, **kwargs)
+            if previous is not None and state.paused != previous.paused:
+                driver._note("park_calls", {"parked": bool(state.paused), "result": bool(result)})
             return result
 
-        patches = [(manager_class, "set_settings_session_park", recorded_park)]
+        patches = [(manager_class, "apply_pause_state", recorded_pause)]
         fade_out = getattr(manager_class, "fade_out_for_settings_exit", None)
         fade_out_done = getattr(manager_class, "_on_settings_exit_fade_out_finished", None)
         if callable(fade_out) and callable(fade_out_done):
@@ -881,7 +883,7 @@ class SettingsSessionDriver:
             # No-session control: the same snapshots, census, flushes and wall time per cycle, with no Settings request.
             record["control"] = True
             if self.spec["variant"] == "park":
-                engine.display_manager.set_settings_session_park(True)
+                engine.pause_owner.set_reason("settings_session", True)
             self._flush()
             self._later(int(self.spec["dwell_ms"]) + 2400, partial(self._control_finish, index))
             return
@@ -917,7 +919,7 @@ class SettingsSessionDriver:
             return
         engine = self._engine()
         if self.spec["variant"] == "park" and engine is not None:
-            engine.display_manager.set_settings_session_park(False)
+            engine.pause_owner.set_reason("settings_session", False)
         record["close_called"] = True
         record["open_perf_ns"] = record["close_perf_ns"] = time.perf_counter_ns()
         self._finish_cycle(index)
@@ -932,7 +934,7 @@ class SettingsSessionDriver:
         from engine import settings_session
 
         if self.spec["variant"] == "dialog":
-            engine.display_manager.set_settings_session_park = lambda parked: False
+            settings_session._set_session_pause = lambda _engine, _active: False
         elif self.spec["variant"] == "legacy":
             settings_session.use_session_route = lambda _engine: False
 
@@ -1200,7 +1202,7 @@ class SettingsSessionDriver:
         elif kind == "unpark":
             # The Visualizer is un-parked while the dialog is open: an unparked run must show its work and GPU time
             # moving, and the park gate must catch it.
-            engine.display_manager.set_settings_session_park(False)
+            engine.pause_owner.set_reason("settings_session", False)
         elif kind == "freeze":
             policy = getattr(engine, "_gc_policy", None)
             if policy is not None:

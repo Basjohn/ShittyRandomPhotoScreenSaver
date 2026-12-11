@@ -36,7 +36,7 @@ from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (f
 
 #: Every stage the close can run, in the apply's order (the unpark is the session's resume).
 _STAGES = ("apply_live_theme_typography", "apply_live_card_chrome", "renew_live_presentation", "apply_live_geometry",
-           "set_settings_session_park", "finish_live_presence", "apply_live_expanded_overlays",
+           "apply_pause_state", "finish_live_presence", "apply_live_expanded_overlays",
            "apply_live_hud_presentation", "apply_live_context_menus")
 
 

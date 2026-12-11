@@ -206,13 +206,13 @@ def _note_in_process_path() -> None:
         logger.info("[PLATFORM] Visualizer engine worker: this platform's default is the in-process path")
 
 
-#: Why the Visualizer's logical side may be parked (``set_park_reason``): the console displays are off, a Settings
-#: session is open over the running displays, or the display is covered (named for the design's third reason; nothing
-#: sets it yet). It is parked while any is present.
+#: Why the Visualizer's logical side may be parked (``set_park_reason``): the console displays are off, the saver is
+#: paused (any of the pause owner's reasons, ``engine.pause_owner``: a Settings session among them), or the display is
+#: covered (named for the design's third reason; nothing sets it yet). It is parked while any is present.
 PARK_REASON_DISPLAY_POWER = "display_power"
-PARK_REASON_SETTINGS_SESSION = "settings_session"
+PARK_REASON_PAUSED = "paused"
 PARK_REASON_COVERED = "covered"
-PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED)
+PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_COVERED)
 
 
 class QuickDisplayVisualizerOwner:
@@ -440,10 +440,6 @@ class QuickDisplayVisualizerOwner:
     def park_reasons(self) -> frozenset[str]:
         """The reasons the Visualizer is parked now (empty: it runs)."""
         return self._park_reasons
-
-    def set_settings_session_park(self, parked: bool) -> bool:
-        """The open Settings session's parking reason (``DisplayManager.set_settings_session_park`` calls this)."""
-        return self.set_park_reason(PARK_REASON_SETTINGS_SESSION, bool(parked))
 
     def set_park_reason(self, reason: str, active: bool) -> bool:
         """Add or clear one parking reason; the Visualizer is parked exactly while any reason is present.

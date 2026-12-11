@@ -463,6 +463,9 @@ class QuickSceneController(QObject):
         self._scene_root: QQuickItem | None = None
         self._background_item: BackgroundRenderItem | None = None
         self._ordinary_widget_host: OrdinaryWidgetPresentationHost | None = None
+        # The pause owner's paused state on this display's widget work (``set_ordinary_widgets_paused``); kept here so a
+        # host created after the edge starts paused.
+        self._ordinary_widgets_paused = False
         self._custom_layout_overlay: RetainedCustomLayoutOverlay | None = None
         self._custom_layout_guide_underlay: QQuickItem | None = None
         self._custom_layout_session: CustomLayoutSession | None = None
@@ -645,6 +648,8 @@ class QuickSceneController(QObject):
             glyph_capabilities=factory.ordinary_widget_glyph_capabilities,
         )
         self._ordinary_widget_host.set_surface_demand_listener(self._on_surface_demand_changed)
+        if self._ordinary_widgets_paused:
+            self._ordinary_widget_host.set_ordinary_widgets_paused(True)
         window.bind_semantic_double_click_hit_test(
             self._semantic_double_click_hit_test
         )
@@ -2874,8 +2879,9 @@ class QuickSceneController(QObject):
         lease and binding stays exactly as it is (no family is retired or rebuilt, ``widgets.<id>.enabled`` and
         layout slots are untouched), so collapsing returns every widget exactly as it was. The OSD foreground lane,
         the Visualizer card and its shadow are outside it. ``fade_s`` 0 snaps; otherwise QML fades over it. Called by
-        the takeover coordinator at its event edges only. Presentation-only cadence under the lanes pauses with the
-        cover through the ordinary host (``OrdinaryWidgetPresentationHost.set_ordinary_widgets_covered``). Returns
+        the takeover coordinator at its event edges only. Work under the lanes suspends with the cover through the
+        ordinary host (``OrdinaryWidgetPresentationHost.set_ordinary_widgets_covered``): draw-only cadence, and a
+        provider's cadence through its reusable stop and start (the lease and binding stay). Returns
         whether anything changed; a retired or closing scene changes nothing.
         """
 
@@ -2897,6 +2903,27 @@ class QuickSceneController(QObject):
         if host is not None:
             host.set_ordinary_widgets_covered(covered)
         return True
+
+    def set_ordinary_widgets_paused(self, paused: bool) -> bool:
+        """The pause owner's paused state on this display's widget work (``DisplayManager.apply_pause_state``).
+
+        No visual change: the widgets stay drawn under the PAUSED dim, retained and live. The ordinary host's
+        suspension edge, the one the Expanded Visualizer cover drives, stops their draw-only cadences and provider
+        cadences while either holds (``OrdinaryWidgetPresentationHost.set_ordinary_widgets_paused``). A host created
+        later inherits it. Returns whether anything changed."""
+
+        paused = bool(paused)
+        if paused == self._ordinary_widgets_paused:
+            return False
+        self._ordinary_widgets_paused = paused
+        host = self._ordinary_widget_host
+        if host is not None:
+            host.set_ordinary_widgets_paused(paused)
+        return True
+
+    @property
+    def ordinary_widgets_paused(self) -> bool:
+        return self._ordinary_widgets_paused
 
     def set_settings_paused_opacity(self, opacity: float) -> bool:
         """The open Settings session's PAUSED overlay on this display at ``opacity`` (operator, 6 Dec: a full dim behind

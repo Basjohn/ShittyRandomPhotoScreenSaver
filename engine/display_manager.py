@@ -27,6 +27,7 @@ from core.settings.capability_activation import (
 from core.settings.defaults import get_default_setting
 from core.settings.default_contract import require_canonical_default
 from core.constants.timing import TRANSITION_STAGGER_MS
+from engine.pause_owner import PAUSE_SETTINGS_SESSION, PauseState
 from rendering.display_modes import DisplayMode
 from rendering.transition_registry import (
     canonicalize_transition_name,
@@ -186,7 +187,7 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         thread_manager=lambda: _live()._thread_manager,
         process_supervisor=lambda: _live()._process_supervisor,
         display_power_on=lambda: _live()._display_power_on,
-        settings_session_parked=lambda: _live()._settings_session_parked,
+        paused=lambda: _live()._pause_state.paused,
         set_construct_outcome=lambda *args: _live()._set_quick_visualizer_construct_outcome(*args),
         committed_layout_profile_resolver=lambda target: (
             _live()._resolve_quick_visualizer_layout_profile(target)
@@ -375,8 +376,9 @@ class DisplayManager(QObject):
     # Console display power defaults (on); __init__ and set_display_power own the instance values.
     _display_power_on = True
     _display_power_generation = 0
-    # An open Settings session's Visualizer park (set_settings_session_park): new owners inherit it.
-    _settings_session_parked = False
+    # The pause owner's composed state as this generation last applied it (``apply_pause_state``; engine.pause_owner):
+    # new units and owners inherit it.
+    _pause_state = PauseState()
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
     # The displays whose ordinary widgets a Settings-exit renewal hid (weak references), revealed after the unpark.
@@ -538,8 +540,8 @@ class DisplayManager(QObject):
         # The resolved batch's seed: each display's run re-draws its run seeds from it and that display's stable
         # identity (plan 1D.15), so seeded transitions differ per display under one shared type and Settings.
         self._quick_transition_batch_seed: int | None = None
-        # The open batch's displays under the Expanded Visualizer, read once as it opens: their run is a Crossfade
-        # (plan 01 E0, option C; covered_crossfade_screens).
+        # The open batch's displays under the Expanded Visualizer (every display while paused), read once as it opens:
+        # their run is a Crossfade (plan 01 E0, option C; step 13.3; crossfade_screens).
         self._quick_batch_crossfade_screens: frozenset[int] = frozenset()
         # Engine-made Random pick for the next resolved batch; kept until the
         # engine replaces it so Previous (no new pick) reuses the current one.
@@ -3767,29 +3769,55 @@ class DisplayManager(QObject):
                     "left" if lowered else "returned to", moved)
         return moved
 
-    def set_settings_session_park(self, parked: bool) -> bool:
-        """Park (or resume) the Visualizer for an open Settings session; nothing else about the displays changes.
+    def apply_pause_state(self, state: PauseState, previous: PauseState | None) -> bool:
+        """The pause owner's sink (``engine.pause_owner.PauseOwner``): apply its composed state to this generation.
+        ``previous`` is what this generation last applied, None when it has just been bound (it is brought to the
+        state at once: a generation built while the displays are off, or while paused, starts that way).
 
-        One reason in the owner's composed set (``QuickDisplayVisualizerOwner.set_park_reason``): the Visualizer's
-        logical side and capture park, its last frame stays on screen, and the photo background, the other widgets,
-        the frame pacers and display power are untouched. Clearing it resumes only if no other reason remains.
-        Returns whether the Visualizer's state changed (False: no owner, a retired manager, or no change).
-        """
-        self._settings_session_parked = bool(parked)       # recorded like _display_power_on: an owner built later inherits it
+        Display power keeps its own effects (``set_display_power``). Paused (any pause reason), as one edge however
+        many reasons compose it, so clearing one never unparks another:
+
+        * the Visualizer parks (its ``paused`` reason; its last frame stays on screen);
+        * every display's draw-only widget work and provider cadences stop through the widget hosts' suspension edge
+          (``QuickSceneController.set_ordinary_widgets_paused``); nothing is hidden or retired, and live edits still
+          apply and render;
+        * image batches opened from now on run as the Crossfade on every display (``crossfade_screens``);
+        * the PAUSED overlay fades in. When the edge is the Settings session's open the fade is readied and the session
+          starts it (``fade_in_settings_paused``: its dialog is built once the overlay is up); every other edge starts
+          it at once. Unpaused, it lifts, unless the Settings exit's renewal reveal lifts it later.
+
+        Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
+        self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
+        power = (state.display_power_on, state.display_power_generation)
+        if previous is None and not state.display_power_on or previous is not None and power != (
+                previous.display_power_on, previous.display_power_generation):
+            self.set_display_power(state.display_power_on, generation=state.display_power_generation)
+        paused = state.paused
+        if paused == (previous.paused if previous is not None else False):
+            return False        # display power only, or the reasons changed while paused (Settings during a user pause)
         if not self._retired:
-            if parked:
+            if paused:
                 self._cancel_settings_exit_fade_out(restore=True)
                 self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
-                self._fade_settings_paused(1.0, start=False)    # the session starts it: fade_in_settings_paused
+                opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
+                self._fade_settings_paused(1.0, start=not opening)
             elif not self._settings_exit_reveal_pending:
                 self._fade_settings_paused(0.0, start=True)     # no renewal (an abandoned open): the overlay lifts alone
-        owner = self._quick_visualizer_owner
-        if owner is None or self._retired:
+            for unit in self._live_quick_units():
+                setter = getattr(unit.runtime.scene_controller, "set_ordinary_widgets_paused", None)
+                if callable(setter):
+                    try:
+                        setter(paused)
+                    except Exception:
+                        logger.exception("[PAUSE] Widget work edge failed screen=%s", unit.screen_index)
+        logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",
+                    ",".join(sorted(state.reasons)) or "-")
+        if self._quick_visualizer_owner is None or self._retired:
             return False
         try:
-            return bool(owner.set_settings_session_park(bool(parked)))
+            return _visualizer_host_binding(self).apply_paused(paused)
         except Exception:
-            logger.exception("[SETTINGS_SESSION] Visualizer park edge failed parked=%s", parked)
+            logger.exception("[PAUSE] Visualizer park edge failed paused=%s", paused)
             return False
 
     def _fade_settings_paused(self, target: float, *, start: bool) -> None:
@@ -3799,9 +3827,9 @@ class DisplayManager(QObject):
         its reveal."""
 
         self._cancel_settings_paused_fade()
-        start = self._settings_paused_opacity
+        origin = self._settings_paused_opacity      # not `start`: that names whether the fade runs now
         target = max(0.0, min(1.0, float(target)))
-        if start == target:
+        if origin == target:
             return
         generation = int(self._runtime_generation or 0)
         manager_ref = weakref.ref(self)
@@ -3810,7 +3838,7 @@ class DisplayManager(QObject):
             manager = manager_ref()
             if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
                 return 0
-            manager._project_settings_paused_opacity(start + (target - start) * value)
+            manager._project_settings_paused_opacity(origin + (target - origin) * value)
             return 1
 
         coordinator = QuickStartupRevealCoordinator(
@@ -5421,6 +5449,8 @@ class DisplayManager(QObject):
             self._refresh_quick_context_menu(display)
             if not self._display_power_on:
                 display.runtime.set_display_power(False)
+            if self._pause_state.paused:
+                display.runtime.scene_controller.set_ordinary_widgets_paused(True)
             self.displays.append(display)
             self._refresh_quick_visualizer_transfer_glyphs()
             logger.info("Quick display unit created for screen %d" % screen_index)
@@ -5586,7 +5616,7 @@ class DisplayManager(QObject):
         }
         # Coverage is read once, here: a display covered after this batch opened keeps the authored effect for it
         # (it then runs under the card and finishes intact), one uncovered after it keeps its Crossfade.
-        self._quick_batch_crossfade_screens = self.covered_crossfade_screens()
+        self._quick_batch_crossfade_screens = self.crossfade_screens()
         self._transition_work_pending = True
 
     def _finish_quick_transition_batch_if_complete(self) -> bool:
@@ -5997,11 +6027,12 @@ class DisplayManager(QObject):
             )
         if not startup_desktop_transition:
             # This display's own run seeds (plan 1D.15); the native route takes them in the same request. Under the
-            # Expanded Visualizer the run is the batch's Crossfade (plan 01 E0, option C).
+            # Expanded Visualizer, or while paused, the run is the batch's Crossfade (plan 01 E0, option C; step 13.3).
             spec = self._display_transition_spec(display, spec, self._quick_transition_batch_seed)
             if screen_index in self._quick_batch_crossfade_screens:
                 logger.info(
-                    "[EXPANDED_VIS][BATCH] covered screen=%s runs Crossfade duration_ms=%s (batch effect %s)",
+                    "[TRANSITION][BATCH] %s screen=%s runs Crossfade duration_ms=%s (batch effect %s)",
+                    "paused" if self._pause_state.paused else "covered",
                     screen_index,
                     spec.duration_ms,
                     getattr(self._quick_transition_batch_spec, "transition_id", None),
@@ -6825,32 +6856,32 @@ class DisplayManager(QObject):
         elif not destination_screens:
             self._transition_work_pending = bool(pending)
 
-    def covered_crossfade_screens(self) -> frozenset[int]:
-        """Screens whose image transitions run as a Crossfade: the one the Expanded Visualizer covers.
+    def crossfade_screens(self) -> frozenset[int]:
+        """Screens whose image transitions run as a Crossfade: every selected screen while the saver is paused
+        (design ``Pause_Controls_and_Hidden_Work.md`` decision 2: rotation keeps its interval, the effect is the cheap
+        one-pass Crossfade, which still guards against burn-in), else the one the Expanded Visualizer covers. One rule,
+        the pause owner's (``PauseState.crossfade_screens``).
 
         Plan 01 E0 (``02_E0_Covered_Display_Admission.md``), option C (operator, 30 Nov 2026): the covered display stays
         an ordinary destination of every batch (same rotation edge, queue, decode, stagger, accounting and the batch
         spec's duration) and only its effect differs, a Crossfade, so the wallpaper under a translucent card still
         changes gently while no authored effect's geometry, 3D scene or multi-pass work competes with the expanded
         Visualizer's frame. Other displays keep the authored effect. The batch reads it once as it opens
-        (``_quick_batch_crossfade_screens``); the idle warm-up reads it for the next run.
+        (``_quick_batch_crossfade_screens``), so a batch already running when the pause begins or ends finishes with
+        the effect it opened with; the idle warm-up reads it for the next run.
         """
 
         coordinator = self._expanded_display_coordinator
         unit = getattr(coordinator, "covered_unit", None) if coordinator is not None else None
-        if unit is None:
-            return frozenset()
-        screen_index = int(getattr(unit, "screen_index", -1))
-        if screen_index in self._selected_destination_screen_indices():
-            return frozenset({screen_index})
-        return frozenset()
+        covered = () if unit is None else (int(getattr(unit, "screen_index", -1)),)
+        return self._pause_state.crossfade_screens(self._selected_destination_screen_indices(), covered)
 
     def _crossfade_only_screens(self) -> frozenset[int]:
-        """The open batch's covered screens while it runs, else the current cover (the idle warm-up's next run)."""
+        """The open batch's Crossfade screens while it runs, else the current rule (the idle warm-up's next run)."""
 
         if self._transition_work_pending:
             return self._quick_batch_crossfade_screens
-        return self.covered_crossfade_screens()
+        return self.crossfade_screens()
 
     def has_transition_work_pending(self) -> bool:
         """Return True if image-change work is pending or any transition is running."""

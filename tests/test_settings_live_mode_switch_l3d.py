@@ -58,8 +58,8 @@ class _Owner:
         self.failed = False
         self.failure_callback = failure_callback
 
-    def set_settings_session_park(self, parked):
-        self.events.append(("park", bool(parked)))
+    def set_park_reason(self, reason, active):
+        self.events.append(("park", bool(active)))
         return True
 
     def _admit(self, kind, target, kwargs):

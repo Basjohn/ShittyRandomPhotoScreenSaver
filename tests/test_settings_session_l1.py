@@ -15,11 +15,11 @@ from tests.test_display_power import _Engine, _owner
 from widgets.spotify_visualizer.quick_display_visualizer_owner import (
     PARK_REASON_COVERED,
     PARK_REASON_DISPLAY_POWER,
-    PARK_REASON_SETTINGS_SESSION,
+    PARK_REASON_PAUSED,
     PARK_REASONS,
 )
 
-REASONS = (PARK_REASON_SETTINGS_SESSION, PARK_REASON_DISPLAY_POWER, PARK_REASON_COVERED)
+REASONS = (PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER, PARK_REASON_COVERED)
 
 
 def _parked(owner) -> bool:
@@ -27,7 +27,7 @@ def _parked(owner) -> bool:
 
 
 def test_the_reasons_are_exactly_the_three_ruled_ones():
-    assert set(PARK_REASONS) == {"settings_session", "display_power", "covered"}
+    assert set(PARK_REASONS) == {"paused", "display_power", "covered"}
 
 
 @pytest.mark.parametrize("order", list(itertools.permutations(REASONS)))
@@ -55,15 +55,15 @@ def test_adding_a_present_reason_and_clearing_an_absent_one_change_nothing():
     engine = _Engine()
     owner, controller = _owner(engine)
     try:
-        assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False) is False       # absent: nothing
-        assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True) is True
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False) is False       # absent: nothing
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True) is True
         events = list(engine.events)
-        assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True) is False        # present: nothing
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True) is False        # present: nothing
         assert engine.events == events and engine.refs == 0
         assert owner.set_park_reason(PARK_REASON_DISPLAY_POWER, True) is False           # a second reason: no 2nd release
-        assert owner.park_reasons == frozenset({PARK_REASON_SETTINGS_SESSION, PARK_REASON_DISPLAY_POWER})
+        assert owner.park_reasons == frozenset({PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER})
         assert engine.events == events
-        assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False) is False       # still parked by power
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False) is False       # still parked by power
         assert _parked(owner) and engine.refs == 0
         assert owner.set_park_reason(PARK_REASON_DISPLAY_POWER, False) is True
         assert not _parked(owner) and engine.refs == 1
@@ -87,9 +87,9 @@ def test_closing_settings_does_not_resume_displays_that_are_off():
     engine = _Engine()
     owner, controller = _owner(engine)
     try:
-        owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
+        owner.set_park_reason(PARK_REASON_PAUSED, True)
         owner.set_display_power(False)                       # the console displays go off while Settings is open
-        owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False)
+        owner.set_park_reason(PARK_REASON_PAUSED, False)
         assert _parked(owner) and engine.refs == 0           # composed: still parked for display power
         owner.set_display_power(True)
         assert not _parked(owner) and engine.refs == 1
@@ -103,8 +103,8 @@ def test_display_power_edges_and_the_settings_reason_share_one_set():
     try:
         owner.set_display_power(False)
         assert owner.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER})
-        owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
-        assert owner.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_SETTINGS_SESSION})
+        owner.set_park_reason(PARK_REASON_PAUSED, True)
+        assert owner.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED})
     finally:
         controller.stop_logical_runtime()
 
@@ -114,7 +114,7 @@ def test_a_retired_owner_refuses_every_change():
     owner, controller = _owner(engine)
     try:
         owner._retired = True
-        assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True) is False
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True) is False
         assert owner.park_reasons == frozenset()
     finally:
         controller.stop_logical_runtime()
