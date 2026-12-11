@@ -252,7 +252,7 @@ currently enabled modes
     -> Settings mode pills, selection/cycling, frame-runtime construction, renderer import/construction
 ```
 
-Disabled modes retain their configuration without contributing meaningful runtime work. If the Visualizer family is enabled, at least one mode remains enabled, but any registered mode may be the sole enabled mode when explicitly admitted. Canonical per-mode activation defaults decide initial admission; experimental modes should remain dormant by default unless product acceptance explicitly promotes them. Admission must remain behaviorally transparent to cadence, source freshness, presets, renderer transfer, scale/extent and Bubble/BTF.
+Disabled modes retain their configuration without contributing meaningful runtime work. If the Visualizer family is enabled, at least one mode remains enabled, but any registered mode may be the sole enabled mode when explicitly admitted. Canonical per-mode activation defaults decide initial admission; experimental modes should remain dormant by default unless product acceptance explicitly promotes them. Admission must remain behaviorally transparent to cadence, source freshness, presets, renderer transfer, scale/extent and the stored Bubble references.
 
 ### 1B. Experimental mode policy after the shared Scene3D foundation
 
@@ -674,7 +674,7 @@ Expected adaptation at constant scale:
 - Oscilloscope/Spline Curve adapt domain while keeping stroke scale;
 - Sphere uses aspect-correct projection and stays round.
 
-Every registered mode is viewport-resize-capable through its declared presentation policy; carded and frameless policies adapt their authored domain through their own geometry contract. The core Bubble capability/reflow path is landed. Do not reintroduce a Bubble false gate to conceal an implementation defect. Committed viewport truth remains separate from temporary CUSTOM working geometry; any newly reproduced spatial defect must preserve authored Bubble response and the binding BTF contract rather than reviving phase-specific gates.
+Every registered mode is viewport-resize-capable through its declared presentation policy; carded and frameless policies adapt their authored domain through their own geometry contract. The core Bubble capability/reflow path is landed. Do not reintroduce a Bubble false gate to conceal an implementation defect. Committed viewport truth remains separate from temporary CUSTOM working geometry; any newly reproduced spatial defect must preserve authored Bubble response and the stored Bubble references (what binds) rather than reviving phase-specific gates.
 
 ## 12. Bubble timing and viewport
 
@@ -804,7 +804,7 @@ Use:
 
 - deterministic authored-behavior goldens;
 - logical scheduler tests;
-- BTF;
+- the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`);
 - source freshness tests;
 - real renderer/output tests where visibility matters;
 - canonical settings/preset -> technical-engine/logical/presentation owner routing;

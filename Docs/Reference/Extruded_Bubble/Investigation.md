@@ -1484,7 +1484,7 @@ produce useful desired framing. All failures including rectilinear peripheral st
 - Small bubbles jump between two apparent size states rather than move continuously between
   them. Disambiguate source envelope reversal/target discontinuity, direct `current_radius`
   publishing without per-ID drawn state, representation gate crossing, and presentation
-  starvation. Compare accepted 2D `RENDER_SIZE_RELEASE_S=.10s` / actual BTF contracts;
+  starvation. Compare accepted 2D `RENDER_SIZE_RELEASE_S=.10s` / actual BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history) contracts;
   specifically do not restore R-105 rejected tiny-breath directional hold.
 - Light rays show **no perceptible musical reactivity**, including on strong music, regardless
   of existing source wiring. Need native ray-mask/shaft ROI signal/contrast evidence.

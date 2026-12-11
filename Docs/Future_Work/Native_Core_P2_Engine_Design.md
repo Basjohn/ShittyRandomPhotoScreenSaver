@@ -162,7 +162,7 @@ those values per tick, so they define the equivalence.
 1. **Identity:** byte-identical packets on all recordings x all modes, worker against in-process (the existing replay
    paths: feature replay for the six feature-frame modes, `waveform_fidelity_frames` / the Studio recorded inputs for
    Waveform Ribbon and Extruded Bubble). The codec round-trip test runs per mode on every canonical frame type.
-2. **No visual change:** the existing pixel oracles and BTF checks unchanged (P2 changes no drawing). **Recorded 11
+2. **No visual change:** the existing pixel oracles and BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history) checks unchanged (P2 changes no drawing). **Recorded 11
    Nov** ("11 Nov reconciliation" below): the production owner's drawn pixels on the worker path equal the in-process
    path's at non-default settings for all nine modes, with the scene targets single-sampled; it found and fixed R-184
    first. BTF checks were not rerun.

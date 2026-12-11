@@ -702,7 +702,7 @@ display's target Hz again, so a transition never waits on the Visualizer (at mos
 frameSwapped loop, no Python per-tick callback, no Visualizer delay (R-62 stays a negative control: nothing is
 deferred; the Visualizer presents exactly as in steady state). `describe_transition_frame_driver()` reports
 `ridden_ticks`. Rejected alternative: raising the logical cadence to 120 Hz (still two unaligned clocks against a
-~115 Hz timer on a 165 Hz display; changes BTF's authored 90 Hz class and costs every mode a third more ticks).
+~115 Hz timer on a 165 Hz display; changes BTF's (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history) authored 90 Hz class and costs every mode a third more ticks).
 Bars: `tests/test_qtquick_frame_pacer.py` (the gate under a real JS engine; frames counted only during transitions).
 
 Operator, same day: the micro-flicker happens with or without transitions, so the ride removed surplus frames but

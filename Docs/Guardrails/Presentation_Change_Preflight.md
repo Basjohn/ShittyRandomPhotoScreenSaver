@@ -44,7 +44,7 @@ left/right edge        -> viewport width
 ```
 
 Every registered mode must remain viewport-resize-capable through its declared policy. CARD + CARD_INTERIOR modes use the shared card geometry contract; FRAMELESS + VIEWPORT_RECT modes use their frameless viewport policy. Bubble viewport changes are spatial
-configuration and remain subordinate to BTF; they are not grounds for algorithm/cadence retuning.
+configuration and remain subordinate to the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`); they are not grounds for algorithm/cadence retuning.
 
 R-69 is a hard preflight veto: do not make wide/tall geometry look tidier by globally shrinking authored response amplitude, Bubble head radius, motion or already-normalized Ghost/history displacement. Apply the same principle to every mode. Extreme-tail polish must target only the proven visual tail.
 
@@ -127,7 +127,7 @@ Use the relevant subset:
 - startup/reveal;
 - Settings/recreate/topology;
 - CUSTOM Save/Cancel and scale/viewport round-trip;
-- BTF whenever Bubble is affected.
+- the stored Bubble references (L/P) and the T layer whenever Bubble is affected (`Docs/Guides/Fast_Reactivity_Baselines.md`, `Docs/Guides/Native_Parity_And_Timing_Proof.md`).
 
 Average FPS alone never closes a presentation gate.
 
@@ -139,7 +139,7 @@ These requirements belong to this subsystem. They are not a second global guardr
 
 Stop/reassess when:
 
-- Bubble/Spectrum/another mode loses authored fidelity/reactivity or BTF fails;
+- Bubble/Spectrum/another mode loses authored fidelity/reactivity or a stored Bubble reference fails;
 - visualizer wide/tall viewport support is replaced by final-pixel anisotropic stretch;
 - Bubble is re-gated/exempted from viewport reflow to avoid fixing a viewport ownership or spatial-domain defect;
 - source age rises while visuals continue;

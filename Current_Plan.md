@@ -34,7 +34,7 @@ Live, ordered work only.
 
 - One Settings/capability/CUSTOM/render/lifecycle owner and the sole Visualizer logical clock.
 - No new floor, capture/DSP, renderer-side simulation, timers/polling or camera-following replacement populations.
-- Preserve authored presets (mutable, never test-pinned), BTF, accepted timings, parallel work and strict retirement
+- Preserve authored presets (mutable, never test-pinned), the stored Bubble references, accepted timings, parallel work and strict retirement
   barriers.
 - CLI/sidecars, never environment-variable configuration.
 - Tests: the smallest meaningful focused checks; no full suite without an operator request or a major architecture
@@ -811,9 +811,6 @@ Checklist
   so it ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
   `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for
   an unowned file; its build proof joins the next build worth making (section 5's frozen release gate).
-- [ ] `ui/studio/bubble_adapter.py`'s comment cites `Docs/Guardrails/Bubble_Temporal_Fidelity.md`, deleted 11 Dec
-  (operator: an outdated design next to the reactivity proofs). Repoint or drop it at the next code change in that
-  file.
 
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 
@@ -3191,7 +3188,7 @@ Other lead runs:
 **Context**
 
 - The operator accepted Bubble's drift, motion, ambient, direction and occlusion rules
-  (`Docs/Guardrails/Bubble_Temporal_Fidelity.md` section 23); do not reopen them.
+  (`Docs/Guardrails/Bubble_Temporal_Fidelity.md` at efac1a046, section 23; retired 11 Dec 2026); do not reopen them.
 - Bubble's performance work is the native "Bubble GPU optimisation" box in item 8b (section 1's Order, step 8).
 
 - [ ] Side defect (21 Nov, under the operator's game plus agents' runs, 77-96 % CPU): the
@@ -3213,7 +3210,7 @@ Other lead runs:
 
 - [ ] `_apply_bubble_collision_response` smooth mode multiplies `max_disp *= 0.72` inside the per-bubble loop, so the
   in-view correction cap compounds down the list (order-dependent). Fixing it changes canonical Bubble output, so it
-  needs an explicit BTF behaviour-change decision first.
+  needs an explicit operator decision on the stored Bubble references first.
 
 #### Particle glow (awaiting the lead's review)
 
@@ -3233,7 +3230,7 @@ Other lead runs:
 - The former Bubble scalar-to-range idea is folded in: each adapter picks the right instrument per control under the
   design pack's control policy (quiet/peak A/B, real ranges only where a true interval exists), with unchanged
   serialized data unless a migration is justified.
-- Accepted looks/behaviour (BTF, presets, timings) must not change.
+- Accepted looks/behaviour (the stored references, presets, timings) must not change.
 
 - [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware: visible window,
   native Settings hide/restore, exit timing via `[STUDIO] retire` logs, per-monitor DPI), then extract any remaining
@@ -3363,8 +3360,8 @@ Other lead runs:
     frames; a deliberately perturbed float and a late or missing one-shot event must fail the gate. If a change touches
     shaders or passes, also keep N5.1's approved pixel oracles.
   - [ ] **Speed:** paired measurement of the named CPU/GIL owner or native GPU pass at 4K (GPU median/p90, frame
-    p95/p99, resource lifetime and dormancy); one bounded candidate at a time, then the lead accepts or reverts. BTF §24
-    binds.
+    p95/p99, resource lifetime and dormancy); one bounded candidate at a time, then the lead accepts or reverts. The real-music
+    byte-parity lock (`Native_Bubble_Diagnostics.md`, Optimisation gate) binds.
 
 ### Native core leftovers (N2.2 to N5.7c; item 8b keeps one verdict line each)
 

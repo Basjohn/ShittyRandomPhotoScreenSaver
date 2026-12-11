@@ -65,7 +65,7 @@ owner that signs it. The original milestones (§H) keep their checklists; this t
 | **M3c** Fullscreen Edit | M3b merged | Edit entered while expanded stays expanded and edits only the overlays' geometry through the existing Edit session (draft, Save/Cancel); Edit/Arrange-style parity map for the overlays; ordinary layout untouched byte for byte | agent |
 | **M4** wallpaper policy and GPU savings | E0 state diagram written and reviewed | batch traces: expected/published/covered identities, zero stalled batch, zero backlog on collapse; measured GPU and render-thread CPU delta on the covered display vs M0 (relative, load recorded) | lead |
 | **M5** transactional lifecycle | M3, M4 green | deterministic event traces for capable->capable, capable->incapable, failed activation, transfer at mixed DPI, Settings open/close x10, Edit Save/Cancel, hotplug; resource counts flat | agent |
-| **M6** performance, fidelity, admission | M5 green | §0.7 budgets met at 4K under game60 (or a trigger recorded); EB BTF/reattack/settle/stream/drift unchanged vs M0; docs updated for proven semantics only | operator physical acceptance |
+| **M6** performance, fidelity, admission | M5 green | §0.7 budgets met at 4K under game60 (or a trigger recorded); EB reattack/settle/stream/drift unchanged vs M0 (stored references); docs updated for proven semantics only | operator physical acceptance |
 
 ### 0.3 SSOT owners (who owns what; nothing gets a second owner)
 
@@ -317,7 +317,7 @@ Resolved display policy (runtime, never a preset):
 
 - [ ] One existing Quick scene/window for each participating display, one visualizer controller, one logical clock, one audio worker lane, one renderer per current owning display; zero surprise second windows/context/visualizer sources.
 - [ ] No per-frame GUI scans, Python timers, render-driven animation/physics clocks, `frameSwapped`-update feedback loops, synthetic source capture, additional BeatEngine or duplicated Media queries.
-- [ ] No change to EB bubble counts, drift/stream speed, smoothing, sources, particle/microbubble inheritance, light/reflection material, collision physics, BTF/temporal fidelity, mode preset data or user-created Custom values in order to improve timing.
+- [ ] No change to EB bubble counts, drift/stream speed, smoothing, sources, particle/microbubble inheritance, light/reflection material, collision physics, temporal fidelity (stored references), mode preset data or user-created Custom values in order to improve timing.
 - [ ] No early resource retirement: existing visualizer logical runtime must satisfy stop/join barrier; Qt item release, queued callbacks, context-local GL resources and display transfers retain generation fences.
 - [ ] Shared data/source/endpoint lifetime is consumer-based; per-display visibility does not infer global service dormancy. A widget still needed on another display remains fully functional there.
 - [ ] OSD is an independently admitted foreground consumer (not implicitly disabled by suppressing other overlays). No attempt to use OSD Core Audio as a substitute for provider-specific app volume.
@@ -1628,7 +1628,7 @@ style and across a switch), `test_visualizers_fullscreen_mode_pill.py`, `test_d1
 **Milestone 6 | Performance/fidelity and documented product admission**
 
 - [ ] Run focused suite, native retained-QML tests, production replay captures and EB `tools/visualizer_live_check.py` at representative preset(s)/load, including other-display photo changes and real active music.
-- [ ] Compare accepted EB BTF/reattack/settle/stream/drift, bead/particle appearance and GL/CPU frame-age tails to baseline. No new performance knob hiding source/renderer cost.
+- [ ] Compare accepted EB reattack/settle/stream/drift (stored references), bead/particle appearance and GL/CPU frame-age tails to baseline. No new performance knob hiding source/renderer cost.
 - [ ] Record closed risks with source and evidence, then update `Spec.md`, `Docs/Contracts.md`, `Docs/Reference/Visualizer_Reference.md`, `Docs/TestSuite.md`, and any focused 3D contract **only for proven new semantics**. Add historical-bug records only for rejected/faulty mechanisms. Avoid restating all source implementations in every doc.
 - [ ] **Gate 6:** operator's only mandatory intervention is visual/physical acceptance of actual expanded appearance/controls and any installed build gate they personally choose to run. No agent product/installer build. Mark implementation accepted only after that evidence.
 
@@ -1654,7 +1654,7 @@ Plan test assets under `tests/` / `tools/`, align with `Docs/TestSuite.md` and c
 
 ## J. Rollback, explicit non-goals, acceptance report
 
-**Rollback:** each milestone can disable new capability admission via one canonical metadata gate and leave ordinary runtime unaffected. The gate must not leave orphan persistent `expanded_display_requested` values silently rewriting other settings; inactive intent remains harmless and explicit. Aborting an in-flight expansion restores the last accepted semantic state at a current-generation edge; do not blanket-cancel wallpaper runs or orphan resource generations. Any failed milestone stays unaccepted and cannot be 'fixed' by weakening BTF, switching to software/QWidget fallback, or recreating a second GL window.
+**Rollback:** each milestone can disable new capability admission via one canonical metadata gate and leave ordinary runtime unaffected. The gate must not leave orphan persistent `expanded_display_requested` values silently rewriting other settings; inactive intent remains harmless and explicit. Aborting an in-flight expansion restores the last accepted semantic state at a current-generation edge; do not blanket-cancel wallpaper runs or orphan resource generations. Any failed milestone stays unaccepted and cannot be 'fixed' by weakening the stored references, switching to software/QWidget fallback, or recreating a second GL window.
 
 **Not in this project:** SMP playback engine, library DB, playlists, new visualizer modes, Vulkan/FSR/DLSS, window pop-out, reworking Settings into live player mode, retuning EB presets/physics or expanding every mode without merit.
 

@@ -50,7 +50,7 @@ made.
   (`tools/visualizer_replay/owner_render_parity.py`, `tests/test_visualizer_owner_render_parity.py`). The schema-max
   capacity tests are retained.
 - Landed (`af133dee`, `9a4007de`): packet identity, rendered pixels (single-sampled, exact) and generation/remap identity
-  are recorded separately, with negative controls that fail on a drift; gate 2 has its record. BTF checks were not rerun
+  are recorded separately, with negative controls that fail on a drift; gate 2 has its record. BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history) checks were not rerun
   there.
 - [ ] Verify failed high-water admission preserves last good frame without silently changing the worker path. Run load only after operator approval per `Current_Plan.md`.
 

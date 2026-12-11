@@ -53,7 +53,7 @@ nothing and costs GIL contention):
 **What it would cost:** about 31k lines of Python GL programs/scene code (`rendering/gl_programs`, `rendering/quick/scene3d`,
 `rendering/quick/visualizer/implementations`), 87 Python modules importing PyOpenGL, 63 GLSL 460 programs incl. 8 compute
 shaders, DSA/persistent-buffer/indirect paths, the `QSGRenderNode` GL integration, and parity for eight accepted modes
-(BTF, pixel oracles, the operator-protected QSG/clip optimisations). A Vulkan backend in practice means a new native render
+(BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history), pixel oracles, the operator-protected QSG/clip optimisations). A Vulkan backend in practice means a new native render
 core plus a compiled extension in the Nuitka build. Doing that now would stop product work for a long stretch with no
 measured product need, and risk regressions in accepted modes.
 

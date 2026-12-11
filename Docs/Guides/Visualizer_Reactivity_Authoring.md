@@ -1,6 +1,6 @@
 # Visualizer Reactivity Authoring Guide
 
-Status: **binding authoring guidance for new/reactivity-changing Visualizer work**.
+Status: **authoring guidance for reactivity work the operator asks for**. Proof and reference replacement: `Docs/Guides/Fast_Reactivity_Baselines.md` section 11.1.
 
 This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover independently. It does **not** replace a mode's accepted goldens, the stored reactivity references (`Docs/Guides/Fast_Reactivity_Baselines.md`), the Visualizer Presentation guardrail, or an explicitly authored mode-specific contract. Those remain stronger when they are more specific.
 
@@ -61,7 +61,7 @@ Consequences, all learned the hard way:
   consistently. Near-silence is gated on the absolute scale only (`transient_bus.audible`). `musical_weight`'s second
   factor, presence against a 6 s running level, is itself a learned level: a quieter passage after a loud one reads
   less until the running level catches up, then more. Waveform Ribbon dropped it (7 Nov); the other modes still use it
-  and are on the plan to follow.
+  (known and accepted while reactivity is closed; it changes only when the operator asks).
 - **Memoryless means the same music draws the same response (operator, 7 Nov 2026: "Adaptivity is the enemy").** The
   rule, what counts as adaptive and what replaces it are in §2B; every response path obeys it.
 - **A clamp is not a normaliser.** The 2.5 clamp on the live lane is a safety bound; ordinary music saturates it, so
@@ -129,10 +129,10 @@ for music you cannot analyse ahead of [time]."
   music (§13D "A break is a test of every running reference"); score the response against the song's own PCM
   (`tools/visualizer_replay/waveform_music_response.py`, which flags re-scaling at equal loudness early vs late).
   Anything that still differs once its followers settle is a running reference to remove.
-- **Known remaining violations** (listed under `Current_Plan.md` on 7 Nov; that file no longer carries them):
+- **Known remaining violations**, accepted while reactivity is closed (they change only when the operator asks):
   `musical_weight`'s presence ratio in Spline Curve, Extruded Bubble, Neon Lake, Oscilloscope and Sphere, and Spline
   Curve's remembered body peak; Waveform's onset reward is still sized by the bus's adaptive flux threshold.
-  Remove them; never copy them into a new mode.
+  Never copy them into a new mode.
 
 ### 2C. Vocals lead; bass must not drown them (Waveform Ribbon, 7 Nov 2026)
 
@@ -546,6 +546,8 @@ from 1.0 and changed resting shells.
 
 ### How to measure Parity+ (all tools are sidecars; production never imports them)
 
+These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (section 1 and 11.1).
+
 ```powershell
 # Floor-ON 2D reference vs the mode's own floor-OFF feed, both recomputed from recorded PCM:
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.bubble_response_comparison --clip logs/visualizer_recordings/<song>.jsonl --output <new dir> --duration 60 --window 0,60 --reanalyze-pcm --set bubble.bubble_dynamic_floor=true
@@ -817,8 +819,8 @@ ticks (bass input p05 = p50 = p95 = 1.0 on two songs), beat modulation of the di
 windows differed by ≤ 1.4×, and the smoothness slope limiter held the bass curve on 72–98% of ticks. Fix, owner
 `widgets/spotify_visualizer/devcurve_runtime.py`: each layer's level = its share × the bus loudness (fixed real
 scale); the height is a slow **body** plus fast **accents**: only the body (two slow stages) is divided by the
-remembered peak (floor in loudness units, landing at 1.0 of the drive; **a learned level that breaks §2B**: on the
-plan to remove, 7 Nov), while accents — the body layers' flux lane above its
+remembered peak (floor in loudness units, landing at 1.0 of the drive; **a learned level that breaks §2B**: known
+and accepted while reactivity is closed; it changes only when the operator asks), while accents — the body layers' flux lane above its
 own recent mean, the transients layer's flux spike above its body, captured and held 0.06 s — are read on fixed
 scales into the reserved room above it, then eased by two stages of (0.025, 0.15) s (each second stage follows its
 first as it stood at the start of the tick, so a hit's first tick never jumps the velocity). A first cut normalised

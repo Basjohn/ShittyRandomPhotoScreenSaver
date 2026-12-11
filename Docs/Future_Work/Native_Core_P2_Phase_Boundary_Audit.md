@@ -230,7 +230,7 @@ QtCore-only. Add Index rows for the modules and a Linux guardrail note.
 - `owner_worker_gate`, `live_engine_gate`, `engine_worker_gate` and the live checks all use the offline request at
   preset 0, or one shipped preset (Waveform Ribbon P1). No gate drives non-default Settings through the worker. H1 is
   what that hid.
-- Gate 2 ("the existing pixel oracles and BTF checks unchanged") is defined (`:116-123`) but recorded nowhere. It holds
+- Gate 2 ("the existing pixel oracles and BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history) checks unchanged") is defined (`:116-123`) but recorded nowhere. It holds
   only by construction: identical decoded frames, plus the main-side frame completion that the view gate covers.
 
 *Failure scenario:* Worker-only failures that depend on settings (payload size, a codec type not in `_TYPES` as

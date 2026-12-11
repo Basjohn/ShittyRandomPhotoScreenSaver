@@ -100,7 +100,7 @@ When a visible freeze, jump or flicker is reported:
 - [ ] Correlate logical `dt`, source age, analysis handoff, Quick sync/presentation age, frame-pacer skips, GC, usage telemetry, UI callbacks and diagnostics by timestamp before changing smoothing.
 - [ ] Separate steady-state periodic hitches from startup/recreation first-frame age.
 - [ ] Keep R-76 Spectrum height-aware temporal scaling intact while global delivery is unhealthy; retest renderer quantization/pixel pitch only after deterministic hitches are removed.
-- [ ] Keep Bubble R-69/BTF intact; no viewport compensation, radius/motion compression or lower cadence as a hitch workaround.
+- [ ] Keep Bubble R-69 and the stored Bubble references intact; no viewport compensation, radius/motion compression or lower cadence as a hitch workaround.
 - [ ] Preserve the current modularization boundary: centralized lazy wiring, persisted enabled-mode admission, dormant disabled runtimes/renderers/Settings bodies, dedicated Visualizers tab, and Media dependency UX. Do not reconstruct retired cutover sequencing as implementation authority.
 - [ ] A periodic diagnostics task that correlates with hitches is not exempt because it is "only diagnostics"; redesign it without losing needed observability.
 - [ ] A GC hitch is an allocation/lifetime/scheduling problem to attribute, not permission to globally disable GC or accept unbounded retention.
@@ -254,7 +254,7 @@ Expected adaptation:
 
 - Spectrum redistributes/reflows bars;
 - Oscilloscope/DevCurve adapt domains while stroke scale stays coherent;
-- Bubble changes spatial bounds while circles stay circles and velocity/radius/collision/BTF semantics remain coherent.
+- Bubble changes spatial bounds while circles stay circles and velocity/radius/collision semantics (the stored Bubble references) remain coherent.
 
 Persist and restore uniform scale and viewport extent separately through Save/Cancel, geometry variants and layout slots.
 
@@ -300,7 +300,7 @@ When a mode change may select a different CUSTOM layout profile:
 
 ## 8. Bubble
 
-BTF is binding. Geometry changes are configuration, never another clock. Do not retune Bubble simulation to hide
+The stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`) are what binds. Geometry changes are configuration, never another clock. Do not retune Bubble simulation to hide
 presentation, configuration-ownership or resize defects. Preserve continuous positional evolution, collisions, trails, ghosts/pop/transients,
 protected renderer-visible consequences and source freshness.
 
@@ -359,4 +359,4 @@ GPU resources retire on the legal render owner.
 - retained item/model/render identity where required;
 - CUSTOM Save/Cancel and layout-slot replay;
 - cross-display/DPR projection;
-- Bubble deterministic/BTF + eyes-on evidence when spatial behavior changes.
+- Bubble deterministic (stored L/P references) + eyes-on evidence when spatial behavior changes.

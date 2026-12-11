@@ -371,7 +371,7 @@ Historical five-technical-mode audit (2026-09-02):
 | Mode | Edge-expanded geometry | Temporal/scaling status | Guardrail |
 | --- | --- | --- | --- |
 | **Spectrum** | Bars fill the current vertical field; width changes bar distribution/width, height changes bar travel distance and renderer segment density. | **R-76 proven/fixed:** live Quick visual smoothing scales from expanded vertical bar-field height only; continuous-bar hysteresis uses one canonical internal temporal segment domain. | Width alone must not slow bars. Do not also change BeatEngine, `0.55` transfer, height boost or peak lifetime without separate evidence. |
-| **Bubble** | World grows in canonical-card units; positions/trails/collisions are canonical literals, heads stay circular, population follows area (R-170). | R-170 fixed the shape-dependent speed at its unit; R-69/BTF cover the radius projection. | Never add aspect/extent speed or count modifiers, and never globally compress head/Ghost radius, motion or amplitude because the viewport is large. |
+| **Bubble** | World grows in canonical-card units; positions/trails/collisions are canonical literals, heads stay circular, population follows area (R-170). | R-170 fixed the shape-dependent speed at its unit; R-69 and the stored Bubble references cover the radius projection. | Never add aspect/extent speed or count modifiers, and never globally compress head/Ghost radius, motion or amplitude because the viewport is large. |
 | **Oscilloscope** | Waveform X spans the current width; waveform amplitude/line placement uses the current vertical field. Vertical line-spacing control scales with height; line/glow thickness follows uniform scale. | 60/120 ms energy filtering and waveform blend remain authored/viewport-neutral. Continuous antialiased curves naturally traverse more pixels in a taller card; no source-proven flicker seam was found. | Do not pre-emptively slow/attenuate the waveform for tall cards. If physical tall-only strobing is observed, trace Y displacement first and apply at most one height-local presentation correction. |
 | **Spline Curve** (`devcurve`) | Four normalized curves fill the content rect. Quick explicitly rebases pixel-like outline/specular geometry with baseline/current normalized scales. | Solver energy smoothing/slope limits and foreground/specular travel are normalized-domain. Extreme width can increase physical X travel speed and extreme height can increase physical Y displacement, but no viewport-dependent temporal branch/reset was found. | Watch physical X travel/specular speed at very wide extents. Preserve the existing normalized-scale renderer correction; do not globally retune solver energy/amplitude to correct a viewport symptom. (The slow passage drive of 2026-10-04 that scales travel, phase speed and swing is a musical response, not a viewport correction.) |
 
@@ -472,7 +472,7 @@ Display power).
 
 Preserve all current-mode personality and behavioral goldens.
 
-BTF additionally binds Bubble trajectory, elasticity, transients, source freshness, logical cadence,
+The stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`) additionally bind Bubble trajectory, elasticity, transients, source freshness, logical cadence,
 edge survival, state-to-screen timing, and final continuity.
 
 Non-default viewport aspect must not be implemented by anisotropically stretching Bubble circles,
@@ -590,7 +590,7 @@ viewport_extent        # independent world/playroom width/height
 ```
 
 Every registered mode must declare a viewport-resize-capable presentation policy. Modes using CARD + CARD_INTERIOR share the card geometry path; FRAMELESS + VIEWPORT_RECT modes use their frameless viewport path. Edge viewport resize is configuration, not a clock. Bubble
-must receive changed spatial bounds without deforming circles or compromising BTF. Ordinary committed viewport extent
+must receive changed spatial bounds without deforming circles or compromising the stored Bubble references. Ordinary committed viewport extent
 remains truth outside CUSTOM; a working CUSTOM extent is a temporary override only. Leaving CUSTOM must not reset a saved
 non-baseline layout to canonical by confusing "no override" with "baseline".
 

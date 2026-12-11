@@ -902,7 +902,7 @@ viewport_extent
 ```
 
 Viewport extent is world/layout playroom, not final-pixel X/Y stretch. Every registered mode must remain viewport-resize-capable through its descriptor policy and adapt its authored domain to wide/tall extents without anisotropic final-pixel stretch. Bubble's viewport bounds are spatial
-configuration to its logical side; changing them must preserve round geometry, motion/collision semantics and BTF and
+configuration to its logical side; changing them must preserve round geometry, motion/collision semantics and the stored Bubble references and
 must not create another clock. **Bubble's world is in canonical-card units on every card (R-170):** a committed extent
 makes it `extent / (420, 280)` units wide and tall, and every authored speed, drift, swirl, margin, entry depth, cluster
 spread, collision gap/push, overlap allowance and trail length is that literal unprojected, so at equal uniform visual

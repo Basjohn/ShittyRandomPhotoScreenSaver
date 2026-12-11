@@ -228,7 +228,7 @@ rendered pixels. Every registered mode must remain viewport-resize-capable throu
 Where a logical mode needs spatial bounds, the effective viewport metrics are configuration input to the logical side and
 never another clock. Outside CUSTOM the committed extent is truth; while editing, the working CUSTOM extent temporarily
 overrides it. Save leaves the newly committed extent active, Cancel restores the pre-edit committed extent, and ending
-CUSTOM does not imply canonical `(420,280)`. Bubble must preserve round geometry, motion/collision semantics and BTF as the
+CUSTOM does not imply canonical `(420,280)`. Bubble must preserve round geometry, motion/collision semantics and the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`) as the
 domain changes.
 
 ## 8. Runtime overlays

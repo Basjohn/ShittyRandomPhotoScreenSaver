@@ -783,7 +783,7 @@ budget from measured controls and required fidelity. Existing EB/transition meas
 - [ ] Observe shader/resource creation at bounded hidden warm-up, no first-visible-frame compile burst, no allocation or
   respecification in steady draw, and no inactive per-frame imports, FFT/history queries, simulation or preparation.
 - [ ] Separate logical/GUI/render timing and freshness from GPU drain. If CPU batches hold the GIL, a cheap-looking
-  simulation tick can still starve the GUI. Check loaded-desktop traces and BTF when shared pathways are affected.
+  simulation tick can still starve the GUI. Check loaded-desktop traces and the T layer (`Docs/Guides/Native_Parity_And_Timing_Proof.md`) when shared pathways are affected.
 - [ ] Resize one owner at a time: diagnostic output target, scene target, reflection/defocus and camera projection.
   The diagnostic target's successful resize does not prove scene resources follow; failed allocation must be loud,
   preserve valid owned state for cleanup and never return a stale successful-looking preview.
@@ -879,6 +879,6 @@ ownership are in the Migration Plan. Current_Plan owns remaining calibration, fr
 - [ ] **Awaiting Logs/Validation — cost and native acceptance:** hardware budgets, warm/native measurements, live musical
   legibility, interaction, context retirement and operator A–H decisions remain future evidence gates.
 
-None of these uncertainties permits replacing the reference scene, freezing presets, weakening BTF, or creating a
+None of these uncertainties permits replacing the reference scene, freezing presets, weakening the stored reactivity references, or creating a
 second rendering/timing authority. Independent work may proceed through its stated entry/exit criteria; consumer and
 visual gates stay open until their actual dependencies and evidence are satisfied.
