@@ -56,6 +56,12 @@ REPORT_NAME = "studio_harness.json"
 
 # -- runner side (inside the saver) -------------------------------------------------------------------------------------
 
+def _grabs_abandoned_in_flight() -> int:
+    """Grabs dropped while Qt still had their read-back (d1_run keeps those until filled; plan 13.1c)."""
+    import tools.d1_run as d1_run
+    return int(getattr(d1_run, "GRABS_ABANDONED_IN_FLIGHT", 0))
+
+
 class _LineTap(logging.Handler):
     """The ``[STUDIO]`` log lines, with when they were written."""
 
@@ -575,6 +581,7 @@ class StudioSessionDriver:
         return {
             "mode": self.mode, "switch_to": self.switch_to, "hidden": self.hidden, "display": self.display,
             "complete": self._done and not self.failures, "failures": self.failures, "popups": self.popups,
+            "grabs_abandoned_in_flight": _grabs_abandoned_in_flight(),   # 13.1c: kept by d1_run until Qt filled them
             "time_to_full_visibility_ms": {
                 "settings_open": span(self._at("settings_requested"), self._at("settings_full")),
                 "studio_open": span(self._stage_begin("studio_open"), self._at("studio_full", nth=1)),
