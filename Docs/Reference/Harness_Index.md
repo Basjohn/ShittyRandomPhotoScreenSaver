@@ -681,7 +681,7 @@ tests fail on an unreviewed QML import before a release build does.
 Search current tests by contract rather than stale test names when needed:
 
 ```powershell
-rg -n "VisualizerLogicalRuntime|generation 0|mode switch|Spectrum|Pause|BTF|single clock|thread affinity" tests
+rg -n "VisualizerLogicalRuntime|generation 0|mode switch|Spectrum|Pause|single clock|thread affinity" tests
 ```
 
 Required properties include:

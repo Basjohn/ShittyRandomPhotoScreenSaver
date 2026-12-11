@@ -311,7 +311,7 @@ def test_transient_stream_and_drift_move_alike_in_pixels_on_every_shape(
     Stream and drift are authored in canonical-card units, the world's units on
     every card, so a wider or taller card neither speeds up nor slows down the
     travel (the retired content-fraction projection made a tall card's vertical
-    stream faster and a wide card's slower). Radius/BTF authority is unchanged.
+    stream faster and a wide card's slower). Radius and timing authority is unchanged.
     """
 
     canonical = _run_viewport_transient_motion(

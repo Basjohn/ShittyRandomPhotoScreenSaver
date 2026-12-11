@@ -49,8 +49,8 @@ def _load_bubble_module():
 class BubbleViewportScalingTests(unittest.TestCase):
     # `_load_bubble_module` replaces these real modules in sys.modules with
     # Qt-avoiding stubs. They MUST be restored, or later tests importing the real
-    # `core.settings.visualizer_mode_registry` (e.g. the Bubble cadence/BTF
-    # suites) get the stub and fail with "cannot import ... (unknown location)".
+    # `core.settings.visualizer_mode_registry` (e.g. the Bubble cadence and
+    # coalescing suites) get the stub and fail with "cannot import ... (unknown location)".
     _STUBBED_MODULES = (
         "widgets.spotify_visualizer",
         "widgets.spotify_visualizer.render_state",

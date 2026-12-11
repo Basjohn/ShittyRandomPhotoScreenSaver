@@ -194,7 +194,7 @@ DESTINATION_PROFILE = (
     "test_qtquick_retained_model_lifetime.py",
     "test_visualizer_runtime_controller.py",
     "test_s_hotkey_workflow.py",
-    "test_bubble_btf_coalescing.py",
+    "test_bubble_result_coalescing.py",
     "test_bubble_cadence.py",
     "test_bubble_lifecycle_fades.py",
     "test_bubble_viewport_config_route.py",

@@ -1,4 +1,4 @@
-"""BTF semantic: two protected Bubble results before one synchronization.
+"""Bubble result coalescing: two protected Bubble results before one synchronization.
 
 The bounded latest-state bridge coalesces protected authored edges by ``kind``.
 Bubble uses one kind (``bubble_visible_result``), so two protected
@@ -24,8 +24,8 @@ These bars would fail if:
 - coalescing dropped forward-carried state so B no longer reflected A's real
   authored consequence.
 
-They deliberately do NOT assert two historical frames are replayed; BTF is about
-the latest renderer-visible result carrying the required consequence exactly
+They deliberately do NOT assert two historical frames are replayed; the invariant is
+about the latest renderer-visible result carrying the required consequence exactly
 once, not FIFO history. If a future authored Bubble consequence were visible for
 a single frame and NOT forward-carried, the invariant above would be violated
 and the coalescing rule (not the tests) would need per-kind history.

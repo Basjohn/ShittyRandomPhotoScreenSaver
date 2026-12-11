@@ -754,6 +754,9 @@ Checklist
 
 #### Other hygiene
 
+- [ ] Retire the stale agent worktree `agent-a934755428b7824f5` (8 Dec, step 7 rung 3; its branch is in main, no
+  journal) with `tools/agent_handover.py --retire`. Its `.artifacts\webp` is a junction to
+  `D:\Temp\Scratch\SRPSS\worktrees\agent-a934755428b7824f5\webp`: never remove it by hand.
 - [ ] `tools/media_key_matrix_harness.py` waits for an old `[DISPLAY_WIDGET]` window-flag message whose producer has
   been removed. Replace the oracle with the current window-policy evidence and exercise a failing control.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of

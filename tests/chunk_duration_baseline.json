@@ -38,7 +38,7 @@
  "test_bubble_ambient_parameter_wiring.py": 2.06,
  "test_bubble_ambient_simulation.py": 1.48,
  "test_bubble_aspect_pixels.py": 3.83,
- "test_bubble_btf_coalescing.py": 1.52,
+ "test_bubble_result_coalescing.py": 1.52,
  "test_bubble_cadence.py": 2.86,
  "test_bubble_fidelity_report.py": 3.51,
  "test_bubble_gradient_nodes.py": 4.54,

@@ -108,10 +108,15 @@ and this section records why.
 
 - **Wiring.** Script `C:\Users\Basjohn\.claude\hooks\srpss_helpers.py`, state `srpss_helpers.json` beside it (helper
   ids, use counts, last synced sha), both outside the repo. The hooks sit in this repo's `.claude/settings.local.json`
-  (gitignored): SessionStart with matcher `compact` runs `compact`; PostToolUse on Bash|PowerShell runs `push`, which is
-  silent unless the command was a `git push` from the main checkout and `origin/main` moved past the synced sha with
-  commits other than `Docs sync` ones. The script's own docstring lists its commands: `set <role> <agent id>` after a
-  spawn, `clear <role>` when a helper is retired or gone, `init` to re-arm at `origin/main` after a gap, `show`.
+  (gitignored): SessionStart with matcher `compact` runs `compact`; PostToolUse on Bash|PowerShell runs `push`. The
+  script's own docstring lists its commands: `set <role> <agent id>` after a spawn, `clear <role>` when a helper is
+  retired or gone, `init` to re-arm at `origin/main` after a gap, `show`.
+- **When the keeper fires (lead's call, 11 Dec: a push is the moment main changes, but one sync per push over-fires
+  under commit-and-push-every-time).** The unsynced range on `origin/main` counts commits that are not `Docs sync` and
+  touch something besides the three kept docs (the lead's own upkeep of them cannot leave them stale). A push fires the
+  keeper when that range deletes or renames a tracked file (dangling pointers, the commonest staleness) or holds six
+  counted commits; a smaller range waits, and the next compaction line flushes it, because the lead rereads the docs
+  then. A range with nothing counted is marked synced without a word.
 - **Plan reminder.** Haiku 5.5, effort high, Explore type (read-only), no worktree, lead session only. After each
   compaction the lead sends one line naming the task in hand. Spawn brief: "You remind the SRPSS lead of
   `Current_Plan.md` after its context compactions. Now read its outline (`grep -n '^#'`), 'Resume here' and the
@@ -120,7 +125,7 @@ and this section records why.
   decisions that bear on the task, each with its section number, plus any line of those that changed since your last
   answer (`git log -p -n 5 -- Current_Plan.md`). Quote, don't paraphrase rules. Never edit, never advise beyond the
   plan, never spawn." Its answer is a pointer: the lead still rereads the sections it names.
-- **Doc keeper.** Sonnet 5.5, effort medium, general-purpose, `isolation: "worktree"`. Triggered by the push notice.
+- **Doc keeper.** Sonnet 5.5, effort medium, general-purpose, `isolation: "worktree"`. Triggered as above.
   Spawn brief: "You keep `Index.md`, `Docs/Contracts.md` and `Current_Plan.md` free of staleness after the lead's
   pushes. Each request names a range `old..new` on main. Per request: `git rebase main` in your worktree (drops your
   commits the lead already cherry-picked); `git log --stat` and `git diff` the range; grep the three docs for every
