@@ -33,11 +33,13 @@ outputs (texture uploads) in a Studio window that retires this way.
 
 ABI 63: `WindowSurfaces::forWindow` connects the window's `sceneGraphInvalidated` (render thread, direct) and
 `releaseAtInvalidation` releases the list there outside a frame after `QRhi::finish`, whether a driver is attached or
-not. `job_counts` gains `job_images_released_at_invalidation`.
+not. `job_counts` gains `job_images_released_at_invalidation`. The QRhi is the one the window's last rendered frame
+used (`noteRhi` at `afterRendering`): the render context drops it before signalling, so the window's own `rhi()` is
+null at that edge (the first build used it and released nothing; harness run `20261212_s131_fixed_waveform`).
 
 ## Proof
 
-- `native/core/python/job_service_check.py --rounds detached` (Vulkan): job-output fronts, the driver detached, the
-  scene graph invalidated: the count released at invalidation grows and nothing is left retiring.
+- A hidden-host round (`job_service_check.py`, driver detached, `invalidate_scene_graph`) did not reproduce: its
+  content's job images were released without passing through the retire list, so no unit round was kept.
 - The Studio harness's operator path in every job-output mode: `job_images_retiring` back to 0 at the Studio window's
   destruction and the Settings close barrier completes.

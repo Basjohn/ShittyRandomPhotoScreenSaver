@@ -20,10 +20,6 @@ Rounds (one child process per API):
             - the lost edge: the node made again calls the owner once with both names; sent again, the item draws.
   lifetime  teardown with upload jobs in flight (the item and the host closed in the frame after the hand-over): no
             crash, the jobs dropped, every job count and texture count zero, the instance's teardown accepted.
-  detached  plan 13.1 (R-282), Vulkan: the photos drawn from job outputs, the frame driver detached (the Studio's
-            retirement detaches its viewport first), then the scene graph invalidated (the window going): the outputs
-            the nodes retire at that edge are released there (``job_images_released_at_invalidation`` grows), and no
-            image is left retiring before the host closes. Before ABI 63 they waited for frames that never came.
 Facts: the render thread's record time per image change (median and max per route), the job latencies (queued, the
 CPU half on the job thread, the GPU wait, submitted to published), the GPU time of the surface's pass on the frames
 that change an image, the job thread's thread probe (no Python thread state), validation per phase.
@@ -31,7 +27,7 @@ that change an image, the job thread's thread probe (no Python thread state), va
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/job_service_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
-  [--apis opengl vulkan] [--rounds swap lifetime detached] [--photos A.jpg B.jpg ...] [--label n38_job_service]
+  [--apis opengl vulkan] [--rounds swap lifetime] [--photos A.jpg B.jpg ...] [--label n38_job_service]
 Evidence: .artifacts/evidence/native_core/n3_8/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 whenever
 the harness ran; the verdict is the last printed line ("N38 VERDICT PASS" or "N38 VERDICT FAIL: ...").
 """
@@ -52,7 +48,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 APIS = ("opengl", "vulkan")
-ROUNDS = ("swap", "lifetime", "detached")
+ROUNDS = ("swap", "lifetime")
 CHILD_TIMEOUT_S = 1800
 SIZE = (3840, 2160)                 # the item's device pixels at dpr 1: the 4K measurement
 PHOTO_FOLDER = Path(r"C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET")
@@ -430,39 +426,6 @@ def round_lifetime(core, engine, app, api: str, folder: Path, photo_paths) -> di
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
-def round_detached(core, engine, app, api: str, folder: Path, photo_paths) -> dict:
-    """Plan 13.1 (R-282): a window whose frame driver detached before its scene graph went still releases the job
-    outputs its nodes retire at that edge (the Studio's return, which timed out the Settings barrier)."""
-    fsc = _fsc()
-    checks: dict = {}
-    facts: dict = {}
-    images = _photos(photo_paths[:2])
-    host = core.hidden_host(SIZE[0] + 2 * fsc.MARGIN, SIZE[1] + 2 * fsc.MARGIN)
-    scene = fsc.Scene(core, engine, host, 1.0, card=SIZE)
-    try:
-        scene.pictures(images)                               # settled: the fronts are job outputs (Vulkan)
-        facts["settled"] = core.job_counts()
-        host.detach()                                        # the driver goes first, as the Studio's viewport does
-        _flush(app)
-        facts["detached"] = core.job_counts()
-        host.invalidate_scene_graph()                        # the window's last edge: its nodes retire their fronts
-        _flush(app)
-        facts["invalidated"] = core.job_counts()
-    finally:
-        scene.close(app)
-        facts["host_close"] = host.close()
-        _flush(app)
-    facts["after"] = core.job_counts()
-    if api == "vulkan":
-        checks["fronts_were_job_outputs"] = facts["settled"].get("job_images", 0) > 0
-        checks["released_at_invalidation"] = (facts["invalidated"].get("job_images_released_at_invalidation", 0)
-                                              > facts["detached"].get("job_images_released_at_invalidation", 0))
-        checks["nothing_retiring_after_invalidation"] = facts["invalidated"].get("job_images_retiring", 0) == 0
-    checks["nothing_left_at_close"] = not any(facts["after"].get(key) for key in (
-        "jobs_queued", "jobs_running", "job_images", "job_releases_pending", "job_images_retiring"))
-    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
-
-
 def _flush(app) -> None:
     import host_check
 
@@ -536,8 +499,6 @@ def child(args) -> dict:
                 try:
                     if name == "swap":
                         record[name] = round_swap(core, engine, app, args.api, folder, out, photo_paths)
-                    elif name == "detached":
-                        record[name] = round_detached(core, engine, app, args.api, folder, photo_paths)
                     else:
                         record[name] = round_lifetime(core, engine, app, args.api, folder, photo_paths)
                 except Exception:

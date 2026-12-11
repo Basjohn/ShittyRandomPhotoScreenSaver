@@ -206,6 +206,9 @@ public:
         return m_edges.loadAcquire();
     }
     void frameRendered() { m_frameCounted.storeRelease(0); }
+    // Render thread, after each rendered frame (plan 13.1): the QRhi that frame used, for releaseAtInvalidation.
+    void noteRhi(QRhi *rhi) { m_rhi.storeRelease(rhi); }
+    QRhi *lastRhi() const { return m_rhi.loadAcquire(); }
     qint64 edges() const { return m_edges.loadAcquire(); }
     // Render thread: a job's output this window's frames may have sampled up to the current edge. Asks the window for a
     // frame (audit N38 M2): the frames its release waits for are rendered even when nothing else changes.
@@ -271,6 +274,7 @@ private:
     int m_drivers = 0;
     QAtomicInteger<qint64> m_edges { 0 };
     QAtomicInteger<int> m_frameCounted { 0 }; // this frame's edge is counted (M1); cleared at afterRendering
+    QAtomicPointer<QRhi> m_rhi { nullptr };   // 13.1: the last rendered frame's QRhi (noteRhi)
     QAtomicInteger<int> m_retiring { 0 };
     QList<Retired> m_retired; // under m_mutex
     QList<std::shared_ptr<BackdropPyramid>> m_backdrops; // under m_mutex (N5.7b)

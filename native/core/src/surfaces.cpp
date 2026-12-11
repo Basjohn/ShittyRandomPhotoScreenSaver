@@ -413,15 +413,21 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
         // connection on the render thread; the window as context removes it with the window; a registry gone first
         // leaves a lambda that does nothing).
         const std::weak_ptr<WindowSurfaces> weak = surfaces;
-        QObject::connect(window, &QQuickWindow::afterRendering, window, [weak]() {
-            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
+        QObject::connect(window, &QQuickWindow::afterRendering, window, [weak, window]() {
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock()) {
+                live->noteRhi(window->rhi()); // 13.1: the QRhi its invalidation releases on (gone from the window by then)
                 live->frameRendered();
+            }
         }, Qt::DirectConnection);
         // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread, the QRhi
-        // still alive; the window as context removes it with the window).
+        // still alive but no longer the window's: the render context has dropped it before it signals, so the window's
+        // own rhi() is null there and the QRhi of its last rendered frame is used, as a frame driver uses its source's;
+        // the window as context removes it with the window).
         QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
-            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
-                live->releaseAtInvalidation(window->rhi());
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock()) {
+                QRhi *rhi = window->rhi();
+                live->releaseAtInvalidation(rhi ? rhi : live->lastRhi());
+            }
         }, Qt::DirectConnection);
     }
     return surfaces;
@@ -623,6 +629,7 @@ int WindowSurfaces::releaseAtInvalidation(QRhi *rhi)
     rhi->finish();
     const int released = releaseAllRetired();
     g_invalidationReleased.fetchAndAddRelaxed(released);
+    m_rhi.storeRelease(nullptr);              // that QRhi goes after this edge; a later frame notes its successor
     return released;
 }
 
