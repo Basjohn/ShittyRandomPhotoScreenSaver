@@ -236,6 +236,12 @@ Checklist
     `m_surfaces`) keeps the registry alive, so `~WindowSurfaces` never hands them on either. Candidate fix at the owner:
     the registry connects its own window's `sceneGraphInvalidated` (as `forWindow` already connects `afterRendering`)
     and releases its retire list there, driver or not. Prove the sequence first.
+  - Not reproduced by the harness's default path (11 Dec, `tools/studio_harness.py --hidden --mode waveform_ribbon
+    --switch-to spectrum`; evidence `.artifacts/evidence/studio/harness/20261211_s131_repro_wf/`: the barrier armed
+    and cleared). That path has no fullscreen Waveform on the display, no committed edit and a swap away from Waveform
+    before the exit. Next: the operator's path (the Expanded Visualizer showing Waveform, the Studio on Waveform, a
+    committed Custom edit whose replay retires fronts, then the exit). Extend the harness with those steps if it
+    lacks them.
   - Shared architecture, not Waveform's: every mode whose Studio preview commits job outputs is suspect.
   - Reproduce first on the hidden Studio harness (`tools/studio_harness.py`): Waveform, then every job-output mode.
     Fix at the owner: a window that stops rendering releases its retire list outside a frame, as
