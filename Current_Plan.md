@@ -237,6 +237,12 @@ Checklist
   - Fix at the owner (ABI 63): the registry connects its own window's `sceneGraphInvalidated` (render thread, as
     `forWindow` connects `afterRendering`) and releases its retire list there outside a frame (`QRhi::finish`, then
     `releaseAllRetired`), driver or not; an attached driver's own release finds the list empty.
+  - State (12 Dec): `[~]` candidate on branch `fix/s131-retire-on-invalidation` (worktree `.claude/worktrees/s131-fix`,
+    d9322f854: the fix, ABI 63, `job_service_check.py --rounds detached`, R-282's entry), its module building on
+    GitHub into that worktree. Next there: merge main in (the harness's trace), run the detached round, then the
+    operator path and its equivalent in every job-output mode (Sphere, Extruded Spectrum, Neon Lake), each showing
+    `job_images_retiring` back to 0 and the barrier complete. It merges only after the P re-capture finishes (it changes
+    `EXPECTED_ABI`, which the capture's processes read from main), and main's module is then the ABI 63 build.
   - Shared architecture, not Waveform's: every mode whose Studio preview commits job outputs is suspect.
   - Reproduce first on the hidden Studio harness (`tools/studio_harness.py`): Waveform, then every job-output mode.
     Fix at the owner: a window that stops rendering releases its retire list outside a frame, as
