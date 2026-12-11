@@ -1845,6 +1845,7 @@ Rectangle {
     // Schematic diagrams of real values above a group (never a render).
     component SchematicCard: Rectangle {
         id: card
+        objectName: "studioSchematicCard"
         property var spec: ({})
         function v(role, idx) {
             var id = spec.roles ? spec.roles[role] : undefined
@@ -1873,9 +1874,21 @@ Rectangle {
             for (var i = 0; i < roles.length; ++i) {
                 var label = spec.labels ? spec.labels[roles[i]] : roles[i]
                 var x = card.v(roles[i])
-                out.push((label || roles[i]).toLowerCase() + " " + (Math.abs(x) < 0.1 ? x.toFixed(3) : x.toFixed(2)))
+                var text = card.roleText(roles[i], x)
+                if (text !== "") out.push((label || roles[i]).toLowerCase() + " " + text)
             }
             return out.join(" · ")
+        }
+        // One role's value in words, by its control type (the schema's instrument): a switch reads on/off, a
+        // choice or colour is its own text, a gradient or shape has no single value, and only a number is fixed.
+        function roleText(role, x) {
+            var kind = spec.kinds ? spec.kinds[role] : ""
+            if (kind === "gradient" || kind === "shape") return ""
+            if (kind === "switch" || typeof x === "boolean") return x ? "on" : "off"
+            if (kind === "choice" || kind === "colour" || typeof x === "string") return String(x)
+            var n = Number(x)
+            if (!isFinite(n)) return ""
+            return Math.abs(n) < 0.1 ? n.toFixed(3) : n.toFixed(2)
         }
         function hex(role) { var id = spec.roles ? spec.roles[role] : undefined; return id ? (studio.values[id] || "#808080") : "#808080" }
         // A rendered card (the mode's renderer, once per commit) replaces the diagram once it arrives.
