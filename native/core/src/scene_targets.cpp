@@ -1673,7 +1673,10 @@ std::shared_ptr<SceneReadback> SceneTargets::startReadback(QRhiCommandBuffer *cb
             ++r;
         }
     }
-    keepReadbackUntilDone(set, [raw]() { return raw->done(); }); // QRhi may write into it after its content went
+    // QRhi may write into it after its content went
+    keepReadbackUntilDone(set, [](const void *p) {
+        return static_cast<const SceneReadback *>(p)->done();
+    });
     cb->resourceUpdate(updates);
     if (readContext) {
         // On OpenGL this boundary executes the queued readbacks before restoring the context's pixel-store state.

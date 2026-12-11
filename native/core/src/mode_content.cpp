@@ -7526,7 +7526,10 @@ void ModeContent::recordCompute(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
             read->readBackBuffer(results->buffer.get(), 0, results->bytes, &check->result);
             cb->endComputePass(read);
             *open = false;
-            keepReadbackUntilDone(check, [raw]() { return raw->done.loadAcquire() != 0; }); // until QRhi completed it
+            // until QRhi completed it
+            keepReadbackUntilDone(check, [](const void *p) {
+                return static_cast<const CheckReadback *>(p)->done.loadAcquire() != 0;
+            });
             m_check = std::move(check);
             countCheckReadback(results->bytes);
             return;

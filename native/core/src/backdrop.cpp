@@ -673,7 +673,10 @@ void BackdropPyramid::startReadback(QRhi *rhi, QRhiResourceUpdateBatch *updates)
             updates->readBackTexture(description, &raw->results[i]);
         }
     }
-    keepReadbackUntilDone(set, [raw]() { return raw->done(); }); // R-282 audit: whoever drops it, QRhi completes it
+    // R-282 audit: whoever drops it, QRhi completes it
+    keepReadbackUntilDone(set, [](const void *p) {
+        return static_cast<const Readback *>(p)->done();
+    });
     QMutexLocker lock(&m_mutex);
     m_readback = set;
 }

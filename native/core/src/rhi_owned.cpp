@@ -46,21 +46,21 @@ namespace {
 struct KeptReadback
 {
     std::shared_ptr<void> owner;
-    std::function<bool()> done;
+    ReadbackDone done = nullptr;
 };
 QMutex g_keptMutex;
 QList<KeptReadback> g_kept; // under g_keptMutex
 } // namespace
 
-void keepReadbackUntilDone(std::shared_ptr<void> owner, std::function<bool()> done)
+void keepReadbackUntilDone(std::shared_ptr<void> owner, ReadbackDone done)
 {
     QMutexLocker lock(&g_keptMutex);
     for (qsizetype i = g_kept.size() - 1; i >= 0; --i) {
-        if (g_kept.at(i).done())
+        if (g_kept.at(i).done(g_kept.at(i).owner.get()))
             g_kept.removeAt(i);
     }
     if (owner && done)
-        g_kept.append(KeptReadback { std::move(owner), std::move(done) });
+        g_kept.append(KeptReadback { std::move(owner), done });
 }
 
 int readbacksKept()
