@@ -1,6 +1,6 @@
 # SRPSS | Native Core P2 closeout and P3 entry plan
 
-**Status:** actionable source-verified plan, 9 November 2026. **Source baseline:** `main` `9872ca18140c490ed018c42511803005fb3d8ed4` (15:06 SAST). **Authority:** `Current_Plan.md` §1 item 8b, `Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md`, `Docs/Future_Work/Native_Core_P2_Engine_Design.md`, `Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md`. This plan records the accurate *built versus accepted* distinction; it does not retrospectively claim unrun load, GPU, audio-device or Linux gates.
+**Status:** actionable source-verified plan, 9 November 2026. **Source baseline:** `main` `9872ca18140c490ed018c42511803005fb3d8ed4` (15:06 SAST). **Authority:** `Current_Plan.md` §1 item 8b, the phase-boundary audit (deleted 11 Dec 2026; in git history), `Docs/Future_Work/Native_Core_P2_Engine_Design.md`, `Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md`. This plan records the accurate *built versus accepted* distinction; it does not retrospectively claim unrun load, GPU, audio-device or Linux gates.
 
 ## 0. Decision and boundaries
 
@@ -35,7 +35,7 @@ Evidence already in design/audit: 160 replayable (recording,mode) pairs, 291,024
 
 **11 Nov status (audited and merged to main with `1af42104`).** P2-C1's rendered parity and gate-2 record, P2-C2's
 memory reading, P2-C3's L2-L5 and P2-C4's POSIX transfer lifetime each have their record, tests, negative controls and
-what remains unverified in `Native_Core_P2_Phase_Boundary_Audit.md`, "11 Nov". Two defects were found and fixed on the
+what remains unverified in the phase-boundary audit, "11 Nov" (deleted 11 Dec 2026; in git history). Two defects were found and fixed on the
 way: R-184 (the worker path kept drawing the outgoing frame after a profile-changing fade-out; found by the first
 rendered comparison) and R-185 (a worker being torn down still read as running, so one worker death turned the worker
 off for the run). Still open from this section after that work: P2-C1's failed high-water admission and load check;

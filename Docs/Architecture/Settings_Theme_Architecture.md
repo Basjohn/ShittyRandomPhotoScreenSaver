@@ -63,8 +63,7 @@ Runtime text/header-logo shadow softness is an explicit global Settings choice,
 enabled under the existing master, signed offsets and opacity. `SoftShadowEffect` supplies one fixed-kernel diffuse
 profile, applied to half-resolution shadow-only captures; header logos reuse their existing effect layer. It does not
 blur foreground text or alter card backgrounds. Dark palettes and an unchecked modifier retain their original hard
-path. Settings-window theme-authored `ShadowStyle` values are unchanged. See the shadow authority in `Docs/Contracts.md`
-and the [bounded native validation record](../Audits/Light_Theme_Legibility_2026-10-26.md).
+path. Settings-window theme-authored `ShadowStyle` values are unchanged. See the shadow authority in `Docs/Contracts.md`.
 
 ## Borderless and shared controls
 

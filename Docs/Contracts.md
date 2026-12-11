@@ -57,8 +57,7 @@ metadata-only changes do no presentation work. The display generation and the Vi
 the exit's renewal rebuilds the family instances and their provider leases. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure logs its
 reason and uses the existing barrier recovery. The current boundary and remaining fade proof are documented in
 `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme boundary".
-Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser
-flows remain binding. Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
+The secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule: `Spec.md`, Live Settings (the one owner).
 
 | Concern | Destination owner |
 | --- | --- |
@@ -613,8 +612,10 @@ logos reuse their existing effect layer with the same soft profile. Dark palette
 and an unchecked modifier retain the hard path without new text layers/effects. Light admission derives from the
 shared semantic foreground/surface classifier, never a theme name or separate palette. Shadow-only captures use half
 native resolution; the source layer updates on paint/geometry changes. This has a measured resource cost accepted by
-the operator, not a claim of free blur or universal performance neutrality. Clock analogue geometry remains the
-explicit family exception. Details and bounded native evidence: `Docs/Audits/Light_Theme_Legibility_2026-10-26.md`.
+the operator (+7.88 MiB dedicated GPU memory and +0.057 ms mean render CPU in the bounded half-resolution shadow-only
+scene, 60 Hz cadence unchanged; full-resolution capture cost more and was not retained), not a claim of free blur or
+universal performance neutrality. Clock analogue geometry remains the explicit family exception. The bounded native
+verification record (26 Oct) was deleted on 11 Dec and is in git history.
 
 ## Transition / visualizer
 
@@ -809,14 +810,7 @@ layout reset/slot replay update or restore physical assignment at their existing
 entries retain optional `screen` with position/monitor so Reset can return to an absent original display. No new timer,
 per-frame work, provider, layout store or topology owner is permitted.
 
-Non-CUSTOM stacking first attempts full authored sizes, then bounded whole-card
-shrink/re-stack trials down to the shared 40% whole-card floor only when placement remains unresolved.
-The bounded search samples 5% bands and refines the first fitting band in 1% steps;
-it proves accepted fits without claiming exhaustive or globally optimal packing. Each
-accepted scale carries its freshly solved placement and 10px clearance; growth
-restores authored size as space returns. Clock and fixed Media/Visualizer obstacles
-are excluded from shrink. No-fit remains an explicit overfull diagnostic. Global
-CUSTOM disables this derived planner; first Edit preserves the visible footprint.
+Non-CUSTOM stacking and its bounded shrink search (5% bands, 1% refinement, the shared 40% whole-card floor, 10px clearance): `Spec.md` -> Geometry / CUSTOM, the one owner.
 
 
 `CustomLayoutSession` owns working geometry/state independent of QWidget. Geometry keys include display identity and
@@ -961,4 +955,4 @@ release their payload synchronously before queuing deletion; any new timer/callb
 
 **System-audio dormancy.** The retired `core/media/system_mute.py` process-global poller must not return. Current endpoint ownership is the event-driven shared Core Audio source in `core/media/audio_shared_source.py`, leased by admitted consumers such as Media system-mute UI and the optional `system_audio_osd`. Keep one GUI-apartment callback owner across overlapping generations; when the final live consumer retires, unregister/release it on the owning apartment. Do not create per-display endpoint registrations, a background poll, or keep the endpoint alive merely because Settings/registry metadata is imported. Keyboard volume/mute actions remain action ingress and do not justify an always-live presentation consumer. Obtain COM interfaces with `QueryInterface`, never `ctypes.cast`: cast shares the raw pointer without `AddRef` and ties the source into a ctypes reference cycle, so retiring the endpoint freed it and a later garbage collection released it again (native access violation during runtime replacement, found 2026-09-23).
 
-The operator-authorized Bubble equal-area response correction is documented in `Docs/Reference/Visualizer_Reference.md` and protected by R-69 and the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`); since R-170 it sizes the canonical card's radius unit, which every card shape uses (times the capacity zoom `world_scale`). It does not authorize viewport-dependent performance caps, aspect speed/count modifiers, DSP attenuation, temporal smoothing changes or compression of already projected Ghost/history.
+The Bubble equal-area response correction and what it does not authorize: `Docs/Guardrails/Performance_Optimization_Contract.md` (the paragraph after its reactivity/freshness checklist), the one owner.

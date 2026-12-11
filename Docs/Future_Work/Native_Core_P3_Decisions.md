@@ -18,7 +18,7 @@ lead answered are in `Native_Core_P3_Decisions_History.md` (history, not instruc
 what moved. A later decision that overrides an earlier one is stated once, in the earlier section as the current
 rule with a pointer. The pre-consolidation file is in git at `05d3d079e`.
 
-Inputs: `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md` section 3, `Native_Core_P2_Phase_Boundary_Audit.md`,
+Inputs: `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md` section 3, the P2 phase-boundary audit (deleted 11 Dec 2026),
 `Graphics_Backend_Decision_2026-11-05.md` (with its addendum of 12 Nov), `Native_Core_P1_Spike.md`, and the lead's
 research of 12 Nov outside the repository (`D:\Temp\Scratch\SRPSS\research\20261112\`:
 `native_core_capability_matrix.md`, `native_core_qrhi_gaps_and_conventions.md`). Qt facts marked *header* were

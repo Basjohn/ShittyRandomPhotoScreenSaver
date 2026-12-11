@@ -1,8 +1,8 @@
 # Architecture checklist (live)
 
-**Role:** the live, ordered checklist distilled from the one-time
-[Architecture Audit of 6 Nov 2026](../Audits/Architecture_Audit_2026-11-06.md) after a second reviewer verified every
-finding against the source on `a295697c` (7 Nov). The audit stays as evidence; this file is the work list.
+**Role:** the live, ordered checklist distilled from the one-time Architecture Audit of 6 Nov 2026 (deleted 11 Dec;
+its text is in git history) after a second reviewer verified every finding against the source on `a295697c`
+(7 Nov). This file is the work list.
 `Current_Plan.md` owns admission and sequence: it links here and promotes items; an item that lands is deleted here
 and its durable contract moves to its owner (`Spec.md`, `Docs/Contracts.md`, the focused doc). Nothing below is
 authority over a contract; every fix must keep the "must stay true" lines.
@@ -72,8 +72,19 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
 - [ ] **AC-14 Dead code and dead settings sweep** (A-16 + A-17 + A-18 + unrelated defect 4). Severity low, reward low,
   effort S. **Confirmed by a production-import scan (7 Nov):** no production module imports `core/lifecycle.py`,
   `core/threading/thread_stall_detector.py`, `core/windows/media_key_rawinput.py`, `ui/widgets/edit_history.py`,
-  `utils/image_loader.py`, `utils/profiler.py`, `utils/text_utils.py` (only tests/tools or nothing). The
-  tests-or-tools-only group and the `python -m` workers are as the audit lists. `core/resources/manager.py`'s GL-handle
+  `utils/image_loader.py`, `utils/profiler.py`, `utils/text_utils.py` (only tests/tools or nothing; plus the root
+  script `verify_compile.py`). **Used only by tests or tools** (production-dead): `core/presentation_image_coherence.py`,
+  `core/process/tuning.py`, `core/steam/events.py`, `core/utils/decorators.py`,
+  `widgets/spotify_visualizer/startup_contract.py` and `rendering/dwm_timing.py` (tests only; its paint-boundary
+  sampler has no caller); `rendering/gl_programs/photo_surface.py` and `vortex_flow.py` (tests only; retired
+  transitions, `Docs/Reference/Transitions.md`); `rendering/gl_programs/lighting.py` (a test and
+  `tools/labs/ribbon_lighting.py`); `core/steam/mock_backend.py` (a test fixture, `Docs/Reference/Steam_Source_Contracts.md`);
+  `core/steam/games_followed_news_probe.py` (a test and `tools/steam_followed_g0_probe.py`); `ui/settings_dialog_cache.py`
+  (a test and `tools/flicker_test.py`); `ui/tabs/settings_binding.py` (2 tests); `ui/widgets/waveform_ribbon_preview.py`
+  (2 tests; superseded by the Studio). **Tool infrastructure, kept:** `core/build_qml_contract.py`,
+  `core/settings/defaults_authority_audit.py`, `core/settings/defaults_snapshot_builder.py`. **Live through
+  `python -m` workers, kept:** `ui/studio/{devcurve,extruded_spectrum,spectrum}_recorded_inputs.py`
+  (`engine_answers.py`). The scan under-reports (string edges were included). `core/resources/manager.py`'s GL-handle
   registration and QImage pool APIs (`:503-640`, `:962-1031`) have only `tests/test_resource_manager.py` as a caller;
   the `register_gl_handle` docstring misleads about where GL lifetime is accounted (render-thread owners).
   `core/settings/default_settings.py:275` declares `ui.visualizer_bucket_states` leaves for retired builder buckets,
@@ -110,8 +121,8 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
 
 ## Tier S: Settings single sources of truth (from the 7 Nov Settings SSOT audit)
 
-Source: [Settings SSOT Audit, 7 Nov 2026](../Audits/Settings_SSOT_Audit_2026-11-07.md). The audit holds the full
-evidence, fix and regression bar for each item. The lead re-checked the key lines in source and every item survived.
+Source: the Settings SSOT Audit of 7 Nov 2026 (deleted 11 Dec; its text is in git history). The lead re-checked the
+key lines in source and every item survived.
 
 **Binding:** the visualizer and transition spec systems stay the single owners
 (`core/settings/visualizer_mode_settings.py`, `rendering/transition_settings.py`). Every item here folds a bypass
@@ -122,6 +133,21 @@ None open (AC-17, the last, landed 7 Nov: a theme pair's card material is owned 
 
 Addenda from the same audit:
 - **AC-07:** AC-19 (landed) reuses the dialog's reset/import reload edge, never a store subscription.
+
+**Resolution, the Settings SSOT fold (merged 7 Nov, bd625f28; moved here from the audit, 11 Dec 2026).** All seven
+items are built as AC-17 to AC-23 (AC-17 last); the lead re-checked the audit's key lines in source and all seven
+survived. AC-19: Reset and Import re-derive the active Settings and Widget themes and the Themes tab reloads. AC-22:
+one MC predicate decides whether interaction is forced. AC-18: the Technical controls are spec entries (3090 preset
+fields identical, 27/27 replay digests match; `technical_controls.py` deleted). AC-21: the shared Bar Appearance and
+Rainbow families are spec entries (the hidden holder and `shared_appearance_controls.py` are gone). AC-23: the dead
+residue is removed and three disclosure schemas are retired through the bridge. AC-20: the Particle, Blinds and Burn
+pages read their ranges from the transition spec. The rest of A-12 (the page-level Bar Appearance and Rainbow hidden
+rows) is folded by AC-21. Visible changes: Neon Lake's (`shockwave_grid`) Kick Lane Gain is now offered (the renderer
+always read it; the old `_KICK_GAIN_MODES` filter hid it, and folding it into `technical_hidden_suffixes` made the
+analysis-controls audit fail, so the stored values and presets, always authored, did not change); the Particle radius
+default is 8 (what always ran); Particle Gloss Size offers 16-128 (what the resolver admits); Manual Floor's low is
+0.0 everywhere; Technical tooltips use the registry names. A 211-file Settings, Studio, transition, preset and
+lifecycle gate on the merge passed 210; the one failure was a source-text test left stale by AC-01, fixed in e3b28e93.
 
 ---
 

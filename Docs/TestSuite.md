@@ -1534,7 +1534,7 @@ High-value permanent guards include:
   limit test holds A11-M1: a session that fails again after every completed recovery recovers (each resetting the
   count) up to `MAX_RECOVERIES_PER_RUN`, and the failure after that is in process for the run (reason "recovery
   limit", revealed and presenting); without the limit it recovers on the worker again;
-- the phase-boundary audit's 11 Nov items (`Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md`, "11 Nov"):
+- the phase-boundary audit's 11 Nov items (the audit was deleted 11 Dec 2026; in git history):
   `tests/test_visualizer_owner_render_parity.py` (M4 / gate 2: per mode, the production owner's drawn pixels on a real
   worker equal the in-process path's at settings moved off every default, scene targets single-sampled, exact; about
   30 s a mode; fails for Sphere, Extruded Spectrum and Waveform Ribbon without R-184's fix; the settings generator

@@ -1431,8 +1431,8 @@ docstring before running one. Anything that opens a window is operator-only (pro
 - `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
-  `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set,
-  reserved for end-of-pass proof. The player defaults to Vulkan; OpenGL diagnostics require explicit selection.
+  `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set
+  (when each run happens: fast guide 1.1; re-baselining: its 9.2). The player defaults to Vulkan; OpenGL diagnostics require explicit selection.
   Expanded P uses its verified presentation descriptor with `--scale card`; `--scale 4k` alone is only target-allocation
   diagnostics. `--readback-start-input N --readback-end-input END` selects warm windows: every prefix frame renders,
   only the fixed range reads back. It rejects missing prefix/changed target

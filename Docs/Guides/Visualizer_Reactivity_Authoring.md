@@ -1,6 +1,6 @@
 # Visualizer Reactivity Authoring Guide
 
-Status: **authoring guidance for reactivity work the operator asks for**. Proof and reference replacement: `Docs/Guides/Fast_Reactivity_Baselines.md` section 11.1.
+Status: **authoring guidance for reactivity work the operator asks for**. Proof triggers and reference replacement: `Docs/Guides/Fast_Reactivity_Baselines.md` sections 1.1 and 9.2.
 
 This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover independently. It does **not** replace a mode's accepted goldens, the stored reactivity references (`Docs/Guides/Fast_Reactivity_Baselines.md`), the Visualizer Presentation guardrail, or an explicitly authored mode-specific contract. Those remain stronger when they are more specific.
 
@@ -546,7 +546,7 @@ from 1.0 and changed resting shells.
 
 ### How to measure Parity+ (all tools are sidecars; production never imports them)
 
-These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (section 1 and 11.1).
+These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (sections 1.1 and 9.2).
 
 ```powershell
 # Floor-ON 2D reference vs the mode's own floor-OFF feed, both recomputed from recorded PCM:
@@ -913,7 +913,7 @@ Read these for the cases behind this guide rather than copying their old impleme
 - R-69 / Bubble viewport evidence — viewport adaptation may not globally damp authored reaction.
 - R-76 / tall Spectrum evidence — physical-pixel flicker caused by delivery/temporal scaling must not be “fixed” by reducing response.
 - `Docs/Reference/Extruded_Bubble/Investigation.md` §65 — floor-independent fixed-scale body feed, sustained-lane knee/timing and per-identity breathing measured against 2D with Dynamic Floor ON (§13A).
-- `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model and `Docs/Audits/Waveform_Studio_and_Reactivity_Audit_2026-11-05.md` — travelling pulse, flow rule, adaptive gain, floor lift and no-twitch evidence (§13D); negative-control tests `tests/test_waveform_no_twitch.py`, `tests/test_waveform_reaction_modes.py`, `tests/test_waveform_trough_clearance.py`.
+- `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model and its "Decisions of the 5 Nov audit" — travelling pulse, flow rule, adaptive gain, floor lift and no-twitch evidence (§13D); negative-control tests `tests/test_waveform_no_twitch.py`, `tests/test_waveform_reaction_modes.py`, `tests/test_waveform_trough_clearance.py`.
 - `.artifacts/evidence/visualizers/waveform_ribbon/memoryless_reactivity/` (`20261107_lead/README.md`, `20261107_bands/`) — the adaptive stages removed and what replaced them (§2B), pulse bands and the cloth-fixed freeze (§13D), and the vocals-first routing (§2C, commit 683042e0); tests `tests/test_waveform_memoryless_response.py`, `tests/test_waveform_fixed_response_and_kick_accent.py`, `tests/test_waveform_pulse_count_and_falloff.py`.
 
 Historical files are evidence and negative controls. Current source + `Spec.md` + current guardrails remain implementation authority.
