@@ -248,6 +248,10 @@ Checklist
     commits (`20261212_s131_final_*`). Merges with `--no-ff` only after the P re-capture finishes (it changes
     `EXPECTED_ABI`, which the capture's processes read from main); main's module is then rebuilt as ABI 63.
   - Prove after the merge: the same five runs from main pass, and the canonical fast proof is green on ABI 63.
+  - Linux: nothing to port. Every change here (`surfaces`, `host_adapter`, `frame_driver`, `rhi_owned` and the read-backs
+    it keeps, the harness) is shared source, and the Linux core is the same `native/core` built by the same workflow.
+    None touches a `Q_OS_LINUX` path. Before the merge, the branch's `native_module_linux` builds and passes its own
+    validation on GitHub. A WSL2 run comes only at the next major boundary, with the operator's yes.
   - [ ] 13.1c BLOCKS THE MERGE. An access violation on the operator's Waveform path, 2 of 9 branch runs (`cef21e9fc`
     `20261212_s131_fixed2_waveform`; `59621188b`'s keeper build `20261212_s131_keeper_waveform_b`), 0 of 4 on main so
     far: on a swapchain window's Quick render thread, `QRhi::beginFrame` completing a texture readback
