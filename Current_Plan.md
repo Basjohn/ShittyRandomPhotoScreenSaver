@@ -248,6 +248,18 @@ Checklist
     commits (`20261212_s131_final_*`). Merges with `--no-ff` only after the P re-capture finishes (it changes
     `EXPECTED_ABI`, which the capture's processes read from main); main's module is then rebuilt as ABI 63.
   - Prove after the merge: the same five runs from main pass, and the canonical fast proof is green on ABI 63.
+  - [ ] 13.1c BLOCKS THE MERGE. An access violation on the operator's Waveform path, 2 of 9 branch runs (`cef21e9fc`
+    `20261212_s131_fixed2_waveform`; `59621188b`'s keeper build `20261212_s131_keeper_waveform_b`), 0 of 4 on main so
+    far: on a swapchain window's Quick render thread, `QRhi::beginFrame` completing a texture readback
+    (`finishActiveReadbacks`) into a freed `QRhiReadbackResult` (dump 1: `result->data.resizeForOverwrite` on UTF-16
+    text; dump 2: copying `result->completed` into Qt's 64-byte callback list, the impl pointer's target `#pragma `
+    text). Both at the instant the third Vulkan device comes up (the hidden host, for the Appearance workspace's rendered
+    cards: `[VULKAN_DEVICE]` in `screensaver_qml.log`, the logs end that second); the GUI thread idle in the event loop.
+    No core readback ran in those sessions (`readbacks_kept` 0 throughout; probes off), so the stale entry is not one
+    the core kept. The keeper (`keepReadbackUntilDone`) stays: a real lifetime hole for the storage, capture and check
+    readbacks. Next: alternate branch and main runs with cdb attached (second-chance AV, `.dump /ma`) to D:\TEMP, to
+    say whether it is pre-existing and to read the stale entry (its size and format name the texture) and which QRhi.
+    Minidumps hold no heap. Scripts: the lead's scratch `s131_hunt.py`.
     Related watch item: "UI frozen after closing a Studio" (section 5).
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
   (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
