@@ -548,14 +548,14 @@ Checklist
 - Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
   and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
-  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (the split audited; step 6's prefetch audited, M1/M2
-  fixed; priming's audit pending; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
+  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
+  with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
   1. The ABI 62 store pass (8.3's side-defect follow-up): the hidden host's Qt target clears every frame since
      e27a94ff6 (confirmed on Neon Lake), so every P and L store is compared on the 62 module and those differing
      only at translucent pixels are re-baselined.
-  2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer is in the session scratchpad's
-     `imptrace`, its copy in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
+  2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer's kept copy is
+     `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
   3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
      yes for `--load game60`, 8.V. D1 is connected: the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
