@@ -105,9 +105,10 @@ class StudioSessionDriver:
         self.spec = dict(spec)
         self.mode = str(self.spec["mode"])
         self.switch_to = str(self.spec["switch_to"])
-        # Plan 13.1: ``--switch-to none`` exits from the opened mode; ``commits`` ([property id, JSON value] pairs) are
-        # committed through the bridge, one per dwell, once the first mode is fully visible (the operator's path).
-        self.commits = [tuple(pair) for pair in self.spec.get("commits", ())]
+        # Plan 13.1: ``--switch-to none`` exits from the opened mode; ``steps`` (in command-line order) run through the
+        # bridge, one per dwell, once the first mode is fully visible (the operator's path): ["workspace", id],
+        # ["value", property id, JSON value] (``commitValue``) or ["preset", group, preset id] (``applyPreset``).
+        self.commits = [tuple(step) for step in self.spec.get("steps", ())]
         self.save = bool(self.spec.get("save", False))   # Save (Custom only) after the commits
         self.dwell_s = float(self.spec.get("dwell", 0.8))
         self.out = Path(out)
@@ -278,8 +279,31 @@ class StudioSessionDriver:
         end = time.monotonic() + seconds
         self._wait = (lambda: time.monotonic() >= end, on_done, end + 1.0, "dwell")
 
+    def _sample_native(self) -> None:
+        """Plan 13.1: an event whenever the core's in-flight counts change (``job_images_retiring`` and the other
+        kinds a destruction barrier waits for), so the timeline shows which step leaves work in flight."""
+        core = getattr(self, "_native_core", False)
+        if core is False:
+            try:
+                from rendering.quick.bootstrap import native_core
+                core = native_core()        # the running backend's core (None on a degraded display)
+            except Exception:
+                core = None
+            self._native_core = core
+        if core is None:
+            return
+        try:
+            jobs = core.job_counts()
+        except Exception:
+            return
+        counts = {kind: int(jobs.get(kind, 0)) for kind in core.IN_FLIGHT_WORK}
+        if counts != getattr(self, "_native_counts", None):
+            self._native_counts = counts
+            self.event("native_in_flight", **counts)
+
     def _tick(self) -> None:
         began = time.perf_counter()
+        self._sample_native()
         try:
             self._grab_frame()
         except Exception as exc:                       # a frame is evidence, never the run's end
@@ -369,9 +393,17 @@ class StudioSessionDriver:
                 return
             self._exit_studio() if self.switch_to == "none" else self._switch_mode()
             return
-        property_id, value = self.commits.pop(0)
-        self.event("studio_commit", property_id=property_id, value=value)
-        self.controller.bridge.commitValue(property_id, 0, value)
+        kind, first, *rest = self.commits.pop(0)
+        bridge = self.controller.bridge
+        if kind == "workspace":
+            self.event("studio_workspace", workspace=first)
+            bridge.setWorkspace(first)
+        elif kind == "preset":
+            self.event("studio_preset", group=first, preset=rest[0])
+            bridge.applyPreset(first, rest[0])
+        else:
+            self.event("studio_commit", property_id=first, value=rest[0])
+            bridge.commitValue(first, 0, rest[0])
         self._after(self.dwell_s, self._commit_next)
 
     def _switch_mode(self) -> None:
@@ -591,7 +623,14 @@ def _commit_pair(text: str) -> tuple:
     property_id, _, value = text.partition("=")
     if not property_id or not value:
         raise argparse.ArgumentTypeError("expected PROPERTY_ID=JSON")
-    return property_id, json.loads(value)
+    return "value", property_id, json.loads(value)
+
+
+def _preset_pair(text: str) -> tuple:
+    group, _, preset_id = text.rpartition("=")
+    if not group or not preset_id:
+        raise argparse.ArgumentTypeError("expected GROUP=PRESET_ID")
+    return "preset", group, preset_id
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -607,8 +646,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seconds", type=float, default=90.0, help="the saver's --exit-after (default 90)")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, help="output folder (default layout studio/harness)")
     parser.add_argument("--label", help="run label for the default output folder")
-    parser.add_argument("--commit", action="append", default=[], type=_commit_pair, metavar="PROPERTY_ID=JSON",
+    parser.add_argument("--commit", dest="steps", action="append", default=[], type=_commit_pair,
+                        metavar="PROPERTY_ID=JSON",
                         help="a Studio edit committed once the first mode is fully visible (repeatable, one per dwell)")
+    parser.add_argument("--apply-preset", dest="steps", action="append", type=_preset_pair, metavar="GROUP=PRESET_ID",
+                        help="a card's starting point applied, e.g. 'Sheet & Highlights=satin' (repeatable, in order)")
+    parser.add_argument("--workspace", dest="steps", action="append", type=lambda text: ("workspace", text),
+                        metavar="ID", help="switch the Studio's workspace, e.g. appearance (in order with the edits)")
     parser.add_argument("--save", action="store_true",
                         help="Save after the commits; refused unless the mode's selected slot is Custom")
     parser.add_argument("--setting", action="append", default=[], metavar="DOTTED.KEY=JSON",
@@ -618,7 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def d1_arguments(args, out: Path) -> list[str]:
     session = {"mode": args.mode, "switch_to": args.switch_to, "dwell": args.dwell, "settings_at": args.settings_at,
-               "commits": [list(pair) for pair in args.commit], "save": bool(args.save)}
+               "steps": [list(step) for step in args.steps], "save": bool(args.save)}
     argv = ["--display", str(args.display), "--seconds", f"{args.seconds:g}", "--mode", args.mode,
             "--clip", str(args.clip), "--out", str(out),
             f"--studio-session={json.dumps(session, separators=(',', ':'))}",
