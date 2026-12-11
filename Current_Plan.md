@@ -132,7 +132,7 @@ Steps
 - **Run order (operator, 11 Dec, reconciled with the dependencies by the lead): 13, 9, 8 with 6 beside it, 10, 11, 14,
   12.** Step numbers are names, not positions. The operator's list of 11 Dec is covered by every step below and the
   boxes they name; none of it is dropped. Parallel slots: step 9's translator (Python only) beside step 13; inside
-  step 9, section 9's per-mode Studio acceptance reviews beside the controls; inside step 13, 13.2 beside 13.1. The
+  step 9, section 9's per-mode Studio acceptance reviews beside the controls; inside step 13, 13.2s beside 13.1. The
   ABI 62 P re-capture (8.3's side defect) runs in the background and gates nothing (operator, 11 Dec: the crash, the
   QML and log errors, the pause work, Studio controls and most QoL run beside it). One rule while it runs: a change
   to a stored mode's logic or rendering merges into main only after that mode's capture and check have finished, since
@@ -211,7 +211,7 @@ Steps
 Context
 
 - Design, code facts, decisions and proof for 13.3 and 13.4: `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
-- Evidence for 13.1 and 13.2: `logs/evidence_chest/logsa1389a1fe52.zip` (9 Dec, 22:13-22:15).
+- Evidence for 13.1 and 13.2s: `logs/evidence_chest/logsa1389a1fe52.zip` (9 Dec, 22:13-22:15).
 
 Checklist
 
@@ -1796,7 +1796,7 @@ Checklist
 - [ ] Studio camera saving has two buttons (operator, 28 Nov, later work): "I think there is duplication in save
   camera. The save camera button works well but there is a second button that claims to be involved with saving a
   camera (And tick mark glyph I think?) which is either useless or poorly explained." The second is the toolbar's
-  tick, `keepViewButton` ("Keep View", `StudioShell.qml` near line 2961, `controller.keep_view`). It commits the
+  tick, `keepViewButton` ("Keep View", `StudioShell.qml` near line 3046, `controller.keep_view`). It commits the
   previewed lens (FOV) as an undoable edit, and the orbit only when the store's camera policy allows; dolly and pan
   stay previews. Save Camera (`saveCameraButton`, `controller.saveCamera`) writes the preset's starting camera.
   Decide one model: either fold Keep View into Save Camera, or give it a name and tooltip that say what it keeps and
