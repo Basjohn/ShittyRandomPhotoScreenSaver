@@ -297,6 +297,11 @@ class StudioSessionDriver:
         except Exception:
             return
         counts = {kind: int(jobs.get(kind, 0)) for kind in core.IN_FLIGHT_WORK}
+        # R-282's counters where the core has them (ABI 63): what a window's invalidation released or left to services.
+        for kind in ("job_windows_invalidated", "job_images_released_at_invalidation",
+                     "job_images_retired_after_invalidation", "job_images_left_to_services"):
+            if kind in jobs:
+                counts[kind] = int(jobs[kind])
         if counts != getattr(self, "_native_counts", None):
             self._native_counts = counts
             self.event("native_in_flight", **counts)

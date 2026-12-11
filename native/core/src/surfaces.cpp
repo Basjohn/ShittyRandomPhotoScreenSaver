@@ -36,6 +36,8 @@ QAtomicInteger<int> g_liveResources { 0 };
 QAtomicInteger<int> g_retiring { 0 };          // N3.8: retire entries in every window
 QAtomicInteger<qint64> g_leftToServices { 0 }; // entries a registry left to their services when it went
 QAtomicInteger<qint64> g_invalidationReleased { 0 }; // 13.1: entries released at their window's invalidation
+QAtomicInteger<qint64> g_windowsInvalidated { 0 };  // 13.1: registries whose window's scene graph went
+QAtomicInteger<qint64> g_retiredAfterInvalidation { 0 }; // 13.1: retired after it, left to their services at once
 QAtomicInteger<quint64> g_drawnGenerations { 0 }; // N5.7b: a surface's drawn frames, process-unique
 
 quint64 nextDrawnGeneration()
@@ -413,20 +415,23 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
         // connection on the render thread; the window as context removes it with the window; a registry gone first
         // leaves a lambda that does nothing).
         const std::weak_ptr<WindowSurfaces> weak = surfaces;
-        QObject::connect(window, &QQuickWindow::afterRendering, window, [weak, window]() {
-            if (const std::shared_ptr<WindowSurfaces> live = weak.lock()) {
-                live->noteRhi(window->rhi()); // 13.1: the QRhi its invalidation releases on (gone from the window by then)
+        QObject::connect(window, &QQuickWindow::afterRendering, window, [weak]() {
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
                 live->frameRendered();
-            }
         }, Qt::DirectConnection);
-        // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread, the QRhi
-        // still alive but no longer the window's: the render context has dropped it before it signals, so the window's
-        // own rhi() is null there and the QRhi of its last rendered frame is used, as a frame driver uses its source's;
-        // the window as context removes it with the window).
+        // Plan 13.1: the QRhi the coming invalidation runs on, taken where the window still reports it (Qt's render
+        // loop signals sceneGraphAboutToStop first in the same invalidation; never a pointer kept across frames).
+        QObject::connect(window, &QQuickWindow::sceneGraphAboutToStop, window, [weak, window]() {
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
+                live->noteStopping(window->rhi());
+        }, Qt::DirectConnection);
+        // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread; the render
+        // context has dropped its QRhi before it signals, so the one noted at sceneGraphAboutToStop is used; the window
+        // as context removes it with the window).
         QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock()) {
                 QRhi *rhi = window->rhi();
-                live->releaseAtInvalidation(rhi ? rhi : live->lastRhi());
+                live->releaseAtInvalidation(rhi ? rhi : live->takeStopping());
             }
         }, Qt::DirectConnection);
     }
@@ -561,6 +566,14 @@ void WindowSurfaces::retire(const std::shared_ptr<JobService> &service, quint64 
 {
     if (!service || !output)
         return;
+    if (m_invalidated.loadAcquire()) {
+        // Plan 13.1 (R-282): retired after this window's scene graph went (Qt deleted its content after signalling,
+        // or a node outlived the invalidation): no frame of this window follows to release it, so it is left to its
+        // service now, as ~WindowSurfaces leaves what it holds (D9 as built point 6), never counted as in flight.
+        g_leftToServices.fetchAndAddRelaxed(1);
+        g_retiredAfterInvalidation.fetchAndAddRelaxed(1);
+        return;
+    }
     {
         QMutexLocker lock(&m_mutex);
         Retired r;
@@ -624,18 +637,31 @@ int WindowSurfaces::releaseAtInvalidation(QRhi *rhi)
     // a driver still attached does this same release in its own handler (FrameDriver::onSceneGraphInvalidated), but a
     // driver detached first (the Studio's retirement detaches its viewport before the window goes) is no longer
     // connected. Outside any frame, after QRhi::finish (the frames that sampled them completed), as the driver does.
+    // From here until the window renders again, what is retired goes to its service at once (retire): no frame of
+    // this window will release it, whatever order Qt deletes the window's nodes and content in.
+    m_invalidated.storeRelease(1);
+    g_windowsInvalidated.fetchAndAddRelaxed(1);
     if (!retiring() || !rhi || rhi->isRecordingFrame())
         return 0;
     rhi->finish();
     const int released = releaseAllRetired();
     g_invalidationReleased.fetchAndAddRelaxed(released);
-    m_rhi.storeRelease(nullptr);              // that QRhi goes after this edge; a later frame notes its successor
     return released;
 }
 
 qint64 WindowSurfaces::invalidationReleasedTotal()
 {
     return g_invalidationReleased.loadRelaxed();
+}
+
+qint64 WindowSurfaces::windowsInvalidatedTotal()
+{
+    return g_windowsInvalidated.loadRelaxed();
+}
+
+qint64 WindowSurfaces::retiredAfterInvalidationTotal()
+{
+    return g_retiredAfterInvalidation.loadRelaxed();
 }
 
 int WindowSurfaces::retiringTotal()

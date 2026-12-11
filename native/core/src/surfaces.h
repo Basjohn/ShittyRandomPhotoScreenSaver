@@ -205,10 +205,10 @@ public:
             return m_edges.fetchAndAddOrdered(1) + 1;
         return m_edges.loadAcquire();
     }
-    void frameRendered() { m_frameCounted.storeRelease(0); }
-    // Render thread, after each rendered frame (plan 13.1): the QRhi that frame used, for releaseAtInvalidation.
-    void noteRhi(QRhi *rhi) { m_rhi.storeRelease(rhi); }
-    QRhi *lastRhi() const { return m_rhi.loadAcquire(); }
+    void frameRendered() { m_frameCounted.storeRelease(0); m_invalidated.storeRelease(0); }
+    // Render thread, plan 13.1: the QRhi noted at sceneGraphAboutToStop, taken once at the invalidation that follows.
+    void noteStopping(QRhi *rhi) { m_stopping.storeRelease(rhi); }
+    QRhi *takeStopping() { return m_stopping.fetchAndStoreOrdered(nullptr); }
     qint64 edges() const { return m_edges.loadAcquire(); }
     // Render thread: a job's output this window's frames may have sampled up to the current edge. Asks the window for a
     // frame (audit N38 M2): the frames its release waits for are rendered even when nothing else changes.
@@ -225,8 +225,11 @@ public:
     // Render thread, at the window's sceneGraphInvalidated (plan 13.1): QRhi::finish(), then every entry goes, whether
     // a driver is attached or not; nothing when nothing is retiring. Returns the entries released.
     int releaseAtInvalidation(QRhi *rhi);
-    // Any thread: entries released at their window's invalidation, every window (13.1's proof).
+    // Any thread: entries released at their window's invalidation, every window (13.1's proof); registries whose
+    // window was invalidated; entries retired after that, left to their services at once.
     static qint64 invalidationReleasedTotal();
+    static qint64 windowsInvalidatedTotal();
+    static qint64 retiredAfterInvalidationTotal();
     // Any thread: entries waiting in every window (the destruction barrier's reading), and the ones left to their
     // services when a registry went.
     static int retiringTotal();
@@ -274,7 +277,8 @@ private:
     int m_drivers = 0;
     QAtomicInteger<qint64> m_edges { 0 };
     QAtomicInteger<int> m_frameCounted { 0 }; // this frame's edge is counted (M1); cleared at afterRendering
-    QAtomicPointer<QRhi> m_rhi { nullptr };   // 13.1: the last rendered frame's QRhi (noteRhi)
+    QAtomicPointer<QRhi> m_stopping { nullptr }; // 13.1: noted at sceneGraphAboutToStop, taken at the invalidation
+    QAtomicInteger<int> m_invalidated { 0 };    // 13.1: the scene graph went and no frame rendered since
     QAtomicInteger<int> m_retiring { 0 };
     QList<Retired> m_retired; // under m_mutex
     QList<std::shared_ptr<BackdropPyramid>> m_backdrops; // under m_mutex (N5.7b)
