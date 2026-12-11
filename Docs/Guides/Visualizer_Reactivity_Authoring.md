@@ -2,7 +2,7 @@
 
 Status: **binding authoring guidance for new/reactivity-changing Visualizer work**.
 
-This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover independently. It does **not** replace a mode's accepted goldens, Bubble Temporal Fidelity (BTF), the Visualizer Presentation guardrail, or an explicitly authored mode-specific contract. Those remain stronger when they are more specific.
+This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover independently. It does **not** replace a mode's accepted goldens, the stored reactivity references (`Docs/Guides/Fast_Reactivity_Baselines.md`), the Visualizer Presentation guardrail, or an explicitly authored mode-specific contract. Those remain stronger when they are more specific.
 
 The purpose is to stop a new mode from spending days repeating already-proven failure patterns: dead post-AGC response, raw-energy blowout, hot-chorus flatlining, stale event replay, absolute-loudness particle spam, viewport-dependent reaction loss, and smoothing that hides delivery defects instead of fixing them.
 
@@ -129,10 +129,10 @@ for music you cannot analyse ahead of [time]."
   music (§13D "A break is a test of every running reference"); score the response against the song's own PCM
   (`tools/visualizer_replay/waveform_music_response.py`, which flags re-scaling at equal loudness early vs late).
   Anything that still differs once its followers settle is a running reference to remove.
-- **Known remaining violations** are on the plan (`Current_Plan.md` §3 "Learned levels still in other modes"):
+- **Known remaining violations** (listed under `Current_Plan.md` on 7 Nov; that file no longer carries them):
   `musical_weight`'s presence ratio in Spline Curve, Extruded Bubble, Neon Lake, Oscilloscope and Sphere, and Spline
-  Curve's remembered body peak; Waveform's onset reward is still sized by the bus's adaptive flux threshold
-  (`Current_Plan.md` §1 item 2). Remove them; never copy them into a new mode.
+  Curve's remembered body peak; Waveform's onset reward is still sized by the bus's adaptive flux threshold.
+  Remove them; never copy them into a new mode.
 
 ### 2C. Vocals lead; bass must not drown them (Waveform Ribbon, 7 Nov 2026)
 
@@ -297,7 +297,7 @@ floor or peak: §2A). Sphere's sustained body weight is deliberately slow so a l
 
 When event timing is already correct but geometry looks discontinuous, interpolate **after** the event has been authored. Sphere Fragment Interpolation is the pattern: the packet exists on the exact event frame; only rendered displacement follows through a short position/velocity-continuous response.
 
-Do not fix missed logical/presentation frames by adding more audio smoothing. BTF and the Spectrum tall-viewport history both show that delivery holes can masquerade as bad mode smoothing. Fix cadence/freshness first.
+Do not fix missed logical/presentation frames by adding more audio smoothing. The Bubble timing history and the Spectrum tall-viewport history both show that delivery holes can masquerade as bad mode smoothing. Fix cadence/freshness first.
 
 ---
 
@@ -563,8 +563,8 @@ from 1.0 and changed resting shells.
   (sitting between states). `range` divides by the median, so lifting the median shrinks it even when the
   absolute swing is unchanged — also compare **absolute p05/median/p95** of radius/nominal.
 - Plot curves before trusting medians: the first EB overlay showed the *input* was pinned, which no
-  simulation metric revealed. Then render native pixels (`extruded_bubble_forensics --capture --reanalyze-pcm`)
-  for the same window before and after.
+  simulation metric revealed. Then render native pixels (layer P of `Docs/Guides/Fast_Reactivity_Baselines.md`;
+  `extruded_bubble_forensics` no longer captures pixels) for the same window before and after.
 - Compare against the previous revision from a temporary `git worktree` with the current sidecar tools copied in.
 - Tests should state Parity as a **relative** oracle (mode vs 2D on the same clip and window, e.g.
   `test_active_recorded_phrase_breathes_at_least_like_accepted_2d_in_each_class`), with a negative control on
@@ -905,13 +905,13 @@ Trace Calm still steadying the trace.
 
 Read these for the cases behind this guide rather than copying their old implementation literally:
 
-- `Docs/Guardrails/Bubble_Temporal_Fidelity.md` — behavioral shape + temporal fidelity; loud-passage variation; cadence/delivery negative controls.
+- `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` — the stored L/P/T/C references and the proof method for behavioral shape and temporal fidelity.
 - `Docs/Historical_Bugs.md` **U-02 Bubble / Blob Signal-Contract Trap** — dead smoothed/post-AGC hold vs raw-energy blowout, stale-event replay, hot-chorus hard-ceiling failure.
 - `Docs/Historical_Bugs/Sphere_2026-09-10_Acoustic_Admission_And_Cohort_Motion_Investigation.md` — consolidated acoustic intake and detached-cohort mistakes: playing state, loudness, saturated event confidence, and one global decay are **not** interchangeable admission/population/velocity authorities.
 - R-69 / Bubble viewport evidence — viewport adaptation may not globally damp authored reaction.
 - R-76 / tall Spectrum evidence — physical-pixel flicker caused by delivery/temporal scaling must not be “fixed” by reducing response.
 - `Docs/Reference/Extruded_Bubble/Investigation.md` §65 — floor-independent fixed-scale body feed, sustained-lane knee/timing and per-identity breathing measured against 2D with Dynamic Floor ON (§13A).
 - `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model and `Docs/Audits/Waveform_Studio_and_Reactivity_Audit_2026-11-05.md` — travelling pulse, flow rule, adaptive gain, floor lift and no-twitch evidence (§13D); negative-control tests `tests/test_waveform_no_twitch.py`, `tests/test_waveform_reaction_modes.py`, `tests/test_waveform_trough_clearance.py`.
-- `.artifacts/evidence/visualizers/waveform_ribbon/memoryless_reactivity/` (`20261107_lead/README.md`, `20261107_bands/`) and `Current_Plan.md` §1 item 2 — the adaptive stages removed and what replaced them (§2B), pulse bands and the cloth-fixed freeze (§13D), and the vocals-first routing (§2C, commit 683042e0); tests `tests/test_waveform_memoryless_response.py`, `tests/test_waveform_fixed_response_and_kick_accent.py`, `tests/test_waveform_pulse_count_and_falloff.py`.
+- `.artifacts/evidence/visualizers/waveform_ribbon/memoryless_reactivity/` (`20261107_lead/README.md`, `20261107_bands/`) — the adaptive stages removed and what replaced them (§2B), pulse bands and the cloth-fixed freeze (§13D), and the vocals-first routing (§2C, commit 683042e0); tests `tests/test_waveform_memoryless_response.py`, `tests/test_waveform_fixed_response_and_kick_accent.py`, `tests/test_waveform_pulse_count_and_falloff.py`.
 
 Historical files are evidence and negative controls. Current source + `Spec.md` + current guardrails remain implementation authority.
