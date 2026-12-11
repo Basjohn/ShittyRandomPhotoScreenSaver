@@ -238,7 +238,7 @@ struct StoragePixels
 // ABI 42 (N5.6), the one named exception to "nothing in the product reads storage back": a check entry's results
 // ("readback" on a "once" entry, at most kMaxCheckReadbackBytes), read once after its dispatch. QRhi completes it
 // at a later frame; the content takes it at a later record (never waited on) and reports it once (state and log).
-// Held by the source too, so a content released first leaves QRhi's completion nothing dangling.
+// Kept until QRhi completed it (keepReadbackUntilDone), so a content released first leaves QRhi nothing dangling.
 constexpr quint32 kMaxCheckReadbackBytes = 4096;
 struct CheckReadback
 {

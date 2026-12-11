@@ -812,7 +812,6 @@ public:
     QByteArray geometryArenaName() const;
     // ABI 42 (N5.6), render thread: a check entry's readback started (held here: the source outlives the content and
     // QRhi's completion), and its report once taken (the state's "check").
-    void setCheckReadback(const std::shared_ptr<CheckReadback> &check);
     void noteCheck(const QJsonObject &report);
     quint64 storageReadRequests() const { return m_storageReads.loadAcquire(); }
     void setStorageReadback(const std::shared_ptr<StorageReadback> &readback);
@@ -904,7 +903,6 @@ private:
     QAtomicInteger<quint64> m_storageSeedsApplied { 0 };
     QAtomicInteger<quint64> m_storageSeedBuffers { 0 };
     QByteArray m_geometryArenaName;             // ABI 42, under m_textureReportMutex
-    std::shared_ptr<CheckReadback> m_checkReadback; // ABI 42, under m_textureReportMutex
     QJsonObject m_checkState;                   // ABI 42, under m_textureReportMutex
     QAtomicInteger<quint64> m_geometryArenaSerial { 0 };
 };

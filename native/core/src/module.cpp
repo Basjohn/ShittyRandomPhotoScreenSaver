@@ -1721,6 +1721,7 @@ QJsonObject jobCountsObject()
     o.insert(QStringLiteral("job_images_released_at_invalidation"),
              double(srpss_core::WindowSurfaces::invalidationReleasedTotal()));
     o.insert(QStringLiteral("job_windows_invalidated"), double(srpss_core::WindowSurfaces::windowsInvalidatedTotal()));
+    o.insert(QStringLiteral("readbacks_kept"), double(srpss_core::readbacksKept())); // R-282 audit: QRhi not done
     o.insert(QStringLiteral("job_images_retired_after_invalidation"),
              double(srpss_core::WindowSurfaces::retiredAfterInvalidationTotal()));
     return o;

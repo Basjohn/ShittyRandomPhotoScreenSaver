@@ -27,9 +27,20 @@
 #include <rhi/qrhi.h>
 
 #include <cstddef>
+#include <functional>
 #include <memory> // kept: every includer of this header had std::unique_ptr and std::shared_ptr through it
 
 namespace srpss_core {
+
+// Plan 13.1 (R-282's audit, 12 Dec): QRhi writes a readback's QRhiReadbackResult when it completes it (a later frame's
+// beginFrame on Vulkan, QRhi::finish, or the QRhi's destruction), never when its requester asks. A result freed before
+// that is written into after its free: an access violation on a render thread inside QRhi::beginFrame. So every readback
+// the core starts is kept here from its start, whoever drops it first (a replaced request, a content or source gone):
+// `owner` holds the results, `done` says QRhi completed every one; a later keep releases those done. The one owner of
+// that rule: the backdrop's orphans and the scene targets' in-flight list were two copies of it, the storage, capture
+// and check readbacks had none. Any thread.
+void keepReadbackUntilDone(std::shared_ptr<void> owner, std::function<bool()> done);
+int readbacksKept(); // still kept (QRhi has not completed them all, or no keep since)
 
 // L1's count (rhi_owned.cpp): the wrappers live per QRhi (the one their resource was made on). Any thread, under one
 // mutex, at a resource's adoption and retirement only (never per frame at rest).
