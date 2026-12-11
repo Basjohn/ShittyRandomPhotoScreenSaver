@@ -227,6 +227,15 @@ Checklist
     (`releaseRetired` at a frame edge, `surfaces.cpp:574`; `requestFrame` asks a window that no longer renders), so
     the process-wide count (`WindowSurfaces::retiringTotal`) never drains. The barrier's premise that this work "ends
     by itself" (`IN_FLIGHT_WORK`, `rendering/native/loader.py:372-378`) fails for a window that stops rendering.
+  - Narrower reading (lead, 11 Dec, from the code): the designed release for a dying window is
+    `FrameDriver::onSceneGraphInvalidated` (`frame_driver.cpp:483`): Qt deletes the nodes (whose `releaseFront`
+    retires) and then emits `sceneGraphInvalidated`, and the driver releases the retire list after `QRhi::finish`. That
+    only works while a driver is attached and connected (`frame_driver.cpp:45`, disconnected at `:151`). Suspect: the
+    Studio's retirement detaches its driver (`[STUDIO] retire step surface`) before the window's destruction, so the
+    outputs retired by the nodes' deletion land in a registry that nothing releases. Something (the detached driver's
+    `m_surfaces`) keeps the registry alive, so `~WindowSurfaces` never hands them on either. Candidate fix at the owner:
+    the registry connects its own window's `sceneGraphInvalidated` (as `forWindow` already connects `afterRendering`)
+    and releases its retire list there, driver or not. Prove the sequence first.
   - Shared architecture, not Waveform's: every mode whose Studio preview commits job outputs is suspect.
   - Reproduce first on the hidden Studio harness (`tools/studio_harness.py`): Waveform, then every job-output mode.
     Fix at the owner: a window that stops rendering releases its retire list outside a frame, as
