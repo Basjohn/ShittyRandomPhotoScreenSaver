@@ -524,7 +524,8 @@ class StudioBridge(QObject):
                                              if lifecycle is not None else {}),
                                "card": ({"kind": card.kind, "title": card.title, "roles": dict(card.roles),
                                          "rendered": card.rendered, "group": card.group,
-                                         "labels": {role: self._schema.find(pid).label for role, pid in card.roles}}
+                                         "labels": {role: self._schema.find(pid).label for role, pid in card.roles},
+                                         "kinds": {role: self._schema.find(pid).instrument for role, pid in card.roles}}
                                         if card is not None else {}),
                                "group": group, "objectScoped": "{object}" in group,
                                "actions": self._actions(dict(self._schema.group_actions).get(group, ()))})

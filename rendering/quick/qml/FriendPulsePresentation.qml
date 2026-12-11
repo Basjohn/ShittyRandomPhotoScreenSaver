@@ -817,7 +817,7 @@ OverlayWidget {
             required property bool pinned
             required property int index
             width: activityGridView.cellWidth; height: activityGridView.cellHeight
-            property int gridRow: Math.floor(index / activityGridView.activeColumns)
+            property int gridRow: activityGridView ? Math.floor(index / activityGridView.activeColumns) : 0
             property int finalRowStart: Math.floor(Math.max(0, activityGridView.count - 1) / activityGridView.activeColumns) * activityGridView.activeColumns
             property int finalRowCount: activityGridView.count - finalRowStart
             property real incompleteRowShift: gridRow * activityGridView.activeColumns === finalRowStart && finalRowCount < activityGridView.activeColumns ? (activityGridView.activeColumns - finalRowCount) * activityGridView.cellWidth / 2.0 : 0.0
@@ -914,7 +914,7 @@ OverlayWidget {
                 // render-loop work; direction follows the shared card shadow vector.
                 Rectangle {
                     objectName: "friendPulseGridAvatarContactShadow_" + index
-                    visible: friendRoot.cardShadowEnabled && gridAvatarFrame.visible
+                    visible: !!friendRoot && friendRoot.cardShadowEnabled && gridAvatarFrame.visible
                     x: gridAvatarFrame.x + Math.max(-3.0, Math.min(3.0,
                         friendRoot.cardShadowOffsetX * 0.45))
                     y: gridAvatarFrame.y + Math.max(-3.0, Math.min(3.0,
@@ -1313,7 +1313,7 @@ OverlayWidget {
                     delegate: Rectangle {
                         required property string modelData
                         property bool enabledAction: (modelData === "profile" || modelData === "chat") ? friendRoot.menuFriendActionAvailable : (modelData === "store" ? friendRoot.menuGameActionAvailable : friendRoot.menuFriendActionAvailable)
-                        visible: enabledAction; width: parent.width; height: visible ? 29.0 : 0.0; radius: 6.0
+                        visible: enabledAction; width: parent ? parent.width : 0.0; height: visible ? 29.0 : 0.0; radius: 6.0
                         color: actionHover.hovered ? Qt.rgba(1.0, 1.0, 1.0, 0.12) : "transparent"
                         objectName: "friendPulseAction_" + modelData
                         ThemedText { anchors.fill: parent; leftPadding: 8.0; text: modelData === "profile" ? "View Profile" : (modelData === "chat" ? "Start Chat" : (modelData === "store" ? "View Game in Store" : "Copy Steam ID")); color: actionHover.hovered ? "white" : friendRoot.friendPulseModel.textColor; sourceFont.family: friendRoot.friendPulseModel.fontFamily; sourceFont.pointSize: friendRoot.friendPulseModel.fontSize * 0.78; verticalAlignment: Text.AlignVCenter }
