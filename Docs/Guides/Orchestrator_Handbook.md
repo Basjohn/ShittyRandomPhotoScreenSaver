@@ -212,7 +212,7 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
    defect box needs only the first line.
 2. **Guards in the tool, not in the brief** (mistake-proofing). A long-running tool prints its runs and estimated
    minutes before it starts. Over about 10 minutes, it refuses without an explicit `--full` and prints the scoped
-   command. It refuses a run that cannot judge. Practitioner guidance on agent cost agrees: gate before the run;
+   command (thresholds and triggers: `Fast_Reactivity_Baselines.md` 1.1). It refuses a run that cannot judge. Practitioner guidance on agent cost agrees: gate before the run;
    a report afterwards is no control.
 3. **Stop-loss at every notice.** Each agent notice or operator message asks of every running job: is its remaining
    output still needed? If not, stop it now. A finished fraction is no reason to continue, and stopping never waits

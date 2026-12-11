@@ -11,7 +11,7 @@ ordinary development loop in seconds or a few minutes, and reserve broad proof f
 a true platform milestone**.
 
 `Native_Parity_And_Timing_Proof.md` section 6 still owns the general rules: a moved hash is investigated before it is
-re-captured, and re-baselining is a lead decision with a recorded reason. This document narrows how the Visualizer
+re-captured, and re-baselining is the operator's ruling on one ground only (9.2). This document narrows how the Visualizer
 recording corpus, warm windows, render branches and proof budgets are used.
 
 ---
@@ -37,6 +37,37 @@ P or T depending on where the root cause lives. The proof layer is chosen from t
 name.
 
 **The 5.5 s Studio replay remains a development smoke check, never acceptance proof.**
+
+### 1.1 When each proof runs (the one owner of these triggers)
+
+L and P are the two stored proofs. T and C are never answered by them: T runs when the change touches the render
+thread, uploads, synchronisation, threads or scheduling; C runs when cost is claimed (an optimisation shows its gain).
+The runs are named by the tool's own flags:
+
+- **Canonical run:** the scoped compare of one admitted take or window (`--recording TAKE [--window NAME --role ROLE
+  --run KEY] --store compare --layers L` or `P`, or `reactivity_plan --case NAME --execute`); the canonical take is
+  the mode's fixed 60 s take (4.1). No acknowledgement flag is needed under an estimated 10 minutes.
+- **`--full`:** the complete admitted set of one mode (`--stored --layers L P`), required when the printed estimate is
+  over 10 minutes or unknown.
+- **`--milestone-reason TEXT`:** required with `--full` when the estimate is over 15 minutes for one mode; it records
+  the milestone decision. A multi-mode run over 30 minutes needs the same lead/operator decision before it starts
+  (14.2; the CLI takes one mode, so that limit is not enforced by the tool).
+
+| Change | Layer | Run | When |
+| --- | --- | --- | --- |
+| Logic, reactivity, settings or packing edit inside one mode | L: the one take or window that can falsify it | Canonical run, scoped | Every edit of the pass; stop at the first differing input |
+| Shader, resource or render edit inside one mode | P: the smallest challenge window or branch sentinel; canonical P is deferred | Canonical run, scoped | Every edit of the pass; canonical P at the end of the pass unless the change is broad |
+| A known challenge regression (for example `samesea`) | The layer that owns it (4.2) | Canonical run, scoped to that window | Every edit that can reach it |
+| Render thread, uploads, synchronisation, threads, scheduling | T (live process); no L or P | Live cadence proof | When the change touches them |
+| One mode's pass ends (its plan boxes pass, `Current_Plan.md` 8.8) | L and P: all admitted material, its canonical P take, challenge windows and sentinels | `--stored --layers L P`, with `--full` over 10 minutes | Once per mode pass, before the merge that closes it, on the module that merges; never after each build |
+| Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L and P, every protected mode, one command per mode | `--stored --layers L P`, `--full`, and `--milestone-reason` over 15 minutes | Once per milestone, never after every agent or build |
+| A mode-local change | Never all modes | The scoped rows above | Always |
+| A change that can touch the OpenGL fallback | The fallback API, explicitly | Scoped, `--apis opengl` | Only then; Vulkan is the routine backend |
+| Sphere | None (intentionally unprotected, 8) | Refused | Never |
+
+A new mode's first admission, and a port's own proof, follow 3, 4 and `Native_Parity_And_Timing_Proof.md` 3. A moved
+hash is investigated at its first differing input or frame before anything else; replacing a reference is never a run
+of this table: it is a re-baseline (9.2).
 
 ---
 
@@ -437,6 +468,35 @@ pixel is opaque.
 
 `Current_Plan.md` (8.3's side-defect follow-up) holds each mode's expectation and status.
 
+### 9.2 Re-baselining: its only ground, who decides, what is recorded (the one owner of this rule)
+
+Re-baselining, replacing a stored L or P reference with `--store capture`, is an extremely rare event (operator,
+11 Dec). Every other document points here.
+
+**The only ground** is a proven fault in the measurement itself, a harness or render-target fault that made the stored
+reference wrong while the product was right. The model is ABI 62's every-frame clear (9.1): the hidden host's target
+never cleared, every P reference summed translucent pixels across frames, and the product never did. Nothing else is
+a ground: not a moved hash from a change that was intended, faster or architecturally different; not a failure nobody
+has attributed; not a new mode, window or sentinel (that is admission, 2.3 and 4); not a driver, Qt or ABI change (a
+compare is permitted across those, 11); not a run that is inconvenient or nondeterministic (no tolerance is
+broadened, 15). An intended product change that moves a reference goes to the operator, who rules on it; 11.1 opens
+only on that ruling.
+
+**Conditions, all required, in this order** (what 9.1 did):
+1. The fault is proven and fixed at its owner (ABI 62, e27a94ff6), and each failing reference's first difference is
+   attributed to it by its fingerprint (9.1 step 2).
+2. The L compare passes first. L is the reactivity guard; a mode whose L fails is not captured, and an L reference is
+   never captured for a fault that cannot move L.
+3. The operator rules, in chat, that the failures are not true failures (9.1 step 2 quotes the 11 Dec ruling).
+
+**Who decides:** the operator. The lead brings the evidence and runs the capture only on that ruling. An agent never
+decides, proposes a capture as its own step, or starts one (15).
+
+**What is recorded:** the operator's ruling with its date; the capture's `--reason` naming the fault, its fixing
+commit or ABI, and this section; the passing L compare receipts; the failing compare's evidence, kept; the old
+references, preserved first (11.1 step 2); the one compare against the published files (11.1 steps 3-4); and the
+changed reference files with their evidence in the commit (11.1 step 5). The procedure itself is 11.1.
+
 ---
 
 ## 10. P readback cost: preserve coverage, reduce transport
@@ -516,9 +576,11 @@ comparison receipt records original and current runtime and OS context. New capt
 historical OS context may be unknown.
 Other incompatible runtime changes require a decision. L remains meaningful because it is not a driver render result.
 
-A re-baseline is explicit (`capture` + reason), never the automatic response to a mismatch.
+A re-baseline is explicit (`capture` + reason), never the automatic response to a mismatch; its ground and who rules are 9.2.
 
 ### 11.1 Replacing readings after an intentional reactivity change
+
+This is the procedure only. Whether a replacement may happen at all, and who rules, is 9.2.
 
 The readings are the stored L/P references, not the local audio or its manifest. Replace only references affected
 by the accepted change. A smoothing/response change normally affects L and P; a shader-only change normally affects
@@ -686,7 +748,8 @@ run.
 
 ## 14. Proof economy and hard budgets
 
-The workflow is deliberately asymmetric: cheap while iterating, complete once when the affected mode is ready.
+The workflow is deliberately asymmetric: cheap while iterating, complete once when the affected mode is ready. Which
+change triggers which run is 1.1; this section keeps the budgets and what each run contains.
 
 ### 14.1 Ordinary development loop
 
@@ -803,8 +866,8 @@ This is deliberately strict because proof that changes its own oracle is not pro
 - broaden a pixel tolerance to make a new run green;
 - classify its newly added mode as Tier 2 by itself.
 
-Promotion, replacement, demotion and re-baselining are explicit lead/operator decisions with reasons committed beside
-the proof definition.
+Promotion, replacement and demotion of material are explicit lead/operator decisions with reasons committed beside
+the proof definition. Re-baselining is the operator's alone (9.2).
 
 ---
 
@@ -1123,8 +1186,7 @@ replacement references had not yet been captured at that boundary; §18.5 owns t
 3. **Finish a mode once.** Run that mode's deterministic complete set, expected in minutes rather than an afternoon.
 4. **Global proof only for global changes.** Driver/Qt/native-core milestones justify broad sweeps; mode-local work does
    not.
-5. **Never turn a mismatch into a new baseline by reflex.** Investigate first. Re-capture only after the behavioral
-   change is intentionally accepted and the reason is recorded.
+5. **Never turn a mismatch into a new baseline by reflex.** Investigate first; re-capture only on 9.2's ground.
 
 Acceptance selects and enables its requested mode explicitly before the production host binding resolves mode
 substitution. An existing activation map is copied and the selected mode enabled; unrelated entries remain intact.

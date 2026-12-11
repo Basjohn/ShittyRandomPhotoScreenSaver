@@ -1,6 +1,6 @@
 # Visualizer Reactivity Authoring Guide
 
-Status: **authoring guidance for reactivity work the operator asks for**. Proof and reference replacement: `Docs/Guides/Fast_Reactivity_Baselines.md` section 11.1.
+Status: **authoring guidance for reactivity work the operator asks for**. Proof triggers and reference replacement: `Docs/Guides/Fast_Reactivity_Baselines.md` sections 1.1 and 9.2.
 
 This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover independently. It does **not** replace a mode's accepted goldens, the stored reactivity references (`Docs/Guides/Fast_Reactivity_Baselines.md`), the Visualizer Presentation guardrail, or an explicitly authored mode-specific contract. Those remain stronger when they are more specific.
 
@@ -546,7 +546,7 @@ from 1.0 and changed resting shells.
 
 ### How to measure Parity+ (all tools are sidecars; production never imports them)
 
-These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (section 1 and 11.1).
+These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (sections 1.1 and 9.2).
 
 ```powershell
 # Floor-ON 2D reference vs the mode's own floor-OFF feed, both recomputed from recorded PCM:

@@ -154,10 +154,9 @@ and diagnostic scripts below are not the routine post-port acceptance set.
 - **Hashes only, the least that stays accurate** (operator, 28 Nov). The long Python-drawn runs are for ports only;
   repeating them on every optimisation pass is waste. An optimisation never redraws Python references, never runs the full-path replay, and reruns only the
   layers its change touches (below). Each layer compares native before against native after by stored digests.
-- **When each layer runs** (operator, 28 Nov). A single optimisation pass or a side feature (rotation, an option, a
-  fix) gets the least proof that shows it works: a visual look, one targeted check, or the digests of the one layer it
-  touches. The hashed set below runs at the end of a full optimisation pass over a mode, not after each change inside it. Port-style parity sets are
-  only for whole-mode ports.
+- **When each layer runs** (operator, 28 Nov): `Fast_Reactivity_Baselines.md` 1.1 owns it. A side feature
+  (rotation, an option, a fix) gets the least proof that shows it works: a visual look, one targeted check, or the
+  digests of the one layer it touches. Port-style parity sets are only for whole-mode ports.
 - **No coverage sampling:** P hashes every frame of all three takes.
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change
   fails, and byte identity is the acceptance.
@@ -170,12 +169,10 @@ and diagnostic scripts below are not the routine post-port acceptance set.
   display placement (not the card's shell or the photograph under it), and the frames after the mode switch are the
   partner's, which the core's admission may reject (counted in the run's output). Proved on Neon Lake, 30 s of
   nightsolong: 81-84 s a run. Evidence: `.artifacts/evidence/visualizers/shockwave_grid/vulkan_native_compare/20261130_*`.
-- **L** reruns if the change touches the simulation, settings or packing, as native before against native after (record,
+- **L, T, C:** when each reruns is the fast guide's 1.1. L compares native before against native after (record,
   settings and block digests per frame; no Python renderer). A logic change also needs Bubble's
   real-music byte-parity lock (`Native_Bubble_Diagnostics.md`, "Optimisation gate"), or the mode's equivalent, plus
   its response tools.
-- **T** reruns whenever the change touches the render thread, uploads, synchronisation, threads or scheduling.
-- **C** shows the gain.
 - **OpenGL multisampled targets are not run-to-run deterministic** (lead, 28 Nov). On this machine's NVIDIA driver,
   translucent blends into a multisampled target differ by at most 1 level between identical runs. A raw-GL script
   reproduces it with no project code, Python's renderer shows it too, and a 1-sample target or Vulkan gives
@@ -343,17 +340,15 @@ orbits or mode switches has a different script identity and cannot stand in for 
 Warm logic and, where required, GPU history begin at input 0; only comparison/readback starts at the fixed window.
 Mutable shipped presets never overwrite a frozen fixture during activation.
 
-An unexplained hash change is investigated at its first differing input/frame. A new capture needs the lead's
-recorded reason; no tolerance is widened and no baseline is regenerated merely because a change was intended to
-optimise. Missing/mutated recordings, incomplete material, changed fixtures and incompatible provenance refuse
+An unexplained hash change is investigated at its first differing input/frame. Whether a reference may be replaced
+(extremely rare, operator only) is `Fast_Reactivity_Baselines.md` 9.2, its procedure 11.1. Missing/mutated recordings,
+incomplete material, changed fixtures and incompatible provenance refuse
 before replay. Audio remains local; committed proof contains identities and non-reconstructable derived data only.
-For an intentional response change, follow the exact preservation/capture/repeat/compare/publication procedure in
-`Fast_Reactivity_Baselines.md` 11.1. Its 18.1–18.2 owns explicit CLI selection and actual resource transport; omitted
+The fast guide's 18.1–18.2 owns explicit CLI selection and actual resource transport; omitted
 or conflicting selectors never authorize extra material. Supporting every adapter does not require running every mode.
 
-During iteration, run the smallest admitted layer/window that can falsify the change. A mode's complete set runs
-once at the end of its pass. Driver/Qt/compiler or broadly shared native-core changes justify milestone sweeps;
-mode-local edits do not. The fast guide owns duration targets, acknowledgements and milestone limits.
+When each layer runs, the complete set per mode pass and the milestone sweeps: the fast guide's 1.1; it also owns
+duration targets, acknowledgements and milestone limits.
 
 T remains the real-process cadence/freshness proof in section 4; hashes do not establish it. In particular,
 `frame_trace_cadence.py` counts raw native draw/swap cycles and resolves actual admitted/drawn logical companions

@@ -306,8 +306,8 @@ Context
   cuts are per-frame GPU and CPU cost, which is what a loaded machine feels; a draw rate under a game's load is measured
   with `--load game60` after the operator's yes.
 - **Accepted reactivity references (operator, 1 Dec; not live work):** use the eight protected High/Vulkan L/P sets and
-  accepted proofing in `Docs/Guides/Fast_Reactivity_Baselines.md`; routine verification selects affected
-  mode/case/layers (`reactivity_plan --case ... --execute`), intentional reading replacement follows section 11.1.
+  accepted proofing in `Docs/Guides/Fast_Reactivity_Baselines.md`; when each run happens: its 1.1; re-baselining
+  (extremely rare, operator only): its 9.2.
   - Sphere remains intentionally unprotected: do not run its response windows, branch admission or replacement captures;
     fullscreen/geometry checks remain separate.
   - L/P/T/C remain separate; timing evidence for new affected changes follows the same guide, without reopening accepted
@@ -629,7 +629,7 @@ Checklist
   clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
   - [ ] The exact-optimisation proof on Vulkan : `owner_render_parity --native --api vulkan`
     refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
-- [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once.
+- [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once (guide 1.1).
 - [ ] 8.9 Lossy levers last, each with stills for the operator. **First Vulkan-specific candidate: Variable Rate Shading
   (VRS)**, after exact attachment/pass waste is removed and before temporal upscaling or blanket scene render-scaling.
   Follow `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 exactly: start with one measured smooth
