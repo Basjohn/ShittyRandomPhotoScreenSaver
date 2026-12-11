@@ -240,15 +240,6 @@ class StudioFraming:
     fill: bool = False
 
 
-def control_condition(control) -> tuple:
-    """A registry control's ``when`` as Studio terms: ((key, (accepted values...)), ...)."""
-    when = getattr(control, "when", None)
-    if not when:
-        return ()
-    terms = (when,) if isinstance(when[0], str) else when
-    return tuple((key, tuple(value) if isinstance(value, tuple) else (value,)) for key, value in terms)
-
-
 def fill_extent(extent, aspect: float) -> tuple[float, float]:
     """``extent`` grown on one axis to ``aspect`` (width / height): never less world than ``extent``."""
     width, height = float(extent[0]), float(extent[1])
@@ -261,7 +252,7 @@ def fill_extent(extent, aspect: float) -> tuple[float, float]:
 
 __all__ = [
     "NavAxis", "RECORDED", "REFERENCE", "SYNTHETIC", "StudioCapabilities", "StudioEvaluator",
-    "StudioFixture", "StudioPreview", "control_condition", "fill_extent",
+    "StudioFixture", "StudioPreview", "fill_extent",
     "StudioFraming", "StudioNavigation",
     "StudioModeAdapter",
 ]

@@ -22,16 +22,15 @@ from types import SimpleNamespace
 from typing import Any, Iterable, Mapping
 
 from core.settings.visualizer_mode_settings import (
-    Choice, Colour, Range, SceneCameraPosition, ScenePath, Slider, Toggle, Triangle, require_mode_settings,
+    SceneCameraPosition, ScenePath, Triangle, require_mode_settings,
 )
 from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import PassRestart
 from ui.studio.registry import studio_title
-from ui.studio.adapter import (RECORDED, REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter,
-                               control_condition)
+from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.schema import (
-    CHOICE, COLOUR, QUIET_PEAK, SCALAR, SWITCH, CardSpec, SceneObject, StudioProperty, StudioSchema, Workspace,
-    WorkspaceColumn,
+    SCALAR, CardSpec, SceneObject, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
+    settings_label, spec_properties,
 )
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
@@ -83,10 +82,6 @@ _GROUP_ICONS = {PATH_GROUP: "move", "View": "view"}
 _AXES = ("X", "Y", "Z")
 
 
-def _label(text: str) -> str:
-    return text.rstrip(":").strip()
-
-
 def _path_bounds() -> tuple[float, float]:
     """The normalized world-box bounds, read back from the canonical path admission itself (it clips)."""
     from core.settings.visualizer_paths import admit_path
@@ -105,7 +100,7 @@ def path_object_id(control) -> str:
 
 def path_object_label(control) -> str:
     # "Light Source -> End:" -> "Light" (the registry's own words before the endpoints).
-    return _label(control.label).split(" Source")[0].strip() or path_object_id(control)
+    return settings_label(control.label).split(" Source")[0].strip() or path_object_id(control)
 
 
 def _admit(controls: Mapping[str, Any], technical: Mapping[str, Any]):
@@ -144,71 +139,48 @@ def hold_share(candidate: Any, previous: Any) -> list[float]:
     return out
 
 
+def _path_rows(control, _label: str, common: dict) -> list[StudioProperty]:
+    """One per-object inspector: the path's six normalized world coordinates (Source, End), in the Path group."""
+    low, high = _path_bounds()
+    scope = path_object_id(control)
+    return [StudioProperty(id=f"{control.key}.{index}", path=(control.key, index),
+                           label=f"{'Source' if index < 3 else 'End'} {_AXES[index % 3]}", workspace="scene",
+                           group=PATH_GROUP, instrument=SCALAR, minimum=low, maximum=high, decimals=3,
+                           tooltip=common["tooltip"], object_scope=scope, targets=(scope,), priority=index,
+                           when=common["when"])
+            for index in range(6)]
+
+
+def _camera_position_rows(control, _label: str, common: dict) -> list[StudioProperty]:
+    """Camera Position as one row per axis the framed camera lets the eye move along."""
+    tooltip = common["tooltip"] or "Normalized camera offset; admitted by the framed camera."
+    return [StudioProperty(id=f"{control.key}.{index}", path=(control.key, index), label=f"Camera {_AXES[index]}",
+                           instrument=SCALAR, minimum=low, maximum=high, decimals=3, **{**common, "tooltip": tooltip})
+            for index, low, high in framed.camera_position_axes(MODE)]
+
+
+def _triangle_rows(control, label: str, common: dict) -> list[StudioProperty]:
+    """A three-way blend as one share per corner (``hold_share`` keeps the edited one)."""
+    tooltip = common["tooltip"] + " Editing one share keeps it; the other two share the rest."
+    return [StudioProperty(id=f"{control.key}.{index}", path=(control.key, index), label=f"{label} · {corner}",
+                           instrument=SCALAR, minimum=0.0, maximum=1.0, decimals=2, **{**common, "tooltip": tooltip})
+            for index, corner in enumerate(control.corners)]
+
+
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props: list[StudioProperty] = []
-    low, high = _path_bounds()
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    for control in spec.body_controls:
-        bucket = control.bucket
-        if not bucket:
-            continue                               # the live view pose: View group below
-        workspace = _BUCKET_WORKSPACE.get(bucket, "look")      # an unplaced new bucket still appears
-        group = titles.get(bucket, bucket)
-        if not isinstance(control, ScenePath) and group not in placed[workspace]:
-            placed[workspace].append(group)
-        text = control.text if isinstance(control, Toggle) else ""        # a checkbox's own words
-        label = _label(control.label) or _label(text) or control.key
-        tooltip = getattr(control, "tooltip", "")
-        common = dict(workspace=workspace, group=group, tooltip=tooltip, when=control_condition(control),
-                      priority=_PRIORITY.get(control.key, 100), icon=_ROW_ICONS.get(control.key[len(PREFIX):], ""))
-        if isinstance(control, ScenePath):
-            # One per-object inspector: the path's six normalized world coordinates (Source, End).
-            scope = path_object_id(control)
-            for index in range(6):
-                end = "Source" if index < 3 else "End"
-                props.append(StudioProperty(
-                    id=f"{control.key}.{index}", path=(control.key, index), label=f"{end} {_AXES[index % 3]}",
-                    workspace="scene", group=PATH_GROUP, instrument=SCALAR, minimum=low, maximum=high, decimals=3,
-                    tooltip=tooltip, object_scope=scope, targets=(scope,), priority=index,
-                    when=common["when"]))
-        elif isinstance(control, SceneCameraPosition):
-            for index, low, high in framed.camera_position_axes(MODE):
-                props.append(StudioProperty(id=f"{control.key}.{index}", path=(control.key, index),
-                                            label=f"Camera {_AXES[index]}", instrument=SCALAR, minimum=low,
-                                            maximum=high, decimals=3, **{**common, "tooltip": tooltip or
-                                                           "Normalized camera offset; admitted by the framed camera."}))
-        elif isinstance(control, Triangle):
-            for index, corner in enumerate(control.corners):
-                props.append(StudioProperty(id=f"{control.key}.{index}", path=(control.key, index),
-                                            label=f"{label} · {corner}", instrument=SCALAR, minimum=0.0, maximum=1.0,
-                                            decimals=2, **{**common, "tooltip": tooltip + " Editing one share keeps "
-                                                           "it; the other two share the rest."}))
-        elif isinstance(control, Range):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=QUIET_PEAK,
-                                        minimum=control.low, maximum=control.high,
-                                        decimals=0 if control.integer else control.decimals, units=control.suffix,
-                                        integer=control.integer, **common))
-        elif isinstance(control, Slider):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=SCALAR,
-                                        minimum=control.low, maximum=control.high,
-                                        decimals=0 if control.integer else control.decimals, units=control.suffix,
-                                        integer=control.integer, **common))
-        elif isinstance(control, Toggle):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=SWITCH,
-                                        **common))
-        elif isinstance(control, Choice):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=CHOICE,
-                                        choices=tuple(control.choices), **common))
-        elif isinstance(control, Colour):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=COLOUR,
-                                        **common))
-        # Any other control type is deliberately not guessed at: the full-coverage test names it.
-    # Live view pose (not body controls): previewed while navigating; the framed camera's navigation keys.
     camera_nav = framed.camera_navigation(MODE, PREFIX)
-    for axis, label in ((camera_nav.orbit_h, "Orbit Turn"), (camera_nav.orbit_v, "Orbit Tilt"),
-                        (camera_nav.dolly, "Zoom"), (camera_nav.pan_x, "Pan X"), (camera_nav.pan_y, "Pan Y")):
+    view_axes = (camera_nav.orbit_h, camera_nav.orbit_v, camera_nav.dolly, camera_nav.pan_x, camera_nav.pan_y)
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY,
+                            icons=_ROW_ICONS, own={axis.key for axis in view_axes},
+                            expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
+                                    Triangle: _triangle_rows})
+    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
+    place_groups(placed, props)
+    placed["scene"] = [group for group in placed["scene"] if group != PATH_GROUP]      # inserted first below
+    # Live view pose (not body controls): previewed while navigating; the framed camera's navigation keys.
+    for axis, label in zip(view_axes, ("Orbit Turn", "Orbit Tilt", "Zoom", "Pan X", "Pan Y")):
         props.append(StudioProperty(id=axis.key, path=(axis.key,), label=label, workspace="camera", group="View",
                                     instrument=SCALAR, minimum=axis.bounds[0], maximum=axis.bounds[1], decimals=3,
                                     view_pose=True,

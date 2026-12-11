@@ -4,11 +4,15 @@ A property addresses one canonical persisted value (``path[0]`` is the settings 
 further elements index into a nested list/dict value). The framework never stores
 mode defaults: ``admit`` is the mode's canonical validator and the hydrated session
 is the only value authority.
+
+``spec_properties`` is the one spec-to-Studio translator: a mode's Settings body controls become Studio properties
+here, under one rule set; an adapter supplies only its bucket map, priorities, icons and its own extra rows.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterable, Mapping
 
 # Instruments the shell knows how to draw. A mode picks one per property; the
 # framework never infers an instrument from the storage shape alone (brief §9).
@@ -62,7 +66,8 @@ class StudioProperty:
     choice_notes: tuple[str, ...] = ()
     # A small glyph name (StudioIcon) shown before the row label where a canonical icon exists.
     icon: str = ""
-    # CHOICE only: the stored value of each choice when it is not the label itself (e.g. 256 for "256 samples").
+    # CHOICE only: the stored value of each choice (e.g. 256 for "256 samples"); empty: the label is the value (a
+    # mode's own row may say so; every spec control's row names its values, ``spec_properties``).
     choice_values: tuple = ()
     # Shown only while every term holds: ((property id, (accepted stored values...)), ...) - the canonical
     # Settings condition (e.g. a control shown only while its feature toggle is on).
@@ -383,11 +388,183 @@ def condition_hidden(schema: StudioSchema, values) -> dict[str, bool]:
     return hidden
 
 
+# ------------------------------------------------------------------------------- spec -> Studio translator
+def settings_label(text: str) -> str:
+    """A Settings row label as a Studio label (its trailing colon dropped)."""
+    return str(text).rstrip(":").strip()
+
+
+def control_condition(control) -> tuple:
+    """A registry control's ``when`` as Studio terms: ((key, (accepted values...)), ...)."""
+    when = getattr(control, "when", None)
+    if not when:
+        return ()
+    terms = (when,) if isinstance(when[0], str) else when
+    return tuple((key, tuple(value) if isinstance(value, tuple) else (value,)) for key, value in terms)
+
+
+def control_available(control) -> bool:
+    """The spec's availability rule (a control's ``availability`` flag, resolved by
+    ``spec_mode_builder.resolve_spec_reference``): a control Settings shows disabled is not editable, so no Studio
+    offers it until its flag is on."""
+    if not getattr(control, "availability", ()):
+        return True
+    from ui.tabs.media.spec_mode_builder import resolve_spec_reference
+    return bool(resolve_spec_reference(control.availability[0]))
+
+
+def _toggle_text(control) -> str:
+    from core.settings.visualizer_mode_settings import Toggle
+    return control.text if isinstance(control, Toggle) else ""
+
+
+def control_label(control, prefix: str) -> str:
+    """The row label: Settings' row label, else a checkbox's own words, else the key's words in Title Case."""
+    return (settings_label(control.label) or settings_label(_toggle_text(control))
+            or control.key[len(prefix):].replace("_", " ").title())
+
+
+def control_tooltip(control, label: str) -> str:
+    """The control's tooltip; a checkbox without one shows its own words unless they already are the row label."""
+    if control.tooltip:
+        return control.tooltip
+    text = _toggle_text(control)
+    return text if settings_label(text) not in ("", label) else ""
+
+
+def slider_decimals(control) -> int:
+    """A slider's (or range's) decimals in stored units: Settings' own, plus the places its display multiplier shifts
+    (sizes shown x1000), and at least two for a percent (stored 0..1)."""
+    if control.integer:
+        return 0
+    multiplier = getattr(control, "display_multiplier", 1.0)
+    extra = max(0, int(round(math.log10(multiplier)))) if multiplier > 1 else 0
+    return max(control.decimals + extra, 2 if control.percent else 0)
+
+
+def choice_entries(control) -> tuple[tuple[str, ...], tuple]:
+    """(shown labels, stored values): Settings' friendly labels over the stored choices, an indexed choice's
+    position, otherwise the choices themselves."""
+    if control.labels:
+        return tuple(control.labels), tuple(control.choices)
+    if control.indexed:
+        return tuple(str(choice) for choice in control.choices), tuple(range(len(control.choices)))
+    return tuple(str(choice) for choice in control.choices), tuple(control.choices)
+
+
+def _spelling(name: str) -> str:
+    return name.replace("colour", "color")
+
+
+def control_bucket(spec, control, prefix: str, owners: Mapping[str, str]) -> str:
+    """The Settings bucket a control is edited in: its own, else that of the Custom row editing it (named in
+    ``owners``, or the row of its name: ``render_mode`` writes ``spectrum_render_mode``); "" when none."""
+    from core.settings.visualizer_mode_settings import Custom
+    if control.bucket:
+        return control.bucket
+    rows = {entry.name: entry for entry in spec.entries if isinstance(entry, Custom) and entry.bucket}
+    name = owners.get(control.key)
+    if name is None:
+        suffix = _spelling(control.key[len(prefix):])
+        name = next((row for row in rows if _spelling(row) == suffix), "")
+    row = rows.get(name)
+    return row.bucket if row is not None else ""
+
+
+def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: str,
+                    priority: Mapping[str, int] | None = None, icons: Mapping[str, str] | None = None,
+                    own: Iterable[str] = (), owners: Mapping[str, str] | None = None,
+                    places: Mapping[str, tuple[str, str]] | None = None,
+                    conditions: Mapping[str, Mapping[str, tuple]] | None = None,
+                    overrides: Mapping[str, Mapping[str, Any]] | None = None,
+                    expand: Mapping[type, Callable[..., Iterable[StudioProperty]]] | None = None,
+                    ) -> list[StudioProperty]:
+    """Every Settings body control of ``spec`` as Studio properties, in registry order (the one translator).
+
+    ``buckets`` maps a Settings bucket to its workspace (the group is the bucket's title) or to (workspace, group); a
+    bucket it does not name lands in ``fallback`` under its own title, so a new bucket's controls still appear.
+    ``priority`` (by key) and ``icons`` (by key suffix) order and mark the rows. ``own`` names the controls the mode
+    builds itself (its view pose, its visual editors); a control whose availability flag is off is not offered.
+    ``owners`` names the Custom row editing a bucketless control (default: the row of its name); ``places`` puts a
+    control in (workspace, group) by key. ``conditions`` adds Settings' hand-written ``when`` / ``when_any`` terms to
+    the registry's; ``overrides`` replaces fields of the control's whole-value row (``label`` also titles its
+    derived rows); ``expand`` builds the rows of a control type the mode owns: ``(control, label, common)`` ->
+    properties, ``common`` holding workspace, group, tooltip, when, when_any, priority and icon.
+
+    A control with no Settings owner, or of a type nobody builds, raises: no Settings control silently vanishes."""
+    from core.settings.visualizer_mode_settings import Choice, Colour, Gradient, Range, Slider, Toggle
+    priority, icons, owners = priority or {}, icons or {}, owners or {}
+    places, conditions, overrides, expand = places or {}, conditions or {}, overrides or {}, expand or {}
+    own = frozenset(own)
+    titles = {bucket.key: bucket.title for bucket in spec.buckets}
+    props: list[StudioProperty] = []
+    for control in spec.body_controls:
+        key = control.key
+        if key in own or not control_available(control):
+            continue
+        if key in places:
+            workspace, group = places[key]
+        else:
+            bucket = control_bucket(spec, control, prefix, owners)
+            if not bucket:
+                raise KeyError(f"{key} has no Settings owner the Studio knows: give it a bucket or a Custom row, "
+                               "place it, or build it as the mode's own row")
+            target = buckets.get(bucket, fallback)
+            workspace, group = (target, titles.get(bucket, bucket)) if isinstance(target, str) else target
+        override = dict(overrides.get(key, {}))
+        label = override.pop("label", None) or control_label(control, prefix)
+        terms = conditions.get(key, {})
+        common = dict(workspace=workspace, group=group, tooltip=control_tooltip(control, label),
+                      when=control_condition(control) + tuple(terms.get("when", ())),
+                      when_any=tuple(terms.get("when_any", ())), priority=priority.get(key, 100),
+                      icon=icons.get(key[len(prefix):], ""))
+        build = next((build for kind, build in expand.items() if isinstance(control, kind)), None)
+        if build is not None:
+            props.extend(build(control, label, common))
+            continue
+        if isinstance(control, Gradient):
+            # Dark / Light endpoints in normalized top-left coordinates (the GradientMapper's four numbers).
+            for index, (end, axis) in enumerate((("Dark", "X"), ("Dark", "Y"), ("Light", "X"), ("Light", "Y"))):
+                props.append(StudioProperty(id=f"{key}.{index}", path=(key, index), label=f"{label} · {end} {axis}",
+                                            instrument=SCALAR, minimum=0.0, maximum=1.0, decimals=2,
+                                            **{**common, "priority": common["priority"] + index, "icon": ""}))
+            continue
+        if isinstance(control, (Range, Slider)):
+            row = dict(instrument=QUIET_PEAK if isinstance(control, Range) else SCALAR, minimum=control.low,
+                       maximum=control.high, decimals=slider_decimals(control),
+                       units="" if control.percent else control.suffix, integer=control.integer)
+        elif isinstance(control, Toggle):
+            row = dict(instrument=SWITCH)
+        elif isinstance(control, Choice):
+            shown, stored = choice_entries(control)
+            row = dict(instrument=CHOICE, choices=shown, choice_values=stored)
+        elif isinstance(control, Colour):
+            row = dict(instrument=COLOUR)
+        else:
+            raise TypeError(f"{key} is a {type(control).__name__} no Studio row builds: expand it or build it as the "
+                            "mode's own row")
+        props.append(StudioProperty(id=key, path=(key,), label=label, **{**common, **row, **override}))
+        if isinstance(control, Colour) and control.alpha:
+            props.append(StudioProperty(id=f"{key}.3", path=(key, 3), label=f"{label} Opacity", instrument=SCALAR,
+                                        minimum=0.0, maximum=255.0, decimals=0, integer=True,
+                                        **{**common, "priority": common["priority"] + 1, "icon": ""}))
+    return props
+
+
+def place_groups(placed: dict[str, list[str]], props: Iterable[StudioProperty]) -> None:
+    """Each property's group under its workspace in ``placed``, in first-appearance order."""
+    for prop in props:
+        groups = placed[prop.workspace]
+        if prop.group not in groups:
+            groups.append(prop.group)
+
+
 __all__ = [
     "RESPONSE_PANEL", "WorkspaceColumn",
     "CardSpec", "GRADIENT", "LifecycleSpec", "StudioPreset",
     "ResponseCell", "ResponseSource", "ResponseTarget", "StudioResponse",
     "CHOICE", "COLOUR", "COUNT", "INSTRUMENTS", "QUIET_PEAK", "SCALAR", "SHAPE", "SHAPE_BANDS", "SHAPE_BLEND",
     "SWITCH", "SceneObject", "ShapeLayout", "ShapeSpec", "StudioAction", "StudioProperty", "StudioSchema",
-    "Workspace", "condition_hidden",
+    "Workspace", "choice_entries", "condition_hidden", "control_available", "control_bucket", "control_condition",
+    "control_label", "control_tooltip", "place_groups", "settings_label", "slider_decimals", "spec_properties",
 ]

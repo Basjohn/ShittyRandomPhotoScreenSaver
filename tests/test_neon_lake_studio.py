@@ -212,7 +212,7 @@ def test_coverage_check_detects_a_missing_control_negative_control():
 def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
     """Every slider is one bounded scalar (Neon Lake has no quiet/peak interval: no ``Range`` control), switches,
     choices with the registry's stored values, colours with an opacity row where the registry stores alpha."""
-    from ui.studio.adapter import control_condition
+    from ui.studio.schema import control_condition
     from ui.studio.schema import QUIET_PEAK
     schema = build_schema()
     view = {a.key for a in (lambda n: (n.orbit_h, n.orbit_v, n.dolly, n.pan_x, n.pan_y))(

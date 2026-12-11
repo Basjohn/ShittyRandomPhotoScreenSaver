@@ -199,7 +199,7 @@ def test_coverage_check_detects_a_missing_control_negative_control():
 
 def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
     schema = build_schema()
-    from ui.studio.adapter import control_condition
+    from ui.studio.schema import control_condition
     for control in spec().body_controls:
         prop = schema.find(control.key)
         if isinstance(control, Slider):

@@ -18,24 +18,17 @@ process RNG is never touched.
 """
 from __future__ import annotations
 
-import dataclasses
 import math
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
-from core.settings.visualizer_mode_settings import (
-    Choice, Colour, Custom, Gradient, Slider, Toggle, require_mode_settings,
-)
+from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio import clip_loop, framed
 from widgets.spotify_visualizer.bubble_viewport_profile import BUBBLE_CARD_CAPACITY
 from ui.studio.exact_replay import PassRestart
 from ui.studio.registry import studio_title
-from ui.studio.adapter import (
-    RECORDED, REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter, control_condition,
-)
-from ui.studio.schema import (
-    CHOICE, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn,
-)
+from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
+from ui.studio.schema import StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties
 from ui.studio.technical import (RAINBOW_GROUP, TECHNICAL_GROUP, admit_rainbow, admit_technical, rainbow_properties,
                                  technical_properties)
 
@@ -75,6 +68,7 @@ _ROW_ICONS = {"big_count": "dots", "small_count": "dots", "big_size_max": "heigh
               "outline_color": "colour", "trail_strength": "strand", "rotation_amount": "roll"}
 _AXES = ("X", "Y")
 DRIFT = PREFIX + "drift_direction"
+SWIRL_ROW = "swirl"                   # Settings' Swirl row (Custom) writes the bucketless drift direction
 STREAM = PREFIX + "stream_direction"
 GRADIENT_DIRECTION, GRADIENT_ENDPOINTS, GRADIENT_CUSTOM = PREFIX + "gradient_direction", PREFIX + "gradient_endpoints", "custom"
 # Settings' Particles rule: a population's size, density, direction and colour show while any of its toggles is on
@@ -107,84 +101,13 @@ def _follow(key: str, value: Any, values: Mapping[str, Any]) -> dict:
     return {}
 
 
-def _label(text: str) -> str:
-    return str(text).rstrip(":").strip()
-
-
-def _choice_entries(control: Choice) -> tuple[tuple[str, ...], tuple]:
-    """(shown labels, stored values): a labelled choice stores its value, an indexed one its index."""
-    if control.labels:
-        return tuple(control.labels), tuple(control.choices)
-    if control.indexed:
-        return tuple(control.choices), tuple(range(len(control.choices)))
-    return tuple(control.choices), ()
-
-
-def _custom_controls(spec) -> dict[str, str]:
-    """Controls with no bucket of their own, edited in Settings by the mode's Custom row (Bubble's Swirl row
-    writes ``bubble_drift_direction``): key -> that row's bucket. The coverage test proves every one is reached."""
-    rows = [entry for entry in spec.entries if isinstance(entry, Custom) and entry.bucket]
-    if not rows:
-        return {}
-    return {control.key: rows[0].bucket for control in spec.controls if not control.bucket}
-
-
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props: list[StudioProperty] = []
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY,
+                            icons=_ROW_ICONS, owners={DRIFT: SWIRL_ROW}, conditions=_extra_conditions(spec))
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    customs = _custom_controls(spec)
-    conditions_of = _extra_conditions(spec)
-    for control in spec.body_controls:
-        bucket = control.bucket or customs.get(control.key, "")
-        if not bucket:
-            continue
-        workspace = _BUCKET_WORKSPACE.get(bucket, "look")       # an unplaced new bucket still appears
-        group = titles.get(bucket, bucket)
-        if group not in placed[workspace]:
-            placed[workspace].append(group)
-        text = getattr(control, "text", "") if isinstance(control, Toggle) else ""
-        label = _label(control.label) or _label(text) or control.key
-        if not control.label and control.key in customs:
-            label = "Drift Direction"                                # the Custom row's own title
-        tooltip = getattr(control, "tooltip", "")
-        conditions = conditions_of.get(control.key, {})
-        common = dict(workspace=workspace, group=group, tooltip=tooltip,
-                      when=control_condition(control) + conditions.get("when", ()),
-                      when_any=conditions.get("when_any", ()),
-                      priority=_PRIORITY.get(control.key, 100), icon=_ROW_ICONS.get(control.key[len(PREFIX):], ""))
-        if isinstance(control, Slider):
-            # Stored values are shown; a Settings display multiplier (sizes x1000) becomes extra decimals.
-            extra = max(0, int(round(math.log10(control.display_multiplier)))) if control.display_multiplier > 1 else 0
-            decimals = 0 if control.integer else max(control.decimals + extra, 2 if control.percent else 0)
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=SCALAR,
-                                        minimum=control.low, maximum=control.high,
-                                        decimals=decimals, units="" if control.percent else control.suffix,
-                                        integer=control.integer, **common))
-        elif isinstance(control, Toggle):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=SWITCH,
-                                        **common))
-        elif isinstance(control, Choice):
-            shown, stored = _choice_entries(control)
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=CHOICE,
-                                        choices=shown, choice_values=stored, **common))
-        elif isinstance(control, Colour):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=COLOUR,
-                                        **common))
-            if control.alpha:
-                props.append(StudioProperty(id=f"{control.key}.3", path=(control.key, 3),
-                                            label=f"{label} Opacity", instrument=SCALAR, minimum=0.0,
-                                            maximum=255.0, decimals=0, integer=True,
-                                            **{**common, "priority": common["priority"] + 1, "icon": ""}))
-        elif isinstance(control, Gradient):
-            # Dark / Light endpoints in normalized top-left coordinates (the GradientMapper's four numbers).
-            for index, (end, axis) in enumerate((("Dark", "X"), ("Dark", "Y"), ("Light", "X"), ("Light", "Y"))):
-                props.append(StudioProperty(id=f"{control.key}.{index}", path=(control.key, index),
-                                            label=f"{label} · {end} {axis}", instrument=SCALAR, minimum=0.0,
-                                            maximum=1.0, decimals=2,
-                                            **{**common, "priority": common["priority"] + index, "icon": ""}))
-        # Any other control type is deliberately not guessed at: the coverage test names it.
+    place_groups(placed, props)
     rainbow = rainbow_properties(MODE, workspace="look", subject="the bubbles' colours")
     props.extend(rainbow.values())
     if rainbow:

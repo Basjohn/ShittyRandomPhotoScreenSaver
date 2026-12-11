@@ -37,13 +37,14 @@ import math
 from functools import cache
 from typing import Any, Callable, Mapping
 
-from core.settings.visualizer_mode_settings import Choice, Colour, Slider, Toggle, require_mode_settings
+from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
-from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter, control_condition
+from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode
 from ui.studio.schema import (
     CHOICE, COLOUR, COUNT, SCALAR, SWITCH, StudioAction, StudioProperty, StudioSchema, Workspace, WorkspaceColumn,
+    place_groups, spec_properties,
 )
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
@@ -85,10 +86,6 @@ _LAYER_ROWS = {"enabled": ("Enabled", 0, ""), "power": ("Power", 1, "bolt"), "of
 # Each layer's trace channels ("<Layer> Body", ...); body and accent are traced over the solver's own body top and
 # accent room (read in ``DevCurveStudioEvaluator.measurements``).
 TRACE_LAYERS = ("Body", "Accent", "Swell")
-
-
-def _label(text: str) -> str:
-    return str(text).rstrip(":").strip()
 
 
 # DevCurve's layers in their stored order, their titles and the row tooltips (formerly Settings' Shaper).
@@ -311,40 +308,16 @@ def _layer_properties(name: str, add: Callable[..., None]) -> None:
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props: list[StudioProperty] = []
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="finish", priority=_PRIORITY,
+                            icons=_ROW_ICONS)
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
+    place_groups(placed, props)
 
     def add(prop_id, path, label, workspace, group, instrument, **extra):
         if group not in placed[workspace]:
             placed[workspace].append(group)
         props.append(StudioProperty(id=prop_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
-
-    for control in spec.body_controls:
-        if not control.bucket:
-            continue                              # (none today: the coverage test names any that appear)
-        workspace = _BUCKET_WORKSPACE.get(control.bucket, "finish")   # an unplaced new bucket still appears
-        group = titles.get(control.bucket, control.bucket)
-        text = control.text if isinstance(control, Toggle) else ""
-        label = _label(control.label) or _label(text) or control.key
-        common = dict(tooltip=getattr(control, "tooltip", ""), when=control_condition(control),
-                      priority=_PRIORITY.get(control.key, 100), icon=_ROW_ICONS.get(control.key[len(PREFIX):], ""))
-        if isinstance(control, Slider):
-            decimals = 0 if control.integer else max(control.decimals, 2)
-            add(control.key, (control.key,), label, workspace, group, SCALAR, minimum=control.low,
-                maximum=control.high, decimals=decimals, units="" if control.percent else control.suffix,
-                integer=control.integer, **common)
-        elif isinstance(control, Toggle):
-            add(control.key, (control.key,), label, workspace, group, SWITCH, **common)
-        elif isinstance(control, Choice):
-            shown = tuple(control.labels or control.choices)
-            stored = tuple(control.choices) if control.labels else (
-                tuple(range(len(control.choices))) if control.indexed else ())
-            add(control.key, (control.key,), label, workspace, group, CHOICE, choices=shown, choice_values=stored,
-                **common)
-        elif isinstance(control, Colour):
-            add(control.key, (control.key,), label, workspace, group, COLOUR, **common)
-        # Any other control type is deliberately not guessed at: the full-coverage test names it.
 
     # The Shaper bucket: the stored edit layer, then one group per layer.
     shaper = titles.get("shaper", "Shaper")

@@ -178,7 +178,7 @@ def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
     """Every slider is one bounded scalar (Oscilloscope has no quiet/peak interval: no ``Range`` control), choices
     carry the registry's stored values, colours have an opacity row exactly where the registry stores alpha, and
     every row keeps the registry's condition (Phase Delay only for Phase, the graticule colour only with a scale)."""
-    from ui.studio.adapter import control_condition
+    from ui.studio.schema import control_condition
     from ui.studio.schema import QUIET_PEAK
     schema = build_schema()
     for control in spec().body_controls:
