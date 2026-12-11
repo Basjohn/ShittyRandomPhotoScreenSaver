@@ -387,6 +387,52 @@ differences, or more than the allowance, still fail. Today: Waveform, 2 frames (
 1406 of the canonical take, about 1 play in 4; synchronisation validation with shader accesses found no hazard and its
 negative control found 12). Every other mode stays byte identity.
 
+### 9.1 What a P frame is, and references captured before ABI 62
+
+**What P hashes.** `native_stream_player.py` draws each delivery in the native core's hidden host
+(`core.hidden_host`) and hashes the frame `scene.read(card)` returns: Qt Quick's composed frame of the native item
+alone, over a bare transparent root (`SCENE_QML`; Spectrum's own scene the same; "the player's alpha belongs to the
+native item"). The product's card fill, shadow and frame are Qt Quick items (`Docs/Architecture/Compositor_Architecture.md`),
+so they are not in the frame: wherever a carded mode draws nothing, its P frame is alpha 0, and every pixel a mode
+leaves below alpha 255 (a translucent sky, a glow over nothing, an antialiased edge) is judged as the mode drew it.
+The core clears its own surface at every drawn record. The product's window clears its swapchain image every frame,
+and the Studio draws over an opaque backing (`ui/studio/native_viewport.py`, `SCENE_BACKING`).
+
+**Before ABI 62 the hidden host never cleared.** From the hidden host's first form (13 Nov, a137e1087) until ABI 62
+(e27a94ff6, 8 Dec), its Qt Quick target was made with `PreserveColorContents`, so Qt Quick's clear never ran. Each
+frame blended the item's premultiplied content over the previous frame. An opaque pixel was overwritten and stayed
+exact. A pixel below alpha 255 summed every earlier frame's light: alpha tends to 1 - (1 - a)^n and colour to c / a,
+stopping at 254 or 255. An alpha-0 pixel kept whatever any earlier frame had left there. The sums are deterministic,
+so every capture's repeat agreed and nothing flagged them. Neon Lake's sky (alpha 94) showed it: at input 600 its
+frame held only alpha 0, 254 and 255, and 177 graded values once cleared
+(`.artifacts/evidence/visualizers/msaa_2x_vs_4x/20261208/fringe/`). Every stored P reference on 11 Dec was captured
+before 62. Each one holds those sums wherever its mode leaves pixels below alpha 255, and is exact wherever every
+pixel is opaque.
+
+**What this changes, and what it does not.**
+- L is untouched. Its digests are records, settings, card, packed blocks and geometry, made without rendering; ABI 62
+  changed only the hidden host's target and a log line. No L reference is compared or replaced for it.
+- A P reference re-taken for ABI 62 is a measurement correction, not a reactivity re-baseline. The product's pixels
+  never held the sum.
+- Section 11's rule still holds: a P mismatch on the 62 module is investigated before anything is captured.
+
+**The re-proof, P only, one mode at a time:**
+1. Compare the mode's stored P on the 62 module (`--store compare --layers P --apis vulkan`). A pass ends it: the
+   mode's frames are opaque wherever it ever drew.
+2. A failure is attributed against an ABI 61 module rebuilt from e27a94ff6's parent, whose core differs from 62 only
+   by the clear.
+   - The 61 module must reproduce the stored hashes. If it does not, something since the capture moved P, and that
+     is a defect to attribute first.
+   - In the first differing frames, every pixel that differs between 61 and 62 must be one the 62 frame holds below
+     alpha 255.
+   - A difference at an opaque pixel is a defect: stop.
+3. Capture only the modes that pass step 2: `--store capture --layers P --apis vulkan`, the reason naming ABI 62
+   (e27a94ff6) and this section. Then compare once against the published files (section 11.1, steps 3-5).
+4. A decision that rested on a stream-player still of a pixel below alpha 255 before 62 is re-taken from 62 stills.
+   Example: the 8 Dec 2x-against-4x MSAA figures for Neon Lake and Extruded Spectrum.
+
+`Current_Plan.md` (8.3's side-defect follow-up) holds each mode's expectation and status.
+
 ---
 
 ## 10. P readback cost: preserve coverage, reduce transport

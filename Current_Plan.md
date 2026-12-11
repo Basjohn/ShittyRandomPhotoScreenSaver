@@ -490,10 +490,24 @@ Checklist
     hidden host's Qt Quick target (harness stills only; the product never showed it), fixed at the owner in ABI 62
     (e27a94ff6: the target clears every frame as a window's does) and confirmed on Neon Lake's input 600 (alpha graded
     again, no saturated alpha-0 pixel, no band; evidence `visualizers/msaa_2x_vs_4x/20261208/fringe/abi62_confirm_results.txt`
-    and its contact sheets). Left: every P and L store compared on the ABI 62 module; a store that now differs only
-    where its frames hold translucent pixels is re-baselined (its frames change by design; the reason names ABI 62 and
-    this box), any other difference is a defect. Then a decision that rested on a translucent still over a transparent
-    root since the player's root became transparent is re-taken.
+    and its contact sheets). Left: the P re-proof, P only, by the method in `Docs/Guides/Fast_Reactivity_Baselines.md`
+    section 9.1. L cannot move: it does not render. That is a measurement correction, not a reactivity re-baseline.
+    Every P reference predates 62 and was taken through a target that never cleared, with no card fill under the item.
+    Expectations (lead, 11 Dec, from the code and history; the compare decides):
+    - Neon Lake (192 P runs): proved to differ. Its sky is alpha 94, and its stored frames hold only alpha 0, 254
+      and 255.
+    - Spectrum, Oscilloscope, Bubble and Spline Curve (captured 1-2 Dec on ABI 57): carded, with alpha 0 wherever they
+      draw nothing in the harness, so expected to differ wherever their content moves. About 60 render and logic
+      commits since their capture also reach P, so the ABI 61 module decides which change moved what.
+    - Extruded Spectrum (22 runs): frameless over a transparent root, so expected to differ.
+    - Extruded Bubble and Waveform: expected to pass. EB's formation-fix compare changed exactly one frame without
+      carrying on, and Waveform's speckle never carries on, so both are opaque where their pixels moved.
+    - Sphere: no store.
+    The only change since the 8 Dec captures (EB, Extruded Spectrum, Neon Lake, Waveform; 19:30-21:21) that touches
+    visualizer logic or rendering is 62 itself. Its prerequisite is an ABI 61 module rebuilt from e27a94ff6's parent
+    (GitHub, into a side folder, never over `release/native_module`; the original run's artifact is gone). Then
+    the 8 Dec 2x-against-4x MSAA stills for Neon Lake and Extruded Spectrum are re-taken on 62 before 2x stands for
+    them.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
@@ -551,9 +565,8 @@ Checklist
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
-  1. The ABI 62 store pass (8.3's side-defect follow-up): the hidden host's Qt target clears every frame since
-     e27a94ff6 (confirmed on Neon Lake), so every P and L store is compared on the 62 module and those differing
-     only at translucent pixels are re-baselined.
+  1. The ABI 62 P re-proof (8.3's side-defect follow-up; method `Fast_Reactivity_Baselines.md` section 9.1): P only,
+     L untouched, on the operator's go (11 Dec).
   2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer's kept copy is
      `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
   3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
@@ -794,6 +807,9 @@ Checklist
   so it ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
   `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for
   an unowned file; its build proof joins the next build worth making (section 5's frozen release gate).
+- [ ] `ui/studio/bubble_adapter.py`'s comment cites `Docs/Guardrails/Bubble_Temporal_Fidelity.md`, deleted 11 Dec
+  (operator: an outdated design next to the reactivity proofs). Repoint or drop it at the next code change in that
+  file.
 
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 
