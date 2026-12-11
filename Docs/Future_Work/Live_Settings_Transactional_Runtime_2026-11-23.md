@@ -23,8 +23,7 @@ each against a fresh start's result with negative controls. No physical-display,
 acceptance yet: `Current_Plan.md` 1B.8 owns the native opening-before-first-reveal check, L5-j's GitHub-built frozen
 build and the lead's real-window pass. As built, route inventory and evidence:
 `Docs/Future_Work/Live_Settings_L2_Readiness.md`.
-Secure/Winlogon/unknown-desktop request, exit and handoff policy and strict interactive checks for account/browser
-flows remain binding. Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
+The secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule remain binding: `Spec.md`, Live Settings (the one owner).
 
 **Reading rule:** sections below retain the original target design and baseline inventory. Verify every
 "currently" statement against the live owner before implementation; the November destructive route is no longer
