@@ -147,7 +147,12 @@ Steps
      second, Neon Lake 89.6; step 8's attribution); under a game's load it is 8.W (c).
    - [ ] The first-entry resource work on the GUI edge: Waveform's floor PNG/slope decode and Shockwave Grid's basin mesh
      (83 ms at most, R-281). Move each off the GUI edge at its owner and prove the switch's longest GUI stall before and
-     after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched.
+     after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched. Also at
+     its owner (attribution of 11 Nov, evidence `native_core/20261111_attribution/neon_main_memory_traced.json`):
+     `basin_mesh_vertices`' `@lru_cache(maxsize=8)` keeps the basin's triangle coordinates as Python tuples after
+     the upload (22.57 MB at the Guided Setup preview's 189 x 126 cells, plus 1.90 MB for `basin_mesh_points`; 23.69 and
+     30.29 MB for the larger painted-reach keys, up to eight kept); the renderer already holds the uploaded mesh, so
+     the cache saves nothing per frame: drop it, keep one entry, or build a float32 array the upload takes directly.
 7. **Window motion for Settings and the Studio**: closed 8 Dec (operator: "Very good! Give Studio exit a slightly
    longer fade 150ms and otherwise perfect. We can move on."). Owners: Spec.md "Window Motion" (the keys, Settings'
    fade and slide), `Docs/Reference/Visualizer_Studio.md` section 4 (the Studio's reveal and fades, its exit 150 ms),
@@ -925,7 +930,7 @@ Checklist
 - Decisions with their reasons: `Docs/Future_Work/Native_Core_P3_Decisions.md` (D1 to D11 decided) and
   `Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md` (its 12 Nov addendum says what is superseded).
 - Records: P1 `Native_Core_P1_Spike.md`; P2 `Native_Core_P2_Engine_Design.md`,
-  `Native_Core_P2_Phase_Boundary_Audit.md`, `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md`; attribution baseline
+  `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md` (the P2 audit records were deleted 11 Dec 2026; in git history); attribution baseline
   `tools/baselines/overhead/2026-11-11_4658981b.json`.
 - Research outside the repository: `D:\Temp\Scratch\SRPSS\research\20261112\native_core_capability_matrix.md` (which
   mode uses what) and `native_core_qrhi_gaps_and_conventions.md` (every OpenGL dependency with its routes; the
@@ -2311,8 +2316,8 @@ Other lead runs:
 
 **Context**
 
-- Reference: `verify_compile.py` and `.github/tools/linux_smoke_dist.py` are retired; caller evidence:
-  `Docs/Audits/Workflow_Pins_And_Dead_Tools_2026-12-05.md`. Both stay in git history.
+- Reference: `verify_compile.py` and `.github/tools/linux_smoke_dist.py` are retired (caller evidence: the 5 Dec
+  workflow-pins audit, deleted 11 Dec). Both stay in git history.
 - The medium and low Tooling.md rows stay unless a caller check proves them dead.
 - Harness and tooling audit (operator asked, 6 Dec; static, nothing run): full table in
   `.artifacts/audits/tooling_audit_20261206.md`. Every delete or merge removes its Tooling.md row in the same commit
@@ -2497,7 +2502,9 @@ Other lead runs:
   are unchanged.
 - The IMAP save commits at one point (temp sibling, then `os.replace`); a `plain::` OAuth token file is refused
   before any unpickle on every platform and left untouched.
-- Record: `Docs/Audits/Linux_Credential_Audit_Corrections_2026-12-05.md`.
+- Record: the 5 Dec credential audit corrections (deleted 11 Dec; fixes `d30b8371b`, `daacb896a`, `8ef89c3ee`,
+  `dda1edad7`, gate 149 passed, evidence `.artifacts/evidence/tests/credentials/20261205_audit_fixes/`); contracts in
+  `core/gmail/imap_credentials.py`, `core/windows/dpapi.py` and `Docs/Architecture/Persisted_Input_Compatibility.md`.
 
 - [ ] Windows credential publication: Steam credentials and the direct OAuth token write still use a fixed
   `.tmp` path. Move both to the IMAP save's temp-sibling-and-replace commit point. Independent
@@ -2642,7 +2649,7 @@ Other lead runs:
   and a dispatch is sized to finish inside a usage window.
 - The native core's state and tracks are in item 8b ("Order").
 - Landed slices live in `Docs/Reference/Architecture_Checklist.md` (AC-01 to AC-12, A-xx audit ids),
-  `Docs/Audits/Settings_SSOT_Audit_2026-11-07.md` (AC-17 to AC-23), `Docs/Reference/Benchmarks.md` ("Recorded sessions")
+  (AC-17 to AC-23: its Tier S "Resolution"), `Docs/Reference/Benchmarks.md` ("Recorded sessions")
   and the Historical Bugs records.
 - **Dispatch guard:** decomposition is part of the brief, not left for the implementer to infer. For a risky task,
   the lead records one owner/invariant set and one acceptance receipt per slice.
@@ -2973,7 +2980,6 @@ Other lead runs:
 **Context**
 
 - Durable behaviour: `Docs/Reference/Visualizer_Studio.md`; evidence:
-  `Docs/Audits/Studio_Camera_And_Fullscreen_Overlay_Self_Audit_2026-11-09.md` and
   `Docs/Historical_Bugs/R-182_Installed_Preset_Files_Lacked_User_Modify_Permission.md`.
 - Source-level file/Qt checks do not establish installed ACLs; the frozen run of 1B.14 covers the artifact, not an
   installed ProgramData tree.

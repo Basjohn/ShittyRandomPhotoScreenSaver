@@ -2,8 +2,9 @@
 
 **Accepted baseline.** Extruded Bubble and its later scoped drift/viewport/ray follow-up are closed. This folder is the
 durable target/investigation/regression reference; reopen only a concrete reproduced defect. The accepted follow-up contract
-lives in [Motion, reactivity and viewport plan](Motion_Reactivity_Viewport_Plan.md), performance findings in
-`Docs/Audits/EB_Performance_Investigation_2026-10-29.md`, and the explicitly deferred vectorised rewrite in `Future_Work.md`.
+lives in [Motion, reactivity and viewport plan](Motion_Reactivity_Viewport_Plan.md), the performance investigation's
+acceptance rules below (the investigation itself, closed 31 Oct, was deleted 11 Dec and is in git history), and the
+explicitly deferred vectorised rewrite in `Future_Work.md`.
 
 The dated notices below are historical evidence. They do not restore the retired recovery queue or imply that an old
 source-level defect remains present today. [Additional source-audit findings and falsifiers](Additional_Source_Audit_2026-10-22.md)
@@ -26,6 +27,13 @@ A Qt-free [projection/near gate probe](../../../tools/visualizer_replay/extruded
 is numerical attribution only. Earlier camera, material, judder and reaction failures are not closed by the scoped P1 idle review.
 New work enters `Current_Plan.md` only when a concrete EB regression is reproduced. Earlier rejected native results remain in the ledger; the scoped P1 idle review above supersedes only its shown appearance. A physical world and passing checks do not establish spherical
 glass, depth, musical response or parity with these targets.
+
+## Performance acceptance rules (moved from the closed 29 Oct performance investigation, 11 Dec 2026)
+
+- Preserve existing EB appearance, underwater scattering, glass, highlights, blur, reflections, motion history, composition, musical response, breathing, identity, continuity, fade, and frame pacing. No reduced simulation precision/rate, particle counts, sample counts, resolution or quality as a *claimed* optimization. Such reductions may be used temporarily as diagnostic ablations only; restore them.
+- **Lossless implementation improvements are unconditional implementation work, not user-facing quality knobs.** If the accepted result can be produced more cheaply with no meaningful fidelity/reactivity loss, make that the implementation and measure it; do not hide it behind a new setting.
+- **Fidelity/performance controls are a secondary deliverable, never an optimization escape hatch.** First exhaust and measure no-visible-loss improvements for the affected subsystem. Adding or planning a quality control does **not** close that subsystem's performance investigation; the accepted High/reference path must still be optimized independently.
+- Any measured, worthwhile fidelity/performance trade-off that the operator chooses to expose belongs in **Settings → 3D Visualizers** under that visualizer's **Custom** quality option. Keep Auto/High/Balanced/Performance uncluttered; show subordinate controls conditionally only when Custom is selected (or within an equivalent compact per-visualizer reveal), so future 3D visualizers do not turn the tab into a permanent wall of controls. Preserve one Settings/capability/CUSTOM ownership path rather than adding EB-local UI authority.
 
 ## Slim GODZIP resource boundary (current handoff)
 

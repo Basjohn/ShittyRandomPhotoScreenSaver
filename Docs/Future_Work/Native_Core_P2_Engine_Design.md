@@ -4,7 +4,7 @@ P2 of the [Graphics Backend Decision](Graphics_Backend_Decision_2026-11-05.md) a
 logical tick leaves the main process, so the GUI and render threads stop competing with it for the GIL. P1 (the native
 toolchain) is [GO with conditions](Native_Core_P1_Spike.md); P2 needs none of P1's downloads and does not wait for them.
 P3 (the native render core) reads P2's packets straight from shared memory, so P2 fixes the packet ABI P3 builds on.
-Audited 8 Nov: [Native_Core_P2_Audit.md](Native_Core_P2_Audit.md) (two open critical findings in the cross-process
+Audited 8 Nov (the audit was deleted 11 Dec 2026; in git history; two critical findings in the cross-process
 wake and the seqlock reader, the gates' coverage, the main-process cost of the snapshot path, work order 5's gaps).
 
 ## What runs where today (source audit, main e885f896 + 7 Nov)
@@ -269,7 +269,7 @@ are specified above.
    on production DSP for all nine modes, in process and in a `WorkerType.VISUALIZER` process. Mutations caught: no
    scheduler replay (Bubble), no onsets (Extruded Bubble), no spectrum (Sphere), the main side declaring no samples
    (Oscilloscope).
-   **Independent audit (8 Nov, `Native_Core_P2_Audit.md`):** fixed the same day: C1 (wake: one byte per publish across
+   **Independent audit (8 Nov; the audit file was deleted 11 Dec 2026):** fixed the same day: C1 (wake: one byte per publish across
    processes; a free-running writer stranded the reader after frame 7 on the old edge rule), C2 (seqlock read order:
    `sequence_end` first, `sequence_begin` last; an interleaved overwrite was accepted torn), H3a, H4, H6, M2. Open:
    4b, 4c and 5 below.
@@ -428,7 +428,7 @@ are specified above.
      - *Left for work order 5:* production wiring of these controls (the worker's own cadence, latest-wins
        application, the main-side mailbox clear on park, fail-closed fades), and Bubble's own generator (A2-M2; done in
        5.6).
-   - **Slice 2 follow-ups (8 Nov): checkpoint audit 4's open findings** (`Native_Core_P2_Audit.md`, "Checkpoint audit
+   - **Slice 2 follow-ups (8 Nov): checkpoint audit 4's open findings** (the P2 audit, "Checkpoint audit
      4"; A4-M1 landed first on main, e66644c1; A4-M5's evidence copied to the cited paths):
      - *A4-H1, one owner for activation and the engine edges:* `widgets/spotify_visualizer/logical_edges.py` (QtCore at
        most at import time, in the import-weight probe; a configuration loads QtGui at call time, A5-L2 below) holds the sequences once and both hosts call them:
@@ -480,7 +480,7 @@ are specified above.
        live off-steady, worker, packet ABI / mailbox, snapshot, codec, import weight). Not re-run: the whole-clip
        gates (the activation now drops logical mode states as production does, so a switch-back's frames differ from
        the slice 2 report; both sides of the in-process vs worker comparison run the same code).
-   - **Checkpoint audit 5 follow-ups (8 Nov)** (`Native_Core_P2_Audit.md`, "Checkpoint audit 5"; A5-M1 landed first on
+   - **Checkpoint audit 5 follow-ups (8 Nov)** (the P2 audit, "Checkpoint audit 5"; A5-M1 landed first on
      main, b1baa58c: the spectrum demand withdrawn):
      - *A5-M2, the configure edge is the owner's:* `logical_edges.configure_logical_controller` is the owner's
        `configure` (the activation's resolved inputs recorded by `record_activation_inputs`, the one recording step the
@@ -1860,7 +1860,7 @@ are specified above.
 
 ## 11 Nov reconciliation (audit M4, M5, L2-L5, the POSIX transfer lifetime)
 
-Details, numbers and tests for each item: `Native_Core_P2_Phase_Boundary_Audit.md`, "11 Nov". What changes in this
+Details, numbers and tests for each item: the phase-boundary audit, "11 Nov" (deleted 11 Dec 2026; in git history). What changes in this
 design:
 
 - **Gate 2 record.** Method: `tools/visualizer_replay/owner_render_parity.py`. The real owner on each path over the

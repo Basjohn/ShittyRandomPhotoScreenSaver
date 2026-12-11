@@ -2,9 +2,33 @@
 
 Current owner reference for the reusable in-process authoring Studio (`ui/studio/`). It records what is true in
 source now; open acceptance work (mock parity, hardware window checks, further adapters) lives only in
-`Current_Plan.md` §7.1 and §9. The design rationale and the viewport decision are recorded in
-`Docs/Audits/Waveform_Studio_and_Reactivity_Audit_2026-11-05.md` §4; the operator's interface concept is
-`Docs/Audits/SRPSS_Waveform_Studio_Design_Pack_2026-11-03.zip`.
+`Current_Plan.md` §7.1 and §9. The viewport decision is recorded below ("Studio viewport decision"); the operator's
+interface concept was `Docs/Audits/SRPSS_Waveform_Studio_Design_Pack_2026-11-03.zip` (not in the repository today).
+
+### Studio viewport decision (5 Nov 2026, moved here from the Waveform Studio and Reactivity Audit, deleted 11 Dec)
+
+Chosen: **(a) a Studio-owned inline `QSGRenderNode`** (`ui/studio/viewport.py`) whose render-thread renderer is
+the mode adapter's; for Waveform that renderer wraps the production `QuickWaveformRibbonRenderer` (its own
+`WaveformScene`) and is fed a `WaveformRibbonFrame` built exactly as `capture_waveform_ribbon` builds it, from the
+Studio's own `WaveformRibbonFrameRuntime`/`WaveformDynamics`. This supersedes the "offscreen target + present as
+texture / readback" first slice.
+
+- **Why not (b) the production `VisualizerRenderItem`:** it is bound to a `VisualizerSnapshotBridge`, runtime
+  identities, `ResolvedVisualizerPresentation` card shell/clip SDF and mode registry resolution. A Studio bridge
+  would have to forge runtime identities and presentation for a non-runtime surface; the render node, mode
+  renderer and `WaveformScene` are the parts that carry visual truth, and (a) reuses exactly those.
+- **Why not `QQuickFramebufferObject`:** an extra FBO + texture node and a copy per frame; the production scene
+  already renders into its own scene target and composites through the item quad, so it can draw inline.
+- **No readback, no rebuild per edit:** pixels go straight to the window framebuffer. The GUI thread evaluates at
+  most once per Quick frame (`afterAnimating`), only when an edit, scrub or playback moved; a live drag
+  re-publishes the current instant (dt = 0) and the gesture end replays exactly. Renderer resources live across
+  edits; GL is released on `sceneGraphInvalidated` / node release with the scene-graph context current.
+- **Measured** (`tools/waveform_studio_capture.py`, hidden `QQuickRenderControl`, 1600×900, Preset 3, Peak fixture,
+  system load not controlled, glFinish per frame, playing): whole Studio frame p50 17.0 ms / p90 19.9 ms (QML shell +
+  production scene + one logical step); one logical evaluation step p50 2.9 ms / p90 6.5 ms. Relative only: GPU timer
+  queries and a no-scene control are still open. A backward scrub replays from the fixture start (≈1.3 ms per logical
+  step; a full 10 s synthetic fixture ≈0.9 s); forward scrubs are incremental. The threaded visible window was not
+  measured (no visible windows in probes).
 
 **Settings lifecycle (6 Dec source reconciliation):** the Dashboard now uses the engine-owned asynchronous
 Settings session; other profiles retain their existing route until promoted. The full target is in

@@ -46,9 +46,41 @@ rejected mist and deferred rejected UX. Working inputs or range tests do not con
 Operator direction: reactions feel like water waves, gentle but strong, always **with** the waveform's own shape.
 This supersedes the R1/R2 elastic body (standing bends and the retired axial stretch read as sideways bursts and
 twitch). Owner: `core/waveform_ribbon_dynamics.py` (`WaveformDynamics`, `PulseControls`, the named module
-constants); all state integrates on the sole logical clock and the projection only samples it. Decision record:
-`Docs/Audits/Waveform_Studio_and_Reactivity_Audit_2026-11-05.md` §5 item 7. Visual/musical acceptance stays in
-`Current_Plan.md` §7.1.
+constants); all state integrates on the sole logical clock and the projection only samples it. Decision record: the
+"Decisions of the 5 Nov audit" block below (moved from the Waveform Studio and Reactivity Audit, deleted 11 Dec; in
+git history). Visual/musical acceptance stays in `Current_Plan.md` §7.1.
+
+**Decisions of the 5 Nov audit** (moved here, wording kept):
+1. **Axial roll stays, but musical vertical response becomes roll-invariant.** Supersedes the 2 November projection
+   order (musical deformation applied before the roll). The operator's skewer roll remains a visible rotation of the
+   cloth and its helix phase; Height/Bend now act on the world-vertical after the roll, so the louder passage can no
+   longer hide its own excursion.
+2. **Quiet→peak range position follows a calibrated musical drive, not raw passage alone.** A fixed (never learned)
+   mapping widens real music's narrow passage window and blends in a medium-time body-energy envelope so phrases and
+   beats move ranges inside a passage. Anchors come from pooled recordings, like the existing raw references.
+3. **Bend travels with the cloth.** Spatial bend modes are evaluated in cloth (history) coordinates, so a bend is a
+   sweep carried by the ribbon rather than a stationary lump field.
+4. **Range-slider policy:** the design pack's control policy (§9) supersedes the 1 November "every pair is a range
+   slider" rule for the authoring UI. Serialized `[low, high]` data is unchanged.
+5. **The Settings Custom body for Waveform** becomes the sparse Studio launcher (button + camera-save checkbox).
+6. **Opt-in Dynamic Zoom (operator request, 5 Nov)** supersedes "music never changes the lens" for that option
+   only: `WaveformDynamics` holds a sustained-level follower (2.5 s up / 4 s down) and a zoom state (1.2 s out /
+   7 s in, ±20%), frozen while `view_camera_operated`; `physical_view(zoom=)` scales the lens extents only. Off by
+   default in every preset; tests in `tests/test_waveform_dynamic_zoom.py`.
+7. **Travelling energy pulse replaces the standing elastic bend (operator, 5 Nov).** The operator judged R1/R2 motion
+   "fundamentally wrong": reactions must feel like water waves, gentle but strong, always WITH the waveform's shape.
+   Root cause in source: Bend inflated a fixed spatial sine the travelling ribbon slid through. Alternatives weighed
+   (damped wave-equation height fields; Gaussian wavelet packets carrying `sin(kx-wt)`): both add their own
+   crest/trough oscillation on top of the ribbon, i.e. motion against its shape. Chosen: a travelling *envelope* that
+   multiplies the waveform's own displacement about its axis (sign never flips), plus width/light/colour. Beats inject
+   (typed hits + body-energy rises above 0.08), no steady baseline (it merged swells into a bulge); dense rhythms form
+   a moving swell train. Controls: direction, width, speed, colour shift, fade; Bend range = Pulse Strength.
+8. **Gates not yet met when the audit was retired (the plan's 7.1 owns the sequencing):** R2 punch and grace, kick
+   impulses visible as a fast vertical lift with a slow graceful settle, no twitch (attack ≤ 120 ms to 70% of peak
+   excursion, settle 0.5–1.2 s, second-difference p95 not worse than baseline × 1.5); V1 floor fidelity (continuous
+   textured wet foreground, long vertical streaked reflections, horizon dissolved; mock | ours sheets at matching
+   framing; reflection OFF still shows material; no hard horizon line); V2 particles and lattice (dense
+   crest-attached halos at peaks, few at quiet; fine lattice texture).
 
 - **Travelling energy pulse.** Typed hits and body-energy rises inject energy at an origin set by Pulse Direction
   (Head To Tail, Tail To Head, Centre Out); edge origins sit just beyond the view, so a swell slides in already

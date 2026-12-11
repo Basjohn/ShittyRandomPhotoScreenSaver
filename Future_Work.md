@@ -193,6 +193,13 @@ in Dashboard before the standalone SMP profile once SMP work is explicitly admit
 
 - The dated-reports review is the plan's item 6 box (one owner).
 
+### Qt distance-field antialiasing set through the environment (moved from the 6 Dec foundations audit, 11 Dec 2026)
+
+`rendering/quick/bootstrap.py:391` sets `QSG_DISTANCEFIELD_ANTIALIASING` through `os.environ` (commit `395341905`).
+It is an upstream Qt configuration variable, not a new application configuration channel, but it affects all Quick
+text and conflicts in spirit with the no-environment-variable rule. Not decided: evaluate it against that rule and
+visual acceptance; do not claim a visual regression from source alone. Admission follows section 1.
+
 ## 5. Boundary
 
 This is not a changelog or a completed-work register. When a deferred item lands, move its durable contract to the appropriate
@@ -214,7 +221,10 @@ Reopen only on an explicit request. Guided-setup stills are maintained per `Docs
 The last measured lever on Extruded Bubble's frame age. Under the calibrated game-like load the logical tick is
 ~4.2 ms and holds the GIL ~38% of the time, which stalls the render and GUI threads. It is pure-Python per-bubble
 motion, collision and wake work, and the bit-identical trims are exhausted
-(`Docs/Audits/EB_Performance_Investigation_2026-10-29.md`). A NumPy structure-of-arrays rewrite is estimated at a
+(the 29 Oct performance investigation, closed 31 Oct and deleted 11 Dec; in git history. Its measured A/B under the
+calibrated `game60`, pre-change `00b00731` against the closed result, medians: HUD age 38.8 → 22.4 ms, publish to
+swap 28.4 → 17.4, render-mode 9.1 → 5.0, logical tick 4.9 → 4.2, frames 67.9 → 72.1 fps; the old code reproduced the
+operator's ~40 ms). A NumPy structure-of-arrays rewrite is estimated at a
 ~2 ms tick and ~7-10 ms less frame age (22 → about 13-16 ms). It cannot be bit-identical: collisions are chaotic, so
 it needs behavioural proof that reactivity, population, fusion and pop rates are unchanged on recorded music, plus
 `tools/visualizer_live_check.py --load game60` evidence. The operator chose not to risk it now; reopen only on an

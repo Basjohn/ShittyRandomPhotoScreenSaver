@@ -109,7 +109,7 @@ When a visible freeze, jump or flicker is reported:
 
 Offline costs understate the live process. There the logical, GUI, audio and render threads share one GIL, and Qt's
 threaded loop couples the GUI and render threads. Extruded Bubble passed every offline benchmark and still drew under
-a game at ~40 ms frame age (2026-10-31, `Docs/Audits/EB_Performance_Investigation_2026-10-29.md`). Design against
+a game at ~40 ms frame age (2026-10-31, the closed EB performance investigation; `Docs/Reference/Extruded_Bubble/README.md`, `Future_Work.md`). Design against
 these traps from the first slice, not after:
 
 - [ ] **Live check before acceptance:** `tools/visualizer_live_check.py` with a mode-specific **test-owned synthetic configuration** (adapt/create a harness option for this where necessary; never use `--preset N` to load operator-authored presets) (the lead adds `--load game60` only after the operator's yes)

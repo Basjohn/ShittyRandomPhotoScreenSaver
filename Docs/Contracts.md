@@ -613,8 +613,10 @@ logos reuse their existing effect layer with the same soft profile. Dark palette
 and an unchecked modifier retain the hard path without new text layers/effects. Light admission derives from the
 shared semantic foreground/surface classifier, never a theme name or separate palette. Shadow-only captures use half
 native resolution; the source layer updates on paint/geometry changes. This has a measured resource cost accepted by
-the operator, not a claim of free blur or universal performance neutrality. Clock analogue geometry remains the
-explicit family exception. Details and bounded native evidence: `Docs/Audits/Light_Theme_Legibility_2026-10-26.md`.
+the operator (+7.88 MiB dedicated GPU memory and +0.057 ms mean render CPU in the bounded half-resolution shadow-only
+scene, 60 Hz cadence unchanged; full-resolution capture cost more and was not retained), not a claim of free blur or
+universal performance neutrality. Clock analogue geometry remains the explicit family exception. The bounded native
+verification record (26 Oct) was deleted on 11 Dec and is in git history.
 
 ## Transition / visualizer
 
