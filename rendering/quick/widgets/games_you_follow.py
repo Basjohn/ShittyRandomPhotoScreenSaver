@@ -32,6 +32,7 @@ from rendering.custom_child_geometry import (
 )
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from widgets.steam_followed_layout import followed_news_layout
+from .work_suspension import ProviderWorkSuspension
 from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry, RetainedOverlayWidget
 from .theme_projection import (
     hide_borders, tile_wash, resolve_card_surface_colors, resolve_header_colors, resolve_primary_text_color,
@@ -275,6 +276,7 @@ class GamesYouFollowPresentationModel(QObject):
             self.config.base_width, self.config.base_height, 0,
         )
         self._retired = False
+        self._work_suspension = ProviderWorkSuspension("Games You Follow")
         self._snapshot = FollowedNewsSnapshot("unavailable")
         self._article_action: Callable[[str, str], bool] | None = None
 
@@ -501,6 +503,12 @@ class GamesYouFollowPresentationModel(QObject):
     def is_games_followed_consumer_alive(self) -> bool:
         return self._active and not self._retired
 
+    def set_presentation_covered(self, covered: bool) -> bool:
+        """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
+        provider's cadence stops while suspended and refreshes once at resume if one fell due
+        (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
+        return self._work_suspension.apply(covered, self._runtime_service, active=self._active and not self._retired)
+
     def activate(self, thread_manager: object | None = None) -> bool:
         if self._retired or self._runtime_service is None:
             return False
@@ -679,6 +687,8 @@ class RetainedGamesYouFollowPresentation:
             if signal is not None and hasattr(signal, "connect"):
                 signal.connect(handler)
         self._retained.add_retirement_callback(model.retire)
+        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
+        self._retained.set_cover_handler(model.set_presentation_covered)
         self._retained.set_custom_layout_size_payload_handler(
             model.apply_custom_layout_size_payload
         )
