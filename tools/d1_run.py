@@ -580,17 +580,21 @@ class RawFrame:
 # the window's next frame wrote into freed memory: the access violation in QRhi::beginFrame seen twice on the Studio
 # harness's operator path (dumps of 12 Dec). So every result recorded here is kept until Qt filled it (a non-empty
 # pixelSize, also set when a QRhi's destruction completes it), whoever drops the grab; the core keeps its own the same
-# way (native/core/src/rhi_owned.h, keepReadbackUntilDone). Render threads and the GUI thread, under one lock.
-_READBACKS_IN_FLIGHT: list = []
+# way (native/core/src/rhi_owned.h, keepReadbackUntilDone). Each entry is pruned only on the render thread that
+# recorded it, outside its beginFrame: Qt completes a read-back there and sets pixelSize before it writes data, so a
+# prune from another window's render thread could free a result between the two.
+_READBACKS_IN_FLIGHT: list = []                    # (recording thread's ident, QRhiReadbackResult)
 _READBACKS_LOCK = threading.Lock()
 GRABS_ABANDONED_IN_FLIGHT = 0                      # grabs dropped while Qt still had their read-back (13.1c's proof)
 
 
 def _keep_readback(result=None) -> None:
+    """Render thread, in ``afterRendering``: drops this thread's filled results, then keeps ``result``."""
+    me = threading.get_ident()
     with _READBACKS_LOCK:
-        _READBACKS_IN_FLIGHT[:] = [r for r in _READBACKS_IN_FLIGHT if r.pixelSize.isEmpty()]
+        _READBACKS_IN_FLIGHT[:] = [(t, r) for t, r in _READBACKS_IN_FLIGHT if t != me or r.pixelSize.isEmpty()]
         if result is not None:
-            _READBACKS_IN_FLIGHT.append(result)
+            _READBACKS_IN_FLIGHT.append((me, result))
 
 
 def request_back_buffer_read(window):

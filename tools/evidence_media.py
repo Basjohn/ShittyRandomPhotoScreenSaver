@@ -192,7 +192,13 @@ def finish(code: int | None = 0) -> int | None:
         target.mkdir(parents=True, exist_ok=True)
         receipt = publish(work, target)
         print(f"evidence: {len(receipt['files'])} files in {target}")
-        shutil.rmtree(folder)
+        try:
+            shutil.rmtree(folder)
+        except OSError as exc:
+            # Published already: a file a dead or exiting process still holds (a crashed saver's) only keeps the
+            # scratch; the cleanup never replaces the run's verdict with its own exception (R-283's crashed run).
+            print(f"scratch kept: {folder} ({exc.__class__.__name__}: {exc})", file=sys.stderr)
+            continue
         with contextlib.suppress(OSError):
             folder.parent.rmdir()
     return code

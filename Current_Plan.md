@@ -268,6 +268,16 @@ Checklist
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
   (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
   it, then move the build off the GUI edge at its owner or warm it where the user does not wait.
+- [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Studio preview froze about 2.3 s right after the Studio showed in
+  full (`[STUDIO] preview gap 2352 ms`, `20261212_s131_keeper_waveform_b`). The suspect is the process's hidden host,
+  made lazily on the GUI thread at the first rendered card (`native_capture._canvas_host` →
+  `bootstrap.native_hidden_host`: a Vulkan device, a QQuickRenderControl and a target at the largest screen's size).
+  The same stall gave R-283's grab its timeout. Measure it first: `[CAPTURE] hidden host made ... in N ms` now logs
+  the creation's time. If it is the cost, make the host before the reveal or at idle, never on the first card. In the
+  same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
+  attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
+  the deliberate maximum the product captures, or remake it at idle. Also landed with R-283: the gap log's default
+  cause no longer claims "no frame was requested".
 - [ ] 13.3 The one pause owner (design section 3, decisions 1-4).
   - Every trigger enters and leaves through it. Settings' park and fade become its `settings_session` reason with no
     change of behaviour or timing.

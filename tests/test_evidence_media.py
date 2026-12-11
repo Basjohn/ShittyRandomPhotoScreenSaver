@@ -91,6 +91,25 @@ def test_a_failed_tool_run_keeps_its_scratch_for_debugging(tmp_path, scratch_roo
     assert not (tmp_path / "evidence").exists()
 
 
+def test_a_scratch_a_dead_process_still_holds_is_kept_and_the_verdict_stands(tmp_path, scratch_root, capsys,
+                                                                             monkeypatch):
+    """R-283: a crashed saver's file still open in the scratch made ``finish`` raise PermissionError, so the harness
+    printed a traceback instead of its report. Published first; the cleanup only keeps the scratch."""
+    args = SimpleNamespace(output=tmp_path / "evidence")
+    work = evidence_media.redirect_output(args, "output", "unit")
+    work.mkdir(parents=True)
+    _noisy_frame(0, (32, 32)).save(work / "frame.png")
+
+    def locked(path, *_, **__):
+        raise PermissionError(13, "The process cannot access the file", str(path))
+
+    monkeypatch.setattr(evidence_media.shutil, "rmtree", locked)
+    assert evidence_media.finish(0) == 0
+    assert (tmp_path / "evidence" / "frame.png").exists(), "the evidence was not published"
+    assert (work / "frame.png").exists()
+    assert "scratch kept" in capsys.readouterr().err
+
+
 def test_animated_webp_refuses_a_non_webp_destination(tmp_path):
     with pytest.raises(ValueError):
         evidence_media.animated_webp([_noisy_frame(0, (32, 32)), _noisy_frame(1, (32, 32))], tmp_path / "out.png")

@@ -195,7 +195,11 @@ def _canvas_host(width: int, height: int) -> tuple[Any, float]:
         return resident.host, resident.dpr
     if size is None:
         extent = product_capture_extent()
-        return bootstrap.native_hidden_host(max(int(width), extent[0]), max(int(height), extent[1])), 1.0
+        made = time.perf_counter()
+        host = bootstrap.native_hidden_host(max(int(width), extent[0]), max(int(height), extent[1]))
+        logger.info("[CAPTURE] hidden host made at the first capture: %dx%d in %.0f ms on the GUI thread",
+                    max(int(width), extent[0]), max(int(height), extent[1]), (time.perf_counter() - made) * 1000.0)
+        return host, 1.0
     if size[0] < width or size[1] < height:
         raise RuntimeError(f"the hidden host ({size[0]}x{size[1]}) is smaller than the capture ({width}x{height}); "
                            f"it is made once and never rebuilt by the product")
