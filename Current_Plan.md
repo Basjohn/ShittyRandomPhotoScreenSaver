@@ -221,27 +221,22 @@ Checklist
   - At Settings close the destruction barrier (`settings_dialog_close`, armed 22:15:09) timed out after 8 s on
     `native_work=[native_job_images_retiring: 3]`, and the saver exited with code 1 (`replacement_barrier_timeout`).
     Every Python and Qt owner was already gone (`qobjects={}`, `python_owners={}`).
-  - Lead's reading, not yet proved: three job outputs were retired into the Studio window's `WindowSurfaces`
-    (`ModeContent::releaseFront`, `native/core/src/mode_content.cpp:5565`) while that window was hidden and then
-    destroyed (22:15:07, "window destroyed 162.0 ms after retirement"). Their release waits for that window's frames
-    (`releaseRetired` at a frame edge, `surfaces.cpp:574`; `requestFrame` asks a window that no longer renders), so
-    the process-wide count (`WindowSurfaces::retiringTotal`) never drains. The barrier's premise that this work "ends
-    by itself" (`IN_FLIGHT_WORK`, `rendering/native/loader.py:372-378`) fails for a window that stops rendering.
-  - Narrower reading (lead, 11 Dec, from the code): the designed release for a dying window is
-    `FrameDriver::onSceneGraphInvalidated` (`frame_driver.cpp:483`): Qt deletes the nodes (whose `releaseFront`
-    retires) and then emits `sceneGraphInvalidated`, and the driver releases the retire list after `QRhi::finish`. That
-    only works while a driver is attached and connected (`frame_driver.cpp:45`, disconnected at `:151`). Suspect: the
-    Studio's retirement detaches its driver (`[STUDIO] retire step surface`) before the window's destruction, so the
-    outputs retired by the nodes' deletion land in a registry that nothing releases. Something (the detached driver's
-    `m_surfaces`) keeps the registry alive, so `~WindowSurfaces` never hands them on either. Candidate fix at the owner:
-    the registry connects its own window's `sceneGraphInvalidated` (as `forWindow` already connects `afterRendering`)
-    and releases its retire list there, driver or not. Prove the sequence first.
-  - Not reproduced by the harness's default path (11 Dec, `tools/studio_harness.py --hidden --mode waveform_ribbon
-    --switch-to spectrum`; evidence `.artifacts/evidence/studio/harness/20261211_s131_repro_wf/`: the barrier armed
-    and cleared). That path has no fullscreen Waveform on the display, no committed edit and a swap away from Waveform
-    before the exit. Next: the operator's path (the Expanded Visualizer showing Waveform, the Studio on Waveform, a
-    committed Custom edit whose replay retires fronts, then the exit). Extend the harness with those steps if it
-    lacks them.
+  - Reproduced on the hidden harness (12 Dec): the operator's own sequence (Waveform expanded, the Studio on Waveform,
+    the Appearance workspace, Pulse Speed, Sheet & Highlights Satin, Crystal, Satin, exit, Settings close) times out
+    the barrier on `native_job_images_retiring: 3`, as in the evidence. The harness's per-tick trace of the core's
+    in-flight counts (`native_in_flight` events) shows the 3 appear the instant the Studio window is destroyed and
+    never drain: the Studio's own window, not a collision with the live run (the live Visualizer stays parked).
+    Evidence `.artifacts/evidence/studio/harness/20261212_s131_trace2/`. The default path and a scalar-only edit path
+    do not leave them.
+  - Cause (from the code, matching the trace): the Studio's retirement detaches its frame driver first, so the
+    designed release for a dying window, `FrameDriver::onSceneGraphInvalidated` (`frame_driver.cpp:483`), is no longer
+    connected (`disconnectEdges`, `:146-153`). Qt then deletes the window's nodes, whose `releaseFront` retires their
+    job outputs into the window's `WindowSurfaces` (`mode_content.cpp:5565`); nothing renders that window again and no
+    driver releases its list. The barrier's premise that a retired output "ends by itself" (`IN_FLIGHT_WORK`,
+    `rendering/native/loader.py:372-378`) fails for a window that stops rendering.
+  - Fix at the owner (ABI 63): the registry connects its own window's `sceneGraphInvalidated` (render thread, as
+    `forWindow` connects `afterRendering`) and releases its retire list there outside a frame (`QRhi::finish`, then
+    `releaseAllRetired`), driver or not; an attached driver's own release finds the list empty.
   - Shared architecture, not Waveform's: every mode whose Studio preview commits job outputs is suspect.
   - Reproduce first on the hidden Studio harness (`tools/studio_harness.py`): Waveform, then every job-output mode.
     Fix at the owner: a window that stops rendering releases its retire list outside a frame, as
