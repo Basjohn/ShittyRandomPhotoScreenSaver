@@ -5,8 +5,8 @@
 - **Orchestrating agents (the lead):** [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging, and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
 
 - **Settings editing-path persistence:** [durable ownership contract](Docs/Architecture/Settings_Bucket_Persistence_Contract.md).
-  [Live Settings design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) and
-  [6 Dec foundations audit](Docs/Audits/Settings_Foundations_2026-12-06.md) distinguish implemented routes from open proof.
+  [Live Settings design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) distinguishes
+  implemented routes from open proof.
   [Current route inventory](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-route-inventory-6-dec-source-audit)
   maps profiles, Studios and nested editors to their existing owners.
   [Paused commit architecture assessment](Docs/Future_Work/Live_Settings_L2_Readiness.md#paused-commit-architecture-assessment-6-dec)
@@ -23,15 +23,13 @@
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;
   `core/gmail/imap_credentials.py` owns IMAP worker persistence and Linux plaintext adoption/removal.
   [input compatibility](Docs/Architecture/Persisted_Input_Compatibility.md) owns legacy-token admission,
-  and [Linux Plan](Linux_Plan.md) records remaining native keyring validation.
-  [Credential audit corrections](Docs/Audits/Linux_Credential_Audit_Corrections_2026-12-05.md) records the six fixes,
-  focused proof, independent review and Linux evidence limits.
+  and [Linux Plan](Linux_Plan.md) records remaining native keyring validation. The 5 Dec credential audit
+  corrections (six fixes) are recorded in `Current_Plan.md` 1D.9.
 
 - **Names:** [Naming Reference](Docs/Reference/Naming.md) (generated, `tools/naming_reference.py --write`) maps every product name to its persisted id and every other spelling in code, with the grep hazards. Read it before searching for a mode, transition or widget by name: Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`.
 
 - **Tools and harnesses:** [Tooling](Docs/Reference/Tooling.md) lists scripts under `tools/`, `scripts/` and `native/core/python/`, plus historical P1 evidence, with their flags, owners and outputs; [Harness Index](Docs/Reference/Harness_Index.md) routes recurring acceptance commands and the core's bounded translucent proof.
-  [Workflow pin and dead-tool evidence](Docs/Audits/Workflow_Pins_And_Dead_Tools_2026-12-05.md) records verified action refs, SDK provenance and the two operator-owned retirement candidates.
-  [Scoped reactivity commands](Docs/Guides/Fast_Reactivity_Baselines.md#181-select-the-work-explicitly) plan or compare one affected case; the same guide owns durable reference compatibility across driver, Windows and ABI updates, and intentional reading replacement.
+  [Scoped reactivity commands](Docs/Guides/Fast_Reactivity_Baselines.md#181-select-the-work-explicitly) plan or compare one affected case; the same guide owns when each proof runs (1.1), durable reference compatibility across driver, Windows and ABI updates, and re-baselining (9.2).
   [Spectrum filter reproduction](Docs/Diagnostics/Spectrum_Filter_Reproduction.md) separates frozen-input response,
   native visual diagnostics and outstanding perceived-latency acceptance.
 
@@ -85,7 +83,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Python 3.14 toolchain and the frozen-product workers (`Current_Plan.md` §5 no longer holds a Python 3.14 gate; builds run through the GitHub workflows) | `Docs/Guides/Python314_Cutover.md`; `Docs/Guides/GitHub_Remote_Build.md` |
 | durable product / architecture | `Spec.md` |
 | fast current owner map | `Docs/Contracts.md` |
-| architecture checklist (SSOT, dormancy, lifecycle, 2D/3D consistency, performance; SMP / full-display prerequisites AC-01..03) | `Docs/Reference/Architecture_Checklist.md` (live; evidence: `Docs/Audits/Architecture_Audit_2026-11-06.md`) |
+| architecture checklist (SSOT, dormancy, lifecycle, 2D/3D consistency, performance; SMP / full-display prerequisites AC-01..03) | `Docs/Reference/Architecture_Checklist.md` (live) |
 | project overview | `Docs/00_PROJECT_OVERVIEW.md` |
 | runtime presentation architecture | `Docs/Architecture/Compositor_Architecture.md` |
 | card surface materials (Acrylic, Glass, Frosted, Mica, Smoked; shared per-display backdrop) | `Docs/Architecture/Card_Surface_Materials.md` |
@@ -93,12 +91,12 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Settings theme / Acrylic / Glass / palette previews / favourites / Theme Foundry | `Docs/Architecture/Settings_Theme_Architecture.md` |
 | Fixed UI colours, alpha, tints and independent surfaces (static source evidence for unification) | [Theme colour inventory](Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) |
 | Settings native outer-corner bleed/clipping evidence and four-case desktop gate | `Docs/Architecture/Settings_Theme_Architecture.md` → native Settings corner acceptance; `tools/settings_native_corners.py` |
-| light-theme font/shadow ownership, native comparisons and accepted rendering cost | `Docs/Contracts.md` → Shadow authority; `Docs/Audits/Light_Theme_Legibility_2026-10-26.md` |
+| light-theme font/shadow ownership, native comparisons and accepted rendering cost | `Docs/Contracts.md` → Shadow authority |
 | Settings hierarchy connector rails and semantic annotations | `ui/widgets/bucket_tree.py`; `Docs/Architecture/Settings_Theme_Architecture.md` → bucket children |
 | runtime Widget Theme / style override ownership | `Docs/Guides/Custom_Style_Implementation.md` |
 | Settings/Widget Opacity Adjust, combined surface density and cached semantic ink | `core/settings/surface_opacity.py`; `ui/settings_surface_composition.py`; `Docs/Architecture/Settings_Theme_Architecture.md` |
-| ordered visualizer controls, synchronous admission and transferred wake-handle ownership | `core/process/control_messages.py`; `Docs/Contracts.md` → Process path; `Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md` → L1 |
-| engine worker wake pipe per platform (a handle on Windows, a name on POSIX), cadence liveness, worker-versus-in-process drawn parity | `core/visualizer_engine/wake_channel.py`; `core/visualizer_engine/engine_worker.py` → `watch_cadence_liveness`; `tools/visualizer_replay/owner_render_parity.py`; `Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md` → 11 Nov |
+| ordered visualizer controls, synchronous admission and transferred wake-handle ownership | `core/process/control_messages.py`; `Docs/Contracts.md` → Process path |
+| engine worker wake pipe per platform (a handle on Windows, a name on POSIX), cadence liveness, worker-versus-in-process drawn parity | `core/visualizer_engine/wake_channel.py`; `core/visualizer_engine/engine_worker.py` → `watch_cadence_liveness`; `tools/visualizer_replay/owner_render_parity.py` |
 | safety / guardrail router | `Docs/Guardrails.md` |
 | performance admission / reopen rules; Vulkan upscaling eligibility | `Docs/Guardrails/Performance_Optimization_Contract.md` |
 | wallpaper cache, speculative source batches and image-worker ownership | `Docs/Contracts.md` → Wallpaper image cache and prefetch |
@@ -156,7 +154,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | Visualizer Studio: adapter contract, framings, preview Rotate, Save / Save Camera, canonical preset writes and restore guarantee; the preview and window drawn through the native route on OpenGL and Vulkan (the Studio does not open where the core refuses a window) | `Docs/Reference/Visualizer_Studio.md`; `ui/studio/registry.py`; `ui/studio/adapter.py`; `ui/studio/native_viewport.py` |
 | Waveform production mode, canonical controls/editors, event sparks and recorded PCM capture | `core/waveform_ribbon_dynamics.py`; `core/ribbon_bursts.py`; `core/ribbon_strand_cohorts.py`; `widgets/spotify_visualizer/waveform_ribbon_parameters.py`; `ui/widgets/waveform_ribbon_editors.py`; `tools/waveform_studio_capture.py` |
 | Visualizer current reference | `Docs/Reference/Visualizer_Reference.md` |
-| Visualizer engine worker: the default on every platform (Linux runtime proof: `Linux_Plan.md` §2 C / Phase 4), explicit process choices, frame capacity/ABI, child diagnostic log and final STOP reports | `Docs/Future_Work/Native_Core_P2_Engine_Design.md`; `Docs/Future_Work/Native_Core_P2_Phase_Boundary_Audit.md` → resolution; `Current_Plan.md` §1 |
+| Visualizer engine worker: the default on every platform (Linux runtime proof: `Linux_Plan.md` §2 C / Phase 4), explicit process choices, frame capacity/ABI, child diagnostic log and final STOP reports | `Docs/Future_Work/Native_Core_P2_Engine_Design.md`; `Current_Plan.md` §1 |
 | Visualizer Previous/Next preset glyphs and default selection | `Docs/Reference/Visualizer_Reference.md` → Preset navigation glyphs |
 | Visualizer hover display transfer, native glyph admission and existing CUSTOM transaction | `Docs/Reference/Visualizer_Reference.md` → Preset navigation glyphs; `Current_Plan.md` → R38 |
 | Visualizer Settings declarations, consumer/authoring boundaries, validation, availability and bespoke editors | `core/settings/visualizer_mode_settings.py`; `Docs/Reference/Visualizer_Reference.md` → Settings declarations; `Docs/Guides/Visualizer_Change_Checklist.md` |
