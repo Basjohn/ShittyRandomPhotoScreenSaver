@@ -4,7 +4,7 @@
 were used to reach acceptance. Dated `[ ]`, `[~]`, "open" and operator-rejection statements below describe their historical
 checkpoint unless a new concrete regression explicitly reopens that item; they are not a second live backlog.
 `Scene3D_Resources.md` owns shared resource contracts, `Current_Plan.md` owns only newly admitted work, and
-`Docs/Guardrails/Bubble_Temporal_Fidelity.md` (BTF) remains binding. Original Bubble stays accepted and separate.
+`Docs/Guides/Fast_Reactivity_Baselines.md` (the stored reactivity references) remains binding. Original Bubble stays accepted and separate.
 
 **Canonical images and investigation:** [README.md](README.md). Targets, lab provenance, failure ledger and workstation-native
 evidence are routed from that index. The 23 October reconciliation and later recovery records remain useful as regression

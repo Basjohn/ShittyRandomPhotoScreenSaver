@@ -277,8 +277,7 @@ Read [Visualizer Labs](../Guides/Visualizer_Labs.md),
 [Scene3D Resources](Scene3D_Resources.md), [3D foundation lessons](Transitions.md#3d-foundation-lessons-binding),
 [Visualizer Presentation](../Guardrails/Visualizer_Presentation.md),
 [Reactivity Authoring](../Guides/Visualizer_Reactivity_Authoring.md),
-[Visual Tuning](../Guides/Visualizer_Visual_Tuning.md) and
-[Bubble Temporal Fidelity](../Guardrails/Bubble_Temporal_Fidelity.md) at each affected boundary.
+[Visual Tuning](../Guides/Visualizer_Visual_Tuning.md) at each affected boundary.
 
 | Need | Exact current owner | Available now versus work still needed |
 | --- | --- | --- |

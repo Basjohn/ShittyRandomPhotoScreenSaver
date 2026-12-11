@@ -543,7 +543,7 @@ The old Visualizer replay executable is retired because it imported the deleted 
 
 Preserve authored evidence through current temporal/BTF/viewport tests plus `tests/fixtures/visualizer_replay/`, `tests/goldens/visualizer_replay/` and `tests/goldens/visualizer_temporal/`. The former replay-fixture generator is no longer in the current tree; fixture/golden data remains evidence and must not be regenerated through a resurrected replay presenter.
 
-Do not regenerate goldens merely because implementation ownership changed. For Bubble, apply `Docs/Guardrails/Bubble_Temporal_Fidelity.md`.
+Do not regenerate goldens merely because implementation ownership changed. For Bubble, the stored references and proof layers are `Docs/Guides/Fast_Reactivity_Baselines.md`.
 
 ## 6. Visualizer logical-runtime permanent gates
 

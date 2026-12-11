@@ -5,8 +5,8 @@ probes (`bubble_native_diagnostics`) judged the native item against the Python r
 renderer, `Current_Plan.md`). Findings and retained receipts of the port are in
 [Native Bubble Parity Investigation](../Future_Work/Native_Bubble_Parity_Investigation.md). The class-word upload failure
 is recorded in [R-238](../Historical_Bugs/R-238_OpenGL_Unsigned_Uniform_Arrays_Dropped_Class_Words.md);
-[Bubble Temporal Fidelity](../Guardrails/Bubble_Temporal_Fidelity.md) §24 owns the separate recorded-music optimization
-gate.
+[Native Parity And Timing Proof](Native_Parity_And_Timing_Proof.md) owns the separate recorded-music optimization
+gate; the stored references are in [Fast Reactivity Baselines](Fast_Reactivity_Baselines.md).
 
 ## Display 1 timing control
 
@@ -21,7 +21,7 @@ suppression arm. Compare Qt frame-begin gaps and correlated Visualizer swap gaps
 The rules for what to run, how much, and when it passes belong to `Native_Parity_And_Timing_Proof.md` (layers L, P, T,
 C and its change-type table). This section names only Bubble's own tools for each layer:
 
-- **L:** `tools/visualizer_replay/bubble_parity.py` save/compare, and BTF section 24's real-music byte-parity lock
+- **L:** `tools/visualizer_replay/bubble_parity.py` save/compare, and the real-music byte-parity lock
   (the `bubble_fidelity.py` observer), for any change that touches the simulation, settings or packing; the stored
   digests through `native_record_identity.py --mode bubble --store compare`.
 - **P:** the stored baselines' layer P (`native_record_identity.py --store compare --layers P`, played by
@@ -31,5 +31,5 @@ C and its change-type table). This section names only Bubble's own tools for eac
   `native_stream_cost.py`, `tools/overhead_baseline.py`.
 
 For an optimization investigation, capture a matched before/after pair. These are not GPU benchmarks and do not replace
-BTF §24's recorded-music matrix, exact logical fidelity, independent performance/reactivity measurement and live operator
+the guide's recorded-music layers, exact logical fidelity, independent performance/reactivity measurement and live operator
 acceptance.

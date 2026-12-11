@@ -1230,7 +1230,7 @@ rejected the assumption that most judder came from the camera or near-focus path
 
 ### 22.1 Historical Bubble Temporal Fidelity and causation
 
-Read `Docs/Guardrails/Bubble_Temporal_Fidelity.md` and
+Read `Docs/Guardrails/Bubble_Temporal_Fidelity.md` (retired 11 Dec 2026; in git history) and
 `Docs/Historical_Bugs/R-105_Bubble_Remaining_Small_Radius_Judder.md` first.
 The **accepted 2D Bubble** repair used an immediate rising presentation size
 loudness/body gate with `RENDER_SIZE_RELEASE_S` release, preserving prompt musical
@@ -1429,7 +1429,7 @@ camera, judder, reactivity, optics or lifecycle failures.
 ## 24. 2026-10-20 evening: camera reset, recovered pan signs, 10% rest motion, renewed reaction rejection
 
 **Acceptance state:** **ALL [~] source candidates; ALL visual failures open.** This section does not replace
-§§20–23, the operator's source recordings, R-105, or `Bubble_Temporal_Fidelity.md`.
+§§20–23, the operator's source recordings, R-105, or `Bubble_Temporal_Fidelity.md` (retired 11 Dec 2026; in git history).
 
 ### 24.1 Camera reset semantics and the avoidable pan reversal
 

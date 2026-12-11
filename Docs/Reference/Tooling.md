@@ -336,7 +336,7 @@ new. `-m tools.visualizer_replay.X` means `PY -m tools.visualizer_replay.X`. Met
 | `tools/visualizer_replay/eb_simulation_support.py` | Qt-free EB simulation and synthetic startup fixtures for tests and audits. | LIB | none | 18 tests |
 | `tools/visualizer_replay/eb_shaft_mesa_compile.py` | Optional Linux Mesa/EGL shaft shader link gate, no Qt. See Linux. | ANY (Linux) | stdout | EB Investigation |
 | `tools/labs/extruded_bubble_lab.py`, `extruded_bubble_references.py` | See Labs. | | | |
-| `tools/visualizer_replay/bubble_judder.py` | Bubble radius judder on recorded music or fixtures. `[--px-per-unit 300] [--min-px 0.5] [--tiny-max-px 8] [--frozen] [--fixtures] [--clip NAME...] [--compare-release] [--report FILE]`. | ANY | `--report` | `test_bubble_render_judder.py`; Bubble_Temporal_Fidelity.md |
+| `tools/visualizer_replay/bubble_judder.py` | Bubble radius judder on recorded music or fixtures. `[--px-per-unit 300] [--min-px 0.5] [--tiny-max-px 8] [--frozen] [--fixtures] [--clip NAME...] [--compare-release] [--report FILE]`. | ANY | `--report` | `test_bubble_render_judder.py` |
 | `tools/visualizer_replay/bubble_fidelity.py` | Identity-preserving Bubble observations and frame-aligned A/B evidence. | LIB | none | `test_bubble_fidelity_report.py` |
 | `tools/visualizer_replay/bubble_parity.py` | Save/compare full original-Bubble replay outputs. `--output DIR [--recordings DIR] [--compare DIR] [--gpu]`. | ANY | layout | `test_bubble_parity_capture.py` |
 | `tools/visualizer_replay/bubble_shape_invariance.py` | Does a card's shape change Bubble's perceived speed/size/density (`[--clip NAME] [--fixture] [--recordings DIR] [--seconds 30] [--preset N...] [--report FILE]`). | ANY | layout | R-170; TestSuite §7 |

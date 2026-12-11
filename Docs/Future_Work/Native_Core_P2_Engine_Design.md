@@ -1218,7 +1218,7 @@ are specified above.
      - *Bubble's own generator (A2-M2):* `BubbleSimulation(seed=None)` owns a `random.Random` (None: OS entropy, as the
        process RNG seeds at import); every draw, 57 call sites (15 in the spawn helpers, which now take the caller's
        generator, 42 in the simulation), keeps its call, arguments and order and reads it instead of the module
-       (Bubble Temporal Fidelity: only the generator's source changed). `seed_generator` re-seeds it (a reset keeps
+       (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history: only the generator's source changed). `seed_generator` re-seeds it (a reset keeps
        the stream). `BubbleFrameRuntime(seed=...)` / `seed_generator` carry the seed to the simulation it builds, and
        `VisualizerRuntimeController.seed_mode_generators(seed)` seeds the mode states built before and after it, per
        controller (only Bubble's runtime draws at random from a live generator: Extruded Bubble's simulation is

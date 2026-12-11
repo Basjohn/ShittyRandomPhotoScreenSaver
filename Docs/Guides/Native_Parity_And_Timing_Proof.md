@@ -6,8 +6,8 @@ core change, and any drift shows up as a hash or timing change instead of an ope
 
 Sources: the port rules and standard proof are in `Native_Port_Playbook.md` sections 1 and 2. The tolerance is D12
 "The pixel tolerance" in `Docs/Future_Work/Native_Core_P3_Decisions.md`, through `tools/pixel_tolerance.py`. Bubble's
-worked example is `Native_Bubble_Diagnostics.md`, "Optimisation gate". Bubble's temporal layers are in
-`Docs/Guardrails/Bubble_Temporal_Fidelity.md`. How much of this to run for a port or an optimisation is section 3.
+worked example is `Native_Bubble_Diagnostics.md`, "Optimisation gate". The stored references and the L/P/T/C layer
+rules are in `Docs/Guides/Fast_Reactivity_Baselines.md`. How much of this to run for a port or an optimisation is section 3.
 Decided with the operator on 17 Nov 2026, after Bubble's parity had been resting on a 5.5 s clip.
 
 ## 1. Four layers, each answering one question
@@ -171,8 +171,9 @@ and diagnostic scripts below are not the routine post-port acceptance set.
   partner's, which the core's admission may reject (counted in the run's output). Proved on Neon Lake, 30 s of
   nightsolong: 81-84 s a run. Evidence: `.artifacts/evidence/visualizers/shockwave_grid/vulkan_native_compare/20261130_*`.
 - **L** reruns if the change touches the simulation, settings or packing, as native before against native after (record,
-  settings and block digests per frame; no Python renderer). A logic change also needs Bubble's BTF
-  section 24 lock, or the mode's equivalent, plus its response tools.
+  settings and block digests per frame; no Python renderer). A logic change also needs Bubble's
+  real-music byte-parity lock (`Native_Bubble_Diagnostics.md`, "Optimisation gate"), or the mode's equivalent, plus
+  its response tools.
 - **T** reruns whenever the change touches the render thread, uploads, synchronisation, threads or scheduling.
 - **C** shows the gain.
 - **OpenGL multisampled targets are not run-to-run deterministic** (lead, 28 Nov). On this machine's NVIDIA driver,
@@ -190,7 +191,7 @@ and diagnostic scripts below are not the routine post-port acceptance set.
 | Change touches | Required | Not sufficient alone |
 |---|---|---|
 | Shaders, passes, targets, buffers, culling (render only) | P on every frame, native before vs after, per backend; C; T when uploads or synchronisation change | coverage sampling |
-| Simulation, settings, record packing (logic) | L, plus the mode's logic lock (Bubble: BTF section 24); P; the mode's response tools as support | music-response traces alone |
+| Simulation, settings, record packing (logic) | L, plus the mode's logic lock (Bubble: the byte-parity lock in `Native_Bubble_Diagnostics.md`); P; the mode's response tools as support | music-response traces alone |
 | Scheduling, threads, pacing | T; L and P unchanged | any offline replay |
 
 **Every run states what it judged:** the number of frames or inputs judged against the number the material holds,

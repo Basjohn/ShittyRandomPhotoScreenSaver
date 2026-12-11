@@ -136,7 +136,7 @@ persist canonical codes, and size labels retain their existing thousandths units
 imports are repaired by the canonical typed spec rather than retained in a second permissive Bubble model path.
 This declaration migration does not change simulation, renderer equations, audio analysis or cadence. Full-output
 native replay/GPU comparison is routed through `Docs/Reference/Harness_Index.md`; audible/physical timing remains
-subject to Bubble Temporal Fidelity.
+subject to the T layer of `Docs/Guides/Native_Parity_And_Timing_Proof.md`.
 
 ### Spectrum display filtering
 
@@ -676,9 +676,9 @@ Expected adaptation at constant scale:
 
 Every registered mode is viewport-resize-capable through its declared presentation policy; carded and frameless policies adapt their authored domain through their own geometry contract. The core Bubble capability/reflow path is landed. Do not reintroduce a Bubble false gate to conceal an implementation defect. Committed viewport truth remains separate from temporary CUSTOM working geometry; any newly reproduced spatial defect must preserve authored Bubble response and the binding BTF contract rather than reviving phase-specific gates.
 
-## 12. Bubble / BTF
+## 12. Bubble timing and viewport
 
-`Docs/Guardrails/Bubble_Temporal_Fidelity.md` is binding.
+Bubble's reactivity and timing proof is `Docs/Guides/Fast_Reactivity_Baselines.md` (layers L, P, T, C) and `Docs/Guides/Native_Parity_And_Timing_Proof.md`.
 
 Bubble is a canary for shared timing and must not receive mode-specific cadence hacks to hide
 presentation defects.
@@ -709,7 +709,7 @@ Pause/Play preserves:
 
 Historical/current `BeatEngine` retains the same cold-Play ramp and warm-capture policy. Newly introduced visible delay must be localized across Media truth -> owner -> source freshness -> mode readiness -> publication -> retained draw rather than hidden by retuning the historical ramp.
 
-Normal Pause/Play must not turn into renderer/window recreation. Current timing/reactivity authoring guidance lives in `Docs/Guides/Visualizer_Reactivity_Authoring.md`; Bubble-specific temporal evidence remains in `Docs/Guardrails/Bubble_Temporal_Fidelity.md`.
+Normal Pause/Play must not turn into renderer/window recreation. Current timing/reactivity authoring guidance lives in `Docs/Guides/Visualizer_Reactivity_Authoring.md`; the reactivity and timing proof (stored references, layers L/P/T/C) is `Docs/Guides/Fast_Reactivity_Baselines.md`.
 
 **Reactivity without Dynamic Floor:** no mode may depend on Dynamic Floor (it learns a level from the track and degrades as a song continues). `get_bubble_energy_bands` divides by `_raw_bass_avg`, which only adapts while the floor is ON; floor-OFF it equals the manual floor and pins the lanes. A mode needing floor-independent body response reads raw lanes on fixed real-scale references through its own getter, as Extruded Bubble does with `get_extruded_bubble_body_bands`, and is measured against 2D Bubble with Dynamic Floor ON (Parity+). Method, measurements and tools: `Docs/Guides/Visualizer_Reactivity_Authoring.md` §13A; general lessons for new modes (driver saturation, block size, authored maxima, collisions on kinematic motion, test thresholds): §13B.
 
@@ -859,8 +859,7 @@ keeps its positive clipping.
   and the bendable grid (`grid.py`: a Spectrum Terrain or Waveform Ribbon writes only its `sceneDisplace`). Draw inside
   `with target.scope(frame, samples, resources): ...` in the mode's `render`; the clip host already wraps that call,
   so the composite stays inside the card clip.
-- **Time:** only the snapshot's logical time. Never real seconds and never a new clock (one authored clock, R-69,
-  Bubble Temporal Fidelity).
+- **Time:** only the snapshot's logical time. Never real seconds and never a new clock (one authored clock, R-69).
 - **Resources:** owned by the mode renderer, reused while the card fits its 64 px allocation bucket (a CUSTOM resize
   drag does not reallocate per frame), released in the renderer's `release_resources` when the mode retires or is
   disabled. Nothing is allocated per frame.

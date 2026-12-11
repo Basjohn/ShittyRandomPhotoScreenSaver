@@ -74,7 +74,6 @@ This is the **short preflight**, not a second documentation authority. Use the f
 - [Contracts](Contracts.md): service owners, network/TLS, persisted capabilities, cache retention, callback retirement, system audio.
 - [Visualizer Presentation](Guardrails/Visualizer_Presentation.md): Quick architecture, texture lifetime, multi-display, geometry and preset/DSP ownership.
 - [Performance Optimization Contract](Guardrails/Performance_Optimization_Contract.md): scheduling, memory, frame pacing, priorities and rejected optimizations.
-- [Bubble Temporal Fidelity](Guardrails/Bubble_Temporal_Fidelity.md): Bubble responsiveness and visual fidelity.
 - [Presentation Change Preflight](Guardrails/Presentation_Change_Preflight.md): blockers, accepted evidence, fallback discipline.
 - [CUSTOM Child Geometry](Guides/Custom_Child_Geometry.md), [Widget Guidelines](Guides/10_WIDGET_GUIDELINES.md): Edit, reflow, containment and nested ownership.
 - [Documentation Maintenance](Guides/Documentation_Maintenance.md): source discipline, document roles and build delegation.

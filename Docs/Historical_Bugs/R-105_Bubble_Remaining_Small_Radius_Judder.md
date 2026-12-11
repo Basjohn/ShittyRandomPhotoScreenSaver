@@ -3,7 +3,7 @@
 **STRONG RETENTION VALUE DOCUMENT**
 
 Status: **TINY-BREATH EXPERIMENT REJECTED AND REMOVED / PHYSICAL LOCALIZATION OPEN**
-Binding contract: `Docs/Guardrails/Bubble_Temporal_Fidelity.md`.
+Binding contract: `Docs/Guardrails/Bubble_Temporal_Fidelity.md` (retired 11 Dec 2026; in git history).
 Live acceptance: `Current_Plan.md` section 1.
 
 ## Accepted baseline and protected behavior

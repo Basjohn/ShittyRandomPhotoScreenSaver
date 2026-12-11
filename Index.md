@@ -110,7 +110,7 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | immutable Qt resources, editable assets and automatic regeneration | `Spec.md` → Settings themes / native backdrop; `Docs/Guides/10_WIDGET_GUIDELINES.md` → asset ownership |
 | rules every dispatched agent follows (worktree environment, tests, forbidden actions, report shape) | `Docs/Guardrails/Agent_Worktree_Rules.md` |
 | native core P3 contracts and proofs (D1–D17): transport, ownership, Parity+, async jobs, rollout, generic programs, targets, meshes/buffers, compute and post stages; scoped progress estimate | `Docs/Future_Work/Native_Core_P3_Decisions.md` |
-| native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guardrails/Bubble_Temporal_Fidelity.md` §24 |
+| native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guides/Native_Parity_And_Timing_Proof.md` |
 | native Bubble owner parity: reproduced residual, component controls, statistics and eliminated explanations | `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` |
 | native core P3 decisions, history (drafts, superseded text, round-by-round evidence, answered questions; not instructions) | `Docs/Future_Work/Native_Core_P3_Decisions_History.md` |
 | the native core module `_srpss_native_core` (what it holds, its ABI (50), mesh-shader readiness in the device facts, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Current_Plan.md` item 8b |
@@ -120,7 +120,6 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | presentation/cadence renderer preflight | `Docs/Guardrails/Presentation_Change_Preflight.md` |
 | Visualizer presentation invariants | `Docs/Guardrails/Visualizer_Presentation.md` |
 | Fullscreen controls, return placement, metadata fitting and overlay editing | `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` M3c and §G; `core/settings/fullscreen_overlays.py`; Sphere/Extruded Spectrum composition: `Docs/Contracts.md`, Visualizer geometry |
-| Bubble temporal fidelity | `Docs/Guardrails/Bubble_Temporal_Fidelity.md` |
 | Bubble drawn-radius release and remaining judder evidence | `Current_Plan.md` §5; `Docs/Historical_Bugs/R-105_Bubble_Remaining_Small_Radius_Judder.md`; `Docs/Reference/Harness_Index.md` |
 | ordinary widget authoring | `Docs/Guides/10_WIDGET_GUIDELINES.md` |
 | Reddit providers, Arctic Shift default, shared Settings and independent member / feed guided setup | `Docs/Reference/Reddit.md`; `Docs/Reference/Guided_Setup.md`; `core/reddit_post_provider.py` |
@@ -235,7 +234,7 @@ For a new mode or meaningful reactivity change, read:
 2. `Docs/Guides/Visualizer_Reactivity_Authoring.md`;
 3. `Docs/Guides/Visualizer_Change_Checklist.md`;
 4. `Docs/Guardrails/Visualizer_Presentation.md`;
-5. `Docs/Guardrails/Bubble_Temporal_Fidelity.md` when Bubble/shared timing could be affected;
+5. `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` when Bubble/shared timing could be affected;
 6. `Docs/Reference/Visualizer_Reference.md`;
 7. relevant Historical Bug negative controls.
 
