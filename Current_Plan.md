@@ -133,7 +133,10 @@ Steps
   12.** Step numbers are names, not positions. The operator's list of 11 Dec is covered by every step below and the
   boxes they name; none of it is dropped. Parallel slots: step 9's translator (Python only) beside step 13; inside
   step 9, section 9's per-mode Studio acceptance reviews beside the controls; inside step 13, 13.2 beside 13.1. The
-  ABI 62 P re-capture (8.3's side defect) runs in the background and gates nothing.
+  ABI 62 P re-capture (8.3's side defect) runs in the background and gates nothing (operator, 11 Dec: the crash, the
+  QML and log errors, the pause work, Studio controls and most QoL run beside it). One rule while it runs: a change
+  to a stored mode's logic or rendering merges into main only after that mode's capture and check have finished, since
+  the capture runs from the main checkout.
 
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed (ABI
    53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits: Shockwave
@@ -169,8 +172,8 @@ Steps
 9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). First the shared
    spec-to-Studio translator (item 9): every new control then lands once, in its adapter's bucket map, so it goes
    before the controls, not beside them. Then the controls:
-   - Waveform's Sensitivity, travel (direction, speed, music-reactive speed with acceleration and decay) and
-     Auto-Zoom (section 9, "Waveform configuration").
+   - Waveform's Sensitivity, its stream (the whole ribbon's travel: speed and acceleration, like Bubble's and Extruded
+     Bubble's stream) and Auto-Zoom (section 9, "Waveform configuration").
    - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
    - Bubble's brightness headroom (item 8b's Bubble box) and outline thickness (QoL list).
    - The Keep View / Save Camera ruling and Oscilloscope legibility (item 9).
@@ -3353,23 +3356,24 @@ Other lead runs:
 - [ ] **Waveform configuration (operator, 11 Dec; section 1 step 9).** The goal matters (operator): the
   waveform visibly travels in a chosen direction at a chosen speed, quickens with the music and eases off gently, and
   every control for that is findable and says what it does. Travel and pulse are different things and are never
-  conflated: travel is the whole history moving across the view (History Speed `flow_speed`, Travel Direction
+  conflated: travel is the whole ribbon moving across the screen, the Waveform's stream (direction: Travel Direction
   `travel_direction`); a pulse is a swell running along the waveform (Pulse Speed `pulse_speed`, Pulse Direction
-  `pulse_direction`). Today History Speed has no tooltip and sits in Flow with unrelated controls, and the operator did
-  not find the travel controls (6 Nov box below).
-  - [ ] **Direction and travel are seen, not only set.** The operator named the waveform's lack of direction and its
-    direction controls (11 Dec). Today Travel Direction offers Right To Left and Left To Right (Flow bucket; a change
-    fades the ribbons out and back in), and Pulse Direction offers Head To Tail, Tail To Head and Centre Out (Pulse
-    bucket). The lead judges rendered 10 s WebPs in both directions, at the default and the extremes of History
-    Speed, over quiet and loud passages: a viewer must see which way the waveform travels and how fast. Where it does
-    not read as travel, find what hides it (how visible the history's scroll is along the ribbon, the cues at its head
-    and tail) and fix it at the owner. Then one Travel group in Settings and the Studio holds Travel Direction, the
-    travel speed and the reactive travel range below, each with a tooltip that says how it differs from the pulse
-    controls (through the spec owner; keys and every preset's stored values kept).
-  - [ ] **Music-reactive travel speed with acceleration:** item 8b's "Waveform travel-speed reactivity" box is this work
-    and is scheduled here. ONE range slider (quiet to peak travel speed), an attack (the acceleration) faster than the
-    decay, a gentle decay, both exposed. Defaults keep every preset exactly as it is, so the stored references stay
-    valid. The operator asked for it on 11 Dec, which meets the reactivity rule's "unless the operator asks".
+  `pulse_direction`). Whether History Speed (`flow_speed`, no tooltip, in Flow with unrelated controls) moves the whole
+  ribbon at all is the stream box's first question.
+  - [ ] **The Waveform's stream: speed and acceleration (operator, 11 Dec).** Travel is the whole ribbon moving across
+    the screen, like the stream in Bubble and Extruded Bubble, a concept reused in almost every visualizer. The operator
+    sees it always at one speed, unchanged by any option. First find out whether anything moves the whole ribbon today:
+    measure the ribbon's screen-space travel on rendered frames at History Speed's default and extremes, and at other
+    flow settings. If a buried setting does change it, that setting is the start (operator: "that is the right
+    direction"). Then give the Waveform the shared stream controls, named and behaving like the other modes' (Bubble:
+    Stream Constant Speed, Stream Reactivity, Stream Speed Cap; Extruded Bubble: the quiet-to-loud Stream Speed range):
+    - a stream speed;
+    - its music reactivity with acceleration, the attack faster than a gentle decay.
+    Travel Direction (Right To Left, Left To Right) stays the stream's direction. Pulse Speed and Pulse Direction move
+    swells along the ribbon and are not the stream. Item 8b's "Waveform travel-speed reactivity" box is folded in here:
+    its range slider with attack and decay is the stream's reactivity. Defaults keep every preset's look exactly, so the
+    stored references stay valid. The lead judges 10 s WebPs over quiet and loud passages: the ribbon visibly travels,
+    faster with the music.
   - [ ] **Sensitivity** (operator, 11 Dec: Input Gain "does not qualify at all", and no retired setting comes back).
     Find the existing adjustment that does what a user expects of sensitivity: at high sensitivity quiet music moves
     the ribbon visibly, at low only loud music does, and peaks are not simply scaled. Candidates are the reaction

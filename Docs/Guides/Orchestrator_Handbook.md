@@ -322,6 +322,10 @@ commits; check that what it marked done really is" (section 5).
 
 ## 6. Merging
 
+- **The lead's own scripted edits keep LF** (11 Dec: the lead's `Path.write_text` turned five docs CRLF in the working
+  copy; `.gitattributes` kept the commit LF, which is all it covers). `Agent_Worktree_Rules.md`'s line-ending rule binds
+  the lead too: `write_bytes`, or `newline="\n"`, never a bare `write_text` on Windows.
+
 From the main checkout, on `main`:
 
     git merge --no-ff worktree-agent-<id> -m "Merge <what landed>" -m "Co-authored by an incoming existential crisis."
