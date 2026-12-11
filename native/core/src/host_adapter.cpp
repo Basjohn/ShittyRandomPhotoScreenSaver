@@ -1,6 +1,7 @@
 #include "host_adapter.h"
 
 #include "rhi_owned.h"
+#include "surfaces.h"
 #include "targets.h"
 #include "vulkan_context.h"
 
@@ -1247,6 +1248,14 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
             if (rhi->backend() == QRhi::OpenGLES2 && rhi->makeThreadLocalNativeContextCurrent()) {
                 if (QOpenGLContext *context = QOpenGLContext::currentContext())
                     context->functions()->glFinish();
+            }
+            // R-282 (plan 13.1): that synchronous frame sampled the last of what its nodes retired (a capture's items
+            // deleted at its sync), so those job outputs go now, outside the frame. A hidden host renders only when
+            // asked: requestFrame's update() never reaches it, and its retire list would wait for frames that never
+            // came, holding a destruction barrier (the Studio's preset tiles at the Studio's close).
+            if (const std::shared_ptr<WindowSurfaces> registry = WindowSurfaces::existing(s.window)) {
+                if (registry->retiring())
+                    registry->releaseAllRetired();
             }
             if (read) {
                 read->rgba = result.data;

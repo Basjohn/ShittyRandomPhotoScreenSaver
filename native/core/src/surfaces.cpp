@@ -401,6 +401,15 @@ void Surface::release()
 
 // ------------------------------------------------------------------------------------------------- WindowSurfaces
 
+std::shared_ptr<WindowSurfaces> WindowSurfaces::existing(QQuickWindow *window)
+{
+    QMutexLocker lock(&registryMutex());
+    const auto it = registry().constFind(window);
+    if (it == registry().constEnd() || it->window.isNull())
+        return nullptr;
+    return it->surfaces.lock();
+}
+
 std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
 {
     QMutexLocker lock(&registryMutex());
@@ -431,7 +440,7 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
         QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock()) {
                 QRhi *rhi = window->rhi();
-                live->releaseAtInvalidation(rhi ? rhi : live->takeStopping());
+                live->releaseAtInvalidation(rhi ? rhi : live->stoppingRhi());
             }
         }, Qt::DirectConnection);
     }
@@ -643,7 +652,8 @@ int WindowSurfaces::releaseAtInvalidation(QRhi *rhi)
     g_windowsInvalidated.fetchAndAddRelaxed(1);
     if (!retiring() || !rhi || rhi->isRecordingFrame())
         return 0;
-    rhi->finish();
+    if (!rhi->isDeviceLost())
+        rhi->finish();                        // a lost device's queue has nothing left to wait for
     const int released = releaseAllRetired();
     g_invalidationReleased.fetchAndAddRelaxed(released);
     return released;

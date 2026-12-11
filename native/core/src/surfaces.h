@@ -205,10 +205,12 @@ public:
             return m_edges.fetchAndAddOrdered(1) + 1;
         return m_edges.loadAcquire();
     }
-    void frameRendered() { m_frameCounted.storeRelease(0); m_invalidated.storeRelease(0); }
-    // Render thread, plan 13.1: the QRhi noted at sceneGraphAboutToStop, taken once at the invalidation that follows.
+    void frameRendered() { m_frameCounted.storeRelease(0); m_invalidated.storeRelease(0); m_stopping.storeRelease(nullptr); }
+    // Render thread, plan 13.1: the QRhi noted at sceneGraphAboutToStop, read at the sceneGraphInvalidated that follows
+    // in the same invalidation (the render context has dropped it by then, so window->rhi() is null): by this registry
+    // and by an attached frame driver. Cleared by the next rendered frame or the next note.
     void noteStopping(QRhi *rhi) { m_stopping.storeRelease(rhi); }
-    QRhi *takeStopping() { return m_stopping.fetchAndStoreOrdered(nullptr); }
+    QRhi *stoppingRhi() const { return m_stopping.loadAcquire(); }
     qint64 edges() const { return m_edges.loadAcquire(); }
     // Render thread: a job's output this window's frames may have sampled up to the current edge. Asks the window for a
     // frame (audit N38 M2): the frames its release waits for are rendered even when nothing else changes.
@@ -229,6 +231,8 @@ public:
     // window was invalidated; entries retired after that, left to their services at once.
     static qint64 invalidationReleasedTotal();
     static qint64 windowsInvalidatedTotal();
+    // Any thread: the window's live registry, or null; never makes one (the hidden host's per-frame release).
+    static std::shared_ptr<WindowSurfaces> existing(QQuickWindow *window);
     static qint64 retiredAfterInvalidationTotal();
     // Any thread: entries waiting in every window (the destruction barrier's reading), and the ones left to their
     // services when a registry went.
