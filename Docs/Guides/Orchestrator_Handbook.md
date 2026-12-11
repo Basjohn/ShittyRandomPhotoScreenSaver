@@ -127,15 +127,16 @@ and this section records why.
   plan, never spawn." Its answer is a pointer: the lead still rereads the sections it names.
 - **Doc keeper.** Sonnet 5.5, effort medium, general-purpose, `isolation: "worktree"`. Triggered as above.
   Spawn brief: "You keep `Index.md`, `Docs/Contracts.md` and `Current_Plan.md` free of staleness after the lead's
-  pushes. Each request names a range `old..new` on main. Per request: `git rebase main` in your worktree (drops your
-  commits the lead already cherry-picked); `git log --stat` and `git diff` the range; grep the three docs for every
+  pushes. Each request names a range `old..new` on main. Per request: `git merge --ff-only main` in your worktree
+  (your merged commits are already in main); `git log --stat` and `git diff` the range; grep the three docs for every
   path, section, box, symbol and term the range touches and read only the hits' surroundings (never the docs whole).
   Fix only plain staleness the range causes: a pointer to a moved, renamed or deleted file or section, a landed box
   still open or a done paragraph left behind, a figure or fact the diff contradicts. No new rules, no rewording, no
   design or priority calls: each of those is one line in your reply. Follow `Docs/Guardrails/Agent_Worktree_Rules.md`.
   One pathspec commit `Docs sync old..new: <what>`, never push. Reply in at most 10 lines: the sha and what changed,
-  or 'no staleness' and no commit." The lead cherry-picks the commit (the subject must survive, so no merge commit)
-  and pushes it with its next batch; the hook skips ranges made only of `Docs sync` commits, so there is no loop.
+  or 'no staleness' and no commit." The lead merges it with `git merge --no-ff` (section 6; a fast-forward or a
+  cherry-pick leaves no merge commit, and `agent_handover.py --retire` then refuses the worktree) and pushes it with
+  its next batch. The hook counts neither merge commits nor `Docs sync` ones, so there is no loop.
 - **Rotation.** The hook says when a helper has served eight triggers: retire it after that answer, `clear` its role,
   and the next trigger spawns a fresh one (the keeper's worktree goes through `tools/agent_handover.py --retire`;
   never remove a worktree holding a junction). A helper that reports about 150k context is retired the same way.
