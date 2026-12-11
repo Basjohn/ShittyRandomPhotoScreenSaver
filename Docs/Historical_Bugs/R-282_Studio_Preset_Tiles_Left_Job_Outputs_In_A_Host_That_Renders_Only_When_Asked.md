@@ -38,8 +38,9 @@ Found with the trace counters below and a read-only audit of the teardown path (
 ## Rejected attempts
 
 - ABI 63 first build (`d9322f854`): the Studio window's `sceneGraphInvalidated` released its list with
-  `window->rhi()`. Qt's render context drops the QRhi before it signals, so that is null there: nothing released
-  (`20261212_s131_fixed_waveform`). Wrong registry besides.
+  `window->rhi()`: the wrong registry (the stuck entries were the hidden host's, which never invalidates), so nothing
+  was released (`20261212_s131_fixed_waveform`). It was then misread as a null `window->rhi()`; that reading was
+  wrong (below).
 - Second build (`cef21e9fc`): the QRhi of the window's last rendered frame was kept (`afterRendering`). Still the wrong
   registry, and that pointer could outlive its QRhi (an invalidation with an empty list returned before clearing it).
   Nothing keeps a QRhi across frames since.
@@ -60,24 +61,27 @@ readback (Qt ships no symbols); it is the only mechanism in the core that matche
 `keepReadbackUntilDone` (`rhi_owned.h`) keeps every readback from its start until QRhi completed it, whoever drops it;
 the backdrop's and the scene targets' copies of that rule are deleted. `job_counts`' `readbacks_kept` shows it.
 
-The QRhi noted at `sceneGraphAboutToStop` was checked against Qt's source (qtdeclarative 6.8,
-`qsgthreadedrenderloop.cpp`, `qsgdefaultrendercontext.cpp`; `qsgrenderloop.cpp` for the basic loop): the threaded loop
-signals aboutToStop at the window's obscure; `invalidateGraphics` then deletes the nodes, the render context clears its
-QRhi and emits `invalidated` (hence `window->rhi()` null there), and only after that destroys the QRhi. A new QRhi comes
-with `sceneGraphInitialized`, which clears the note, and no `invalidated` is emitted without a live QRhi, so the note is
-read only while its QRhi lives. Device loss and teardown invalidate without an aboutToStop: nothing is noted and
-nothing released there; those entries go to their services with the registry, as before.
+The QRhi at the invalidation, checked against Qt's source and binary (12 Dec). Sources: qtdeclarative 6.8,
+`qsgthreadedrenderloop.cpp`, `qsgdefaultrendercontext.cpp` and `qquickwindow.cpp`. Binary: Qt 6.12.1's
+`Qt6Quick.dll`. The window's `sceneGraphInvalidated` is a direct connection from its render context's `invalidated`.
+`QSGDefaultRenderContext::invalidate` clears the context's own QRhi and then emits. The render thread's
+`invalidateGraphics`, and `teardownGraphics` (device loss, destruction), destroy the QRhi only after that, and only
+then clear the window's. `QQuickWindow::rhi()` reads that member, `QQuickWindowPrivate::rhi`, directly: the dll's code
+is `mov rax,[rcx+8]; mov rax,[rax+3B0h]; ret`. So `window->rhi()` is alive in `sceneGraphInvalidated` on every path.
+An earlier draft of this fix assumed it was null there, noted the QRhi at `sceneGraphAboutToStop` and passed that to
+the frame driver. Both were redundant and are removed. The frame driver's own invalidation release
+(`FrameDriver::onSceneGraphInvalidated`, N3.6) had the window's QRhi all along. The device-loss slot
+(`host_adapter.cpp`) rests on the same fact.
 
 ## Fix (ABI 63)
 
 - The owner: `HiddenHost::renderFrames` (`native/core/src/host_adapter.cpp`). Its frame is synchronous on every
   backend, so what its nodes retired in it is released at the frame's end, outside the frame
   (`WindowSurfaces::existing`, a lookup that never makes a registry).
-- Every window: its registry notes the QRhi at `sceneGraphAboutToStop` and releases its list at
-  `sceneGraphInvalidated`, after `QRhi::finish` (skipped on a lost device), driver or not; a retire after that edge
-  goes to its service at once (as `~WindowSurfaces` leaves what it holds); a rendered frame or a new scene graph clears
-  both. A hidden window that keeps its registry no longer holds a barrier. The frame driver's own invalidation release
-  (`FrameDriver::onSceneGraphInvalidated`, N3.6) now gets that QRhi: for a window it never had one and never ran.
+- Every window: its registry releases its list at `sceneGraphInvalidated` with `window->rhi()` (alive there, above),
+  after `QRhi::finish` (skipped on a lost device), driver or not; a retire after that edge goes to its service at once
+  (as `~WindowSurfaces` leaves what it holds); a rendered frame clears that. A hidden window that keeps its registry no
+  longer holds a barrier.
 - Side defects from the audit, at the same owner: a registry's window connections are cut when it goes (they piled up
   on a long-lived window that made a registry again) and dead entries leave the window map.
 - `job_counts` gains `job_windows_invalidated`, `job_images_released_at_invalidation` and

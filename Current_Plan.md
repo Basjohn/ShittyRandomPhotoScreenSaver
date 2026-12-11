@@ -237,9 +237,9 @@ Checklist
     their fronts into the host's list; the host renders only when Python asks, so nothing released it. Only a Studio
     drawing tiles or rendered cards through that route with job-output content reaches it: Waveform today. R-282.
   - Fix at the owners (ABI 63): the hidden host releases its list at the end of its synchronous frame; every window's
-    registry releases its list at its scene graph's invalidation with the QRhi noted at `sceneGraphAboutToStop`
-    (a retire after that edge goes to its service at once), and the frame driver's own invalidation release gets
-    that QRhi (for a window it never had one). Audit side defects at the same owner: a registry's window connections
+    registry releases its list at its scene graph's invalidation with `window->rhi()`, alive there (a retire after
+    that edge goes to its service at once; R-282 has the reading of Qt's order and of `Qt6Quick.dll`, which removed
+    a redundant QRhi note). Audit side defects at the same owner: a registry's window connections
     are cut with it, dead window entries leave the map. Two earlier builds are rejected in R-282 (a null QRhi; a
     pointer kept across frames, suspected in one unattributed access violation).
   - State (12 Dec): `[~]` candidate on branch `fix/s131-retire-on-invalidation` (worktree `.claude/worktrees/s131-fix`);

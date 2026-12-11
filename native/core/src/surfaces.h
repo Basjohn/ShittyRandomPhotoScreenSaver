@@ -206,12 +206,7 @@ public:
             return m_edges.fetchAndAddOrdered(1) + 1;
         return m_edges.loadAcquire();
     }
-    void frameRendered() { m_frameCounted.storeRelease(0); m_invalidated.storeRelease(0); m_stopping.storeRelease(nullptr); }
-    // Render thread, plan 13.1: the QRhi noted at sceneGraphAboutToStop, read at the sceneGraphInvalidated that follows
-    // in the same invalidation (the render context has dropped it by then, so window->rhi() is null): by this registry
-    // and by an attached frame driver. Cleared by the next rendered frame or the next note.
-    void noteStopping(QRhi *rhi) { m_stopping.storeRelease(rhi); }
-    QRhi *stoppingRhi() const { return m_stopping.loadAcquire(); }
+    void frameRendered() { m_frameCounted.storeRelease(0); m_invalidated.storeRelease(0); }
     qint64 edges() const { return m_edges.loadAcquire(); }
     // Render thread: a job's output this window's frames may have sampled up to the current edge. Asks the window for a
     // frame (audit N38 M2): the frames its release waits for are rendered even when nothing else changes.
@@ -285,7 +280,6 @@ private:
     int m_drivers = 0;
     QAtomicInteger<qint64> m_edges { 0 };
     QAtomicInteger<int> m_frameCounted { 0 }; // this frame's edge is counted (M1); cleared at afterRendering
-    QAtomicPointer<QRhi> m_stopping { nullptr }; // 13.1: noted at sceneGraphAboutToStop, taken at the invalidation
     QList<QMetaObject::Connection> m_windowEdges; // forWindow's connections, cut when this registry goes (13.1 audit)
     QAtomicInteger<int> m_invalidated { 0 };    // 13.1: the scene graph went and no frame rendered since
     QAtomicInteger<int> m_retiring { 0 };

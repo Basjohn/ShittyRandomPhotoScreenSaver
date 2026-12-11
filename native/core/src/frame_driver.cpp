@@ -482,13 +482,8 @@ bool FrameDriver::recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb)
 
 void FrameDriver::onSceneGraphInvalidated()
 {
-    // Render thread, outside any frame, the QRhi still alive: everything the core holds on it goes now. A window's
-    // render context has dropped its QRhi before it signals (plan 13.1, R-282: window->rhi() is null here), so the one
-    // its registry noted at sceneGraphAboutToStop of the same invalidation is used; before that this release never ran
-    // for a window (only for a hidden host, whose control keeps its QRhi).
+    // Render thread, outside any frame, the QRhi still alive: everything the core holds on it goes now.
     QRhi *rhi = m_source->rhi();
-    if (!rhi && m_surfaces)
-        rhi = m_surfaces->stoppingRhi();
     releaseOutsideFrame(rhi, QStringLiteral("scene graph invalidated"));
     // N3.6, release timing (rhi_owned.h): no frame of this QRhi follows its scene graph's invalidation (a window retired
     // or hidden, the saver's exit, a lost path), so what the core and Qt Quick's nodes retired goes at this edge, outside

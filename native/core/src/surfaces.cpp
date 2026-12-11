@@ -436,24 +436,13 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
                 live->frameRendered();
         }, Qt::DirectConnection));
-        // Plan 13.1: the QRhi the coming invalidation runs on, taken where the window still reports it (Qt's render
-        // loop signals sceneGraphAboutToStop before it invalidates; never a pointer kept across frames). A new scene
-        // graph clears it: the QRhi noted goes at the invalidation, and nothing may read it after.
-        edges.append(QObject::connect(window, &QQuickWindow::sceneGraphAboutToStop, window, [weak, window]() {
-            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
-                live->noteStopping(window->rhi());
-        }, Qt::DirectConnection));
-        edges.append(QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window, [weak]() {
-            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
-                live->noteStopping(nullptr);
-        }, Qt::DirectConnection));
-        // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread; the render
-        // context has dropped its QRhi before it signals, so the one noted at sceneGraphAboutToStop is used).
+        // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread).
+        // window->rhi() is alive here on every path: Qt's render loop emits this from its render context's
+        // invalidation and only after that destroys the QRhi and clears the window's (QQuickWindow::rhi() reads
+        // QQuickWindowPrivate::rhi; R-282 has the reading of Qt's source and of Qt6Quick.dll).
         edges.append(QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
-            if (const std::shared_ptr<WindowSurfaces> live = weak.lock()) {
-                QRhi *rhi = window->rhi();
-                live->releaseAtInvalidation(rhi ? rhi : live->stoppingRhi());
-            }
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
+                live->releaseAtInvalidation(window->rhi());
         }, Qt::DirectConnection));
     }
     return surfaces;
