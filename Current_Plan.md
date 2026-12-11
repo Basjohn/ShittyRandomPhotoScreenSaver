@@ -248,13 +248,9 @@ Checklist
     `FrameDriver::releaseRetiredOutsideFrame` already does on detach.
   - Prove that after the Studio closes and then Settings closes, `job_images_retiring` is 0 and the barrier clears,
     in every mode. Bug entry R-282 at the fix. Related watch item: "UI frozen after closing a Studio" (section 5).
-- [ ] 13.2 The QML warnings in the same evidence (`screensaver_qml.log`):
-  - [ ] `StudioShell.qml:1876`: a card caption calls `toFixed` on a toggle role's boolean (twice, 22:14:52, during
-    the Sheet & Highlights edits). Format each role by its control type.
-  - [ ] At the fail-closed teardown (22:15:18), bindings read destroyed models and parents: `RedditPresentation.qml`
-    408 and 544 (`effectiveVisibleCount`, `redditModel`; 22 each), `FriendPulsePresentation.qml` 820 and 1316,
-    `AbandonmentIssuesPresentation.qml` 949-950. Check whether a normal exit prints them too; either way fix at the
-    owner (the binding's guard or the teardown order).
+- [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
+  (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
+  it, then move the build off the GUI edge at its owner or warm it where the user does not wait.
 - [ ] 13.3 The one pause owner (design section 3, decisions 1-4).
   - Every trigger enters and leaves through it. Settings' park and fade become its `settings_session` reason with no
     change of behaviour or timing.
