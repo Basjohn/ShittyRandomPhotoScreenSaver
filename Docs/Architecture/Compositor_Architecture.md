@@ -340,9 +340,11 @@ primitive, but **must not reuse the display-power boolean as a new Settings
 authority**. Settings, display-off, visibility, covered-fullscreen and user
 pause reasons compose so clearing one cannot unpark another. A parked
 Visualizer has zero active tick/capture/GPU work; a disabled feature must
-instead be fully retired. This live Settings QoL milestone follows M4 and
-Theme Studio and the post-Concrete-Rain phase; no existing native-core flip
-or display-power gate waits for it.
+instead be fully retired. The pause composition itself was brought forward
+by the operator on 11 Dec: `Current_Plan.md` step 13 builds the one pause
+owner (design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`); the rest
+of the transactional live Settings milestone keeps its place after M4,
+Theme Studio and the post-Concrete-Rain phase.
 
 **On resumes:** the engine reference and capture return, `arm_reentry_fresh_frame_fence` keeps a retained pre-off
 audio frame from being the first reactive result, `rebase_logical_clocks_after_park` resets every logical last-step

@@ -11,6 +11,9 @@
   maps profiles, Studios and nested editors to their existing owners.
   [Paused commit architecture assessment](Docs/Future_Work/Live_Settings_L2_Readiness.md#paused-commit-architecture-assessment-6-dec)
   separates the proposed pause presentation from widget replacement and records the viewport-regression evidence.
+  [Pause, overlay controls and hidden work](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md) (operator, 11 Dec)
+  owns the one pause owner, PAUSED's resource work, the overlay control glyphs, the PAUSED indicator's look,
+  Accessibility PAUSE with AUTO-PAUSE and the widget work under the fullscreen Visualizer (plan steps 13 and 11).
   [Widget theme/card boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec)
   maps retained theme inputs and their remaining fade proof.
   [Current Plan](Current_Plan.md#live-settings-l0-to-l7) owns remaining Settings work:

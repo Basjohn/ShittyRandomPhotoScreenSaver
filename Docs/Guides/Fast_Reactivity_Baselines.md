@@ -419,18 +419,19 @@ pixel is opaque.
 **The re-proof, P only, one mode at a time:**
 1. Compare the mode's stored P on the 62 module (`--store compare --layers P --apis vulkan`). A pass ends it: the
    mode's frames are opaque wherever it ever drew.
-2. A failure is attributed before anything is captured.
-   - A store captured on ABI 61 (the header's commit; the 8 Dec stores) is attributed by elimination when
-     `git log <that commit>..HEAD` shows no commit reaching visualizer logic or rendering other than e27a94ff6.
-   - Any other failing store is attributed against an ABI 61 module rebuilt from e27a94ff6's parent, whose core
-     differs from 62 only by the clear. The rebuild is made only when such a store fails.
-   - The 61 module must reproduce the stored hashes. If it does not, something since the capture moved P, and that
-     is a defect to attribute first.
-   - In the first differing frames, every pixel that differs between 61 and 62 must be one the 62 frame holds below
-     alpha 255.
-   - A difference at an opaque pixel is a defect: stop.
+2. A failure is attributed before anything is captured. On 11 Dec every stored mode failed, and the attribution was:
+   - **The fingerprint.** Frame 0 equal in every mode (no earlier frame to sum), every first difference at the first
+     frame the sum can reach (frame 1; Waveform's 17 differing frames are its fade-in, 8-24, and the other 5,430 are
+     equal; Extruded Spectrum's first is 416), and every failing frame translucent wherever it draws (Spectrum,
+     Oscilloscope, Bubble and Spline Curve: no pixel at alpha 255).
+   - **The L compare as the reactivity guard.** L is run on every mode before its capture, and a mode whose L fails is
+     not captured.
+   - **The operator's ruling (11 Dec):** "The failures are not true failures. I have had experience with all modes
+     lately and they are properly reactive". That ruling stands in for the ABI 61 module the earlier form of this step
+     asked for, for the 1-2 Dec stores. A difference at an opaque pixel would still be a defect.
 3. Capture only the modes that pass step 2: `--store capture --layers P --apis vulkan`, the reason naming ABI 62
-   (e27a94ff6) and this section. Then compare once against the published files (section 11.1, steps 3-5).
+   (e27a94ff6) and this section. Then compare once against the published files (section 11.1, steps 3-5); on 11 Dec,
+   each mode's canonical run (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_recapture/run_all.sh`).
 4. A decision that rested on a stream-player still of a pixel below alpha 255 before 62 is re-taken from 62 stills.
    Example: the 8 Dec 2x-against-4x MSAA figures for Neon Lake and Extruded Spectrum.
 

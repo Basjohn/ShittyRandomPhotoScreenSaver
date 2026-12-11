@@ -1,0 +1,202 @@
+# Pause, overlay controls and hidden work (operator, 11 Dec 2026)
+
+Owner of the design for: one pause state, what PAUSED suspends, the PAUSED indicator's look, the Accessibility
+PAUSE section with AUTO-PAUSE, the compositor's overlay control glyphs, and the widget work done under the fullscreen
+Visualizer. `Current_Plan.md` owns the boxes and the order (section 1, steps 13 and 11). Code facts are from a
+read of 11 Dec (file:line); recheck each before you build on it.
+
+## 1. The operator's requirements
+
+- **PAUSED resource use.** Suspend transitions and unneeded widget work while PAUSED, or limit transitions to
+  lightweight crossfades. The crossfade is preferred if the effort is comparable: it is cheaper, and it still guards
+  against burn-in. Reuse the fullscreen Visualizer's existing crossfade; do not add another transition architecture.
+  Unneeded widget processing is suspended as well.
+- **One pause architecture.** Every pause trigger drives one pause state through one architecture. The existing
+  triggers (opening Settings and the others) stay. No competing implementations per trigger.
+- **Overlay control glyphs.** Four borderless text glyphs in the compositor's top-right corner: Minimize, Pause, a
+  Settings cog, Exit (X). They use the thematic font and styling. They fade in very gently as the cursor approaches
+  the control area and out very gently as it leaves. Glyph opacity 60 %, about 30 px each at 4K, scaled with
+  resolution. They apply in every state that draws the compositor, above the relevant content, using the OSD's
+  established z-order as the architectural reference, with no layering regression. Background-aware colour (dark on
+  bright, light on dark) only if it costs no timers, polling or recurring work; otherwise the theme colour.
+- **Theme semantics.** Glyph colour, glyph size and button styling are semantic theme properties from the start,
+  defaulting to today's visual choices, not hardcoded and migrated later.
+- **PAUSED indicator.** Text at 80 % opacity. A rounded white border at 80 % opacity, about 6-12 px by resolution
+  (a static 4 px if resolution scaling would cost anything meaningful).
+- **Accessibility, a PAUSE section.** Customise the indicator: border thickness and its scaling, border appearance,
+  font, font size, colour, paused opacity. The defaults are the look above. Settings show and hide by condition.
+- **AUTO-PAUSE, default OFF.** Pause after N minutes; after N minutes without input movement; when a display
+  disconnects. Each trigger's controls show only when it is on. No new timers, polling or overhead; reuse existing
+  mechanisms; the same pause architecture as every other trigger.
+- **Hidden widget work.** Widgets keep their full workload while the fullscreen Visualizer covers them. Find and
+  remove the unnecessary work, sharing the mechanism with the PAUSED work rather than adding a second state.
+
+## 2. What exists (11 Dec)
+
+- **Settings is the only trigger of the visible PAUSED.** `open_session` parks the Visualizer, fades PAUSED in (600
+  ms, input held meanwhile), then builds the dialog (`engine/settings_session.py:479-485`;
+  `engine/display_manager.py:3770-3826`, `:3879-3888`). There is no user pause and no pause hotkey (Space is media
+  Play/Pause, `rendering/runtime_input.py:450`).
+- **Several pause owners, not one:**
+  - The Visualizer's park reasons are one composed set (`display_power`, `settings_session`, and `covered`, which
+    nothing sets yet) (`widgets/spotify_visualizer/quick_display_visualizer_owner.py:209-215`, `:444-466`).
+  - Display power off stops the rotation timer, snaps transitions, parks the Visualizer and stops the clock ticker
+    (`engine/screensaver_engine.py:1047-1079`, `rendering/quick/runtime.py:421-438`).
+  - `QuickRuntimePhase.PAUSED` covers only a hidden window or a topology loss (`rendering/quick/state.py:30`).
+  - The Expanded Visualizer's cover is per display (section 3).
+- **Still running while Settings is PAUSED:**
+  - Image rotation with its authored transitions under the dim. Nothing in the session stops the rotation timer.
+  - The Clock's 1 Hz tick, refresh glyphs, pixel shift and the Halo cursor.
+  - Media, which the session wakes on purpose.
+  - Every provider's fetch cadence: Weather, Feeds, Reddit, Gmail, Steam.
+  - The OSD.
+  - Only the Visualizer's logic and capture stop.
+- **The crossfade to reuse.** `DisplayManager._crossfade_only_screens` returns the covered screens (snapshot per
+  batch, `display_manager.py:5587-5589`, `:6828-6853`); `_display_transition_spec` swaps the resolved spec for
+  `as_crossfade()` (`:5666-5677`, `rendering/quick/transitions/request_resolution.py:87-93`). The crossfade is one
+  fullscreen shader pass and rides the existing pacer demand.
+- **The cover edge.** `QuickSceneController.set_ordinary_widgets_covered` (`rendering/quick/scene_controller.py:2870`)
+  makes the widget lane invisible (no paint, no hits) and runs each family's cover handler through
+  `OrdinaryWidgetPresentationHost.set_ordinary_widgets_covered` (`rendering/quick/widgets/host.py:677-697`).
+  - Only the Clock binds a handler (`rendering/quick/widgets/clock.py:636-648`).
+  - Providers, models and leases are deliberately never paused (`host.py:441-447`).
+  - The 8 Nov suspension audit stopped two cadences and kept provider work running (plan 01,
+    `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` around line 719-729): "Reopen
+    only on measured evidence". The operator's report of 11 Dec reopens it.
+  - The operator's 7 Nov "Don't really hide/disable the widgets underneath" stays binding: no retire and re-admit, the
+    items stay built. What may stop is their work, never their existence.
+- **The PAUSED overlay.** `settingsPausedOverlay` (`rendering/quick/qml/DisplayScene.qml:399-429`) is a root sibling
+  at z 250. It is above `pixelShiftLayer` (z 5, with widgets z 10, the Visualizer z 20 and the OSD z 29/30) and
+  `CustomLayoutOverlay` (z 100), and below `ContextMenu` (z 300) and `perfHud` (z 1000). It takes no input.
+  - All of its styling is hardcoded: black dim 0.45, white text 0.9, Jost bold, `Text.Raised` with `#66000000`.
+  - Its size is `max(24, round(height*0.07))`, with letter spacing 0.12 of that.
+- **The OSD** (System Audio) is a retained widget in the foreground lane (`systemAudioOSDForegroundHost`, z 30 and its
+  shadow z 29, inside `pixelShiftLayer`). It sits outside the Expanded cover (`host.py:699-705`) and below PAUSED.
+  - Its fade is a QML Behavior (170 ms in, 1150 ms out, `SystemAudioOSDPresentation.qml:17-22`).
+  - Its visibility is one single-shot deadline re-armed per audio event.
+- **Hover without polling** is the established pattern: passive `HoverHandler` regions (Expanded Now Playing,
+  `ExpandedVisualizerOverlays.qml:949-980`; the Visualizer glyph row; `HoverGlyphReveal`).
+- **In the plain saver a mouse move past `MOUSE_EXIT_THRESHOLD` exits** (`runtime_input.py:578-585`). So hover
+  reveals, and an idle-input trigger, only apply in interaction or Ctrl mode, during a Settings session, and in runs
+  that do not exit on movement.
+- **Input and topology edges.**
+  - `QuickCursorController` stamps a monotonic time per move and re-arms one 2 s single-shot only once it expires
+    (`rendering/quick/cursor_controller.py:189-209`). It does this only while Halo is on.
+  - `screenAdded`, `screenRemoved`, `primaryScreenChanged` and `applicationStateChanged` feed one coalesced reconcile
+    (`display_manager.py:651-674`, `:834-858`).
+  - A window's binding loss emits `topology_loss_detected` (`window.py:941-959`).
+  - The console display's off and on is `core.display_power.DisplayPowerAuthority`.
+- **Theme.**
+  - No semantic role exists for glyph size or button style.
+  - Widget Theme has colour roles `card.*` and `context.*` (`ui/widget_theme_spec.py:157-186`), resolved through
+    `rendering/quick/widgets/theme_projection.py`.
+  - Glyph colours and sizes are hardcoded (`WidgetHoverEditGlyphs.qml:14-28`).
+  - M4's semantic-completeness box already names "overlay controls" for typed roles seeded with today's rendered
+    values (`Current_Plan.md`, M4).
+- **Rules that bind this work.**
+  - `Docs/Architecture/Compositor_Architecture.md`, "Future Settings pause policy": the park machinery is reused as a
+    capability, but the display-power boolean is never reused as a new authority. Settings, display-off, visibility,
+    covered-fullscreen and user pause reasons compose, so clearing one never unparks another.
+  - The Visualizer's 90 Hz cadence, its publication and wake, the swap interval, vsync and the Quick pacer are off
+    limits (`Current_Plan.md` step 8).
+  - Live edits keep applying while Settings is open (SMP fully live, Dashboard live).
+  - New platform-facing work ships a Linux path (`Current_Plan.md` section 0).
+
+## 3. Decisions (lead, 11 Dec)
+
+1. **One pause owner.** A single engine-side owner holds the composed pause reasons:
+   - `settings_session`, existing.
+   - `user`, the Pause glyph.
+   - `auto_time`, `auto_idle` and `auto_display` (AUTO-PAUSE).
+   - `minimized`, the Minimize glyph.
+
+   The display-power park and the per-display `covered` state keep their own stronger or narrower effects. They
+   register with the same owner, so one composition rule decides every effect.
+
+   Every trigger enters and leaves through the owner; no trigger writes an effect itself. The Settings session's
+   existing park and fade become the owner's `settings_session` reason; behaviour and timings do not change.
+2. **Effects while paused (any pause reason):**
+   - **Visualizer:** parked, as today.
+   - **Image rotation:** keeps its interval, but every transition becomes the crossfade.
+     `_crossfade_only_screens` returns every selected screen while the owner is paused. A batch already running
+     finishes with its authored effect, by the existing snapshot rule.
+   - **Draw-only widget work:** suspended through the cover edge on every display. Each ticking or animating family
+     binds a cover handler, not only the Clock. Live Settings edits still apply and render their frame.
+   - **Provider fetches:** suspended while paused; one refresh at resume.
+   - **PAUSED overlay:** shown for every pause reason.
+   - **Display power:** keeps its existing effects (rotation stopped, transitions snapped).
+3. **The fullscreen Visualizer's cover uses the same edge** for the covered display.
+   - Every family that ticks or animates binds a cover handler.
+   - A provider whose only consumers are covered suspends its cadence and refreshes once when uncovered.
+   - Shared providers keep their cadence for the uncovered consumers.
+   - Nothing is retired; the operator's 7 Nov rule holds.
+4. **Cadence untouched.** The crossfade rides the existing pacer demand. Nothing changes refresh, vsync, swap interval
+   or the Visualizer's cadence.
+5. **The PAUSED indicator's look, by resolution.**
+   - Text opacity 0.8.
+   - A rounded white border at opacity 0.8. Its thickness is a QML binding on the display's height, evaluated only
+     when the size changes, so the resolution form costs nothing: `clamp(round(height / 180), 6, 12)` device pixels
+     (6 at 1080, 8 at 1440, 12 at 2160).
+   - The radius is proportional to the label box.
+   - The dim (0.45) and Jost bold are kept.
+6. **Theme roles from the start, in the Widget Theme spec, resolved like `card.*`.**
+   - `overlay.control.glyph`: colour, opacity 0.6, size at 4K 30 px, font Jost.
+   - `overlay.control.button`: borderless, no fill.
+   - `overlay.paused`: text colour and opacity, border colour, opacity, thickness rule and radius, font, dim.
+   - Each role's default is the value above, so no theme file needs an edit.
+   - M4 later carries these roles into the unified Appearance Theme with the others.
+   - Precedence: the user's Accessibility PAUSE values, then the theme role, then the default.
+7. **The overlay glyph lane.**
+   - It is hosted like the OSD: a retained presentation outside the Expanded cover, so it works over the fullscreen
+     Visualizer.
+   - Its z is above the PAUSED overlay (a root sibling at z 260, below `ContextMenu` z 300 and `perfHud` z 1000).
+     This is the one departure from the OSD reference: inside `pixelShiftLayer` the PAUSED dim would cover the Pause
+     glyph, which is how a user pause is resumed.
+   - It is not pixel-shifted: it is faint and appears only on hover.
+   - The reveal is a passive `HoverHandler` region around the corner, larger than the glyph row, with a slow opacity
+     Behavior (the gentle fade). There is no timer.
+   - **The glyphs:**
+     - Minimize minimises the display windows and adds the `minimized` reason.
+     - Pause toggles the `user` reason; its glyph shows Resume while paused.
+     - The cog opens Settings, which is the `settings_session` reason.
+     - X exits through the existing exit path.
+   - Every glyph carries a tooltip.
+8. **Background-aware colour (optional, last).**
+   - Once per image, on the existing decode path, take the mean luminance of the control region.
+   - Under a Visualizer or the fullscreen cover, use the role colour.
+   - No timer, no per-frame work. If the decode path cannot give it cheaply, it is omitted.
+9. **AUTO-PAUSE (default OFF).**
+   - One master toggle and three triggers, each with its minutes control shown only when the trigger is on.
+   - Time-based triggers are evaluated on the existing rotation tick (`screensaver_engine.py:1482-1505`), so no new
+     timer exists. They are accurate to one rotation interval, which is enough for minutes.
+   - Idle input uses a monotonic stamp per move, the cursor controller's pattern without its Halo condition, read at
+     the tick.
+   - A display disconnection is the `screenRemoved` or topology-loss edge of the reconcile, which is Qt's own and
+     works on Linux.
+   - When AUTO-PAUSE is off nothing is evaluated.
+10. **Accessibility PAUSE section.**
+    - Border: on/off; thickness with "Scale With Resolution" (on: the rule above, off: a fixed px slider); colour;
+      opacity; corner radius.
+    - Text: font, font size, colour.
+    - Paused Opacity: the indicator's overall opacity.
+    - AUTO-PAUSE (section 3, item 9).
+    - Hidden by condition (border off hides its rows; scaling on hides the fixed thickness).
+    - Defaults are the look above. Through the spec owner (`core/settings/default_contract.py` and the Settings tab
+      builders), never a hand-placed widget.
+
+## 4. Proof
+
+- **Resource effect.** Measured on the hidden harnesses, before and after, with no visible windows on D0:
+  - main-process CPU % and wakeups a second;
+  - provider fetch counts;
+  - frames rendered per minute while paused, and while covered by the fullscreen Visualizer.
+- **Live edits.** Every edit still applies and renders while Settings is open.
+- **The glyphs and the indicator.**
+  - A 3x contact sheet of the top-right control area and the PAUSED indicator at 1080, 1440 and 2160, over the
+    operator's wallpapers and over the fullscreen Visualizer.
+  - The fade in and out as a WebP.
+  - Each glyph's action proved by a test through its owner.
+- **AUTO-PAUSE.** Each trigger proved through the owner with an injected clock and injected edges. No test reads or
+  edits a preset.
+- **Pause composition.** One reason clearing never unparks another (Settings open during a user pause; display-off
+  during Settings).

@@ -725,7 +725,9 @@ count (`tests/test_spectrum_expanded_bar_count.py`). The DSP recompute below rem
   already pauses on its own (Friend Pulse reports an empty visible range, so avatar hydration for this display
   stops; Achievement Pulse's pulse stops). What still runs while covered: each family's provider cadence and model
   updates, exactly as before expansion. Reopen only on measured evidence that a covered display's exclusive provider
-  work matters.
+  work matters. Reopened by the operator on 11 Dec ("Widgets are continuing to perform their full workload while the
+  fullscreen visualizer is active"): `Current_Plan.md` step 13.4, design
+  `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
 - *Suspension audit (8 Nov, operator: "widgets are still doing work when they are not visible").* Evidence: the
   last 05:06-05:45 session in `logs/` (the expanded intent stayed persisted the whole session, so every Settings
   generation started expanded; rotation edges logged the display covered at 05:08:43, 05:21:58, 05:29:39 and

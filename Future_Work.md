@@ -5,13 +5,7 @@ The single router for **deferred** work. `Current_Plan.md` owns active sequencin
 
 Nothing in this file is automatically admitted. The operator or `Current_Plan.md` must promote an item before implementation.
 
-Deferred Settings pause presentation (former live Settings L4-g; operator clarified 6 Dec): dim the parked
-display while Settings is open, with **PAUSED** in bold centered type in normal and fullscreen modes (operator
-expanded scope 6 Dec). The current architecture assessment is in Live_Settings_L2_Readiness; this does not itself
-authorize widget-generation replacement. Reuse the existing
-park/presentation/fade owners and compose park reasons; the held native image may remain, with no continuing
-audio/render work merely to paint this indication. Restore presentation on the correct resume edge. This remains
-deferred; it is not a transaction, recovery or SMP prerequisite. Active commit fade/race work remains L4 in Current_Plan.
+The Settings PAUSED presentation (former live Settings L4-g) is implemented (`Spec.md`, `Docs/Contracts.md`). The one pause owner, PAUSED's resource work, the overlay control glyphs and AUTO-PAUSE are promoted (operator, 11 Dec): `Current_Plan.md` steps 13 and 11, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
 
 ## 1. Admission rules
 

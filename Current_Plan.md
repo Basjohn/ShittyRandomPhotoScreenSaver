@@ -113,7 +113,7 @@ Live, ordered work only.
 - Every port and optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T,
   C); per-mode tools are named in each mode's own guide.
 
-#### Order (updated 4 Dec; the only global order in this plan; each step says why it sits there)
+#### Order (updated 11 Dec; the only global order in this plan; each step says why it sits there)
 
 Context
 
@@ -128,6 +128,12 @@ Context
   can use that slot (operator, 15 Nov); within a backlog section its own internal order holds.
 
 Steps
+
+- **Run order (operator, 11 Dec, reconciled with the dependencies by the lead): 13, 9, 8 with 6 beside it, 10, 11, 14,
+  12.** Step numbers are names, not positions. The operator's list of 11 Dec is covered by every step below and the
+  boxes they name; none of it is dropped. Parallel slots: step 9's translator (Python only) beside step 13; inside
+  step 9, section 9's per-mode Studio acceptance reviews beside the controls; inside step 13, 13.2 beside 13.1. The
+  ABI 62 P re-capture (8.3's side defect) runs in the background and gates nothing.
 
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed (ABI
    53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits: Shockwave
@@ -157,23 +163,95 @@ Steps
      only) and reactivity; the full reactivity check runs once per mode, after all of its optimisations pass, as the
      reactivity store compare against stored hashes (operator, 29 Nov: fast checks, never several 60 s songs redrawn
      pixel by pixel and inspected).
-9. **The shared spec-to-Studio translator** (item 9), and with it the Studio and mode tweaks in the same adapters: the
-   Keep View / Save Camera ruling, Oscilloscope legibility, Bubble's brightness headroom. Before the first new mode's
-   Studio, which is then only its bucket map and extras.
+   - Operator, 11 Dec: not only the modes. General Vulkan and the general rendering pipeline (8.V, 8.0), each mode's
+     own (8.W, 8.3, 8.4), the documented gaps (the Backlog's native-core leftovers, `Native_Core_Vulkan_Audit.md`,
+     `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measures (13.5).
+9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). First the shared
+   spec-to-Studio translator (item 9): every new control then lands once, in its adapter's bucket map, so it goes
+   before the controls, not beside them. Then the controls:
+   - Waveform's Sensitivity, travel (direction, speed, music-reactive speed with acceleration and decay) and
+     Auto-Zoom (section 9, "Waveform configuration").
+   - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
+   - Bubble's brightness headroom (item 8b's Bubble box) and outline thickness (QoL list).
+   - The Keep View / Save Camera ruling and Oscilloscope legibility (item 9).
+   Section 9's per-mode Studio acceptance reviews run beside them: step 10's integrations wait on a host mode's
+   accepted Studio. Before the first new mode's Studio, which is then only its bucket map and extras.
 10. **The other new primitives and the approved integrations**, right after step 9 (operator, 8 Dec: "we go on
-    primitives after Step 9 so we can get some features users will appreciate"), always before step 12: N6 and N4's
-    unconsumed items, the new modes' own primitives first (Melt Pool: N6.7 mesh shaders, N6.1 surface field), and item
-    8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted. Step 10 does not end before
+    primitives after Step 9 so we can get some features users will appreciate"), always before step 12. Only
+    primitives that need no new mode (operator, 11 Dec): N6 and N4's unconsumed items whose consumer is an existing
+    mode, and item 8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted. N6.1 (surface
+    field) stays here: N6.8's ice-sheet edge and Neon Lake's water consume it. N6.7 (mesh shaders) moves to step 12:
+    its preferred first consumer is Melt Pool. Step 10 does not end before
     N6.8's goal is met (operator, 8 Dec: "before Step 10 ends we would have achieved our Mock ... Or done our best to do
     so or better"): Parity+ against the ice mock (operator, 8 Dec: "Parity+ is the goal, we always accept uplift but
     mocks are the bar and this check is particularly harsh when it comes to fidelity"). Every part of the mock at its
     fidelity or better; a part short of the bar stays open with the lead's record of what was built and tried, and only
     the operator closes it below the bar.
-11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, M4 and Theme Studio. Operator, 29
-    Nov: as much as possible lands before the new modes, because each new mode holds whole cycles on its own. 8.19
-    Decay wobble (operator-gated) lands after it and before step 12.
+11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, and the pause UI of 11 Dec (the
+    overlay control glyphs with their theme roles, the PAUSED indicator's look, Accessibility PAUSE with AUTO-PAUSE;
+    boxes in the QoL round, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`). Operator, 29 Nov: as much as
+    possible lands before the new modes, because each new mode holds whole cycles on its own. 8.19 Decay wobble
+    (operator-gated) lands after it and before step 12.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is a
-    large task.
+    large task. N6.7's harness (item 8b) comes first, as Melt Pool's own primitive.
+13. **Studio return exit, hidden work and the one pause owner** (operator, 11 Dec; first in the run order): the
+    fail-closed exit after a Studio round trip, the QML warnings beside it, the widget work under the fullscreen
+    Visualizer, and the one pause owner that the cover and PAUSED share. The owner is brought forward from the live
+    Settings milestone because the hidden-work fix and PAUSED's resource work use the same mechanism. Boxes: "Step 13"
+    below. Its user-facing parts are step 11.
+14. **Theme Unification (M4) and Theme Studio** (operator, 11 Dec: after the QoL round, before Melt Pool): M4 with the
+    bordered/borderless theme semantics, the Style Overrides move and Guided Setup's third choice (M4 boxes), then
+    Theme Studio. The overlay roles seeded in step 11 move into the unified theme here.
+
+#### Step 13: Studio return exit, hidden work and the one pause owner (operator, 11 Dec)
+
+Context
+
+- Design, code facts, decisions and proof for 13.3 and 13.4: `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
+- Evidence for 13.1 and 13.2: `logs/evidence_chest/logsa1389a1fe52.zip` (9 Dec, 22:13-22:15).
+
+Checklist
+
+- [ ] 13.1 A Studio round trip ends in a fail-closed exit. Operator's repro: Waveform fullscreen at 4K, the Studio from
+  its glyph, Custom changes saved, return; the saver dies before the return fade completes. It is not a native crash
+  (`native_faults.log` is clean).
+  - At Settings close the destruction barrier (`settings_dialog_close`, armed 22:15:09) timed out after 8 s on
+    `native_work=[native_job_images_retiring: 3]`, and the saver exited with code 1 (`replacement_barrier_timeout`).
+    Every Python and Qt owner was already gone (`qobjects={}`, `python_owners={}`).
+  - Lead's reading, not yet proved: three job outputs were retired into the Studio window's `WindowSurfaces`
+    (`ModeContent::releaseFront`, `native/core/src/mode_content.cpp:5565`) while that window was hidden and then
+    destroyed (22:15:07, "window destroyed 162.0 ms after retirement"). Their release waits for that window's frames
+    (`releaseRetired` at a frame edge, `surfaces.cpp:574`; `requestFrame` asks a window that no longer renders), so
+    the process-wide count (`WindowSurfaces::retiringTotal`) never drains. The barrier's premise that this work "ends
+    by itself" (`IN_FLIGHT_WORK`, `rendering/native/loader.py:372-378`) fails for a window that stops rendering.
+  - Shared architecture, not Waveform's: every mode whose Studio preview commits job outputs is suspect.
+  - Reproduce first on the hidden Studio harness (`tools/studio_harness.py`): Waveform, then every job-output mode.
+    Fix at the owner: a window that stops rendering releases its retire list outside a frame, as
+    `FrameDriver::releaseRetiredOutsideFrame` already does on detach.
+  - Prove that after the Studio closes and then Settings closes, `job_images_retiring` is 0 and the barrier clears,
+    in every mode. Bug entry R-282 at the fix. Related watch item: "UI frozen after closing a Studio" (section 5).
+- [ ] 13.2 The QML warnings in the same evidence (`screensaver_qml.log`):
+  - [ ] `StudioShell.qml:1876`: a card caption calls `toFixed` on a toggle role's boolean (twice, 22:14:52, during
+    the Sheet & Highlights edits). Format each role by its control type.
+  - [ ] At the fail-closed teardown (22:15:18), bindings read destroyed models and parents: `RedditPresentation.qml`
+    408 and 544 (`effectiveVisibleCount`, `redditModel`; 22 each), `FriendPulsePresentation.qml` 820 and 1316,
+    `AbandonmentIssuesPresentation.qml` 949-950. Check whether a normal exit prints them too; either way fix at the
+    owner (the binding's guard or the teardown order).
+- [ ] 13.3 The one pause owner (design section 3, decisions 1-4).
+  - Every trigger enters and leaves through it. Settings' park and fade become its `settings_session` reason with no
+    change of behaviour or timing.
+  - While paused: image transitions are the crossfade (`_crossfade_only_screens`), draw-only widget work stops through
+    the cover edge, and provider fetches stop with one refresh at resume. Live edits still apply and render.
+  - Display power and the per-display cover keep their own effects and register with the owner.
+  - Proof per design section 4, including that one reason clearing never unparks another.
+- [ ] 13.4 Widget work under the fullscreen Visualizer (operator, 11 Dec, the second report after 8 Nov's), design
+  decision 3.
+  - The same cover edge, with a cover handler on every ticking or animating family.
+  - Display-exclusive providers suspend and refresh once when uncovered.
+  - Nothing is retired (operator, 7 Nov: "Don't really hide/disable the widgets underneath").
+  - Measured before and after (main-process CPU %, wakeups a second, fetch counts) with the Expanded Visualizer
+    covering a display.
+- [ ] 13.5 Waste that 13.3 and 13.4 measure but do not remove goes to step 8 as a box with its figures.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -493,24 +571,14 @@ Checklist
     and its contact sheets). Left: the P re-proof, P only, by the method in `Docs/Guides/Fast_Reactivity_Baselines.md`
     section 9.1. L cannot move: it does not render. That is a measurement correction, not a reactivity re-baseline.
     Every P reference predates 62 and was taken through a target that never cleared, with no card fill under the item.
-    No P compare has run on 62 yet, so nothing has failed; this is a check against the stored references, and a mode
-    is re-captured only where its check fails and the failure is attributed. Expectations (lead, 11 Dec, from the code
-    and history; the compare decides):
-    - Neon Lake (192 P runs): expected to differ. Its sky is alpha 94; the fringe evidence's frame (input 600) held
-      only alpha 0, 254 and 255 on 61 and 177 graded values on 62.
-    - Spectrum, Oscilloscope, Bubble and Spline Curve (captured 1-2 Dec on ABI 57): carded, with alpha 0 wherever they
-      draw nothing in the harness, so expected to differ wherever their content moves. About 60 render and logic
-      commits since their capture also reach P, so the ABI 61 module decides which change moved what.
-    - Extruded Spectrum (22 runs): frameless over a transparent root, so expected to differ.
-    - Extruded Bubble and Waveform: expected to pass. EB's formation-fix compare changed exactly one frame without
-      carrying on, and Waveform's speckle never carries on, so both are opaque where their pixels moved.
-    - Sphere: no store.
-    The only change since the 8 Dec captures (EB, Extruded Spectrum, Neon Lake, Waveform; 19:30-21:21) that touches
-    visualizer logic or rendering is 62 itself, so their failures are attributed by elimination. Only a failing 1-2 Dec
-    store needs an ABI 61 module rebuilt from e27a94ff6's parent (GitHub, into a side folder, never over
-    `release/native_module`; the original run's artifact is gone). Then
-    the 8 Dec 2x-against-4x MSAA stills for Neon Lake and Extruded Spectrum are re-taken on 62 before 2x stands for
-    them.
+    The compare ran on 11 Dec (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_compare/`): every stored mode
+    fails, each with the accumulation's fingerprint (guide section 9.1, step 2). The operator ruled the failures not
+    true ones and the modes properly reactive, so every P store is re-captured on 62 after its L compare passes
+    (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_recapture/`, running), then each mode's canonical run
+    is compared against the published store. No ABI 61 module is built.
+  - [ ] The re-capture lands: every mode's L compare passed and its P captured and checked, stores committed.
+  - [ ] Then the 8 Dec 2x-against-4x MSAA stills for Neon Lake and Extruded Spectrum are re-taken on 62 before 2x
+    stands for them.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
@@ -562,15 +630,16 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's Order: step 8's 8.W and 8.V, step 6 beside them. The lead owns checkpoints and dispatch (roster
-  and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.1, the Studio return's fail-closed exit), then
+  step 9, then step 8's 8.W and 8.V with step 6 beside them. The lead owns checkpoints and dispatch (roster and audit
+  choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
-  1. The ABI 62 P re-proof (8.3's side-defect follow-up; method `Fast_Reactivity_Baselines.md` section 9.1): P only,
-     L untouched; a compare first (none has run on 62), a capture only where it fails and is attributed; on the
-     operator's go (11 Dec).
+  1. The ABI 62 P re-capture (8.3's side-defect follow-up; `Fast_Reactivity_Baselines.md` section 9.1): every mode
+     failed the 11 Dec compare with the accumulation's fingerprint; the operator ruled them not true failures; L
+     compare, P capture and a canonical check run in the background.
   2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer's kept copy is
      `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
   3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
@@ -1271,8 +1340,8 @@ Checklist
   - [ ] Conditional optimisation gate (operator, 16 Nov; after accepted parity and the per-pass cost check, before
     NF): name the measured Bubble-owned cost and its baseline first; a no-change result closes it. Full text
     (baseline, music matrix, exact-fidelity and speed proofs) in the Backlog section.
-- [ ] Waveform travel-speed reactivity (operator; additive to its native record): the mesh's
-  travel has no reactivity control for its speed. Add ONE range slider (two handles): its low end is the minimum
+- [ ] Waveform travel-speed reactivity (operator; additive to its native record; scheduled in section 1's step 9 with
+  section 9's "Waveform configuration"): the mesh's travel has no reactivity control for its speed. Add ONE range slider (two handles): its low end is the minimum
   speed at the least energy, its high end the maximum speed at the highest energy, and the speed between follows
   the overall music energy (wired to real energy, calibrated on recorded music, never pinned at either end). Attack
   is faster than decay and the decay is gentle (both exposed as options with those defaults). Check for a missing
@@ -1723,10 +1792,34 @@ Checklist
 
 **Context**
 
-- A substantial round of product QoL improvements from the remaining current-plan defects and operator priorities;
-  M4 and Theme Studio are part of it.
+- A substantial round of product QoL improvements from the remaining current-plan defects and operator priorities.
+  M4 and Theme Studio follow it as section 1's step 14 (operator, 11 Dec).
 
 **Checklist**
+
+- [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 6-8).**
+  - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
+    Exit (X), each with a tooltip and acting through the one pause owner (step 13).
+  - The look: the thematic font, 60 % opacity, about 30 px at 4K scaled with resolution.
+  - The fade: very gentle in as the cursor approaches the corner, very gentle out as it leaves, through a passive
+    hover region with no timer.
+  - Where: every state that draws the compositor. Reachable only where the cursor does not exit the saver
+    (interaction or Ctrl mode, a Settings session).
+  - The layer: hosted like the OSD (outside the Expanded cover), at z 260 above PAUSED and below the Context Menu.
+  - Theme roles from the start: `overlay.control.glyph` and `overlay.control.button` in the Widget Theme spec,
+    defaulting to today's look.
+  - Background-aware colour last and optional (once per image on the decode path; omitted if it costs anything
+    recurring).
+- [ ] **The PAUSED indicator's look** (decision 5): text at 80 %, a rounded white border at 80 %, its thickness by
+  resolution (6 px at 1080, 8 at 1440, 12 at 2160; one binding on the display's height, so no static fallback is
+  needed). The look comes from the role `overlay.paused`, defaulting to it.
+- [ ] **Accessibility: a PAUSE section** (decision 10): the indicator's border (on/off, thickness with Scale With
+  Resolution or a fixed size, colour, opacity, radius), font, font size, colour and Paused Opacity. Defaults are the
+  look above; rows hide by condition. The user's values beat the theme role.
+- [ ] **AUTO-PAUSE, default OFF** (decision 9): after N minutes; after N minutes without input movement; on a display
+  disconnecting. Each trigger's minutes show only when it is on. The time checks ride the existing rotation tick, the
+  idle stamp is taken per move, and the disconnection uses the reconcile's `screenRemoved` and topology-loss edges, so
+  no new timer and Linux works. Every trigger goes through the one pause owner.
 
 - [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
   must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
@@ -1960,6 +2053,25 @@ Checklist
     it belongs on both, so it lands here when the unification leaves a single page.
     Named by the operator on 4 Dec: the unified page carries two buttons, "Borderless Settings" and "Borderless
     Widgets", each a two-line label in one button (the treatment built with the Borderless Settings box in section 1).
+  - [ ] **Bordered and borderless as theme semantics (operator, 11 Dec).**
+    - A theme declares its preferred presentation, bordered or borderless, for Settings and for widgets.
+    - Borderless Settings and Borderless Widgets stay as the user's overrides, each with three states: Theme,
+      Bordered, Borderless.
+    - The user's Borderless has the highest precedence, as today (`with_borderless` after family resolution,
+      `rendering/quick/widgets/theme_projection.py:34-77`; `core/settings/surface_borders.py`).
+    - Every built-in theme declares bordered, so the default look does not change, and an existing user's stored
+      choice maps to its explicit state.
+    - This replaces `Docs/Architecture/Settings_Theme_Architecture.md` line 71's rule that Settings borderless is
+      separate from theme identity.
+  - [ ] **Style Overrides move** from Widgets > General (`ui/tabs/widgets_tab_defaults.py:641-1046`) to the Themes
+    page's second pill, beside the other overrides (operator, 11 Dec). `Spec.md` ("Style Overrides") and
+    `Card_Surface_Materials.md` follow.
+  - [ ] **Guided Setup's Borderless step gets a third choice, "Let My Theme Decide", with no preview** (operator, 11
+    Dec). The two existing choices keep their stills (`ui/onboarding/basic_pages.py:439-514`,
+    `Docs/Reference/Guided_Setup.md` lines 51-55). The Ready summary and step label boxes in the QoL list name three
+    choices once this lands.
+  - [ ] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
+    with the other roles; their defaults stay today's look.
   - [ ] **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
     inventory](Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
     independent Settings/widget/fullscreen surfaces, then give missing eligible elements typed roles **where the
@@ -3238,18 +3350,44 @@ Other lead runs:
 - [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware: visible window,
   native Settings hide/restore, exit timing via `[STUDIO] retire` logs, per-monitor DPI), then extract any remaining
   Waveform-shaped assumptions.
-- [ ] Waveform's sensitivity (operator, 25 Nov: "does waveform have an equivalent to a sensitivity slider option?").
-  It does, as **Input Gain** (`waveform_ribbon_input_gain`, 5-200 %, default 1.0). It scales the PCM
-  before every raw lane Waveform reads (`widgets/spotify_visualizer/bar_computation.py:1085-1089`). The shared
-  Sensitivity, Use Recommended Sensitivity and noise-floor controls stay retired for Waveform: they sit after its
-  fixed-scale lanes and never reach its frame (`core/settings/visualizer_mode_registry.py:479-484`).
-  Input Gain is already offered in Settings' Technical group and in the Studio's Reactivity workspace, Technical
-  group (`ui/studio/waveform_adapter.py:180-295`), and the presets carry their own values. Pulse Strength (`bend`)
-  and Carrier Height size the response and the drawing, not what the mode hears. Left to do:
-  - [ ] The lead reads the spec (`core/settings/visualizer_mode_settings.py`) and the Studio's Reactivity workspace to
-    confirm Input Gain shows there. If it is buried (Technical is the last group), move it into the Reaction section's
-    head through the spec owner and label it "Sensitivity (Input Gain)". Keep the key and every preset's stored value.
-    Never add a second gain stage.
+- [ ] **Waveform configuration (operator, 11 Dec; section 1 step 9).** The goal matters (operator): the
+  waveform visibly travels in a chosen direction at a chosen speed, quickens with the music and eases off gently, and
+  every control for that is findable and says what it does. Travel and pulse are different things and are never
+  conflated: travel is the whole history moving across the view (History Speed `flow_speed`, Travel Direction
+  `travel_direction`); a pulse is a swell running along the waveform (Pulse Speed `pulse_speed`, Pulse Direction
+  `pulse_direction`). Today History Speed has no tooltip and sits in Flow with unrelated controls, and the operator did
+  not find the travel controls (6 Nov box below).
+  - [ ] **Direction and travel are seen, not only set.** The operator named the waveform's lack of direction and its
+    direction controls (11 Dec). Today Travel Direction offers Right To Left and Left To Right (Flow bucket; a change
+    fades the ribbons out and back in), and Pulse Direction offers Head To Tail, Tail To Head and Centre Out (Pulse
+    bucket). The lead judges rendered 10 s WebPs in both directions, at the default and the extremes of History
+    Speed, over quiet and loud passages: a viewer must see which way the waveform travels and how fast. Where it does
+    not read as travel, find what hides it (how visible the history's scroll is along the ribbon, the cues at its head
+    and tail) and fix it at the owner. Then one Travel group in Settings and the Studio holds Travel Direction, the
+    travel speed and the reactive travel range below, each with a tooltip that says how it differs from the pulse
+    controls (through the spec owner; keys and every preset's stored values kept).
+  - [ ] **Music-reactive travel speed with acceleration:** item 8b's "Waveform travel-speed reactivity" box is this work
+    and is scheduled here. ONE range slider (quiet to peak travel speed), an attack (the acceleration) faster than the
+    decay, a gentle decay, both exposed. Defaults keep every preset exactly as it is, so the stored references stay
+    valid. The operator asked for it on 11 Dec, which meets the reactivity rule's "unless the operator asks".
+  - [ ] **Sensitivity** (operator, 11 Dec: Input Gain "does not qualify at all", and no retired setting comes back).
+    Find the existing adjustment that does what a user expects of sensitivity: at high sensitivity quiet music moves
+    the ribbon visibly, at low only loud music does, and peaks are not simply scaled. Candidates are the reaction
+    stage's thresholds and the energy mapping behind the quiet-to-peak Range targets ("Source routing is set in the
+    matrix"), Hit Impulse, Wave Swell and Height Swell. Measure each on recorded music with
+    `waveform_music_response.py` and expose the one that behaves as sensitivity as "Sensitivity", with a tooltip,
+    through the spec owner. If no single existing adjustment behaves so, record what each does and the lead decides
+    the composition; never a second gain stage. Input Gain stays where it is, under its own name.
+  - [ ] **Auto-Zoom** (operator, 11 Dec: both options, mutually exclusive, tooltipped). One Choice:
+    - Off.
+    - Follow Loudness: today's Dynamic Zoom, up to 20 % wider on a sustained-level follower
+      (`core/waveform_ribbon_dynamics.py:44-49`, `:1508-1517`).
+    - Follow Pulse: new; the view zooms toward the lit pulse section. In `_advance_zoom`, the target is swapped from
+      the sustain to the pulse's position.
+    A Zoom Amount slider (default today's 20 %) shows for both options, and Follow Pulse adds a Focus slider (how
+    tightly it frames the lit section). The toggle `waveform_ribbon_dynamic_zoom` migrates (on becomes Follow
+    Loudness). The default stays Off. The zoom is held while the camera is operated, as now. Today it is a toggle in
+    the Camera bucket that never looks at the pulse and has no amount.
 - [ ] Adapters in order of authoring pain (Extruded Bubble, Bubble, Spectrum/Rainbow Ghost, Extruded Spectrum and Neon
   Lake (`shockwave_grid`) built, Spline Curve (`devcurve`) and Oscilloscope built below):
   - [ ] Neon Lake awaits the lead's acceptance review on its rendered Studio frames (evidence
@@ -3313,6 +3451,8 @@ Other lead runs:
 
 - [ ] **Waveform travel speed:** History Speed (`flow_speed`, 0.8-2.4, Flow bucket) and Pulse Speed exist but the
   operator did not find them, and there is no travel-speed reactivity (after the adaptive rework; same owner).
+  Scheduled with "Waveform configuration (operator, 11 Dec)" above, in section 1's step 9; that box owns the rule that
+  travel and pulse are separate.
   - [ ] Make them findable (name / workspace / tooltip).
   - [ ] Consider a quiet -> peak History Speed under the flow rule: music pushes history faster, smoothly; knot spacing
     and the anchored ends stay continuous.
