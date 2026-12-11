@@ -41,12 +41,32 @@ Found with the trace counters below and a read-only audit of the teardown path (
   `window->rhi()`. Qt's render context drops the QRhi before it signals, so that is null there: nothing released
   (`20261212_s131_fixed_waveform`). Wrong registry besides.
 - Second build (`cef21e9fc`): the QRhi of the window's last rendered frame was kept (`afterRendering`). Still the wrong
-  registry; and one of two runs died with an access violation inside Qt (`QByteArray::resizeForOverwrite` under
-  `QRhi::beginFrame` on a Quick render thread, mid-session; `python.exe.23136.dmp`, no SRPSS frame on the stack). Not
-  attributed; the prime suspect is that kept pointer: an invalidation with an empty list returned before clearing it,
-  so a later invalidation before any new frame could finish a deleted QRhi. Nothing keeps a QRhi across frames since.
+  registry, and that pointer could outlive its QRhi (an invalidation with an empty list returned before clearing it).
+  Nothing keeps a QRhi across frames since.
 - A hidden-host unit round (`job_service_check.py`, driver detached, `invalidate_scene_graph`) did not reproduce: its
   content's job images were released without passing through the retire list. Not kept.
+
+## The access violation seen once on the second build
+
+One of two runs on `cef21e9fc` died mid-session (around the Appearance workspace switch) with an access violation
+inside Qt: `QByteArray::resizeForOverwrite` under `QRhi::beginFrame` on a Quick render thread, the bad pointer UTF-16
+text (`python.exe.23136.dmp`, no SRPSS frame on the stack). That is QRhi completing a readback at the start of a frame
+(Vulkan's `finishActiveReadbacks` resizes `result->data`) into a `QRhiReadbackResult` whose memory was freed and
+reused: a readback dropped while in flight. The audit of every readback the core starts (12 Dec): the backdrop (an
+orphan list), the scene targets (an in-flight list), the probe (finishes before release) and the hidden host (finished
+in place) were safe; the storage readback, the display move's storage capture (N3.9, a product path) and the check were
+held only by their source, so a replaced request or a source gone freed one under QRhi. Not proved to be that run's
+readback (Qt ships no symbols); it is the only mechanism in the core that matches the signature. Fixed at one owner:
+`keepReadbackUntilDone` (`rhi_owned.h`) keeps every readback from its start until QRhi completed it, whoever drops it;
+the backdrop's and the scene targets' copies of that rule are deleted. `job_counts`' `readbacks_kept` shows it.
+
+The QRhi noted at `sceneGraphAboutToStop` was checked against Qt's source (qtdeclarative 6.8,
+`qsgthreadedrenderloop.cpp`, `qsgdefaultrendercontext.cpp`; `qsgrenderloop.cpp` for the basic loop): the threaded loop
+signals aboutToStop at the window's obscure; `invalidateGraphics` then deletes the nodes, the render context clears its
+QRhi and emits `invalidated` (hence `window->rhi()` null there), and only after that destroys the QRhi. A new QRhi comes
+with `sceneGraphInitialized`, which clears the note, and no `invalidated` is emitted without a live QRhi, so the note is
+read only while its QRhi lives. Device loss and teardown invalidate without an aboutToStop: nothing is noted and
+nothing released there; those entries go to their services with the registry, as before.
 
 ## Fix (ABI 63)
 
@@ -70,5 +90,7 @@ Found with the trace counters below and a read-only audit of the teardown path (
   drained, barrier timeout, exit 1.
 - The operator's path on the fix (`20261212_s131_fix4_waveform`): the Studio window's 3 released at its invalidation,
   nothing left retiring, `[LIFECYCLE_BARRIER] complete reason=settings_dialog_close`, exit 0.
-- Final build, every job-output mode's Studio (Waveform twice, Sphere, Extruded Spectrum, Neon Lake): see the plan
-  box's evidence line.
+- `3d12af35` (the registry fixes), every job-output mode's Studio (`20261212_s131_final_*`: Waveform twice, Sphere,
+  Extruded Spectrum, Neon Lake): each Studio window released its own job images at its invalidation (3, 3, 2, 2, 1),
+  nothing stayed retiring, the barrier completed, exit 0, no fault.
+- The readback keeper's build, the same five runs (`20261212_s131_keeper_*`): see the plan box.
