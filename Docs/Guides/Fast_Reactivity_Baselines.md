@@ -11,7 +11,7 @@ ordinary development loop in seconds or a few minutes, and reserve broad proof f
 a true platform milestone**.
 
 `Native_Parity_And_Timing_Proof.md` section 6 still owns the general rules: a moved hash is investigated before it is
-re-captured, and re-baselining is the operator's ruling on one ground only (9.2). This document narrows how the Visualizer
+re-captured, and re-baselining is the operator's ruling on one of two grounds (9.2). This document narrows how the Visualizer
 recording corpus, warm windows, render branches and proof budgets are used.
 
 ---
@@ -468,21 +468,25 @@ pixel is opaque.
 
 `Current_Plan.md` (8.3's side-defect follow-up) holds each mode's expectation and status.
 
-### 9.2 Re-baselining: its only ground, who decides, what is recorded (the one owner of this rule)
+### 9.2 Re-baselining: its two grounds, who decides, what is recorded (the one owner of this rule)
 
 Re-baselining, replacing a stored L or P reference with `--store capture`, is an extremely rare event (operator,
 11 Dec). Every other document points here.
 
-**The only ground** is a proven fault in the measurement itself, a harness or render-target fault that made the stored
+**The first ground** is a proven fault in the measurement itself, a harness or render-target fault that made the stored
 reference wrong while the product was right. The model is ABI 62's every-frame clear (9.1): the hidden host's target
-never cleared, every P reference summed translucent pixels across frames, and the product never did. Nothing else is
-a ground: not a moved hash from a change that was intended, faster or architecturally different; not a failure nobody
+never cleared, every P reference summed translucent pixels across frames, and the product never did.
+
+**The second ground** is an intended visible change to one mode that the operator has judged and accepted (8 Dec: MSAA
+2x, the Extruded Bubble formation fix): only that mode's P is re-captured, its L passing first, and only the layer the
+change was meant to move. Nothing else is a ground: not a moved hash from a change meant to be faster or architecturally
+different (an optimisation keeps the hashes); not a failure nobody
 has attributed; not a new mode, window or sentinel (that is admission, 2.3 and 4); not a driver, Qt or ABI change (a
 compare is permitted across those, 11); not a run that is inconvenient or nondeterministic (no tolerance is
-broadened, 15). An intended product change that moves a reference goes to the operator, who rules on it; 11.1 opens
-only on that ruling.
+broadened, 15). 11.1 opens only on the operator's ruling on one of the two grounds.
 
-**Conditions, all required, in this order** (what 9.1 did):
+**Conditions for the first ground, all required, in this order** (what 9.1 did; the second ground needs its L compare
+and the operator's acceptance):
 1. The fault is proven and fixed at its owner (ABI 62, e27a94ff6), and each failing reference's first difference is
    attributed to it by its fingerprint (9.1 step 2).
 2. The L compare passes first. L is the reactivity guard; a mode whose L fails is not captured, and an L reference is
