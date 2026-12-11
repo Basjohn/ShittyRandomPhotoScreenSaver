@@ -16,6 +16,7 @@
 
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QList>
+#include <QtCore/QMetaObject>
 #include <QtCore/QMutex>
 #include <QtCore/QPoint>
 #include <QtCore/QSize>
@@ -282,6 +283,7 @@ private:
     QAtomicInteger<qint64> m_edges { 0 };
     QAtomicInteger<int> m_frameCounted { 0 }; // this frame's edge is counted (M1); cleared at afterRendering
     QAtomicPointer<QRhi> m_stopping { nullptr }; // 13.1: noted at sceneGraphAboutToStop, taken at the invalidation
+    QList<QMetaObject::Connection> m_windowEdges; // forWindow's connections, cut when this registry goes (13.1 audit)
     QAtomicInteger<int> m_invalidated { 0 };    // 13.1: the scene graph went and no frame rendered since
     QAtomicInteger<int> m_retiring { 0 };
     QList<Retired> m_retired; // under m_mutex

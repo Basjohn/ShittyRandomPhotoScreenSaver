@@ -413,6 +413,13 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::existing(QQuickWindow *window)
 std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
 {
     QMutexLocker lock(&registryMutex());
+    // Plan 13.1 audit: entries whose window or registry went leave the map (it grew with every window ever hosted).
+    for (auto it = registry().begin(); it != registry().end();) {
+        if (it.key() != window && (it->window.isNull() || it->surfaces.expired()))
+            it = registry().erase(it);
+        else
+            ++it;
+    }
     RegistryEntry &entry = registry()[window];
     std::shared_ptr<WindowSurfaces> surfaces = entry.surfaces.lock();
     if (!surfaces || entry.window.isNull()) {
@@ -421,28 +428,33 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
         entry.window = window;
         entry.surfaces = surfaces;
         // Audit N38 M1: the window's frame count opens again after every rendered frame, once per registry (a direct
-        // connection on the render thread; the window as context removes it with the window; a registry gone first
-        // leaves a lambda that does nothing).
+        // connection on the render thread; the window as context removes it with the window, the registry with itself:
+        // plan 13.1's audit found them piling up on a long-lived window that made a registry again).
         const std::weak_ptr<WindowSurfaces> weak = surfaces;
-        QObject::connect(window, &QQuickWindow::afterRendering, window, [weak]() {
+        QList<QMetaObject::Connection> &edges = surfaces->m_windowEdges;
+        edges.append(QObject::connect(window, &QQuickWindow::afterRendering, window, [weak]() {
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
                 live->frameRendered();
-        }, Qt::DirectConnection);
+        }, Qt::DirectConnection));
         // Plan 13.1: the QRhi the coming invalidation runs on, taken where the window still reports it (Qt's render
-        // loop signals sceneGraphAboutToStop first in the same invalidation; never a pointer kept across frames).
-        QObject::connect(window, &QQuickWindow::sceneGraphAboutToStop, window, [weak, window]() {
+        // loop signals sceneGraphAboutToStop before it invalidates; never a pointer kept across frames). A new scene
+        // graph clears it: the QRhi noted goes at the invalidation, and nothing may read it after.
+        edges.append(QObject::connect(window, &QQuickWindow::sceneGraphAboutToStop, window, [weak, window]() {
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
                 live->noteStopping(window->rhi());
-        }, Qt::DirectConnection);
+        }, Qt::DirectConnection));
+        edges.append(QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window, [weak]() {
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
+                live->noteStopping(nullptr);
+        }, Qt::DirectConnection));
         // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread; the render
-        // context has dropped its QRhi before it signals, so the one noted at sceneGraphAboutToStop is used; the window
-        // as context removes it with the window).
-        QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
+        // context has dropped its QRhi before it signals, so the one noted at sceneGraphAboutToStop is used).
+        edges.append(QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock()) {
                 QRhi *rhi = window->rhi();
                 live->releaseAtInvalidation(rhi ? rhi : live->stoppingRhi());
             }
-        }, Qt::DirectConnection);
+        }, Qt::DirectConnection));
     }
     return surfaces;
 }
@@ -563,6 +575,8 @@ WindowSurfaces::~WindowSurfaces()
 {
     // No driver released these (none attached, or the nodes went after the driver's release): their services destroy
     // them when they stop, after Qt's QRhi is gone (D9 as built point 6). Nothing here may release them earlier.
+    for (const QMetaObject::Connection &edge : std::as_const(m_windowEdges))
+        QObject::disconnect(edge);            // thread-safe; a connection the window already removed is a no-op
     const int left = int(m_retired.size());
     m_retired.clear();
     if (left) {
