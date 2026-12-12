@@ -506,7 +506,8 @@ Checklist
   At 1440p, covering a display costs less than the card. That is not the 4K case 8.C is about: 13.4's 75-77 % was
   taken on Display 1 at 4K, and covered_b's 22-23 % main process (4K, before the worker fix) has no 4K card or
   worker figure beside it. What is left:
-  - Retake covered against card at 4K on Display 1 (hidden) once it is back, same shape, with the worker's CPU.
+  - Open, not blocking (operator, 12 Dec): retake covered against card at 4K on Display 1 (hidden) once it is back, same
+    shape, with the worker's CPU.
   - The worker process's steady 18-19 % of a core in both cases (its logical tick, compute lanes and loopback) is the
     largest single Visualizer cost now. Split it by thread in the worker process (`tools/cpu_attribution.py` samples
     only the saver process today) before any cut.
@@ -715,8 +716,8 @@ Checklist
      machine (Waveform x3, Sphere x2, `--gui-stall-stacks`, the `20261212_*_s132t_attr_*` runs as the before).
   2. When the render-parity fix reports, a cheap audit, then the clerk merges it.
   3. 8.C: split the worker process's 18-19 % of a core by thread (per-thread CPU of the worker PID from outside the
-     saver, named by thread description; no environment flag); the 4K covered-against-card retake when Display 1 is
-     back.
+     saver, named by thread description; no environment flag); the 4K covered-against-card retake (open, not blocking)
+     when Display 1 is back.
   4. Then step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
