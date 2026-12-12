@@ -130,6 +130,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("--fix", action="store_true", help="reflow the blocks holding an over-long line")
     args = parser.parse_args(argv)
+    others = [str(path) for path in args.files if path.suffix.lower() != ".md"]
+    if others:
+        # It reads Markdown only: in code it would join statements into the prose around them (12 Dec).
+        parser.error("Markdown files only, not " + ", ".join(others))
     status = 0
     for path in args.files:
         raw = path.read_bytes().decode("utf-8")

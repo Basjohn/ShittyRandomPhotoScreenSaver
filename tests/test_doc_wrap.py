@@ -35,3 +35,16 @@ def test_one_unbreakable_token_is_allowed_and_prose_over_the_limit_is_reported()
     token = "`" + "x" * 150 + "`"
     assert process(f"- {token}:\n", fix=False)[1] == []
     assert process(f"- {LONG}\n", fix=False)[1] == [1]
+
+
+def test_a_file_that_is_not_markdown_is_refused_untouched(tmp_path):
+    import pytest
+
+    from tools.doc_wrap import main
+
+    code = tmp_path / "module.py"
+    source = 'def f():\n    """' + "word " * 30 + '"""\n    return 1\n'
+    code.write_text(source, encoding="utf-8")
+    with pytest.raises(SystemExit):
+        main([str(code), "--fix"])
+    assert code.read_text(encoding="utf-8") == source

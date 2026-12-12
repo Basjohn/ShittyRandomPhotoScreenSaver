@@ -513,9 +513,15 @@ Checklist
     `tools/cpu_attribution.py` now reports every child process of the saver by thread (12 Dec), named by Python 3.14's
     native thread names. The split (hidden covered take, 1440p, `anything_mixed2`,
     `display/d1_run/20261212_8c_worker_split`): the worker at 19.7 % of a core is `srpss-visualizer-logical` 10.6 %
-    (about 1.1 ms a publication at 93 a second) and `compute_lane_0` 8.9 % (about 1.0 ms), the rest under 0.2 %. Next:
-    which functions those two spend it in, which needs the stack sampler inside the worker process (its own
-    `--cpu-attribution` handed down by the saver at the worker's start, no environment flag).
+    (about 1.1 ms a publication at 93 a second) and `compute_lane_0` 8.9 % (about 1.0 ms), the rest under 0.2 %. By
+    function (the worker's own sampler, `20261212_8c_worker_stacks{,_si}`; the `_si` take lowered the GIL switch
+    interval to 0.5 ms to see the 1 ms bursts, which doubled the worker's CPU, so only its shares count): the logical
+    thread spends most of its CPU in its paced 4 ms sleep slices (`logical_runtime._wait_until`, pacer wake timing, off
+    limits); its step is about 17 % of its samples: the Spectrum capture 6.9 (`spectrum_frame_runtime.resolve` 4.6, the
+    solid hysteresis 2.6), the clip feed 4.2 (`recorded_capture.offer`, the harness's recorded music, not the product),
+    the frame codec 3.2. Compute lane 0 is `fft_to_bars` 5.7 and the beat engine's analysis. No single hot spot: the
+    cost is spread across per-frame Python, most of it in the bar and Spectrum code (reactivity, untouched unless the
+    operator asks); the codec's 3.2 is the one cut outside it, too small to chase.
   - 8.V's GUI-thread frame cost is Qt's own (see 8.V).
 
   Cadence untouched.
