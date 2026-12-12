@@ -511,6 +511,8 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                 # The worker session's numbering (its label namespace), here.
                 extruded_bubble_drift_log._REVISIONS = itertools.count((int(namespace or 0) << 32) + 1)
             owner = rig.build()
+            if scene_mirror is not None and hasattr(scene_mirror, "owner"):
+                scene_mirror.owner = owner               # the mirror's per-frame trace reads the bound identity
             controller = owner.controller
             if virtual_display is not None:
                 owner.set_expanded_display_style(virtual_display.style)

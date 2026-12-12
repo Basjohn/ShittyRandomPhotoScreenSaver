@@ -721,6 +721,27 @@ class _ParityRoute:
         return route
 
 
+def route_trace(route, owner) -> dict:
+    """What a drawn frame stands on (R-285 diagnostic, GUI thread, read after the owner's present and the draw): the
+    logical revision and timestamp of the snapshot the route holds, the core's own draw count of its bound stream, the
+    bound identity's activation and the worker identity the owner has bound (None in process)."""
+    snapshot = getattr(route, "_snapshot", None)
+    logical = getattr(snapshot, "logical", None)
+    content = getattr(route, "_content", None)
+    status = None
+    try:
+        status = None if content is None else content.composite.content_status()
+    except Exception:
+        status = None
+    identity = getattr(route, "_identity", None)
+    return {"revision": int(getattr(snapshot, "logical_revision", 0) or 0),
+            "timestamp": None if logical is None else float(getattr(logical, "logical_timestamp", 0.0) or 0.0),
+            "draws": None if status is None else int(status.draws),
+            "activation": None if identity is None else int(getattr(identity, "activation_id", -1)),
+            "worker_identity": getattr(owner, "_worker_identity", None) if owner is not None else None,
+            "published": int(getattr(route, "published", 0) or 0)}
+
+
 class NativeSceneMirror(SceneMirror):
     """``SceneMirror`` whose hidden production scene draws through a parity route (``_ParityRoute``: the product's
     ``NativeVisualizerRoute`` with its setup refusals kept, D10 point 4): the module's frame driver attached to its
@@ -738,6 +759,11 @@ class NativeSceneMirror(SceneMirror):
         #: Called with (input, its record, its compressed frame) as each frame is drawn (``native_only``'s hashes).
         self.on_frame = None
         self.refusals: dict[str, int] = {}
+        #: The owner this mirror draws for (set by the gate's run), read only for ``trace``.
+        self.owner: Any = None
+        #: Per frame, what the route held and the owner had bound when it was drawn (``route_trace``): the diagnostic
+        #: of a first differing frame (R-285), kept beside the records and never in them.
+        self.trace: list[dict] = []
 
     @property
     def native_published(self) -> int:
@@ -763,6 +789,7 @@ class NativeSceneMirror(SceneMirror):
         if self.route is not None and self.route.identity is not None:
             self.native_frames += 1
         record = super().frame(index)
+        self.trace.append(route_trace(self.route, self.owner))
         refused = refused_setup(self.route)
         if refused is not None:
             raise NativeRouteRefused(f"input {index}: the native route's setup failed ({refused}); its item draws "
@@ -1142,6 +1169,7 @@ def drawn_run(mode: str, script, *, worker: bool, supervisor: Any, namespace: in
     report["modes"] = mirror.modes
     report["frames"] = mirror.frames
     report["native_published"] = mirror.native_published
+    report["trace"] = mirror.trace
     return report
 
 
@@ -1223,6 +1251,13 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
                                settings=settings)
         accepted = accepted_from(worker, in_process)        # NONREPEATING_MODES: reported from there, not judged
         paths = pair_difference(worker, in_process, accepted)
+        if paths["first"] is not None:
+            # R-285: the revision each path drew and the worker identity bound at the first differing frame and the
+            # two before it, for the failure's report.
+            at = paths["first"]
+            paths["trace"] = {name: run["trace"][max(0, at - 2):at + 1] for name, run
+                              in (("worker", worker), ("in_process", in_process)) if "trace" in run}
+            paths["trace_from"] = max(0, at - 2)
         digest_difference = next((i for i, (x, y) in enumerate(zip(worker["digests"], in_process["digests"]))
                                   if x != y), None)
         drawn = worker["pixels"]
