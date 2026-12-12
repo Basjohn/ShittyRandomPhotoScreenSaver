@@ -255,7 +255,6 @@ Checklist
       dynamics are untouched (`tests/test_studio_preview_pacing.py`, negative control: all three fail on the old
       code). Left: the stall re-measure on a calm machine.
     - The Studio's imports and first surface are warmed at idle before the first open (closes 13.2s).
-    - The shader pack and floor images are prepared once, off the GUI thread.
     - The theme catalog is read once, outside the dialog's constructor.
     - The commit path's reads and publication are measured per call, then cut where they repeat.
 
@@ -682,22 +681,18 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s; 13.5 and 13.6 landed,
-  13.6's follow-ups on its branch), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s; 13.5 and 13.6 landed),
+  then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, late morning; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent
   audit, then a `--no-ff` merge:
-  - 13.2t's shader pack and floor maps (built, canonical L identical): its audit runs;
   - 13.2t's Settings and Studio open path (the Opus helper): building;
   - the render-parity flake: its own helper;
-  - the four other load flakes: one fixer;
-  - the worker's first configure (presets built on first use, a late configure logged stale; step 8's side defect):
-    building.
 
   After each merge, retire the builder's tree and its audit tree with `agent_handover.py --retire`.
 - The lead, next, in order:
-  1. After the worker fix lands, retake 8.C's card against covered.
+  1. Retake 8.C's card against covered (the worker fix is merged).
   2. 8.V: split `_request_present`'s 0.61 ms by function (WPR with native stacks is available: the machine has
      elevation) and cut what repeats with unchanged inputs.
   3. Re-measure 13.2t on a calm machine once its parts land.
