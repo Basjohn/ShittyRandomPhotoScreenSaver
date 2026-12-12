@@ -136,11 +136,11 @@ Watch the leading white strand and the floor line for halos, leaks and flicker.
 ## Crescent Gap
 
 **Neon Lake · [N4.k](N4_k_Shafts.md).** Frame a low crescent above a notch in the point-grid hills.
-A broad, broken fan lights the mist through the notch and sweeps towards the viewer over rippled water.
+A soft fan opens to the left of the arc. Longer, broken rays cross the notch diagonally down and right.
 Only the visible bright limb supplies direct rays. Reverse the phase and watch the origin move. Disable
 Light Rays while retaining the silver path below the arc. [Lake references](#source-views)
 
-![Mint rays spread from a bright crescent into a gap between emerald ridges](Plates/Lake_Shafts.jpg)
+![Mint rays spread from a bright crescent into a gap between emerald ridges](Plates/Crescent_Gap.png)
 
 ## Bubble
 
@@ -206,5 +206,5 @@ Capture paths below are relative to `.artifacts/evidence/visualizers/` in the or
 - **Neon Lake** — All views use the [lake card](../../../ui/assets/onboarding/source/visualizer_shockwave_grid.png).
   Rainfall Echo, Violet Storm and the three studies also use
   `shockwave_grid/water_lines/20261128_webp/frame_080_water_lines_0.png`.
-  Crescent Gap revises the operator-supplied green composition. Its earlier study used
+  Crescent Gap uses the exact operator-selected PNG. Its earlier study used
   `shockwave_grid/shaft_quarter_turn/20261121_after/quarter0.png` for light placement.

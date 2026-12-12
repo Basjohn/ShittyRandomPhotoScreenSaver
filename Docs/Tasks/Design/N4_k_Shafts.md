@@ -23,15 +23,21 @@ blurs before the backdrop. Preserve both physical source models.
   narrow Beam Width and a downward Ray Source → End. Balance Ray Fan Spread, Ray Softness and Haze
   so a few rising bubbles cross the blue opening. Compare EB's half-size march with Light Rays off.
   Keep its underwater fan independent of the lake's projected source.
-- [ ] **[Crescent Gap](Plates/Lake_Shafts.jpg).** Set Body to Moon, choose a slim Moon Phase and position
-  it above a notch between two emerald point-grid ridges. Widen Ray Spread and adjust Ray Length until
-  a broad broken fan lights the mist through the gap and sweeps towards the viewer over the water.
-  Tune Sun / Moon Path for a visible reflection under the bright arc.
+- [ ] **[Crescent Gap](Plates/Crescent_Gap.png).** Set Body to Moon, choose a slim Moon Phase and position
+  the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the
+  left and the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for
+  the short fan to the left and Ray Length for the longer streaks sweeping down-right through the gap.
+  Keep the far-right wave crests crisp. Tune Sun / Moon Path for a narrow broken silver reflection
+  beneath the crescent, independent of the diagonal fan.
   Check `shockwave_grid_values.py::_shaft`, `shockwave_grid.py::_shaft_light` and the resolved source mask
   against the lit crescent. The projected body position alone cannot distinguish the dark side. Derive
   the direct source from the visible illuminated limb in the same projected coordinates. Apply the
   moon phase and terrain masks before filtering. Let the filtered scattering soften over the foreground
   without projecting a hard shaft through a solid ridge. Keep this a screen-space effect.
+- [ ] Inspect the resolved source, filtered shafts and final composite at the same frame. Use the
+  phase-masked arc as the bright seed and the gaps in the ridge silhouette to break up the fan.
+  Test whether the existing radial filter preserves a short side fan and longer lower rays before
+  adding controls. Compare a quarter turn and an odd-sized target to catch UV drift at the notch.
 - [ ] Animate the disc across the gap and behind the ridge. Repeat with Moon Phase reversed so the
   illuminated side changes. Track the shaft origin relative to the bright arc and the reflected path.
   Reject emission from the dark disc, horizontal streaks through hills and stale shafts after full occlusion.
