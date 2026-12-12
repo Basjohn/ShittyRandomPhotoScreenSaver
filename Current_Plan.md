@@ -266,13 +266,12 @@ Checklist
   - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
     attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
     the deliberate maximum the product captures, or remake it at idle.
-- [ ] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` is flaky, on main as well, under the
-  machine's load: one early frame's pixels differ (index 1, 3 or 4) with every logical digest equal
-  (`test_visualizer_owner_render_parity.py:74`), a first-frame ordering race on the worker path. Never loosen a
-  threshold. Diagnostic first: at the first differing frame, `owner_render_parity.py` records the publication revision
-  each path drew and the worker identity bound. A drawn revision i-1 at input i puts the fix in the owner's
-  `sync_present` (`quick_display_visualizer_owner.py:1969-1980`). Otherwise it is the native route's read, which then
-  waits on its draw-complete signal.
+- [~] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` was flaky under load. Cause: the
+  core primes a build's pipeline units on its job thread and draws nothing until the last is made, so the first drawn
+  frame of a bind fell at a different input on each path (the tool's fault, not the product's; `sync_present` is
+  cleared). Fixed in the tool (R-285, `efb987e50`): after a bind's first frame it waits on a sleeping local event loop
+  until the core reports nothing priming, raising after 60 s. Left: one `waveform_ribbon` difference in 4 loaded
+  copies, unexplained (the prime wait was already satisfied there); watch the wide gate before chasing it.
 - [ ] The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
@@ -716,20 +715,16 @@ Checklist
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, midday; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (Sonnet, mechanical only):
-  - the render-parity flake (R-285, branch `worktree-agent-a559d098ea051ef86`): the fix waits for the core's priming
-    after a bind's first frame (`283d09888`), audited MERGE AFTER FIXES; the lead's fix replaces a busy `processEvents`
-    spin with a sleeping local event loop; its test file runs, then the clerk merges. One `waveform_ribbon` flake in 4
-    loaded copies remains, unexplained (the prime wait was already satisfied there).
+  - none (12 Dec, afternoon).
 
   After each merge, retire the builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order (5-hour window at 75 % at midday: one working helper at a time until it resets):
-  1. The render-parity branch's merge and the doc sync (the clerk, running).
-  2. Step 9's Waveform stream, built to the lead's design in its box (one helper, Opus, after the clerk; the lead
+  1. Step 9's Waveform stream, built to the lead's design in its box (one helper, Opus, after the clerk; the lead
      reviews the diff and judges the WebPs), then Sensitivity and Auto-Zoom; 8.W beside them. 8.V's present request
      is Qt's own (off limits).
-  3. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
+  2. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
      x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and 8.C's 4K
      covered-against-card retake.
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
