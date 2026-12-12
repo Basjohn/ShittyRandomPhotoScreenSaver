@@ -1,14 +1,20 @@
 # Test Suite Guide
 
-This file is the **current test/acceptance authority** for SRPSS. It describes what deserves trust now, how to classify evidence, and which architecture contracts must stay guarded. It is not a checkpoint diary or migration changelog; source control and `Docs/Historical_Bugs/` preserve chronology.
+This file is the **current test/acceptance authority** for SRPSS. It describes what deserves trust now, how to classify
+evidence, and which architecture contracts must stay guarded. It is not a checkpoint diary or migration changelog;
+source control and `Docs/Historical_Bugs/` preserve chronology.
 
-`Current_Plan.md` owns execution order. The exact source tree plus `tests/run_chunked.py` own executable inventory. `Docs/Reference/Harness_Index.md` owns operator-tool/harness lookup.
+`Current_Plan.md` owns execution order. The exact source tree plus `tests/run_chunked.py` own executable inventory.
+`Docs/Reference/Harness_Index.md` owns operator-tool/harness lookup.
 
-`tools/run_matrix.py` is the maintained bounded RUN coordinator. Its JSON case contract, source/argument allowlists, per-run log
-snapshots, output schema and physical-acceptance limits are documented in `Docs/Reference/Harness_Index.md` → Bounded
-self-terminating RUN sessions. It is operator tooling, not a test-runner facade or product runtime owner.
+`tools/run_matrix.py` is the maintained bounded RUN coordinator. Its JSON case contract, source/argument allowlists,
+per-run log snapshots, output schema and physical-acceptance limits are documented in `Docs/Reference/Harness_Index.md`
+→ Bounded self-terminating RUN sessions. It is operator tooling, not a test-runner facade or product runtime owner.
 
-**Execution owner:** Frozen-product builds, installer compilation and lengthy whole-suite Windows acceptance are run only by the operator (locally) or the lead (GitHub workflows only), with logs delivered to the agent. A source/documentation agent must **never attempt a build**, and should return only affected focused tests unless asked to request or run a full suite.
+**Execution owner:** Frozen-product builds, installer compilation and lengthy whole-suite Windows acceptance are run
+only by the operator (locally) or the lead (GitHub workflows only), with logs delivered to the agent. A
+source/documentation agent must **never attempt a build**, and should return only affected focused tests unless asked to
+request or run a full suite.
 
 **Optional tool testing policy:** Disposable or subjective preview/authoring tools do
 not need GUI/style/usability tests. Only tools capable of changing critical
@@ -38,22 +44,32 @@ ownership. The mandatory provenance rules and narrow exceptions live in
 
 The maintained product profile is `destination` in `tests/run_chunked.py`.
 
-The live `test_*.py` inventory and maintained destination targets are resolved from the actual source tree and `tests/run_chunked.py`. Do not copy a previous checkpoint’s count into this reference.
+The live `test_*.py` inventory and maintained destination targets are resolved from the actual source tree and
+`tests/run_chunked.py`. Do not copy a previous checkpoint’s count into this reference.
 
-The destination profile is **target-isolated**: each selected target runs in its own fresh pytest subprocess so queued Qt/QQuick teardown from one target cannot poison another target's result.
+The destination profile is **target-isolated**: each selected target runs in its own fresh pytest subprocess so queued
+Qt/QQuick teardown from one target cannot poison another target's result.
 
-Do not record a transient focused-run status or checkpoint-era target count in this guide. Re-evaluate the maintained profile from `tests/run_chunked.py` and report PASS/RED only from an actual run on the tree being discussed. Historical performance landmarks belong in `Docs/Historical_Bugs/` and the relevant Guardrails, not in current suite inventory prose.
+Do not record a transient focused-run status or checkpoint-era target count in this guide. Re-evaluate the maintained
+profile from `tests/run_chunked.py` and report PASS/RED only from an actual run on the tree being discussed. Historical
+performance landmarks belong in `Docs/Historical_Bugs/` and the relevant Guardrails, not in current suite inventory
+prose.
 
-**Evidence rule:** Targeted Windows Qt tests and operator-observed behavior are distinct claims. Unrelated families need not be rerun merely to document another family. A focused green selection establishes only the submitted tests on that exact tree, not full-suite completion, a live-network benchmark or universal physical visual acceptance. For subsequent code changes, execute the affected tests against that changed tree.
+**Evidence rule:** Targeted Windows Qt tests and operator-observed behavior are distinct claims. Unrelated families need
+not be rerun merely to document another family. A focused green selection establishes only the submitted tests on that
+exact tree, not full-suite completion, a live-network benchmark or universal physical visual acceptance. For subsequent
+code changes, execute the affected tests against that changed tree.
 
 `tests/test_settings_live_arrange_geometry.py` crosses real Arrange persistence, the Settings journal and retained
 Quick presenters. It checks placement/payload parity with fresh admission, mixed presence changes, owner identity,
 and fail-closed recovery. Its parked Visualizer case uses a replay engine; it establishes geometry/control ownership,
 not native render fidelity, physical monitor transfer or focus acceptance.
 
-The maintained `destination` profile's status must come from its actual current run, not from piecing together passing focused counts from other checkpoints.
+The maintained `destination` profile's status must come from its actual current run, not from piecing together passing
+focused counts from other checkpoints.
 
-The current agent/container may lack PySide6/OpenGL. In that environment, a collection failure caused by missing runtime dependencies is **ENVIRONMENT BLOCKED**, not a product RED and not a PASS.
+The current agent/container may lack PySide6/OpenGL. In that environment, a collection failure caused by missing runtime
+dependencies is **ENVIRONMENT BLOCKED**, not a product RED and not a PASS.
 
 **Operator no-environment-mutation rule (2026-10-13), and what is accepted test isolation (6 Nov 2026):** do not
 set or modify process environment variables on the command line to select Python, graphics plugins or test
@@ -133,7 +149,12 @@ From the repository root in PowerShell:
 & '.\.venv\Scripts\python.exe' -m pytest --noconftest -p tools.pytest_qt_noenv -q tests/test_extruded_bubble_r34_alignment_candidate.py tests/test_extruded_bubble_source_end_candidate.py
 ```
 
-The lazy-bucket test owns a temporary SettingsManager and uses the focused Qt fixture. Its R34 Aim invariant preserves the physical camera eye while changing turn/tilt without touching FOV. The Qt-free alignment test now reads source explicitly as UTF-8 (Windows defaults may be cp1252), and independently verifies camera offset round-trip precision. The six-decimal offset candidate and `.read_text(encoding='utf-8')` correction are **pending operator native rerun**; never interpret a Qt-free numerical pass as Settings acceptance. If the native assertion still fails, capture the complete assertion/trace and identify whether eye, pose, FOV, Save or Qt callback failed. Do not broaden to the chunked suite.
+The lazy-bucket test owns a temporary SettingsManager and uses the focused Qt fixture. Its R34 Aim invariant preserves
+the physical camera eye while changing turn/tilt without touching FOV. The Qt-free alignment test now reads source
+explicitly as UTF-8 (Windows defaults may be cp1252), and independently verifies camera offset round-trip precision. The
+six-decimal offset candidate and `.read_text(encoding='utf-8')` correction are **pending operator native rerun**; never
+interpret a Qt-free numerical pass as Settings acceptance. If the native assertion still fails, capture the complete
+assertion/trace and identify whether eye, pose, FOV, Save or Qt callback failed. Do not broaden to the chunked suite.
 
 ## Visualizer migration and framed-3D proof gates
 
@@ -161,24 +182,24 @@ and actual GPU stills, then fails on drift against a separately saved frozen-set
 output evidence, not physical display cadence or audible latency. Existing lazy-body/preset/resource checks retain
 zero unopened bodies, canonical Custom saves and reusable renderer data ownership.
 
-Neon Lake (`shockwave_grid`) is operator-accepted; its historical closure required actual rendered horizon/depth and size/DPR
-evidence. Future visual/temporal changes to star/celestial response, terrain reactivity or water must still be
-checked on both synthetic replay and the operator's real-music recordings at `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`. The local
-agent may run these replays and compare low/high signal, transient and sustained passages. Six new disposable
-experiment presets must round-trip through canonical schema without silently replacing the operator's
-current Preset 1 edits. All preset values, including those in Preset 1, are freely operator-editable
-and must not become test assertions about fixed artistic data.
-Preset experiment aesthetic rejection does not redefine the mode's behavioral regression contract.
+Neon Lake (`shockwave_grid`) is operator-accepted; its historical closure required actual rendered horizon/depth and
+size/DPR evidence. Future visual/temporal changes to star/celestial response, terrain reactivity or water must still be
+checked on both synthetic replay and the operator's real-music recordings at
+`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`. The local agent may run these replays and
+compare low/high signal, transient and sustained passages. Six new disposable experiment presets must round-trip through
+canonical schema without silently replacing the operator's current Preset 1 edits. All preset values, including those in
+Preset 1, are freely operator-editable and must not become test assertions about fixed artistic data. Preset experiment
+aesthetic rejection does not redefine the mode's behavioral regression contract.
 
 The shared Scene3D substrate requires real GL/reference-pixel tests for attachments/depth, the framed camera,
 order-independent overlapping translucency, and any actually demanded optics. Shared fitted shadow maps remain
-consumer-driven rather than an Extruded Bubble release prerequisite; their current work owner is `Current_Plan.md` §6. Measure CPU/GPU cost and memory,
-GL state on success/failure, context retirement, card resize/aspect/DPR and dormant-mode neutrality. Test
-actual overlay alpha/near-plane occlusion and multi-display framing. A passing offline shader compile or
-an attractive static mock cannot close these gates. The subsequent EB renderer must consume **these** primitives
-rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests run after a change;
-operator physical acceptance remains a distinct check. Do not introduce environment-variable mutation or
-runtime Settings exposure into test setup.
+consumer-driven rather than an Extruded Bubble release prerequisite; their current work owner is `Current_Plan.md` §6.
+Measure CPU/GPU cost and memory, GL state on success/failure, context retirement, card resize/aspect/DPR and
+dormant-mode neutrality. Test actual overlay alpha/near-plane occlusion and multi-display framing. A passing offline
+shader compile or an attractive static mock cannot close these gates. The subsequent EB renderer must consume **these**
+primitives rather than maintain duplicate view/transparency/shadow code. Only relevant targeted tests run after a
+change; operator physical acceptance remains a distinct check. Do not introduce environment-variable mutation or runtime
+Settings exposure into test setup.
 
 
 **Extruded Bubble recovery gates (standalone and native).**
@@ -220,18 +241,17 @@ The operator's near-lens clarification supersedes the old expectation that an ey
 remain drawn across the whole viewport. Actual refractive appearance/motion and GPU cost remain G11/G32.
 
 `& .\.venv\Scripts\python.exe tests\test_extruded_bubble_motion_contract.py` is a dependency-free,
-no-environment-mutation logical gate for: zero spawned synthetic near bubbles, sustained large-bubble
-radius excursions exceeding four equivalent pixels at 1080p, smooth kick onset, and both surface and bead
-phase rates being materially slower at idle than during sustained playback. It deliberately runs
-without Qt fixtures, not on a GPU. `test_extruded_bubble_simulation.py` checks the same physical logic
-through the normal Qt-integrated test suite; `test_extruded_bubble_renderer.py` has legacy projected-seam
-and focus-path checks, which do **not** prove a camera-independent physical world; `test_extruded_bubble_shader_contract.py`
-checks GLSL varying ownership. All nine linked shader pairs in Mesa compatibility mode are **not**
-a native NVIDIA display acceptance. Native test runs must still prove the ordinary shell goes through
-ONE optical pass at the near cutoff (no double-composite, no abrupt change or unblurred newborn lens
-bubble), with authentic bubbles from near-depth 2.8 to far-depth 32.0 and varying Focus; fused clusters
-currently have no near-focus routing. Existing source tests do not prove
-what the camera sees or the perceived speed of moving backgrounds.
+no-environment-mutation logical gate for: zero spawned synthetic near bubbles, sustained large-bubble radius excursions
+exceeding four equivalent pixels at 1080p, smooth kick onset, and both surface and bead phase rates being materially
+slower at idle than during sustained playback. It deliberately runs without Qt fixtures, not on a GPU.
+`test_extruded_bubble_simulation.py` checks the same physical logic through the normal Qt-integrated test suite;
+`test_extruded_bubble_renderer.py` has legacy projected-seam and focus-path checks, which do **not** prove a
+camera-independent physical world; `test_extruded_bubble_shader_contract.py` checks GLSL varying ownership. All nine
+linked shader pairs in Mesa compatibility mode are **not** a native NVIDIA display acceptance. Native test runs must
+still prove the ordinary shell goes through ONE optical pass at the near cutoff (no double-composite, no abrupt change
+or unblurred newborn lens bubble), with authentic bubbles from near-depth 2.8 to far-depth 32.0 and varying Focus; fused
+clusters currently have no near-focus routing. Existing source tests do not prove what the camera sees or the perceived
+speed of moving backgrounds.
 
 **Extruded Bubble's 2026-10-18 operator failure ledger is not closed by these green coverage claims.**
 `Docs/Reference/Extruded_Bubble/Target.md` §10 (D → B → C → A) and §11 (five additional findings)
@@ -281,9 +301,18 @@ See [Guardrails](Guardrails.md) and [Test Durability](Guides/Test_Durability.md)
 
 ## 1.1 Test durability and authority hygiene
 
-Tests are strict about product contracts, not accidental copies of today's authored data. Mutable defaults, extensible registry membership/cardinality and curated preset payloads remain owned by their canonical source. Authored Markdown explains contracts and is never a proxy runtime oracle. Behavior tests derive expectations from the owning source or use self-owned fixtures; exact literal pins remain appropriate when the literal itself is a protocol, compatibility, golden, geometry, ownership or negative-control invariant. The blocking audit follows canonical-default aliases transitively so an intermediate `widgets = defaults[...]` assignment cannot hide a copied authored value.
+Tests are strict about product contracts, not accidental copies of today's authored data. Mutable defaults, extensible
+registry membership/cardinality and curated preset payloads remain owned by their canonical source. Authored Markdown
+explains contracts and is never a proxy runtime oracle. Behavior tests derive expectations from the owning source or use
+self-owned fixtures; exact literal pins remain appropriate when the literal itself is a protocol, compatibility, golden,
+geometry, ownership or negative-control invariant. The blocking audit follows canonical-default aliases transitively so
+an intermediate `widgets = defaults[...]` assignment cannot hide a copied authored value.
 
-Runtime-shaped worker fixtures must preserve production callback topology. A fake may execute work synchronously, but when production completion is asynchronous it should queue that completion and let the test drain it explicitly; do not invoke completion re-entrantly from inside ``submit_*``. For shared FEEDS/NEWS owners this is required so cache admission, serialized remote work and family settlement are tested without sleeps/polling or impossible nested callbacks.
+Runtime-shaped worker fixtures must preserve production callback topology. A fake may execute work synchronously, but
+when production completion is asynchronous it should queue that completion and let the test drain it explicitly; do not
+invoke completion re-entrantly from inside ``submit_*``. For shared FEEDS/NEWS owners this is required so cache
+admission, serialized remote work and family settlement are tested without sleeps/polling or impossible nested
+callbacks.
 
 The maintained blocking bar is:
 
@@ -292,22 +321,27 @@ python tools/test_durability_audit.py
 python -m pytest tests/test_test_suite_durability.py tests/test_default_pin_scan.py tests/test_test_oracle_review.py -q
 ```
 
-`tools/default_pin_scan.py` is deliberately review-only. It filters literal dict values explicitly authored by the same test, but computed/control-driven fixture values and legitimate exact contracts may still appear and require review. `tools/test_oracle_review.py` is also review-only: it separates source-string implementation oracles, exact UI-copy oracles and potentially intrusive window operations for classification. Neither review queue changes test selection or acceptance: do not skip, xfail, deselect, stop a run or request operator action solely because a candidate exists. Never mass-edit either queue. Full policy, examples, source/UI-copy markers and non-intrusive-window guidance live in `Docs/Guides/Test_Durability.md`.
+`tools/default_pin_scan.py` is deliberately review-only. It filters literal dict values explicitly authored by the same
+test, but computed/control-driven fixture values and legitimate exact contracts may still appear and require review.
+`tools/test_oracle_review.py` is also review-only: it separates source-string implementation oracles, exact UI-copy
+oracles and potentially intrusive window operations for classification. Neither review queue changes test selection or
+acceptance: do not skip, xfail, deselect, stop a run or request operator action solely because a candidate exists. Never
+mass-edit either queue. Full policy, examples, source/UI-copy markers and non-intrusive-window guidance live in
+`Docs/Guides/Test_Durability.md`.
 
 ## 1.2 Qt delivery and painted-geometry evidence
 
 `tests/test_qt611_display_identity_migration.py` crosses runtime identity, committed hydration, Clock face selection,
-Arrange and explicit save: changing a manufacturer label must preserve saved geometry, merge independent variants,
-avoid another monitor's data, and retire old keys without repeated migration. `tests/test_qt611_presentation_messages.py`
-parses every canonical QML component and captures warnings during real construction of every ordinary family
-(both Clock faces), exercises onboarding paint
-with pixel and point fonts, and reproduces the native Windows 11 combo font warning in a fresh process before
-proving identical text metrics and zero font warnings with the corrected shared style.
-`tests/test_qtquick_blinds_transition.py` compiles/links the authored band shaders in a real OpenGL context;
-the existing Blinds smoke checks source/midpoint/destination patterns and retirement per direction.
-`tests/test_qt611_shader_admission.py` compiles the registered transition/Visualizer implementations, including
-optional scene3d motion/trail/AA/post variants, proves resource retirement, and renders the actual Spectrum preview
-with the production OpenGL floor. These are bounded admission checks, not aesthetic or long-duration acceptance.
+Arrange and explicit save: changing a manufacturer label must preserve saved geometry, merge independent variants, avoid
+another monitor's data, and retire old keys without repeated migration. `tests/test_qt611_presentation_messages.py`
+parses every canonical QML component and captures warnings during real construction of every ordinary family (both Clock
+faces), exercises onboarding paint with pixel and point fonts, and reproduces the native Windows 11 combo font warning
+in a fresh process before proving identical text metrics and zero font warnings with the corrected shared style.
+`tests/test_qtquick_blinds_transition.py` compiles/links the authored band shaders in a real OpenGL context; the
+existing Blinds smoke checks source/midpoint/destination patterns and retirement per direction.
+`tests/test_qt611_shader_admission.py` compiles the registered transition/Visualizer implementations, including optional
+scene3d motion/trail/AA/post variants, proves resource retirement, and renders the actual Spectrum preview with the
+production OpenGL floor. These are bounded admission checks, not aesthetic or long-duration acceptance.
 
 `tests/test_qtquick_bootstrap.py` verifies the strict 4.6 Core / GLSL 460 floor, actual-context admission/retirement,
 and fresh-process startup parity for production, the Settings flicker diagnostic and both ordinary-widget capture
@@ -316,37 +350,95 @@ and maintained diagnostics; shared scene3d GPU mirrors, grid, environment, targe
 compile GLSL 460 while retaining their independent pixel, packing, state-restoration and retirement oracles.
 
 Immutable resource ownership is covered by `tests/test_qt_resource_assets.py` (Qt lookup and lazy Guided Setup
-registration), `tests/test_widget_theme_link_and_asset_contract.py` (immutable resources versus editable themes),
-and the retained widget/About tests. `tests/test_qrc_regeneration.py` protects selected-toolchain regeneration,
-staleness, failure and Foundry sequencing; `tests/test_build_runner_cancellation.py` protects the shared process-tree
-owner (and its dependent owner: a second tree beside it, cancelled with it, checkpoint audit 11 A11-L2);
-`tests/test_github_remote_build.py` protects the GitHub Remote contract without contacting GitHub (the
-workflow builds only the requested commit with the canonical workers; a download is published only when it is that
-commit's whole, unaltered build; any failure keeps the previous payload; a stop cancels the real runs; installers
-are the venv tab's own local jobs, compiled alone or after this run's products, with no GitHub gate; the optional Linux job builds the pinned commit
-on its own thread and process owner, started before the Reddit Helper, while the Windows runs are retrieved and
+registration), `tests/test_widget_theme_link_and_asset_contract.py` (immutable resources versus editable themes), and
+the retained widget/About tests. `tests/test_qrc_regeneration.py` protects selected-toolchain regeneration, staleness,
+failure and Foundry sequencing; `tests/test_build_runner_cancellation.py` protects the shared process-tree owner (and
+its dependent owner: a second tree beside it, cancelled with it, checkpoint audit 11 A11-L2);
+`tests/test_github_remote_build.py` protects the GitHub Remote contract without contacting GitHub (the workflow builds
+only the requested commit with the canonical workers; a download is published only when it is that commit's whole,
+unaltered build; any failure keeps the previous payload; a stop cancels the real runs; installers are the venv tab's own
+local jobs, compiled alone or after this run's products, with no GitHub gate; the optional Linux job builds the pinned
+commit on its own thread and process owner, started before the Reddit Helper, while the Windows runs are retrieved and
 published and their installers compiled without waiting for it (the job inside `between` fails it), and one stop ends
 both (an unlinked Linux owner runs on); a stop cancels the Linux run even before the worker followed it, by its run
 token, its commit and start time, or its tag (the audited reader cancels none); only a `-Commit` dispatch sends the
-workflow's inputs, text-checked (A11-L2/L3/L4)); `tests/test_build_linux_declarations.py`
-(every platform) proves the Linux build reads every Windows Nuitka declaration, comments with quotes included, and
-that the comment stripper reads backtick escapes, doubled quotes and here-strings as PowerShell does (A11-L8; the
-audited stripper misreads 6 of its 12 lines).
-These are source/resource proofs; fresh frozen size and installed rendering remain operator-build evidence.
-`tests/test_clock_timezone_resolution.py` exercises the actual Clock resolver for local/UTC/explicit offsets,
-named DST and non-DST zones, persisted aliases, and the Troll/Casablanca cases that require the retained database.
+workflow's inputs, text-checked (A11-L2/L3/L4)); `tests/test_build_linux_declarations.py` (every platform) proves the
+Linux build reads every Windows Nuitka declaration, comments with quotes included, and that the comment stripper reads
+backtick escapes, doubled quotes and here-strings as PowerShell does (A11-L8; the audited stripper misreads 6 of its 12
+lines). These are source/resource proofs; fresh frozen size and installed rendering remain operator-build evidence.
+`tests/test_clock_timezone_resolution.py` exercises the actual Clock resolver for local/UTC/explicit offsets, named DST
+and non-DST zones, persisted aliases, and the Troll/Casablanca cases that require the retained database.
 
-A green geometry owner/source suite does not verify which MouseArea receives a click or whether a short post headline makes a timestamp rail float. `tests/test_qtquick_edit_pointer_delivery.py` sends real press/release events into a QQuickWindow and verifies top-strip selection, header-gap selection, and that the flip target calls the existing flip authority instead of selecting/moving the parent. `tests/test_qtquick_reddit_presentation.py` asserts retained Reddit/Reddit2 title/age/AGO paint-item rectangles and common timestamp alignment across short and long titles, parent resize and semantic flips. Both are Windows/PySide6 a required native regression gate when their actual input or geometry paths change. Only screen-pixel appearance/hardware-specific DPI, OS mouse routing, and real GPU dual-display behavior require a bounded physical check when affected; never carry an old checkpoint-specific red/green assertion into another tree.
+A green geometry owner/source suite does not verify which MouseArea receives a click or whether a short post headline
+makes a timestamp rail float. `tests/test_qtquick_edit_pointer_delivery.py` sends real press/release events into a
+QQuickWindow and verifies top-strip selection, header-gap selection, and that the flip target calls the existing flip
+authority instead of selecting/moving the parent. `tests/test_qtquick_reddit_presentation.py` asserts retained
+Reddit/Reddit2 title/age/AGO paint-item rectangles and common timestamp alignment across short and long titles, parent
+resize and semantic flips. Both are Windows/PySide6 a required native regression gate when their actual input or
+geometry paths change. Only screen-pixel appearance/hardware-specific DPI, OS mouse routing, and real GPU dual-display
+behavior require a bounded physical check when affected; never carry an old checkpoint-specific red/green assertion into
+another tree.
 
 ## Shared paint/Edit parity acceptance
 
-The selected Edit mapper must project actual QML paint through inherited item/QML Scale/Translate/Rotation, ancestor clipping and inherited visibility without adding a normal-runtime geometry observer. Read ordinary bindable ancestor geometry directly; QQuickItem.transform is a non-bindable list and must never be enumerated by an active QML binding. QML transform owners declare the **applied properties** of their named Scale/Translate objects through `customEditMappingDependency`, rather than early-notifying source/model inputs; the mapper reads those markers on retained ancestors and uses `mapToItem()` for exact paint geometry. Guard both the absence of transform-list binding warnings and stable Edit delegate identity under repeated transform changes. Semantic role identity is stable while paint availability toggles, including Pulse artwork, Weather location text and Media optional bands; Clock mode-specific roles remain intentional. Transparent structural Edit targets may represent actually painted child content and must not be discarded solely for opacity. Family QML remains responsible for normal X/Y reflow; CUSTOM owner remains responsible for edit/persistence/Undo. Clock's four digital targets and analogue face/three footer targets publish their own applied Scale/Translate signature, with the analogue face's scale origin explicitly included; mode-specific roles and the transparent centred face carrier remain intentional. No source-input-only signature is sufficient when QML applies the transform asynchronously. Clock markers are lightweight property bindings updated at actual geometry-change edges, not a second clock tick, timer, scene scan, or persistence owner.
+The selected Edit mapper must project actual QML paint through inherited item/QML Scale/Translate/Rotation, ancestor
+clipping and inherited visibility without adding a normal-runtime geometry observer. Read ordinary bindable ancestor
+geometry directly; QQuickItem.transform is a non-bindable list and must never be enumerated by an active QML binding.
+QML transform owners declare the **applied properties** of their named Scale/Translate objects through
+`customEditMappingDependency`, rather than early-notifying source/model inputs; the mapper reads those markers on
+retained ancestors and uses `mapToItem()` for exact paint geometry. Guard both the absence of transform-list binding
+warnings and stable Edit delegate identity under repeated transform changes. Semantic role identity is stable while
+paint availability toggles, including Pulse artwork, Weather location text and Media optional bands; Clock mode-specific
+roles remain intentional. Transparent structural Edit targets may represent actually painted child content and must not
+be discarded solely for opacity. Family QML remains responsible for normal X/Y reflow; CUSTOM owner remains responsible
+for edit/persistence/Undo. Clock's four digital targets and analogue face/three footer targets publish their own applied
+Scale/Translate signature, with the analogue face's scale origin explicitly included; mode-specific roles and the
+transparent centred face carrier remain intentional. No source-input-only signature is sufficient when QML applies the
+transform asynchronously. Clock markers are lightweight property bindings updated at actual geometry-change edges, not a
+second clock tick, timer, scene scan, or persistence owner.
 
-`tests/test_qtquick_child_mapped_geometry.py::test_selected_mapper_tracks_nested_qml_scale_translate_clips_and_role_readiness` verifies dynamic and direct applied-object QML transforms, ancestor clipping, retained role identity and both geometries with **different independent oracles**. The Qt test performs direct QML transform writes via a QML-owned function and `QQmlExpression`; do not fetch `QQuickTranslate*` with Python `QObject.property()` because PySide6 has no converter for that pointer. On PySide6 builds where `QQmlExpression.evaluate()` returns `(value, isUndefined)`, unwrap the primitive and assert `isUndefined` is false before checking the requested applied transform value; do not compare the tuple to a scalar. While a clip is active the exact visible intersection in the fixture's axis-aligned clipping-parent coordinates is projected into the Edit frame, and only after clip-off are all four uncut target corners compared. A full-target bounding box must never be substituted for the clipped visible paint inside the 24-update stress phase. `tests/test_qtquick_other_family_owner_save_reopen.py::test_other_family_real_owner_save_live_promotion_fresh_generation_and_reedit` checks exact painted target object and its actual exposed rectangle on the third generation, plus Cancel/no-write preservation. `tests/test_qtquick_media_presentation.py::test_media_volume_opposite_axis_reflow_updates_live_edit_proxy` finds the live visual delegate, varies supported normalized volume-bar X/Y offsets and moves the parent across the display centre to exercise automatic accessory-side relocation. It compares the proxy to the actual painted track without ever asserting an artificial direct `slider.x/y` move against `anchors.fill`. The nested-transform Qt gate captures and rejects selected-mapper non-bindable-property and binding-loop warnings across repeated retained-transform edits. The source gates reject reading `node.transform` or `ancestor.transform` inside the selected Edit mapper. These Qt cases require **Windows/PySide6 execution** when affected behavior changes; syntax/source checks alone cannot certify real-time drag responsiveness.
+`tests/test_qtquick_child_mapped_geometry.py::test_selected_mapper_tracks_nested_qml_scale_translate_clips_and_role_readiness`
+verifies dynamic and direct applied-object QML transforms, ancestor clipping, retained role identity and both geometries
+with **different independent oracles**. The Qt test performs direct QML transform writes via a QML-owned function and
+`QQmlExpression`; do not fetch `QQuickTranslate*` with Python `QObject.property()` because PySide6 has no converter for
+that pointer. On PySide6 builds where `QQmlExpression.evaluate()` returns `(value, isUndefined)`, unwrap the primitive
+and assert `isUndefined` is false before checking the requested applied transform value; do not compare the tuple to a
+scalar. While a clip is active the exact visible intersection in the fixture's axis-aligned clipping-parent coordinates
+is projected into the Edit frame, and only after clip-off are all four uncut target corners compared. A full-target
+bounding box must never be substituted for the clipped visible paint inside the 24-update stress phase.
+`tests/test_qtquick_other_family_owner_save_reopen.py::test_other_family_real_owner_save_live_promotion_fresh_generation_and_reedit`
+checks exact painted target object and its actual exposed rectangle on the third generation, plus Cancel/no-write
+preservation. `tests/test_qtquick_media_presentation.py::test_media_volume_opposite_axis_reflow_updates_live_edit_proxy`
+finds the live visual delegate, varies supported normalized volume-bar X/Y offsets and moves the parent across the
+display centre to exercise automatic accessory-side relocation. It compares the proxy to the actual painted track
+without ever asserting an artificial direct `slider.x/y` move against `anchors.fill`. The nested-transform Qt gate
+captures and rejects selected-mapper non-bindable-property and binding-loop warnings across repeated retained-transform
+edits. The source gates reject reading `node.transform` or `ancestor.transform` inside the selected Edit mapper. These
+Qt cases require **Windows/PySide6 execution** when affected behavior changes; syntax/source checks alone cannot certify
+real-time drag responsiveness.
 
-**Live-normalization / role-lifetime gate:** `tests/test_live_normalization_role_lifetime_contract.py` protects stable semantic arrays in Media, Reddit/Reddit2, Gmail, Weather, System Stats, Friend Pulse, Achievement Pulse and Abandonment Issues, including the external-volume distinction, the whole metric-stack role and named `baseAuthoredWidth/Height` on dense families. `tests/test_qtquick_child_mapped_geometry.py::test_selected_roles_retain_identity_when_live_normalization_baselines_change` uses a native retained QML object to change the card's independent X/Y, Media-like accessory X and dense family's named authored X/Y baselines twenty times while checking all three original delegate identities, bindable baseline values, actual painted target/blue rectangle agreement, role hide/reveal and full Edit teardown without Qt warning cascades. Pair these with existing real-family Media opposite-side volume, Reddit/Gmail header/refresh and shared owner tests; source-only passes are not native proof, and whole-list column rails must not be reinterpreted as individually editable row positions. Clock's separate changing preferred text dimensions continue through the same selected-only normalization path. This gate adds no normal-runtime observation.
+**Live-normalization / role-lifetime gate:** `tests/test_live_normalization_role_lifetime_contract.py` protects stable
+semantic arrays in Media, Reddit/Reddit2, Gmail, Weather, System Stats, Friend Pulse, Achievement Pulse and Abandonment
+Issues, including the external-volume distinction, the whole metric-stack role and named `baseAuthoredWidth/Height` on
+dense families.
+`tests/test_qtquick_child_mapped_geometry.py::test_selected_roles_retain_identity_when_live_normalization_baselines_change`
+uses a native retained QML object to change the card's independent X/Y, Media-like accessory X and dense family's named
+authored X/Y baselines twenty times while checking all three original delegate identities, bindable baseline values,
+actual painted target/blue rectangle agreement, role hide/reveal and full Edit teardown without Qt warning cascades.
+Pair these with existing real-family Media opposite-side volume, Reddit/Gmail header/refresh and shared owner tests;
+source-only passes are not native proof, and whole-list column rails must not be reinterpreted as individually editable
+row positions. Clock's separate changing preferred text dimensions continue through the same selected-only normalization
+path. This gate adds no normal-runtime observation.
 
-**Selected child snap-guide churn gate:** `tests/test_custom_layout_guides_contract.py::test_child_snap_guide_chrome_is_retained_and_idempotent_during_selected_edit` protects two Edit-only retained guide items, no per-sample guide arrays or Repeaters and no extra scheduler/persistence path. `tests/test_qtquick_child_mapped_geometry.py::test_child_snap_guides_retain_one_item_per_axis_during_repeated_pointer_samples` uses the actual selected retained QML scene to verify unchanged guide QQuickItem and role-delegate identities through 24 repeated samples per position, both axes, two semantic styles, hide/reveal and teardown. The Edit-only guide-publisher test does not by itself prove end-to-end physical drag latency or wider outer peer-guide performance; require a physical check only when the changed seam can affect those properties.
+**Selected child snap-guide churn gate:**
+`tests/test_custom_layout_guides_contract.py::test_child_snap_guide_chrome_is_retained_and_idempotent_during_selected_edit`
+protects two Edit-only retained guide items, no per-sample guide arrays or Repeaters and no extra scheduler/persistence
+path.
+`tests/test_qtquick_child_mapped_geometry.py::test_child_snap_guides_retain_one_item_per_axis_during_repeated_pointer_samples`
+uses the actual selected retained QML scene to verify unchanged guide QQuickItem and role-delegate identities through 24
+repeated samples per position, both axes, two semantic styles, hide/reveal and teardown. The Edit-only guide-publisher
+test does not by itself prove end-to-end physical drag latency or wider outer peer-guide performance; require a physical
+check only when the changed seam can affect those properties.
 
 ## Current child-geometry and owner lifecycle gates
 
@@ -371,7 +463,13 @@ These focused gates supplement rather than replace the maintained destination pr
 | Media external-volume proxy and automatic side relocation | `tests/test_qtquick_media_presentation.py::test_media_volume_opposite_axis_reflow_updates_live_edit_proxy` | The Edit proxy follows the actual painted external-volume track while family logic remains free to choose left/right placement. |
 | Reddit Restore Size loading/ready invariant | `tests/test_qtquick_reddit_presentation.py::test_reddit_loading_and_ready_state_use_the_same_authored_height`, `tests/test_qtquick_custom_layout_owner.py::test_flip_wheel_restore_repeatedly_returns_authored_shape_and_clears_stale_extent` | Authored preferred height remains stable across loading/ready and Restore clears stale extent without deleting valid CUSTOM placement. |
 
-**Dense-family reflow and test lifetime:** Achievement Pulse's Header-flip and Abandonment Issues' BACKLOG/semantic-flip Qt tests check painted rails and unchanged committed parent `content_extent` across repeated event-loop settlement. `customEditableChildRequirementTarget` is deliberately null in both families; tests must not resurrect or inspect the retired `customChildRequirement` object. The live-normalization stress fixture detaches its test-owned probe before retiring its presentation host, preventing test teardown from accessing a destroyed C++ `QQuickItem`; this is distinct from the asserted retained selected-Edit delegate identity during the test. Full/native Qt execution is required after fixture or oracle edits: import-free source checks cannot certify lifetime or rendering.
+**Dense-family reflow and test lifetime:** Achievement Pulse's Header-flip and Abandonment Issues' BACKLOG/semantic-flip
+Qt tests check painted rails and unchanged committed parent `content_extent` across repeated event-loop settlement.
+`customEditableChildRequirementTarget` is deliberately null in both families; tests must not resurrect or inspect the
+retired `customChildRequirement` object. The live-normalization stress fixture detaches its test-owned probe before
+retiring its presentation host, preventing test teardown from accessing a destroyed C++ `QQuickItem`; this is distinct
+from the asserted retained selected-Edit delegate identity during the test. Full/native Qt execution is required after
+fixture or oracle edits: import-free source checks cannot certify lifetime or rendering.
 
 The offline Achievement Pulse/Weather Save/reopen fixture explicitly activates the
 real retained-family ports and injects synchronous cached data. It must not be used
@@ -392,25 +490,52 @@ presentation scale. A QML source literal or unscaled logical-gap assertion is
 insufficient: both alignments and all rows must retain visible separation between
 AGO and the title, without changing the 01HR/AGO internal gap.
 
-**Repeated-list semantic rail swap gate:** `tests/test_column_rails_contract.py` validates all permutations, no-op and invalid input. `tests/test_qtquick_custom_layout_owner.py::test_column_rail_swap_is_one_bounded_owner_undo_action_and_restores_authored_order` checks one whole-list discrete Undo transaction without Settings I/O. `tests/test_qtquick_reddit_presentation.py::test_three_semantic_column_rails_reorder_every_retained_post_and_rehydrate` and `tests/test_qtquick_gmail_presentation.py::test_gmail_semantic_column_rails_reorder_all_retained_message_rows` check actual retained painted positions in all rows, order reversal, header-flip independence, Y/width reflow and retained delegate identity. Retain the native Qt suite as regression coverage; repeat physical rail checks only when paint/input behavior can change. The canonical CUSTOM payload is `column_rails`, never per-row `x_offset`; no normal-runtime rail observer, and a dedicated column-order notification
-so child-geometry changes do not churn the list columns. See `Docs/Guides/Custom_Child_Placement_And_Headers.md`.
+**Repeated-list semantic rail swap gate:** `tests/test_column_rails_contract.py` validates all permutations, no-op and
+invalid input.
+`tests/test_qtquick_custom_layout_owner.py::test_column_rail_swap_is_one_bounded_owner_undo_action_and_restores_authored_order`
+checks one whole-list discrete Undo transaction without Settings I/O.
+`tests/test_qtquick_reddit_presentation.py::test_three_semantic_column_rails_reorder_every_retained_post_and_rehydrate`
+and `tests/test_qtquick_gmail_presentation.py::test_gmail_semantic_column_rails_reorder_all_retained_message_rows` check
+actual retained painted positions in all rows, order reversal, header-flip independence, Y/width reflow and retained
+delegate identity. Retain the native Qt suite as regression coverage; repeat physical rail checks only when paint/input
+behavior can change. The canonical CUSTOM payload is `column_rails`, never per-row `x_offset`; no normal-runtime rail
+observer, and a dedicated column-order notification so child-geometry changes do not churn the list columns. See
+`Docs/Guides/Custom_Child_Placement_And_Headers.md`.
 
-**Normal-runtime cross-family churn gate:** `tests/test_qtquick_normal_runtime_publication_churn.py` protects unchanged versus independent effective QQuickItem property writes, QML-side divergence and repeated retained menu-model binding. Pair it with the real ordinary-host/context-menu Qt suites when that path changes; static/recording-target passes do not establish measured pointer latency or repaint cost. Do not rerun unrelated families solely to refresh a count.
+**Normal-runtime cross-family churn gate:** `tests/test_qtquick_normal_runtime_publication_churn.py` protects unchanged
+versus independent effective QQuickItem property writes, QML-side divergence and repeated retained menu-model binding.
+Pair it with the real ordinary-host/context-menu Qt suites when that path changes; static/recording-target passes do not
+establish measured pointer latency or repaint cost. Do not rerun unrelated families solely to refresh a count.
 
 ## 2. Status vocabulary
 
 Use these labels consistently:
 
 - **PASS** — executed against the stated tree/environment and passed.
-- **NEEDS RUN** — current coverage is structurally valid but still requires the intended Windows/PySide/OpenGL or installed environment before it can be acceptance evidence.
-- **ENVIRONMENT BLOCKED** — collection/execution cannot begin because a required platform/runtime dependency is absent. This is not a product failure.
+- **NEEDS RUN** — current coverage is structurally valid but still requires the intended Windows/PySide/OpenGL or
+  installed environment before it can be acceptance evidence.
+- **ENVIRONMENT BLOCKED** — collection/execution cannot begin because a required platform/runtime dependency is absent.
+  This is not a product failure.
 - **RED** — a current test executed in an appropriate environment and failed a current contract.
-- **OBSOLETE** — the test targets a retired owner/architecture and no longer expresses a current contract. Delete it or preserve its lesson in Historical Bugs.
-- **REHOME** — only part of a mixed old test still has value. Move that assertion to the current owner/suite and retire the dead shell.
+- **OBSOLETE** — the test targets a retired owner/architecture and no longer expresses a current contract. Delete it or
+  preserve its lesson in Historical Bugs.
+- **REHOME** — only part of a mixed old test still has value. Move that assertion to the current owner/suite and retire
+  the dead shell.
 
 A green static/source test is never a substitute for a required Qt/QML, real-GL or installed physical gate.
 
-**Cross-family Edit and repeated-role gate:** The retained QML geometry checks cover Clock digital/analogue mapped child targets, System Stats' single retained metric-stack Edit role against the union of all enabled painted cards (both header orientations, compact/expanded X/Y and shared block offsets), with no per-metric ghost Edit handles, and Friend Pulse's row/grid first painted frame, avatar and username against its grouped targets under live resize. System Stats' import-free role/rail guard in `tests/test_system_stats_reflow_contract.py` rejects overlapping metric child editors; the real selected-Edit Qt gate checks the three retained roles, exact mapped group bounds, all painted panels and absence of role-delegate reconstruction during repeated flip/move updates. A family is not sent through an unrelated physical gate solely because a test-only fixture changed. The 0.02px tolerance applies to exact painted target/proxy bounds; the Clock's non-painted Column layout-box containment alone permits 1.0 logical px for fractional text metrics. The selected Edit lifetime test also covers 20 independent card, accessory and dense authored-baseline updates, three retained delegate identities, exact paint and warning absence. Native Qt is required for retained scene truth and no-warning evidence; source-only validation cannot establish drag latency or formal performance neutrality.
+**Cross-family Edit and repeated-role gate:** The retained QML geometry checks cover Clock digital/analogue mapped child
+targets, System Stats' single retained metric-stack Edit role against the union of all enabled painted cards (both
+header orientations, compact/expanded X/Y and shared block offsets), with no per-metric ghost Edit handles, and Friend
+Pulse's row/grid first painted frame, avatar and username against its grouped targets under live resize. System Stats'
+import-free role/rail guard in `tests/test_system_stats_reflow_contract.py` rejects overlapping metric child editors;
+the real selected-Edit Qt gate checks the three retained roles, exact mapped group bounds, all painted panels and
+absence of role-delegate reconstruction during repeated flip/move updates. A family is not sent through an unrelated
+physical gate solely because a test-only fixture changed. The 0.02px tolerance applies to exact painted target/proxy
+bounds; the Clock's non-painted Column layout-box containment alone permits 1.0 logical px for fractional text metrics.
+The selected Edit lifetime test also covers 20 independent card, accessory and dense authored-baseline updates, three
+retained delegate identities, exact paint and warning absence. Native Qt is required for retained scene truth and
+no-warning evidence; source-only validation cannot establish drag latency or formal performance neutrality.
 
 ## 3. Standard commands
 
@@ -503,7 +628,8 @@ contract with its own explicit `--profile destination --chunks 4` command.
 python tools/check_defaults_authority.py
 ```
 
-Run this whenever canonical defaults, Settings normalization or Defaults-Foundry-facing keys change. Nothing is generated from the defaults: readers use the canonical source (or an in-memory projection).
+Run this whenever canonical defaults, Settings normalization or Defaults-Foundry-facing keys change. Nothing is
+generated from the defaults: readers use the canonical source (or an in-memory projection).
 
 ### 3.5 Focused tests first
 
@@ -536,7 +662,9 @@ python tools/default_pin_scan.py --summary
 python tools/test_oracle_review.py
 ```
 
-`test_durability_audit.py` is blocking and intentionally high-confidence. The other two commands are review queues and always remain advisory. A review queue never changes suite selection, creates a skip/xfail, stops execution or becomes a request for operator action.
+`test_durability_audit.py` is blocking and intentionally high-confidence. The other two commands are review queues and
+always remain advisory. A review queue never changes suite selection, creates a skip/xfail, stops execution or becomes a
+request for operator action.
 
 ### 3.7 Temporary files and tool output
 
@@ -558,7 +686,8 @@ python tools/test_oracle_review.py
 Use the minimum relevant combination, but never claim a higher level from a lower one:
 
 1. **Static/schema contract** — ownership, imports, canonical defaults, descriptors, manifests, forbidden paths.
-2. **Deterministic behavioural test** — equations, normalization, response, persistence, compatibility normalization, lifecycle state.
+2. **Deterministic behavioural test** — equations, normalization, response, persistence, compatibility normalization,
+   lifecycle state.
 3. **Qt/QML runtime-shaped test** — real objects/signals/bindings/layout/teardown/retained presentation.
 4. **Real GL/platform test** — shader/resource/context/driver behavior where fakes are insufficient.
 5. **Installed physical review** — final visual/timing/input/multi-monitor/lifecycle acceptance on the target machine.
@@ -575,9 +704,15 @@ When a test fails because an import or owner no longer exists:
 4. delete the test if the contract itself retired;
 5. preserve important failure mechanisms in `Docs/Historical_Bugs/`, not fake compatibility architecture.
 
-For every migration/compatibility retirement slice, search the test tree for the retired symbol, owner, import path and fixture shape **before checkpointing**. Classify each hit in the same change: update/rehome tests that protect a surviving current contract, delete tests whose contract/owner retired, and record environment-blocked current coverage honestly. Intentional automatic reds are not an acceptable migration artifact.
+For every migration/compatibility retirement slice, search the test tree for the retired symbol, owner, import path and
+fixture shape **before checkpointing**. Classify each hit in the same change: update/rehome tests that protect a
+surviving current contract, delete tests whose contract/owner retired, and record environment-blocked current coverage
+honestly. Intentional automatic reds are not an acceptable migration artifact.
 
-Diagnostic CLI retirement follows the same rule: when an operator-retired spelling has no current workflow, remove the parser/filter token, tool aliases/descriptions and tests that keep it callable. Do not preserve a narrower hidden diagnostic mode merely because old tests can exercise it; current diagnostic authority must be proven through the surviving canonical flag.
+Diagnostic CLI retirement follows the same rule: when an operator-retired spelling has no current workflow, remove the
+parser/filter token, tool aliases/descriptions and tests that keep it callable. Do not preserve a narrower hidden
+diagnostic mode merely because old tests can exercise it; current diagnostic authority must be proven through the
+surviving canonical flag.
 
 Do not:
 
@@ -588,15 +723,23 @@ Do not:
 - treat an old phase/checkpoint name as current authority;
 - “fix” a test by changing protected product behavior without first establishing that the product contract changed.
 
-Fixtures must follow current architecture. A fixture that manufactures a retired owner can give convincing green results for a product path that no longer exists.
+Fixtures must follow current architecture. A fixture that manufactures a retired owner can give convincing green results
+for a product path that no longer exists.
 
 ### 5.1 Stale-oracle discipline
 
-A red test is evidence to classify, not permission to resurrect retired architecture or weaken a current product contract. Reconcile each failure against the exact current owner first. Persisted-input compatibility retirement is governed per item by `Docs/Architecture/Persisted_Input_Compatibility.md`; update the complete affected test cascade in the same change. Keep checkpoint-specific suite counts and closed audit narratives out of this living reference.
+A red test is evidence to classify, not permission to resurrect retired architecture or weaken a current product
+contract. Reconcile each failure against the exact current owner first. Persisted-input compatibility retirement is
+governed per item by `Docs/Architecture/Persisted_Input_Compatibility.md`; update the complete affected test cascade in
+the same change. Keep checkpoint-specific suite counts and closed audit narratives out of this living reference.
 
-Current retained-Quick Visualizer contract modules are `test_qtquick_visualizer_owner_contract.py`, `test_qtquick_visualizer_technical_sync_contract.py`, and `test_qtquick_product_wiring_contract.py`. Phase/checkpoint-named predecessor files are retired; do not restore them to satisfy an external stale test list.
+Current retained-Quick Visualizer contract modules are `test_qtquick_visualizer_owner_contract.py`,
+`test_qtquick_visualizer_technical_sync_contract.py`, and `test_qtquick_product_wiring_contract.py`.
+Phase/checkpoint-named predecessor files are retired; do not restore them to satisfy an external stale test list.
 
-A test that mentions a retired owner is not automatically obsolete. **Negative absence/import guards are current contracts.** Conversely, a test with no meaningful oracle, a tautological assertion, a permanently skipped empty shell, or a loop over a schema root that no longer exists is not useful evidence merely because it is green.
+A test that mentions a retired owner is not automatically obsolete. **Negative absence/import guards are current
+contracts.** Conversely, a test with no meaningful oracle, a tautological assertion, a permanently skipped empty shell,
+or a loop over a schema root that no longer exists is not useful evidence merely because it is green.
 
 ## 6. Permanent architecture gates
 
@@ -613,24 +756,39 @@ Protect:
 - ordinary family presentation remains normalized from authored size plus one resolved runtime geometry authority;
 - event-driven monitor/sleep/wake reconciliation rather than polling.
 
-High-value suites include `test_qtquick_runtime.py`, `test_qtquick_window.py`, `test_qtquick_scene_controller.py`, `test_qtquick_monitor_wake_reconcile.py`, `test_qtquick_family_binder*.py`, `test_qtquick_ordinary_widget_host.py`, lifecycle/terminal-destruction suites and family-specific Quick presentation tests.
+High-value suites include `test_qtquick_runtime.py`, `test_qtquick_window.py`, `test_qtquick_scene_controller.py`,
+`test_qtquick_monitor_wake_reconcile.py`, `test_qtquick_family_binder*.py`, `test_qtquick_ordinary_widget_host.py`,
+lifecycle/terminal-destruction suites and family-specific Quick presentation tests.
 
-`test_qtquick_monitor_wake_reconcile.py` protects the event-driven topology contract, including replacement after binding loss despite identical final screen facts. `test_widget_monitor_bindings.py` and the real family-binder/Arrange tests protect physical assignment through renumbering, return, Settings edits and restart; restore/slot/import tests protect persisted intent. Installed dual-display wake/topology validation is already recorded in the relevant Historical Bug; do not reintroduce a debounce/poller merely because a future test fixture is easier that way.
+`test_qtquick_monitor_wake_reconcile.py` protects the event-driven topology contract, including replacement after
+binding loss despite identical final screen facts. `test_widget_monitor_bindings.py` and the real family-binder/Arrange
+tests protect physical assignment through renumbering, return, Settings edits and restart; restore/slot/import tests
+protect persisted intent. Installed dual-display wake/topology validation is already recorded in the relevant Historical
+Bug; do not reintroduce a debounce/poller merely because a future test fixture is easier that way.
 
-`test_saver_physical_selection.py` crosses real Settings, DisplayManager admission, Display tab, onboarding and Arrange seams:
-fixed physical choices survive disappearance/reorder/restart; ALL/NONE, Dashboard repair, unresolved migration, explicit reassignment,
-atomic import/bulk authoring and silent writes stay coherent. `test_display_selection_lifecycle.py` proves empty admission keeps
-topology detection alive without Quick allocation, image/provider/retry/rotation work or a stale replacement watchdog; cold
-source work is deferred until a selected return. Requested-window construction failure remains distinct. Together with the
-replay/destruction bars these are focused source evidence; physical power-cycle observations remain the nonblocking watchlist.
+`test_saver_physical_selection.py` crosses real Settings, DisplayManager admission, Display tab, onboarding and Arrange
+seams: fixed physical choices survive disappearance/reorder/restart; ALL/NONE, Dashboard repair, unresolved migration,
+explicit reassignment, atomic import/bulk authoring and silent writes stay coherent.
+`test_display_selection_lifecycle.py` proves empty admission keeps topology detection alive without Quick allocation,
+image/provider/retry/rotation work or a stale replacement watchdog; cold source work is deferred until a selected
+return. Requested-window construction failure remains distinct. Together with the replay/destruction bars these are
+focused source evidence; physical power-cycle observations remain the nonblocking watchlist.
 
-**Runtime replacement / Settings admission:** `tests/test_qtquick_transition_controller.py` guards silent transition terminalization and forbids live `clear_all()` / `unit.clear()` from the full destruction path; `tests/test_visualizer_owner_retirement.py` guards manager + display-unit Visualizer owner detachment after confirmed retirement; `tests/test_audio_event_mailbox.py` guards bounded callback delivery and callback-cycle severing at retirement; and `tests/test_settings_dialog.py` guards semantic tab/section/builder restoration with top-of-section scroll anchoring. These are current lifecycle contracts. Qt/Windows execution is required for replacement-generation, retained-scene and native COM acceptance; pure source/default/mailbox gates alone do not close those physical checks.
+**Runtime replacement / Settings admission:** `tests/test_qtquick_transition_controller.py` guards silent transition
+terminalization and forbids live `clear_all()` / `unit.clear()` from the full destruction path;
+`tests/test_visualizer_owner_retirement.py` guards manager + display-unit Visualizer owner detachment after confirmed
+retirement; `tests/test_audio_event_mailbox.py` guards bounded callback delivery and callback-cycle severing at
+retirement; and `tests/test_settings_dialog.py` guards semantic tab/section/builder restoration with top-of-section
+scroll anchoring. These are current lifecycle contracts. Qt/Windows execution is required for replacement-generation,
+retained-scene and native COM acceptance; pure source/default/mailbox gates alone do not close those physical checks.
 
 **Replacement first image, hang window, reveal ownership and quit (R-96):**
 - `test_monitor_replay_admission.py`: one first-image admission per replacement.
 - `test_replacement_hang_window.py`: one shared construction path and a hang window from construction to reveal.
-- `test_startup_reveal_stalled_display.py`: failed and stalled siblings; the two-monitor late-recovery bar reads each display's gate at the real 1,800 ms.
-- `test_quit_request_render_thread_gil.py`: a subprocess with a real threaded-GL window running the production node; the queued quit must exit, and `MODE=synchronous` reproduces the wedge.
+- `test_startup_reveal_stalled_display.py`: failed and stalled siblings; the two-monitor late-recovery bar reads each
+  display's gate at the real 1,800 ms.
+- `test_quit_request_render_thread_gil.py`: a subprocess with a real threaded-GL window running the production node; the
+  queued quit must exit, and `MODE=synchronous` reproduces the wedge.
 
 These bars run real engine/manager code on the real Qt loop. Native Windows wake and topology acceptance stays physical.
 
@@ -659,11 +817,31 @@ Required properties:
 - fitted text remains presentation inside resolved geometry, not another widget-scale authority;
 - global CUSTOM suppresses ordinary stacking/adjacency authority as specified.
 
-Primary suites include `test_qtquick_resize_normalization.py`, `test_widget_auto_shrink.py`, `test_qtquick_family_size_policy.py`, `test_qtquick_geometry_resolver.py`, `test_qtquick_custom_layout_owner.py`, `test_qtquick_custom_layout_overlay.py` and capture/geometry tests.
+Primary suites include `test_qtquick_resize_normalization.py`, `test_widget_auto_shrink.py`,
+`test_qtquick_family_size_policy.py`, `test_qtquick_geometry_resolver.py`, `test_qtquick_custom_layout_owner.py`,
+`test_qtquick_custom_layout_overlay.py` and capture/geometry tests.
 
-**Current Edit acceptance:** `test_qtquick_custom_layout_owner.py` exercises three completed-action undo, flips, wheel then reset; `test_qtquick_input_controller.py` exercises keyboard admission only in Edit without stealing non-Edit plain `Z`; `test_qtquick_child_lock_scene.py` checks keyboard and glyph signals against one retained lock frame, and (hidden production scene, real Clock and Media, real pointer events) that opening a lock exposes the children at once without a parent edit (operator, 8 Nov): the Edit frame's hover-revealed lock focuses its parent when another widget is selected, the children fade in (never pop) whether or not the parent was selected, sit where a no-net parent nudge puts them, and fade out on lock; the hover glyph's route (select, then the lock request before the frames exist) exposes them too. Negative control on the pre-fix overlay: the four Edit-frame cases red (parent not focused; selected parent's children popped in), the hover-glyph route green (it selects first). Only a click that opens a lock selects: a locking click on an unselected frame left unlocked keeps the selection on the frame being edited and cancels none of its held child gesture (checkpoint audit 11, A11-L7; selecting on every click moves the selection). Its Reddit case (no runtime service, sockets refused) checks the three column rails fade in on a lock click and out on the next (input off at once), and that a grip held across the L-route lock is cancelled with no swap and no Undo while the same drag unlocked swaps; red on the old lock-gated loader (rails popped in). `test_qtquick_reddit_presentation.py` checks flipped title → age value → AGO order and compact live spacing; `test_qtquick_friend_pulse_presentation.py` checks separator growth/reset and edited width-scale preservation. Confirm these in the intended Windows Qt environment plus actual pointer/Save/Cancel/Restore interactions. Source tests cannot prove QML signal delivery, pointer grabs, render alignment or full paint/geometry parity.
+**Current Edit acceptance:** `test_qtquick_custom_layout_owner.py` exercises three completed-action undo, flips, wheel
+then reset; `test_qtquick_input_controller.py` exercises keyboard admission only in Edit without stealing non-Edit plain
+`Z`; `test_qtquick_child_lock_scene.py` checks keyboard and glyph signals against one retained lock frame, and (hidden
+production scene, real Clock and Media, real pointer events) that opening a lock exposes the children at once without a
+parent edit (operator, 8 Nov): the Edit frame's hover-revealed lock focuses its parent when another widget is selected,
+the children fade in (never pop) whether or not the parent was selected, sit where a no-net parent nudge puts them, and
+fade out on lock; the hover glyph's route (select, then the lock request before the frames exist) exposes them too.
+Negative control on the pre-fix overlay: the four Edit-frame cases red (parent not focused; selected parent's children
+popped in), the hover-glyph route green (it selects first). Only a click that opens a lock selects: a locking click on
+an unselected frame left unlocked keeps the selection on the frame being edited and cancels none of its held child
+gesture (checkpoint audit 11, A11-L7; selecting on every click moves the selection). Its Reddit case (no runtime
+service, sockets refused) checks the three column rails fade in on a lock click and out on the next (input off at once),
+and that a grip held across the L-route lock is cancelled with no swap and no Undo while the same drag unlocked swaps;
+red on the old lock-gated loader (rails popped in). `test_qtquick_reddit_presentation.py` checks flipped title → age
+value → AGO order and compact live spacing; `test_qtquick_friend_pulse_presentation.py` checks separator growth/reset
+and edited width-scale preservation. Confirm these in the intended Windows Qt environment plus actual
+pointer/Save/Cancel/Restore interactions. Source tests cannot prove QML signal delivery, pointer grabs, render alignment
+or full paint/geometry parity.
 
-Clock face state is independent from its digital/analogue geometry variants. `test_layout_slots.py`, the real DisplayManager slot path, and Clock Settings preservation coverage must keep those authorities separate.
+Clock face state is independent from its digital/analogue geometry variants. `test_layout_slots.py`, the real
+DisplayManager slot path, and Clock Settings preservation coverage must keep those authorities separate.
 
 ### 6.3 Settings, defaults and themes
 
@@ -673,28 +851,71 @@ Protect:
 - generated snapshot/SST parity;
 - no second fallback/default authority;
 - lazy Settings hydration cannot masquerade as user edits;
-- a Widget theme close commit updates retained typography, family projections and Visualizer chrome without replacing their owners; direct stored linked selections resolve before dialog catalogue release, no-op metadata skips presentation, and failures reach logged rebuild recovery (`test_settings_live_theme_l4.py`, `test_settings_live_theme_dialog_l4.py`);
-- Settings warms only hidden Display/Transitions; dormant tabs construct on first visit. Only SettingsManager repairs the OpenGL-only backend and hardware acceleration, without DisplayTab load/save writes; retain `test_settings_dialog.py`, `test_display_tab.py`, and `test_settings_manager.py` as targeted acceptance;
+- a Widget theme close commit updates retained typography, family projections and Visualizer chrome without replacing
+  their owners; direct stored linked selections resolve before dialog catalogue release, no-op metadata skips
+  presentation, and failures reach logged rebuild recovery (`test_settings_live_theme_l4.py`,
+  `test_settings_live_theme_dialog_l4.py`);
+- Settings warms only hidden Display/Transitions; dormant tabs construct on first visit. Only SettingsManager repairs
+  the OpenGL-only backend and hardware acceleration, without DisplayTab load/save writes; retain
+  `test_settings_dialog.py`, `test_display_tab.py`, and `test_settings_manager.py` as targeted acceptance;
 - descriptor/load/save/default keys remain mutually complete;
-- Window Motion (`test_window_motion_settings.py`): the three `ui.window_motion` keys default from the canonical literal (never a named value), a stored value outside the edge set or a non-boolean reads as that default, the keys count as user settings for Revert Changes, and Display -> Interaction's group loads and saves them in a round trip with the edge combo enabled only while the slide is on; the slide's two rows are offered on Windows only, and elsewhere a save keeps their stored values;
-- leaving a widget page (Widgets page, tab, Guided Setup, close) with a widget routed only to disabled displays asks Switch For Me / Trust Me Bro, closing the popup stays, Switch reloads the page so no stale combo saves the old route back, and the saver reads `show_on_monitors` through the same parser (`test_widget_display_route_prompt.py`, real SettingsDialog, patched popup exec and display count);
+- Window Motion (`test_window_motion_settings.py`): the three `ui.window_motion` keys default from the canonical literal
+  (never a named value), a stored value outside the edge set or a non-boolean reads as that default, the keys count as
+  user settings for Revert Changes, and Display -> Interaction's group loads and saves them in a round trip with the
+  edge combo enabled only while the slide is on; the slide's two rows are offered on Windows only, and elsewhere a save
+  keeps their stored values;
+- leaving a widget page (Widgets page, tab, Guided Setup, close) with a widget routed only to disabled displays asks
+  Switch For Me / Trust Me Bro, closing the popup stays, Switch reloads the page so no stale combo saves the old route
+  back, and the saver reads `show_on_monitors` through the same parser (`test_widget_display_route_prompt.py`, real
+  SettingsDialog, patched popup exec and display count);
 - compatibility normalization happens at explicit input boundaries and retired aliases do not become current output;
-- read-oriented defaults/manifest validation and runtime preset catalogue loading must not rewrite shipped Visualizer preset artifacts; explicit regeneration is the source-tree write authority and no-op manifest writes must remain byte-stable across host newline conventions;
+- read-oriented defaults/manifest validation and runtime preset catalogue loading must not rewrite shipped Visualizer
+  preset artifacts; explicit regeneration is the source-tree write authority and no-op manifest writes must remain
+  byte-stable across host newline conventions;
 - Theme Foundry and Defaults tooling consume canonical schema rather than inventing parallel fields;
 - collapsible-bucket identities stay canonical while persisted state remains sparse/local-scope;
-- every descriptor with Technical controls has canonical outer/leaf UI-state identities, and every statically authored Visualizer builder bucket is represented in the canonical bucket map; lazy page construction must never discover schema identity by crashing at first selection;
-- solid Spectrum bar tops retain at least one logical pixel of horizontal-cap coverage throughout fractional height motion; tests must inspect rendered endpoint pixels, not infer correctness from source strings or bar geometry alone;
-- Windows PyAudio capture accepts a valid float32 payload according to the payload's actual channel-divisible length rather than treating callback `frame_count` as byte-shape authority; malformed channel framing still fails loud and bounded;
-- the former Spectrum-borrowing Extruded profile is frozen under mode-owned keys with the historical Organs-effective 35-bar/128-sample response, schema-10 generated 33/512 bundles receive a narrow field-preserving schema-11 repair, and the owned Kick Lane Mix reaches the technical cache;
-- the current 3D modes cross the full Settings-to-runtime ownership seam: resolved Custom/preset state configures the retained Quick owner, source/BeatEngine projection and Technical destination from each mode's own namespace, and Visualizer Reset returns those namespaces to canonical defaults without erasing the separate user-authored Custom preset cache;
-- current 3D lazy Settings pages round-trip mode-owned/Technical values across reopen and through the real curated-preset ↔ Custom transaction without cross-mode leakage;
-- `themes/dark.qss` stays physically absent; narrow structural renderers plus `SettingsThemeSpec` own Settings styling and no fallback monolithic QSS may return;
-- Widget Theme semantics stay separate from Settings HWND material/backdrop ownership; while old material-bearing Widget Theme profile/SST/QSettings state remains supported, only `core.settings.widget_theme_input_compat` may name that retired runtime-card material schema, and current Widget Theme selection/runtime/file I/O stay schema v3 with only the optional `surface_material` (`tests/test_widget_theme_surface_material.py`).
-- Settings Theme authoring/runtime remains schema v6; supported schema-v5 `.srtheme` files may be named only by the explicit file-input compatibility owner, and tests must keep Foundry/current export assertions separate from historical v5 migration assertions. A v5 fixture must remain distinguishing and incomplete old themes must still fail whole rather than default-merge.
-- Canonical storage-path tests target current `core.settings.storage_paths` and engine startup only. The retired `%TEMP%` storage importer and Weather home-cache bridge have no surviving compatibility-test owners: tests must not reintroduce their historical filenames, startup probes, generic migration helpers or compatibility-only facades. Current cache/runtime tests own only canonical behavior.
-- Reddit helper runtime/install tests own only the current session-scoped helper plus canonical root `SRPSS_RedditHelper` scheduled task. Retired HKCU Run startup, historical task-name fallback and runtime `persistent=True` bootstrap have no surviving test owners and must not be reintroduced to satisfy stale tests.
+- every descriptor with Technical controls has canonical outer/leaf UI-state identities, and every statically authored
+  Visualizer builder bucket is represented in the canonical bucket map; lazy page construction must never discover
+  schema identity by crashing at first selection;
+- solid Spectrum bar tops retain at least one logical pixel of horizontal-cap coverage throughout fractional height
+  motion; tests must inspect rendered endpoint pixels, not infer correctness from source strings or bar geometry alone;
+- Windows PyAudio capture accepts a valid float32 payload according to the payload's actual channel-divisible length
+  rather than treating callback `frame_count` as byte-shape authority; malformed channel framing still fails loud and
+  bounded;
+- the former Spectrum-borrowing Extruded profile is frozen under mode-owned keys with the historical Organs-effective
+  35-bar/128-sample response, schema-10 generated 33/512 bundles receive a narrow field-preserving schema-11 repair, and
+  the owned Kick Lane Mix reaches the technical cache;
+- the current 3D modes cross the full Settings-to-runtime ownership seam: resolved Custom/preset state configures the
+  retained Quick owner, source/BeatEngine projection and Technical destination from each mode's own namespace, and
+  Visualizer Reset returns those namespaces to canonical defaults without erasing the separate user-authored Custom
+  preset cache;
+- current 3D lazy Settings pages round-trip mode-owned/Technical values across reopen and through the real
+  curated-preset ↔ Custom transaction without cross-mode leakage;
+- `themes/dark.qss` stays physically absent; narrow structural renderers plus `SettingsThemeSpec` own Settings styling
+  and no fallback monolithic QSS may return;
+- Widget Theme semantics stay separate from Settings HWND material/backdrop ownership; while old material-bearing Widget
+  Theme profile/SST/QSettings state remains supported, only `core.settings.widget_theme_input_compat` may name that
+  retired runtime-card material schema, and current Widget Theme selection/runtime/file I/O stay schema v3 with only the
+  optional `surface_material` (`tests/test_widget_theme_surface_material.py`).
+- Settings Theme authoring/runtime remains schema v6; supported schema-v5 `.srtheme` files may be named only by the
+  explicit file-input compatibility owner, and tests must keep Foundry/current export assertions separate from
+  historical v5 migration assertions. A v5 fixture must remain distinguishing and incomplete old themes must still fail
+  whole rather than default-merge.
+- Canonical storage-path tests target current `core.settings.storage_paths` and engine startup only. The retired
+  `%TEMP%` storage importer and Weather home-cache bridge have no surviving compatibility-test owners: tests must not
+  reintroduce their historical filenames, startup probes, generic migration helpers or compatibility-only facades.
+  Current cache/runtime tests own only canonical behavior.
+- Reddit helper runtime/install tests own only the current session-scoped helper plus canonical root
+  `SRPSS_RedditHelper` scheduled task. Retired HKCU Run startup, historical task-name fallback and runtime
+  `persistent=True` bootstrap have no surviving test owners and must not be reintroduced to satisfy stale tests.
 
-Primary coverage includes `test_defaults_schema_authority.py`, `test_storage_paths.py`, `test_settings_theme_input_compat.py`, `test_widget_theme_input_compat.py`, `test_widget_theme_no_material_contract.py` (the rejected Sep 2026 card-material mechanisms stay gone), `test_surface_materials.py` (card surface materials: resolution, compositor contract, dormancy and parking, GL state restore, Normal pixel identity, a material following a running transition, the shared surface shader block, a small text run that only its legibility plate brings to 4.5:1, the per-family Surface Material row round trip), Settings manager/persistence/binding/default parity, descriptor suites, Theme Foundry, default-settings-editor, bucket-state and Settings-theme lifetime tests.
+Primary coverage includes `test_defaults_schema_authority.py`, `test_storage_paths.py`,
+`test_settings_theme_input_compat.py`, `test_widget_theme_input_compat.py`, `test_widget_theme_no_material_contract.py`
+(the rejected Sep 2026 card-material mechanisms stay gone), `test_surface_materials.py` (card surface materials:
+resolution, compositor contract, dormancy and parking, GL state restore, Normal pixel identity, a material following a
+running transition, the shared surface shader block, a small text run that only its legibility plate brings to 4.5:1,
+the per-family Surface Material row round trip), Settings manager/persistence/binding/default parity, descriptor suites,
+Theme Foundry, default-settings-editor, bucket-state and Settings-theme lifetime tests.
 
 ### 6.4 Visualizers
 
@@ -705,17 +926,52 @@ Read these before changing visualizer behavior:
 - `Docs/Guides/Visualizer_Reactivity_Authoring.md`
 - `Docs/Guardrails/Performance_Optimization_Contract.md`
 
-Permanent shared-mode work must preserve source freshness, authored logical cadence, latest-state delivery, mode hotswap and viewport/normalization contracts.
+Permanent shared-mode work must preserve source freshness, authored logical cadence, latest-state delivery, mode hotswap
+and viewport/normalization contracts.
 
-**Audio analysis is not visual shaping.** The active mode descriptor/capability projection owns admission to the Spectrum visual shaper: Spectrum (`spectrum`), Extruded Spectrum (`extruded_spectrum`) and Neon Lake (`shockwave_grid`) currently use it; every other registered mode (for example Bubble (`bubble`), Voxel Sphere (`sphere`), Oscilloscope (`oscilloscope`) and Spline Curve (`devcurve`)) does **not**. Those unshaped modes still consume shared FFT, pre-AGC bands, waveform/transient or onset data as appropriate; the shared worker legitimately returns zero Spectrum-shaped bars for them. Spline Curve has its own independent curve-layer shaping, which is not the Spectrum bar shaper. Do not force `_spectrum_shaping_enabled=True` in a nonshaper fixture, infer missing acoustic analysis from zero bars, or restore a retired cross-mode dependency to satisfy an old test. `tests/test_audio_analysis_only_isolation.py`, `tests/test_visualizer_spectrum_shaper_ownership.py` and `tests/test_visualizer_compute_lanes.py` guard the current boundary. An explicitly test-owned Spectrum DSP fixture **must** configure Spectrum's own source/shaper when the test is intended to measure shaped Spectrum bars; it must not borrow a curated preset.
+**Audio analysis is not visual shaping.** The active mode descriptor/capability projection owns admission to the
+Spectrum visual shaper: Spectrum (`spectrum`), Extruded Spectrum (`extruded_spectrum`) and Neon Lake (`shockwave_grid`)
+currently use it; every other registered mode (for example Bubble (`bubble`), Voxel Sphere (`sphere`), Oscilloscope
+(`oscilloscope`) and Spline Curve (`devcurve`)) does **not**. Those unshaped modes still consume shared FFT, pre-AGC
+bands, waveform/transient or onset data as appropriate; the shared worker legitimately returns zero Spectrum-shaped bars
+for them. Spline Curve has its own independent curve-layer shaping, which is not the Spectrum bar shaper. Do not force
+`_spectrum_shaping_enabled=True` in a nonshaper fixture, infer missing acoustic analysis from zero bars, or restore a
+retired cross-mode dependency to satisfy an old test. `tests/test_audio_analysis_only_isolation.py`,
+`tests/test_visualizer_spectrum_shaper_ownership.py` and `tests/test_visualizer_compute_lanes.py` guard the current
+boundary. An explicitly test-owned Spectrum DSP fixture **must** configure Spectrum's own source/shaper when the test is
+intended to measure shaped Spectrum bars; it must not borrow a curated preset.
 
-**2D and Extruded Spectrum ghosts have different mode-owned configuration paths.** `tests/test_spectrum_rainbow_ghost_contract.py` checks the production source-routing seam (ordinary 2D ghost enablement must survive normalization, and Rainbow Ghost must not be confused with bar or border rainbows); `tests/test_qtquick_visualizer_spectrum.py`, `tests/test_qtquick_extruded_spectrum.py` and `tests/test_visualizer_settings_plumbing.py` cover the relevant retained render/settings ownership. Test a synthetic source with ordinary ghosting on/off and rainbow on/off, but do not pin the operator's Organ preset or make Extruded's already accepted ghost implementation inherit 2D settings. The presence, hue and motion of a painted trail require the appropriate native GL and eyes-on evidence when affected; green configuration tests alone do not establish visibility.
+**2D and Extruded Spectrum ghosts have different mode-owned configuration paths.**
+`tests/test_spectrum_rainbow_ghost_contract.py` checks the production source-routing seam (ordinary 2D ghost enablement
+must survive normalization, and Rainbow Ghost must not be confused with bar or border rainbows);
+`tests/test_qtquick_visualizer_spectrum.py`, `tests/test_qtquick_extruded_spectrum.py` and
+`tests/test_visualizer_settings_plumbing.py` cover the relevant retained render/settings ownership. Test a synthetic
+source with ordinary ghosting on/off and rainbow on/off, but do not pin the operator's Organ preset or make Extruded's
+already accepted ghost implementation inherit 2D settings. The presence, hue and motion of a painted trail require the
+appropriate native GL and eyes-on evidence when affected; green configuration tests alone do not establish visibility.
 
-**Bubble is the strongest protected canary.** Idle traces are insufficient for any production change that touches Bubble cadence, simulation, payload/coalescing, reactive uniforms, event admission, attack/settle, elasticity/breathing, loud-passage expansion, ghost/tail motion or presentation timing. Such a change requires an explicit active-music installed lane plus operator feel. Never retune Bubble merely to satisfy a benchmark or stale golden.
+**Bubble is the strongest protected canary.** Idle traces are insufficient for any production change that touches Bubble
+cadence, simulation, payload/coalescing, reactive uniforms, event admission, attack/settle, elasticity/breathing,
+loud-passage expansion, ghost/tail motion or presentation timing. Such a change requires an explicit active-music
+installed lane plus operator feel. Never retune Bubble merely to satisfy a benchmark or stale golden.
 
-**Preserve the operator's real-music reactivity corpus and its test route.** The canonical operator-authored schema-2 recordings live **only on the local Windows checkout** at `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` (repository-relative `logs/visualizer_recordings/`): `balanced.jsonl`, `heavy1.jsonl`, `quiet_intro.jsonl`, and `quiet_intro2.jsonl`. This local path and these recordings are a standing part of reactivity evaluation; do **not** delete their mention when updating this guide, silently replace them with synthetic clips, or expect normal Godzips to contain them. `tools.visualizer_replay.record.recorded_clips()` selects the active takes and deliberately ignores archived/derived `*_vN` and `*_noevents` takes. Do not alter, re-record, delete or reseed operator recordings as a byproduct of tests.
+**Preserve the operator's real-music reactivity corpus and its test route.** The canonical operator-authored schema-2
+recordings live **only on the local Windows checkout** at
+`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` (repository-relative
+`logs/visualizer_recordings/`): `balanced.jsonl`, `heavy1.jsonl`, `quiet_intro.jsonl`, and `quiet_intro2.jsonl`. This
+local path and these recordings are a standing part of reactivity evaluation; do **not** delete their mention when
+updating this guide, silently replace them with synthetic clips, or expect normal Godzips to contain them.
+`tools.visualizer_replay.record.recorded_clips()` selects the active takes and deliberately ignores archived/derived
+`*_vN` and `*_noevents` takes. Do not alter, re-record, delete or reseed operator recordings as a byproduct of tests.
 
-**The Visualizer Studios ship three short clips of that corpus.** `assets/production/studio_clips` (Rag Doll, Human, Growing Pains: seamless 12.6-13.2 s loops of three native-PCM recordings, `tests/test_studio_clip_loop.py`, compact `.srclip` form owned by `widgets/spotify_visualizer/compact_clip.py`) are what every Studio lists first and defaults to, in a checkout and a frozen build alike; a checkout's own recordings follow them. Rebuild or verify them with `.venv\Scripts\python.exe tools\build_studio_clips.py [--check]` (provenance in `clips.json`). `tests/test_studio_shipped_clips.py` proves the size budget, that each clip replays through the production Waveform analysis to its source window's drive sequence (skipped where the recording is absent), the lookup with no recordings folder, the frozen clip worker (`main.py --studio-clip-worker`) and that Settings never reads the clips.
+**The Visualizer Studios ship three short clips of that corpus.** `assets/production/studio_clips` (Rag Doll, Human,
+Growing Pains: seamless 12.6-13.2 s loops of three native-PCM recordings, `tests/test_studio_clip_loop.py`, compact
+`.srclip` form owned by `widgets/spotify_visualizer/compact_clip.py`) are what every Studio lists first and defaults to,
+in a checkout and a frozen build alike; a checkout's own recordings follow them. Rebuild or verify them with
+`.venv\Scripts\python.exe tools\build_studio_clips.py [--check]` (provenance in `clips.json`).
+`tests/test_studio_shipped_clips.py` proves the size budget, that each clip replays through the production Waveform
+analysis to its source window's drive sequence (skipped where the recording is absent), the lookup with no recordings
+folder, the frozen clip worker (`main.py --studio-clip-worker`) and that Settings never reads the clips.
 
 **Local-agent replay route (run from the operator's Windows checkout, not this archive):**
 
@@ -727,12 +983,21 @@ Set-Location $root
 & '.\.venv\Scripts\python.exe' -m tools.visualizer_replay.bubble_judder --px-per-unit 300 --compare-release
 ```
 
-`mode_audit` reads the local recorded-music corpus and measures Spectrum, Oscilloscope, Spline Curve, Neon Lake and Bubble (`tools/visualizer_replay/mode_audit.py` `MODES`); `sphere_ramp` exercises Voxel Sphere's real-scale response; `bubble_judder` measures Bubble's observed radius and movement in the same recordings, including the release-envelope comparison. Agents must report the actual recorded clip names, mode, measured quiet/usual/loud response or event coverage, and any replay limitations. These offline results are **logical/observation evidence, not native GPU pixels, physical musical feel, or measured end-to-end latency**. Recordings complement rather than replace committed synthetic fixtures/frozen-settings regression floors; `python -m tools.visualizer_replay` and `tests/test_visualizer_replay.py` run that **different synthetic suite**, not the operator's recordings. Do not automatically recalibrate a golden from local music, nor force Spectrum shaping into modes that lack the Spectrum shaper.
+`mode_audit` reads the local recorded-music corpus and measures Spectrum, Oscilloscope, Spline Curve, Neon Lake and
+Bubble (`tools/visualizer_replay/mode_audit.py` `MODES`); `sphere_ramp` exercises Voxel Sphere's real-scale response;
+`bubble_judder` measures Bubble's observed radius and movement in the same recordings, including the release-envelope
+comparison. Agents must report the actual recorded clip names, mode, measured quiet/usual/loud response or event
+coverage, and any replay limitations. These offline results are **logical/observation evidence, not native GPU pixels,
+physical musical feel, or measured end-to-end latency**. Recordings complement rather than replace committed synthetic
+fixtures/frozen-settings regression floors; `python -m tools.visualizer_replay` and `tests/test_visualizer_replay.py`
+run that **different synthetic suite**, not the operator's recordings. Do not automatically recalibrate a golden from
+local music, nor force Spectrum shaping into modes that lack the Spectrum shaper.
 
 `test_bubble_render_judder.py` protects the accepted release-envelope negative control and exact authored small-radius
 snapshot targets. `test_bubble_fidelity_report.py` protects identity-preserving observation, truthful frame indices,
-delay/pixel-bound/representation/simulation-change detection and unchanged production logical/Quick output while observing.
-The replay report uses supplied projection pixels; first radius movement in a moving musical window is not causal latency.
+delay/pixel-bound/representation/simulation-change detection and unchanged production logical/Quick output while
+observing. The replay report uses supplied projection pixels; first radius movement in a moving musical window is not
+causal latency.
 
 Bubble shape invariance (R-170): `test_bubble_shape_invariance.py` runs the real simulation and Quick layout on tall,
 wide, square, tiny and TV-card extents and requires canonical-card stream speed, |velocity|, radius and density per
@@ -750,9 +1015,13 @@ seeds Bubble runtimes built before and after it, and the owner, host binding and
 seed the simulation (`BubbleSimulation(seed=N)`, `sim.seed_generator(N)`, `BubbleFrameRuntime(seed=N)`), never
 `random.seed`: a process seed no longer reaches Bubble (only the historical 510520e anchor, old code, still uses it).
 
-Voxel Sphere is a standard selectable Visualizer while retaining lazy mode-owned behavior on the shared low-level Scene3D substrate. Its behavioural/state contract remains private and golden-protected; standard product admission does not make its reaction/material schema a shared family. `Docs/Reference/Sphere_Visualizer.md` owns the current contract; current Voxel Sphere tests supersede the retired smooth/material Sphere family.
+Voxel Sphere is a standard selectable Visualizer while retaining lazy mode-owned behavior on the shared low-level
+Scene3D substrate. Its behavioural/state contract remains private and golden-protected; standard product admission does
+not make its reaction/material schema a shared family. `Docs/Reference/Sphere_Visualizer.md` owns the current contract;
+current Voxel Sphere tests supersede the retired smooth/material Sphere family.
 
-User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runtime compacts selectable positions without renaming/deleting authored files or treating shipped manifests as catalogue authority.
+User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runtime compacts selectable positions without
+renaming/deleting authored files or treating shipped manifests as catalogue authority.
 
 3D Visualizers (Extruded Spectrum, Neon Lake) and the shared 3D Detail tiers:
 
@@ -760,19 +1029,19 @@ User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runti
   `tests/test_neon_lake_settings.py` — strict authored terrain, exact-zero water, CPU/GL sampling, upload-on-change and
   state restoration, the brush's path-not-speed strokes and profile, lazy spec bodies, migration and pose/art
   separation (the Studio brush's stroke-batched save, Undo and reload: `tests/test_visualizer_studio_parity.py`);
-- `tests/test_framed_scene_input.py`, `tests/test_neon_lake_renderer.py`, `tests/test_neon_lake_reaction.py` — actual native
-  WASD/Alt input, five-key settlement/reload with fixed card/viewport, production QSG rounded stencil plus inherited scissor,
-  warm resource reuse and two independent contexts, GPU quiet/onset/sustained classification and distinct bounded water/land.
-  Wire-style cases exercise actual displaced GL points, lazy point resources, shared surface depth,
-  reflection ordering, round-marker pixels and inherited state restoration; float attachment probes expose unbounded
-  coverage before an 8-bit target could hide it.
-  These establish source contracts; the mock's artistic values and physical musical feel are separate acceptance.
+- `tests/test_framed_scene_input.py`, `tests/test_neon_lake_renderer.py`, `tests/test_neon_lake_reaction.py` — actual
+  native WASD/Alt input, five-key settlement/reload with fixed card/viewport, production QSG rounded stencil plus
+  inherited scissor, warm resource reuse and two independent contexts, GPU quiet/onset/sustained classification and
+  distinct bounded water/land. Wire-style cases exercise actual displaced GL points, lazy point resources, shared
+  surface depth, reflection ordering, round-marker pixels and inherited state restoration; float attachment probes
+  expose unbounded coverage before an 8-bit target could hide it. These establish source contracts; the mock's artistic
+  values and physical musical feel are separate acceptance.
 - `tests/test_neon_terrain_reaction.py` — Terrain Reaction: lane energies cover the spectrum in frequency order at any
-  band count; drives start at rest, stay bounded and ignore capture partitioning; a sustained wall of bass settles to its
-  capped share and a rising lane over it takes the lead; rise/settle/repeat/pause; the phase wanders only while the music
-  drives it (faster with Motion Speed, held in silence); resets on generation/source/clock/retirement; disabled reads
-  no spectrum and resumes from rest; typed frames bound and detach the drives; the shaper is admitted part by part and
-  baked into elevation tables (lanes shoreline to summit, weight = curve x lane strength, bias = curve); the capture
+  band count; drives start at rest, stay bounded and ignore capture partitioning; a sustained wall of bass settles to
+  its capped share and a rising lane over it takes the lead; rise/settle/repeat/pause; the phase wanders only while the
+  music drives it (faster with Motion Speed, held in silence); resets on generation/source/clock/retirement; disabled
+  reads no spectrum and resumes from rest; typed frames bound and detach the drives; the shaper is admitted part by part
+  and baked into elevation tables (lanes shoreline to summit, weight = curve x lane strength, bias = curve); the capture
   feeds the analysis spectrum and asks for no music when the land cannot move. `tests/test_neon_lake_reaction.py` GL
   probe: the reaction reshapes dry land both up and down while water, its membership and the shoreline stay exact, and
   dry land stays within the floor share and the bounded lift.
@@ -800,10 +1069,10 @@ User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runti
   covered at the real presentation/default-install owner by `tests/test_neon_lake_settings.py`.
 
 - `tests/test_qtquick_extruded_spectrum.py`, `tests/test_qtquick_shockwave_grid.py` — renders through the production
-  host on an offscreen context: projections against their GPU mirrors, Smooth Edges, polished Mirror Faces reflecting the
-  displayed wallpaper (uploaded once per photograph) with the old procedural brushed/hash grain barred from returning,
-  translucent painter's order, onset events taken once by serial, reactivity (quiet gating, big vs. medium hits, echo, idle
-  swell), glow that only adds light;
+  host on an offscreen context: projections against their GPU mirrors, Smooth Edges, polished Mirror Faces reflecting
+  the displayed wallpaper (uploaded once per photograph) with the old procedural brushed/hash grain barred from
+  returning, translucent painter's order, onset events taken once by serial, reactivity (quiet gating, big vs. medium
+  hits, echo, idle swell), glow that only adds light;
 - `tests/test_visualizer_prepared_reveal.py` — first use prepares on hidden frames, the reveal waits (with a deadline
   counted from the last completed preparation unit); R-180: the render host counts each unit and first draw per
   activation, and a slow-but-alive target extends the 6 s activation deadline (bounded, never for an uncommitted
@@ -825,9 +1094,10 @@ User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runti
   outside the owner;
 - `tests/test_visualizer_view_orbit.py`, `tests/test_visualizer_direct_gestures.py` — W/A/S/D and Alt + left orbit;
   Alt + right move and Alt + wheel resize outside Edit through Edit's own session, one commit at the gesture's end;
-- `tests/test_visualizer_geometry_profiles.py`, `tests/test_visualizer_custom_geometry_profiles.py` — independent descriptor
-  geometry-kind/layout-profile metadata, N-profile CUSTOM persistence, one-way legacy claim, hidden 2D↔3D and 3D↔3D hot-swap,
-  profile-local Save/Cancel plus Arrange/slot/transfer, and proof that turn/tilt/camera state is not layout geometry;
+- `tests/test_visualizer_geometry_profiles.py`, `tests/test_visualizer_custom_geometry_profiles.py` — independent
+  descriptor geometry-kind/layout-profile metadata, N-profile CUSTOM persistence, one-way legacy claim, hidden 2D↔3D and
+  3D↔3D hot-swap, profile-local Save/Cancel plus Arrange/slot/transfer, and proof that turn/tilt/camera state is not
+  layout geometry;
 - `tests/test_visualizer_content_scale_floor.py` — R-181: three real Runtime Edit sessions (a 2D card mode and a framed
   3D one, from the registry) and four Settings Arrange sessions each shrink the card as far as allowed, then a side drag
   grows it; the content scale (pixels per world unit) stays at the absolute minimum (before the fix: 1.0 -> 0.4 -> 0.16
@@ -837,14 +1107,16 @@ User-authored Visualizer preset counts/numbers may be arbitrary or sparse. Runti
   repairs nothing. Values derive from the canonical minimum and world;
 - `tests/test_visualizer_edit_native_input.py`, `tests/test_visualizer_edit_footprint.py`,
   `tests/test_visualizer_edit_content_envelope.py`, `tests/test_visualizer_edit_orbit_publication.py`,
-  `tests/test_qtquick_visualizer_render_bridge.py` — native QQuickWindow/QML wheel/move/orbit delivery, actual GPU footprint,
-  projected eight-vertex 3D cage + north marker, stable gesture targets, bounded existing-wake framing with closed/deselected
-  dormancy, and explicit profile-switch/Edit-Save snapshot discard/rebase without false geometry mismatch counts. Test stages lie
-  inside their bound native window; hidden window pixels or supplied event coordinates alone cannot certify physical feel;
+  `tests/test_qtquick_visualizer_render_bridge.py` — native QQuickWindow/QML wheel/move/orbit delivery, actual GPU
+  footprint, projected eight-vertex 3D cage + north marker, stable gesture targets, bounded existing-wake framing with
+  closed/deselected dormancy, and explicit profile-switch/Edit-Save snapshot discard/rebase without false geometry
+  mismatch counts. Test stages lie inside their bound native window; hidden window pixels or supplied event coordinates
+  alone cannot certify physical feel;
 - `tests/test_scene3d_quality_settings.py` — the 3D Quality tab, the tier resolver (General / family / entry, Auto by
   GPU), the `transitions.detail_3d` bridge, each tier's levers in the renderers;
 - `tests/test_visualizer_profile_lender_presets.py`, `tests/test_3d_curated_preset_ownership.py` — descriptor-declared
-  borrowing, one-time ownership promotion and complete preset isolation through persisted startup and production callers;
+  borrowing, one-time ownership promotion and complete preset isolation through persisted startup and production
+  callers;
 - `tests/test_sphere_authoring_contract.py`, `tests/test_sphere_analysis_consumers.py` — consumed technical ownership,
   RAW startup/Custom/SST promotion and real PCM analysis;
 - `tests/test_gl_error_policy.py` — per-call PyOpenGL error checking off at every entry, one check per node frame.
@@ -891,11 +1163,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   the preset row and launcher; the terrain brush (pick through the production camera, one coalesced stroke saved
   once, reload, exact Undo, sky / cancelled strokes save nothing); Bar Count named by `draws_bars`; negative controls
   per category;
-- `tests/test_studio_audio_analysis_response.py` — the Spline Curve, Oscilloscope, Neon Lake (onset waves), Bubble, Extruded
-  Bubble and Voxel Sphere Studios react to Sensitivity, the fixed floor and Input Gain as the live engine does: their clip
-  workers' frames move on `ProductionLaneEngine` and stay bit-identical on the old recorded lanes (negative control),
-  the engine-answer workers equal the production replay on re-analysed lanes, and a bridge edit re-analyses the
-  selected clip and moves the frame on screen (without re-analysis it does not);
+- `tests/test_studio_audio_analysis_response.py` — the Spline Curve, Oscilloscope, Neon Lake (onset waves), Bubble,
+  Extruded Bubble and Voxel Sphere Studios react to Sensitivity, the fixed floor and Input Gain as the live engine does:
+  their clip workers' frames move on `ProductionLaneEngine` and stay bit-identical on the old recorded lanes (negative
+  control), the engine-answer workers equal the production replay on re-analysed lanes, and a bridge edit re-analyses
+  the selected clip and moves the frame on screen (without re-analysis it does not);
 - `tests/test_waveform_analysis_ownership.py` — Waveform owns no sensitivity or floor setting (retired 8 Nov): on
   re-analysed PCM the shared worker's sensitivity and floor leave its frame bit-identical while the post-floor lanes
   move (control) and Input Gain moves the frame (control); no owner offers, stores or authors them, and saved profiles
@@ -930,10 +1202,10 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   coverage (Settings-unavailable controls excluded by their flag), the free orbit as a preview view, Settings round
   trip and every exit restoring it, theme; framework pieces it relies on: overflow clipped to the viewport slot and the
   presentation pixel ratio from the item mapping, each with a negative control.
-- `tests/test_devcurve_studio.py` — Spline Curve (`devcurve`) on the shared recorded engine answers with its own logical hook: full
-  logical frames byte-identical to the production replay at every tick (synthetic audio and a shipped clip, canonical
-  and a reordered / one-layer-off / reshaped variant; zero unrecorded engine reads), the split proven both ways,
-  registry coverage (spec controls, every Custom layer key, every node slot, technical, rainbow), layer values and
+- `tests/test_devcurve_studio.py` — Spline Curve (`devcurve`) on the shared recorded engine answers with its own logical
+  hook: full logical frames byte-identical to the production replay at every tick (synthetic audio and a shipped clip,
+  canonical and a reordered / one-layer-off / reshaped variant; zero unrecorded engine reads), the split proven both
+  ways, registry coverage (spec controls, every Custom layer key, every node slot, technical, rainbow), layer values and
   stack re-ranking equal to Settings' own layer binding on the real tab, node limits, traces measured read-only and
   showing a hit in the accents while the body holds, the worker out of process, identical production-renderer pixels,
   theme, the preset row, Settings round trip and every exit restoring it, and Save To <Preset> on a tmp copy of a
@@ -962,15 +1234,17 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   real SettingsDialog, Save To <Preset> into a tmp copy of a curated Neon Lake preset.
 - `tests/test_spectrum_studio_shape_editor.py` — the Spectrum shape's structural edits (add / remove node within the
   limits, lane swap) as single undoable, admitted edits; the shape instrument's canvas follows them.
-- `tests/test_studio_shape_instrument.py` — the shared shape instrument, for every instrument of every registered
-  Studio (Spectrum, Extruded Spectrum, Neon Lake's Frequency Response shape and terrain shaper) through the real
-  controller, bridge and adapter: the canvas is given the production curve and the engine's own bar shaping
-  (`fft_to_bars` proven to take its shape from the shared helper), the shaper's baked tables; a drag previews once
-  per frame and commits once on release (undo / redo), a dragged node passes its neighbour, click adds within the
-  limit, removal stops at the minimum, lanes pass each other with the lane set kept, the pinned lane, each layout's
-  own lanes, exact entry and keyboard steps; real mouse events on the hidden shell (drag with a wobble, click to
-  add, right-click to remove; each geometry read waits with `settle_geometry` in `tools/studio_shape_capture.py`, pumping until the node and lane-marker positions are equal on two consecutive pumps, never a wall-time pump; a 30 s deadline fails loudly naming what never settled), the fades (layout change, node added / removed) and the canvas repainting in a
-  changed theme ink. Negative controls throughout.
+- `tests/test_studio_shape_instrument.py` — the shared shape instrument, for every instrument of every registered Studio
+  (Spectrum, Extruded Spectrum, Neon Lake's Frequency Response shape and terrain shaper) through the real controller,
+  bridge and adapter: the canvas is given the production curve and the engine's own bar shaping (`fft_to_bars` proven to
+  take its shape from the shared helper), the shaper's baked tables; a drag previews once per frame and commits once on
+  release (undo / redo), a dragged node passes its neighbour, click adds within the limit, removal stops at the minimum,
+  lanes pass each other with the lane set kept, the pinned lane, each layout's own lanes, exact entry and keyboard
+  steps; real mouse events on the hidden shell (drag with a wobble, click to add, right-click to remove; each geometry
+  read waits with `settle_geometry` in `tools/studio_shape_capture.py`, pumping until the node and lane-marker positions
+  are equal on two consecutive pumps, never a wall-time pump; a 30 s deadline fails loudly naming what never settled),
+  the fades (layout change, node added / removed) and the canvas repainting in a changed theme ink. Negative controls
+  throughout.
 - `tests/test_spectrum_studio_replay_budget.py` — exact replays rewind (pristine / checkpoints) instead of
   re-configuring, equal production for every Spectrum-owned key, and spread over frames under the Studio's budget.
 - `tests/test_spectrum_studio_drag_model.py` — a drag of every Spectrum-owned slider builds the production settings
@@ -1023,11 +1297,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_studio_exit_every_mode.py` — every registered Studio, after a commit, through the shell's Close button:
   Settings revealed before teardown, forced retire failures, the window never hidden from Python, the `--studio`
   sidecar and main log receiving the lifecycle.
-- `tests/test_studio_exit_repaint.py` — a natively concealed and revealed frameless translucent (layered) window is exposed and
-  paints again, through every exit path (Close, Esc, window X, `close()`), plain and with the acrylic AccentPolicy; negative
-  controls without the re-expose and an opaque control. Mechanism-level on a bare window with Settings' window recipe (the real
-  `SettingsDialog` raises visible guided-setup / "No Image Sources" popups when shown); every window has an empty region and an
-  `EnumWindows` guard asserts no visible window with pixels.
+- `tests/test_studio_exit_repaint.py` — a natively concealed and revealed frameless translucent (layered) window is
+  exposed and paints again, through every exit path (Close, Esc, window X, `close()`), plain and with the acrylic
+  AccentPolicy; negative controls without the re-expose and an opaque control. Mechanism-level on a bare window with
+  Settings' window recipe (the real `SettingsDialog` raises visible guided-setup / "No Image Sources" popups when
+  shown); every window has an empty region and an `EnumWindows` guard asserts no visible window with pixels.
 - `tests/test_studio_exit_single_transition.py` — leaving a Studio is one transition, recorded in order on the real
   SettingsDialog, the real controller and presence and the production `StudioWindowSurface` (its show, the native
   calls and material applications recorded, never made): through Close, Esc, window X and application quit, Settings
@@ -1042,40 +1316,40 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   the DWM calls, every root-opacity and window-colour change and the host's retirement recorded, nothing on screen):
   with Fade and Slide off the recorded sequence (Close button and a native close event) equals today's as recorded on
   the code before rung 3, with no opacity, colour or transition call; a native close event (as Alt+F4 delivers it) with
-  Fade on is ignored, keeps the platform window, fades and then destroys it; a second close, a quit (`aboutToQuit`)
-  and a window loss during the fade-out each end it once and leave no fading surface held; with Fade on the attribute comes before the show, the fade-in ends at
-  opacity 1, Settings is concealed after it, the exit stays one clean transition with Settings brought forward after
-  the window is destroyed, and the window faded out before its retirement; Slide alone sets the attribute without a
-  fade; an application quit cuts.
+  Fade on is ignored, keeps the platform window, fades and then destroys it; a second close, a quit (`aboutToQuit`) and
+  a window loss during the fade-out each end it once and leave no fading surface held; with Fade on the attribute comes
+  before the show, the fade-in ends at opacity 1, Settings is concealed after it, the exit stays one clean transition
+  with Settings brought forward after the window is destroyed, and the window faded out before its retirement; Slide
+  alone sets the attribute without a fade; an application quit cuts.
 - `tests/test_settings_window_motion.py` — Settings' fade and slide (plan step 7 rungs 4-5;
   `ui/settings_window_motion.py`), nothing shown, a synthetic screen layout. Mechanics on a never-shown stand-in window
   that reports itself visible: with Fade and Slide off no transition attribute, opacity call or move, and a close goes
   ahead at once; the fade-in starts at opacity 0 after the attribute and only rises to 1; the slide starts wholly past
   its edge, goes past the settled rect and ends exactly on it (Slide alone: no opacity call); a shared edge slides from
   the free one; an enclosed display, a maximized Settings and Linux get no slide while the fade still runs; fade and
-  slide run together and `settled` fires once at their end; a press on the native window (client or title area)
-  settles the slide before the press is delivered (a filter installed earlier sees the settled position) while the
-  fade-in goes on, and the filter leaves with the slide; a move from elsewhere is overridden; the fade-out swallows input at the native window (a recorder filter
-  installed first sees nothing until the fade ends), closes once and releases input, and the reset returns opacity 1; a
-  close mid-open fades down from where it was and moves nothing more; a cut stops the fade-out and its close never runs;
-  a settle ends the open at opacity 1 on the settled rect and leaves a fade-out alone; a close mid-slide returns the
-  hidden window to its settled rect and a later show runs the motion again; the Studio's conceal settles Settings
-  first. The real SettingsDialog (temporary profile with an image folder): Fade off closes at once with no opacity
-  call; an interactive close fades out and finishes once (a second click waits) at opacity 1 again; the title bar's
-  close and a native close event (as Alt+F4 delivers it) fade, and a second native close waits; a programmatic close
-  never asks for the fade-out, and one during the fade-out ends it, closes once and leaves opacity 1 with the motion
-  re-armed; Esc, Return and Enter close interactively; a repeated show never restarts the motion; a close mid-slide
-  saves the settled rect, which is also the Studio's anchor while sliding; a maximize mid-slide keeps the settled rect
-  for its restore and is never pulled back along the path; the open's no-sources decision is scheduled once at the
-  motion's end (at the show without motion). The real screen layout helper names the display holding a rect on the
-  primary screen; the slide's mechanics otherwise use the synthetic layout.
+  slide run together and `settled` fires once at their end; a press on the native window (client or title area) settles
+  the slide before the press is delivered (a filter installed earlier sees the settled position) while the fade-in goes
+  on, and the filter leaves with the slide; a move from elsewhere is overridden; the fade-out swallows input at the
+  native window (a recorder filter installed first sees nothing until the fade ends), closes once and releases input,
+  and the reset returns opacity 1; a close mid-open fades down from where it was and moves nothing more; a cut stops the
+  fade-out and its close never runs; a settle ends the open at opacity 1 on the settled rect and leaves a fade-out
+  alone; a close mid-slide returns the hidden window to its settled rect and a later show runs the motion again; the
+  Studio's conceal settles Settings first. The real SettingsDialog (temporary profile with an image folder): Fade off
+  closes at once with no opacity call; an interactive close fades out and finishes once (a second click waits) at
+  opacity 1 again; the title bar's close and a native close event (as Alt+F4 delivers it) fade, and a second native
+  close waits; a programmatic close never asks for the fade-out, and one during the fade-out ends it, closes once and
+  leaves opacity 1 with the motion re-armed; Esc, Return and Enter close interactively; a repeated show never restarts
+  the motion; a close mid-slide saves the settled rect, which is also the Studio's anchor while sliding; a maximize
+  mid-slide keeps the settled rect for its restore and is never pulled back along the path; the open's no-sources
+  decision is scheduled once at the motion's end (at the show without motion). The real screen layout helper names the
+  display holding a rect on the primary screen; the slide's mechanics otherwise use the synthetic layout.
 - `tests/test_window_motion_slide_path.py` — the slide's pure path and edge choice (`ui/window_motion.py`): from each
-  edge the path starts wholly off the display and ends exactly on the settled rect; the overshoot peaks at its size along
-  the travel only, in then back with no other wobble; the operator's rig (a monitor to the right) turns Right into Left;
-  after the opposite edge the nearer perpendicular one is taken; an enclosed display gives no slide; a neighbour beside
-  part of an edge blocks only where the window would pass; a settled rect reaching onto another screen gets no slide
-  (alone, it slides); the overshoot never leaves the display; over 400 seeded
-  random layouts no sampled position of a chosen path lies on another screen (a choice that ignores neighbours fails it).
+  edge the path starts wholly off the display and ends exactly on the settled rect; the overshoot peaks at its size
+  along the travel only, in then back with no other wobble; the operator's rig (a monitor to the right) turns Right into
+  Left; after the opposite edge the nearer perpendicular one is taken; an enclosed display gives no slide; a neighbour
+  beside part of an edge blocks only where the window would pass; a settled rect reaching onto another screen gets no
+  slide (alone, it slides); the overshoot never leaves the display; over 400 seeded random layouts no sampled position
+  of a chosen path lies on another screen (a choice that ignores neighbours fails it).
 - `tests/test_studio_content_ready_reveal.py` — the Studio's content-ready reveal (plan step 7 rung 2) on the real
   controller, presence and Settings link with recording stand-in surfaces (nothing shown, no native core): a window
   awaiting content is revealed, and Settings concealed, only after its preview drew (also when the draw came before the
@@ -1100,12 +1374,12 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   store's former aim rule resets the camera on a curated preset.
 - `tests/test_settings_percent_slider_round_trip.py` — Settings sliders reload stored hundredths exactly (no `int`
   truncation in any Settings tab), through the real widgets and a Studio commit.
-- `tests/test_studio_preset_row_and_save_to_preset.py` — on the real SettingsDialog: every registered Studio mode
-  offers Open Studio in its preset row on a curated slot and on Custom with no other launcher, and every mode the
-  preset owner serves has a Studio (Edit Preset is deleted); the launcher opens the Studio on the slot shown; Save To <Preset> asks first
-  (Cancel writes nothing), writes only the edited key into a tmp copy of a real curated preset in the file's own
-  shape (LF and CRLF), reloads presets, and a read-only file gives the message and writes nothing (negative
-  control: writable prompts); opened on Custom it is not offered; the shared patcher touches nothing else.
+- `tests/test_studio_preset_row_and_save_to_preset.py` — on the real SettingsDialog: every registered Studio mode offers
+  Open Studio in its preset row on a curated slot and on Custom with no other launcher, and every mode the preset owner
+  serves has a Studio (Edit Preset is deleted); the launcher opens the Studio on the slot shown; Save To <Preset> asks
+  first (Cancel writes nothing), writes only the edited key into a tmp copy of a real curated preset in the file's own
+  shape (LF and CRLF), reloads presets, and a read-only file gives the message and writes nothing (negative control:
+  writable prompts); opened on Custom it is not offered; the shared patcher touches nothing else.
 - `tests/test_visualizer_held_right_pan.py` — held-right pan of the live Visualizer (plan 1B.13): a click opens the
   menu once, on release, at the release point; a drag pans through the one capture owner with no menu; press on the
   card and release off it; the wallpaper, a mode that cannot pan, Alt-right and Edit keep the menu on press; a second
@@ -1130,12 +1404,12 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   `tests/test_visualizer_expansion_fullscreen_edit.py::test_the_overlay_blocks_parent_gestures_are_the_ordinary_edit_handlers`
   — no parallel solver on the overlay editor; Now Playing's corner grows about its top centre (red on the former
   opposite-corner solver), its side handle reflows the text box and leaves the artwork factors (red on the former
-  artwork-border rule), Restore Size returns the canonical size and keeps the top left; the frame is what is drawn.
-  The parity map and the Volume OSD's corner now expect the ordinary rules.
+  artwork-border rule), Restore Size returns the canonical size and keeps the top left; the frame is what is drawn. The
+  parity map and the Volume OSD's corner now expect the ordinary rules.
 - Plan 1B.7g (the optional Seek Bar):
   `tests/test_visualizer_expansion_fullscreen_edit.py::test_the_optional_seek_bar_is_the_media_cards_one_with_its_seek_route_and_a_child_part[False/True]`
-  (off by default; the shared component under the metadata and above the controls; its look and fill from the
-  model, a progress event moves it; double-click ownership; the scene's seek signal; a child part whose move Saves),
+  (off by default; the shared component under the metadata and above the controls; its look and fill from the model, a
+  progress event moves it; double-click ownership; the scene's seek signal; a child part whose move Saves),
   `tests/test_visualizer_expansion_overlays.py::test_the_display_manager_sends_a_seek_to_the_one_media_seek_owner`
   (admission and owner order), the Fullscreen Mode page's checkbox in `tests/test_visualizers_fullscreen_mode_pill.py`.
   Saved-profile load (1B.7f):
@@ -1156,19 +1430,17 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   move ending in a corner pin (`test_now_playings_parts_move_and_size_inside_the_block_through_the_child_editor`; red
   on the shared owner's former second step). `tests/test_custom_layout_guides_contract.py`'s containment assertion
   follows the current two-line `containmentTarget` expression (the guarded rule is unchanged).
-- Plan 1C.3 (supersedes 1B.7b-d's "side handles reflow only the text box" and 1B.7c's corner-side orientation),
-  same file: `test_parent_axes_reflow_the_artwork_by_the_media_cards_rule` and
+- Plan 1C.3 (supersedes 1B.7b-d's "side handles reflow only the text box" and 1B.7c's corner-side orientation), same
+  file: `test_parent_axes_reflow_the_artwork_by_the_media_cards_rule` and
   `test_metadata_stays_compact_and_centred_as_the_parent_reflows_its_text_box[False/True]` (the side handles give or
-  take the block, the artwork is what `MediaArtworkRule.js` gives it, evaluated as written; the text column is the
-  rest; Media's artwork look still applies; red with the artwork height held at its natural size);
-  `test_the_first_sample_of_a_gesture_on_a_never_edited_block_moves_nothing[handle]` (each side, a corner, a
-  two-axis diagonal: the first sample stores the block and its base and moves nothing; then width taken narrows and
-  width given widens the artwork from natural; red on the reference-without-base rule, taking 50 px widened it to
-  165 px);
+  take the block, the artwork is what `MediaArtworkRule.js` gives it, evaluated as written; the text column is the rest;
+  Media's artwork look still applies; red with the artwork height held at its natural size);
+  `test_the_first_sample_of_a_gesture_on_a_never_edited_block_moves_nothing[handle]` (each side, a corner, a two-axis
+  diagonal: the first sample stores the block and its base and moves nothing; then width taken narrows and width given
+  widens the artwork from natural; red on the reference-without-base rule, taking 50 px widened it to 165 px);
   `test_the_artwork_is_the_same_for_a_short_and_a_very_long_track[corner-box]` (one stored record, a short and a very
-  long track, album present or not: the same artwork rectangle, natural and with a stored box; red on the
-  text-relative share);
-  `test_now_playings_orientation_follows_the_side_of_the_display_it_lies_on[...]` and
+  long track, album present or not: the same artwork rectangle, natural and with a stored box; red on the text-relative
+  share); `test_now_playings_orientation_follows_the_side_of_the_display_it_lies_on[...]` and
   `test_moving_now_playing_to_the_other_side_in_fullscreen_edit_flips_it_and_top_or_bottom_does_not` (red on the
   corner-side rule); `test_the_text_group_moves_and_scales_every_line_as_one_with_a_reachable_handle[corner]` (one
   `metadata` part, its handle inside the block and safe area and clear of the artwork at each corner, every line moves
@@ -1280,176 +1552,181 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   goes stale while not admitted) turns the two Edit Reset Camera cases red. Card-level fixtures without a frame
   loop lay the row out with `tests/test_framed_scene_input.polish_glyph_row`.
 
-Cost: `tools/overhead_baseline.py` (everything, or one mode with `--match`): offscreen, production host, control-relative GPU/CPU, GL and Python call counts and recorded system conditions; how to run and read them and the expected results are in `Docs/Reference/Benchmarks.md`.
+Cost: `tools/overhead_baseline.py` (everything, or one mode with `--match`): offscreen, production host,
+control-relative GPU/CPU, GL and Python call counts and recorded system conditions; how to run and read them and the
+expected results are in `Docs/Reference/Benchmarks.md`.
 
 ### 6.5 Visualizer performance/trace authority
 
-The frame-trace sidecar remains current diagnostic authority for Visualizer performance/freshness attribution. Historical R-87/CHK26 measurements and their comparison baseline live in `Docs/Historical_Bugs/` and `Docs/Guardrails/Performance_Optimization_Contract.md`; do not duplicate checkpoint status here.
+The frame-trace sidecar remains current diagnostic authority for Visualizer performance/freshness attribution.
+Historical R-87/CHK26 measurements and their comparison baseline live in `Docs/Historical_Bugs/` and
+`Docs/Guardrails/Performance_Optimization_Contract.md`; do not duplicate checkpoint status here.
 
 High-value permanent guards include:
 
-- `tests/test_visualizer_logical_hook_dormancy.py` — activation-resolved hooks, registry-derived
-  repeated switching, lazy import, malformed-descriptor rejection and synthetic registry growth without common-tick work;
+- `tests/test_visualizer_logical_hook_dormancy.py` — activation-resolved hooks, registry-derived repeated switching,
+  lazy import, malformed-descriptor rejection and synthetic registry growth without common-tick work;
 - `tests/test_p2_audio_capture_lane.py` — backend create/open/restart/release are serial on the dedicated capture
   owner; blocked opens leave the GUI free, newest-state admission stays bounded, callback conversion cannot publish
   after stop, and rejected/failed native operations release exactly once or retain explicit ownership debt;
 - `tests/test_affinity_lane_resource_ownership.py` — native ownership remains visible after task drain and worker join,
   while successful owner-thread release clears the existing lifecycle observation;
-- `tests/test_qtquick_runtime_purity_source.py` — forbids retired Python pacing/live-state ghosts and other source-level regressions;
-- `tests/test_frame_trace.py` — binary trace format, bounded rolling retention, optional phase/clip/Bubble attribution and backward-compatible reporting;
-- `tests/test_lifecycle_window.py` — startup/teardown are not stall points: every display teardown opens the lifecycle window before anything is torn down and the current generation's coordinated reveal closes it; inside it the event-loop recorder, Visualizer latency and slow-tick warnings stay silent and count again after; the trace report keeps lifecycle frames out of steady-state spacing and flags late frames in the 2 s after a reveal;
+- `tests/test_qtquick_runtime_purity_source.py` — forbids retired Python pacing/live-state ghosts and other source-level
+  regressions;
+- `tests/test_frame_trace.py` — binary trace format, bounded rolling retention, optional phase/clip/Bubble attribution
+  and backward-compatible reporting;
+- `tests/test_lifecycle_window.py` — startup/teardown are not stall points: every display teardown opens the lifecycle
+  window before anything is torn down and the current generation's coordinated reveal closes it; inside it the
+  event-loop recorder, Visualizer latency and slow-tick warnings stay silent and count again after; the trace report
+  keeps lifecycle frames out of steady-state spacing and flags late frames in the 2 s after a reveal;
 - `tests/test_visualizer_switch_abc_harness.py` — causal switch/lifecycle scoring and freshness gates;
 - Native core P2 engine worker (`Docs/Future_Work/Native_Core_P2_Engine_Design.md`):
   `tests/test_visualizer_engine_live.py` is P2b's live-engine gate — the production `_SpotifyBeatEngine` with its real
   audio worker, capture lane and compute pool, fed the shipped clip's PCM through the capture callback
-  (`RecordedCaptureBackend` via the audio worker's source seam; a device open fails the test), ticks identical frames
-  in process and in a `WorkerType.VISUALIZER` process for every mode; the recorded stream rebuilds every capture
-  history; each tick reads the asynchronous commit of its own block (`order="settled"`, the portability order: the
-  engine's analysis-settled edge, committed on the lane's thread). It also holds (slice 5.6) a tick that raises
-  closing its session (`session_closed`, the next input refused; ported from the deleted snapshot input's gate) and
-  checkpoint audit 2's A2-M2: the session's `seed` reaches Bubble's own generator through its controller, never the
-  process RNG, so a tick drawing from the process RNG (Bubble handed the `random` module) makes two seeded sessions
-  diverge. The lossless engine snapshot (`engine_snapshot.py`, `inputs="snapshot"`) and its test were deleted in
-  slice 5.6. `tests/test_visualizer_engine_live_off_steady.py`
-  (P2b slice 2, 4b) runs the rig in production commit order (the tick's own step submits, the tick reads the previous
-  commit, held at the compute lane's admission gate; an adversarial 50 ms schedule fails it without the gate) through
-  warm and cold pause/resume, display-power re-entry and in-session mode switches (`VIS_SET_MODE`), identical frames
-  and slot heads in process and in the worker; the fence never admits the retained frame on resume or unpark (control:
-  arm disabled); a cold pause stops capture and the resume reopens it; a switch is in place (same engine, capture,
-  mailbox); each slot's identity and flags read back with plain `struct` (ABI 2); spectrum readers publish on the first
-  commit after an activation (control: demand disabled); a recorded session refuses a device in any process; the warm
-  resume's capture restart is frame-neutral; a free-running worker never strands or tears a frame; a paused input with
-  new capture fails closed; checkpoint audit 4's follow-ups: a same-mode `VIS_SET_MODE` is the owner's preset activation
-  (A4-M3), an admission failure publishes nothing of that tick (A4-L6), the device refusal is per engine (two sessions
-  closed out of order leave the module's device factory and other workers untouched, A4-L3) and an installed capture
-  source is used whatever its truth value (A3-L5). `tests/test_visualizer_engine_packet_abi.py` pins per-slot identity
-  and one code per registered mode (`MODE_CODES`, append-only: the ABI 2 table is a pinned prefix, A4-L2); a protected
-  edge never crosses into another activation's slot (A4-M4, control within one activation); the odd `sequence_begin`
-  is its own store before the rest of the slot head (A4-L1). `tests/test_visualizer_engine_packet_mailbox.py`: a
-  writer-side clear drops its pending edges from the frame and the slot's edge mask (A5-L3; control: without the
-  clear the edge is carried). `tests/test_visualizer_engine_publish_stamp.py` (gate 3 preparation): each slot's
-  `publish_ns` is bytes 56-63 with the identity still at 40, the payload at 64 and the version 2; an unstamped frame
-  carries 0, a stamp that does not fit a u64 is refused (nothing published), a torn slot is refused with its stamp; a
-  stamp made by the engine worker's writer in a spawned process lies between two `perf_counter_ns` readings the parent
-  takes around it (negative control: a per-process clock, `process_time_ns`, falls outside the bracket); the reader
-  records `LOGICAL_PUBLISH` at the writer's stamp once per frame it takes (a peek records nothing, superseded frames
-  never), and nothing with an unstamped writer or no trace; an unstamped writer reads no clock (control: the stamping
-  one reads it once per publish); the reader asks for stamps only while the trace is admitted; end to end, the owner on
-  a spawned worker with the trace admitted configures `publish_stamps`, runs no tick in main, and records over 30
-  worker publishes whose stamps lie on main's clock. `tests/test_visualizer_live_check.py` reads synthetic traces:
-  the worker path's age chain (consumed age, newest age, publish -> swap, tick -> publish) equals the in-process one,
-  and revisions/s is the worker's 90/s from the revision numbering although main took 45/s; negative controls: read as
-  in process the rate halves, and without the stamps the chain is empty; the tick and GIL are labelled by process.
-  `tests/test_visualizer_engine_native_schema.py` (N2.3, the Python half of the transport rule): Spectrum's native
-  record round-trips the shipped clip's real frames (and variants moving every declared input) bit for bit against
-  the tagged codec's decode (control: a float32 reader differs); the record's field list is the renderer's own
-  input declaration and the renderer reads nothing outside it (control: the pre-N2.3 render shape); the layout is
-  aligned and pinned to its version (controls: a misaligned array, one more field); no native id equals
-  `CODEC_SCHEMA` and the codec refuses a native record; each slot-head refusal (reserved or malformed schema, unknown
-  or disagreeing mode code, a mode with no schema, a newer version, a short record, the other stream kind) is counted,
-  never acknowledged, fails the stream and reaches the owner once (control: the unchecked reader accepts each slot).
-  The recorded-PCM check is path-aware (gate 3 record): the real Waveform body (`WaveformRibbonFrameRuntime.advance`)
-  ticked on loud synthetic inputs, its frame built as the capture builds it and carried through the frame codec (the
-  worker-to-main seam), is a receipt (`eb_live_phases.note_waveform_frame`: playing, its own source identity, passage
-  above zero); negative controls through the same seam: silence, a paused body and another activation's source are
-  not. `waveform_pcm_receipt` passes in process on a body input row and on the worker path on rendered frames; it
-  fails with no evidence on either path (the 8 Nov worker run's crash), on a stale or silent row, on rendered frames
-  standing in for input rows in process, and on input rows on the worker path (the body ran in main).
-  `tests/test_visualizer_logical_edges_parity.py` (A4-H1, A5-M2, A5-L1, A6-L4): the
-  production owner and the engine session call one module for configuration, activation and the engine edges
+  (`RecordedCaptureBackend` via the audio worker's source seam; a device open fails the test), ticks identical frames in
+  process and in a `WorkerType.VISUALIZER` process for every mode; the recorded stream rebuilds every capture history;
+  each tick reads the asynchronous commit of its own block (`order="settled"`, the portability order: the engine's
+  analysis-settled edge, committed on the lane's thread). It also holds (slice 5.6) a tick that raises closing its
+  session (`session_closed`, the next input refused; ported from the deleted snapshot input's gate) and checkpoint audit
+  2's A2-M2: the session's `seed` reaches Bubble's own generator through its controller, never the process RNG, so a
+  tick drawing from the process RNG (Bubble handed the `random` module) makes two seeded sessions diverge. The lossless
+  engine snapshot (`engine_snapshot.py`, `inputs="snapshot"`) and its test were deleted in slice 5.6.
+  `tests/test_visualizer_engine_live_off_steady.py` (P2b slice 2, 4b) runs the rig in production commit order (the
+  tick's own step submits, the tick reads the previous commit, held at the compute lane's admission gate; an adversarial
+  50 ms schedule fails it without the gate) through warm and cold pause/resume, display-power re-entry and in-session
+  mode switches (`VIS_SET_MODE`), identical frames and slot heads in process and in the worker; the fence never admits
+  the retained frame on resume or unpark (control: arm disabled); a cold pause stops capture and the resume reopens it;
+  a switch is in place (same engine, capture, mailbox); each slot's identity and flags read back with plain `struct`
+  (ABI 2); spectrum readers publish on the first commit after an activation (control: demand disabled); a recorded
+  session refuses a device in any process; the warm resume's capture restart is frame-neutral; a free-running worker
+  never strands or tears a frame; a paused input with new capture fails closed; checkpoint audit 4's follow-ups: a
+  same-mode `VIS_SET_MODE` is the owner's preset activation (A4-M3), an admission failure publishes nothing of that tick
+  (A4-L6), the device refusal is per engine (two sessions closed out of order leave the module's device factory and
+  other workers untouched, A4-L3) and an installed capture source is used whatever its truth value (A3-L5).
+  `tests/test_visualizer_engine_packet_abi.py` pins per-slot identity and one code per registered mode (`MODE_CODES`,
+  append-only: the ABI 2 table is a pinned prefix, A4-L2); a protected edge never crosses into another activation's slot
+  (A4-M4, control within one activation); the odd `sequence_begin` is its own store before the rest of the slot head
+  (A4-L1). `tests/test_visualizer_engine_packet_mailbox.py`: a writer-side clear drops its pending edges from the frame
+  and the slot's edge mask (A5-L3; control: without the clear the edge is carried).
+  `tests/test_visualizer_engine_publish_stamp.py` (gate 3 preparation): each slot's `publish_ns` is bytes 56-63 with the
+  identity still at 40, the payload at 64 and the version 2; an unstamped frame carries 0, a stamp that does not fit a
+  u64 is refused (nothing published), a torn slot is refused with its stamp; a stamp made by the engine worker's writer
+  in a spawned process lies between two `perf_counter_ns` readings the parent takes around it (negative control: a
+  per-process clock, `process_time_ns`, falls outside the bracket); the reader records `LOGICAL_PUBLISH` at the writer's
+  stamp once per frame it takes (a peek records nothing, superseded frames never), and nothing with an unstamped writer
+  or no trace; an unstamped writer reads no clock (control: the stamping one reads it once per publish); the reader asks
+  for stamps only while the trace is admitted; end to end, the owner on a spawned worker with the trace admitted
+  configures `publish_stamps`, runs no tick in main, and records over 30 worker publishes whose stamps lie on main's
+  clock. `tests/test_visualizer_live_check.py` reads synthetic traces: the worker path's age chain (consumed age, newest
+  age, publish -> swap, tick -> publish) equals the in-process one, and revisions/s is the worker's 90/s from the
+  revision numbering although main took 45/s; negative controls: read as in process the rate halves, and without the
+  stamps the chain is empty; the tick and GIL are labelled by process. `tests/test_visualizer_engine_native_schema.py`
+  (N2.3, the Python half of the transport rule): Spectrum's native record round-trips the shipped clip's real frames
+  (and variants moving every declared input) bit for bit against the tagged codec's decode (control: a float32 reader
+  differs); the record's field list is the renderer's own input declaration and the renderer reads nothing outside it
+  (control: the pre-N2.3 render shape); the layout is aligned and pinned to its version (controls: a misaligned array,
+  one more field); no native id equals `CODEC_SCHEMA` and the codec refuses a native record; each slot-head refusal
+  (reserved or malformed schema, unknown or disagreeing mode code, a mode with no schema, a newer version, a short
+  record, the other stream kind) is counted, never acknowledged, fails the stream and reaches the owner once (control:
+  the unchecked reader accepts each slot). The recorded-PCM check is path-aware (gate 3 record): the real Waveform body
+  (`WaveformRibbonFrameRuntime.advance`) ticked on loud synthetic inputs, its frame built as the capture builds it and
+  carried through the frame codec (the worker-to-main seam), is a receipt (`eb_live_phases.note_waveform_frame`:
+  playing, its own source identity, passage above zero); negative controls through the same seam: silence, a paused body
+  and another activation's source are not. `waveform_pcm_receipt` passes in process on a body input row and on the
+  worker path on rendered frames; it fails with no evidence on either path (the 8 Nov worker run's crash), on a stale or
+  silent row, on rendered frames standing in for input rows in process, and on input rows on the worker path (the body
+  ran in main). `tests/test_visualizer_logical_edges_parity.py` (A4-H1, A5-M2, A5-L1, A6-L4): the production owner and
+  the engine session call one module for configuration, activation and the engine edges
   (`widgets/spotify_visualizer/logical_edges.py`); the same edge scripts through each host's own path (the owner built,
   configured, bound, started and parked by the host binding's own `VisualizerHostBinding.construct`, its activation
   resolved from the Settings section, never a hand copy; the session's `_configure`, display power and start) on warm
   and cold recording engines, worker-paced and input-paced sessions, give identical engine/controller call logs and
   logical state, including a construction while the displays are off (the pre-start park flag compared by count); both
   hosts' cadence starts are recorded (`controller.start_logical_runtime`: the owner's real `_start_logical_runtime`, a
-  worker-paced session's at start and after every activation, an input-paced one's never); the owner's Edit-profile
-  and backdrop steps sit inside the transaction / configure;
-  the park order with a running logical runtime and the owner's activation failure stages are pinned (the failure log
-  names `begin_engine_transaction` for a profile-discard failure, A5-L5); negative controls: the session configured
-  with the replay copy, a drifted hand copy of its play edge, and unparking before the resume inside the shared module
-  each fail it, and (shown by reverting) so do a binding that drops `activation=` and a paced session that does not
-  restart its cadence after a switch. `tests/test_visualizer_host_binding.py` also pins that the binding hands the
-  owner's `configure` the resolved activation (model, activation, technical cache; A6-L4).
-  `tests/test_visualizer_owner_production_path.py` (A6-L5; both process paths since the engine worker became the
-  default, 8 Nov): the product's own configure-and-start path on the in-process fallback, stated
-  (`tools/visualizer_replay/owner_production_replay.py`: the binding's `construct` on an unshown runtime, the recorded
-  engine at the binding's bar count, the owner's installed cadence step once per frame, no thread) ticks the offline
-  replay's frames (`owner_replay(..., bar_count=)`) for every mode; dropping the logical, engine or presentation kwargs
-  from the configure fails it (frame-neutral steps, the activation record and a cold engine's fence, are the parity
-  and binding tests'). The same replay at `32f28d4f^` gave identical digests for all nine modes. The default path
-  (no path stated, the admission cleared; not gated by platform since the H3 flip of 11 Nov, and never yet run on
-  Linux) builds the owner through the same binding on a real
-  `WorkerType.VISUALIZER` process and, per mode, presents the same owner's in-process frames frame for frame through
-  `owner_worker_gate`'s identity script, never falling back (the gate refuses a default that resolves in process). The
-  path selection itself: `tests/test_platform_selection.py` (the worker by default on both platform branches, `--viz-in-process`
-  wins; the non-Windows branch fails on the pre-H3 default),
-  `tests/test_linux_runtime_branches.py` (Linux-only, so not run on Windows: the same selection there),
-  `tests/test_live_check_resources.py` (the live check reads the path as the saver resolves it). The raw-pipe
-  senders that crossed a real supervisor in tests and gate tools go through `wake_channel.open_wake_channel`
-  (`tests/test_visualizer_engine_worker.py`, `tests/test_visualizer_ordered_control_delivery.py`,
-  `tools/visualizer_replay/live_engine_gate.py`): on POSIX the ordered channel refuses a raw pipe end. Tests whose owner must
-  tick in this process state it with the `visualizer_in_process` fixture (`tests/conftest.py`). The fresh-spawn probe in
+  worker-paced session's at start and after every activation, an input-paced one's never); the owner's Edit-profile and
+  backdrop steps sit inside the transaction / configure; the park order with a running logical runtime and the owner's
+  activation failure stages are pinned (the failure log names `begin_engine_transaction` for a profile-discard failure,
+  A5-L5); negative controls: the session configured with the replay copy, a drifted hand copy of its play edge, and
+  unparking before the resume inside the shared module each fail it, and (shown by reverting) so do a binding that drops
+  `activation=` and a paced session that does not restart its cadence after a switch.
+  `tests/test_visualizer_host_binding.py` also pins that the binding hands the owner's `configure` the resolved
+  activation (model, activation, technical cache; A6-L4). `tests/test_visualizer_owner_production_path.py` (A6-L5; both
+  process paths since the engine worker became the default, 8 Nov): the product's own configure-and-start path on the
+  in-process fallback, stated (`tools/visualizer_replay/owner_production_replay.py`: the binding's `construct` on an
+  unshown runtime, the recorded engine at the binding's bar count, the owner's installed cadence step once per frame, no
+  thread) ticks the offline replay's frames (`owner_replay(..., bar_count=)`) for every mode; dropping the logical,
+  engine or presentation kwargs from the configure fails it (frame-neutral steps, the activation record and a cold
+  engine's fence, are the parity and binding tests'). The same replay at `32f28d4f^` gave identical digests for all nine
+  modes. The default path (no path stated, the admission cleared; not gated by platform since the H3 flip of 11 Nov, and
+  never yet run on Linux) builds the owner through the same binding on a real `WorkerType.VISUALIZER` process and, per
+  mode, presents the same owner's in-process frames frame for frame through `owner_worker_gate`'s identity script, never
+  falling back (the gate refuses a default that resolves in process). The path selection itself:
+  `tests/test_platform_selection.py` (the worker by default on both platform branches, `--viz-in-process` wins; the
+  non-Windows branch fails on the pre-H3 default), `tests/test_linux_runtime_branches.py` (Linux-only, so not run on
+  Windows: the same selection there), `tests/test_live_check_resources.py` (the live check reads the path as the saver
+  resolves it). The raw-pipe senders that crossed a real supervisor in tests and gate tools go through
+  `wake_channel.open_wake_channel` (`tests/test_visualizer_engine_worker.py`,
+  `tests/test_visualizer_ordered_control_delivery.py`, `tools/visualizer_replay/live_engine_gate.py`): on POSIX the
+  ordered channel refuses a raw pipe end. Tests whose owner must tick in this process state it with the
+  `visualizer_in_process` fixture (`tests/conftest.py`). The fresh-spawn probe in
   `tests/test_visualizer_engine_worker.py` ticks one live input per mode and pins QtCore/QtGui only (it caught the
   Spectrum DSP importing the Settings shape editor); it also reports the worker's Qt modules at spawn (QtCore at most)
-  and after its first activation (QtCore and QtGui today: the presentation config's `QColor`s, A5-L2; work order 5
-  slice 5.4 flips it). `tests/test_visualizer_engine_paced.py` (work order 5 slice 5.1, checkpoint audit 6): a
-  worker-paced session (`cadence="worker"`) ticks on the logical runtime's own cadence, fed the shipped clip's PCM on
-  the audio clock at the cadence's edges (`PacedPcmSource`: device blocks, the remainder carried, nothing while closed
-  or paused, at most a device's buffer per edge, A6-L1), with a reader that stalls after every take: one frame per step,
-  the cadence within 5% of the authored rate, latest wins on every take after a stall (A6-L6), never stranded, 0 torn,
-  and the audio reached the engine (A6-M1: every offered block published by the audio worker's capture callback,
-  analysis commits on most steps, frames with energy), in process and in the worker for every mode; the cadence parks
-  with the display and resumes at its rate with no burst, a mode switch restarts it at its rate; a capture open
-  restarts the clock before its stream can deliver (an edge anywhere inside `start` after a 60 s park delivers
-  nothing, A6-L1); a step that raises once is logged and the next step publishes, in the owner's cadence and the
-  session's alike (A6-M3); a failed paced `VIS_SET_MODE` closes the session with `session_closed` and releases capture,
-  a refused one leaves it (A6-M2); `VIS_STOP` closes the session even when `finish` raises (A6-L7). Negative controls:
-  a writer held by its reader, an ~11% slow cadence, a FIFO reader, one block per edge, an `offer` that never calls
-  the capture callback (the audit's probe b) and the pre-fix catch-and-freeze step each fail; reverting each fix fails
-  its test (the start order, the backlog cap, the switch and stop handlers). Whole-clip gate (scenarios steady / pause_warm / pause_cold /
-  reentry / switch, `--order`, `--stress`; `--paced` for 5.1) and cost: `tools/visualizer_replay/live_engine_gate.py`,
+  and after its first activation (QtCore and QtGui today: the presentation config's `QColor`s, A5-L2; work order 5 slice
+  5.4 flips it). `tests/test_visualizer_engine_paced.py` (work order 5 slice 5.1, checkpoint audit 6): a worker-paced
+  session (`cadence="worker"`) ticks on the logical runtime's own cadence, fed the shipped clip's PCM on the audio clock
+  at the cadence's edges (`PacedPcmSource`: device blocks, the remainder carried, nothing while closed or paused, at
+  most a device's buffer per edge, A6-L1), with a reader that stalls after every take: one frame per step, the cadence
+  within 5% of the authored rate, latest wins on every take after a stall (A6-L6), never stranded, 0 torn, and the audio
+  reached the engine (A6-M1: every offered block published by the audio worker's capture callback, analysis commits on
+  most steps, frames with energy), in process and in the worker for every mode; the cadence parks with the display and
+  resumes at its rate with no burst, a mode switch restarts it at its rate; a capture open restarts the clock before its
+  stream can deliver (an edge anywhere inside `start` after a 60 s park delivers nothing, A6-L1); a step that raises
+  once is logged and the next step publishes, in the owner's cadence and the session's alike (A6-M3); a failed paced
+  `VIS_SET_MODE` closes the session with `session_closed` and releases capture, a refused one leaves it (A6-M2);
+  `VIS_STOP` closes the session even when `finish` raises (A6-L7). Negative controls: a writer held by its reader, an
+  ~11% slow cadence, a FIFO reader, one block per edge, an `offer` that never calls the capture callback (the audit's
+  probe b) and the pre-fix catch-and-freeze step each fail; reverting each fix fails its test (the start order, the
+  backlog cap, the switch and stop handlers). Whole-clip gate (scenarios steady / pause_warm / pause_cold / reentry /
+  switch, `--order`, `--stress`; `--paced` for 5.1) and cost: `tools/visualizer_replay/live_engine_gate.py`,
   `tools/visualizer_replay/live_engine_cost.py` (below-normal priority; never in the suite);
   `tests/test_visualizer_owner_engine_worker.py` (work order 5 slice 5.2 and the core of 5.3: the production owner on
   the engine worker, the default on Windows since 8 Nov and on every platform since H3 (Linux runtime proof in
-  `Linux_Plan.md` §2 C / Phase 4); each rig
-  states its path): the REAL owner built by the host
-  binding's `construct` on an
-  unshown runtime (`tools/visualizer_replay/owner_worker_gate.py`'s rig), the worker side a real
+  `Linux_Plan.md` §2 C / Phase 4); each rig states its path): the REAL owner built by the host binding's `construct` on
+  an unshown runtime (`tools/visualizer_replay/owner_worker_gate.py`'s rig), the worker side a real
   `WorkerType.VISUALIZER` process on the shipped clip's PCM (`engine_worker_link.recorded_capture_for_testing`, the
   device refused; no test opens a device). Pinned: the path (the platform default unless argv chooses it,
-  `--viz-in-process` winning); in process, no link and no supervisor call; on the worker, the main process makes no
-  beat engine and runs no tick; the identity gate per mode (the owner on
-  the worker publishes to its render bridge exactly the frames the same owner publishes in process on the live engine
-  in production read order, through configure/start, play, a warm pause, park/unpark and a mode switch through the
-  owner's crossfade; a one-tick drift fails it); real time for Spectrum and Extruded Bubble (the worker's cadence within
-  5% against a GUI stalling 40 ms per presentation, latest wins, never stranded, 0 torn, the audio in the engine); the
-  wake listener draining while the GUI thread is blocked; A6-L8 (the reader cleared after the park reply: clearing
-  before it or never fails); a preset change as a session re-activation with the owner's inputs; the binding's own
-  activation in the session (A6-L4); the framed view (layout metrics, `VIS_SET_VIEW`) following the owner's controller;
-  a retired owner leaving no callback of its own on its controller (gate 4, R-178: the layout-metrics observer kept
-  owner -> controller -> observer -> owner alive, the Settings barrier timed out and the saver exited; the test also
-  fails if the worker path stops installing an owner callback at all); a fresh label namespace per configure; a worker that cannot configure or start leaving that activation in process; a
-  lost session's held frame fading out on the replacement's frames, reconfigured once, a second loss in process for the
-  run; the production session opening the device through the normal capture path on its capture lane, and a device
-  that does not open keeping the session and being retried at the next capture edge (A7-L4). The edge-order tests run the same `VisualizerEngineWorker` in
-  this process behind a supervisor stand-in. Mutations each failing their test: the admission ignored, an engine kept in
-  the main process, no recovery fade, no second-failure rule, a failed start kept, the device unchecked or refused, the
-  offline activation, no view forwarding, the layout-metrics observer left on the controller at retire. Whole-gate run (identity, real time and the main process's cost on vs off,
-  per mode): `tools/visualizer_replay/owner_worker_gate.py` (below-normal priority; never in the suite);
-  `tests/test_visualizer_owner_engine_worker_liveness.py` (slice 5.5 and checkpoint audit 7's failure items): no
-  control edge waits on the worker (against a suspended, hung worker each edge returns within one frame, and the
-  supervisor's heartbeat, sped up for the test, ends it and the owner recovers on a fresh worker); a killed worker seen
-  by its pipe's end (the replacement's configure resent once to the restarted worker); a full wake pipe never blocks
-  the writer; a replacement that never publishes bounded by the recovery deadline (falls back in process once); a
-  fallback that raises contained; a crossfade deadline fenced out of a recovery; A7-L1 (no flash of the faded-out
-  frame), A7-L2 (an early replacement failure leaves the in-process identity bound), A7-L3 (no pre-park frame at the
-  unpark), A7-L5 (play-edge T1/T2 records, "parked" only on success) and A7-L6 (a paused switch reveals on the same
-  frame as in process, frames identical). Each test carries or was shown with its negative control (the design doc's
-  5.5 record lists them);
-  `tests/test_visualizer_owner_engine_worker_inputs.py` (slice 5.4 and checkpoint audit 7's A7-M1/A7-M2): the view
-  gate per 3D mode (the owner on a real worker process vs in process, frame for frame, with a reflecting photograph on
-  the rig's unshown scene, a held-key orbit and a preset's Auto Rotate exercised: `owner_worker_gate
+  `--viz-in-process` winning); in process, no link and no supervisor call; on the worker, the main process makes no beat
+  engine and runs no tick; the identity gate per mode (the owner on the worker publishes to its render bridge exactly
+  the frames the same owner publishes in process on the live engine in production read order, through configure/start,
+  play, a warm pause, park/unpark and a mode switch through the owner's crossfade; a one-tick drift fails it); real time
+  for Spectrum and Extruded Bubble (the worker's cadence within 5% against a GUI stalling 40 ms per presentation, latest
+  wins, never stranded, 0 torn, the audio in the engine); the wake listener draining while the GUI thread is blocked;
+  A6-L8 (the reader cleared after the park reply: clearing before it or never fails); a preset change as a session
+  re-activation with the owner's inputs; the binding's own activation in the session (A6-L4); the framed view (layout
+  metrics, `VIS_SET_VIEW`) following the owner's controller; a retired owner leaving no callback of its own on its
+  controller (gate 4, R-178: the layout-metrics observer kept owner -> controller -> observer -> owner alive, the
+  Settings barrier timed out and the saver exited; the test also fails if the worker path stops installing an owner
+  callback at all); a fresh label namespace per configure; a worker that cannot configure or start leaving that
+  activation in process; a lost session's held frame fading out on the replacement's frames, reconfigured once, a second
+  loss in process for the run; the production session opening the device through the normal capture path on its capture
+  lane, and a device that does not open keeping the session and being retried at the next capture edge (A7-L4). The
+  edge-order tests run the same `VisualizerEngineWorker` in this process behind a supervisor stand-in. Mutations each
+  failing their test: the admission ignored, an engine kept in the main process, no recovery fade, no second-failure
+  rule, a failed start kept, the device unchecked or refused, the offline activation, no view forwarding, the
+  layout-metrics observer left on the controller at retire. Whole-gate run (identity, real time and the main process's
+  cost on vs off, per mode): `tools/visualizer_replay/owner_worker_gate.py` (below-normal priority; never in the suite);
+  `tests/test_visualizer_owner_engine_worker_liveness.py` (slice 5.5 and checkpoint audit 7's failure items): no control
+  edge waits on the worker (against a suspended, hung worker each edge returns within one frame, and the supervisor's
+  heartbeat, sped up for the test, ends it and the owner recovers on a fresh worker); a killed worker seen by its pipe's
+  end (the replacement's configure resent once to the restarted worker); a full wake pipe never blocks the writer; a
+  replacement that never publishes bounded by the recovery deadline (falls back in process once); a fallback that raises
+  contained; a crossfade deadline fenced out of a recovery; A7-L1 (no flash of the faded-out frame), A7-L2 (an early
+  replacement failure leaves the in-process identity bound), A7-L3 (no pre-park frame at the unpark), A7-L5 (play-edge
+  T1/T2 records, "parked" only on success) and A7-L6 (a paused switch reveals on the same frame as in process, frames
+  identical). Each test carries or was shown with its negative control (the design doc's 5.5 record lists them);
+  `tests/test_visualizer_owner_engine_worker_inputs.py` (slice 5.4 and checkpoint audit 7's A7-M1/A7-M2): the view gate
+  per 3D mode (the owner on a real worker process vs in process, frame for frame, with a reflecting photograph on the
+  rig's unshown scene, a held-key orbit and a preset's Auto Rotate exercised: `owner_worker_gate
   .identity_script_view`; without the forwarded presentation inputs or the frame completion it fails); the reflected
   wallpaper completing the worker's frames; a presentation setting step reaching the session without a rebuild (the
   mode's runtime kept); the Fullscreen Edit envelopes on the worker (Sphere's from the newest frame, the bar count the
@@ -1457,97 +1734,93 @@ High-value permanent guards include:
   `tests/test_visualizer_engine_worker.py` asserts QtCore only after every mode's activation;
   `tests/test_visualizer_engine_worker_lifetime.py` (slice 5.7 and checkpoint audit 9's A9-L1/A9-L2, each with its
   negative control): starting a dead role retires its stale response listener in the supervisor (without it the fresh
-  reply never arrives); the heartbeat only retires the engine worker it judged, fenced by identity, never starts it
-  (an unfenced restart stops the client's fresh worker), and retires a hung one past the restart window; the
-  supervisor names the worker's PID without an OS query; a worker-paced session whose steps keep failing fails closed
-  (its wake pipe ends, its cadence parks, a later edge gets `session_closed`; unbounded it keeps stepping); the
-  lifetime policy (the last lease retires the worker at the end of its GUI turn, a lease in the same turn keeps it, a
-  reload hold keeps it across turns until the replacement leases it, a retirement task that finds a new lease leaves
-  the worker, a link's start waits for a retirement in flight); a stale spawn task touches nothing (the pre-5.7 task
-  stopped the later link's worker) and a spawn that finishes after its link closed retires what it started; the
-  engine's reload hold (CUSTOM commit and monitor topology hold, Settings and the exit never; nothing off the
-  admission); the supervisor wired before the displays admit the Visualizer; the first configure's deadline inert on a
-  half-retired owner (the pre-fix fence falls back and starts a runtime); and, on a real worker process with the REAL
-  owner, the worker spawned by its first owner and retired (the process reaped) with its last. Checkpoint audit 10
-  adds, each with its negative control: a retire whose logical join fails or raises still sends the session's
-  `VIS_STOP` and releases its lease, and a link close whose mailbox or `deleteLater` raises still releases it (A10-L1;
-  the old order leaves `leases == 1`); the heartbeat restarts a dead `IMAGE` / `IMAGE_PREFETCH` worker once after its
-  backoff, and a judged image worker a foreground start replaced while the restart waited for the lifecycle lock is
-  left alone and costs no restart (A10-L3; the old restart charged one); and an engine-level CUSTOM reload (the real
-  `engine_lifecycle.stop`, teardown, destruction barrier, `_construct_and_start_replacement_runtime` and
-  `_initialize_display`, a display-manager stand-in that admits the REAL owner through the host binding) where the
-  replacement's owner adopts the held worker: no stop, no start, one lease (A10-L5; configured on a later turn the
-  worker is retired and started again).
+  reply never arrives); the heartbeat only retires the engine worker it judged, fenced by identity, never starts it (an
+  unfenced restart stops the client's fresh worker), and retires a hung one past the restart window; the supervisor
+  names the worker's PID without an OS query; a worker-paced session whose steps keep failing fails closed (its wake
+  pipe ends, its cadence parks, a later edge gets `session_closed`; unbounded it keeps stepping); the lifetime policy
+  (the last lease retires the worker at the end of its GUI turn, a lease in the same turn keeps it, a reload hold keeps
+  it across turns until the replacement leases it, a retirement task that finds a new lease leaves the worker, a link's
+  start waits for a retirement in flight); a stale spawn task touches nothing (the pre-5.7 task stopped the later link's
+  worker) and a spawn that finishes after its link closed retires what it started; the engine's reload hold (CUSTOM
+  commit and monitor topology hold, Settings and the exit never; nothing off the admission); the supervisor wired before
+  the displays admit the Visualizer; the first configure's deadline inert on a half-retired owner (the pre-fix fence
+  falls back and starts a runtime); and, on a real worker process with the REAL owner, the worker spawned by its first
+  owner and retired (the process reaped) with its last. Checkpoint audit 10 adds, each with its negative control: a
+  retire whose logical join fails or raises still sends the session's `VIS_STOP` and releases its lease, and a link
+  close whose mailbox or `deleteLater` raises still releases it (A10-L1; the old order leaves `leases == 1`); the
+  heartbeat restarts a dead `IMAGE` / `IMAGE_PREFETCH` worker once after its backoff, and a judged image worker a
+  foreground start replaced while the restart waited for the lifecycle lock is left alone and costs no restart (A10-L3;
+  the old restart charged one); and an engine-level CUSTOM reload (the real `engine_lifecycle.stop`, teardown,
+  destruction barrier, `_construct_and_start_replacement_runtime` and `_initialize_display`, a display-manager stand-in
+  that admits the REAL owner through the host binding) where the replacement's owner adopts the held worker: no stop, no
+  start, one lease (A10-L5; configured on a later turn the worker is retired and started again).
   `tests/test_visualizer_engine_worker_device.py` (slice 5.3's rest: audio device changes): the production session in
-  process on a loopback stand-in with its own delivery thread (a device's clock, concurrent with the tick; bound at
-  open to the default output, silent while nothing renders there; no device is opened). With the session's delivery
-  watch, and without it as each case's negative control: a default-output switch the player follows is followed
-  mid-song by one reopen on the audio worker's own restart (without it, only Media's next play edge follows); a device
-  that raises mid-stream (every packet fails in the capture callback) is reopened (without it, silent and reported
-  healthy); a device whose callbacks stop is reopened once per silent run (no retry loop, re-armed when it publishes
-  again); the only output unplugged is a device failure in the replies, never a step failure or a session end, retried
-  at the next capture edge. Guards: a player pinned to the old output keeps its capture; digital silence and a pause
-  never reopen (an energy-keyed watch without the stale gate fails it); the link logs each device-state change once
-  (the store-only link fails it), also from the state nested under `VIS_STOP`'s `report["engine"]`, awaited or as an
-  event (A11-L5; a top-level-only reader fails it). Evidence and the mutation runs: the design doc's 5.3 record;
+  process on a loopback stand-in with its own delivery thread (a device's clock, concurrent with the tick; bound at open
+  to the default output, silent while nothing renders there; no device is opened). With the session's delivery watch,
+  and without it as each case's negative control: a default-output switch the player follows is followed mid-song by one
+  reopen on the audio worker's own restart (without it, only Media's next play edge follows); a device that raises
+  mid-stream (every packet fails in the capture callback) is reopened (without it, silent and reported healthy); a
+  device whose callbacks stop is reopened once per silent run (no retry loop, re-armed when it publishes again); the
+  only output unplugged is a device failure in the replies, never a step failure or a session end, retried at the next
+  capture edge. Guards: a player pinned to the old output keeps its capture; digital silence and a pause never reopen
+  (an energy-keyed watch without the stale gate fails it); the link logs each device-state change once (the store-only
+  link fails it), also from the state nested under `VIS_STOP`'s `report["engine"]`, awaited or as an event (A11-L5; a
+  top-level-only reader fails it). Evidence and the mutation runs: the design doc's 5.3 record;
   `tests/test_visualizer_engine_frozen_spawn.py`: the worker factory pickles by name, and a spawn from a parent whose
   `__main__` is `main.py` (the child runs `main.py`'s module level first, as the Nuitka child runs it as
-  `__parents_main__`) reaches `visualizer_worker_main`'s message loop with no QtGui, QtWidgets, QtQuick or QtQml
-  loaded (by `sys.modules` and by the child's mapped Qt DLLs); an image worker spawned from `main.py` or `main_dashboard.py`
+  `__parents_main__`) reaches `visualizer_worker_main`'s message loop with no QtGui, QtWidgets, QtQuick or QtQml loaded
+  (by `sys.modules` and by the child's mapped Qt DLLs); an image worker spawned from `main.py` or `main_dashboard.py`
   maps no Qt GUI DLL; the entry modules executed as `__parents_main__` import no Qt, engine or Settings, and under any
-  other name import all of it (checkpoint audit 10, A10-M1; the pre-fix `main.py` fails 5; the frozen run itself is
-  the operator's).
-  `tests/test_nuitka_worker_qt_plugin.py` (R-176's frozen half): on the installed Nuitka's own PySide6 plugin class,
-  an executable icon makes the `PySide6` package's post-load code import QtWidgets and QtGui (the negative control),
-  and with `tools/nuitka_worker_qt_plugin.py` active nothing GUI is left while QtCore's own trigger stays; the user
-  plugin refuses a build without the PySide6 plugin; both Windows build workers pass it with the icon (the pre-fix
+  other name import all of it (checkpoint audit 10, A10-M1; the pre-fix `main.py` fails 5; the frozen run itself is the
+  operator's). `tests/test_nuitka_worker_qt_plugin.py` (R-176's frozen half): on the installed Nuitka's own PySide6
+  plugin class, an executable icon makes the `PySide6` package's post-load code import QtWidgets and QtGui (the negative
+  control), and with `tools/nuitka_worker_qt_plugin.py` active nothing GUI is left while QtCore's own trigger stays; the
+  user plugin refuses a build without the PySide6 plugin; both Windows build workers pass it with the icon (the pre-fix
   scripts fail). `tests/test_frozen_build_audit.py` refuses a report whose PySide6/QtCore load trigger imports a Qt
   module other than QtCore (the 8 Nov build's `PySide6-postLoad` shape) or that has no such trigger.
   `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
-  (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for
-  the collector (before the fix: 30 for 10 round trips).
-  `tests/test_extruded_bubble_frame_drift_boundary.py` keeps CPU-reference arrays out of canonical captured frames,
-  preserving renderer bytes/digests and descriptor reuse through capacity growth and edits without cyclic retention.
-  EB's drift solver without 64-bit floats (D4, `Docs/Future_Work/Native_Core_P3_Decisions.md`), all against the
-  float64 `MaterialDriftReference`: `tests/test_extruded_bubble_drift_precision.py` is the NumPy float32 model of
-  both compute programs in their operation order at an hour's and eight hours' travel and phase (no GPU; a plain
-  float32 port of the quotient on the same run must miss the bound: its negative control);
-  `tests/test_extruded_bubble_drift_publication.py` proves the published knot decisions are the reference's own
-  on every tick across an edit and a resize, and the angle and pair fields; `tests/test_extruded_bubble_drift_solver.py`
-  runs the real programs on GL 4.6 (hidden): every drift direction, an edit, a render gap, the long-horizon runs
-  (tick-exact chains, no mote recycled on another tick, within 1e-4; keep these in the suite), no 64-bit type in
-  any program, a frame with no new step dispatching and uploading nothing, the step ring sized to the chain rows,
-  and the warm-up pair check (a broken compile is reported). Today's `double` programs live test-only in
-  `tests/_eb_drift_solver_fp64_baseline.py` as the comparison baseline.
-  `tests/test_visualizer_engine_frame_capacity.py` covers non-default/schema-maximum controls in every mode, maximum
-  EB geometry/step/wake/body payload, activation-time admission, matching hidden-edge remaps and read quiescence,
+  (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
+  collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps
+  CPU-reference arrays out of canonical captured frames, preserving renderer bytes/digests and descriptor reuse through
+  capacity growth and edits without cyclic retention. EB's drift solver without 64-bit floats (D4,
+  `Docs/Future_Work/Native_Core_P3_Decisions.md`), all against the float64 `MaterialDriftReference`:
+  `tests/test_extruded_bubble_drift_precision.py` is the NumPy float32 model of both compute programs in their operation
+  order at an hour's and eight hours' travel and phase (no GPU; a plain float32 port of the quotient on the same run
+  must miss the bound: its negative control); `tests/test_extruded_bubble_drift_publication.py` proves the published
+  knot decisions are the reference's own on every tick across an edit and a resize, and the angle and pair fields;
+  `tests/test_extruded_bubble_drift_solver.py` runs the real programs on GL 4.6 (hidden): every drift direction, an
+  edit, a render gap, the long-horizon runs (tick-exact chains, no mote recycled on another tick, within 1e-4; keep
+  these in the suite), no 64-bit type in any program, a frame with no new step dispatching and uploading nothing, the
+  step ring sized to the chain rows, and the warm-up pair check (a broken compile is reported). Today's `double`
+  programs live test-only in `tests/_eb_drift_solver_fp64_baseline.py` as the comparison baseline.
+  `tests/test_visualizer_engine_frame_capacity.py` covers non-default/schema-maximum controls in every mode, maximum EB
+  geometry/step/wake/body payload, activation-time admission, matching hidden-edge remaps and read quiescence,
   stale/failed/retired mappings, initial IPC allocation cleanup, and terminal overflow reporting without execution-path
   fallback. Its real-owner IPC checks require native wake-pipe access and refuse audio devices.
   `tests/test_visualizer_engine_frame_capacity_high_water.py` crosses actual producer/capture/codec/mailbox boundaries
   with simultaneous full Waveform history/cohort/burst/pulse buffers (product population and portable packet maximum),
   all DevCurve layers/nodes and Neon's maximum extended terrain plus event ring; a reduced-capacity negative control
-  rejects the combined high-water payload.
-  `tests/test_visualizer_engine_diagnostics.py` proves admitted and disabled logging profiles across actual spawn,
-  persisted module exceptions in the child-only file, native-fault companion admission, enabled-to-disabled parent
-  re-entry, and the production factory snapshot. It also proves delayed STOP reports retain no GUI link/Qt object,
-  validate H1 mapping candidates, survive the supervisor's bounded listener/drain handoff, and remain bounded to one
-  unanswered report per reused worker with final cleanup cancellation. Negative controls strip the actual child
-  profile or restore STOP callback cancellation and fail the corresponding regression. No window/device is opened.
-  A late superseded STOP cannot enter/evict ordinary buffered replies or accumulate correlation tombstones; the
-  child-path announcement remains in the actual main log with visualizer sidecar routing enabled.
-  `tests/test_visualizer_worker_fallback_logging.py` exercises initial missing-supervisor and run-disabled fallback
-  through the production owner and real log filters, preserving one WARNING reason in the main file under `--viz` /
-  `--life`. Capacity-contract failure is independently required to remain terminal by the H1 gates.
+  rejects the combined high-water payload. `tests/test_visualizer_engine_diagnostics.py` proves admitted and disabled
+  logging profiles across actual spawn, persisted module exceptions in the child-only file, native-fault companion
+  admission, enabled-to-disabled parent re-entry, and the production factory snapshot. It also proves delayed STOP
+  reports retain no GUI link/Qt object, validate H1 mapping candidates, survive the supervisor's bounded listener/drain
+  handoff, and remain bounded to one unanswered report per reused worker with final cleanup cancellation. Negative
+  controls strip the actual child profile or restore STOP callback cancellation and fail the corresponding regression.
+  No window/device is opened. A late superseded STOP cannot enter/evict ordinary buffered replies or accumulate
+  correlation tombstones; the child-path announcement remains in the actual main log with visualizer sidecar routing
+  enabled. `tests/test_visualizer_worker_fallback_logging.py` exercises initial missing-supervisor and run-disabled
+  fallback through the production owner and real log filters, preserving one WARNING reason in the main file under
+  `--viz` / `--life`. Capacity-contract failure is independently required to remain terminal by the H1 gates.
   `tests/test_usage_sampler.py` also pins the engine worker's labelled `--usage` breakdown (from the sample's own
   per-process pass; a topology refresh only when a named child is new, once per distinct PID even when the refresh
   cannot find it, forgotten once no longer named; a process the sample's own refresh added reports `na` CPU and stays
   out of `cpu_app_pct`: A10-L2, the pre-fix collector refreshed on every sample and counted a 5000 % figure);
   `tests/test_visualizer_owner_engine_worker.py`'s lost-session test also holds A10-L4: a recovery whose reveal
-  completed starts the failure count again (a later loss recovers), and a loss before a recovery's reveal is the
-  second strike (in process for the run, reason "second failure"); without the reset the count stays 1. Its recovery
-  limit test holds A11-M1: a session that fails again after every completed recovery recovers (each resetting the
-  count) up to `MAX_RECOVERIES_PER_RUN`, and the failure after that is in process for the run (reason "recovery
-  limit", revealed and presenting); without the limit it recovers on the worker again;
+  completed starts the failure count again (a later loss recovers), and a loss before a recovery's reveal is the second
+  strike (in process for the run, reason "second failure"); without the reset the count stays 1. Its recovery limit test
+  holds A11-M1: a session that fails again after every completed recovery recovers (each resetting the count) up to
+  `MAX_RECOVERIES_PER_RUN`, and the failure after that is in process for the run (reason "recovery limit", revealed and
+  presenting); without the limit it recovers on the worker again;
 - the phase-boundary audit's 11 Nov items (the audit was deleted 11 Dec 2026; in git history):
   `tests/test_visualizer_owner_render_parity.py` (M4 / gate 2: per mode, the production owner's drawn pixels on a real
   worker equal the in-process path's at settings moved off every default, scene targets single-sampled, exact; about
@@ -1578,20 +1851,182 @@ High-value permanent guards include:
   at most;
 - real-GL visualizer clip/render tests where driver/context behavior matters.
 
-The following are **not** valid “fixes” absent contradictory evidence: Python display-refresh pacing, `frameSwapped -> requestUpdate()` feedback, lower Bubble cadence/reactivity, global GIL switch-interval tuning, high-rate render text logging, or removal of inherited clip/stencil restoration fences. Detailed falsifiers live in R-87.
+The following are **not** valid “fixes” absent contradictory evidence: Python display-refresh pacing,
+`frameSwapped -> requestUpdate()` feedback, lower Bubble cadence/reactivity, global GIL switch-interval tuning,
+high-rate render text logging, or removal of inherited clip/stencil restoration fences. Detailed falsifiers live in
+R-87.
 
 ### 6.6 Transitions
 
-Burn: `test_qtquick_burn_transition.py` also renders Flames and Ember Veins: flames only from the burning band upward (flames on both sides fail), veins only inside the char, both continuous at the ends. Expansion gates: `test_transition_direction_labels.py` (every direction label of every directional transition, resolved by production and rendered: the new picture shows first on the side the label starts from, and Block Spins turns its start side toward the viewer; the pre-fix labels fail 16 cases), `test_qtquick_glass_shatter.py` (fracture coverage, bounded topology, depth scissor and failed cleanup), `test_qtquick_instanced_transition_effects.py` and `test_qtquick_tile_departure.py` (closed cube topology, impulse launch not ease-in, shock-front timing, blast light, epicentre, the blast opening the picture at detonation, and weak-force departure), `test_qtquick_glass_layers.py` (Glass depth layers: at least 65% fewer on-screen shard intersections than none, crash partners share a layer, split pieces keep their parent's), `test_qtquick_block_spins_edge_glass.py` (3D Block Spins Edge Glass: only the side faces change, nothing gets darker so the sheen and gloss stay, the glass visibly shows the picture edge-on, exact endpoints on every axis, resolver repairs unknown values; negative controls drop the sheen and leak the glass onto a photo face), `test_scene3d_trails.py` (motion trails: ghosts a fixed real time apart, oldest and faintest first; the ghost transform needs a motion-writing fragment and draws only pieces that moved; on every transition that exposes Motion Trails, trails are light lines where pieces moved, nothing on nearly still ones, dropped at park; each ghost program variant is prepared once per pass), `test_transition_warmup.py` (S11/S10 gradual warm-up: after warming, the first frames of every registry-covered shared-3D transition compile nothing and allocate no scene textures or stream rings (and compile no graphics or compute programs) across anti-aliasing, motion blur, trails, bloom and Edge Glass setups, and park still releases every texture; a step compiles one program or allocates one texture unit, plainly, with no driver compile threads; without a render size it only compiles; the size estimate before any render is never smaller than the window; the background node's own program is a step; steps run only on spaced rendered frames and stop when done or cancelled, and a starting run cancels them; the next Random pick is reserved when the displays go idle and taken by the next rotation, replaced if it left the pool, and busy displays get nothing; the next batch meets the warmed spec and prepared geometry unless Settings changed; completion and the startup reveal trigger it), `test_scene3d_grid.py` (the bendable grid: one winding, exact closed coverage, density by tier and aspect, a flat grid draws the photograph, normals face the viewer and follow a bend), `test_scene3d_camera.py` (the shared camera: overscan is the least zoom that covers the view, a moving camera never exposes frame edges, shake is deterministic and bounded), `test_scene3d_uniforms.py` (per-frame uniform blocks: driver-reported std140 offsets equal the Python layout, values arrive, the previous binding is handed back; partial named updates reach only their owned block even when the generic UBO binding changes, and draws before an update keep their values), `test_qtquick_beam.py` (Beam: the path starts and ends a reach off the picture at a steady pace, the brightness only gains, the last cure and spark finish before the run ends; both pictures exact beyond the beam's reach and the new one once cured for straight and diagonal directions (an unwindowed glow fails 6, a cure that never finishes fails 5), near-end continuity, scorch only behind the beam and darker there, the colour tints only the beam and its light, sparks only mid-run and gone at the end even on a one-second run (uncapped spark life fails), warm-up compiles and allocates nothing per run, resolver repairs), `test_qtquick_cube_turn.py` (Cube Turn: the turn and dolly mirror end square on with the camera home, exact and continuous ends for every direction and tier, the new picture arrives from the side the box turns away from (a swapped turn fails), gloss touches nothing at rest, warm-up builds the box, park/release, resolver), `test_qtquick_liquid_lens.py` (Liquid Lens: every Stops value plans the middle first and seeded pitstops inside the picture, larger at each, flooding past every corner; the lens settles at each stop and only steps up in size; the dome is an exact spherical cap and the shader helpers equal their mirrors on the GPU; exact and continuous ends; it appears in the middle and shows the new picture at each stop; ripples run out while the far picture is untouched; Refraction changes only the lens; warm-up compiles everything; resolver; stored origin and droplets are dropped), `test_refraction.py` (a flat layer bends nothing and a tilted one bends toward the thicker water, dispersion spreads channels around green, Fresnel spans f0 to 1, GPU equals the mirrors), `test_qtquick_membrane.py` (Membrane Turnover: every part turns and fades by 0.92 along the sweep, exact and continuous ends for every sweep and tier, the twist begins where the sweep comes from with the new picture showing there (a reversed sweep fails), Gloss touches only the moving membrane, warm-up compiles and allocates everything, park/release, resolver); `test_sheet_fold.py` also proves the sheet twist: cross-sections keep their width, stay in front of the plane and land reversed, GPU equals the mirror, `test_qtquick_surface_tension.py` (Surface Tension Merge: pools spread over the picture and the flood passes the threshold everywhere before the meniscus settles, exact and continuous ends, pools of the new picture grow over the untouched old one, each exactly away from the edges, Gloss touches only edges, more pools make more boundary, warm-up compiles everything, resolver), `test_meniscus_field.py` (compact kernels, two near pools bridge into a neck, signed distance matches the true one near the boundary, the groove rises on both sides, GPU equals the mirrors), `test_qtquick_chromatic_shear.py` (Chromatic Shear: no shear at either end and layers turning red first, exact and continuous ends on every axis, seams run across the shear axis (rows for horizontal, columns for vertical), the middle is neither picture nor a plain crossfade, Spread 0 is exactly the spectral change, more slices make more seams, warm-up compiles everything, resolver), `test_spectral.py` (weights sum to one per channel and run red to violet, GPU table equals the CPU one), `test_qtquick_depth_cascade.py` (Depth Card Cascade: cards start along the sweep and every card projects clear of the frame at the end of its flight, before 0.95, exact and continuous ends for every sweep and tier, the cards near the sweep's start lift first over the new picture, Shadows only darken the new picture, warm-up compiles everything and park drops the cards, resolver), `test_depth_cards.py` (the partition tiles the picture exactly without overlap and stably, poses are rigid, shadows fall away from the light, GPU equals the mirrors), `test_qtquick_capillary_bloom.py` (Capillary Bloom: the cost falls several times along channels and the fibre noise equals its exact-integer GPU twin, exact and continuous ends, the dyed area only grows and covers the picture by the fill, Fibres reshape the fronts, warm-up builds the whole field in bounded steps so the first frame compiles and builds nothing, park drops it, resolver), `test_propagation_field.py` (the GPU arrival equals the CPU geodesic mirror, never exceeds the straight-line bound, runs ahead along a cheap channel and is round without one, extent is the largest arrival, ten builds are bit-identical at 1920x1080 and 256x144 and a build in odd-sized steps equals a one-frame build (the in-place relax failed with up to 1,128 values differing, R-203), release drops everything), `test_qtquick_edge_bloom.py` (Edge Bloom Reveal and the edge field: GPU ridges and flooded distances match the CPU mirror, contour seeds on a slanted edge lie on a straight line (texel-snapped seeds scatter 0.29 texel RMS and fail), everything fills and all light fades before the end, exact ends, light first on the new contours and the fill reaching them before flat regions, Glow only adds light, Next Picture glows in the next picture's colour, each field built once per run into its warmed textures and dropped at park, resolver), `test_photo_colour.py` (majority colour with first-seen ties, vivid accent over grey, luminous glow), `test_qtquick_vhs.py` (VHS Distortion: tracking and hold settle by 0.97, tearing leaves most lines clean, exact ends both ways, all strengths at zero is the photographs rolled into place with a dark bar, each strength changes the picture, warm-up compiles everything, resolver), `test_qtquick_volumetric_dissolve.py` (Volumetric Dissolve: everything finishes by 0.93 with releases inside their window, the front starts where the sweep starts, a bounded grid, exact ends and near-ends for three directions on every tier, unreached cells exactly the old picture, Center Out reveals the centre first, mist only behind the front and never at the ends with texture unit 3 handed back, a warm-up that allocates the population and leaves the first frames nothing to compile or allocate, park drops copies and population, resolver directions and repairs), `test_release_media_transition_loop.py` (the transition showcase loop through the production host: there and back with both ends and the rest exact), `test_qtquick_jigsaw.py` (Jigsaw Piece Flip: knobs differ in shape across a layout, the pieces cover the picture exactly with counter-clockwise simple ear-clipped faces at three aspects and piece counts, neighbours hold bit-identical cut points including corners (per-edge corner arithmetic fails), vertices lead with the flat front faces and stay on the picture, a corner order starts at its corner and turns pieces away from it, random-start and unordered orders are seeded permutations, every piece lands and every cut line is gone by the end and the flip pose ends turned with its outline mirrored, exact and continuous ends on every tier, the order's corner turns to the new picture first, a warm-up from COMPUTE-prepared pieces leaves the first frames nothing to compile or allocate and park drops the pieces, resolver orders and repairs), `test_sheet_fold.py` (folded sheets: pleats keep their width through folding, turning over and unfolding and never pass through the plane, the phases meet, every crease lands on a grid vertex row for every tier, aspect, pleat count and axis, the fold and the two-sided helpers equal their CPU mirrors on the GPU), `test_photo_surface.py` (contact occlusion equals its mirror on the GPU, darkens a hollow and leaves a peak or a flat field open; brightness and a normalised frost), `test_vortex_flow.py` (zero strength is the identity, the flow keeps area, the inverse undoes it, the swirl is local and seeded, GPU equals the mirror), `test_qtquick_disintegrate.py` (Disintegrate: the schedule keeps both ends exact and the grid bounded, frames before the first release and after the last death are the photographs exactly through the population path, a frame renders identically twice, the GPU's live grains equal the CPU mirror's in id order, the wind blows the way its label says on both axes, a warm-up that leaves the first frames nothing to compile or allocate including the population, park/release, resolver repairs), `test_scene3d_population.py` (S16/S18 compacted population: exact live ids/slots/states/indirect count against a CPU reference up to 300,000 members with a broken-scan negative control, order kept through membership changes, the indirect draw draws exactly the live members, barriers, capacity, restored bindings, dormancy, release/rebuild), `test_qtquick_page_curl.py` (Page Curl: the roll bends without stretching and leaves the page level, its radius grows by its pitch per turn, the line starts at the page, keeps an even pace through the middle and ends with the roll gone and no shade, the roll's GLSL equals its CPU mirror on the GPU (a drifted roll angle fails), exact ends on every tier, the flat page and the uncovered new picture exact (shade as the mirror predicts) away from the roll for corner and edge origins, near-end continuity, every origin peels from its own side, gloss only on the peeled sheet, a warm-up that leaves the first frames nothing to compile or allocate including the tier's grid, park/release, resolver origins and repairs), `test_qtquick_blinds_slats.py` (Blinds 3D Slats: exact ends, slats at rest are the photographs exactly and the wave runs first to last on both axes and every tier, judged through the schedule's CPU mirror (a drifted GLSL schedule fails), turning slats differ from both photographs, gloss changes only turning slats, near-end continuity, a dormant Flat style, a warm-up that leaves the first frames nothing to compile or allocate, park/release, resolver axis choice and repairs), `test_scene3d_compute.py` (S15 compute seam and motion-blur tile max: exact column-then-row reference with ties and partial tiles, dispatch-owned texture-fetch barrier before the gather, image units handed back, no compute without Motion Blur for every covered transition consumer, fixed loud tile capacity, release/rebuild and failed compile/link cleanup), `test_scene3d_stream.py` (S14 stream ring and std430 layouts: driver offsets/strides and values, restored indexed ranges with untouched generic bindings, fence-waited slot reuse across unsynchronised frames, fixed loud capacity, GL-free dormancy, release/retry/rebuild and failed-mapping cleanup), `test_scene3d_target.py` (the shared scene target for any item rect: equals a direct draw, honours an inherited scissor, reuses its allocation, hands state back after a failure, resolves in shaders and never through a blit, with or without bloom; motion blur leaves a still scene exact and smears a moving surface along its motion only, both axes, 1 and 4 samples; an overlay leaves undrawn pixels exact, matches a direct draw where drawn, mixes by its opacity, blends smoothed edges without a dark fringe (a premultiplied composite fails) and refuses bloom and motion blur), `test_scene3d_glsl_mirrors.py` (every shared 3D library GLSL function against its CPU mirror on the GPU, with a drifted-mirror negative control; the motion shader transforms keep the shader, add its motion and refuse shaders they cannot handle), `test_scene3d_foundation.py` (bloom glows emitted light only and follows each transition's setting over the tier, and a single-sample bloom target draws like a direct draw; motion blur blurs only moving tiles, follows each transition's setting over the tier and is dropped at park; every other 3D transition blurs its motion and is exact when a shutter moves nothing; each 3D transition's anti-aliasing choice decides its scene target; the shared 3D library's departure solver, projection, shadows, 3D Detail tiers, exact endpoints and framebuffer restoration per tier, High multisampling and `park()` dropping only the scene target), `test_qtquick_crumble_volume.py` (closed fracture solids, parent-bound chip debris and release weighting), `test_qtquick_melt_surface.py` (bounded implicit liquid surface), `test_qtquick_transition_material_settings.py` (canonical material ranges), and `test_qtquick_future_transition_gl.py` (actual endpoint/near-endpoint pixels, seed/option/direction sensitivity and retirement). `test_qtquick_organic_transition_renderers.py` no longer owns actual-driver compilation. Registry/request/default/Settings tests remain the integration authority. Oscilloscope (the 2026-10-11 rework): `test_oscilloscope_rework.py` (a steady tone's trace stands still at a rising crossing, every bin's low and high survive a long span (an interpolating subsample fails), Detail removes hiss and keeps the tone, Phase widens a thin figure within its cap, spans convert at the capture's real rate, a trace cached before the source was ready is rebuilt, stale onsets flare nothing and fresh ones rise then decay, the capture history stays contiguous within one generation/activation/demand epoch and keeps whole oversized blocks, the engine drops history once demand ends, restored Custom snapshots never bring retired keys back, frames admit only whole bounded traces, and real offscreen GL: a flat beam on its row, graticule only off the beam, Glow 0 allocates no emission, bit-identical repeats, quarter-turn rotation, full release) and `test_oscilloscope_trace_calm.py` (the trigger finds a chord's previous trace again where the old 11 ms search did not; Trace Calm 0 is the plain trace, keeps the new loudness, lets a louder trace in at once, steadies Trace and Ring without changing their size, leaves Phase alone and restarts on a new span) and `test_qtquick_visualizer_oscilloscope.py` (readiness, the stale-source fence, afterglow aging, onsets taken once, layout per display, dormancy). `test_visualizer_mode_settings_spec.py` holds every spec'd Visualizer mode's Settings (`core/settings/visualizer_mode_settings.py`; membership from `iter_mode_settings()`) to the canonical defaults and bucket states, the registry prefixes, the model (clamps, repairs, round trip), the appliers (each control on its logical or presentation owner, the renderer's parameters); the control types read and persist as declared (percent and multiplier labels, whole numbers, indexed choices). The Settings bodies themselves are the Studio-owned preset row and launcher: their controls, conditions and save/reload are proven through each Studio by `test_visualizer_studio_parity.py`. `test_transition_settings_spec.py` holds every transition's Settings spec (`rendering/transition_settings.py`) to its defaults section (exactly its fields, defaults admitted unchanged), the registry, request admission (page numbers clamp to the page's ranges) and the real Settings tab (every declared control and direction built with the spec's range and choices, saved and reloaded); a new spec is checked by it automatically. `test_tendril_retirement.py` permanently guards the rejected Tendril capability against registry/default/runtime/source resurrection and verifies stale persisted state is pruned.
+Burn: `test_qtquick_burn_transition.py` also renders Flames and Ember Veins: flames only from the burning band upward
+(flames on both sides fail), veins only inside the char, both continuous at the ends. Expansion gates:
+`test_transition_direction_labels.py` (every direction label of every directional transition, resolved by production and
+rendered: the new picture shows first on the side the label starts from, and Block Spins turns its start side toward the
+viewer; the pre-fix labels fail 16 cases), `test_qtquick_glass_shatter.py` (fracture coverage, bounded topology, depth
+scissor and failed cleanup), `test_qtquick_instanced_transition_effects.py` and `test_qtquick_tile_departure.py` (closed
+cube topology, impulse launch not ease-in, shock-front timing, blast light, epicentre, the blast opening the picture at
+detonation, and weak-force departure), `test_qtquick_glass_layers.py` (Glass depth layers: at least 65% fewer on-screen
+shard intersections than none, crash partners share a layer, split pieces keep their parent's),
+`test_qtquick_block_spins_edge_glass.py` (3D Block Spins Edge Glass: only the side faces change, nothing gets darker so
+the sheen and gloss stay, the glass visibly shows the picture edge-on, exact endpoints on every axis, resolver repairs
+unknown values; negative controls drop the sheen and leak the glass onto a photo face), `test_scene3d_trails.py` (motion
+trails: ghosts a fixed real time apart, oldest and faintest first; the ghost transform needs a motion-writing fragment
+and draws only pieces that moved; on every transition that exposes Motion Trails, trails are light lines where pieces
+moved, nothing on nearly still ones, dropped at park; each ghost program variant is prepared once per pass),
+`test_transition_warmup.py` (S11/S10 gradual warm-up: after warming, the first frames of every registry-covered
+shared-3D transition compile nothing and allocate no scene textures or stream rings (and compile no graphics or compute
+programs) across anti-aliasing, motion blur, trails, bloom and Edge Glass setups, and park still releases every texture;
+a step compiles one program or allocates one texture unit, plainly, with no driver compile threads; without a render
+size it only compiles; the size estimate before any render is never smaller than the window; the background node's own
+program is a step; steps run only on spaced rendered frames and stop when done or cancelled, and a starting run cancels
+them; the next Random pick is reserved when the displays go idle and taken by the next rotation, replaced if it left the
+pool, and busy displays get nothing; the next batch meets the warmed spec and prepared geometry unless Settings changed;
+completion and the startup reveal trigger it), `test_scene3d_grid.py` (the bendable grid: one winding, exact closed
+coverage, density by tier and aspect, a flat grid draws the photograph, normals face the viewer and follow a bend),
+`test_scene3d_camera.py` (the shared camera: overscan is the least zoom that covers the view, a moving camera never
+exposes frame edges, shake is deterministic and bounded), `test_scene3d_uniforms.py` (per-frame uniform blocks:
+driver-reported std140 offsets equal the Python layout, values arrive, the previous binding is handed back; partial
+named updates reach only their owned block even when the generic UBO binding changes, and draws before an update keep
+their values), `test_qtquick_beam.py` (Beam: the path starts and ends a reach off the picture at a steady pace, the
+brightness only gains, the last cure and spark finish before the run ends; both pictures exact beyond the beam's reach
+and the new one once cured for straight and diagonal directions (an unwindowed glow fails 6, a cure that never finishes
+fails 5), near-end continuity, scorch only behind the beam and darker there, the colour tints only the beam and its
+light, sparks only mid-run and gone at the end even on a one-second run (uncapped spark life fails), warm-up compiles
+and allocates nothing per run, resolver repairs), `test_qtquick_cube_turn.py` (Cube Turn: the turn and dolly mirror end
+square on with the camera home, exact and continuous ends for every direction and tier, the new picture arrives from the
+side the box turns away from (a swapped turn fails), gloss touches nothing at rest, warm-up builds the box,
+park/release, resolver), `test_qtquick_liquid_lens.py` (Liquid Lens: every Stops value plans the middle first and seeded
+pitstops inside the picture, larger at each, flooding past every corner; the lens settles at each stop and only steps up
+in size; the dome is an exact spherical cap and the shader helpers equal their mirrors on the GPU; exact and continuous
+ends; it appears in the middle and shows the new picture at each stop; ripples run out while the far picture is
+untouched; Refraction changes only the lens; warm-up compiles everything; resolver; stored origin and droplets are
+dropped), `test_refraction.py` (a flat layer bends nothing and a tilted one bends toward the thicker water, dispersion
+spreads channels around green, Fresnel spans f0 to 1, GPU equals the mirrors), `test_qtquick_membrane.py` (Membrane
+Turnover: every part turns and fades by 0.92 along the sweep, exact and continuous ends for every sweep and tier, the
+twist begins where the sweep comes from with the new picture showing there (a reversed sweep fails), Gloss touches only
+the moving membrane, warm-up compiles and allocates everything, park/release, resolver); `test_sheet_fold.py` also
+proves the sheet twist: cross-sections keep their width, stay in front of the plane and land reversed, GPU equals the
+mirror, `test_qtquick_surface_tension.py` (Surface Tension Merge: pools spread over the picture and the flood passes the
+threshold everywhere before the meniscus settles, exact and continuous ends, pools of the new picture grow over the
+untouched old one, each exactly away from the edges, Gloss touches only edges, more pools make more boundary, warm-up
+compiles everything, resolver), `test_meniscus_field.py` (compact kernels, two near pools bridge into a neck, signed
+distance matches the true one near the boundary, the groove rises on both sides, GPU equals the mirrors),
+`test_qtquick_chromatic_shear.py` (Chromatic Shear: no shear at either end and layers turning red first, exact and
+continuous ends on every axis, seams run across the shear axis (rows for horizontal, columns for vertical), the middle
+is neither picture nor a plain crossfade, Spread 0 is exactly the spectral change, more slices make more seams, warm-up
+compiles everything, resolver), `test_spectral.py` (weights sum to one per channel and run red to violet, GPU table
+equals the CPU one), `test_qtquick_depth_cascade.py` (Depth Card Cascade: cards start along the sweep and every card
+projects clear of the frame at the end of its flight, before 0.95, exact and continuous ends for every sweep and tier,
+the cards near the sweep's start lift first over the new picture, Shadows only darken the new picture, warm-up compiles
+everything and park drops the cards, resolver), `test_depth_cards.py` (the partition tiles the picture exactly without
+overlap and stably, poses are rigid, shadows fall away from the light, GPU equals the mirrors),
+`test_qtquick_capillary_bloom.py` (Capillary Bloom: the cost falls several times along channels and the fibre noise
+equals its exact-integer GPU twin, exact and continuous ends, the dyed area only grows and covers the picture by the
+fill, Fibres reshape the fronts, warm-up builds the whole field in bounded steps so the first frame compiles and builds
+nothing, park drops it, resolver), `test_propagation_field.py` (the GPU arrival equals the CPU geodesic mirror, never
+exceeds the straight-line bound, runs ahead along a cheap channel and is round without one, extent is the largest
+arrival, ten builds are bit-identical at 1920x1080 and 256x144 and a build in odd-sized steps equals a one-frame build
+(the in-place relax failed with up to 1,128 values differing, R-203), release drops everything),
+`test_qtquick_edge_bloom.py` (Edge Bloom Reveal and the edge field: GPU ridges and flooded distances match the CPU
+mirror, contour seeds on a slanted edge lie on a straight line (texel-snapped seeds scatter 0.29 texel RMS and fail),
+everything fills and all light fades before the end, exact ends, light first on the new contours and the fill reaching
+them before flat regions, Glow only adds light, Next Picture glows in the next picture's colour, each field built once
+per run into its warmed textures and dropped at park, resolver), `test_photo_colour.py` (majority colour with first-seen
+ties, vivid accent over grey, luminous glow), `test_qtquick_vhs.py` (VHS Distortion: tracking and hold settle by 0.97,
+tearing leaves most lines clean, exact ends both ways, all strengths at zero is the photographs rolled into place with a
+dark bar, each strength changes the picture, warm-up compiles everything, resolver),
+`test_qtquick_volumetric_dissolve.py` (Volumetric Dissolve: everything finishes by 0.93 with releases inside their
+window, the front starts where the sweep starts, a bounded grid, exact ends and near-ends for three directions on every
+tier, unreached cells exactly the old picture, Center Out reveals the centre first, mist only behind the front and never
+at the ends with texture unit 3 handed back, a warm-up that allocates the population and leaves the first frames nothing
+to compile or allocate, park drops copies and population, resolver directions and repairs),
+`test_release_media_transition_loop.py` (the transition showcase loop through the production host: there and back with
+both ends and the rest exact), `test_qtquick_jigsaw.py` (Jigsaw Piece Flip: knobs differ in shape across a layout, the
+pieces cover the picture exactly with counter-clockwise simple ear-clipped faces at three aspects and piece counts,
+neighbours hold bit-identical cut points including corners (per-edge corner arithmetic fails), vertices lead with the
+flat front faces and stay on the picture, a corner order starts at its corner and turns pieces away from it,
+random-start and unordered orders are seeded permutations, every piece lands and every cut line is gone by the end and
+the flip pose ends turned with its outline mirrored, exact and continuous ends on every tier, the order's corner turns
+to the new picture first, a warm-up from COMPUTE-prepared pieces leaves the first frames nothing to compile or allocate
+and park drops the pieces, resolver orders and repairs), `test_sheet_fold.py` (folded sheets: pleats keep their width
+through folding, turning over and unfolding and never pass through the plane, the phases meet, every crease lands on a
+grid vertex row for every tier, aspect, pleat count and axis, the fold and the two-sided helpers equal their CPU mirrors
+on the GPU), `test_photo_surface.py` (contact occlusion equals its mirror on the GPU, darkens a hollow and leaves a peak
+or a flat field open; brightness and a normalised frost), `test_vortex_flow.py` (zero strength is the identity, the flow
+keeps area, the inverse undoes it, the swirl is local and seeded, GPU equals the mirror), `test_qtquick_disintegrate.py`
+(Disintegrate: the schedule keeps both ends exact and the grid bounded, frames before the first release and after the
+last death are the photographs exactly through the population path, a frame renders identically twice, the GPU's live
+grains equal the CPU mirror's in id order, the wind blows the way its label says on both axes, a warm-up that leaves the
+first frames nothing to compile or allocate including the population, park/release, resolver repairs),
+`test_scene3d_population.py` (S16/S18 compacted population: exact live ids/slots/states/indirect count against a CPU
+reference up to 300,000 members with a broken-scan negative control, order kept through membership changes, the indirect
+draw draws exactly the live members, barriers, capacity, restored bindings, dormancy, release/rebuild),
+`test_qtquick_page_curl.py` (Page Curl: the roll bends without stretching and leaves the page level, its radius grows by
+its pitch per turn, the line starts at the page, keeps an even pace through the middle and ends with the roll gone and
+no shade, the roll's GLSL equals its CPU mirror on the GPU (a drifted roll angle fails), exact ends on every tier, the
+flat page and the uncovered new picture exact (shade as the mirror predicts) away from the roll for corner and edge
+origins, near-end continuity, every origin peels from its own side, gloss only on the peeled sheet, a warm-up that
+leaves the first frames nothing to compile or allocate including the tier's grid, park/release, resolver origins and
+repairs), `test_qtquick_blinds_slats.py` (Blinds 3D Slats: exact ends, slats at rest are the photographs exactly and the
+wave runs first to last on both axes and every tier, judged through the schedule's CPU mirror (a drifted GLSL schedule
+fails), turning slats differ from both photographs, gloss changes only turning slats, near-end continuity, a dormant
+Flat style, a warm-up that leaves the first frames nothing to compile or allocate, park/release, resolver axis choice
+and repairs), `test_scene3d_compute.py` (S15 compute seam and motion-blur tile max: exact column-then-row reference with
+ties and partial tiles, dispatch-owned texture-fetch barrier before the gather, image units handed back, no compute
+without Motion Blur for every covered transition consumer, fixed loud tile capacity, release/rebuild and failed
+compile/link cleanup), `test_scene3d_stream.py` (S14 stream ring and std430 layouts: driver offsets/strides and values,
+restored indexed ranges with untouched generic bindings, fence-waited slot reuse across unsynchronised frames, fixed
+loud capacity, GL-free dormancy, release/retry/rebuild and failed-mapping cleanup), `test_scene3d_target.py` (the shared
+scene target for any item rect: equals a direct draw, honours an inherited scissor, reuses its allocation, hands state
+back after a failure, resolves in shaders and never through a blit, with or without bloom; motion blur leaves a still
+scene exact and smears a moving surface along its motion only, both axes, 1 and 4 samples; an overlay leaves undrawn
+pixels exact, matches a direct draw where drawn, mixes by its opacity, blends smoothed edges without a dark fringe (a
+premultiplied composite fails) and refuses bloom and motion blur), `test_scene3d_glsl_mirrors.py` (every shared 3D
+library GLSL function against its CPU mirror on the GPU, with a drifted-mirror negative control; the motion shader
+transforms keep the shader, add its motion and refuse shaders they cannot handle), `test_scene3d_foundation.py` (bloom
+glows emitted light only and follows each transition's setting over the tier, and a single-sample bloom target draws
+like a direct draw; motion blur blurs only moving tiles, follows each transition's setting over the tier and is dropped
+at park; every other 3D transition blurs its motion and is exact when a shutter moves nothing; each 3D transition's
+anti-aliasing choice decides its scene target; the shared 3D library's departure solver, projection, shadows, 3D Detail
+tiers, exact endpoints and framebuffer restoration per tier, High multisampling and `park()` dropping only the scene
+target), `test_qtquick_crumble_volume.py` (closed fracture solids, parent-bound chip debris and release weighting),
+`test_qtquick_melt_surface.py` (bounded implicit liquid surface), `test_qtquick_transition_material_settings.py`
+(canonical material ranges), and `test_qtquick_future_transition_gl.py` (actual endpoint/near-endpoint pixels,
+seed/option/direction sensitivity and retirement). `test_qtquick_organic_transition_renderers.py` no longer owns
+actual-driver compilation. Registry/request/default/Settings tests remain the integration authority. Oscilloscope (the
+2026-10-11 rework): `test_oscilloscope_rework.py` (a steady tone's trace stands still at a rising crossing, every bin's
+low and high survive a long span (an interpolating subsample fails), Detail removes hiss and keeps the tone, Phase
+widens a thin figure within its cap, spans convert at the capture's real rate, a trace cached before the source was
+ready is rebuilt, stale onsets flare nothing and fresh ones rise then decay, the capture history stays contiguous within
+one generation/activation/demand epoch and keeps whole oversized blocks, the engine drops history once demand ends,
+restored Custom snapshots never bring retired keys back, frames admit only whole bounded traces, and real offscreen GL:
+a flat beam on its row, graticule only off the beam, Glow 0 allocates no emission, bit-identical repeats, quarter-turn
+rotation, full release) and `test_oscilloscope_trace_calm.py` (the trigger finds a chord's previous trace again where
+the old 11 ms search did not; Trace Calm 0 is the plain trace, keeps the new loudness, lets a louder trace in at once,
+steadies Trace and Ring without changing their size, leaves Phase alone and restarts on a new span) and
+`test_qtquick_visualizer_oscilloscope.py` (readiness, the stale-source fence, afterglow aging, onsets taken once, layout
+per display, dormancy). `test_visualizer_mode_settings_spec.py` holds every spec'd Visualizer mode's Settings
+(`core/settings/visualizer_mode_settings.py`; membership from `iter_mode_settings()`) to the canonical defaults and
+bucket states, the registry prefixes, the model (clamps, repairs, round trip), the appliers (each control on its logical
+or presentation owner, the renderer's parameters); the control types read and persist as declared (percent and
+multiplier labels, whole numbers, indexed choices). The Settings bodies themselves are the Studio-owned preset row and
+launcher: their controls, conditions and save/reload are proven through each Studio by
+`test_visualizer_studio_parity.py`. `test_transition_settings_spec.py` holds every transition's Settings spec
+(`rendering/transition_settings.py`) to its defaults section (exactly its fields, defaults admitted unchanged), the
+registry, request admission (page numbers clamp to the page's ranges) and the real Settings tab (every declared control
+and direction built with the spec's range and choices, saved and reloaded); a new spec is checked by it automatically.
+`test_tendril_retirement.py` permanently guards the rejected Tendril capability against registry/default/runtime/source
+resurrection and verifies stale persisted state is pruned.
 
-Recorded-response migration checks use frozen fixtures and identical clips; full logical-series equality also protects styling
-and parameter projection, and remains separate from actual GPU/physical pixel acceptance.
+Recorded-response migration checks use frozen fixtures and identical clips; full logical-series equality also protects
+styling and parameter projection, and remains separate from actual GPU/physical pixel acceptance.
 
 `test_extruded_settings_spec.py` crosses the real body and source/application seams: typed renderer values apply once,
 descriptor-projected source values create no private authored attributes, and shaping/ghost aliases reach their existing
 consumers once. Rainbow/shape/smoothing Custom loads are silent; saved shadow values survive while availability remains
 disabled on load/reset; orbit and external Bar Appearance stay outside the body payload. Independent Rainbow Ghost and
-ordinary ghost detail conditions retain their behavior. Fixed-recording equality uses the same frozen-fixture discipline.
+ordinary ghost detail conditions retain their behavior. Fixed-recording equality uses the same frozen-fixture
+discipline.
 
 `test_spectrum_settings_spec.py` checks canonical/legacy input precedence and one write to each existing runtime alias,
 source shaping and capture-style projection, independent ghost/Rainbow routes, and saved radii beyond the UI range.
@@ -1616,65 +2051,82 @@ Protect:
 - transition completion/lifecycle;
 - no transition-driven background scheduler feedback loop.
 
-Real-GL/capture oracles supplement source/uniform tests when visual effect semantics cannot be proved statically. `Docs/Guides/Transition_Change_Checklist.md` owns the change procedure.
+Real-GL/capture oracles supplement source/uniform tests when visual effect semantics cannot be proved statically.
+`Docs/Guides/Transition_Change_Checklist.md` owns the change procedure.
 
 ### 6.7 Media and runtime services
 
-Shared service tests target current service ownership directly. Old `MediaWidget`/deleted manager anchor setup is not integration authority.
+Shared service tests target current service ownership directly. Old `MediaWidget`/deleted manager anchor setup is not
+integration authority.
 
-**System-audio / OSD gate:** the read-only native callback registration module runs directly on Windows with `python -m pytest tests/test_core_audio_callback_native_probe.py -q --tb=short`; no environment-variable gate is used. Shared system-audio source and Media lease integration are covered by `tests/test_audio_shared_source.py`, `tests/test_audio_event_qt_bridge.py`, `tests/test_audio_event_session.py`, `tests/test_system_mute_runtime.py` and `tests/test_media_generation_recreation.py`. Native registration alone cannot prove external event arrival; require bounded hardware evidence when the callback/device-lifecycle seam changes.
+**System-audio / OSD gate:** the read-only native callback registration module runs directly on Windows with
+`python -m pytest tests/test_core_audio_callback_native_probe.py -q --tb=short`; no environment-variable gate is used.
+Shared system-audio source and Media lease integration are covered by `tests/test_audio_shared_source.py`,
+`tests/test_audio_event_qt_bridge.py`, `tests/test_audio_event_session.py`, `tests/test_system_mute_runtime.py` and
+`tests/test_media_generation_recreation.py`. Native registration alone cannot prove external event arrival; require
+bounded hardware evidence when the callback/device-lifecycle seam changes.
 
-Current injection/admission belongs to `rendering/widget_runtime_services.py`, retained Quick family binders/models and the actual runtime-service implementations. Preserve event-driven media ownership, bounded reconciliation/watchdogs, generation fencing and clean family dormancy/retirement.
+Current injection/admission belongs to `rendering/widget_runtime_services.py`, retained Quick family binders/models and
+the actual runtime-service implementations. Preserve event-driven media ownership, bounded reconciliation/watchdogs,
+generation fencing and clean family dormancy/retirement.
 
 Shared scene3d resource regression routes are in `Docs/Reference/Scene3D_Resources.md`: real DSA mesh drawing and
 binding isolation, linked-program sampler lifetime, immutable reflection/scene/post allocation, partial-failure
-retirement, and real reflection/multisample state restoration on failures. `test_scene3d_dsa_targets.py` checks named target construction and allocation failure cleanup.
+retirement, and real reflection/multisample state restoration on failures. `test_scene3d_dsa_targets.py` checks named
+target construction and allocation failure cleanup.
 
 ### 6.8 Caches, prefetch and long-lived workers
 
 
-Cache tests protect useful bounded caches, ownership and reclamation, not arbitrary low memory numbers. Do not “fix” a cache test by destroying hot-cache value or turning event-driven work into polling.
+Cache tests protect useful bounded caches, ownership and reclamation, not arbitrary low memory numbers. Do not “fix” a
+cache test by destroying hot-cache value or turning event-driven work into polling.
 
-Historical Bugs R-82/R-83 and related worker/lifetime records own the mechanisms that justified permanent regressions. `test_network_tls_context.py` protects the one verified direct-socket TLS context (R-98). Memory-owner bars (R-99):
+Historical Bugs R-82/R-83 and related worker/lifetime records own the mechanisms that justified permanent regressions.
+`test_network_tls_context.py` protects the one verified direct-socket TLS context (R-98). Memory-owner bars (R-99):
 - `test_image_pipeline.py`: consumed derivatives leave the cache.
 - `test_native_thread_pools.py`: one OpenBLAS thread in the app and its spawned workers.
-- `test_settings_manager.py::test_settings_reads_leave_no_reference_cycles` The test suite should encode their surviving invariants rather than repeat the incident diary here.
+- `test_settings_manager.py::test_settings_reads_leave_no_reference_cycles` The test suite should encode their surviving
+  invariants rather than repeat the incident diary here.
 
 `test_image_prefetcher.py` protects bounded source batching, cooldown, cancellation and stale-cache fencing.
-`test_image_prefetch_transport.py` crosses the production construction/packed-response seam, including a spawned worker's near-aspect FILL request, detached QImage lifetime and malformed/cancelled shared-memory retirement. Manifest rejection retains expected/actual geometry and complete spaced paths in console diagnostics.
+`test_image_prefetch_transport.py` crosses the production construction/packed-response seam, including a spawned
+worker's near-aspect FILL request, detached QImage lifetime and malformed/cancelled shared-memory retirement. Manifest
+rejection retains expected/actual geometry and complete spaced paths in console diagnostics.
 `test_image_worker_prefetch_batch.py` spawns the image worker, proves Qt byte parity for ordinary Smooth and exact
-foreground/batch parity for every canonical resample filter with/without sharpening, and rejects repeated source decodes,
-mixed-quality inputs and over-budget batches. Transport fixtures reject mismatched filter/sharpen manifests as well
-as geometry, and pipeline fixtures isolate every canonical filter/sharpen quality cache identity.
+foreground/batch parity for every canonical resample filter with/without sharpening, and rejects repeated source
+decodes, mixed-quality inputs and over-budget batches. Transport fixtures reject mismatched filter/sharpen manifests as
+well as geometry, and pipeline fixtures isolate every canonical filter/sharpen quality cache identity.
 `test_image_quality.py` guards bounded visible-region FILL work, sharpening halo, severe-reduction detail and opaque
 source ownership; `test_resample_filter_settings.py` and `test_display_tab.py` preserve old Lanczos selections and
 round-trip the new enum without retaining a second setting. The mechanism and measured scope are in
-`Docs/Reference/Image_Quality.md`.
-`test_async_image_processor_current.py` checks exact FILL coverage at near-matching source/target aspect ratios, with no black edge padding for RGB or RGBA, and pixel-exact odd-width Qt/Pillow row-stride conversion.
-`test_frame_trace.py` protects explicit parent-handoff attribution and interval-overlap counting; these automated bars do not close two-display performance acceptance.
+`Docs/Reference/Image_Quality.md`. `test_async_image_processor_current.py` checks exact FILL coverage at near-matching
+source/target aspect ratios, with no black edge padding for RGB or RGBA, and pixel-exact odd-width Qt/Pillow row-stride
+conversion. `test_frame_trace.py` protects explicit parent-handoff attribution and interval-overlap counting; these
+automated bars do not close two-display performance acceptance.
 
 ### 6.9 Build/package evidence
 
 `tests/test_build_layout.py` protects canonical publication, QRC regeneration/inclusion and the current-build evidence
-contract. Standard, Diagnostic and Dashboard workers must request a Nuitka XML report and write one compact
-footprint JSON after publication. The JSON records artifact/published bytes, file count, top-level buckets, largest
-files and QRC source-vs-generated-binary-pack sizes; the `.rcc` bytes are the deployed Qt resource representation and
-generated Python resource modules are explicitly excluded from product workers. The report files live directly under `logs/`, so ordinary LOGZIP capture includes
-them without a second collector or scheduler. Package exclusions require evidence from the **current** build report for the actual import/plugin owner or dead
-payload, not source-directory-name suspicion. `test_build_layout.py` also pins the authored QML import allowlist
-and the shared dead-family exclusion surface so a new QML namespace cannot silently ship against a stale prune.
-`test_installer_contract.py` protects the two self-contained Inno 6.7.2+ dark installer contracts, Build Foundry
-Inno 7/6 discovery, pre-compile stale-output retirement, transparent-ICO Setup/Uninstall branding, retired-BMP boundary,
-QRC-owned-image boundary, ICO-first solid-compression ordering and Dashboard single-payload-copy rule. These are static packaging bars; successful Inno 7.1 compilation and eyes-on
-installed wizard/DPI behavior remain physical/operator evidence when that seam changes.
+contract. Standard, Diagnostic and Dashboard workers must request a Nuitka XML report and write one compact footprint
+JSON after publication. The JSON records artifact/published bytes, file count, top-level buckets, largest files and QRC
+source-vs-generated-binary-pack sizes; the `.rcc` bytes are the deployed Qt resource representation and generated Python
+resource modules are explicitly excluded from product workers. The report files live directly under `logs/`, so ordinary
+LOGZIP capture includes them without a second collector or scheduler. Package exclusions require evidence from the
+**current** build report for the actual import/plugin owner or dead payload, not source-directory-name suspicion.
+`test_build_layout.py` also pins the authored QML import allowlist and the shared dead-family exclusion surface so a new
+QML namespace cannot silently ship against a stale prune. `test_installer_contract.py` protects the two self-contained
+Inno 6.7.2+ dark installer contracts, Build Foundry Inno 7/6 discovery, pre-compile stale-output retirement,
+transparent-ICO Setup/Uninstall branding, retired-BMP boundary, QRC-owned-image boundary, ICO-first solid-compression
+ordering and Dashboard single-payload-copy rule. These are static packaging bars; successful Inno 7.1 compilation and
+eyes-on installed wizard/DPI behavior remain physical/operator evidence when that seam changes.
 
-`tests/test_godzip_foundry_core.py` owns the GODZIP transfer-safety contract: manifest/hash/debris semantics, reversible apply,
-repository-local Foundry state, hidden internal Git child processes, embedded `.godzip/workflow.md`, and the hard exclusion of
-`ui/assets/` from normal handoff payloads even when a caller attempts to force-select it. The embedded workflow is explicitly an
-archive-handoff contract; it must not redirect Codex, Claude or another application already working directly in the local repo.
-GODZIP CLEAN age classification must
-reuse the core hidden Git path; a cleanup scan may inspect many archives and must never spawn a visible console per relation query.
-These tests do not authorize deletion: cleanup likelihood remains advisory and only explicit debris/recycle actions mutate files.
+`tests/test_godzip_foundry_core.py` owns the GODZIP transfer-safety contract: manifest/hash/debris semantics, reversible
+apply, repository-local Foundry state, hidden internal Git child processes, embedded `.godzip/workflow.md`, and the hard
+exclusion of `ui/assets/` from normal handoff payloads even when a caller attempts to force-select it. The embedded
+workflow is explicitly an archive-handoff contract; it must not redirect Codex, Claude or another application already
+working directly in the local repo. GODZIP CLEAN age classification must reuse the core hidden Git path; a cleanup scan
+may inspect many archives and must never spawn a visible console per relation query. These tests do not authorize
+deletion: cleanup likelihood remains advisory and only explicit debris/recycle actions mutate files.
 
 ## 7. Test infrastructure rules
 
@@ -1685,22 +2137,43 @@ These tests do not authorize deletion: cleanup likelihood remains advisory and o
 - do not add obsolete coverage merely because it once represented a migration gate;
 - add durable regressions for current behavior likely to recur;
 - keep environment-specific coverage visible rather than silently dropping it.
-- never wait with `QTest.qWait` around a threaded-render `QQuickWindow`: it keeps the GIL while processing events, and the first expose then deadlocks against the render thread's GIL acquisition. Use `qtbot.wait` or `QEventLoop.exec()`, which release the GIL (R-96).
+- never wait with `QTest.qWait` around a threaded-render `QQuickWindow`: it keeps the GIL while processing events, and
+  the first expose then deadlocks against the render thread's GIL acquisition. Use `qtbot.wait` or `QEventLoop.exec()`,
+  which release the GIL (R-96).
 
 ### Goldens and replays
 
-Do not regenerate goldens merely because architecture changed. If an approved product decision changes protected behavior, state the behavioral change explicitly and update the golden deliberately.
+Do not regenerate goldens merely because architecture changed. If an approved product decision changes protected
+behavior, state the behavioral change explicitly and update the golden deliberately.
 
 `tests/test_music_recorder.py`, `tests/test_visualizer_record_capture_lifetime.py` and
 `tests/test_visualizer_replay_capture_history.py` cover full-duration admission, stream publication/cancel/failure,
 private-worker retirement, UI state, exact float32 history round-trip and source identity through replay. These do
 not replace an operator real-music recording or physical mixed-DPR check.
 
-**Distinguish the retired physical-host replay executable from the current deterministic offline replay.** The old physical host is retired and must not be restored. `tests/test_visualizer_replay.py`, `tools/visualizer_replay/driver.py`, `tools/visualizer_replay/floors.py` and `python -m tools.visualizer_replay` are **active**, test-owned post-DSP replay authorities. The maintained `destination` profile includes the replay test. Its offline logical/Quick-snapshot result is not real GPU pixels, live capture or scheduler evidence. Current temporal/viewport tests provide complementary coverage; Bubble's specific protection is the stored references of `Docs/Guides/Fast_Reactivity_Baselines.md`.
+**Distinguish the retired physical-host replay executable from the current deterministic offline replay.** The old
+physical host is retired and must not be restored. `tests/test_visualizer_replay.py`,
+`tools/visualizer_replay/driver.py`, `tools/visualizer_replay/floors.py` and `python -m tools.visualizer_replay` are
+**active**, test-owned post-DSP replay authorities. The maintained `destination` profile includes the replay test. Its
+offline logical/Quick-snapshot result is not real GPU pixels, live capture or scheduler evidence. Current
+temporal/viewport tests provide complementary coverage; Bubble's specific protection is the stored references of
+`Docs/Guides/Fast_Reactivity_Baselines.md`.
 
-The deterministic replay uses committed synthetic feature clips under `tests/fixtures/visualizer_replay/v1/`, **independent frozen settings** under `tests/fixtures/visualizer_frozen_settings/` and the reviewed reference at `tests/goldens/visualizer_replay/reactivity_floor.json`. Test input and reference provenance must be checked together. An old reference description such as *current authored preset zero* does not override the current test's explicit `frozen_visualizer_settings` injection or license resetting an operator-editable curated preset. Normal Godzips may omit the fixture/golden payloads; missing artifacts prevent independent recalibration from that handoff, not the operator's installed-tree test run.
+The deterministic replay uses committed synthetic feature clips under `tests/fixtures/visualizer_replay/v1/`,
+**independent frozen settings** under `tests/fixtures/visualizer_frozen_settings/` and the reviewed reference at
+`tests/goldens/visualizer_replay/reactivity_floor.json`. Test input and reference provenance must be checked together.
+An old reference description such as *current authored preset zero* does not override the current test's explicit
+`frozen_visualizer_settings` injection or license resetting an operator-editable curated preset. Normal Godzips may omit
+the fixture/golden payloads; missing artifacts prevent independent recalibration from that handoff, not the operator's
+installed-tree test run.
 
-When a current Windows replay test is RED, report the exact measured mode output, floor and case, then inspect the actual fixture, frozen input, reference provenance and current mode-owned consumer before classifying it as a stale floor or behavioral regression. For unshaped modes, zero **Spectrum bars** can be correct while the independent mode output remains active; Spline Curve (`devcurve`) `output_flux` measures its curve output, not the unused Spectrum bar shaper. Do not silently lower/reseed floors, update historic artistic snapshots or restore phantom Spectrum shaping to make the gate pass. A reviewed recalibration must demonstrate the intended behavior with test-owned inputs and retain meaningful negative controls.
+When a current Windows replay test is RED, report the exact measured mode output, floor and case, then inspect the
+actual fixture, frozen input, reference provenance and current mode-owned consumer before classifying it as a stale
+floor or behavioral regression. For unshaped modes, zero **Spectrum bars** can be correct while the independent mode
+output remains active; Spline Curve (`devcurve`) `output_flux` measures its curve output, not the unused Spectrum bar
+shaper. Do not silently lower/reseed floors, update historic artistic snapshots or restore phantom Spectrum shaping to
+make the gate pass. A reviewed recalibration must demonstrate the intended behavior with test-owned inputs and retain
+meaningful negative controls.
 
 ### 4x MSAA repeat-render noise (driver, 5 Nov 2026; was "Floor Give run-to-run noise")
 
@@ -1733,11 +2206,14 @@ They are insufficient for proving:
 
 ### Qt/QML sidecar
 
-Runtime-shaped Quick/QML evidence must inspect both `logs/screensaver.log` and `logs/screensaver_qml.log`. A missing QML sidecar means the Qt/QML evidence plane was unavailable; it cannot prove “zero QML errors.” See `Docs/Guides/Qt_QML_Observability.md`.
+Runtime-shaped Quick/QML evidence must inspect both `logs/screensaver.log` and `logs/screensaver_qml.log`. A missing QML
+sidecar means the Qt/QML evidence plane was unavailable; it cannot prove “zero QML errors.” See
+`Docs/Guides/Qt_QML_Observability.md`.
 
 ## 8. Installed and physical acceptance
 
-Installed eyes-on validation is mandatory when a change can materially affect pixels, timing, reaction, focus/input, multi-monitor ownership or GPU behavior.
+Installed eyes-on validation is mandatory when a change can materially affect pixels, timing, reaction, focus/input,
+multi-monitor ownership or GPU behavior.
 
 Examples:
 
@@ -1753,11 +2229,18 @@ A unit/static green never overrules a reproducible installed visual or interacti
 
 ## 9. Physical evidence routing
 
-This guide does not maintain a list of historically accepted checkpoints or completed visual reviews. Closed evidence belongs in `Docs/Historical_Bugs/` or the owning Guardrail/Reference document. Current tests should state **when** a physical gate is required, not preserve a diary of when one once passed.
+This guide does not maintain a list of historically accepted checkpoints or completed visual reviews. Closed evidence
+belongs in `Docs/Historical_Bugs/` or the owning Guardrail/Reference document. Current tests should state **when** a
+physical gate is required, not preserve a diary of when one once passed.
 
-Rerun a physical gate only when the changed seam can affect what that gate observes: pixels, authored reaction/timing, native focus/input, DWM/taskbar behavior, real driver/context behavior, multi-monitor ownership, or installed lifecycle. Do not rerun unrelated families merely to refresh a suite count or checkpoint label.
+Rerun a physical gate only when the changed seam can affect what that gate observes: pixels, authored reaction/timing,
+native focus/input, DWM/taskbar behavior, real driver/context behavior, multi-monitor ownership, or installed lifecycle.
+Do not rerun unrelated families merely to refresh a suite count or checkpoint label.
 
-When a native Qt/GL test needs a genuinely shown/exposed window for scene-graph/context creation, keep it invisible to the operator with `tests._invisible_windows.keep_off_screen()` (or the established equivalent) unless visibility/focus itself is the contract. Offscreen-QPA/software rendering is appropriate only when it preserves the evidence level being claimed.
+When a native Qt/GL test needs a genuinely shown/exposed window for scene-graph/context creation, keep it invisible to
+the operator with `tests._invisible_windows.keep_off_screen()` (or the established equivalent) unless visibility/focus
+itself is the contract. Offscreen-QPA/software rendering is appropriate only when it preserves the evidence level being
+claimed.
 
 ## 10. Maintenance and completion rule
 
@@ -1770,9 +2253,14 @@ When changing tests or this guide:
 5. delete obsolete whole-file tests once surviving assertions are rehomed;
 6. mark **NEEDS RUN** only for current tests that genuinely require another environment;
 7. remove NEEDS RUN only after an actual intended-environment execution;
-8. update this file in the same slice whenever test authority, maintained routing, evidence level, durability policy or operator-containment policy changes materially; do not append per-run diary entries;
+8. update this file in the same slice whenever test authority, maintained routing, evidence level, durability policy or
+   operator-containment policy changes materially; do not append per-run diary entries;
 9. put failure archaeology in Historical Bugs, not numbered checkpoint sections here;
-10. keep routine tests non-intrusive without changing selection: pure/model tests create no top-level window; compatible Qt tests use offscreen QPA; a real native/GL window that must be shown/exposed uses `tests._invisible_windows.keep_off_screen` or `WA_DontShowOnScreen`; only an explicitly physical focus/input/DWM contract may intentionally become visible or steal focus, and such a test still runs rather than being skipped merely for operator convenience;
+10. keep routine tests non-intrusive without changing selection: pure/model tests create no top-level window; compatible
+    Qt tests use offscreen QPA; a real native/GL window that must be shown/exposed uses
+    `tests._invisible_windows.keep_off_screen` or `WA_DontShowOnScreen`; only an explicitly physical focus/input/DWM
+    contract may intentionally become visible or steal focus, and such a test still runs rather than being skipped
+    merely for operator convenience;
 11. never pin what the operator or user can edit (defaults, presets, copy): derive it from its owner or assert
     structure, and mark a genuinely fixed literal `EXACT-VALUE INVARIANT:` (`Docs/Guardrails.md`).
 
@@ -1786,38 +2274,101 @@ A test-affecting slice is complete only when:
 - maintained-profile membership is valid;
 - installed/Qt/GL evidence is requested where static/headless proof cannot close the claim.
 
-Git and `Docs/Historical_Bugs/` preserve history. `Docs/TestSuite.md` should remain small enough to answer one question quickly: **what deserves trust now?**
+Git and `Docs/Historical_Bugs/` preserve history. `Docs/TestSuite.md` should remain small enough to answer one question
+quickly: **what deserves trust now?**
 
 ### Feeds family regression routing
 
-`tests/test_feed_core.py` protects feed normalization, image-optional validity, URL/magnet normalization, bounded conditional transport, last-good cache durability/backoff and endpoint-isolated CUSTOM identity. `tests/test_feed_projection.py` protects List/Grid/Compact projection and sparse per-story artwork. `tests/test_feed_runtime.py` protects generation-shared source ownership, same-endpoint deduplication, active-lease cadence recomputation, cache-first scheduling, manual refresh and retirement/callback detachment. `tests/test_feed_news.py` protects the NEWS categories discovered from the canonical feed catalog, stable provider identity, newest-first merge, publisher attribution, failure isolation, one lease per selected publisher and Settings round-trip. `tests/test_feed_custom_slots.py`, `tests/test_feed_artwork_multisource.py` and the live-artwork tests protect simultaneous CUSTOM/NEWS sources, cancellation/pruning, artwork eviction fencing and bounded warming.
+`tests/test_feed_core.py` protects feed normalization, image-optional validity, URL/magnet normalization, bounded
+conditional transport, last-good cache durability/backoff and endpoint-isolated CUSTOM identity.
+`tests/test_feed_projection.py` protects List/Grid/Compact projection and sparse per-story artwork.
+`tests/test_feed_runtime.py` protects generation-shared source ownership, same-endpoint deduplication, active-lease
+cadence recomputation, cache-first scheduling, manual refresh and retirement/callback detachment.
+`tests/test_feed_news.py` protects the NEWS categories discovered from the canonical feed catalog, stable provider
+identity, newest-first merge, publisher attribution, failure isolation, one lease per selected publisher and Settings
+round-trip. `tests/test_feed_custom_slots.py`, `tests/test_feed_artwork_multisource.py` and the live-artwork tests
+protect simultaneous CUSTOM/NEWS sources, cancellation/pruning, artwork eviction fencing and bounded warming.
 
-`tests/test_feed_terminal_outcomes.py` drives real FEEDS owner/retained-model/NEWS/gate seams with controlled worker and GUI
-faults: terminal cache/refresh/artwork/submission errors, cancellation health preservation, dispatch before/after delivery,
-IO publication fencing, throwing-consumer isolation, inline completion, late-token protection, queued NEWS busy with/without
-stories, source removal and retirement claim release. Linked NEWS artwork protects bundle continuation through the gate and
-the cooldown boundary. `test_feed_core.py` also proves persisted backoff through restart and exact deadline admission;
-runtime manual refresh must queue behind that same floor. These tests do not establish real network fairness or native painted
-fade acceptance; new operator evidence remains the nonblocking contention watchlist.
-Synchronous FEEDS fixtures must still model the production cadence contract: accepted runtime results carry a current success timestamp, failures carry a retry/backoff floor, and any test-only collapse of the inter-source stagger may remove elapsed waiting but must not bypass serialization or create a second scheduler. Do not add sleeps to make serialized NEWS tests pass.
+`tests/test_feed_terminal_outcomes.py` drives real FEEDS owner/retained-model/NEWS/gate seams with controlled worker and
+GUI faults: terminal cache/refresh/artwork/submission errors, cancellation health preservation, dispatch before/after
+delivery, IO publication fencing, throwing-consumer isolation, inline completion, late-token protection, queued NEWS
+busy with/without stories, source removal and retirement claim release. Linked NEWS artwork protects bundle continuation
+through the gate and the cooldown boundary. `test_feed_core.py` also proves persisted backoff through restart and exact
+deadline admission; runtime manual refresh must queue behind that same floor. These tests do not establish real network
+fairness or native painted fade acceptance; new operator evidence remains the nonblocking contention watchlist.
+Synchronous FEEDS fixtures must still model the production cadence contract: accepted runtime results carry a current
+success timestamp, failures carry a retry/backoff floor, and any test-only collapse of the inter-source stagger may
+remove elapsed waiting but must not bypass serialization or create a second scheduler. Do not add sleeps to make
+serialized NEWS tests pass.
 
-`tests/test_feed_f2_contract.py` is the family admission contract for **every registered FEEDS card**: every runtime descriptor is identical apart from identity, every card supports the same independent X/Y `content_extent`, the Settings section is descriptor-owned/lazy, QML owns no network/timer/remote image source, and foreground actions are HTTP/S pages or validated magnets only. `tests/test_qtquick_feed_component_load.py` is the mandatory native `QQmlComponent` compile/retained-visual gate and exercises sparse local Grid art, X/Y extent, stable child roles, real-artwork Edit proxy, authored-surface containment and widget-wide semantic flip. `tests/test_feed_custom_reflow_contract.py`, `tests/test_feed_header_parity_contract.py` and `tests/test_click_affordance_parity.py` protect freeform artwork reflow, shared header/monogram semantics and hover language. Source-string checks do not replace the native component gate.
+`tests/test_feed_f2_contract.py` is the family admission contract for **every registered FEEDS card**: every runtime
+descriptor is identical apart from identity, every card supports the same independent X/Y `content_extent`, the Settings
+section is descriptor-owned/lazy, QML owns no network/timer/remote image source, and foreground actions are HTTP/S pages
+or validated magnets only. `tests/test_qtquick_feed_component_load.py` is the mandatory native `QQmlComponent`
+compile/retained-visual gate and exercises sparse local Grid art, X/Y extent, stable child roles, real-artwork Edit
+proxy, authored-surface containment and widget-wide semantic flip. `tests/test_feed_custom_reflow_contract.py`,
+`tests/test_feed_header_parity_contract.py` and `tests/test_click_affordance_parity.py` protect freeform artwork reflow,
+shared header/monogram semantics and hover language. Source-string checks do not replace the native component gate.
 
-No deterministic FEEDS test should require live publisher access. `tools/feed_probe.py --catalog` is the separate native endpoint probe. Remaining operator-only lifecycle/visual checks are the live checklist in `Docs/Reference/Feeds.md`; there is no per-card promotion gate for already-admitted FEEDS identities; family membership is owned by the canonical FEEDS registry/configuration, not by a copied card count.
+No deterministic FEEDS test should require live publisher access. `tools/feed_probe.py --catalog` is the separate native
+endpoint probe. Remaining operator-only lifecycle/visual checks are the live checklist in `Docs/Reference/Feeds.md`;
+there is no per-card promotion gate for already-admitted FEEDS identities; family membership is owned by the canonical
+FEEDS registry/configuration, not by a copied card count.
 
 ### Steam inline imagery and disk-budget gate
 
-`tests/test_steam_followed_inline_news_artwork.py` covers complete Steam Clan image-macro removal from preview prose, up to three validated local article thumbnails, offline restart, invalid reference rejection, failed lookup negative caching, independent game/inline cache pruning, and recovery of pre-thumbnail ranked/per-game cached article rows whose preview contained image paths without image-reference fields. Assert cache-first visual metadata and full text sanitation before the affected game's next rolling-news batch, with a second offline source lifetime; fresh-news fixtures alone do not protect existing user caches. `tests/test_steam_profile_assets_events.py` additionally guards the shared Steam asset writer/pruner. Source and cache fixtures retain game news and hub click eligibility when old records have no source URL or contain a rejected article target; Qt staging verifies no extra public row publication is required for a private link revision, portable QUrl file-path identity, a responsive thumbnail rail and preview text based on the actual displayed thumbnail count. `tests/test_qtquick_games_you_follow_staging.py::test_followed_inline_article_thumbnails_keep_local_sources_and_retained_slots` is the *native* QML role/border/geometry/source-release gate; a green Python source fixture cannot certify appearance. Disk caps are per-profile/per-cache-family, not proof of an aggregate installation-wide budget.
+`tests/test_steam_followed_inline_news_artwork.py` covers complete Steam Clan image-macro removal from preview prose, up
+to three validated local article thumbnails, offline restart, invalid reference rejection, failed lookup negative
+caching, independent game/inline cache pruning, and recovery of pre-thumbnail ranked/per-game cached article rows whose
+preview contained image paths without image-reference fields. Assert cache-first visual metadata and full text
+sanitation before the affected game's next rolling-news batch, with a second offline source lifetime; fresh-news
+fixtures alone do not protect existing user caches. `tests/test_steam_profile_assets_events.py` additionally guards the
+shared Steam asset writer/pruner. Source and cache fixtures retain game news and hub click eligibility when old records
+have no source URL or contain a rejected article target; Qt staging verifies no extra public row publication is required
+for a private link revision, portable QUrl file-path identity, a responsive thumbnail rail and preview text based on the
+actual displayed thumbnail count.
+`tests/test_qtquick_games_you_follow_staging.py::test_followed_inline_article_thumbnails_keep_local_sources_and_retained_slots`
+is the *native* QML role/border/geometry/source-release gate; a green Python source fixture cannot certify appearance.
+Disk caps are per-profile/per-cache-family, not proof of an aggregate installation-wide budget.
 
-**Retained refresh and inner-shadow gate:** The native `tests/test_qtquick_games_you_follow_staging.py` exercise must distinguish locally cached third-image availability from the image source of a third *painted* frame, including a narrower two-image tile and a broad tall single-column three-image tile on the same retained model. It also checks that artwork and thumbnail contacts exist while the tile's cached frame shadow stays separate. `tests/test_qtquick_reddit_presentation.py` (both Reddit identities), `tests/test_qtquick_gmail_presentation.py` and `tests/test_qtquick_feed_component_load.py` cover real retained refresh controls and QML readiness; hover treatment and cursor require native interaction/physical evidence when that seam changes, not source-string assertions; automated source tests alone never certify the painted interaction. `tests/test_qtquick_friend_pulse_presentation.py` covers row/grid frame and avatar contact targets with unchanged authored dimensions. Preserve stable child-role identity, no new image shaders, retained shadow-direction projection and safe normal/Edit hitbox gating. The source-only Steam news tests do not establish Qt painted-state or shadow acceptance.
+**Retained refresh and inner-shadow gate:** The native `tests/test_qtquick_games_you_follow_staging.py` exercise must
+distinguish locally cached third-image availability from the image source of a third *painted* frame, including a
+narrower two-image tile and a broad tall single-column three-image tile on the same retained model. It also checks that
+artwork and thumbnail contacts exist while the tile's cached frame shadow stays separate.
+`tests/test_qtquick_reddit_presentation.py` (both Reddit identities), `tests/test_qtquick_gmail_presentation.py` and
+`tests/test_qtquick_feed_component_load.py` cover real retained refresh controls and QML readiness; hover treatment and
+cursor require native interaction/physical evidence when that seam changes, not source-string assertions; automated
+source tests alone never certify the painted interaction. `tests/test_qtquick_friend_pulse_presentation.py` covers
+row/grid frame and avatar contact targets with unchanged authored dimensions. Preserve stable child-role identity, no
+new image shaders, retained shadow-direction projection and safe normal/Edit hitbox gating. The source-only Steam news
+tests do not establish Qt painted-state or shadow acceptance.
 
 ### Games You Follow | current regression routing
 
-`tests/test_steam_games_followed_source.py`, `tests/test_steam_games_followed_projection.py`, `tests/test_steam_games_followed_g0.py`, `tests/test_steam_games_followed_news_g0.py`, `tests/test_steam_followed_shared_runtime.py` and `tests/test_games_followed_live_admission_contract.py` cover followed-set provenance, bounded newest-first source selection, durable private cache and incremental maintenance, generation/shared-owner retirement, projection and admitted runtime behavior. `tests/test_steam_games_followed_g2_staging_contract.py` protects the staging/presentation contracts although the family is now live; the filename is not a claim that the product remains unadmitted. `tests/test_steam_followed_metadata_and_artwork.py` covers durable AppID name hydration/restart/negative retry, correct attribution without title text, mixed/corrupt artwork and stale snapshots without live network. `tests/test_qtquick_games_you_follow_staging.py` exercises actual Qt/QML retained slot identity, paint-capacity equivalence, reflow, game-name projection and mixed-image rail/placeholder admission on Windows. A green automated gate still does not prove real provider language accuracy, Steam's personalized What's New parity, hardware/network cost or every live article route. Automated coverage does not certify a real provider article route. When link-routing/provider ingestion changes, use a newly refreshed syndicated story that actually carries its validated original article URL; legacy cached rows without one correctly fall back to the app news hub.
+`tests/test_steam_games_followed_source.py`, `tests/test_steam_games_followed_projection.py`,
+`tests/test_steam_games_followed_g0.py`, `tests/test_steam_games_followed_news_g0.py`,
+`tests/test_steam_followed_shared_runtime.py` and `tests/test_games_followed_live_admission_contract.py` cover
+followed-set provenance, bounded newest-first source selection, durable private cache and incremental maintenance,
+generation/shared-owner retirement, projection and admitted runtime behavior.
+`tests/test_steam_games_followed_g2_staging_contract.py` protects the staging/presentation contracts although the family
+is now live; the filename is not a claim that the product remains unadmitted.
+`tests/test_steam_followed_metadata_and_artwork.py` covers durable AppID name hydration/restart/negative retry, correct
+attribution without title text, mixed/corrupt artwork and stale snapshots without live network.
+`tests/test_qtquick_games_you_follow_staging.py` exercises actual Qt/QML retained slot identity, paint-capacity
+equivalence, reflow, game-name projection and mixed-image rail/placeholder admission on Windows. A green automated gate
+still does not prove real provider language accuracy, Steam's personalized What's New parity, hardware/network cost or
+every live article route. Automated coverage does not certify a real provider article route. When link-routing/provider
+ingestion changes, use a newly refreshed syndicated story that actually carries its validated original article URL;
+legacy cached rows without one correctly fall back to the app news hub.
 
 ### Sphere drag momentum / wallpaper ban ownership (R129)
 
-`tests/test_visualizer_view_orbit.py` protects Sphere presentation-clock inertia, finite settle/cancel and pose persistence boundaries, including preset rebase without held keys. `tests/test_image_bans.py` protects zero-ban no-lookup admission, hashed sentinel restart/clear, local-vs-remote canonical identity, queue skipping, preview/peek and all-banned termination, plus context-menu routing. Both require the operator's Windows Qt runtime before reporting a green gate; pure local source/execution probes are not real Quick/GL acceptance. The R128 focused result (140 pass) predates these modifications.
+`tests/test_visualizer_view_orbit.py` protects Sphere presentation-clock inertia, finite settle/cancel and pose
+persistence boundaries, including preset rebase without held keys. `tests/test_image_bans.py` protects zero-ban
+no-lookup admission, hashed sentinel restart/clear, local-vs-remote canonical identity, queue skipping, preview/peek and
+all-banned termination, plus context-menu routing. Both require the operator's Windows Qt runtime before reporting a
+green gate; pure local source/execution probes are not real Quick/GL acceptance. The R128 focused result (140 pass)
+predates these modifications.
 
 ## 2026-10-13 Neon Lake (`shockwave_grid`) terrain continuation / camera checkpoint
 
@@ -1834,7 +2385,17 @@ in the musical validation loop alongside test-owned synthetic replay fixtures.
 
 ### Neon Lake sky/GL continuity and glow gate
 
-`tests/test_neon_glow_and_sky_composition.py` asserts closed canonical Glow bucket ownership, dependent visibility, conservative celestial orbit headroom, continuous sky-before-depth ordering and matching colour/emission opacity subtraction, plus deterministic, bounded visible panorama beat-star selection. `tests/test_neon_skyline_occlusion_and_starscape.py`, `tests/test_neon_skyline_and_preset_retirement.py` and `tests/test_neon_lake_landscape_extension.py` protect the accepted terrain-triangle skyline, actual continuation lattice and retired Edge styles without freezing operator-authored Preset 1 numbers. These are structural/mathematical tests, not proof of raster alpha correctness or musical presentation. After a GODZIP apply, use the project `.venv` and no environment-variable commands. Windows GPU inspection must include full/partial-alpha background, terrain skyline and rear horizon at low and high tilt, star events against quiet/loud recorded clips, and Sun/Moon halo with and without active audio. Preserve the operator's local real-music recordings at `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` alongside synthetic replays.
+`tests/test_neon_glow_and_sky_composition.py` asserts closed canonical Glow bucket ownership, dependent visibility,
+conservative celestial orbit headroom, continuous sky-before-depth ordering and matching colour/emission opacity
+subtraction, plus deterministic, bounded visible panorama beat-star selection.
+`tests/test_neon_skyline_occlusion_and_starscape.py`, `tests/test_neon_skyline_and_preset_retirement.py` and
+`tests/test_neon_lake_landscape_extension.py` protect the accepted terrain-triangle skyline, actual continuation lattice
+and retired Edge styles without freezing operator-authored Preset 1 numbers. These are structural/mathematical tests,
+not proof of raster alpha correctness or musical presentation. After a GODZIP apply, use the project `.venv` and no
+environment-variable commands. Windows GPU inspection must include full/partial-alpha background, terrain skyline and
+rear horizon at low and high tilt, star events against quiet/loud recorded clips, and Sun/Moon halo with and without
+active audio. Preserve the operator's local real-music recordings at
+`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` alongside synthetic replays.
 
 ### Neon Lake horizon, sky and celestial acceptance
 
@@ -1868,71 +2429,158 @@ a live recovery queue. New EB work enters `Current_Plan.md` only as a concrete r
 
 `tests/test_extruded_bubble_shader_contract.py` is dependency-free and can run as
 `python tests/test_extruded_bubble_shader_contract.py` outside Qt; it checks that each authored vertex varying
-assignment has an output declaration in its own vertex stage, including the `vOpacity` bead-fade varying.
-The operator observed `clusters vertex shader compile failed ... undefined variable "vOpacity"`, caused by
-stray `vOpacity = 1.0` in both the cluster and particle vertex shaders. The source candidate removes only
-those two assignments. A temporary offscreen Mesa 4.5/GLSL 450 compatibility check linked all nine authored
-production pairs after version substitution and an unused shared vertex derivative substitution; this is
-**not** an OpenGL 4.6/NVIDIA production admission. The operator subsequently reported 26 focused tests passed in 5.90 s and rendering works on Windows
-after that fix. Verify **all preset** shader compile/link and complete full render passes, first-frame
-preparation, resize and clean release on Windows before moving this blocker from `[~]` to `[x]`.
-Do not collapse, delete or overwrite any Extruded Bubble §10/§11 physical failure or its acceptance details.
+assignment has an output declaration in its own vertex stage, including the `vOpacity` bead-fade varying. The operator
+observed `clusters vertex shader compile failed ... undefined variable "vOpacity"`, caused by stray `vOpacity = 1.0` in
+both the cluster and particle vertex shaders. The source candidate removes only those two assignments. A temporary
+offscreen Mesa 4.5/GLSL 450 compatibility check linked all nine authored production pairs after version substitution and
+an unused shared vertex derivative substitution; this is **not** an OpenGL 4.6/NVIDIA production admission. The operator
+subsequently reported 26 focused tests passed in 5.90 s and rendering works on Windows after that fix. Verify **all
+preset** shader compile/link and complete full render passes, first-frame preparation, resize and clean release on
+Windows before moving this blocker from `[~]` to `[x]`. Do not collapse, delete or overwrite any Extruded Bubble §10/§11
+physical failure or its acceptance details.
 
 ### Extruded Bubble recovery acceptance (historical record)
 
-Previously attempted near-field identity/lifetime and world-fixed orbit mapping are **retained as rejected
-source history**: the operator found those added bubbles distracting and initially focused. The current
-implementation spawns no separate near-field shells. A normal large bubble can enter shared near DoF
-only when its actual depth and authored focus admit it. Also retain shader-managed
-bead-chain opacity/curvature/width, integrated travel for bead motion and surface ripple phase, and the typed opt-in
-DirectionMapper midline (`tests/test_visual_controls.py`). The first energy-travel correction did not pass: the
-operator saw idle movement FASTER than playback. Retest the current music-integrated ambient/surface phase
-and 5× stream-distance bead climb; do not call phase-rate assertions visual acceptance. The normal Windows focused tests require PySide6/OpenGL
-and the local test fixtures; absence of those dependencies in an external analysis container is not a failing
-product result. Require a real shader compile/link, premultiplied transparency/defocus verification and a motion
-review at quiet/first onset/sustained/decay on all seven presets. The existing local real-music recordings at
-`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` remain evidence; no replay
-was performed here. Do not mark the renderer's visual fidelity, independent near-field authoring, ray response,
-settings retirement, or breathing fixed from source-only or synthetic validation.
+Previously attempted near-field identity/lifetime and world-fixed orbit mapping are **retained as rejected source
+history**: the operator found those added bubbles distracting and initially focused. The current implementation spawns
+no separate near-field shells. A normal large bubble can enter shared near DoF only when its actual depth and authored
+focus admit it. Also retain shader-managed bead-chain opacity/curvature/width, integrated travel for bead motion and
+surface ripple phase, and the typed opt-in DirectionMapper midline (`tests/test_visual_controls.py`). The first
+energy-travel correction did not pass: the operator saw idle movement FASTER than playback. Retest the current
+music-integrated ambient/surface phase and 5× stream-distance bead climb; do not call phase-rate assertions visual
+acceptance. The normal Windows focused tests require PySide6/OpenGL and the local test fixtures; absence of those
+dependencies in an external analysis container is not a failing product result. Require a real shader compile/link,
+premultiplied transparency/defocus verification and a motion review at quiet/first onset/sustained/decay on all seven
+presets. The existing local real-music recordings at
+`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` remain evidence; no replay was performed
+here. Do not mark the renderer's visual fidelity, independent near-field authoring, ray response, settings retirement,
+or breathing fixed from source-only or synthetic validation.
 
 
 ### Extruded Bubble wake-emitter ownership and micro-glass gate (2026-10-19, `[~]`)
 
-`python tests/test_extruded_bubble_wake_contract.py` is a dependency-free *contract* test for live/retiring stable emitter identity, pop/compaction stability, source-head-to-tail fade parameters, reset and zero-parent cases, and a scene-lit microglass branch. `tests/test_extruded_bubble_shader_contract.py` protects vertex/fragment outputs. The 9 production shader pairs must also be compiled and linked with the actual Windows OpenGL 4.6 renderer; Mesa GLSL 4.50 compatibility linking is **not** native acceptance. Fixed buffers remain bounded to 2× `MAX_BUBBLES`, and retired sources must be consumed only by the existing simulation and immutable frame seam; no extra clocks, GPU random emitter authority or leaked GL resources.
+`python tests/test_extruded_bubble_wake_contract.py` is a dependency-free *contract* test for live/retiring stable
+emitter identity, pop/compaction stability, source-head-to-tail fade parameters, reset and zero-parent cases, and a
+scene-lit microglass branch. `tests/test_extruded_bubble_shader_contract.py` protects vertex/fragment outputs. The 9
+production shader pairs must also be compiled and linked with the actual Windows OpenGL 4.6 renderer; Mesa GLSL 4.50
+compatibility linking is **not** native acceptance. Fixed buffers remain bounded to 2× `MAX_BUBBLES`, and retired
+sources must be consumed only by the existing simulation and immutable frame seam; no extra clocks, GPU random emitter
+authority or leaked GL resources.
 
-At the time of this recovery record, these checks could not override the then-confirmed full-mode reactivity failure. Bead shimmer must be assessed while moving under shafts in Presets 1/7; wake termination must be filmed at pop, fuse, surface exit and ordinary disappearance, with the dissolution marching from its travel-facing end backward. The still-open fused-cluster near DoF must have its own real-driver camera/Focus/Aperture acceptance. Use `Docs/Reference/Extruded_Bubble/Target.md` and the dedicated investigation ledger when reproducing a related regression; do not reinterpret historical source checks as visual acceptance. Preserve real-music playback evidence at `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` as well as synthetic replay fixtures.
+At the time of this recovery record, these checks could not override the then-confirmed full-mode reactivity failure.
+Bead shimmer must be assessed while moving under shafts in Presets 1/7; wake termination must be filmed at pop, fuse,
+surface exit and ordinary disappearance, with the dissolution marching from its travel-facing end backward. The
+still-open fused-cluster near DoF must have its own real-driver camera/Focus/Aperture acceptance. Use
+`Docs/Reference/Extruded_Bubble/Target.md` and the dedicated investigation ledger when reproducing a related regression;
+do not reinterpret historical source checks as visual acceptance. Preserve real-music playback evidence at
+`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` as well as synthetic replay fixtures.
 
 ### Extruded Bubble: negative source probes versus physical acceptance (2026-10-19)
 
-Native investigation evidence and reproducible tooling now live in the Extruded Bubble failure ledger §6 and
-Harness Index → Extruded Bubble forensic tools. The `anything_mixed2` positive 2D/EB comparison, same-frame GPU
-zero-swell intervention and production control probes are diagnostic evidence, **not new green acceptance tests**.
-The pre-recovery Sustained Response consumer was dead; the current band-path candidate requires native validation. Idle means gently collapsed/resting, not an oscillator.
-Legacy seam/no-visible-wrap/constant-projected-radius tests cannot establish world invariance or correct perspective.
-This paragraph records the historical pre-acceptance state. EB is now accepted; preserve these falsifiers as regression tools and reopen only the specific reproduced defect.
+Native investigation evidence and reproducible tooling now live in the Extruded Bubble failure ledger §6 and Harness
+Index → Extruded Bubble forensic tools. The `anything_mixed2` positive 2D/EB comparison, same-frame GPU zero-swell
+intervention and production control probes are diagnostic evidence, **not new green acceptance tests**. The pre-recovery
+Sustained Response consumer was dead; the current band-path candidate requires native validation. Idle means gently
+collapsed/resting, not an oscillator. Legacy seam/no-visible-wrap/constant-projected-radius tests cannot establish world
+invariance or correct perspective. This paragraph records the historical pre-acceptance state. EB is now accepted;
+preserve these falsifiers as regression tools and reopen only the specific reproduced defect.
 
-- [~] `tools/extruded_bubble_source_audit.py` is a **read-only diagnostic with expected negative findings** (camera-origin relocation, projected size cancellation, alpha-as-radius and double Particles Range). Run it as an investigation, **not** in the green test suite, and do not relabel its documented violations as passing assertions.
-- [~] `test_extruded_bubble_renderer.py::test_a_bubble_keeps_its_share_of_the_view_at_any_depth_and_fades_by_shrinking` currently **asserts the wrong product behavior**, and `test_turning_a_full_circle_never_wraps_a_bubble_on_screen` permits camera-dependent world relocations because it only measures onscreen seam continuity. These are **false visual oracles**; neither is proof of proper 3D perspective, material birth/death fade or fixed world-space orbit. When rebuilding camera/opacity, replace these with identity-stable physical coordinates and actual pixel/opacity measures; preserve the old failure history.
-- [~] A playback capture-capable agent or the operator must observe full-res images/video of a constant snapshot while turning the camera, and a fixed camera through quiet→onset→sustained→silence. Sample tracked IDs, projected radius, opacity, stream heading, rays and emission across several presets. Do not equate live `get_musical_intensity`/onset wiring or snapshot scalars with perceived reactivity: the user reports **no visible large/mid breathing at all**. Preserve all open EB checklists and mutable presets.
-- [~] Micro-glass shader performance requires A/B capture on the **pre-micro-glass** and current full trees through the native core (`tools/overhead_baseline.py`; the Python capture `extruded_bubble_capture.py --passes` went with the Python renderer) with identical clip/Settings/size/tier, plus warmed-frame total GPU median/p90 and source call counts where available. Required at 1672×941 and 2560×1440, notably dense beads and Presets 1/7; compare both image quality (some chains shimmer) and costs. Rendering quality and GPU budget remain **unmeasured**, regardless of pass/link success. Source audit and source-only math do not justify a performance conclusion.
+- [~] `tools/extruded_bubble_source_audit.py` is a **read-only diagnostic with expected negative findings**
+      (camera-origin relocation, projected size cancellation, alpha-as-radius and double Particles Range). Run it as an
+      investigation, **not** in the green test suite, and do not relabel its documented violations as passing
+      assertions.
+- [~] `test_extruded_bubble_renderer.py::test_a_bubble_keeps_its_share_of_the_view_at_any_depth_and_fades_by_shrinking`
+      currently **asserts the wrong product behavior**, and `test_turning_a_full_circle_never_wraps_a_bubble_on_screen`
+      permits camera-dependent world relocations because it only measures onscreen seam continuity. These are **false
+      visual oracles**; neither is proof of proper 3D perspective, material birth/death fade or fixed world-space orbit.
+      When rebuilding camera/opacity, replace these with identity-stable physical coordinates and actual pixel/opacity
+      measures; preserve the old failure history.
+- [~] A playback capture-capable agent or the operator must observe full-res images/video of a constant snapshot while
+      turning the camera, and a fixed camera through quiet→onset→sustained→silence. Sample tracked IDs, projected
+      radius, opacity, stream heading, rays and emission across several presets. Do not equate live
+      `get_musical_intensity`/onset wiring or snapshot scalars with perceived reactivity: the user reports **no visible
+      large/mid breathing at all**. Preserve all open EB checklists and mutable presets.
+- [~] Micro-glass shader performance requires A/B capture on the **pre-micro-glass** and current full trees through the
+      native core (`tools/overhead_baseline.py`; the Python capture `extruded_bubble_capture.py --passes` went with the
+      Python renderer) with identical clip/Settings/size/tier, plus warmed-frame total GPU median/p90 and source call
+      counts where available. Required at 1672×941 and 2560×1440, notably dense beads and Presets 1/7; compare both
+      image quality (some chains shimmer) and costs. Rendering quality and GPU budget remain **unmeasured**, regardless
+      of pass/link success. Source audit and source-only math do not justify a performance conclusion.
 
 
 
 ### Extruded Bubble full-dynamic reactivity negative controls (2026-10-19, `[~]`)
 
-`& .\.venv\Scripts\python.exe tests\test_extruded_bubble_full_dynamic_audio.py` runs without Qt, user Settings or GPU. It holds scalar musical intensity at 1.000 while exercising *different* bass/mid/high bands from the shared original-Bubble feed and tests the **source-only** resulting separated large/mid swells, ray/stream/emission fields, single Particles Range ownership and zero constant sine in the production band path. These tests must NOT be interpreted as visible breathing: the previous scalar-only numerical tests were green while the operator saw nothing. **The full-dynamic candidate itself has now ALSO FAILED an operator real-display retest (`logs3a0d4fa1176.zip`)**: large and small bubbles still show no meaningful music-driven growth/shrinkage; maximum Sensitivity or enabling Dynamic Floor gives only a small, rapid, repeating, musically unrelated pulse. All tested reactivity (idle/live, streams, beads, rays and emission) is still `[~] COMPLETELY FUCKED`. Neither the successful test, the presence of bass/mid/high input, nor source-side radius deltas permit a downgrade to partial success. Scalar-only fixture branches have been retired; tests now provide the production band tuple and do not manufacture idle sine pulses. Real clips are in `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`; require real input features matched to actual rendered 3D pixels by operator or offscreen/capture-capable agent. Dynamic Floor must not be necessary for breathing; maximum Sensitivity and Dynamic Floor are diagnostic toggles only and the current pulsing behavior with them is an **explicit negative acceptance case**. For any new mode-dependent CPU work, verify no additional clock/timer, source reader or permanent dormant cost.
+`& .\.venv\Scripts\python.exe tests\test_extruded_bubble_full_dynamic_audio.py` runs without Qt, user Settings or GPU.
+It holds scalar musical intensity at 1.000 while exercising *different* bass/mid/high bands from the shared
+original-Bubble feed and tests the **source-only** resulting separated large/mid swells, ray/stream/emission fields,
+single Particles Range ownership and zero constant sine in the production band path. These tests must NOT be interpreted
+as visible breathing: the previous scalar-only numerical tests were green while the operator saw nothing. **The
+full-dynamic candidate itself has now ALSO FAILED an operator real-display retest (`logs3a0d4fa1176.zip`)**: large and
+small bubbles still show no meaningful music-driven growth/shrinkage; maximum Sensitivity or enabling Dynamic Floor
+gives only a small, rapid, repeating, musically unrelated pulse. All tested reactivity (idle/live, streams, beads, rays
+and emission) is still `[~] COMPLETELY FUCKED`. Neither the successful test, the presence of bass/mid/high input, nor
+source-side radius deltas permit a downgrade to partial success. Scalar-only fixture branches have been retired; tests
+now provide the production band tuple and do not manufacture idle sine pulses. Real clips are in
+`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`; require real input features matched to
+actual rendered 3D pixels by operator or offscreen/capture-capable agent. Dynamic Floor must not be necessary for
+breathing; maximum Sensitivity and Dynamic Floor are diagnostic toggles only and the current pulsing behavior with them
+is an **explicit negative acceptance case**. For any new mode-dependent CPU work, verify no additional clock/timer,
+source reader or permanent dormant cost.
 
-Settings timeout independent gate: the 2026-10-19 `logs3a0d4fa1175.zip` has a failed Settings barrier with **one `QuickDisplayVisualizerOwner` Python root**, but *no* remaining QObject/resource/thread/subscription. Run opt-in diagnostic product to obtain failure-only `[LIFECYCLE_BARRIER][PYTHON_OWNER_REFS]` snapshots, then isolate the precise strong reference; test repeated 3D preset change → Settings → reopen/restart transitions without weakening the barrier. Keep fused near-DoF, camera world-space relocation, real opacity fades and micro-glass GPU performance separately open.
+Settings timeout independent gate: the 2026-10-19 `logs3a0d4fa1175.zip` has a failed Settings barrier with **one
+`QuickDisplayVisualizerOwner` Python root**, but *no* remaining QObject/resource/thread/subscription. Run opt-in
+diagnostic product to obtain failure-only `[LIFECYCLE_BARRIER][PYTHON_OWNER_REFS]` snapshots, then isolate the precise
+strong reference; test repeated 3D preset change → Settings → reopen/restart transitions without weakening the barrier.
+Keep fused near-DoF, camera world-space relocation, real opacity fades and micro-glass GPU performance separately open.
 
-`tools/extruded_bubble_source_audit.py` is still a **negative** CPU diagnostic for camera, opacity, true perspective and bead-direction faults. Its old double-Range *failure* is historical; its emission field must now report the **single-Range source candidate** while remaining `[~]` until pixels prove it.
+`tools/extruded_bubble_source_audit.py` is still a **negative** CPU diagnostic for camera, opacity, true perspective and
+bead-direction faults. Its old double-Range *failure* is historical; its emission field must now report the
+**single-Range source candidate** while remaining `[~]` until pixels prove it.
 
 ### Extruded Bubble: frame-trace evidence and full-dynamic pixel-value capture gate (`logs3a0d4fa1177.zip`, `[~]`)
 
-- [~] **Decode existing trace, do not pretend it contains bubble geometry.** With the supplied `screensaver_frame_trace.bin` extracted to a local file, run `& .\.venv\Scripts\python.exe tools\frame_trace_report.py <full-path-to-extracted-screensaver_frame_trace.bin>`. This repo decoder reports 614,364 records, 15,012 logical publications, 12,693 Quick syncs, 12,245 draws/swaps and 11,572 audio-analysis pairs; screen-1 lifecycle-aware steady median 11.503 ms, p99 19.202 ms, 23 gaps >25 ms, max 124.832 ms. Its ~348.70-s monotonic span includes lifecycle and possible unrendered intervals. Frame trace v1 tracks timestamps/event/revision/aux rather than real bass/mid/high, per-ID radii, instance attributes or pixel appearance. Never infer FPS from minute-bucket counts across lifecycle windows, or classify this as accepted reactivity.
-- [~] **Prove mode config and per-feature ownership independently.** Crosscheck the archived `screensaver_spotify_vis.log` `[VIS_TECH_CONFIG] mode=extruded_bubble` lines with actual Settings-model/typed Range and capture at each logical publication. The archived 02:25–02:30 run includes Sensitivity 2.160, 0.910, 0.770, 2.070 and Dynamic Floor-on, all without accepted visual changes. A technical-config line is not evidence that final `Breathing`, `Small Pulse`, stream, rays or particle uniform reached a GPU draw. Confirm per-source playback/generation/activation identity; do not use an extra audio-reader or timer.
-- [~] **Use actual radius custody.** `extruded_bubble_traces.py` now provides required `body_bands` and uses stable population class rather than radius thresholds, but its default-control population mean remains illustrative only. `snapshot.breath` is the kick follower; signed per-object `swell` is the offset from nominal radius. Use `extruded_bubble_forensics` for actual input/Range/per-ID nominal and current radius, packed instances, view depth and first-order projected radius plus paired native pixels. The basic capture's `capture.json` has scalars/count/GPU/images, not this complete custody chain.
-- [~] **Matched visual A/B is the actual admission gate.** On Windows with native Qt/OpenGL 4.6 and real recorded music in `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`, use `tools/waveform_studio_capture.py --mode extruded_bubble --clip <clip> --size 1672x941 --preset 1` as the offscreen image path (native core; the Python `extruded_bubble_capture.py` went with the Python renderer), and repeat for other clips/Presets 7, fixed camera and fixed operator-authored Settings; it is not by itself a per-bubble trace. Add explicit opt-in, bounded matching band/instance/pixel diagnostics and a contact/video artifact. Run silence→onset→sustained→release with Dynamic Floor off, then Floor-on as **failed-behavior comparison only**, and normal versus extreme Sensitivity. Compare the original accepted 2D Bubble's response as a reference, without editing it. Require large/small per-ID pixel-size/opacity series, ray ROI variation, water/bead movement in pixels/s, speck count/intensity and first loss-of-response stage. **Only operator approval or visual-agent capture evidence can resolve `[~]`**; synthetics alone are known false positives.
-- [~] **Independent failures/budgets remain nonnegotiable.** Camera world-wrap/29.49-unit relocation, false perspective, radius-as-opacity birth/death, bead direction, fused-cluster near DoF, source-retirement wakes and micro-glass shimmer continue to contaminate image tests and retain their detailed target/ledger requirements. Compare micro-glass A/B warmed GPU pass and whole-frame median/p90 at 1672×941 and 2560×1440 and watch source-read CPU tick cost. Separately obtain Settings failure-only owner-referrer attribution for the retained `QuickDisplayVisualizerOwner`; do not relax the lifecycle barrier. When a concrete EB regression is reopened, acceptance evidence belongs in that focused target/investigation record rather than a chronological progress log. The `[~]` markers in this historical checkpoint record the state at that time; they do not reopen the accepted baseline by themselves.
+- [~] **Decode existing trace, do not pretend it contains bubble geometry.** With the supplied
+      `screensaver_frame_trace.bin` extracted to a local file, run
+      `& .\.venv\Scripts\python.exe tools\frame_trace_report.py <full-path-to-extracted-screensaver_frame_trace.bin>`.
+      This repo decoder reports 614,364 records, 15,012 logical publications, 12,693 Quick syncs, 12,245 draws/swaps and
+      11,572 audio-analysis pairs; screen-1 lifecycle-aware steady median 11.503 ms, p99 19.202 ms, 23 gaps >25 ms, max
+      124.832 ms. Its ~348.70-s monotonic span includes lifecycle and possible unrendered intervals. Frame trace v1
+      tracks timestamps/event/revision/aux rather than real bass/mid/high, per-ID radii, instance attributes or pixel
+      appearance. Never infer FPS from minute-bucket counts across lifecycle windows, or classify this as accepted
+      reactivity.
+- [~] **Prove mode config and per-feature ownership independently.** Crosscheck the archived
+      `screensaver_spotify_vis.log` `[VIS_TECH_CONFIG] mode=extruded_bubble` lines with actual Settings-model/typed
+      Range and capture at each logical publication. The archived 02:25–02:30 run includes Sensitivity 2.160, 0.910,
+      0.770, 2.070 and Dynamic Floor-on, all without accepted visual changes. A technical-config line is not evidence
+      that final `Breathing`, `Small Pulse`, stream, rays or particle uniform reached a GPU draw. Confirm per-source
+      playback/generation/activation identity; do not use an extra audio-reader or timer.
+- [~] **Use actual radius custody.** `extruded_bubble_traces.py` now provides required `body_bands` and uses stable
+      population class rather than radius thresholds, but its default-control population mean remains illustrative only.
+      `snapshot.breath` is the kick follower; signed per-object `swell` is the offset from nominal radius. Use
+      `extruded_bubble_forensics` for actual input/Range/per-ID nominal and current radius, packed instances, view depth
+      and first-order projected radius plus paired native pixels. The basic capture's `capture.json` has
+      scalars/count/GPU/images, not this complete custody chain.
+- [~] **Matched visual A/B is the actual admission gate.** On Windows with native Qt/OpenGL 4.6 and real recorded music
+      in `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`, use
+      `tools/waveform_studio_capture.py --mode extruded_bubble --clip <clip> --size 1672x941 --preset 1` as the
+      offscreen image path (native core; the Python `extruded_bubble_capture.py` went with the Python renderer), and
+      repeat for other clips/Presets 7, fixed camera and fixed operator-authored Settings; it is not by itself a
+      per-bubble trace. Add explicit opt-in, bounded matching band/instance/pixel diagnostics and a contact/video
+      artifact. Run silence→onset→sustained→release with Dynamic Floor off, then Floor-on as **failed-behavior
+      comparison only**, and normal versus extreme Sensitivity. Compare the original accepted 2D Bubble's response as a
+      reference, without editing it. Require large/small per-ID pixel-size/opacity series, ray ROI variation, water/bead
+      movement in pixels/s, speck count/intensity and first loss-of-response stage. **Only operator approval or
+      visual-agent capture evidence can resolve `[~]`**; synthetics alone are known false positives.
+- [~] **Independent failures/budgets remain nonnegotiable.** Camera world-wrap/29.49-unit relocation, false perspective,
+      radius-as-opacity birth/death, bead direction, fused-cluster near DoF, source-retirement wakes and micro-glass
+      shimmer continue to contaminate image tests and retain their detailed target/ledger requirements. Compare
+      micro-glass A/B warmed GPU pass and whole-frame median/p90 at 1672×941 and 2560×1440 and watch source-read CPU
+      tick cost. Separately obtain Settings failure-only owner-referrer attribution for the retained
+      `QuickDisplayVisualizerOwner`; do not relax the lifecycle barrier. When a concrete EB regression is reopened,
+      acceptance evidence belongs in that focused target/investigation record rather than a chronological progress log.
+      The `[~]` markers in this historical checkpoint record the state at that time; they do not reopen the accepted
+      baseline by themselves.
 
 
 ### Extruded Bubble contracted-rest and recorded-response gates (2026-10-20 candidate)
@@ -2005,10 +2653,11 @@ Aim, actual arrow events, closed hydration and normalization before synchronous 
 These do not establish whole-field idle readability, actual compositor drag feel or performance neutrality.
 
 Production renderer observations require invariant shell/wake/union/proxy uploads and world stream during camera
-changes. GPU generator readback independently protects chain/snow/wake positions/radii against pose/pixel changes,
-and glowing specks must occupy the shared fixed volume rather than the former origin-biased radial halo. Prepared
-frames still must compile/allocate nothing through yaw/tilt/zoom. These are bounded architecture/consumer gates;
-at this historical checkpoint, operator glass volume, glow/debris/fog, depth hierarchy, density, cadence and physical musical acceptance remained open.
+changes. GPU generator readback independently protects chain/snow/wake positions/radii against pose/pixel changes, and
+glowing specks must occupy the shared fixed volume rather than the former origin-biased radial halo. Prepared frames
+still must compile/allocate nothing through yaw/tilt/zoom. These are bounded architecture/consumer gates; at this
+historical checkpoint, operator glass volume, glow/debris/fog, depth hierarchy, density, cadence and physical musical
+acceptance remained open.
 
 The clean-body response gate pairs identical continuous bands with/without onset events to reject event-tail size
 inflation while retaining event light/motion. It also challenges changing vocals under held bass, continuity around
@@ -2029,7 +2678,12 @@ From the repository root on native Windows, use the short targeted command:
 py -3.14 -m pytest -q tests/test_extruded_bubble_flight_keyboard_native.py
 ```
 
-The first file constructs all EB visual-control descriptors using real Qt and checks full Shift+A/D flight routing. The second constructs the actual Settings page and expands every lazy bucket while asserting bucket registration, catching callback exceptions that may otherwise only print to stderr. This is a narrow crash gate, **not** a lifecycle/visual acceptance. On a repeat of `describe` line 361 compare the launched app's source/build with the actual R31/R32 Godzip: R30 had the failing line at 361, R31 at 363. Preserve strict retirement barrier and do not rerun chunked suite for this issue.
+The first file constructs all EB visual-control descriptors using real Qt and checks full Shift+A/D flight routing. The
+second constructs the actual Settings page and expands every lazy bucket while asserting bucket registration, catching
+callback exceptions that may otherwise only print to stderr. This is a narrow crash gate, **not** a lifecycle/visual
+acceptance. On a repeat of `describe` line 361 compare the launched app's source/build with the actual R31/R32 Godzip:
+R30 had the failing line at 361, R31 at 363. Preserve strict retirement barrier and do not rerun chunked suite for this
+issue.
 
 ### EB-R33 quiet→loud Range authority audit (`[~]`, no visual acceptance)
 
@@ -2045,7 +2699,8 @@ The focused native + logical Settings gate (only if needed):
 py -3.14 -m pytest -q tests/test_extruded_bubble_flight_keyboard_native.py tests/test_extruded_bubble_range_energy_audit.py
 ```
 
-This documents all nine current EB Range consumers. A green source probe neither means the left/right handles correspond literally to silent/full output nor means visual reactivity or lifecycle passed. No full chunked suite requested.
+This documents all nine current EB Range consumers. A green source probe neither means the left/right handles correspond
+literally to silent/full output nor means visual reactivity or lifecycle passed. No full chunked suite requested.
 
 ### Extruded Bubble SCENE throughput
 
@@ -2068,10 +2723,10 @@ physical mixed-DPI monitor movement.
 `test_visualizer_control_hints.py` crosses canonical defaults/model, cached scene projection, deferred General
 save/flush/disk reload/reset, initial/new-display mode admission, lazy roots and actual retained QML hover/clicks.
 Native tests cover expiry inside, internal motion, actual menu coverage, Ctrl suppression, re-entry, disabled/
-hidden/mode observer retirement and Loader QObject lifetime. The image adds no input hitbox. RCC freshness and
-immutable asset hashes protect the packaged thicker artwork; a packed-byte receipt precedes source-input cleanup.
-Representative large/small90% hint and General captures in `Evidence/2026-10-23_3d_control_hint/` use production
-retained QML over a frozen EB background; they cannot accept live EB scene/idle appearance or installed/mixed-DPI behavior.
+hidden/mode observer retirement and Loader QObject lifetime. The image adds no input hitbox. RCC freshness and immutable
+asset hashes protect the packaged thicker artwork; a packed-byte receipt precedes source-input cleanup. Representative
+large/small90% hint and General captures in `Evidence/2026-10-23_3d_control_hint/` use production retained QML over a
+frozen EB background; they cannot accept live EB scene/idle appearance or installed/mixed-DPI behavior.
 
 Root connected validation:45 focused hint, glyph, retained hover/input, glow/settings and RCC checks pass;
 resource freshness verifies182 current assets. Operator visual acceptance remains open.
@@ -2135,11 +2790,43 @@ exception must not strand an existing exclusive owner in its pressed state.
 ### EB shared direct-light gain
 
 `test_extruded_bubble_light_gain_gpu.py` executes the production particle vertex and real scene/uniform mapping:
-zero-strength ambient, linear direct delta, Surface strength1 parity, physical Deep particle direction and
-CPU-lit proxy bypass. World-GPU tests additionally cover ordinary subpixel, stable bead and marine-snow glints, retaining ambient and
-opacity. Renderer-upload checks protect specks1/proxies0 admission. Investigation §61 records exact prior-source
-P1/P7 native scope. These do not prove positional distance falloff, physical emitter size or final preset fidelity.
+zero-strength ambient, linear direct delta, Surface strength1 parity, physical Deep particle direction and CPU-lit proxy
+bypass. World-GPU tests additionally cover ordinary subpixel, stable bead and marine-snow glints, retaining ambient and
+opacity. Renderer-upload checks protect specks1/proxies0 admission. Investigation §61 records exact prior-source P1/P7
+native scope. These do not prove positional distance falloff, physical emitter size or final preset fidelity.
 
 ### Current operator-authored-state prohibition (2026-10-23)
 
-All behavior tests must use test-owned configurations or current dynamically resolved authorities. A test asserting the present contents of a curated preset (or current mutable Settings) as its expected artistic state is invalid. See the [Test durability guide](Guides/Test_Durability.md).
+All behavior tests must use test-owned configurations or current dynamically resolved authorities. A test asserting the
+present contents of a curated preset (or current mutable Settings) as its expected artistic state is invalid. See the
+[Test durability guide](Guides/Test_Durability.md).
+
+## State that leaks between tests in one process (open, seven known cases)
+
+(Moved from `Current_Plan.md` item 6, 12 Dec 2026; the plan keeps one root-cause box.)
+
+State that leaks between tests in one process: one root-cause box (lead, 7 and 28 Nov; each test passes alone). (1) With
+pytest's `tmp_path_retention_policy = failed`,
+`test_3d_curated_preset_ownership.py::...promotes_missing_owned_temporal_and_profile_keys...[shockwave_grid]` (0.7 vs
+0.23) and two or three `test_settings_dialog.py` tab-restore tests fail, so something process-scoped keeps a path into
+an earlier test's `tmp_path` (a cached preset tree or storage root; the setting was reverted). (2)
+`test_qtquick_child_lock_scene.py::test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry` fails
+after the 80 files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (`customLayoutClose-clock` visible
+but not enabled). (3)
+`test_qtquick_system_audio_osd.py::test_osd_colour_inheritance_respects_active_widget_theme_and_authored_overrides`
+fails after `test_visualizers_fullscreen_mode_pill.py` (Widget Theme state leaks). (4)
+`test_a_latched_button_reads_clearly_inset` and
+`test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) fail in a
+related-files run; predecessor unknown, so reopen with the chunked suite's log naming the test that ran before them; the
+4.5 floor is not touched. Find the earlier tests that leave process state, give each test its own root and fix it at
+that owner. (5) `tests/test_waveform_pulse_rim.py::test_pulse_rim_off_is_pixel_identical_to_the_light_pass_without_it`
+and
+`tests/test_qtquick_ordinary_widget_host.py::test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers`
+fail only inside one long same-process run (2,413 tests over 14 minutes);
+`tests/test_qtquick_startup_reveal.py::test_startup_reveal_primes_zero_then_completes_at_one_once` failed the same way
+in a 4,407-test run, and a 4,529-test one-process run showed twelve more of this kind; they pass alone. (6)
+`tests/test_qtquick_context_menu.py` fails after `tests/test_qtquick_custom_layout_owner.py` in one process, and the
+same pairing turns three `tests/test_visualizer_direct_gestures.py` tests red (Alt-wheel / Alt-drag gestures never
+begin). (7) The combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail
+actions, Media projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the
+plan is this box.

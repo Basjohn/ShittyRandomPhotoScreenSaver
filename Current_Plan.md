@@ -223,7 +223,6 @@ Checklist
   identical, pixels first differing at drawn frame 3; `logs/pytest_chunked/20261212_095309_f396ecee`, batch 15). Both
   pass alone. It is the next side defect to chase: find which path draws a frame from another input at the harness's
   frame edge (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion.
-- [ ] The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -631,30 +630,10 @@ Checklist
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
 - [ ] State that leaks between tests in one process: one root-cause box (lead, 7 and 28 Nov; each test passes alone).
-  (1) With pytest's `tmp_path_retention_policy = failed`,
-  `test_3d_curated_preset_ownership.py::...promotes_missing_owned_temporal_and_profile_keys...[shockwave_grid]` (0.7 vs
-  0.23) and two or three `test_settings_dialog.py` tab-restore tests fail, so something process-scoped keeps a path into
-  an earlier test's `tmp_path` (a cached preset tree or storage root; the setting was reverted). (2)
-  `test_qtquick_child_lock_scene.py::test_child_lock_is_reset_adjacent_default_locked_and_does_not_retire_geometry`
-  fails after the 80 files that name `themes_tab`/`widgets_tab_defaults`/`widget_descriptors` (`customLayoutClose-clock`
-  visible but not enabled). (3)
-  `test_qtquick_system_audio_osd.py::test_osd_colour_inheritance_respects_active_widget_theme_and_authored_overrides`
-  fails after `test_visualizers_fullscreen_mode_pill.py` (Widget Theme state leaks). (4)
-  `test_a_latched_button_reads_clearly_inset` and
-  `test_real_link_button_uses_state_ink_for_checked_text_and_lock_icon_offscreen` (4.48 against 4.5) fail in a
-  related-files run; predecessor unknown, so reopen with the chunked suite's log naming the test that ran before them;
-  the 4.5 floor is not touched. Find the earlier tests that leave process state, give each test its own root and fix it
-  at that owner. (5)
-  `tests/test_waveform_pulse_rim.py::test_pulse_rim_off_is_pixel_identical_to_the_light_pass_without_it` and
-  `tests/test_qtquick_ordinary_widget_host.py::test_refresh_transition_clock_coalesces_arbitrary_simultaneous_consumers`
-  fail only inside one long same-process run (2,413 tests over 14 minutes);
-  `tests/test_qtquick_startup_reveal.py::test_startup_reveal_primes_zero_then_completes_at_one_once` failed the same way
-  in a 4,407-test run, and a 4,529-test one-process run showed twelve more of this kind; they pass alone. (6)
-  `tests/test_qtquick_context_menu.py` fails after `tests/test_qtquick_custom_layout_owner.py` in one process, and the
-  same pairing turns three `tests/test_visualizer_direct_gestures.py` tests red (Alt-wheel / Alt-drag gestures never
-  begin). (7) The combined 33-file scene/display run fails four tests that pass alone (Achievement Pulse config, Gmail
-  actions, Media projection, baseline theme material): active Widget Theme state. Every other copy of this defect in the
-  plan is this box.
+  The seven known cases (a path kept into an earlier `tmp_path`, Widget Theme state, long same-process runs, a Quick
+  context-menu pairing) are listed in `Docs/TestSuite.md`, "State that leaks between tests in one process". Find the
+  earlier tests that leave process state, give each test its own root and fix it at that owner. Every other copy of this
+  defect in the plan is this box.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14, AC-15 and AC-16 (same checklist).
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report,
@@ -862,12 +841,11 @@ Checklist
     core resolve (nearest, and QRhi's resolve at a run's end) and each capture, opt-in with the timer (no queries and
     no work when it is off: `core/diagnostics` rule), reported per scope in the content's state and the frame trace;
     a GPU-free test of the scope list and a harness check that the scopes sum to the surface's time within 5%.
-  - [ ] Locate the capture step's 4x cost on Vulkan at 4K on a quiet GPU (`nvidia-smi` recorded with the figures),
-    by scope: the nearest pass reading the multisampled D32F, the depth's layout switch (shader read to attachment,
-    rule C's prime) before the second run, the second run's load of the multisampled attachments, the second colour
-    resolve. Each candidate gets a harness control that removes it (with its pixels judged) before any fix.
-  - [ ] Fix what the scopes show, if it brings Vulkan's 4K 4x minus 1x to the Python path's or below with parity
-    exact and validation clean; otherwise the figure and its cause go to the lead with the operator's look question
+  - [ ] Locate the capture step's 4x cost on Vulkan at 4K on a quiet GPU (`nvidia-smi` recorded with the figures) by
+    scope (the nearest pass reading the multisampled D32F, the depth's layout switch before the second run, the second
+    run's load of the multisampled attachments, the second colour resolve), each candidate with a harness control that
+    removes it, then fix what the scopes show: if Vulkan's 4K 4x minus 1x reaches the Python path's or below with exact
+    parity and clean validation, done; otherwise the figure and cause go to the lead with the operator's look question
     (4K defaulting to fewer samples).
 - [ ] N3.3 leftovers: checkpoint audit 5's findings that D16's "As built after checkpoint audit 5" leaves to the plan
   (still open in source):
@@ -889,27 +867,21 @@ Checklist
   addresses, Qt 6.12) is logged once, so a lost device on a user's machine is diagnosable. The pipeline cache,
   device-loss and release-timing designs are built (research N3 sections 10 to 12; R-268 for the `qqpc_vulkan` file).
   Open from checkpoint audit 11 (`Docs/Future_Work/Checkpoint_Audits_Nov21.md`):
-  - [ ] A real loss injection cannot reach: on a really lost device Qt's own renderer rebuild may fail, and Qt then
-    retries without the scene-graph invalidation the replacement listens for, so no replacement is made. Mesh
-    readiness, M1 and M2 on Qt's threaded loop and L2 are proved at ABI 50 (`native_core/n3_6/20261129_order2_abi50/`).
-  - [ ] The window record reads Qt's QRhi device as 0 right after a threaded-loop re-initialisation; read it at the
-    next frame (C++, next ABI round), then restore `device_loss_check`'s `qrhi_rebuilt_on_the_new_device` check.
-  - [ ] `host_check.py`'s window round puts its invisible window on the default screen: move it to a secondary
-    screen, or skip with that reason, as `device_loss_check`'s window rounds do (never Display 0).
-  - [ ] M3: one rebuild round crosses a loss on one mode (a mode program with storage, a scene target, bloom and
-    meshes). Each frame after the loss equals the frame before it.
-  - [ ] L1: `rhi_owned.h` states that a wrapper is retired before its QRhi, always: `deleteLater` on a never-created
-    wrapper after its QRhi went is a use-after-free in Qt 6.12. `device_loss_check.py` proves that no core wrapper is
-    live after `sceneGraphInvalidated`.
-  - [ ] L3: a failed cache-file commit is a reported skip, not red in `pipeline_cache_by_rule`, and the plan's "last
-    writer wins" says "some writer wins". Run the real-blob round trip when the job QRhi's first pipeline, or the first
-    raw `VkPipelineCache`, exists.
-  - L5: at each Qt upgrade, recheck `QQuickRenderControlPrivate::resetRhi` against Qt source: its signature, and
-    that `initialize()` reassigns `QQuickWindowPrivate::rhi`.
-  - [ ] L6: the parent box's lazy creation, mode-switch release, pre-built and gradually warmed pipelines, and P2
-    working-set/GPU-memory rerun are still open.
-  - [ ] OpenGL windows get no automatic `qqpc_opengl` cache file either (R-268's side finding); left for NF, where
-    OpenGL stops being the default.
+  - [ ] A real loss injection cannot reach: on a really lost device Qt's own renderer rebuild may fail and retry
+    without the scene-graph invalidation the replacement listens for, so no replacement is made. Mesh readiness, M1, M2
+    and L2 are proved at ABI 50 (`native_core/n3_6/20261129_order2_abi50/`).
+  - [ ] The window record reads Qt's QRhi device as 0 right after a threaded-loop re-initialisation: read it at the next
+    frame (C++, next ABI round), then restore `device_loss_check`'s `qrhi_rebuilt_on_the_new_device` check.
+  - [ ] `host_check.py`'s window round puts its invisible window on the default screen: use a secondary screen or skip
+    with that reason (never Display 0).
+  - [ ] M3: one rebuild round crosses a loss on one mode (storage program, scene target, bloom, meshes); each frame
+    after the loss equals the frame before it.
+  - [ ] L1, L3, L5, L6: `device_loss_check.py` proves no core wrapper is live after `sceneGraphInvalidated` (wrappers
+    retire before their QRhi); a failed cache-file commit is a reported skip ("some writer wins"), with the real-blob
+    round trip once the job QRhi's first pipeline or the first raw `VkPipelineCache` exists; at each Qt upgrade recheck
+    `QQuickRenderControlPrivate::resetRhi` against Qt source; the parent box's lazy creation, mode-switch release,
+    gradual warm-up and P2 working-set rerun stay open. OpenGL windows get no `qqpc_opengl` cache file either (R-268's
+    side finding; left for NF).
 - [ ] N3.7 The orientation and quarter-turn contract (the scene frame's rotation in the composite) and the
   Expanded Visualizer's display-size targets at 4K (the M6 budget).
 
@@ -1494,52 +1466,25 @@ Checklist
     choices once this lands.
   - [ ] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
-  - [ ] **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
-    inventory](Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
-    independent Settings/widget/fullscreen surfaces, then give missing eligible elements typed roles **where the
-    element genuinely has an authored surface/ink purpose**, especially the Media Control Bar (distinct from the Media
-    card), volume child, branded headers, seekbar track/fill and overlay controls. Seed every new role with the
-    **effective visual value the element renders today**, including existing style overrides, so the default unified
-    theme is visually unchanged unless the operator explicitly requests a change. Preserve fullscreen Now Playing’s
-    two fill-opacity biases as neutral-zero adjustments on the resolved Normal semantic alpha, not new standalone
-    colour authority or preset metadata. Preserve shared renderer/semantic ownership and per-element
-    inheritance/Normal overrides; avoid indiscriminate material passes for decorative lines, tiny fills or
-    already-correct surfaces. Prove baseline parity with before/after pixels before re-authoring aesthetics.
-  - [ ] **Media application-volume child border thickness becomes semantic at M4 (operator, 19 Nov):** introduce an
-    authored, typed `media.volume.outline.width` thickness role shared by both the vertical track and its filled-level
-    outline, and use the current **2.5 logical px** as the unified-theme baseline. The Widgets → Media → Volume
-    Control **Outline Width** setting, added before M4, must then become an explicit override of that role; an
-    untouched/default value must inherit the theme instead of freezing all users at 2.5 px. Preserve non-default
-    user-authored widths across migration, including zero (intentional no outline). Keep the material-border 20% alpha
-    adjustment and the single-stroke clipping behavior independent of thickness. Confirm round-trip, theme
-    switch/reset, DPI scaling, both alignment sides, Normal/material states and no new renderer or capture.
-  - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
-    border: colour, thickness, surface) has an overarching semantic, and each element (a widget's border, the volume
-    child's outline) may carry an optional sub-semantic that takes authority for that element when provided.
-    - [ ] Design check first: resolve the hierarchy once, at theme load and on change, into flat per-element values,
-      so drawing reads one value with no per-frame lookup chain. Record the cost (zero recurring work) and the
-      precedence: element sub-semantic, then role semantic, then theme default, then user Style Override where exposed.
-    - [ ] Defaults: no sub-semantic is authored where today's look comes from the role. Where an element differs today,
-      its sub-semantic reproduces that, so the regenerated themes render as now (pixel comparison per theme).
-  - [ ] **Theme-authored legibility guard per eligible surface:** evaluate a typed semantic on/off (and inheritance
-    precedence) for the guard/legibility panel, resolving theme default -> user Style Override if that component
-    exposes one -> material child, with no duplicate shader or capture. Defaults mirror **current effective
-    per-component states**: the ordinary Media card keeps its guard; the volume child and Media Control Bar do not
-    have theirs restored by accident. Do not apply a global switch that disables guards on unrelated cards or
-    sacrifices necessary contrast; prove light/dark/bright-scene ink accessibility and independently configurable
-    card/child guards.
-  - [ ] Regenerate curated themes semantically into the new format; preserving old bundled .srtheme/.srwtheme pairs
-    byte-for-byte is not required. Retire the duplicate catalogues/mirror sync after accepted projection. Convert
-    user-authored themes and Custom values in a bounded one-time importer where possible; otherwise back up the
-    originals and report a safe fallback. No silent deletion of personal files. Author the colour fixes in the same pass
-    (theme authoring, no solver change): the accents whose corrected text ink collapses toward the card text (Royal
-    Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender, Tungsten Blues,
-    Lantern Grove and Riviera Dusk keep 61-70 %;
-    `.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`), the accent as a graphic
-    under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Blues 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
-    Smoke Quartz 2.59, Riviera Dusk 2.67, Forest Rose 2.89, Nordic Signal 2.89), and the raw linked Widget Theme roles
-    that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report
-    keeps the failing roles, because runtime ink correction does not make a raw mirror export pass).
+  - [ ] **Semantic completeness alongside unification (operator, 18 Nov):** typed roles for the elements that
+    genuinely have an authored surface/ink purpose (the Media Control Bar, volume child, branded headers, seekbar
+    track/fill, overlay controls), each seeded with today's effective value so the default theme is visually unchanged,
+    proved by before/after pixels before any re-authoring; fullscreen Now Playing's two fill-opacity biases stay neutral
+    zero adjustments. Detail: `Docs/Architecture/Settings_Theme_Architecture.md`, "M4 Unified Appearance Theme".
+  - [ ] **Media application-volume child border thickness becomes semantic (operator, 19 Nov):** a typed
+    `media.volume.outline.width` role (baseline the current 2.5 logical px) that the Widgets -> Media -> Volume Control
+    Outline Width setting then overrides; an untouched value inherits the theme, non-default widths (zero included)
+    survive migration.
+  - [ ] **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow:** resolved once at theme load
+    and on change into flat per-element values (zero recurring work; precedence element, role, theme default, user
+    Style Override), no sub-semantic authored where today's look comes from the role.
+  - [ ] **Theme-authored legibility guard per eligible surface:** a typed on/off with the same precedence, defaults
+    mirroring each component's current guard state; no global switch, no duplicate shader or capture.
+  - [ ] Regenerate the curated themes semantically into the new format (old bundled pairs need not be byte-identical);
+    retire the duplicate catalogues and mirror sync after accepted projection; convert user themes and Custom values in
+    a bounded one-time importer or back them up (no silent deletion); author the colour fixes in the same pass (the
+    accent-collapse and sub-3:1 accents on eight dark themes and the raw Widget Theme roles failing
+    `tools/theme_legibility.py`; figures in the same section).
   - [ ] Prove dark/light/material themes, Settings, Context Menu, Media and ordinary widgets; neutral and non-neutral
     surface/border bias, border width/curves, flat/material fallback, DPR 100 and 150%, real bright/dark
     backgrounds, hot selection, legibility and no extra underlay capture. The M3 material-border pass and native
