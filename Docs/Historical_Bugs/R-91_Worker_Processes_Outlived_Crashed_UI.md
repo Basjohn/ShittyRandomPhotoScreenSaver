@@ -28,10 +28,13 @@ was gone.
 `BaseWorker` checks `multiprocessing.parent_process().is_alive()` (a zero-timeout wait on the parent handle)
 on each empty poll and exits cleanly.
 
+Superseded 12 Dec (R-284): the zero-timeout poll became a blocking wait on the request pipe and the parent's sentinel,
+and the watch moved to `core/process/parent_watch.py` for every child (the FEEDS parser's pool child had none).
+
 ## Regression Coverage
 
-`tests/test_worker_parent_death.py` — an intermediate parent `os._exit()`s; the real worker process must
-disappear.
+`tests/test_worker_parent_death.py` — since R-284 a real supervised parent with every worker role and the FEEDS
+parser child is hard-killed; every child must end within 5 s (with a negative control).
 
 ## Validation
 

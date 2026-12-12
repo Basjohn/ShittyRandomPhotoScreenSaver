@@ -47,9 +47,8 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
 - [ ] **AC-13 ThreadManager and worker hygiene** (A-20 + A-22 + A-21 + unrelated defects 5 and 6). Severity low,
   reward low, effort S-M. **Confirmed:** `core/threading/manager.py:638-639` sizes COMPUTE at `cpu_count - 1` (23 on
   the operator's machine) against two real submitters and a two-lane cap; `_ui_diagnostics["delivered_by_generation"]`
-  (`:48, 303, 323`) gains an entry per generation and is never pruned; `core/process/workers/base.py:94,171` wakes
-  idle IMAGE / IMAGE_PREFETCH workers 10x/s (`POLL_TIMEOUT_S = 0.1`) and `core/process/supervisor.py:281` the listener
-  4x/s, displays off included; `engine/display_manager.py:5923` schedules the one untagged, owner-less lambda (Dashboard
+  (`:48, 303, 323`) gains an entry per generation and is never pruned; `core/process/supervisor.py:281` wakes the
+  listener 4x/s, displays off included; `engine/display_manager.py:5923` schedules the one untagged, owner-less lambda (Dashboard
   Reddit flush). Cancellation note: `_prune_cancelled_single_shot_generation` (`manager.py:125-133`) forgets a
   cancelled generation once its timers drain, and Settings cancels only single-shots (the dialog generation's
 `cancel_scheduled_single_shots`: `engine_handlers._open_settings_after_runtime_destroyed` on the older route, and
@@ -59,10 +58,11 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
   generation's leases are revoked at the same edge and it can never lease again, so such a late callback still cannot
   reach a service.
   - **Fix:** size COMPUTE from the real need (`min(4, displays * 2)`, documented in `Spec.md`); prune
-    `delivered_by_generation` with the queued/scheduled counters once a cancelled generation is idle; workers wait on
-    `multiprocessing.connection.wait([queue._reader, parent.sentinel])` with no timeout; tag the Reddit flush lambda.
+    `delivered_by_generation` with the queued/scheduled counters once a cancelled generation is idle; tag the Reddit
+    flush lambda. (The idle worker wake-ups landed with R-284, 12 Dec: `BaseWorker` blocks on its request pipe and the
+    parent's sentinel with no timeout; `Spec.md` → Lifecycle → Worker processes die with their parent.)
   - **Regression bar:** the pool limit is bounded with `os.cpu_count` monkeypatched to 64; after N cancelled idle
-    generations `len(delivered_by_generation)` stays bounded; a worker idle for 2 s loops ≤ 2 times (about 20 today).
+    generations `len(delivered_by_generation)` stays bounded.
   - **Landed 7 Nov (one slice):** only the terminal manager cancels every pending `single_shot`. `ThreadManager.shutdown`
     called the global `cancel_all_scheduled_single_shots()` for any manager, so a Settings/CONFIG helper manager's
     shutdown cancelled other owners' delayed callbacks. The runtime engine's manager is now `terminal_owner=True` and

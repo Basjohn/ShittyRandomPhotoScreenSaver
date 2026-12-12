@@ -17,6 +17,8 @@ import multiprocessing as mp
 from threading import Lock
 from typing import Final
 
+from core.process.parent_watch import exit_with_parent
+
 from .models import FeedDocument
 from .parser import FeedParseError, parse_feed_bytes
 from .transport import FeedHttpResponse
@@ -60,9 +62,12 @@ class FeedParseProcess:
             if executor is None:
                 # Spawn on every platform so tests and production exercise the
                 # same isolation contract and never inherit the Qt interpreter.
+                # The pool child blocks in the stdlib call queue with no hook,
+                # so it ends itself when this process dies (R-284).
                 executor = ProcessPoolExecutor(
                     max_workers=_MAX_WORKERS,
                     mp_context=mp.get_context("spawn"),
+                    initializer=exit_with_parent,
                 )
                 self._executor = executor
             return executor

@@ -292,7 +292,8 @@ Use selected profile/API cases with explicit capability limits and separately at
     Scene3D reflection/target/trails/stream/compute, Neon Lake, native image lifetime, burn, shockwave):
     judge on a real GPU, never loosen;
   - container environment: proxy variables and no IPv6 (`test_network_*`, `test_feed_dns_stall`), PID 1 does
-    not reap zombies (`test_worker_parent_death`);
+    not reap zombies (`test_worker_parent_death`; its 12 Dec rewrite for R-284 counts a zombie as ended, so rerun it
+    there before keeping it on this list);
   - a failed real-window test followed by another real window can segfault under llvmpipe
     (`test_visualizer_plain_orbit.py`; reproduces on `main`).
   At an admitted milestone, rerun the balanced two-worker suite (`tools/linux_pytest.py --chunked --jobs 2`)

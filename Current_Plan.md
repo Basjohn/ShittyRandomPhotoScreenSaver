@@ -274,6 +274,11 @@ Checklist
   loop also waits on `multiprocessing.parent_process().sentinel` and exits when it signals. On Windows, the supervisor
   could add a Job object with KILL_ON_JOB_CLOSE. Proof: a test kills a supervised parent and asserts its workers end
   within a bound.
+  - [~] Candidate (12 Dec): branch `worktree-agent-a7f5b95b1fc0da803`, commit in the branch log (R-284). The orphan
+    was the FEEDS parser's `ProcessPoolExecutor` child (the supervisor roles already ended via R-91's poll). One
+    watch, `core/process/parent_watch.py`, on the parent's sentinel: `BaseWorker` waits on its pipe and the sentinel
+    (no timeout), the pool child exits through its initializer. No Job object (`Spec.md` → Lifecycle → Worker
+    processes die with their parent). Bar: `tests/test_worker_parent_death.py` with its negative control.
 - [ ] 13.3 The one pause owner (design section 3, decisions 1-4).
   - Every trigger enters and leaves through it. Settings' park and fade become its `settings_session` reason with no
     change of behaviour or timing.
