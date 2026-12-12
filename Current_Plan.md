@@ -269,16 +269,19 @@ Checklist
       record of GUI-thread costs each called fixed (R-104, R-262, R-267; operator, 12 Dec: "every time it has
       supposedly been fixed"). Equal holds in Sphere and Neon Lake without a gap do not clear it: a hold is not GUI
       time.
-  - Blind spot (read from source, 12 Dec): Settings opens a lifecycle window at its session's start
-    (`engine/settings_session.py:1215`, `engine/engine_handlers.py:341`). Only the replacement's reveal closes it.
-    The stall sampler (`core/performance/gui_stall_sampler.py`) disarms inside it and watches only Visualizer GUI
-    wakes, which Settings parks. No GUI stall during a Settings or Studio session has ever been sampled, so a Feeds
-    stall there was invisible after every fix.
-  - Attribute before any fix. The sampler's owner gains an opt-in GUI-thread heartbeat for the Settings session: the
-    GUI thread's stack when it misses its heartbeat by over 150 ms, and the stall's length. It stays one sampler, and
-    the operator's lifecycle rule (startup and teardown are not stall points) is kept. Then, on the hidden harness:
-    - Waveform three times with Feeds on and three times with every Feeds widget off;
-    - Sphere twice as the control.
+  - Not sampled, by design. The operator's rule (29 Sep, `046862cf3`): startup and teardown are lifecycle windows, not
+    stall points.
+    - Since L1 (5 Dec), the window spans the whole Settings session: it opens at the start
+      (`engine/settings_session.py:1215`) and closes at the replacement's reveal.
+    - Inside it the stall sampler (`core/performance/gui_stall_sampler.py`) stays silent. That keeps teardown spikes
+      and the parked Visualizer's stopped wakes out of the warnings. The rule and its suppression stay.
+    - Its cost: no GUI stall during a Settings or Studio session has been sampled, so a Feeds stall there could not
+      show after any of its fixes.
+  - Attribute before any fix, without touching the rule:
+    - The sampler's owner gains an opt-in heartbeat for attribution runs only: the GUI thread's stack when it misses
+      its heartbeat by over 150 ms, and the stall's length. It writes its own log and never warns or counts.
+    - Then, on the hidden harness: Waveform three times with Feeds on and three times with every Feeds widget off;
+      Sphere twice as the control.
 
     The fix goes where the stacks point. 13.2s's 791 ms first open is attributed by the same runs.
   - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
