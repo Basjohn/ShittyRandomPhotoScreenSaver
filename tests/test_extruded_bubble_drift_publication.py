@@ -38,12 +38,12 @@ def test_published_knot_decisions_are_the_references_own_on_every_tick():
 def test_step_records_carry_the_reduced_angles_and_the_travel_pair():
     for families, steps, _knots in long_log("wander", 20, HOUR, emission=(.1, .2)):
         record = unpack_steps(steps)[-1]
-        t, travel = float(record[R["phase"]]), float(record[R["travel"]])
+        t, travel = float(record[R["phase"]]), float(record[R["cloud_travel"]])
         for name, rate in zip(_ANGLES, PHASE_RATES):
             angle = record[R[name]]
             assert np.float32(angle) == angle and abs(angle) < 2 * math.pi + 1e-6
             assert abs(math.sin(angle) - math.sin(t * rate)) < 1e-6
-        high, low = record[R["travel_high"]], record[R["travel_low"]]
+        high, low = record[R["cloud_travel_high"]], record[R["cloud_travel_low"]]
         assert np.float32(high) == high and np.float32(low) == low
         assert abs(high + low - travel) <= travel * 2. ** -47
         for family in families:

@@ -186,7 +186,7 @@ def opened(qt_app, settings_manager, monkeypatch):
 def _drags(controller):
     """(name, begin, moves, release, changed) for every drag-capable property of the schema: each ``moves`` item is one
     pointer move (a frame follows it); ``changed`` says whether the release holds another value than before."""
-    from ui.studio.schema import COLOUR, GRADIENT, QUIET_PEAK, SCALAR
+    from ui.studio.schema import COLOUR, GRADIENT, RANGE, SCALAR
     from ui.studio.session import read_path
     bridge, session = controller.bridge, controller.session
     plans = []
@@ -195,9 +195,9 @@ def _drags(controller):
             current = read_path(controller.evaluation_values(), prop.path)
         except (KeyError, IndexError, TypeError):
             continue                                  # an unused optional element (hidden; nothing to drag)
-        if prop.instrument in (SCALAR, QUIET_PEAK):
-            for endpoint in ((0, 1) if prop.instrument == QUIET_PEAK else (0,)):
-                start = float(current[endpoint] if prop.instrument == QUIET_PEAK else current)
+        if prop.instrument in (SCALAR, RANGE):
+            for endpoint in ((0, 1) if prop.instrument == RANGE else (0,)):
+                start = float(current[endpoint] if prop.instrument == RANGE else current)
                 end = prop.minimum if start - prop.minimum > prop.maximum - start else prop.maximum
                 steps = [start + (end - start) * k / 4.0 for k in (1, 2, 3, 4)]
                 plans.append((f"{prop.id}[{endpoint}]", prop,

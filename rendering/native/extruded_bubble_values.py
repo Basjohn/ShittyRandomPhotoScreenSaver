@@ -322,8 +322,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "uBeadSize": float(parameter(parameters, "extruded_bubble_bead_size"))
         * (0.9 + 0.2 * max(0.0, min(1.0, float(state.level)))),
         "uChainFill": chain_fill, "uChainActivity": float(state.chain_activity), "uSnowFill": snow_fill,
-        "uFizzFill": fizz_fill, "uBeadTravel": eb._BEAD_CLIMB * float(state.travel),
-        "uSnowDrift": eb._SNOW_CARRY * float(state.travel), "uSnowCount": snow, "uFizzPer": fizz_per,
+        "uFizzFill": fizz_fill, "uBeadTravel": eb._BEAD_CLIMB * float(state.microbubble_travel),
+        "uSnowDrift": eb._SNOW_CARRY * float(state.particle_travel), "uSnowCount": snow, "uFizzPer": fizz_per,
         "uWakeCount": wake_count, "uTrailTime": float(state.motion_phase)}
     share, brightness = speck_amount(state.emission)
     glow_react = max(0.0, min(1.0, float(parameter(parameters, "extruded_bubble_particle_glow_reactivity"))))
@@ -332,7 +332,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     speck_values = {
         **drift, "uSpecks": brightness, "uSpeckBloom": float(knobs["speck_bloom"]) * glow,
         "uParticleActivity": idle, "uParticleRadiusShare": 0.25 + 0.75 * idle, "uStreamWorld": stream,
-        "uStreamAcross": across, "uSpeckTravel": eb._SPECK_CARRY * float(state.travel), "uSceneFaces": faces}
+        "uStreamAcross": across, "uSpeckTravel": eb._SPECK_CARRY * float(state.particle_travel), "uSceneFaces": faces}
 
     pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
     values: dict[str, dict[str, Any]] = {}

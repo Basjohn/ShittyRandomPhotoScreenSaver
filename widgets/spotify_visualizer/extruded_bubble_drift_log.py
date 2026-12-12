@@ -1,10 +1,11 @@
 """Extruded Bubble's free-drift step log: what the GPU drift solver integrates, published by the logical tick.
 
 The logical tick no longer integrates the free chains, marine snow and specks. Each tick it records one step
-(``STEP_FIELDS``: dt, motion phase, travel, stream speed, each family's signed drift amount, the cloud counts and
+(``STEP_FIELDS``: dt, motion phase, each layer's travel and speed (the chains ride the microbubbles', snow and specks
+the particles': each the stream's speed times its Reactivity), each family's signed drift amount, the cloud counts and
 the field basis) and keeps the last ``STEP_HISTORY`` of them. The float64 work the GPU must not do is done here,
-once per step: the field's growing phase arguments reduced mod 2 pi and travel split into a float pair (fields of
-the step), and each free chain's knot decision (``KnotDecisions``: the reference's own ``KnotClock``), kept beside
+once per step: the field's growing phase arguments reduced mod 2 pi and the clouds' travel split into a float pair
+(fields of the step), and each free chain's knot decision (``KnotDecisions``: the reference's own ``KnotClock``), kept beside
 the steps as ``knots`` (``chain_rows`` ``KNOT_DECISION`` records per step). Each active family carries an immutable
 ``DriftFamily`` descriptor: its stable seeded geometry, which changes only when its geometry is edited (a new
 ``revision`` that continues from the previous one) or grows. The renderer applies every step it has not applied,
@@ -26,12 +27,13 @@ from widgets.spotify_visualizer.extruded_bubble_drift import DRIFT_DIRECTIONS, P
 from widgets.spotify_visualizer.extruded_bubble_material_paths import PATH_NODES, SEED_STEPS, KnotClock
 
 FAMILIES = ("chains", "snow", "specks")
-STEP_FIELDS = ("serial", "dt", "phase", "travel", "speed", "kind",
+STEP_FIELDS = ("serial", "dt", "phase", "chain_travel", "chain_speed", "cloud_travel", "cloud_speed", "kind",
                "amount_chains", "amount_snow", "amount_specks", "count_snow", "count_specks", "chain_rows",
                "direction_x", "direction_y", "direction_z", "across_x", "across_y", "across_z",
                "depth_x", "depth_y", "depth_z", "origin_x", "origin_y", "origin_z",
-               # Published for the GPU, exactly float32 values: t x PHASE_RATES mod 2 pi, and travel's float pair.
-               "angle_wander", "angle_wander_2", "angle_deep", "angle_swish", "travel_high", "travel_low")
+               # Published for the GPU, exactly float32 values: t x PHASE_RATES mod 2 pi, and the clouds' travel's
+               # float pair.
+               "angle_wander", "angle_wander_2", "angle_deep", "angle_swish", "cloud_travel_high", "cloud_travel_low")
 STEP_FLOATS = len(STEP_FIELDS)
 STEP_INDEX = {name: index for index, name in enumerate(STEP_FIELDS)}
 STEP_HISTORY = 128  # ~1.4 s of logical ticks: a render gap longer than this restarts drift (a lifecycle event)
@@ -175,23 +177,26 @@ class DriftLog:
         knots = (live.knots if live is not None else KnotDecisions()) if name == "chains" else None
         self._live[name] = _Live(descriptor, key, lifetime_of(geometry), None, live is not None, knots)
 
-    def record(self, *, dt, phase, travel, speed, kind, amounts, counts, chain_rows, direction, across, depth_axis,
+    def record(self, *, dt, phase, chain, cloud, kind, amounts, counts, chain_rows, direction, across, depth_axis,
                origin) -> None:
-        """Close this tick: publish one step and the live descriptors."""
+        """Close this tick: publish one step and the live descriptors. ``chain`` and ``cloud``: the (travel, speed)
+        the chains and the clouds (snow, specks) ride."""
         self.serial += 1
         if not self._live:
             self.families, self.steps = (), b"".join(self._steps) if self._steps else b""
             self.knots = b"".join(self._knots) if self._knots else b""
             return
-        high, low = float_pair(travel)
-        row = np.array((self.serial, dt, phase, travel, speed, float(DRIFT_DIRECTIONS.index(kind)),
+        (chain_travel, chain_speed), (cloud_travel, cloud_speed) = chain, cloud
+        high, low = float_pair(cloud_travel)
+        row = np.array((self.serial, dt, phase, chain_travel, chain_speed, cloud_travel, cloud_speed,
+                        float(DRIFT_DIRECTIONS.index(kind)),
                         amounts.get("chains", 0.0), amounts.get("snow", 0.0), amounts.get("specks", 0.0),
                         counts.get("snow", 0), counts.get("specks", 0), chain_rows,
                         *direction, *across, *depth_axis, *origin, *reduced_angles(phase), high, low),
                        dtype=np.float64)
         chains = self._live.get("chains")
         self._steps.append(row.tobytes())
-        self._knots.append(chains.knots.step(chains.descriptor.source, chain_rows, travel, speed, dt,
+        self._knots.append(chains.knots.step(chains.descriptor.source, chain_rows, chain_travel, chain_speed, dt,
                                              amounts.get("chains", 0.0)) if chains is not None else b"")
         self.families = tuple(self._live[name].descriptor for name in FAMILIES if name in self._live)
         self.steps = b"".join(self._steps)
@@ -200,8 +205,8 @@ class DriftLog:
     def zero_gain(self, name: str, travel: float, zero: bool) -> bool:
         """Track a family whose signed drift is zero; True once it holds no displacement and can retire.
 
-        Every knot/mote has recycled (and restarted from zero) once the stream has carried it a full lifetime
-        since the drift reached zero; an edited family keeps a phase offset and never retires this way."""
+        Every knot/mote has recycled (and restarted from zero) once its layer has carried it a full lifetime
+        (``travel``: the family's own layer travel) since the drift reached zero; an edited family keeps a phase offset and never retires this way."""
         live = self._live[name]
         if not zero:
             live.zero_from = None
@@ -323,7 +328,9 @@ def chain_inputs(source, rows: int, travel: float, speed: float):
 
 def _reference_step(name, family, paths, record) -> bytes:
     r = STEP_INDEX
-    dt, travel, speed = float(record[r["dt"]]), float(record[r["travel"]]), float(record[r["speed"]])
+    layer = "chain" if name == "chains" else "cloud"
+    dt, travel, speed = (float(record[r["dt"]]), float(record[r[f"{layer}_travel"]]),
+                         float(record[r[f"{layer}_speed"]]))
     amount = float(record[r[f"amount_{name}"]])
     if name == "chains":
         base, spans, travel, speed, phases = chain_inputs(family.source, int(record[r["chain_rows"]]), travel, speed)

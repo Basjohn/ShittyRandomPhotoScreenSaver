@@ -20,7 +20,7 @@ from PySide6.QtQml import QQmlPropertyMap
 
 from core.logging.logger import get_logger
 from ui.studio.adapter import PREVIEW_PENDING, RECORDED, StudioFixture, StudioModeAdapter
-from ui.studio.schema import CHOICE, COLOUR, COUNT, GRADIENT, QUIET_PEAK, SCALAR, SHAPE, SWITCH, StudioProperty
+from ui.studio.schema import CHOICE, COLOUR, COUNT, GRADIENT, RANGE, SCALAR, SHAPE, SWITCH, StudioProperty
 from ui.studio.session import CanonicalStore, StudioEditSession, read_path
 from ui.studio.transport import StudioTransport
 
@@ -585,7 +585,7 @@ class StudioBridge(QObject):
             value = read_path(values, prop.path)
         except (KeyError, IndexError, TypeError):
             return False, None
-        if prop.instrument == QUIET_PEAK:
+        if prop.instrument == RANGE:
             return True, [float(value[0]), float(value[1])]
         if prop.instrument in (SCALAR, COUNT):
             return True, float(value)
@@ -974,10 +974,18 @@ class StudioBridge(QObject):
         self.cardEndpointsChanged.emit()
         self._c.refresh_preset_previews()
 
-    def note_endpoint_edit(self, property_id: str, endpoint: int) -> None:
-        """An edit on one lane of a Quiet/Peak value: that group's rendered card follows the lane."""
+    @Slot(str, int)
+    @_attached
+    def selectEndpoint(self, property_id: str, endpoint: int) -> None:
+        """A press on one handle of a range: its group's rendered Quiet / Peak card shows that end (no edit)."""
         prop = self._schema.find(property_id)
-        if prop.instrument != QUIET_PEAK:
+        if prop.instrument == RANGE and any(card.group == prop.group and card.rendered for card in self._schema.cards):
+            self.setCardEndpoint(prop.group, endpoint)
+
+    def note_endpoint_edit(self, property_id: str, endpoint: int) -> None:
+        """An edit of one end of a range: that group's rendered Quiet / Peak card follows that end."""
+        prop = self._schema.find(property_id)
+        if prop.instrument != RANGE:
             return
         if any(card.group == prop.group and card.rendered for card in self._schema.cards):
             if self.card_endpoint(prop.group) != int(endpoint):
@@ -1017,12 +1025,12 @@ class StudioBridge(QObject):
         if not prop.view_pose:
             # An explicit edit of a value the viewport is previewing replaces that preview.
             self._c._pose.pop(prop.path[0], None)
-        if prop.instrument == QUIET_PEAK:
+        if prop.instrument == RANGE:
             return prop, (*prop.path, 1 if int(endpoint) else 0)
         return prop, prop.path
 
     def _coerce(self, prop: StudioProperty, value: Any) -> Any:
-        if prop.instrument in (SCALAR, COUNT, QUIET_PEAK):
+        if prop.instrument in (SCALAR, COUNT, RANGE):
             number = min(prop.maximum, max(prop.minimum, float(value)))
             return int(round(number)) if prop.integer else number
         if prop.instrument == SWITCH:
@@ -1395,7 +1403,7 @@ class StudioBridge(QObject):
         return {"id": prop.id, "label": label, "instrument": prop.instrument,
                 "min": float(prop.minimum), "max": float(prop.maximum), "decimals": int(prop.decimals),
                 "units": prop.units, "choices": list(prop.choices), "tooltip": prop.tooltip,
-                "quietMeaning": prop.quiet_meaning, "peakMeaning": prop.peak_meaning, "integer": bool(prop.integer),
+                "integer": bool(prop.integer),
                 "notes": list(prop.choice_notes), "icon": prop.icon, "actions": self._actions(prop.actions),
                 "releaseOnly": prop.path[0] in self._c.release_only_keys}
 

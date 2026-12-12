@@ -9,7 +9,8 @@ the layout the bead and speck shaders read (``ebMaterialDrift``: chain rows, the
 No shader here uses a 64-bit float, on any backend (D4, ``Docs/Future_Work/Native_Core_P3_Decisions.md``). The
 float64 work is done once on the logical side and published: each chain's knot decision per step (how many knots
 its row moves, its shift and phase offset: the reference's own ``KnotClock``), the field's growing phase
-arguments reduced mod 2 pi, and travel as a float pair. The per-mote progress ``fract(seed + travel x carry /
+arguments reduced mod 2 pi, and the clouds' travel as a float pair (each family rides its own layer's travel
+and speed: the chains the microbubbles', snow and specks the particles'). The per-mote progress ``fract(seed + travel x carry /
 span + phase offset)`` is rebuilt from pairs of floats (an exact two-product from Veltkamp halves, ``precise`` so
 the compiler may not reorder or contract it; not ``fma``, which HLSL cannot keep fused): the quotient arrives as a
 pair in the mote's geometry, the seed as a head the pair is rebuilt from, the phase offset is kept as a pair.
@@ -188,7 +189,7 @@ void main() {{
                                    stepVec(s, {_R['direction_x']}), stepVec(s, {_R['across_x']}),
                                    stepVec(s, {_R['depth_x']}), stepVec(s, {_R['origin_x']}),
                                    stepValue(s, {_R['amount_chains']}));
-        float rate = stepValue(s, {_R['speed']}) * carry / span;
+        float rate = stepValue(s, {_R['chain_speed']}) * carry / span;
         float available = max(0.0, min(stepValue(s, {_R['dt']}), q / max(rate, 1e-12)));
         displacement += field * available;
         if (q <= 0.0) displacement = vec3(0.0);
@@ -233,11 +234,11 @@ void main() {{
     bool first = uFresh == 1;
     for (int s = uFirstStep; s < uFirstStep + uStepCount; ++s) {{
         int count = int(stepValue(s, uCountField));
-        vec2 travel = vec2(stepValue(s, {_R['travel_high']}), stepValue(s, {_R['travel_low']}));
+        vec2 travel = vec2(stepValue(s, {_R['cloud_travel_high']}), stepValue(s, {_R['cloud_travel_low']}));
         if (id >= count) {{ alive = false; displacement = vec3(0.0); phaseOffset = vec2(0.0); first = false;
                             lastTravel = travel; continue; }}
         if (!alive) {{ displacement = vec3(0.0); phaseOffset = vec2(0.0); alive = true; }}
-        float dt = stepValue(s, {_R['dt']}), speed = stepValue(s, {_R['speed']});
+        float dt = stepValue(s, {_R['dt']}), speed = stepValue(s, {_R['cloud_speed']});
         float previousQ = fractSum(mulPair(lastTravel, ratio), seed, phaseOffset).x;
         float progress = fractSum(mulPair(travel, ratio), seed, phaseOffset).x;
         float carried = (travel.x - lastTravel.x) + (travel.y - lastTravel.y);

@@ -112,7 +112,7 @@ high-potential GPU primitives on the parallel track does not block NF.
 | `ui/studio/registry.py` | `mode_id -> "module:Factory"` registrations; `has_studio`, `studio_modes`, `create_adapter`. Adapters import lazily, so an unopened Studio loads no mode code. The registry is the membership authority: docs and tests say "every registered Studio adapter", never a count. |
 | `ui/studio/adapter.py` | The adapter contract: `StudioModeAdapter`, `StudioEvaluator` protocol, `StudioCapabilities`, `StudioFixture` (kinds `REFERENCE`, `SYNTHETIC`, `RECORDED`), `StudioFraming` + `fill_extent`, `StudioNavigation` / `NavAxis`, `StudioPreview`. |
 | `ui/studio/technical.py` | A mode's technical (audio-analysis) controls as Studio properties with Settings' own keys, ranges, choices, labels and coercion; adapters call it instead of copying them. |
-| `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `QUIET_PEAK`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. Also the one spec-to-Studio translator, `spec_properties` (§3 "Spec controls"), with its rule helpers (`control_condition`: a registry control's `when` as Studio terms; `control_available`, `control_label`, `control_tooltip`, `slider_decimals`, `choice_entries`, `control_bucket`) and `place_groups`. |
+| `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `RANGE`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. Also the one spec-to-Studio translator, `spec_properties` (§3 "Spec controls"), with its rule helpers (`control_condition`: a registry control's `when` as Studio terms; `control_available`, `control_label`, `control_tooltip`, `slider_decimals`, `choice_entries`, `control_bucket`) and `place_groups`. |
 | `ui/studio/session.py` | `StudioEditSession`: hydrate from the canonical store, preview vs committed values, one commit per gesture, undo/redo/dirty. The store answers each commit with its canonical post-save snapshot. No Qt, no mode knowledge. |
 | `ui/studio/controller.py` | `StudioController` (single active instance, open → present → retire lifecycle) and `StudioBridge`, the only object QML sees. Bridge slots are plain methods (no `result=`), per the QML signal → result-slot crash rule. The bridge's `values` is a `StudioValueMap` (`QQmlPropertyMap`): each property id notifies on its own, so a changed value re-evaluates only the bindings that read it. |
 | `ui/studio/native_viewport.py` | `NativeStudioViewport`, the Studio's one viewport: each Studio frame is wrapped as the render snapshot the saver's scene hands its route and drawn by the native core through a `StudioVisualizerRoute` (the saver's `NativeVisualizerRoute`; every Studio frame is shown as one instant, a first frame before the framebuffer is shown at once, a reflecting mode's wallpaper is introduced settled). Under the viewport it paints `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the slot composites into a mode's transparent background or translucent edges. Snapshots (tiles, rendered cards, Copy Frame) are drawn by a second route in the process's hidden native host (`NativeFrameCapture`), at most one per frame and only on request. The viewport needs a window the core hosts; a degraded display opens no Studio. |
@@ -229,10 +229,26 @@ when both toolbar groups cannot fit side by side.
     workspace under its own title. A control whose availability flag is off is not offered (Settings shows it
     disabled), as before only in Extruded Spectrum.
   - *Label*: Settings' row label (colon dropped), else a checkbox's own words, else the key's words in Title Case.
+    A label longer than the 118 px label column wraps onto a second line there (the row grows to it) and is
+    never elided while two lines hold it (12 Dec: Microbubble Reactivity was cut).
   - *Tooltip*: the control's own; a checkbox without one shows its own words unless they already are the label.
   - *Slider and range*: Settings' decimals in stored units, plus the places a display multiplier shifts (sizes shown
     x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. Range is a
-    `QUIET_PEAK`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row (0..255) after its swatch.
+    `RANGE`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row (0..255) after its swatch.
+  - *Range (12 Dec).* Every `RANGE` in every Studio is one two-handle range slider, Settings' `RangeSlider` UX: the left
+    handle is the quiet endpoint, the right the loud one, and neither passes the other (Settings' `Range` admits `low <=
+    high`, so the Studio can no longer preview a crossed pair that saving would sort). Wherever the two handles' hit
+    areas overlap, the drag's direction picks the handle (left the low one, right the high one), so a drag is never
+    stopped by the handle it did not mean. A press on a handle selects its end for the group's rendered Quiet / Peak
+    card without an edit or an undo step, and an edit names its endpoint, so the card also follows the handle being
+    edited. A drag is one gesture and one undo; Left / Right step the focused handle (Shift: a tenth of the span), Tab
+    moves from the low handle to the high one; the readout shows both ends and each end has its exact entry, which
+    `revealProperty(id, endpoint)` focuses. The tooltip ends with "Left handle: quiet music · right handle: loud music."
+    It replaced the Quiet | Peak selector, one slider with the other end as a ghost marker (now both handles show),
+    whose per-row endpoint meanings no spec or adapter ever set (the fields are deleted); retired 12 Dec, operator: the
+    two-handle slider is its successor. A range row edits only a spec `Range`, a genuine quiet-to-loud pair; no scalar,
+    Choice or colour ever becomes a range (operator, 12 Dec: "Yeah Blanket is a dumb idea, it is where it matters and in
+    studio that is generally quiet->loud").
   - *Choice*: shows Settings' labels (else the choices) and always names the stored values (an indexed choice's
     position), so the bridge refuses a value that is no choice.
 
@@ -367,7 +383,7 @@ when both toolbar groups cannot fit side by side.
   top), **Accent** (over its reserved accent room) and **Swell**; Core traces Passage, Reaction and the strongest
   Swell; Audio Analysis the served band shares and loudness. All are reads of the evaluator's own runtime and served
   answers (`DevCurveStudioEvaluator.measurements`), never saver work. Instruments: no DevCurve value is a true
-  interval, so none is a Quiet/Peak A/B; the stack order is a segmented count.
+  interval, so none is a range; the stack order is a segmented count.
 - **Arrays answered by identity (Oscilloscope).** Oscilloscope's capture reads the capture history (a read-only NumPy
   array the engine keeps as the *same object* while its capture serial holds), the 256-sample waveform, onsets after
   the runtime's serial, the musical level and intensity, the analysis spectrum and the history's rate; its frame
@@ -596,7 +612,7 @@ current values do not hold (an unused optional element, such as a curve-node slo
 
 ### Drags are batched
 
-Every drag instrument (value sliders, Quiet/Peak lanes, lifecycle grips, response curves, XY handles, colour pickers,
+Every drag instrument (value sliders, range handles, lifecycle grips, response curves, XY handles, colour pickers,
 gradient nodes, the shape instrument) goes through `previewValue` / `previewColour` / `previewGradient` /
 `shapeDrag`, which only hold the newest value per target. The controller applies the held values at the next frame start (`on_frame`, the surface's existing
 `afterAnimating` edge; no timer), latest wins, so the session previews at most once per rendered frame however fast

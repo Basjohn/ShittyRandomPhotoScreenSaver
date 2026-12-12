@@ -191,7 +191,7 @@ class ChainModel:
         world = start[:rows, None] + (end - start)[:rows, None] * q[..., None] + displacement[:rows]
         field = velocity32(kind, world, phase[:rows, None], angles, direction, across, depth, origin,
                            F(record[R["amount_chains"]]))
-        rate = (F(record[R["speed"]]) * carry[:rows]) / span[:rows]
+        rate = (F(record[R["chain_speed"]]) * carry[:rows]) / span[:rows]
         available = np.maximum(F(0.), np.minimum(F(record[R["dt"]]), q / np.maximum(rate[:, None], F(1e-12))))
         displacement[:rows] += field * available[..., None]
         displacement[:rows][q <= 0.] = 0.
@@ -264,7 +264,7 @@ class CloudModel:
             self.displacement[:n] += self.base[:n] - (g["start"][:n] + direction * (previous * g["span"][:n])[:, None])
             self.rebase = None
         count = int(record[R[f"count_{self.name}"]])
-        travel = (F(record[R["travel_high"]]), F(record[R["travel_low"]]))
+        travel = (F(record[R["cloud_travel_high"]]), F(record[R["cloud_travel_low"]]))
         live = np.arange(len(self.displacement)) < count
         reset = ~live | ~alive
         self.displacement[reset], self.po_high[reset], self.po_low[reset] = 0., 0., 0.
@@ -283,7 +283,7 @@ class CloudModel:
         field = velocity32(kind, base + displacement, g["phase"][:n], angles, direction, across, depth, origin,
                            F(record[R[f"amount_{self.name}"]]))
         dt = F(record[R["dt"]])
-        available = np.where(recycled, np.minimum(dt, (progress * span) / np.maximum(F(record[R["speed"]]) * g["carry"],
+        available = np.where(recycled, np.minimum(dt, (progress * span) / np.maximum(F(record[R["cloud_speed"]]) * g["carry"],
                                                                                       F(1e-12))), dt)
         displacement += field * available[:, None]
         self.base[:n] = base
@@ -304,9 +304,10 @@ def controls(kind, emission=(.4, .9), **extra):
 
 
 def long_log(kind, ticks, start, *, seed=11, edit_at=None, resize_at=None, emission=(.4, .9)):
-    """A simulated drive whose stream travel and motion phase start at ``start`` (as after hours of play)."""
+    """A simulated drive whose stream and layer travel and motion phase start at ``start`` (as after hours of play)."""
     sim = ExtrudedBubbleSimulation(seed)
     sim._travel, sim._motion_phase = start
+    sim._particle_travel = sim._microbubble_travel = start[0]      # every layer's transport after hours of play
     c = controls(kind, emission)
     for tick in range(ticks):
         body = .8 if tick % 30 < 12 else .3

@@ -70,7 +70,7 @@ def _cursor(family: str) -> str:
     count = "" if chains else STEP_INDEX[f"count_{family}"]
     return f"""
 uint stepSerial(int s) {{ return steps[drift_serial_base + uint(s)]; }}
-vec2 stepTravel(int s) {{ return vec2(stepValue(s, {STEP_INDEX['travel_high']}), stepValue(s, {STEP_INDEX['travel_low']})); }}
+vec2 stepTravel(int s) {{ return vec2(stepValue(s, {STEP_INDEX['cloud_travel_high']}), stepValue(s, {STEP_INDEX['cloud_travel_low']})); }}
 // The family's count after step s at a state of ``capacity`` rows (DriftSolver._dispatch's ``state.count``).
 uint countAfter(int s, uint capacity) {{
 {f"    uint rows = uint(stepValue(s, {STEP_INDEX['chain_rows']}));" if chains else ""}

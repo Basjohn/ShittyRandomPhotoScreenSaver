@@ -149,14 +149,64 @@ def test_slider_value_boxes_share_one_right_edge_and_start_left(studio_root, mod
     root = studio_root(mode)
     boxes = [box for box in _items(root, "sliderValueField") if _shown(box)]      # a hidden row is not laid out
     assert boxes, "no slider value box was instantiated"
-    columns = {}
+    rows = {}
     for box in boxes:                    # a panel's rows share an edge; two columns are two panels
         row = box
         while row is not None and row.objectName() != "inspectorRow":
             row = row.parentItem()
+        rows.setdefault(row, []).append(round(_right_edge(box), 1))
+    columns, quiet_columns = {}, {}
+    for row, edges in rows.items():
         key = round(row.mapToScene(QPointF(0., 0.)).x(), 1)                    # the row's own left edge
-        columns.setdefault(key, set()).add(round(_right_edge(box), 1))
+        columns.setdefault(key, set()).add(max(edges))                         # the row's value column
+        if (row.property("rowData") or {}).get("instrument") == "range":
+            # A range row: its quiet box shares one edge with every other range row's quiet box.
+            assert len(edges) == 2, edges
+            quiet_columns.setdefault(key, set()).add(min(edges))
     assert all(len(edges) == 1 for edges in columns.values()), columns
+    assert all(len(edges) == 1 for edges in quiet_columns.values()), quiet_columns
     fields = [item for item in _walk(root) if item.property("startsAtLeft") is not None]
     assert fields
     assert all(field.property("startsAtLeft") is True for field in fields)
+
+
+def _settle(root):
+    def polish(item):
+        for child in item.childItems():
+            polish(child)
+        item.ensurePolished()
+    seen, steady = -1, 0
+    for _ in range(80):
+        polish(root)
+        QCoreApplication.processEvents()
+        count = sum(1 for _ in _walk(root))
+        steady = steady + 1 if count == seen else 0
+        if steady >= 4:
+            break
+        seen = count
+
+
+@pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
+def test_no_row_label_in_any_section_is_cut(studio_root, mode):
+    """Every workspace of every Studio with all its groups open: no row label elides; a label longer than the label
+    column wraps onto a second line inside it (the shared RowLabel). With RowLabel held to one line (elided), long
+    labels (Extruded Bubble's Microbubble Reactivity, Free Microbubble Drift...) are cut: the negative control."""
+    import dataclasses
+    root = studio_root(mode)
+    bridge = studio_root.bridge
+    schema = bridge._schema
+    # Every group of every workspace open (the bridge's own schema copy; evidence-only, as the capture tool does).
+    bridge._schema = dataclasses.replace(schema, workspaces=tuple(
+        dataclasses.replace(w, open_groups=tuple(w.groups)) for w in schema.workspaces))
+    seen, cut = set(), set()
+    for workspace in schema.workspaces:
+        bridge.setWorkspace(workspace.id)
+        bridge._rebuild_inspector()
+        _settle(root)
+        for label in _items(root, "rowLabel"):
+            if _shown(label) and label.property("text"):
+                seen.add(label.property("text"))
+                if label.property("truncated"):
+                    cut.add(label.property("text"))
+    assert seen
+    assert not cut, sorted(cut)

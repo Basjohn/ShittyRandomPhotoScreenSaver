@@ -5,7 +5,7 @@ from copy import deepcopy
 
 import pytest
 
-from ui.studio.schema import QUIET_PEAK, SCALAR, StudioProperty, StudioSchema, Workspace
+from ui.studio.schema import RANGE, SCALAR, StudioProperty, StudioSchema, Workspace
 from ui.studio.session import StudioEditSession
 
 
@@ -37,7 +37,7 @@ def _schema():
         return max(0., min(10., float(candidate)))
     return StudioSchema("toy", "Toy", (Workspace("w", "W", ("G",)),), (
         StudioProperty("size", ("size",), "Size", "w", "G", SCALAR, 0., 10.),
-        StudioProperty("pair", ("pair",), "Pair", "w", "G", QUIET_PEAK, 0., 1.),
+        StudioProperty("pair", ("pair",), "Pair", "w", "G", RANGE, 0., 1.),
     ), admit)
 
 

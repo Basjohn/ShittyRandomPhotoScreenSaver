@@ -146,7 +146,6 @@ Steps
    - The method, gates and off-limits rules are step 8's Context below.
 9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). Every new control
    lands once, in its mode's bucket map (`ui/studio/schema.py`, `spec_properties`). The controls:
-   - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
    - Bubble's brightness headroom (item 8b's Bubble box) and outline thickness (QoL list).
    - The Keep View / Save Camera ruling and Oscilloscope legibility (item 9).
    Section 9's per-mode Studio acceptance reviews run beside them: step 10's integrations wait on a host mode's
@@ -440,9 +439,8 @@ Checklist
   once the wide gate and 13.2t's tile fix land. The lead owns checkpoints and dispatch (roster and audit choice: the
   Orchestrator Handbook, section 1; usage brakes: its section 5).
 - The lead, next, in order:
-  1. Step 9's Extruded Bubble Studio motion controls (1B.10a) are in flight on their own branch (audit, then merge);
-     8.W beside them. 8.V's present request is Qt's own (off limits).
-  2. Then step 9's Bubble controls (brightness headroom, outline thickness), 13.2t's remaining boxes, then 8.W.
+  1. Step 9's Bubble controls (brightness headroom, outline thickness), 13.2t's remaining boxes, then 8.W. 8.V's
+     present request is Qt's own (off limits).
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. After 8.W and 8.V: EB's fused near-lens fade
@@ -1536,15 +1534,6 @@ Checklist
     Its Studio and timing logs establish the control path. The visible layer and achieved velocity remain
     unmeasured. [R-251](Docs/Historical_Bugs/R-251_Extruded_Bubble_Stream_Speed_Range_Was_Attenuated.md) covers
     the narrower global-stream endpoint repair.
-- [ ] **Finish the Studio motion controls after N5.6.**
-  - [ ] Replace Studio's separate Stream Speed (Quiet) and Stream Speed (Peak) controls with one range
-    slider on the existing range setting. Keep authored values, with no endpoint pinning.
-  - [ ] Add the Motion section for Stream Speed, Drift and, if it belongs there, Path through the
-    existing settings spec owner.
-  - [ ] Add separate Particle Reactivity and Microbubble Reactivity range sliders to Motion, with
-    quiet-to-loud endpoints for each layer. Bind them to the existing settings spec and each
-    layer's transport owner. These controls are a separate post-port deliverable from the
-    speed-swing investigation.
 
 ### 1B.14 Lead verification runs (operator, 11 Nov: "why can you not make tests that exercise these?")
 
@@ -2626,8 +2615,8 @@ Other lead runs:
   from the canonical registry, truthful evaluator on its production logical/render path, fixtures, scene objects,
   workspaces and instruments), never a copied shell.
 - The former Bubble scalar-to-range idea is folded in: each adapter picks the right instrument per control under the
-  design pack's control policy (quiet/peak A/B, real ranges only where a true interval exists), with unchanged
-  serialized data unless a migration is justified.
+  design pack's control policy (a spec Range, a genuine quiet-to-loud pair, is one two-handle range row; no
+  scalar, choice or colour becomes a range; 12 Dec), with unchanged serialized data unless a migration is justified.
 - Accepted looks/behaviour (the stored references, presets, timings) must not change.
 
 - [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware: visible window,

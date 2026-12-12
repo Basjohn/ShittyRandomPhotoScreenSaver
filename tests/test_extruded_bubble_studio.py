@@ -87,7 +87,7 @@ def test_instruments_and_bounds_come_from_the_registry_not_copies():
         label = (control.label.rstrip(":").strip() or (control.text if isinstance(control, Toggle) else "")).strip()
         if isinstance(control, Range):
             prop = by_id[control.key]
-            assert prop.instrument == "quiet_peak" and (prop.minimum, prop.maximum) == (control.low, control.high)
+            assert prop.instrument == "range" and (prop.minimum, prop.maximum) == (control.low, control.high)
             assert prop.integer == control.integer and prop.label == label
         elif isinstance(control, Slider) and control.bucket:
             prop = by_id[control.key]

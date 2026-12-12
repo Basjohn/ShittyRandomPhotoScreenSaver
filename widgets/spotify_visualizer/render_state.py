@@ -762,6 +762,10 @@ class ExtrudedBubbleFrame:
     # Beside drift_steps: each step's free-chain knot decisions (chain_rows KNOT_DECISION records per step), the
     # float64 decisions the logical side makes once so the GPU solver needs no 64-bit float.
     drift_knots: bytes = b""
+    # Each procedural layer's own travel (world units): the particles (specks, snow) and the microbubbles (chains,
+    # plumes, wake fizz), each the stream's speed times its Reactivity, integrated.
+    particle_travel: float = 0.0
+    microbubble_travel: float = 0.0
 
     def __post_init__(self) -> None:
         import numpy as np
@@ -800,7 +804,8 @@ class ExtrudedBubbleFrame:
             raise ValueError("Extruded Bubble stream must be a 3D direction")
         object.__setattr__(self, "stream", stream)
         for name in ("time", "level", "flash", "sustain", "drift", "emission", "stream_speed", "travel",
-                     "rays", "shimmer", "motion_phase", "passage", "chain_activity", "chain_drive"):
+                     "rays", "shimmer", "motion_phase", "passage", "chain_activity", "chain_drive",
+                     "particle_travel", "microbubble_travel"):
             object.__setattr__(self, name, _finite(getattr(self, name), name=f"extruded bubble {name}"))
         object.__setattr__(self, "parameters",
                            _coerce_frozen_fields(self.parameters, name="extruded bubble parameters"))

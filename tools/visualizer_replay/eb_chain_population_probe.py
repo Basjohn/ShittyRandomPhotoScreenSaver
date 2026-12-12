@@ -59,7 +59,7 @@ def main():
         st = logical.mode_state
         t = (frame.timestamp_us - frames[0].timestamp_us) / 1e6
         fill, _, _ = eb._procedural_fill(params, eb.chain_drive(st), st.emission)
-        travel = eb._BEAD_CLIMB * float(st.travel)
+        travel = eb._BEAD_CLIMB * float(st.microbubble_travel)   # the chains ride the microbubbles' travel
         rows.append((t, float(st.passage), float(st.level), float(st.chain_activity), fill, travel))
     out = []
     nchains = math.ceil(max(r[4] for r in rows))

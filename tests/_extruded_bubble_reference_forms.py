@@ -202,7 +202,8 @@ def snapshot(self, direction, speed, controls, dt):
                                       self._travel, self._rays, self._shimmer, self._motion_phase,
                                       self._wakes(dt, controls.wake_trails), self._passage, self._chain_activity,
                                       self._drift_log.families, self._drift_log.steps,
-                                      chain_drive=self._chain_drive)
+                                      chain_drive=self._chain_drive, particle_travel=self._particle_travel,
+                                      microbubble_travel=self._microbubble_travel)
 
 
 def steer(kind, position, phase, t, direction, across, depth_axis, axis_origin, amount, *, ops=math):

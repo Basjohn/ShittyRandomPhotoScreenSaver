@@ -112,6 +112,10 @@
         "extruded_bubble_lighting_coverage": "BEAM",
         "extruded_bubble_lit_glass": 0.0,
         "extruded_bubble_manual_floor": 0.12,
+        "extruded_bubble_microbubble_reactivity": [
+          1.0,
+          1.0
+        ],
         "extruded_bubble_mid_bubbles": [
           150,
           150
@@ -125,6 +129,10 @@
         ],
         "extruded_bubble_particle_glow": 0.0,
         "extruded_bubble_particle_glow_reactivity": 0.0,
+        "extruded_bubble_particle_reactivity": [
+          1.0,
+          1.0
+        ],
         "extruded_bubble_particle_size": 1.0,
         "extruded_bubble_particle_spread": 1.0,
         "extruded_bubble_particle_warmth": 0.2,
