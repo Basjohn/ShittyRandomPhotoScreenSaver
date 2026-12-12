@@ -79,6 +79,14 @@
           0.1,
           0.9
         ],
+        "extruded_bubble_particle_reactivity": [
+          1.0,
+          1.0
+        ],
+        "extruded_bubble_microbubble_reactivity": [
+          1.0,
+          1.0
+        ],
         "extruded_bubble_drift": [
           0.2,
           0.8

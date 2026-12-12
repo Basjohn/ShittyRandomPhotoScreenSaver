@@ -2178,7 +2178,7 @@ Rectangle {
                     property var rowData: modelData
                     sourceComponent: {
                         switch (modelData.instrument) {
-                        case "quiet_peak": return quietPeakDelegate
+                        case "quiet_peak": return modelData.rangeHandles ? rangeDelegate : quietPeakDelegate
                         case "switch": return switchDelegate
                         case "choice": return choiceDelegate
                         case "count": return countDelegate
@@ -2292,6 +2292,171 @@ Rectangle {
             NumberField { objectName: "sliderValueField"; propId: row.id; endpoint: qp.endpoint; anchors.verticalCenter: parent.verticalCenter
                           display: shell.fmt(qpSlider.dragging ? qpSlider.dragValue : qp.pair[qp.endpoint],
                                              row.decimals, "") }
+        }
+    }
+
+    // Two handles on one track (Settings' RangeSlider UX): the low handle is the quiet endpoint, the high one the loud
+    // endpoint; neither passes the other. A drag is one gesture (one undo); the keyboard steps the active handle
+    // (Tab moves from the low handle to the high one). Each end has its exact entry.
+    component RangeSlider: Item {
+        id: rs
+        objectName: "rangeSlider"
+        property string propId: ""
+        property string label: ""
+        property real from: 0
+        property real to: 1
+        property var pair: [0, 0]
+        property bool integer: false
+        property bool releaseOnly: false
+        property int active: 0                 // the handle the keyboard moves and a drag edits (0 low, 1 high)
+        property real dragValue: 0
+        property real tieX: NaN                // stacked handles: the drag's direction picks one
+        property real grab: 0
+        readonly property bool dragging: area.pressed
+        function frac(v) { return to > from ? Math.max(0, Math.min(1, (v - from) / (to - from))) : 0 }
+        function xOf(v) { return 7 + (width - 14) * frac(v) }
+        function valueAt(x) {
+            var v = from + Math.max(0, Math.min(1, (x - 7) / Math.max(1, width - 14))) * (to - from)
+            return integer ? Math.round(v) : v
+        }
+        function clamped(which, v) {
+            return which === 0 ? Math.max(from, Math.min(pair[1], v)) : Math.max(pair[0], Math.min(to, v))
+        }
+        function shown(which) { return dragging && active === which ? dragValue : pair[which] }
+        function move(x) {
+            dragValue = clamped(active, valueAt(x - grab))
+            studio.previewValue(propId, active, dragValue)
+        }
+        function step(sign, coarse) {
+            var s = integer ? 1 : (to - from) / (coarse ? 10 : 100)
+            studio.commitValue(propId, active, clamped(active, pair[active] + sign * s))
+        }
+        implicitHeight: 22
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Slider
+        Accessible.name: label + (active ? " (Loud)" : " (Quiet)")
+        Rectangle {                        // track, filled with the accent between the handles
+            id: rsTrack
+            anchors.verticalCenter: parent.verticalCenter
+            x: 7; width: parent.width - 14; height: 6; radius: 3
+            color: shell.cTrack
+            Rectangle {
+                x: (rs.width - 14) * rs.frac(rs.shown(0))
+                width: Math.max(parent.height, (rs.width - 14) * (rs.frac(rs.shown(1)) - rs.frac(rs.shown(0))))
+                height: parent.height; radius: 3
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.darker(shell.cAccent, 1.7) }
+                    GradientStop { position: 1.0; color: shell.cAccent }
+                }
+            }
+        }
+        Repeater {
+            model: 2
+            delegate: Item {
+                // The active handle draws on top.
+                z: index === rs.active ? 1 : 0
+                x: rs.xOf(rs.shown(index)) - 13
+                anchors.verticalCenter: parent.verticalCenter
+                width: 26; height: 26
+                Rectangle {                // halo while hovered / dragged
+                    anchors.fill: parent; radius: 13
+                    color: shell.cGlowSoft
+                    visible: (rs.dragging && rs.active === index) || area.containsMouse
+                }
+                Rectangle {                // handle
+                    objectName: "rangeHandle"
+                    anchors.centerIn: parent
+                    width: 16; height: 16; radius: 8
+                    color: rs.dragging && rs.active === index ? shell.cText : Qt.lighter(shell.cRaised, 1.4)
+                    border.width: 2
+                    border.color: rs.activeFocus && rs.active === index ? shell.cFocus : shell.cAccent
+                }
+            }
+        }
+        Text {                             // a held edit says so while it is dragged
+            objectName: "releaseHint"
+            visible: rs.dragging && rs.releaseOnly
+            anchors.right: parent.right; anchors.rightMargin: 7
+            anchors.bottom: parent.top; anchors.bottomMargin: -4
+            text: "Updates On Release"
+            color: shell.cDim; font.pixelSize: shell.fontBase - 3
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            preventStealing: true          // a vertical wobble never hands the drag to the panel's scroll view
+            onPressed: function(mouse) {
+                rs.forceActiveFocus()
+                var lowX = rs.xOf(rs.pair[0]), highX = rs.xOf(rs.pair[1])
+                if (Math.abs(lowX - highX) < 1 && Math.abs(mouse.x - lowX) <= 8) {
+                    rs.tieX = mouse.x; rs.active = 1
+                } else {
+                    rs.tieX = NaN
+                    rs.active = Math.abs(mouse.x - lowX) <= Math.abs(mouse.x - highX) ? 0 : 1
+                }
+                var centre = rs.active === 0 ? lowX : highX
+                rs.grab = Math.abs(mouse.x - centre) <= 8 ? mouse.x - centre : 0
+                rs.dragValue = rs.pair[rs.active]
+                studio.beginEdit(rs.propId, rs.label)
+                if (rs.grab === 0 && Math.abs(mouse.x - centre) > 8) rs.move(mouse.x)  // a groove click brings the nearer handle
+            }
+            onPositionChanged: function(mouse) {
+                if (!pressed) return
+                if (!isNaN(rs.tieX)) {
+                    if (Math.abs(mouse.x - rs.tieX) < 2) return
+                    rs.active = mouse.x > rs.tieX ? 1 : 0
+                    rs.tieX = NaN
+                }
+                rs.move(mouse.x)
+            }
+            onReleased: studio.endEdit()
+            onCanceled: studio.cancelEdit()
+        }
+        Keys.onLeftPressed: function(e) { step(-1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
+        Keys.onRightPressed: function(e) { step(1, e.modifiers & Qt.ShiftModifier); e.accepted = true }
+        Keys.onTabPressed: function(e) { if (active === 0) { active = 1; e.accepted = true } else e.accepted = false }
+        Keys.onBacktabPressed: function(e) { if (active === 1) { active = 0; e.accepted = true } else e.accepted = false }
+        Keys.onEscapePressed: if (dragging) studio.cancelEdit()
+    }
+
+    // A Quiet/Peak pair drawn as one range slider (``range_handles``): the label and both ends, then the two-handle
+    // track with each end's exact entry.
+    component RangeRow: Column {
+        id: rr
+        property var row
+        readonly property var pair: studio.values[row.id] || [row.min, row.min]
+        spacing: 2
+        Row {
+            spacing: 8
+            height: 28
+            RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: parent.height }
+            Text {
+                objectName: "rangeReadout"
+                anchors.verticalCenter: parent.verticalCenter
+                text: shell.fmt(rrSlider.shown(0), row.decimals, "") + " → " + shell.fmt(rrSlider.shown(1), row.decimals, row.units)
+                color: shell.cDim; font.pixelSize: shell.fontBase - 2
+            }
+        }
+        Row {
+            spacing: 6
+            height: 26
+            x: 126
+            RangeSlider {
+                id: rrSlider
+                width: rr.width - 126 - 2 * 58 - 12 - shell.rowActionSlots * 30; anchors.verticalCenter: parent.verticalCenter
+                propId: row.id; label: row.label; from: row.min; to: row.max; integer: row.integer
+                releaseOnly: row.releaseOnly === true
+                pair: rr.pair
+            }
+            Repeater {
+                model: 2
+                delegate: NumberField { objectName: "sliderValueField"; propId: row.id; endpoint: index; width: 58
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        display: shell.fmt(rrSlider.shown(index), row.decimals, "") }
+            }
         }
     }
 
@@ -4132,6 +4297,7 @@ Rectangle {
 
     Component { id: scalarDelegate; ScalarRow { width: parent ? parent.width : 0; row: rowData } }
     Component { id: quietPeakDelegate; QuietPeakRow { width: parent ? parent.width : 0; row: rowData } }
+    Component { id: rangeDelegate; RangeRow { width: parent ? parent.width : 0; row: rowData } }
     Component { id: switchDelegate; SwitchRow { width: parent ? parent.width : 0; row: rowData } }
     Component { id: choiceDelegate; ChoiceRow { width: parent ? parent.width : 0; row: rowData } }
     Component { id: countDelegate; CountRow { width: parent ? parent.width : 0; row: rowData } }

@@ -1396,6 +1396,7 @@ class StudioBridge(QObject):
                 "min": float(prop.minimum), "max": float(prop.maximum), "decimals": int(prop.decimals),
                 "units": prop.units, "choices": list(prop.choices), "tooltip": prop.tooltip,
                 "quietMeaning": prop.quiet_meaning, "peakMeaning": prop.peak_meaning, "integer": bool(prop.integer),
+                "rangeHandles": bool(prop.range_handles),
                 "notes": list(prop.choice_notes), "icon": prop.icon, "actions": self._actions(prop.actions),
                 "releaseOnly": prop.path[0] in self._c.release_only_keys}
 

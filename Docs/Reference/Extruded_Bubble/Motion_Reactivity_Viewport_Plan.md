@@ -204,6 +204,48 @@ envelope and procedural layer calibrations are unchanged. Recorded P8 no-contact
 speed for mature large/small and forming large/small across34,000+ consecutive measurements. The broader contact,
 passage and pixel matrix remains part of the combined gate.
 
+## 1.2a Motion section and per-layer speed (1B.10a, 12 Dec 2026)
+
+The operator (22-23 Nov) asked for one Stream Speed range slider in the Studio instead of its Quiet / Peak pair, a
+Motion section holding Stream Speed, Drift and the stream's Path, and separate quiet-to-loud speed endpoints for the
+particles and the microbubbles. The spec owner (`core/settings/visualizer_mode_settings.py`, bucket `motion`, title
+Motion) holds every row; Settings and the Studio read it (`ui/studio/schema.spec_properties`). These are Extruded
+Bubble's own keys: Bubble's stream controls are separate, and nothing here touches the camera.
+
+| Control (key) | What it does | Binds to | Default |
+| --- | --- | --- | --- |
+| Stream Source → End (`stream_direction`) | Where the stream starts and heads (the Path). | `controls.stream_path` | canonical |
+| Emission Geometry (`emission_geometry`) | BEAM or SCENE emission. | `controls.emission_geometry` | canonical |
+| Stream Speed (`stream_speed`, Range 0..100 %) | The stream's quiet-to-loud forward speed. | `controls.stream_speed` (x `STREAM_SPEED_FULL` 0.25, x `WORLD_UNIT`) -> the simulation's `_speed` -> `travel` | canonical `[0.25, 0.8]` |
+| Particle Reactivity (`particle_reactivity`, Range 0..2 x) | Decorative specks, particle bands and marine snow: their speed as a multiple of the stream's, quiet to loud. | `controls.particle_reactivity` -> `particle_travel` -> `uSpeckTravel`, `uSnowDrift` and the drift log's cloud travel and speed (snow, specks) | `[1, 1]` |
+| Microbubble Reactivity (`microbubble_reactivity`, Range 0..2 x) | Free bead chains, their plumes and the wake fizz behind bubbles: their speed as a multiple of the stream's, quiet to loud. | `controls.microbubble_reactivity` -> `microbubble_travel` -> `uBeadTravel` and the drift log's chain travel and speed | `[1, 1]` |
+| Drift (`drift`), Drift Direction (`drift_direction`) | Master drift around the stream and its shape (moved here from the Drift bucket). | unchanged | canonical |
+
+The Drift bucket is now **Population Drift**: each population's quiet-to-loud share of master Drift, and Sway.
+The Path stays in Motion; the Studio edits it as the scene's Path object by its Source / End handles, not as a row.
+
+**Layer speed.** The layer endpoints are placed where Stream Speed's handles are: the stream's own quiet-to-loud place
+(its drive plus the beat push while playing, 0 while paused), followed with the stream's attack (0.22 s) and release.
+A layer's speed is the stream's current speed times `lerp(range, place)`, integrated into its own travel. So the
+quiet handle acts in quiet passages and silence, the loud handle in loud passages, independently of Stream Speed's
+own handles; each layer keeps its calibration carry on top (chains 5/9 with their 0.7-1.3 per-chain rate, snow 8/9,
+specks 0.30). `[1, 1]` multiplies by exactly 1, so the defaults are byte-identical to the shared stream travel; the
+response itself is unchanged (reactivity is off limits beyond these endpoints). Narrowing a range changes speed
+only, so no layer can vanish.
+
+**Drift log.** Each step carries each layer's transport: `chain_travel` / `chain_speed` (the free chains' knot clock
+and solver) and `cloud_travel` / `cloud_speed` with `cloud_travel_high` / `cloud_travel_low` (snow and specks);
+`STEP_FLOATS` is 32. A family's zero-gain lifetime is counted in its own layer's travel.
+
+**Migration.** Stream Speed admits a stored `[quiet, peak]` unchanged (sorted and clamped to 0..1 as before) and a
+stored single number as equal ends (`scalar`). The Studio's old Quiet / Peak rows edited the same stored pair endpoint
+by endpoint, so no stored key moves. The two new keys are filled in presets only by
+`tools/visualizer_preset_repair.py --repair-all`.
+
+**Studio.** Stream Speed, Particle Reactivity and Microbubble Reactivity are one two-handle range slider each
+(`StudioProperty.range_handles`, `Docs/Reference/Visualizer_Studio.md`); Extruded Bubble's other Ranges keep the
+Quiet / Peak selector. Motion is a column of the Bubbles workspace.
+
 ## 1.3 Framed viewport behavior
 
 The registered framed modes are currently EB and Neon Lake; free-form Sphere/Extruded Spectrum are separate.

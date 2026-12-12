@@ -69,6 +69,9 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         stream_direction=stream_angles,
         stream_path=stream_path,
         stream_speed=pair("extruded_bubble_stream_speed", STREAM_SPEED_FULL),
+        # Each layer's quiet-to-loud multiple of the stream's speed (1x: the stream's own travel, exactly).
+        particle_reactivity=pair("extruded_bubble_particle_reactivity"),
+        microbubble_reactivity=pair("extruded_bubble_microbubble_reactivity"),
         drift=pair("extruded_bubble_drift"),
         drift_direction=_DRIFT_DIRECTIONS[str(parameters["extruded_bubble_drift_direction"])],
         drift_large=pair("extruded_bubble_drift_large"),

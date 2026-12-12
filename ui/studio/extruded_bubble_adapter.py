@@ -51,8 +51,8 @@ _BUCKET_WORKSPACE = {
 # Dashboard panel subtitles and icons per bucket (short Studio words; the registry helpers stay tooltips).
 _BUCKET_PANEL = {
     "light": ("sun", "Type, colour, strength"), "rays": ("sparkle", "Shafts through the water"),
-    "bubbles": ("dots", "Counts and sizes"), "motion": ("flow", "Stream and speed"),
-    "reaction": ("bolt", "Breathing and pulse"), "drift": ("wave", "Quiet-to-loud drift"),
+    "bubbles": ("dots", "Counts and sizes"), "motion": ("flow", "Stream, speed and drift"),
+    "reaction": ("bolt", "Breathing and pulse"), "drift": ("wave", "Each population's drift"),
     "collision": ("grid", "Fuse, pop, bounce"), "water": ("drop", "Colour and haze"),
     "glass": ("material", "Bubble glass"), "particles": ("dots", "Specks and dust"),
     "lens": ("lens", "Focus and exposure"), "camera": ("camera", "Lens and auto rotate"),
@@ -63,7 +63,7 @@ _WORKSPACES = (
      "Place the light, its rays and the bubble stream in the 3D volume (drag a path's Source / End handles), "
      "then set the light's type, colour and strength."),
     ("bubbles", "Bubbles", "dots", "How many bubbles there are, quiet to loud, their sizes and the stream that "
-                                   "carries them."),
+                                   "carries them: its speed, the particles' and microbubbles' and the drift."),
     ("reactivity", "Reactivity", "bolt", "How the music moves the bubbles: breathing, pulse, drift and what "
                                          "happens when they meet."),
     ("look", "Water & Glass", "drop", "The water's colours and haze, the bubbles' glass and the particles."),
@@ -72,13 +72,17 @@ _WORKSPACES = (
 # Headline controls lead their group (the first decisions an author makes); everything else keeps registry order.
 _PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
     "light_type", "light_strength", "light_colour", "rays_enabled", "rays", "large_bubbles", "mid_bubbles",
-    "stream_speed", "breathing", "small_pulse", "drift", "collision", "water_colour", "haze", "clarity",
-    "particles", "focus", "exposure", "camera_fov"))}
+    "stream_speed", "particle_reactivity", "microbubble_reactivity", "drift", "drift_direction", "breathing",
+    "small_pulse", "collision", "water_colour", "haze", "clarity", "particles", "focus", "exposure", "camera_fov"))}
 _ROW_ICONS = {"light_type": "sun", "light_strength": "sun", "light_colour": "colour", "rays_enabled": "sparkle",
               "large_bubbles": "dots", "mid_bubbles": "dots", "stream_speed": "flow", "drift": "wave",
+              "particle_reactivity": "dots", "microbubble_reactivity": "drop",
               "breathing": "height", "haze": "cloud", "water_colour": "drop", "clarity": "material",
               "camera_fov": "lens", "exposure": "sun", "focus": "lens"}
 _GROUP_ICONS = {PATH_GROUP: "move", "View": "view"}
+# Ranges the operator asked to author as one two-handle range slider (22 Nov / 1B.10a), not a Quiet|Peak pair.
+_RANGE_HANDLES = {PREFIX + key: {"range_handles": True}
+                  for key in ("stream_speed", "particle_reactivity", "microbubble_reactivity")}
 _AXES = ("X", "Y", "Z")
 
 
@@ -173,7 +177,7 @@ def build_schema() -> StudioSchema:
     camera_nav = framed.camera_navigation(MODE, PREFIX)
     view_axes = (camera_nav.orbit_h, camera_nav.orbit_v, camera_nav.dolly, camera_nav.pan_x, camera_nav.pan_y)
     props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY,
-                            icons=_ROW_ICONS, own={axis.key for axis in view_axes},
+                            icons=_ROW_ICONS, own={axis.key for axis in view_axes}, overrides=_RANGE_HANDLES,
                             expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
                                     Triangle: _triangle_rows})
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}

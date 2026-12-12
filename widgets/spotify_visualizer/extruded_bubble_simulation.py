@@ -115,6 +115,10 @@ class ExtrudedBubbleControls:
     stream_direction: tuple[float, float] = (0.0, 0.0)   # legacy angle for standalone callers
     stream_path: tuple[float, ...] | None = None       # normalized source/end xyz, authoritative when supplied
     stream_speed: tuple[float, float] = (0.05, 0.16)     # authored normalized length/s, converted once to physical world units
+    # Each procedural layer's (quiet, loud) multiple of the stream's speed, placed where Stream Speed's handles are:
+    # the particles (specks, bands, marine snow) and the microbubbles (free bead chains, plumes, wake fizz).
+    particle_reactivity: tuple[float, float] = (1.0, 1.0)
+    microbubble_reactivity: tuple[float, float] = (1.0, 1.0)
     drift: tuple[float, float] = (0.3, 0.8)  # lateral wander 0..1 at quiet, loud
     drift_direction: str = "wander"          # one of DRIFT_DIRECTIONS
     drift_large: tuple[float, float] = (1.0, 1.0)
@@ -171,6 +175,8 @@ class ExtrudedBubbleSnapshot:
     drift_steps: bytes = b""               # the last STEP_HISTORY float64 drift steps, oldest first
     chain_drive: float = 0.0               # where the free chains sit in their Bead Chains Range (slow, rate-capped)
     drift_knots: bytes = b""               # beside drift_steps: each step's free-chain knot decisions
+    particle_travel: float = 0.0           # the particles' own travel (Particle Reactivity x the stream), world units
+    microbubble_travel: float = 0.0        # the microbubbles' own travel (Microbubble Reactivity x the stream)
 
     @property
     def count(self) -> int:
@@ -430,6 +436,9 @@ class ExtrudedBubbleSimulation:
         self._drift_shown = 0.0       # drift with its surge, as the bubbles move by it
         self._sustain = 0.0
         self._travel = 0.0
+        self._particle_travel = 0.0   # each procedural layer's own travel: its Reactivity x the stream's speed
+        self._microbubble_travel = 0.0
+        self._layer_place: float | None = None   # where the layers sit between their quiet and loud handles
         self._motion_phase = 0.0
         self._motion_rate: float | None = None
         self._body_big_envelope = 0.0
@@ -781,19 +790,33 @@ class ExtrudedBubbleSimulation:
         # established gentle release into silence. Only paused motion uses the idle factor.
         if music.playing:
             drive = _stream_drive(0.70 * music.intensity + 0.30 * min(1.0, body_sum))
-            speed_target = _lerp(controls.stream_speed, drive + (1.0 - drive) * push)
+            place_target = drive + (1.0 - drive) * push
+            speed_target = _lerp(controls.stream_speed, place_target)
         else:
+            place_target = 0.0
             speed_target = controls.stream_speed[0] * rest_activity
         if self._speed is None:
             self._speed = speed_target
         self._speed = _follow(self._speed, speed_target, dt, _STREAM_SPEED_ATTACK,
                               0.65 + 2.35 * quiet * quiet)
+        # The layers' place between their handles: Stream Speed's own place (quiet 0 .. loud 1, the quiet end while
+        # paused), followed as the stream's speed is, so a layer's handles act where Stream Speed's do even when
+        # Stream Speed's handles are equal.
+        if self._layer_place is None:
+            self._layer_place = place_target
+        self._layer_place = _follow(self._layer_place, place_target, dt, _STREAM_SPEED_ATTACK,
+                                    0.65 + 2.35 * quiet * quiet)
         drift_live = self._drift + max(0.0, controls.drift[1] * activity - self._drift) * push
         self._drift_shown = drift_live
         speed = self._speed * WORLD_UNIT
-        # The procedural layers (bead chains, snow) move by this distance, never by time x a changing speed, so a
-        # change of speed never makes them jump.
+        # The procedural layers move by their own travel, never by time x a changing speed, so a change of speed never
+        # makes them jump: each is the stream's speed times its Reactivity at the layers' place (1x on both handles is
+        # exactly the stream's travel).
         self._travel += speed * dt
+        particle_speed = speed * _lerp(controls.particle_reactivity, self._layer_place)
+        microbubble_speed = speed * _lerp(controls.microbubble_reactivity, self._layer_place)
+        self._particle_travel += particle_speed * dt
+        self._microbubble_travel += microbubble_speed * dt
 
         # Nominal sizes belong to the physical simulation. Changing Settings acts on existing stable IDs,
         # and is reflected in contacts, wakes, and rendering; no camera-dependent scaling or respawn.
@@ -953,7 +976,8 @@ class ExtrudedBubbleSimulation:
         axis_origin = (world_point(controls.stream_path[:3], WORLD_HALF)
                        if controls.stream_path is not None and controls.emission_geometry != "SCENE"
                        else WORLD_CENTER)
-        self._advance_free_drift(controls, direction, across, depth_axis, axis_origin, drift_live, speed, dt)
+        self._advance_free_drift(controls, direction, across, depth_axis, axis_origin, drift_live,
+                                 (microbubble_speed, particle_speed), dt)
         large_drift, small_drift, group_drift = (
             drift_live * max(-1., min(2., _lerp(pair, self._passage)))
             for pair in (controls.drift_large, controls.drift_small, controls.drift_fused))
@@ -1325,9 +1349,10 @@ class ExtrudedBubbleSimulation:
 
     # -- snapshot ----------------------------------------------------------------------------------------------------
 
-    def _advance_free_drift(self, controls, direction, across, depth_axis, origin, amount, speed, dt):
+    def _advance_free_drift(self, controls, direction, across, depth_axis, origin, amount, speeds, dt):
         """Record this tick's free-drift step for the GPU solver (``extruded_bubble_drift_log``): the chains,
-        snow and specks are integrated on the GPU from this log, never here."""
+        snow and specks are integrated on the GPU from this log, never here. ``speeds``: the microbubbles' and the
+        particles' speeds this tick (the chains ride the first, snow and specks the second)."""
         from widgets.spotify_visualizer.extruded_bubble_drift_log import chain_lifetime, cloud_lifetime
         from widgets.spotify_visualizer.extruded_bubble_material_paths import chain_geometry, cloud_geometry, drawable_chains
         from core.constants.extruded_bubble_world import SPECKS_FULL, SNOW_FULL, particle_amount, speck_density
@@ -1368,12 +1393,13 @@ class ExtrudedBubbleSimulation:
                 chain_rows=count
             else:
                 counts[family]=count
-            if log.zero_gain(family,self._travel,signed==0.):
+            if log.zero_gain(family,self._microbubble_travel if family=='chains' else self._particle_travel,signed==0.):
                 log.retire(family)
                 amounts.pop(family);counts.pop(family,None)
                 if family=='chains':
                     chain_rows=0
-        log.record(dt=dt,phase=self._motion_phase,travel=self._travel,speed=speed,kind=controls.drift_direction,
+        log.record(dt=dt,phase=self._motion_phase,chain=(self._microbubble_travel,speeds[0]),
+                   cloud=(self._particle_travel,speeds[1]),kind=controls.drift_direction,
                    amounts=amounts,counts=counts,chain_rows=chain_rows,direction=direction,across=across,
                    depth_axis=depth_axis,origin=origin)
 
@@ -1457,7 +1483,9 @@ class ExtrudedBubbleSimulation:
                                       self._travel, self._rays, self._shimmer, self._motion_phase,
                                       self._wakes(dt, controls.wake_trails), self._passage, self._chain_activity,
                                       self._drift_log.families, self._drift_log.steps,
-                                      chain_drive=self._chain_drive, drift_knots=self._drift_log.knots)
+                                      chain_drive=self._chain_drive, drift_knots=self._drift_log.knots,
+                                      particle_travel=self._particle_travel,
+                                      microbubble_travel=self._microbubble_travel)
 
 
 __all__ = ["BUBBLE_STRIDE", "CLUSTER_MAX", "CLUSTER_STRIDE", "ExtrudedBubbleControls", "ExtrudedBubbleSimulation",

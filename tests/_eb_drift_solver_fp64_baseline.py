@@ -120,7 +120,7 @@ void main() {{
         displacement += (oldStart + (oldEnd - oldStart) * q) - (start + (end - start) * q);
     }}
     for (int s = uFirstStep; s < uFirstStep + uStepCount; ++s) {{
-        double dt = stepValue(s, {_R['dt']}), speed = stepValue(s, {_R['speed']}) * carry;
+        double dt = stepValue(s, {_R['dt']}), speed = stepValue(s, {_R['chain_speed']}) * carry;
         double rate = speed / span;
         if (knot == 0) {{
             double shifted = shift + rate * dt, stepSize = 1.0LF / double({PATH_NODES - 3});
@@ -188,10 +188,10 @@ void main() {{
     for (int s = uFirstStep; s < uFirstStep + uStepCount; ++s) {{
         int count = int(stepValue(s, uCountField));
         if (id >= count) {{ alive = false; displacement = vec3(0.0); phaseOffset = 0.0LF; first = false;
-                            lastTravel = stepValue(s, {_R['travel']}); continue; }}
+                            lastTravel = stepValue(s, {_R['cloud_travel']}); continue; }}
         if (!alive) {{ displacement = vec3(0.0); phaseOffset = 0.0LF; alive = true; }}
-        double travel = stepValue(s, {_R['travel']}), dt = stepValue(s, {_R['dt']});
-        double speed = stepValue(s, {_R['speed']});
+        double travel = stepValue(s, {_R['cloud_travel']}), dt = stepValue(s, {_R['dt']});
+        double speed = stepValue(s, {_R['cloud_speed']});
         double previousQ = mod(seed + lastTravel * uCarry / span + phaseOffset, 1.0LF);
         double progress = mod(seed + travel * uCarry / span + phaseOffset, 1.0LF);
         bool recycled = !first && (progress < previousQ - 1e-10LF || (travel - lastTravel) * uCarry / span >= 1.0LF);
@@ -407,4 +407,4 @@ class Fp64DriftSolver:
             state.count = int(record[count_field])
         gl.glMemoryBarrier(gl.GL_SHADER_STORAGE_BARRIER_BIT)
         state.serial = int(record[_R["serial"]])
-        state.travel = float(record[_R["travel"]])
+        state.travel = float(record[_R["chain_travel" if chains else "cloud_travel"]])

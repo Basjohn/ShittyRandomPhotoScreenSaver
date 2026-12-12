@@ -447,7 +447,8 @@ def _capture_extruded_bubble(
         bubbles=snapshot.bubbles, clusters=snapshot.clusters, time=snapshot.time, level=snapshot.level,
         flash=snapshot.flash, sustain=snapshot.sustain, drift=snapshot.drift,
         emission=snapshot.emission, stream=snapshot.stream, stream_speed=snapshot.stream_speed,
-        travel=snapshot.travel, rays=snapshot.rays, shimmer=snapshot.shimmer,
+        travel=snapshot.travel, particle_travel=snapshot.particle_travel,
+        microbubble_travel=snapshot.microbubble_travel, rays=snapshot.rays, shimmer=snapshot.shimmer,
         # The float32 records the renderer uploads, cast once here (as it cast them itself) rather than as a
         # thousands-long float tuple converted and checked at every boundary.
         motion_phase=snapshot.motion_phase, wakes=wake_record_bytes(snapshot.wakes), passage=snapshot.passage,

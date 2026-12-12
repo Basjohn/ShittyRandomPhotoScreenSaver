@@ -233,6 +233,13 @@ when both toolbar groups cannot fit side by side.
   - *Slider and range*: Settings' decimals in stored units, plus the places a display multiplier shifts (sizes shown
     x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. Range is a
     `QUIET_PEAK`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row (0..255) after its swatch.
+  - *Range slider (12 Dec).* An adapter may draw a `QUIET_PEAK` as one two-handle range slider, Settings'
+    `RangeSlider` UX, by `overrides={key: {"range_handles": True}}`: the low handle edits the quiet endpoint and
+    never passes the high one (and the reverse), a drag is one gesture and one undo, the keyboard steps the focused
+    handle, and the readout shows both ends. The data, endpoints, cards and admission stay the `QUIET_PEAK`'s. It is
+    opt-in per control (the 3 Nov rejection of blanket dual-range sliders stands): Extruded Bubble's Stream Speed,
+    Particle Reactivity and Microbubble Reactivity (`Docs/Reference/Extruded_Bubble/Motion_Reactivity_Viewport_Plan.md`
+    §1.2a).
   - *Choice*: shows Settings' labels (else the choices) and always names the stored values (an indexed choice's
     position), so the bridge refuses a value that is no choice.
 
