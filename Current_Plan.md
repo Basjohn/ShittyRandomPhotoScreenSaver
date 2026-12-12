@@ -224,35 +224,56 @@ Checklist
     Every Python and Qt owner was already gone (`qobjects={}`, `python_owners={}`).
   - Reproduced on the hidden harness (12 Dec): the operator's own sequence (Waveform expanded, the Studio on Waveform,
     the Appearance workspace, Pulse Speed, Sheet & Highlights Satin, Crystal, Satin, exit, Settings close) times out
-    the barrier on `native_job_images_retiring: 3`, as in the evidence. The harness's per-tick trace of the core's
-    in-flight counts (`native_in_flight` events) shows the 3 appear the instant the Studio window is destroyed and
-    never drain: the Studio's own window, not a collision with the live run (the live Visualizer stays parked).
-    Evidence `.artifacts/evidence/studio/harness/20261212_s131_trace2/`. The default path and a scalar-only edit path
-    do not leave them.
-  - Cause (from the code, matching the trace): the Studio's retirement detaches its frame driver first, so the
-    designed release for a dying window, `FrameDriver::onSceneGraphInvalidated` (`frame_driver.cpp:483`), is no longer
-    connected (`disconnectEdges`, `:146-153`). Qt then deletes the window's nodes, whose `releaseFront` retires their
-    job outputs into the window's `WindowSurfaces` (`mode_content.cpp:5565`); nothing renders that window again and no
-    driver releases its list. The barrier's premise that a retired output "ends by itself" (`IN_FLIGHT_WORK`,
-    `rendering/native/loader.py:372-378`) fails for a window that stops rendering.
-  - Fix at the owner (ABI 63): the registry connects its own window's `sceneGraphInvalidated` (render thread, as
-    `forWindow` connects `afterRendering`) and releases its retire list there outside a frame (`QRhi::finish`, then
-    `releaseAllRetired`), driver or not; an attached driver's own release finds the list empty.
-  - State (12 Dec): `[~]` candidate on branch `fix/s131-retire-on-invalidation` (worktree `.claude/worktrees/s131-fix`,
-    d9322f854: the fix, ABI 63, `job_service_check.py --rounds detached`, R-282's entry), its module building on
-    GitHub into that worktree. Next there: merge main in (the harness's trace), run the detached round, then the
-    operator path and its equivalent in every job-output mode (Sphere, Extruded Spectrum, Neon Lake), each showing
-    `job_images_retiring` back to 0 and the barrier complete. It merges only after the P re-capture finishes (it changes
-    `EXPECTED_ABI`, which the capture's processes read from main), and main's module is then the ABI 63 build.
-  - Shared architecture, not Waveform's: every mode whose Studio preview commits job outputs is suspect.
-  - Reproduce first on the hidden Studio harness (`tools/studio_harness.py`): Waveform, then every job-output mode.
-    Fix at the owner: a window that stops rendering releases its retire list outside a frame, as
-    `FrameDriver::releaseRetiredOutsideFrame` already does on detach.
-  - Prove that after the Studio closes and then Settings closes, `job_images_retiring` is 0 and the barrier clears,
-    in every mode. Bug entry R-282 at the fix. Related watch item: "UI frozen after closing a Studio" (section 5).
+    the barrier on `native_job_images_retiring: 3`, as in the evidence; the harness's `native_in_flight` trace shows
+    the 3 appear as the Studio retires and never drain (`.artifacts/evidence/studio/harness/20261212_s131_trace2/`).
+    The live Visualizer stays parked: not a collision with the live run.
+  - Cause (trace counters plus a read-only audit of the teardown path): the 3 are the process's hidden host's, not the
+    Studio window's. Waveform's preset tiles render through the viewport's snapshot route (`NativeFrameCapture`, items
+    in the hidden host); the Studio's retirement closes it in one host frame, whose sync deletes the nodes and retires
+    their fronts into the host's list; the host renders only when Python asks, so nothing released it. Only a Studio
+    drawing tiles or rendered cards through that route with job-output content reaches it: Waveform today. R-282.
+  - Fix at the owners (ABI 63): the hidden host releases its list at the end of its synchronous frame; every window's
+    registry releases its list at its scene graph's invalidation with `window->rhi()`, alive there (a retire after
+    that edge goes to its service at once; R-282 has the reading of Qt's order and of `Qt6Quick.dll`, which removed
+    a redundant QRhi note). Audit side defects at the same owner: a registry's window connections
+    are cut with it, dead window entries leave the map. Two earlier builds are rejected in R-282 (a null QRhi; a
+    pointer kept across frames, suspected in one unattributed access violation).
+  - State (12 Dec): `[~]` candidate on branch `fix/s131-retire-on-invalidation` (worktree `.claude/worktrees/s131-fix`);
+    the operator's path passes on it (`20261212_s131_fix4_waveform`: nothing left retiring, barrier complete, exit 0).
+    Running on the last build: Waveform's path twice, then Sphere, Extruded Spectrum and Neon Lake Studios with
+    commits (`20261212_s131_final_*`). Merges with `--no-ff` only after the P re-capture finishes (it changes
+    `EXPECTED_ABI`, which the capture's processes read from main); main's module is then rebuilt as ABI 63.
+  - Prove after the merge: the same five runs from main pass, and the canonical fast proof is green on ABI 63.
+  - Linux: nothing to port. Every change here (`surfaces`, `host_adapter`, `frame_driver`, `rhi_owned` and the read-backs
+    it keeps, the harness) is shared source, and the Linux core is the same `native/core` built by the same workflow.
+    None touches a `Q_OS_LINUX` path. The branch's `native_module_linux` built and passed its own validation on
+    GitHub (`be58f9ce`, 12 Dec). A WSL2 run comes only at the next major boundary, with the operator's yes.
+  - [~] 13.1c The access violation on the operator's Waveform path (2 of 9 branch runs): R-283. Fixed in the harness:
+    `tools/d1_run.py`'s grab freed its `QRhiReadbackResult` while Qt still completed it. The core's own readbacks had
+    the same hole and are now kept by `keepReadbackUntilDone`. Proof (12 Dec): 8 operator-path runs with cdb attached
+    (`20261212_s131_hunt_branch_0..7`), then the five runs on the cleaned core `385d1361`
+    (`20261212_s131_dedup_*`). 13 of 13 runs had no fault, and the crash's trigger (`grabs_abandoned_in_flight`)
+    fired in 5 of them. The dedup runs also watched the foreground: no steal.
+    Related watch item: "UI frozen after closing a Studio" (section 5).
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
   (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
   it, then move the build off the GUI edge at its owner or warm it where the user does not wait.
+- [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Studio preview froze about 2.3 s right after the Studio showed in
+  full (`[STUDIO] preview gap 2352 ms`, `20261212_s131_keeper_waveform_b`). The suspect is the process's hidden host,
+  made lazily on the GUI thread at the first rendered card (`native_capture._canvas_host` →
+  `bootstrap.native_hidden_host`: a Vulkan device, a QQuickRenderControl and a target at the largest screen's size).
+  The same stall gave R-283's grab its timeout. Measure it first: `[CAPTURE] hidden host made ... in N ms` now logs
+  the creation's time. If it is the cost, make the host before the reveal or at idle, never on the first card. In the
+  same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
+  attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
+  the deliberate maximum the product captures, or remake it at idle. Also landed with R-283: the gap log's default
+  cause no longer claims "no frame was requested".
+- [ ] 13.2u Side defect (R-283's crashed runs, 12 Dec): a saver that dies (crash, kill) leaves its multiprocessing
+  workers running for good. Two (15 and 31 MB, idle) were still alive 32 and 78 minutes after their savers'
+  access violations; `core/process/supervisor.py` has no parent-death watch. Owner fix, both platforms: each worker's
+  loop also waits on `multiprocessing.parent_process().sentinel` and exits when it signals. On Windows, the supervisor
+  could add a Job object with KILL_ON_JOB_CLOSE. Proof: a test kills a supervised parent and asserts its workers end
+  within a bound.
 - [ ] 13.3 The one pause owner (design section 3, decisions 1-4).
   - Every trigger enters and leaves through it. Settings' park and fade become its `settings_session` reason with no
     change of behaviour or timing.

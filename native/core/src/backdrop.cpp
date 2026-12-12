@@ -112,12 +112,6 @@ void putVec4(QByteArray *bytes, int offset, float x, float y, float z, float w)
 
 // A readback whose QRhi has not completed it when its pyramid goes stays here (the QRhi writes into it), and goes once
 // complete (the next pyramid's readback or construction looks).
-QMutex &orphanMutex()
-{
-    static QMutex mutex;
-    return mutex;
-}
-
 } // namespace
 
 QString backdropLevelName(BackdropLevel level)
@@ -168,24 +162,6 @@ struct BackdropPyramid::Readback
     bool done() const { return started && pending.loadAcquire() == 0; }
 };
 
-namespace {
-QList<std::shared_ptr<BackdropPyramid::Readback>> &orphans()
-{
-    static QList<std::shared_ptr<BackdropPyramid::Readback>> list;
-    return list;
-}
-
-void pruneOrphans()
-{
-    QMutexLocker lock(&orphanMutex());
-    QList<std::shared_ptr<BackdropPyramid::Readback>> &list = orphans();
-    for (qsizetype i = list.size() - 1; i >= 0; --i) {
-        if (list.at(i)->done())
-            list.removeAt(i);
-    }
-}
-} // namespace
-
 // ------------------------------------------------------------------------------------------------- the pyramid
 
 struct BackdropPyramid::Resources
@@ -211,7 +187,6 @@ struct BackdropPyramid::Resources
 BackdropPyramid::BackdropPyramid()
 {
     g_livePyramids.fetchAndAddRelaxed(1);
-    pruneOrphans();
 }
 
 BackdropPyramid::~BackdropPyramid()
@@ -219,11 +194,7 @@ BackdropPyramid::~BackdropPyramid()
     release();
     {
         QMutexLocker lock(&m_mutex);
-        if (m_readback && !m_readback->done() && m_readback->started) {
-            QMutexLocker orphanLock(&orphanMutex());
-            orphans().append(m_readback);
-        }
-        m_readback.reset();
+        m_readback.reset();                   // one QRhi still writes into is kept until done (keepReadbackUntilDone)
     }
     g_livePyramids.fetchAndAddRelaxed(-1);
 }
@@ -686,7 +657,6 @@ bool BackdropPyramid::record(QRhi *rhi, QRhiCommandBuffer *cb, const Surface *so
 void BackdropPyramid::startReadback(QRhi *rhi, QRhiResourceUpdateBatch *updates)
 {
     Q_UNUSED(rhi);
-    pruneOrphans();
     Resources &r = *m_res;
     auto set = std::make_shared<Readback>();
     Readback *raw = set.get();
@@ -703,11 +673,11 @@ void BackdropPyramid::startReadback(QRhi *rhi, QRhiResourceUpdateBatch *updates)
             updates->readBackTexture(description, &raw->results[i]);
         }
     }
+    // R-282 audit: whoever drops it, QRhi completes it
+    keepReadbackUntilDone(set, [](const void *p) {
+        return static_cast<const Readback *>(p)->done();
+    });
     QMutexLocker lock(&m_mutex);
-    if (m_readback && m_readback->started && !m_readback->done()) {
-        QMutexLocker orphanLock(&orphanMutex());
-        orphans().append(m_readback); // an older readback the QRhi still writes into
-    }
     m_readback = set;
 }
 

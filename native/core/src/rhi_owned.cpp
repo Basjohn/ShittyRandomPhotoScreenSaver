@@ -1,6 +1,7 @@
 #include "rhi_owned.h"
 
 #include <QtCore/QHash>
+#include <QtCore/QList>
 #include <QtCore/QMutex>
 
 namespace srpss_core {
@@ -39,6 +40,33 @@ int rhiOwnedLiveTotal()
 {
     QMutexLocker lock(&g_ownedMutex);
     return g_ownedTotal;
+}
+
+namespace {
+struct KeptReadback
+{
+    std::shared_ptr<void> owner;
+    ReadbackDone done = nullptr;
+};
+QMutex g_keptMutex;
+QList<KeptReadback> g_kept; // under g_keptMutex
+} // namespace
+
+void keepReadbackUntilDone(std::shared_ptr<void> owner, ReadbackDone done)
+{
+    QMutexLocker lock(&g_keptMutex);
+    for (qsizetype i = g_kept.size() - 1; i >= 0; --i) {
+        if (g_kept.at(i).done(g_kept.at(i).owner.get()))
+            g_kept.removeAt(i);
+    }
+    if (owner && done)
+        g_kept.append(KeptReadback { std::move(owner), done });
+}
+
+int readbacksKept()
+{
+    QMutexLocker lock(&g_keptMutex);
+    return int(g_kept.size());
 }
 
 } // namespace srpss_core

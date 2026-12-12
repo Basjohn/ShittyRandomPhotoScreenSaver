@@ -954,3 +954,39 @@ def test_the_run_admits_the_rehearsal_sequence_only_with_a_declared_sleep_window
     summary = json.loads(next((tmp_path / "slept" / ".artifacts").rglob("summary.json")).read_text())
     assert summary["outcome"]["ended"] == "exited"
     assert summary["outcome"]["sleep_guard"]["admitted"][0]["windows"] == [OFF_D1]
+
+
+def test_a_read_back_is_kept_until_qt_filled_it_and_pruned_only_on_its_own_thread():
+    """R-283: a grab dropped before Qt filled its QRhiReadbackResult freed it under Qt (an access violation in
+    QRhi::beginFrame). Kept whoever drops the grab; pruned only on the recording thread, since Qt sets pixelSize
+    before it writes the data and another window's thread could otherwise free a result mid-write."""
+    import threading
+
+    class Size:
+        def __init__(self):
+            self.empty = True
+
+        def isEmpty(self):
+            return self.empty
+
+    class Result:
+        def __init__(self):
+            self.pixelSize = Size()
+
+    saved = list(d1_run._READBACKS_IN_FLIGHT)
+    d1_run._READBACKS_IN_FLIGHT.clear()
+    try:
+        result = Result()
+        d1_run._keep_readback(result)
+        result.pixelSize.empty = False                       # Qt filled it, on this (the recording) thread
+
+        other = threading.Thread(target=d1_run._keep_readback)
+        other.start()
+        other.join()
+        assert [r for _, r in d1_run._READBACKS_IN_FLIGHT] == [result], "another thread pruned a result"
+
+        unfilled = Result()
+        d1_run._keep_readback(unfilled)
+        assert [r for _, r in d1_run._READBACKS_IN_FLIGHT] == [unfilled], "kept after Qt filled it, or dropped early"
+    finally:
+        d1_run._READBACKS_IN_FLIGHT[:] = saved

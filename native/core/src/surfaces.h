@@ -16,6 +16,7 @@
 
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QList>
+#include <QtCore/QMetaObject>
 #include <QtCore/QMutex>
 #include <QtCore/QPoint>
 #include <QtCore/QSize>
@@ -205,7 +206,7 @@ public:
             return m_edges.fetchAndAddOrdered(1) + 1;
         return m_edges.loadAcquire();
     }
-    void frameRendered() { m_frameCounted.storeRelease(0); }
+    void frameRendered() { m_frameCounted.storeRelease(0); m_invalidated.storeRelease(0); }
     qint64 edges() const { return m_edges.loadAcquire(); }
     // Render thread: a job's output this window's frames may have sampled up to the current edge. Asks the window for a
     // frame (audit N38 M2): the frames its release waits for are rendered even when nothing else changes.
@@ -219,6 +220,16 @@ public:
     qint64 frameRequests() const { return m_frameRequests.loadRelaxed(); }
     // Render thread, outside a frame, after QRhi::finish(): every entry goes.
     int releaseAllRetired();
+    // Render thread, at the window's sceneGraphInvalidated (plan 13.1): QRhi::finish(), then every entry goes, whether
+    // a driver is attached or not; nothing when nothing is retiring. Returns the entries released.
+    int releaseAtInvalidation(QRhi *rhi);
+    // Any thread: entries released at their window's invalidation, every window (13.1's proof); registries whose
+    // window was invalidated; entries retired after that, left to their services at once.
+    static qint64 invalidationReleasedTotal();
+    static qint64 windowsInvalidatedTotal();
+    // Any thread: the window's live registry, or null; never makes one (the hidden host's per-frame release).
+    static std::shared_ptr<WindowSurfaces> existing(QQuickWindow *window);
+    static qint64 retiredAfterInvalidationTotal();
     // Any thread: entries waiting in every window (the destruction barrier's reading), and the ones left to their
     // services when a registry went.
     static int retiringTotal();
@@ -259,13 +270,18 @@ private:
     // window on its own (GUI) thread, dropped by Qt if the window goes first.
     void requestFrame();
 
-    QQuickWindow *m_window = nullptr; // set by forWindow; dereferenced only inside the window's own frames
+    // Set by forWindow. Read by requestFrame (a retire) to queue the window's update with the window as context, so
+    // ~QObject drops it if the window goes first; after the window's invalidation a retire never reaches it
+    // (m_invalidated, plan 13.1), and Qt invalidates every window with a scene graph before it goes.
+    QQuickWindow *m_window = nullptr;
     QAtomicInteger<qint64> m_frameRequests { 0 };
     mutable QMutex m_mutex;
     QList<std::shared_ptr<Surface>> m_surfaces;
     int m_drivers = 0;
     QAtomicInteger<qint64> m_edges { 0 };
     QAtomicInteger<int> m_frameCounted { 0 }; // this frame's edge is counted (M1); cleared at afterRendering
+    QList<QMetaObject::Connection> m_windowEdges; // forWindow's connections, cut when this registry goes (13.1 audit)
+    QAtomicInteger<int> m_invalidated { 0 };    // 13.1: the scene graph went and no frame rendered since
     QAtomicInteger<int> m_retiring { 0 };
     QList<Retired> m_retired; // under m_mutex
     QList<std::shared_ptr<BackdropPyramid>> m_backdrops; // under m_mutex (N5.7b)

@@ -593,6 +593,10 @@ std::shared_ptr<StorageReadback> ModeStorage::startReadback(QRhiResourceUpdateBa
             ++r;
         }
     }
+    // R-282 audit: a replaced or dropped one stays alive
+    keepReadbackUntilDone(set, [](const void *p) {
+        return static_cast<const StorageReadback *>(p)->done();
+    });
     return set;
 }
 

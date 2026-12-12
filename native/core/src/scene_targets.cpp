@@ -42,29 +42,6 @@ QList<int> &removedCounts()
     return list;
 }
 
-// Readbacks QRhi may still write into after their content went (harness only): kept until done.
-QMutex &readbackMutex()
-{
-    static QMutex mutex;
-    return mutex;
-}
-
-QList<std::shared_ptr<SceneReadback>> &readbacksInFlight()
-{
-    static QList<std::shared_ptr<SceneReadback>> list;
-    return list;
-}
-
-void pruneReadbacks()
-{
-    QMutexLocker lock(&readbackMutex());
-    QList<std::shared_ptr<SceneReadback>> &list = readbacksInFlight();
-    for (qsizetype i = list.size() - 1; i >= 0; --i) {
-        if (list.at(i)->done())
-            list.removeAt(i);
-    }
-}
-
 // ABI 37 (N4.i): "r8", the motion trails' ghost buffer (Python's GL_R8, trails.py MotionTrails).
 const char *const kFormatNames[] = { "rgba8", "rgba16f", "r16f", "r32f", "r8" };
 constexpr int kFormatCount = int(sizeof(kFormatNames) / sizeof(kFormatNames[0]));
@@ -1577,7 +1554,6 @@ void SceneTargets::release()
 
 std::shared_ptr<SceneReadback> SceneTargets::startReadback(QRhiCommandBuffer *cb)
 {
-    pruneReadbacks();
     auto set = std::make_shared<SceneReadback>();
     SceneReadback *raw = set.get();
     const auto levelCount = [](const Target &t) {
@@ -1697,10 +1673,10 @@ std::shared_ptr<SceneReadback> SceneTargets::startReadback(QRhiCommandBuffer *cb
             ++r;
         }
     }
-    {
-        QMutexLocker lock(&readbackMutex());
-        readbacksInFlight().append(set);
-    }
+    // QRhi may write into it after its content went
+    keepReadbackUntilDone(set, [](const void *p) {
+        return static_cast<const SceneReadback *>(p)->done();
+    });
     cb->resourceUpdate(updates);
     if (readContext) {
         // On OpenGL this boundary executes the queued readbacks before restoring the context's pixel-store state.

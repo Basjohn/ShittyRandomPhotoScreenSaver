@@ -5032,12 +5032,6 @@ void ModeSource::noteStorageSeeded(int buffers)
     m_storageSeedBuffers.fetchAndAddOrdered(quint64(qMax(0, buffers)));
 }
 
-void ModeSource::setCheckReadback(const std::shared_ptr<CheckReadback> &check)
-{
-    QMutexLocker lock(&m_textureReportMutex);
-    m_checkReadback = check;                  // the last one: an earlier one QRhi completed long since
-}
-
 void ModeSource::noteCheck(const QJsonObject &report)
 {
     QMutexLocker lock(&m_textureReportMutex);
@@ -7532,7 +7526,10 @@ void ModeContent::recordCompute(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
             read->readBackBuffer(results->buffer.get(), 0, results->bytes, &check->result);
             cb->endComputePass(read);
             *open = false;
-            m_source->setCheckReadback(check); // the source keeps it alive until QRhi completed it
+            // until QRhi completed it
+            keepReadbackUntilDone(check, [](const void *p) {
+                return static_cast<const CheckReadback *>(p)->done.loadAcquire() != 0;
+            });
             m_check = std::move(check);
             countCheckReadback(results->bytes);
             return;

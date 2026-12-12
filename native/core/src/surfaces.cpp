@@ -35,6 +35,9 @@ QAtomicInteger<int> g_liveSurfaces { 0 };
 QAtomicInteger<int> g_liveResources { 0 };
 QAtomicInteger<int> g_retiring { 0 };          // N3.8: retire entries in every window
 QAtomicInteger<qint64> g_leftToServices { 0 }; // entries a registry left to their services when it went
+QAtomicInteger<qint64> g_invalidationReleased { 0 }; // 13.1: entries released at their window's invalidation
+QAtomicInteger<qint64> g_windowsInvalidated { 0 };  // 13.1: registries whose window's scene graph went
+QAtomicInteger<qint64> g_retiredAfterInvalidation { 0 }; // 13.1: retired after it, left to their services at once
 QAtomicInteger<quint64> g_drawnGenerations { 0 }; // N5.7b: a surface's drawn frames, process-unique
 
 quint64 nextDrawnGeneration()
@@ -398,9 +401,25 @@ void Surface::release()
 
 // ------------------------------------------------------------------------------------------------- WindowSurfaces
 
+std::shared_ptr<WindowSurfaces> WindowSurfaces::existing(QQuickWindow *window)
+{
+    QMutexLocker lock(&registryMutex());
+    const auto it = registry().constFind(window);
+    if (it == registry().constEnd() || it->window.isNull())
+        return nullptr;
+    return it->surfaces.lock();
+}
+
 std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
 {
     QMutexLocker lock(&registryMutex());
+    // Plan 13.1 audit: entries whose window or registry went leave the map (it grew with every window ever hosted).
+    for (auto it = registry().begin(); it != registry().end();) {
+        if (it.key() != window && (it->window.isNull() || it->surfaces.expired()))
+            it = registry().erase(it);
+        else
+            ++it;
+    }
     RegistryEntry &entry = registry()[window];
     std::shared_ptr<WindowSurfaces> surfaces = entry.surfaces.lock();
     if (!surfaces || entry.window.isNull()) {
@@ -409,13 +428,22 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
         entry.window = window;
         entry.surfaces = surfaces;
         // Audit N38 M1: the window's frame count opens again after every rendered frame, once per registry (a direct
-        // connection on the render thread; the window as context removes it with the window; a registry gone first
-        // leaves a lambda that does nothing).
+        // connection on the render thread; the window as context removes it with the window, the registry with itself:
+        // plan 13.1's audit found them piling up on a long-lived window that made a registry again).
         const std::weak_ptr<WindowSurfaces> weak = surfaces;
-        QObject::connect(window, &QQuickWindow::afterRendering, window, [weak]() {
+        QList<QMetaObject::Connection> &edges = surfaces->m_windowEdges;
+        edges.append(QObject::connect(window, &QQuickWindow::afterRendering, window, [weak]() {
             if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
                 live->frameRendered();
-        }, Qt::DirectConnection);
+        }, Qt::DirectConnection));
+        // Plan 13.1 (R-282): the window's last edge releases its retire list, driver or not (render thread).
+        // window->rhi() is alive here on every path: Qt's render loop emits this from its render context's
+        // invalidation and only after that destroys the QRhi and clears the window's (QQuickWindow::rhi() reads
+        // QQuickWindowPrivate::rhi; R-282 has the reading of Qt's source and of Qt6Quick.dll).
+        edges.append(QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, [weak, window]() {
+            if (const std::shared_ptr<WindowSurfaces> live = weak.lock())
+                live->releaseAtInvalidation(window->rhi());
+        }, Qt::DirectConnection));
     }
     return surfaces;
 }
@@ -536,6 +564,8 @@ WindowSurfaces::~WindowSurfaces()
 {
     // No driver released these (none attached, or the nodes went after the driver's release): their services destroy
     // them when they stop, after Qt's QRhi is gone (D9 as built point 6). Nothing here may release them earlier.
+    for (const QMetaObject::Connection &edge : std::as_const(m_windowEdges))
+        QObject::disconnect(edge);            // thread-safe; a connection the window already removed is a no-op
     const int left = int(m_retired.size());
     m_retired.clear();
     if (left) {
@@ -548,6 +578,14 @@ void WindowSurfaces::retire(const std::shared_ptr<JobService> &service, quint64 
 {
     if (!service || !output)
         return;
+    if (m_invalidated.loadAcquire()) {
+        // Plan 13.1 (R-282): retired after this window's scene graph went (Qt deleted its content after signalling,
+        // or a node outlived the invalidation): no frame of this window follows to release it, so it is left to its
+        // service now, as ~WindowSurfaces leaves what it holds (D9 as built point 6), never counted as in flight.
+        g_leftToServices.fetchAndAddRelaxed(1);
+        g_retiredAfterInvalidation.fetchAndAddRelaxed(1);
+        return;
+    }
     {
         QMutexLocker lock(&m_mutex);
         Retired r;
@@ -602,6 +640,41 @@ int WindowSurfaces::releaseAllRetired()
     for (const Retired &r : all)
         r.service->release(r.output);
     return int(all.size());
+}
+
+int WindowSurfaces::releaseAtInvalidation(QRhi *rhi)
+{
+    // Plan 13.1 (R-282): Qt deleted the window's nodes before this signal, and their releaseFront retired the job
+    // outputs they showed into this list. No frame of this window follows, so releaseRetired's frame edge never comes;
+    // a driver still attached does this same release in its own handler (FrameDriver::onSceneGraphInvalidated), but a
+    // driver detached first (the Studio's retirement detaches its viewport before the window goes) is no longer
+    // connected. Outside any frame, after QRhi::finish (the frames that sampled them completed), as the driver does.
+    // From here until the window renders again, what is retired goes to its service at once (retire): no frame of
+    // this window will release it, whatever order Qt deletes the window's nodes and content in.
+    m_invalidated.storeRelease(1);
+    g_windowsInvalidated.fetchAndAddRelaxed(1);
+    if (!retiring() || !rhi || rhi->isRecordingFrame())
+        return 0;
+    if (!rhi->isDeviceLost())
+        rhi->finish();                        // a lost device's queue has nothing left to wait for
+    const int released = releaseAllRetired();
+    g_invalidationReleased.fetchAndAddRelaxed(released);
+    return released;
+}
+
+qint64 WindowSurfaces::invalidationReleasedTotal()
+{
+    return g_invalidationReleased.loadRelaxed();
+}
+
+qint64 WindowSurfaces::windowsInvalidatedTotal()
+{
+    return g_windowsInvalidated.loadRelaxed();
+}
+
+qint64 WindowSurfaces::retiredAfterInvalidationTotal()
+{
+    return g_retiredAfterInvalidation.loadRelaxed();
 }
 
 int WindowSurfaces::retiringTotal()

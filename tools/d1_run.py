@@ -54,6 +54,7 @@ import re
 import runpy
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import asdict, dataclass
 from functools import partial
@@ -573,6 +574,29 @@ class RawFrame:
     y_up: bool                   # rows run bottom-up (OpenGL)
 
 
+# Plan 13.1c (R-282, 12 Dec): Qt writes a read-back's QRhiReadbackResult when the frame that recorded it completes,
+# at a later frame's beginFrame on the render thread, never when its requester asks. A grab dropped before that (its
+# timeout while the window rendered nothing, a newer grab, the window's step ending) freed the result under Qt, and
+# the window's next frame wrote into freed memory: the access violation in QRhi::beginFrame seen twice on the Studio
+# harness's operator path (dumps of 12 Dec). So every result recorded here is kept until Qt filled it (a non-empty
+# pixelSize, also set when a QRhi's destruction completes it), whoever drops the grab; the core keeps its own the same
+# way (native/core/src/rhi_owned.h, keepReadbackUntilDone). Each entry is pruned only on the render thread that
+# recorded it, outside its beginFrame: Qt completes a read-back there and sets pixelSize before it writes data, so a
+# prune from another window's render thread could free a result between the two.
+_READBACKS_IN_FLIGHT: list = []                    # (recording thread's ident, QRhiReadbackResult)
+_READBACKS_LOCK = threading.Lock()
+GRABS_ABANDONED_IN_FLIGHT = 0                      # grabs dropped while Qt still had their read-back (13.1c's proof)
+
+
+def _keep_readback(result=None) -> None:
+    """Render thread, in ``afterRendering``: drops this thread's filled results, then keeps ``result``."""
+    me = threading.get_ident()
+    with _READBACKS_LOCK:
+        _READBACKS_IN_FLIGHT[:] = [(t, r) for t, r in _READBACKS_IN_FLIGHT if t != me or r.pixelSize.isEmpty()]
+        if result is not None:
+            _READBACKS_IN_FLIGHT.append((me, result))
+
+
 def request_back_buffer_read(window):
     """Render thread, inside ``afterRendering``: record a read-back of the frame just rendered into the window's swap
     chain, through QRhi; returns the ``QRhiReadbackResult`` Qt fills when that frame's commands complete (a later
@@ -597,6 +621,7 @@ def request_back_buffer_read(window):
     result = QRhiReadbackResult()
     batch.readBackTexture(QRhiReadbackDescription(), result)   # no texture: the current swap chain's back buffer
     swap_chain.currentFrameCommandBuffer().resourceUpdate(batch)
+    _keep_readback(result)                                     # alive until Qt filled it, whoever drops the grab
     return result
 
 
@@ -608,6 +633,7 @@ def completed_frame(window, result) -> RawFrame | None:
     size = result.pixelSize
     if size.isEmpty():
         return None
+    _keep_readback()                                           # those Qt has filled leave the keep
     # ``result.data`` wraps the member of ``result`` (gone with it): a QByteArray copy shares the bytes, no deep copy.
     return RawFrame(QByteArray(result.data), result.format, size.width(), size.height(),
                     window.rhi().isYUpInFramebuffer())
@@ -699,7 +725,11 @@ class _FrameGrab:
             callback(result)
 
     def _timeout(self) -> None:
+        global GRABS_ABANDONED_IN_FLIGHT
         if self.on_done is not None:
+            readback = self._readback
+            if readback is not None and readback.pixelSize.isEmpty():
+                GRABS_ABANDONED_IN_FLIGHT += 1         # the old crash's precondition: the keep holds it now
             self.pending = False
             self._deliver(TimeoutError("the window rendered no frame within the grab timeout"))
 

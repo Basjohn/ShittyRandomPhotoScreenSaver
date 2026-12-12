@@ -2303,7 +2303,7 @@ class StudioController(QObject):
                 elif evaluated > self.PREVIEW_GAP_LOG_S:
                     cause = f"one evaluation took {evaluated * 1000.0:.0f} ms"
                 else:
-                    cause = "no frame was requested (window not rendering)"
+                    cause = "no fresh frame (no replay or slow evaluation; the GUI thread or the window was busy)"
                 logger.info("[STUDIO] preview gap %.0f ms mode=%s: %s", (now - last) * 1000.0,
                             self.adapter.mode_id, cause)
             moving = self.transport.playing or converging or self._replay_reason is not None

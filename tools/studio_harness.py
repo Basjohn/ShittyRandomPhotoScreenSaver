@@ -56,6 +56,12 @@ REPORT_NAME = "studio_harness.json"
 
 # -- runner side (inside the saver) -------------------------------------------------------------------------------------
 
+def _grabs_abandoned_in_flight() -> int:
+    """Grabs dropped while Qt still had their read-back (d1_run keeps those until filled; plan 13.1c)."""
+    import tools.d1_run as d1_run
+    return int(getattr(d1_run, "GRABS_ABANDONED_IN_FLIGHT", 0))
+
+
 class _LineTap(logging.Handler):
     """The ``[STUDIO]`` log lines, with when they were written."""
 
@@ -192,6 +198,10 @@ class StudioSessionDriver:
 
         def harness_surface_show(surface):
             if driver.hidden:
+                # Never the foreground: the Studio window asks for activation at its show and at each raise
+                # (ui/studio/surface.py), and an empty region does not stop Windows from moving the foreground to it,
+                # which took the operator's focus from a game (12 Dec). Qt refuses requestActivate on this flag.
+                surface.window.setFlag(Qt.WindowType.WindowDoesNotAcceptFocus, True)
                 _set_empty_region(int(surface.window.winId()))
             driver.event("studio_window_shown", mode=getattr(surface, "_harness_mode", None))
             return surface_show(surface)
@@ -297,6 +307,11 @@ class StudioSessionDriver:
         except Exception:
             return
         counts = {kind: int(jobs.get(kind, 0)) for kind in core.IN_FLIGHT_WORK}
+        # R-282's counters where the core has them (ABI 63): what a window's invalidation released or left to services.
+        for kind in ("job_windows_invalidated", "job_images_released_at_invalidation",
+                     "job_images_retired_after_invalidation", "job_images_left_to_services", "readbacks_kept"):
+            if kind in jobs:
+                counts[kind] = int(jobs[kind])
         if counts != getattr(self, "_native_counts", None):
             self._native_counts = counts
             self.event("native_in_flight", **counts)
@@ -570,6 +585,7 @@ class StudioSessionDriver:
         return {
             "mode": self.mode, "switch_to": self.switch_to, "hidden": self.hidden, "display": self.display,
             "complete": self._done and not self.failures, "failures": self.failures, "popups": self.popups,
+            "grabs_abandoned_in_flight": _grabs_abandoned_in_flight(),   # 13.1c: kept by d1_run until Qt filled them
             "time_to_full_visibility_ms": {
                 "settings_open": span(self._at("settings_requested"), self._at("settings_full")),
                 "studio_open": span(self._stage_begin("studio_open"), self._at("studio_full", nth=1)),
