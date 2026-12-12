@@ -54,15 +54,24 @@ def floor_maps(floor) -> tuple[str, str, str]:
 
 
 def floor_images(floor) -> dict:
-    """The floor's maps: the activation request's reserved decode (``waveform_prefetch``) when it is of the same maps
-    (waited for while it runs; cancelled and done here when it has not started); else decoded here. See
+    """The floor's maps, prepared once per process (plan 13.2t, ``waveform_prefetch``): the kept decode when it is of the
+    same maps (no work at all); else the activation request's reserved decode (waited for while it runs; cancelled and
+    done here when it has not started); else decoded here. Whatever is decoded is kept for the next call. See
     :func:`_decode_floor_images`."""
+    key = floor_maps(floor)
+    kept = waveform_prefetch.prepared(key)
+    if kept is not None:
+        waveform_prefetch.discard()       # a reservation still pending is not needed now: cancelled, never filled twice
+        return kept
     future = waveform_prefetch.take()
     if future is not None and not future.cancel():
-        key, maps = future.result()
-        if key == floor_maps(floor):
+        got_key, maps = future.result()
+        if got_key == key:
+            waveform_prefetch.remember(key, maps)
             return maps
-    return _decode_floor_images(floor)
+    maps = _decode_floor_images(floor)
+    waveform_prefetch.remember(key, maps)
+    return maps
 
 
 def prefetched_floor_images(floor) -> tuple[tuple[str, str, str], dict]:

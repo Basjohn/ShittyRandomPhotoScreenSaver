@@ -6,7 +6,18 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
+
 from tests.test_waveform_pulse_rim import _settled, _state
+
+
+@pytest.fixture(autouse=True)
+def _no_kept_floor_maps(monkeypatch):
+    """The prepared floor maps are kept for the process (plan 13.2t): each test starts without them."""
+    from rendering.quick.scene3d import waveform_prefetch
+
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None, raising=False)
+    monkeypatch.setattr(waveform_prefetch, "_RESERVED", None)
 
 
 def _snapshot(**overrides):
@@ -286,7 +297,9 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
     release.set()
     taker.join(10)
     assert len(calls) == 1 and taken and not waveform_prefetch.pending()
-    inline = plan.floor_images(Floor())                       # nothing reserved now: decoded here
+    assert plan.floor_images(Floor()) is taken[0] and len(calls) == 1      # kept (plan 13.2t): never decoded again
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None, raising=False)
+    inline = plan.floor_images(Floor())                       # nothing reserved or kept now: decoded here
     assert len(calls) == 2 and set(inline) == set(taken[0]) == {"albedo", "roughness", "slope"}
     for name in inline:
         assert np.array_equal(inline[name][0], taken[0][name][0]) and inline[name][1:] == taken[0][name][1:]
@@ -316,6 +329,7 @@ def test_a_prepared_decode_never_runs_after_its_send_or_outlives_its_request(mon
     assert len(calls) == 1 and not waveform_prefetch.pending()           # imports only: the fill was cancelled
 
     pool.work.clear()
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None)             # (the send's decode is kept: start afresh)
     assert native_route.prepare_mode("waveform_ribbon", pool) and waveform_prefetch.pending()
     native_route.release_preparations()                                   # the request settled without a send
     assert not waveform_prefetch.pending()
@@ -342,3 +356,77 @@ def test_the_owner_releases_its_preparation_once_its_transition_settles(monkeypa
     assert owner._sync_present_transaction() is True
     assert released == [True] and owner._preparation_held is False
     assert owner._sync_present_transaction() is True and released == [True]
+
+
+def test_the_prepared_floor_maps_equal_the_synchronous_decode_and_are_reused(monkeypatch):
+    """Plan 13.2t (a): the pool's prepared maps are byte-identical to the synchronous decode. (b): the send's
+    ``floor_images`` takes them with no decode, however often it is called; a send that finds nothing prepared decodes
+    once and keeps it."""
+    import numpy as np
+
+    from core.waveform_ribbon_scene import Floor
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
+
+    reference = plan._decode_floor_images(Floor())
+    calls: list = []
+    real = plan._decode_floor_images
+    monkeypatch.setattr(plan, "_decode_floor_images", lambda floor: calls.append(1) or real(floor))
+    reservation = waveform_prefetch.reserve()
+    waveform_prefetch.fill(reservation, lambda: plan.prefetched_floor_images(Floor()))
+    assert len(calls) == 1
+    first = plan.floor_images(Floor())
+    second = plan.floor_images(Floor())
+    assert len(calls) == 1 and second is first                   # taken, never decoded on the sending thread
+    assert set(first) == set(reference)
+    for name in reference:
+        assert np.array_equal(first[name][0], reference[name][0]) and first[name][1:] == reference[name][1:]
+        assert first[name][0].dtype == reference[name][0].dtype
+    assert waveform_prefetch.reserve() is None                   # the process holds them: no second preparation
+
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None, raising=False)
+    cold = plan.floor_images(Floor())                            # nothing prepared: decoded here, once, then kept
+    again = plan.floor_images(Floor())
+    assert len(calls) == 2 and again is cold
+
+
+def test_a_fill_finished_after_its_request_was_dropped_is_kept(monkeypatch):
+    """Plan 13.2t: a decode that finishes after its reservation was taken away is not wasted: the next send uses it."""
+    from core.waveform_ribbon_scene import Floor
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
+
+    calls: list = []
+    monkeypatch.setattr(plan, "_decode_floor_images", lambda floor: calls.append(1) or {"albedo": None})
+    reservation = waveform_prefetch.reserve()
+    assert reservation.set_running_or_notify_cancel()            # the pool's fill is running...
+    waveform_prefetch.take()                                     # ...when its request is dropped
+    reservation.set_result(plan.prefetched_floor_images(Floor()))
+    waveform_prefetch.remember(*reservation.result())
+    assert plan.floor_images(Floor()) == {"albedo": None} and len(calls) == 1
+
+
+def test_the_shader_packs_are_read_from_disk_once_and_the_pool_warms_them(monkeypatch):
+    """Plan 13.2t (a)(b): ``_shader_pack`` returns the file's bytes, reads each file once per process, and the
+    Waveform preparation's work builds the program on the pool so the GUI thread's build reads none."""
+    from pathlib import Path
+
+    from rendering.quick.visualizer import native_route
+    from widgets.spotify_visualizer import shaders
+
+    monkeypatch.setattr(native_route, "_SHADER_PACKS", {})
+    reads: list = []
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: reads.append(self.name) or real(self))
+    name = "waveform_floor.frag"
+    direct = real(Path(shaders.__file__).resolve().parent / f"{name}.qsb")
+    assert native_route._shader_pack(name) == direct
+    assert native_route._shader_pack(name) is native_route._shader_pack(name) and reads.count(f"{name}.qsb") == 1
+
+    reads.clear()
+    native_route._prepare_waveform()()                           # the pool's work (the decode is skipped here)
+    warmed = len(reads)
+    assert warmed > 0
+    reads.clear()
+    native_route.waveform_program(((0.0, 0.0, 0.0),))            # the GUI thread's build
+    assert reads == []

@@ -561,6 +561,14 @@ class QuickDisplayVisualizerOwner:
         )
 
         self._configured = True
+        # Plan 13.2t: a first mode with first-entry work (Waveform's shader packs and floor maps) is prepared now, on
+        # the pool, not by its program on this thread at its first draw. Not held: the program takes what it needs.
+        try:
+            from rendering.quick.visualizer.native_route import prepare_mode
+
+            prepare_mode(str(self._controller.mode_id), thread_manager)
+        except Exception:
+            logger.exception("[SPOTIFY_VIS] Could not start the first mode's preparation")
 
     def _apply_configuration(
         self,

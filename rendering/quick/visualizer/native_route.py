@@ -34,6 +34,7 @@ from __future__ import annotations
 import dataclasses
 import struct
 import sys
+import threading
 import uuid
 import weakref
 from pathlib import Path
@@ -187,14 +188,27 @@ def _oscilloscope_settings(snapshot: Any, card: dict) -> dict:
 OSCILLOSCOPE_SETTINGS = _oscilloscope_settings
 
 
+_SHADER_PACKS: dict[str, bytes] = {}
+_SHADER_PACKS_LOCK = threading.Lock()
+
+
 def _shader_pack(filename: str) -> bytes:
-    """A pack of the Visualizer modes' shader folder (``tools/regen_qrc.py --shaders`` bakes it beside its source)."""
+    """A pack of the Visualizer modes' shader folder (``tools/regen_qrc.py --shaders`` bakes it beside its source).
+    Read from disk once per process (plan 13.2t: Waveform's ~35 packs were 0.39 s of file reads on the GUI thread at
+    its first draw); ``_prepare_waveform`` reads them on the pool, so the program's build takes them from memory."""
+    with _SHADER_PACKS_LOCK:
+        kept = _SHADER_PACKS.get(filename)
+    if kept is not None:
+        return kept
     from widgets.spotify_visualizer import shaders
 
     path = Path(shaders.__file__).resolve().parent / f"{filename}.qsb"
     if not path.is_file():
         raise FileNotFoundError(f"{path.name} is missing: run tools/regen_qrc.py --shaders")
-    return path.read_bytes()
+    data = path.read_bytes()
+    with _SHADER_PACKS_LOCK:
+        _SHADER_PACKS[filename] = data
+    return data
 
 
 #: Bubble's ambient target (D14 point 6): coverage premultiplied over, light added, at the size of its content.
@@ -651,6 +665,9 @@ def _prepare_waveform() -> Callable[[], None]:
             from rendering.quick.scene3d.waveform_plan import prefetched_floor_images
 
             waveform_prefetch.fill(reservation, lambda: prefetched_floor_images(Floor()))
+        # The shader packs its program reads (plan 13.2t): the build here fills ``_shader_pack``'s memory, its result
+        # dropped; the GUI thread's own build then reads none of them from disk.
+        waveform_program(((0.0, 0.0, 0.0),))
 
     return work
 
