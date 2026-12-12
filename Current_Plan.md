@@ -268,9 +268,12 @@ Checklist
     - Commits: `7b2735193` (13.3), `678035a97` (13.4) and the lead's `a0ed20b34`. That last one gives the pause sink
       to the two display-manager test doubles; the worker-lifetime double inherits it.
     - Measured: paused CPU 13.07 % to 0.61 %, frames 576 to 18 a minute.
-    - Independent audit (rule 57), verdict "merge after fixes". Its negative controls fail where they should.
-    - The whole suite gave 26 of 32 batches. The failures were the doubles (fixed), the chrome xfails (main, fixed)
-      and render-parity and shape-instrument cases, which the audit is comparing against main.
+    - Independent audit (rule 57), final verdict "merge after fixes". Its negative controls fail where they should.
+      The fixes are done: the doubles (`a0ed20b34`) and the audit's notes (`5035afb2f`: the owner's thread, a
+      stale doc pointer).
+    - The whole suite gave 26 of 32 batches. The failures were the doubles (fixed) and the chrome xfails (main,
+      fixed). The render-parity and shape-instrument cases are flaky on main too: a different member fails each
+      run (side defect below). No other failure was on the branch only.
     - Its notes go to 13.5 or step 11:
       - Abandonment Issues and Achievement Pulse are not on the suspension edge.
       - A family enabled while suspended runs until the next edge.
@@ -278,9 +281,15 @@ Checklist
       - The Settings exit-reveal lift ignores a second pause reason (latent: no other reason exists yet).
       - A stale `:428-450` pointer in `Live_Settings_L2_Readiness.md`.
     - Merge `--no-ff` after the P re-capture.
+  - [ ] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` and `test_studio_shape_instrument`
+    are flaky. A different member fails on each run (oscilloscope; bubble and sphere; then waveform_ribbon;
+    shockwave_grid), on main as well, under the machine's load (two suites and a capture at once). Find which
+    tolerance or timing they share and fix it at the owner. Never loosen a threshold to make them pass.
 - [ ] 13.4 Widget work under the fullscreen Visualizer (operator, 11 Dec, the second report after 8 Nov's), design
   decision 3.
-  - The same cover edge, with a cover handler on every ticking or animating family.
+  - The same cover edge, with a cover handler on every ticking or animating family. The candidate covers seven
+    provider-backed families. Abandonment Issues and Achievement Pulse are not on the edge yet (design section 5;
+    13.5), and a family enabled while its display is suspended runs until the next edge (13.5).
   - Display-exclusive providers suspend and refresh once when uncovered.
   - Nothing is retired (operator, 7 Nov: "Don't really hide/disable the widgets underneath").
   - Measured before and after (main-process CPU %, wakeups a second, fetch counts) with the Expanded Visualizer
