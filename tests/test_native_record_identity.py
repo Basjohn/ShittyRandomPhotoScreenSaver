@@ -493,3 +493,32 @@ def test_control_a_settings_edit_a_preset_holds_is_refused(coverage_clip, monkey
     script = base[:at] + [("settings", {"sphere_shadow_softness": 0.0})] + base[at:at + 4]
     with pytest.raises(RuntimeError, match="does not reach the resolved config"):
         gate.identity_run(mode, script, worker=False, settings=parity.section_settings(mode, "a"))
+
+
+def test_delivery_stream_retains_null_return_edge_and_leaves_legacy_none_stream_unchanged(tmp_path):
+    import json
+    from tools.visualizer_replay.native_record_identity import DeliveryStream
+    from tools.visualizer_replay.native_stream_player import read_deliveries
+
+    def write(folder, variants):
+        stream = DeliveryStream(folder, "bubble")
+        try:
+            for index, variant in enumerate(variants):
+                stream.add(index, {"drawn": True, "record": b"record", "variant": variant})
+        finally:
+            stream.close()
+        return [json.loads(line) for line in (folder / "deliveries.jsonl").read_text().splitlines()][1:]
+
+    legacy = write(tmp_path / "legacy", [None, None, None])
+    assert all("variant" not in line for line in legacy)
+    changed = write(tmp_path / "changed", [None, True, True, None])
+    assert "variant" not in changed[0] and changed[1]["variant"] is True and "variant" not in changed[2]
+    assert "variant" in changed[3] and changed[3]["variant"] is None
+    _header, replay, _records = read_deliveries(tmp_path / "changed")
+    variant = None
+    states = []
+    for line in replay:
+        if "variant" in line:
+            variant = line["variant"]
+        states.append(variant)
+    assert states == [None, True, True, None]

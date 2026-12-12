@@ -1007,8 +1007,8 @@ class DeliveryStream:
                 if value != self._last.get(key):
                     line[key] = value
                     self._last[key] = value
-            if native.get("variant") is not None and native["variant"] != self._last.get("variant"):
-                line["variant"] = self._last["variant"] = _jsonable(native["variant"])
+            if native.get("variant") != self._last.get("variant"):
+                line["variant"] = self._last["variant"] = _jsonable(native.get("variant"))
         self._lines.write(json.dumps(line) + "\n")
 
     def close(self) -> None:
