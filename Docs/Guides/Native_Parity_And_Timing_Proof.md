@@ -350,6 +350,16 @@ or conflicting selectors never authorize extra material. Supporting every adapte
 When each layer runs, the complete set per mode pass and the milestone sweeps: the fast guide's 1.1; it also owns
 duration targets, acknowledgements and milestone limits.
 
+A hidden-scene parity frame is judged only once the core has drawn the bound stream (R-285, 12 Dec). The core makes
+a mode's pipelines asynchronously and draws nothing from a record until they are made, so under machine load the
+first drawn frame of a bind fell at a different input on each path (`content_status` `draws` 0 on one path and 1 on
+the other at the same published revision, both paths on the same revision and the same worker identity). The
+parity mirror (`NativeSceneMirror`) therefore waits, after its own scene render and before its read, until
+`drawn_bind == binds` for the bound stream (bounded; a failing stream does not wait), re-rendering the scene while it
+waits. This is the tool's ordering of its own reads, not a product rule: the product's presentation, publication
+and wake are untouched, and no tolerance moved. A first-differing frame prints both paths' route revision,
+timestamp, draw count and worker identity (`route_trace`).
+
 T remains the real-process cadence/freshness proof in section 4; hashes do not establish it. In particular,
 `frame_trace_cadence.py` counts raw native draw/swap cycles and resolves actual admitted/drawn logical companions
 where available. Native repeat/age values describe observed samples only. Finalized health receipts bind retained

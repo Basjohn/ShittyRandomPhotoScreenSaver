@@ -382,6 +382,9 @@ class SceneMirror:
         bottom = min(full_h, int((y + height) * dpr + 0.999) + REGION_MARGIN)
         self._region = (left, top, max(1, right - left), max(1, bottom - top))
 
+    def _settle_first_draw(self) -> None:
+        """Before the frame is read: nothing to wait for on a mirror whose scene draws synchronously."""
+
     def _read(self, region: tuple[int, int, int, int]):
         """Top-down RGBA of ``region`` (left, top, width, height in device pixels) of the hidden texture."""
         import numpy
@@ -419,6 +422,7 @@ class SceneMirror:
             return {"region": None, "hash": None, "skipped": True}
         host = self.host
         host.render()
+        self._settle_first_draw()
         if self._region is None:
             raise RuntimeError("the owner committed no presentation record before its first frame")
         region = self._region
@@ -783,6 +787,28 @@ class NativeSceneMirror(SceneMirror):
             # before a Visualizer activates, so the native item has read the window's framebuffer at its own
             # synchronisation (audit N29 L1, round 2 L1) by the first input. ``--unprimed`` runs without both.
             self.route.prepare()
+            self.host.render()
+
+    #: The longest the mirror waits for the core's first draw of a bound stream (R-285), seconds.
+    FIRST_DRAW_WAIT_S = 20.0
+
+    def _settle_first_draw(self) -> None:
+        """The core makes a program's pipelines asynchronously and draws nothing from a record until they are made, so
+        under load the first drawn frame of a bind fell at a different input on each path (R-285). A frame is read
+        only once the bound stream has drawn (``drawn_bind == binds``; a failing or absent stream is not waited for),
+        the scene rendered again meanwhile. Only a stream that has drawn nothing yet waits: no drawn state advances."""
+        import time
+
+        route = self.route
+        content = None if route is None else getattr(route, "_content", None)
+        if content is None or getattr(route, "_identity", None) is None:
+            return
+        end = time.monotonic() + self.FIRST_DRAW_WAIT_S
+        while time.monotonic() < end:
+            status = content.composite.content_status()
+            if status is None or status.failing or status.binds <= 0 or status.drawn_bind == status.binds:
+                return
+            time.sleep(0.005)
             self.host.render()
 
     def frame(self, index: int) -> dict:
@@ -1258,6 +1284,8 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
             paths["trace"] = {name: run["trace"][max(0, at - 2):at + 1] for name, run
                               in (("worker", worker), ("in_process", in_process)) if "trace" in run}
             paths["trace_from"] = max(0, at - 2)
+            print(f"[PARITY] {mode} first differing input {at}: trace from {paths['trace_from']}: "
+                  f"{paths['trace']}", flush=True)
         digest_difference = next((i for i, (x, y) in enumerate(zip(worker["digests"], in_process["digests"]))
                                   if x != y), None)
         drawn = worker["pixels"]
