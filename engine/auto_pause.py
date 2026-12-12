@@ -2,8 +2,8 @@
 itself, through the one pause owner (``engine.pause_owner``), on one of three triggers. Default OFF.
 
 * ``auto_time``: N minutes after the saver started, evaluated on the engine's existing rotation tick;
-* ``auto_idle``: N minutes without pointer movement. The stamp is taken per move (one float), the check rides the same
-  rotation tick;
+* ``auto_idle``: N minutes without input movement; movement clears it again (decision 12). The stamp is taken per move
+  (one float), the check rides the same rotation tick;
 * ``auto_display``: a display disconnecting, on the reconcile's ``screenRemoved`` and topology-loss edges.
 
 There is no timer here and nothing is evaluated while ``accessibility.pause.auto_enabled`` is off (a move still stamps,
@@ -50,9 +50,12 @@ class AutoPause:
             return float("inf")
 
     def note_move(self) -> None:
-        """One pointer move: the idle stamp, and the idle trigger re-arms."""
+        """One input move: the idle stamp. Movement ends the idle condition (decision 12): an idle pause clears through
+        the owner and the trigger re-arms. Nothing else is touched (``auto_time`` and ``auto_display`` stay)."""
         self._last_move = self._clock()
-        self._idle_fired = False
+        if self._idle_fired:
+            self._idle_fired = False
+            self._owner.set_reason(PAUSE_AUTO_IDLE, False)
 
     def on_rotation_tick(self) -> None:
         """The existing rotation tick: the two time-based checks. Nothing is read when AUTO-PAUSE is off."""

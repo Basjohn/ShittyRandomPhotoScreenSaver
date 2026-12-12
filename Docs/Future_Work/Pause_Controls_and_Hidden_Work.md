@@ -193,6 +193,12 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Space (operator, 12 Dec: "Space is media play pause but that is while unpaused"): unpaused, it is media
       Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
+12. **What ends each AUTO-PAUSE reason (lead, 12 Dec, revisitable).**
+    - `auto_idle` is the condition "N minutes without input movement", so input movement ends it: the same input edge
+      that stamps the idle time clears the reason through the owner (no timer, no poll). It then re-arms for the next
+      idle period. A `user` pause beside it stays.
+    - `auto_time` holds until a manual resume (decision 11); movement never clears it.
+    - `auto_display` holds until a manual resume; a display coming back does not clear it.
 
 ## 4. Proof
 
@@ -243,14 +249,17 @@ read of 11 Dec (file:line); recheck each before you build on it.
   its sink (`attach_pause_owner`). Space on the display manager (`_route_space`) resumes and is consumed while one of
   those reasons holds, else it is media Play/Pause; it never starts a pause.
 - **AUTO-PAUSE** (13.6, decision 9; `engine/auto_pause.py`, default OFF, `accessibility.pause.auto_*`): three triggers
-  enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last pointer move, both
+  enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last input movement, both
   checked on the engine's existing rotation tick (`_on_rotation_timer`); `auto_display`: a display disconnecting, on
   `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float per
   move (`pointer_moved`, from the runtime input's move handler). No timer exists; with the master switch off one store
   read per edge is all that runs. The settings are read when evaluated (a live edit applies at once, group
-  `AUTO_PAUSE_READ`). The time trigger fires once per run, the idle trigger re-arms at the next move, neither re-pauses
-  on the tick after a manual resume. Open: whether a later move should itself clear `auto_idle` is not specified; only the
-  manual resume does.
+  `AUTO_PAUSE_READ`). The time trigger fires once per run; the idle trigger is cleared by the next input move and re-arms
+  (decision 12); neither re-pauses on the tick after a manual resume. What ends each reason: `auto_idle` movement,
+  `auto_time` and `auto_display` only a manual resume (decisions 11 and 12). The pause reads its keys from the store
+  directly, as the other Accessibility readers do (`_apply_quick_dimming`, `_apply_quick_pixel_shift`): the
+  `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's resumers, this box wires Space; the
+  context menu's Pause row and the overlay glyph are their own boxes.
 - **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`):
   text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous path, no seams), over
   the 0.45 dim. The border is `clamp(round(device height / 180), 6, 12)` device pixels (6 at 1080, 8 at 1440, 12 at 2160),

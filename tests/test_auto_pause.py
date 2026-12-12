@@ -83,6 +83,27 @@ def test_idle_trigger_counts_from_the_last_move_and_rearms_on_the_next():
     assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # a move re-armed it
 
 
+def test_movement_ends_an_idle_pause_and_leaves_a_user_pause_beside_it():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
+    rig.tick(11)
+    rig.owner.set_reason("user", True)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+    rig.auto.note_move()                                                    # input returns
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    assert "user" in rig.owner.reasons                                      # the user's own pause stays
+    rig.tick(11)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # re-armed: the next idle period pauses again
+
+
+def test_negative_control_movement_does_not_clear_auto_time_or_auto_display():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=5, auto_display_enabled=True)
+    rig.tick(6)
+    rig.auto.on_display_lost()
+    assert {PAUSE_AUTO_TIME, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons
+    rig.auto.note_move()
+    assert {PAUSE_AUTO_TIME, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons       # only a manual resume ends them
+
+
 def test_negative_control_idle_without_its_switch_never_fires():
     rig = _Rig(auto_enabled=True, auto_idle_enabled=False)
     rig.tick(10_000)
