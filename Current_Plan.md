@@ -3457,7 +3457,22 @@ Other lead runs:
     `travel += flow.speed * dt` (`core/waveform_ribbon_dynamics.py`). So History Speed is the start: it becomes the
     stream's speed, and its reactivity is new. `flow.speed` also sets the history's spatial wavelength
     (`GEOM_MAX_WAVELENGTH` against `flow.speed / slowest`) and the frozen and initial-fill paths, so a varying speed
-    reaches every reader of it. Then give the Waveform the shared stream controls, named and behaving like the other
+    reaches every reader of it.
+    The build (lead's design, 12 Dec):
+    - `waveform_ribbon_flow_speed` becomes a Range, "Stream Speed:" (quiet to loud), with a tooltip, beside Travel
+      Direction; the "History Speed" label is retired. Range admission takes a stored scalar x as (x, x), so every
+      stored preset keeps its constant speed exactly, and equal ends are today's stream. Ends 0.4-6.0 (6.0 crosses
+      a 4K screen in about 8 s; the lead confirms on WebPs).
+    - Stream Attack and Stream Decay (seconds; defaults 0.5 and 3.0: the attack faster, the decay gentle).
+    - In `WaveformDynamics`: a follower of the calibrated level `power` (0-1, the real-music scale) with those times;
+      speed = low + (high - low) x follower; `travel += speed * dt`. Every reader of `flow.speed` takes the current
+      speed (the lag placement, the frozen path, the initial fill) or the high end (the wavelength cap). The
+      follower is in the snapshot and restore, so the Studio's replay and the worker stay exact.
+    - The Studio: one entry in Waveform's bucket map (`ui/studio/schema.py`, `spec_properties`).
+    - Proof: with equal ends, the packets are byte-identical to today's over a recorded clip (a digest test, with a
+      negative control); `waveform_music_response.py` on recorded music shows the follower travelling the whole range
+      and never pinned; 10 s WebPs over quiet and loud passages, judged by the lead. Then give the Waveform the shared
+      stream controls, named and behaving like the other
     modes' (Bubble: Stream Constant Speed, Stream Reactivity, Stream Speed Cap; Extruded Bubble: the quiet-to-loud
     Stream Speed range):
     - a stream speed;
