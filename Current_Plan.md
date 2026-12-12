@@ -716,9 +716,11 @@ Checklist
   then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- In flight: nothing (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an
-  independent audit, then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the
-  builder's tree with `agent_handover.py --retire`.
+- In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
+  then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
+  `agent_handover.py --retire`:
+  - step 9's Sensitivity, phase 1: the candidates measured on the nine recorded songs back to back, no product
+    change; the lead decides from the numbers, then the same helper builds it.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
