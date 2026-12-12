@@ -22,11 +22,11 @@ Plan 13.2t (12 Dec), exactly what holds:
   drops the maps. Nothing is kept without a consumer (a Python-renderer decode, a dropped request, a lost-texture
   resend after the last consumer left: that one decodes again on the GUI thread, once per loss, and is not kept).
 - Untaken reservations. A filled reservation waits for its send; it is dropped when another mode's request supersedes
-  it, when the owner's first transition settles on another mode or an item holds the maps, when the display parks, at
+  it, when the owner's first idle sync settles on another mode or an item holds the maps, when the display parks, at
   the owner's retire, and when the route that requested it closes with no item holding the maps.
-- The one GUI-thread decode. ``waveform_plan.floor_images`` decodes on the GUI thread only when the pool job has not
-  started when the send comes (a backed-up pool) or none was requested: the send takes the reservation over rather
-  than waiting behind the pool's queue. A job already running is waited for.
+- The GUI-thread decodes. ``waveform_plan.floor_images`` decodes on the GUI thread only when the pool job has not
+  started when the send comes (a backed-up pool), none was requested, or the reserved maps' key is not the send's
+  floor: the send takes the reservation over rather than waiting behind the pool's queue. A job already running is waited for.
 
 The shader-pack cache (``native_route._shader_pack``) is per process and small: the 35-odd Waveform packs, 592 KB of
 ``.qsb`` bytes in all (measured 12 Dec); it holds no pixels.

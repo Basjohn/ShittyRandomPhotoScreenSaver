@@ -3221,8 +3221,9 @@ class QuickDisplayVisualizerOwner:
         return waveform_prefetch.consumers() > 0
 
     def _release_first_preparation(self) -> None:
-        """Drop the first mode's untaken reservation only (``waveform_prefetch.discard``, never another owner's request:
-        ``release_preparations`` is global). A parked display, a settled first mode and the owner's retire call it."""
+        """Drop the first mode's untaken reservation (``waveform_prefetch.discard``). Note ``discard()`` is global:
+        it drops whichever reservation is pending, not only this owner's, as ``release_preparations`` does. A parked
+        display, a settled first mode and the owner's retire call it."""
         self._first_preparation_held = False
         prefetch = sys.modules.get("rendering.quick.scene3d.waveform_prefetch")
         if prefetch is not None:

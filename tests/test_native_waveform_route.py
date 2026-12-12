@@ -3,6 +3,8 @@ counts; the route sends the floor's meshes and maps once per floor (again on a l
 kind (a storage image's or a target's). Test-owned frames only (``tests.test_waveform_pulse_rim``'s); no preset."""
 from __future__ import annotations
 
+import contextlib
+
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -667,3 +669,9 @@ def test_the_owners_first_mode_reservation_is_released_when_it_settles_or_the_di
     parked._worker = object()
     parked.set_display_power(False)
     assert not parked._first_preparation_held and not waveform_prefetch.pending()
+    waveform_prefetch.reserve()
+    retiring = owner("waveform_ribbon")
+    retiring._preparation_held = False
+    with contextlib.suppress(AttributeError):                    # retire's first act is the release; the rest is unstubbed
+        retiring.retire()
+    assert not retiring._first_preparation_held and not waveform_prefetch.pending()
