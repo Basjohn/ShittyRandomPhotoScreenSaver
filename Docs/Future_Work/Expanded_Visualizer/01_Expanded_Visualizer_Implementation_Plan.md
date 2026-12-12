@@ -22,17 +22,13 @@ covered-display photo changes follow the shared Crossfade policy in §E. Wavefor
 budget under game load at the card (41-44 fps); its full-display figures are recorded at M6 against §0.7 (its
 live-tick cut is in flight on another branch); the flag carries no perf gate.  
 **Products:** existing Standard SRPSS and existing Dashboard sharing the current Quick scene. No additional screensaver window, no product fork.
-**Companion:** `Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md` begins after this plan's acceptance and reuses its proven presentation **semantics**, not the screensaver's physical window manager.
+**Companion.** The [deferred SMP plan](../ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
+can reuse accepted presentation semantics without adopting the saver’s physical window manager.
+Only [Future Work §2.5](../../../Future_Work.md) governs admission.
 
-**Later Settings lifecycle direction (23 Nov, post-acceptance only):**
-the historical "Settings keeps today's teardown" statements in this
-document describe the original implemented environment, not the desired
-long-term default. The separate `Current_Plan.md` 1B.8
-cross-profile transactional Live Settings milestone follows M4,
-Theme Studio and Concrete Rain, with full design in
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
-This does NOT retroactively change Expanded Visualizer implementation
-gates, add a port/NF dependency, or authorise an SMP implementation.
+**Settings lifecycle.** The teardown descriptions below record the original environment. For current operation
+consult the [live Settings routes](../Live_Settings_L2_Readiness.md) and [contracts](../../Contracts.md).
+These do not change Expanded Visualizer acceptance gates.
 
 ## 0. Phase ladder, prerequisites, owners and budgets (7 Nov review)
 

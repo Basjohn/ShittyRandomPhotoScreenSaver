@@ -1,0 +1,157 @@
+# M0 · Revalidate the architecture
+
+[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) · Deferred
+
+### Distant consumer boundaries transferred from the current plan (6 Dec)
+
+This is the sole home for future-player follow-up. Current Settings foundations serve today's Dashboard/saver and
+justify reuse here; they do not allocate player implementation. On renewed admission:
+
+- Re-inventory the accepted settings/session/provider and application-service boundaries; consume existing foundations
+  rather than reimplementing them. M8 adds playback/output-device, decoder, queue/library and SMTC transactions.
+- Revalidate the decoded-PCM/native-core seams in document 03. The endpoint volume/mute owner establishes no PCM
+  selector. No current audio source, decoder, library, player service or speculative interface is required.
+- M10 extends the current-product Theme Studio with skin authoring and Full/Compact previews from document 05;
+  unified theme scopes may then add independently authored player roles. Neither this scope nor future host support
+  blocks current theme work. Existing Media/Now Playing and source/provider ownership remain reusable for current
+  product reasons, without new future-only machinery.
+- Native surface-field primitives may later serve player visuals; that prospective consumer does not justify current
+  work. Native flip, theme unification, a primitive or a date never admits this plan automatically.
+
+<a id="prerequisites"></a>
+<a id="0a1-prerequisite-phases-from-the-architecture-checklist-mark-must-land-before-smp-work-starts"></a>
+
+### 0A.1 Prerequisites by consumer
+
+Assess the architecture checklist at M0. Close actual P1 and P2 gaps before M1,
+P4 before M3, P3 before M7 and P5 before M8. No item is a current assignment. The [architecture
+checklist](../../Reference/Architecture_Checklist.md) supplies historical intent.
+
+## 0. Repo audit: accepted contracts and gaps
+
+Source inspection at `c974e06d8` on 12 December 2026. Names are search starting points. No executable
+acceptance was run. At re-entry record the new revision, caller and narrow failing control for each gap.
+Classify each dependency as satisfied, superseded or still needed. Preserve unrelated operator edits.
+
+| Boundary and source evidence | What still needs proof or implementation | Start with these existing tests in `tests/` |
+| --- | --- | --- |
+| P1 / AC-01 · `ui/settings_tabs.py` declares lazy builders, `available(profile)` and `pill_of`. It also imports tab modules eagerly. | Prove CONFIG helper ownership and no hidden Studio value owners. The future profile must avoid importing unavailable tabs. A hidden button proves neither. | `test_settings_tab_registry_real_dialog.py` |
+| P2 / AC-03 · `engine/screensaver_engine.py` registers `core/application_services.py`'s empty catalogue and admits runtime generations. `engine/engine_lifecycle.py` retires leases and terminal services. | Trace how panes and Settings obtain generation-scoped leases. Exercise first use, storage idle, stale requests and terminal refusal before adding repository/player descriptors. A registered type alone has no active consumer. | `test_application_services.py` |
+| P3 / AC-02 · `widgets/spotify_visualizer/visualizer_host_binding.py`, `rendering/quick/visualizer/native_route.py` and `native/core/src/host_adapter.cpp` separate host and drawing. | Trace the live display takeover and packet reader. Prove cross-window quiescence and a single active host before desktop transfer. | `test_visualizer_host_binding.py`, `test_visualizer_engine_worker_lifetime.py` |
+| P4 / AC-05 · `core/visualizer_engine/engine_worker.py::EngineSession` drives the production beat engine. `core/media/audio_shared_source.py` shares endpoint volume and mute events. | The endpoint owner supplies no PCM. Recorded capture exercises pre-open injection. [M3](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) must prove source arbitration, stale-sample rejection and output timing. | `test_beat_engine_single_authority.py`, `test_audio_shared_source.py`, `test_visualizer_engine_paced.py` |
+| P5 / AC-07 · `core/settings/settings_manager.py` suppresses unchanged publications. Reset and import have distinct semantics. `engine/engine_handlers.py` routes eligible opens through `engine/settings_session.py::use_session_route`. | Check both retained and retiring routes. Live display and interactive desktop eligibility, diagnostic exclusions, affected-resource classification and rollback matter. Reuse the accepted [shared session](../Live_Settings_Transactional_Runtime_2026-11-23.md). | `test_settings_unchanged_writes_do_not_publish.py`, `test_settings_session_state_machine.py` |
+| Family · `core/settings/widget_family_catalog.py` and `rendering/widget_descriptors.py` describe membership. `rendering/widget_runtime_manager.py` and `rendering/quick/widgets/family_binder.py` admit retained presentations. | Trace capability, ordinary enable, visibility, display routing and Edit geometry independently. Exercise two IDs, one capability and a moving member. | `test_widget_family_catalog.py`, `test_qtquick_family_binder.py`, `test_qtquick_custom_layout_owner.py` |
+| Profiles · `main_dashboard.py`, `main.py`, `core/dashboard.py` and `core/build_profile.py` separate product identity and flavour. `core/settings/defaults.py::_resolve_profile` distinguishes Dashboard from Normal. | Check `core/settings/json_store.py::determine_storage_path` and `storage_paths.py::StorageRoot`. A made-up profile risks Normal defaults and an isolated data root. No launcher until M6 passes. | `test_storage_paths.py` |
+| Media · `widgets/media_runtime.py`, `core/media/provider_registry.py` and `media_controller.py` support external session identity and commands. | [M5](Media.md) needs typed internal commands and a separately fenced outbound publisher. Inspect Linux MPRIS independently where applicable. | `test_media_provider_registry.py`, `test_media_runtime.py` |
+
+### Read only the relevant sections
+
+Start with [live order](../../../Current_Plan.md) and [Spec](../../../Spec.md). For unfamiliar boundaries
+use the [project overview](../../00_PROJECT_OVERVIEW.md) to locate the owner, then inspect the source.
+Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardrails.md) per change.
+
+- M1 family and onboarding work uses the [widget guide](../../Guides/10_WIDGET_GUIDELINES.md)
+  and [Guided Setup](../../Reference/Guided_Setup.md). For M1 or M8 navigation use
+  [bucket persistence](../../Architecture/Settings_Bucket_Persistence_Contract.md).
+- M3 source timing and M6–M7 host changes use [Visualizer ownership](../../Reference/Visualizer_Reference.md),
+  [presentation](../../Guardrails/Visualizer_Presentation.md) and the [change checklist](../../Guides/Visualizer_Change_Checklist.md).
+  Use [plan 01](../Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md) where takeover is affected.
+- For measurement or release, consult [performance](../../Guardrails/Performance_Optimization_Contract.md)
+  or the [test guide](../../TestSuite.md) for the relevant gate.
+
+**M0 | Admission audit, tests and stable baseline (no feature source yet)**
+
+- [ ] Record applicable Waveform and Expanded Visualizer evidence. Recheck takeover semantics at M6. `Current_Plan.md` updated **only by operator authorisation**; source SHA and changed contracts inventoried.
+- [ ] Diagram widget registry/member admission, Settings UI row/Custom geometry/slot and generation lifetime. Write representative two-pane fake-family integration tests first; confirm no hidden second capability.
+- [ ] Design DB isolation/backup/identity/concurrency, pin SQLite/FTS5 capability and realistic M2 query shapes, plus player lifetime above Dashboard display barrier. Define the versioned semantic SMP appearance and motion roles (section 8.2A) before pane QML is authored. Baseline Standard+Dashboard idle import/service/thread/widget counts and existing external Media/Visualizer replay.
+- [ ] **Gate M0:** no undocumented changes to shared physical/lifecycle contract. Follow [02](02_ShittyMusicPlayer_Implementation_Plan.md) for order.
+
+- [ ] Before DB work verify [§3.3 test isolation and FTS5](Workspace.md#33-persistence-layout-and-initial-db).
+  Confirm [current theme](05_Theme_Skin_Studio.md) acceptance separately. Use neutral fake services and test-owned settings.
+  Record baseline process counts, presentation ownership and [budgets](Verification.md) with the same inputs.
+- [ ] Recheck [mock §6](04_Full_Player_Mock_2026-11-11.md) only when an unresolved choice affects the next slice. Build the long-term
+  named-player comparison at admission. No unverified parity or codec claims.
+
+### 0A.2 The `--smp` gate (operator: "Gate SMP/Library/Playlist behind --smp until production ready and feature rich")
+
+- [ ] **Proposed mechanism at M1:** `main.py`'s known-flag list (`parse_screensaver_args`) gains `--smp`; a side-effect-free
+  predicate `core/smp.py::is_smp_enabled()` (beside `core/dashboard.py::is_dashboard_build()`, same style: entry point, profile
+  or flag, no `SettingsManager` construction) answers True when the flag is present or the process is the SMP
+  profile/entry point (M7). No environment variable, no settings key: the gate is a launch decision.
+- [ ] **What it gates:** the `music_workspace` family's availability in `core/settings/widget_family_catalog.py`
+  (absent from the catalog's available set, so no Settings row, no capability activation, no CUSTOM slot, no
+  import); the SMP Settings tab descriptor's `available()` (§14); the internal `smp` Media provider; the SMTC
+  publisher; the SMP desktop host entry point. With the gate off, every one of these is unreachable and
+  `test_smp_cross_product_dormancy.py` proves zero cost.
+- [ ] **What it never gates:** existing Standard/Dashboard behaviour, defaults, presets or layouts. A profile that saved
+  `widgets.music_workspace.*` while gated-on keeps the values when gated-off (inert, not deleted).
+
+- [ ] At M9 lift the development flag only after release acceptance. Enable Dashboard and SMP by default and remove the temporary flag. The later [three-build direction, P1 and P8](04_Full_Player_Mock_2026-11-11.md) requires Standard to support the full
+  feature in its compositor too. Record the Standard rollout/default decision explicitly before removal.
+  Capability availability never starts playback or activates a family by itself. Preserve inert saved data.
+
+### 0A.4 SSOT owners
+
+| Thing | Owner | Never |
+| --- | --- | --- |
+| product identity (Standard / Dashboard / SMP; `--smp`) | `core/dashboard.py` + `core/smp.py` predicates, resolved from the entry point/profile/flag | a settings key, an env var, a second resolver |
+| `music_workspace` family, two member ids | `core/settings/widget_family_catalog.py` + `rendering/widget_descriptors.py` | a second capability, a third pane identity without operator authorisation |
+| `widgets.music_workspace.*` (enabled, per-pane visible/monitor/position, appearance) | canonical defaults + `SettingsManager`, profile-scoped | the library DB, a sidecar |
+| library, playlists, favourites, groups, art cache index | `LibraryRepository` (SQLite in the shared non-settings data root), application-service tier (P2) | `profile settings JSON`, tags, QML |
+| playback, queue, state revision | `PlaybackService` + `QueueController` in the application-service tier; one per process that activates it | Media widget, playlist pane, SMTC, GSMTC |
+| real-time PCM delivery, DSP, device clock and output | independent native C++ SMP audio engine leased by `PlaybackService` | Python callbacks, Qt Multimedia, QML or the QRhi render core |
+| decoded-PCM analysis source | `AudioAnalysisSource` adapter into the one controller-owned BeatEngine source boundary (P4) | a second engine, a loopback of SMP's own output |
+| Media provider kind (`external_gsmtc` / `internal_service`) | `core/media/provider_registry.py` typed descriptor | an AUMID spoof |
+| SMP Settings tab and pills | the tab registry descriptor (P1), §14 | per-tab if/elif chains |
+| icon and artwork precedence | §15 (`images/SMP.ico`; `core/media` artwork resolver) | per-widget copies |
+| pane and panel arrangement | Dashboard: the ordinary CUSTOM owner and layout slots; SMP host: one Full section tree with semantic slots (§16) | pixel rects alone |
+
+## 1. Product invariants (not negotiable)
+
+- [ ] Same repository, same mode registry, same preset/catalogue, same controller/logical/FFT/source freshness semantics, same shared Quick implementation for compatible visualizers. No SMP-specific shader/mode fork, no second Qt theme engine, no parallel player-specific visualizer Settings builders.
+- [ ] Standard SRPSS when the player feature is disabled has zero new decoder/DB/SMTC/PCM worker/device/session cost, zero imported SMP implementation tree on common Quick/module import, and no new QML scene object activation. Dashboard without music-workspace/player admission is equally dormant.
+- [ ] Shared library/playlist/database state is not ordinary widget lifetime. Hide or close either pane, enter Expanded Media, open Settings, switch visualizer modes or pop out a renderer without stopping playback, clearing queue, closing shared DB mid-write or losing metadata.
+- [ ] One playback service and one queue authority per process that explicitly activates it. No dual command ownership via Media, playlist pane, SMTC or external GSMTC. These are control adapters to the service.
+- [ ] Audio output and visualizer analysis are distinct: actual audio can play with no visualizer; external-provider Media can be selected while SMP keeps playing; source choice is explicit and never feeds an internal track both through decoded PCM and WASAPI simultaneously.
+- [ ] Metadata scanning/editing is bounded, cancellable and off GUI/render/audio-critical lanes. No auto rewriting tags, modifying artwork inside sound files or auto deleting duplicates. User groups/favorites persist in the library database, not in genre/comment metadata or `profile settings JSON`.
+- [ ] **One widget entry / two independent panes:** one family activation and one grouped Settings entry, two separate retained presentation identities/rectangles, separate optional visibility, independent route/position/size, one shared library state model. Moving one pane never drags/reanchors the other by hidden coupling.
+- [ ] Retain the accepted SettingsSession lifecycle and strict retirement barriers. M8 extends the
+  policy for player-specific operations. Test that settings never implicitly activate playback.
+- [ ] New optional Qt/WinRT/metadata/library imports are lazy. Registry/Settings metadata itself remains pure and side-effect-free; no COM, SQLite open, audio device or network at import time.
+- [ ] Screensaver/Dashboard one-QQuickWindow-per-display contract remains. SMP native host and optional Pop Out must own their own bounded windows, but never permit two active renderers for the one visualizer or two analysis clocks.
+- [ ] Operator mutable presets are immutable only as **ownership boundaries**, not as data snapshots: never pin current preset values as test oracle. Tests use synthetic owned fixtures and the stored references and replay performance oracles.
+- [ ] No podcasts. Optional lyrics start local embedded/.lrc only. MusicBrainz/Cover Art Archive and optional matching are opt-in and rights-conscious; audio format support is measured and disclosed, not promised as universal.
+- [ ] Follow [verification and authorised build rules](Verification.md). Use CLI arguments and sidecars.
+
+## 2. Target ownership map (one application, many presentations)
+
+```text
+SRPSS Standard / Dashboard / future SMP entry point (profile + host selection)
+  |  canonical SettingsManager/defaults/schema/repair (profile-scoped)
+  |  canonical capability catalog + lazy registry (no service startup)
+  |
+  +-- MusicWorkspace feature activation [Dashboard first, then all admitted profiles]
+  |     +-- LibraryRepository (shared DB/index/search/metadata/art)
+  |     +-- MusicWorkspaceDisplayAdapter (display-local, no DB ownership)
+  |            +-- music_library pane [its own rect/edit/route/visibility]
+  |            +-- music_playlists pane [its own rect/edit/route/visibility]
+  |     +-- one Settings entry 'Library & Playlists' (two internal geometry groups)
+  |
+  +-- Optional PlaybackService [one process owner, independent of panes]
+  |     +-- QueueController and PlaybackState publication
+  |     +-- native SMP audio engine (FFmpeg decoder workers, PCM/DSP, WASAPI output)
+  |     +-- internal PCM -> M3 source transaction at existing Visualizer input
+  |     +-- optional Windows SMTC publisher (outbound, not GSMTC reader)
+  |     +-- internal Media provider adapter (existing Media widget can opt in)
+  |
+  +-- one canonical Visualizer controller -> one logical clock/DSP -> one current render host
+  |     +-- Dashboard selected display Quick scene (existing)
+  |     +-- SMP docked Visualizer OR SMP popout native Quick host (never both active)
+  |
+  +-- ExpandedPresentation policy, reused semantics
+        +-- Expanded Visualizer in SRPSS/Dashboard (Plan 01)
+        +-- Dashboard Expanded Media (new milestone below)
+        +-- SMP immersive music display (its own desktop host)
+```
+
+Names are illustrative: align with current descriptor/adapter conventions. **PlaybackService is not created by constructing the Library QML, nor is LibraryRepository a singleton in a shared import.** Application-owned service lifecycle uses explicit creation/retirement and real consumer/cardinality semantics; loose process-global singletons that survive shutdown are forbidden.

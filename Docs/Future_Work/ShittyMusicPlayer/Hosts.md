@@ -1,0 +1,212 @@
+# M7 · Product profiles, desktop hosts and SMP Edit
+
+[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) · Deferred
+
+**M7 | Explicit SMP settings profile and native desktop host**
+
+- [ ] Update all canonical profile/default/storage selectors and build/startup identity, preserving existing Standard+Dashboard. Construct native desktop `QQuickWindow`, independent Library+Playlist panes, left live visualizer, lower-right artwork and compact/full/immersive.
+- [ ] Add SMP-only Pop Out as an independent **optional post-host** subgate; if renderer rehost cannot be proven, leave Pop Out disabled rather than fork renderer. Add safe active-display toasts only after host lifetime proven.
+- [ ] **Gate M7:** snaps, taskbar, focus, Alt+Tab, mixed DPI/hotplug, same audio/visualizer state across desktop modes; no SRPSS wallpaper engine constructed and no extra rendered visualizer.
+
+### Implement in dependency order
+
+- [ ] Require [Dashboard Expanded Media](Media.md#dashboard) first. Capture the three profile import graphs
+  and verify profile/default/storage separation before building a window. Keep service registration
+  independent of screensaver startup. Pass [Settings availability](Settings.md) through actual builders.
+- [ ] Exercise Compact with `MediaPresentation.qml` and then Full with the same models, [appearance](05_Theme_Skin_Studio.md)
+  and one [native Visualizer](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md). Prove the same section tree at windowed and fullscreen sizes. Inspect
+  the annotated [mock and operator clarifications](04_Full_Player_Mock_2026-11-11.md) before choosing layout details.
+- [ ] Test tree edits and cancellation without a live device, then compare real Edit and Arrange output,
+  geometry, keyboard focus and playback continuity. Use asynchronous display removal and delayed callbacks
+  as failure cases. Keep ordinary CUSTOM, fullscreen Visualizer and SMP records independent.
+- [ ] Admit optional Pop Out only after a single-host trace passes. Quiesce the departing reader, fence its
+  resources, transfer logical intent and attach the next host. Force attachment failure and verify the
+  original host can be restored without a second acknowledger or interrupted playback.
+
+## 8. Standalone SMP product: native host, not a renamed screensaver
+
+### 8.1 Profile + settings/storage + packaging
+
+- [ ] Introduce explicit SMP profile resolver/identity through existing side-effect-free startup policy. Update `core/settings/storage_paths.py` canonical data-root set, `core/settings/json_store.py::determine_storage_path` explicit settings directory mapping, **and** `core/settings/defaults.py::_resolve_profile` / `get_default_settings` plus canonical raw defaults/override lookup. Otherwise SMP silently receives Normal defaults or isolated test-profile storage.
+- [ ] Settings profile, runtime host and frozen build flavour are three independent axes. New entrypoint calls shared core initialisation/service registration but **never** starts/screensaver engine just to paint a music library. No `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager.
+- [ ] Shared non-settings data root contains DB/artwork/theme/preset stores intentionally common to Dashboard/SMP, with atomic multi-process writes; separate SMP settings directory holds player-window position, pane arrangement, source preference, output device, display target, playlist selection and app theme/layout choices as decided. Keep Standard and Dashboard existing paths and defaults untouched.
+- [ ] Profile-aware defaults/repair/reset/export/import are explicit; test unseen/inactive settings retain values through other profiles. Isolated `StorageRoot` tests cannot open real user DB or credentials.
+- [ ] SMP runtime imports no image-saver source workers, wallpaper transitions, screen capture, monitor stagger, screensaver screens or subreddit/mail/Steam families merely for shared registry/Settings UI. Package reachability audits confirm excluded code only where truly absent; keep the required Qt Quick/rendering substrate and explicitly package the pinned native audio engine, FFmpeg decoder libraries and WASAPI integration without importing Qt Multimedia for playback.
+- [ ] Build Foundry/Runner/installer definitions are updated **only after** runtime tests pass. Use the authorised release route in [Verification](Verification.md).
+
+### 8.2 Real desktop UI and pane geometry
+
+- [ ] Normal Windows focusable, taskbar-capable, snappable, resizable/minimizable/maximizable desktop top-level host; choose an ordinary native `QQuickWindow`-based presentation boundary and audit platform/window flags. Not the existing screensaver's topmost multi-display compositor.
+- [ ] Visual reference: recovered MusicBee-like charcoal/slate design with restrained accent, but **live canonical visualizer replaces the LEFT Artist Pictures pane**, artwork and details remain in lower-right Track Information, central music library and right queue/playlist; persistent transport, seek/volume. Remove Podcasts navigation.
+- [ ] The two Dashboard music-workspace pane identities become independent sections of the split tree, still under **one logical Library & Playlists feature**. Desktop user manipulates normal resizable splitter and section controls, not global SRPSS CUSTOM Edit, while preserving shared pane models/theme colours and profile-local placement.
+- [ ] All pane arrangements are bounded and DPI-aware; restore by semantic slots and normalized geometric intent rather than only last pixel rectangle. Handle 125/150/200% DPR, maximized/compact modes, missing monitor and small window; clip safely instead of placing a child offscreen.
+- [ ] **Compact player** is a normal desktop window using the existing Media widget semantic model/style; **Full desktop** is Library/Playlist/Visualizer composition; **Immersive** uses the admitted expanded visualizer/media concepts within SMP's own host. Compact↔full↔immersive must not reset audio, queue, SMTC or visualizer logical clock.
+- [ ] Theme and preset controls reuse canonical sources, and Settings is reorganized by the later presentation descriptor without hiding important visualizer detail. No second renderer or separate mode preset implementation.
+- [ ] **SMP Edit mode (full-player mock R3; operator's clarification of 11 Nov 2026, evening; contract route in
+  `04_Full_Player_Mock_2026-11-11.md` sections 7 and 8, which settle the two statements that stood side by side
+  here):** the mock's grid glyph enters SMP Edit, in which every section of Full mode except the title bar can be
+  moved, resized (X, Y and XY) and swapped. SMP Edit is its own owner over its own record (the section tree of §16A),
+  beside the existing Edit modes and never inside them: it is not the global SRPSS CUSTOM Edit (so the bullet above
+  stands), and it is built from the same handles, guides, snapping, lock glyph and commit / cancel transaction (so
+  the mock's "existing Edit handlers" stands too). Existing Edit modes must not break: in the screensaver and Dashboard
+  builds, which carry the compositor and full SMP functionality together, the two live side by side, one edit
+  session per window, neither record touched by the other's session.
+- [ ] **Small mode and Full mode (operator, 11 Nov 2026):** Small mode is the Media widget as it is now; on the
+  SMP profile build it sits on the live desktop, with proper snapping, its outer geometry adjustable at all times
+  and its children adjustable behind the lock glyph (the "Compact player" above). Its Up arrow switches to Full
+  mode, the mock's layout (the "Full desktop" above). Full mode defaults to full screen but can be adjusted like a
+  normal window, and its sections scale their spacing and sizing with it: §16A's section tree is the layout at
+  every window size, not only in full screen. On the screensaver and Dashboard builds neither mode needs to leave the
+  compositor: Small mode is the Media widget where it is today and Full mode is a display-wide presentation on one
+  display, as the fullscreen Visualizer is (document 04 sections 8.2, 8.3 and 8.7: one implementation, two hosts).
+- [ ] **Arrange's SMP section (operator, 11 Nov 2026):** Arrange gains a section for SMP in which the Full mode
+  section tree is rearranged with Arrange's precision; it is the main section of Arrange on the SMP profile build.
+  It edits the same record through the same owner as SMP Edit, under the Edit / Arrange parity rule (document 04
+  section 8.6); Arrange's existing sections are unchanged.
+- [ ] **Three builds from profiles (operator, 11 Nov 2026):** the screensaver build, the Dashboard build and the SMP build
+  come from profiles as the first two do today. The screensaver and Dashboard builds have full SMP functionality together
+  with the compositor; only the SMP profile build has no compositor (no transitions, no image presenter, no widgets
+  that are not the Visualizer or media related), as §8.1 already requires of its runtime imports.
+- [ ] **Left pane edges (full-player mock R4):** the left pane's edges are adjustable in X, Y and XY (a corner moves
+  both), within the per-content minimums of §16A.
+- [ ] **Backgrounds and colours (full-player mock R15, R16):** every pane and bar background inherits the surface
+  material and the theme colours (the widget material system, `Docs/Architecture/Card_Surface_Materials.md`), and
+  every colour is a semantic theme colour. The mock's Miami Afterdark navy and pink is one example under one theme,
+  not a palette to hard-code; the restrained charcoal and slate in the visual-reference bullet above is likewise only
+  the concept image's example.
+
+The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin_Studio.md).
+
+### 8.3 Visualizer Pop Out: SMP-only product feature
+
+- [ ] **The left pane shows Visualizer, Lyrics or Artist Collage (full-player mock R5, R6, long-range):** the left
+  pane of the full player presents one of the three. As Visualizer it is the real Visualizer card with its real glyph
+  row (glyph parity, including the Pop Out glyph below), not a second renderer; Lyrics and Artist Collage are further
+  presentations of the same pane. Lyrics stay bound by §5.2's local-first, later-milestone rule, and whether Lyrics and
+  Artist Collage belong to the first full-player milestone is an open operator question
+  (`04_Full_Player_Mock_2026-11-11.md` section 6).
+- [ ] The glyph is a **square outline containing outward diagonal arrow** (not the ↗ Expand glyph), with tooltip `POP OUT VISUALIZER`. It moves the *one* visualizer into a separate **always-on-top** desktop window. Dashboard does not need it for product acceptance; a focused Dashboard test shell is allowed only if it proves a difficult window-transfer contract and is not shipped as a new feature.
+- [ ] Exactly one live logical controller/DSP source and one currently active native visualizer renderer. Desktop dock and popout are **mutually exclusive rendering hosts**. Rehosting between separate `QQuickWindow` graphics contexts can require releasing/recreating *context-local GPU resources*; don't assume reparenting a QSGRenderNode or QQuickItem across contexts is free/safe. Fence old root destruction, then construct/attach destination with current immutable presentation/source state. No double active renderer interval.
+- [ ] Preserve selected mode, preset, camera semantic view, wallpaper/scene environment policy where applicable, activation epoch/source freshness and authored state; renderer-only context objects may rebuild without restarting playback or analysis.
+- [ ] Pop-out always-on-top is user-toggleable and must behave sanely when an unrelated game enters fullscreen, when Alt+Tab/taskbar focus changes and when target monitor is unplugged. Closing should re-dock to exactly the saved slot or safe fallback if parent layout was removed.
+- [ ] Pop-out and immersive expansion are distinct. User can pop out from full library or collapse/re-dock; transition to/from immersive has one selected host at each instant. No second media HUD/SMTC/OSD instance.
+
+### 8.4 SMP-only toasts
+
+- [ ] Track/playback notifications from player events, not media polling. Only SMP desktop product admits them; SRPSS/Dashboard inherit no new toast window.
+- [ ] For exact *active display* placement, use one bounded monitor-aware non-activating application overlay with native Windows work-area/foreground resolution. OS toasts are not guaranteed display-selectable. Fallback/quiet-mode if foreground monitor unavailable. No permanent overlays over games, no focus theft, no more than one bounded toast generation.
+- [ ] Theme/media semantics, event-driven show/hide, deduped events, click-through when hidden; suppress duplicate Windows SMTC notifications or immersive HUD when applicable.
+
+## 16. Full visual rearrangement: every widget and panel, on par with our app and beyond MusicBee (operator)
+
+The operator requested "full visual rearrange ability on par with our application/beyond music bee".
+Use the later section-tree direction below for Full mode at every window size.
+
+- [ ] **Inventory of movable things (each a named presentation identity with its own rect, visibility and slot
+  membership):** Navigation, `music_library` pane, `music_playlists` pane (with its queue view), the now-playing / track
+  information panel, the artwork panel, the Visualizer (one owner, docked or popped out), the transport bar
+  (play/seek/volume), the search/filter bar, the status/audio-path readout, toasts (placement only, SMP profile). The
+  browse-mode sidebar (All / Artists / Genres / Favourites / Groups) is a region of the library pane, not a separate
+  identity.
+- [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (M1): move, resize, per-display route, saved
+  layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (M6)
+  collapses to the saved layout.
+
+**Earlier wider dock proposal, held under mock §6.** Keep this for a future decision only. The later
+operator clarification below governs M7. No floating panels, tabbed stacks or extra detached hosts
+are a condition of acceptance.
+
+- **Earlier desktop idea:** one dock/split layout model with semantic slots (left/centre/right/bottom, nested
+  splitters, tabbed stacks), drag-to-dock with a live preview, detach to a floating panel, hide/restore from a
+  View menu, per-monitor placement, DPI-aware restore by semantic slot and normalised geometry (never last pixel
+  rect alone), compact/full/immersive presets that are themselves saved layouts. Three user layout slots plus a
+  default, like the saver's Layout Slots, with import/export.
+- **Beyond MusicBee:** any panel can float on another monitor; the Visualizer can be docked into any slot or
+  popped out always-on-top; panels remember a per-layout size and a per-monitor position; a layout can hide the
+  transport and run from media keys; a layout switch never resets audio, queue, SMTC or the visualizer clock
+  (§8.2); Edit-style keyboard nudging for floating panels; theme-aware chrome on every panel.
+
+- [ ] **SMP Edit mode and the mock (full-player mock R3, R4, R11; settled 11 Nov 2026):** the operator left the
+  contract route to the lead (`04_Full_Player_Mock_2026-11-11.md` section 8). Full mode's layout is §16A's section
+  tree at every window size; SMP Edit is its own owner over that tree, built from the existing Edit modes' parts;
+  §16A's four operations gain "move to an edge" (re-split at the top, bottom, left or right, which is how the
+  controls go on top or at the side and the Visualizer becomes a thin wide strip along the bottom) and XY resize
+  at a corner where two splits meet; each content declares its minimums, the orientations it supports and its fold
+  priority in one registry, and presents itself from the rectangle it is given. The dock model in the "In the SMP
+  host" box above (tabbed stacks, floating panels) is wider than the operator's description needs and stays
+  unadmitted unless asked for; nothing floats in Full mode except the Visualizer's Pop Out (§8.3). The lead's
+  remaining proposals for the mock are in document 04 section 4 and are not part of this plan until accepted.
+- [ ] **Persistence boundary.** Share content identities. Dashboard's ordinary placements remain with
+  CUSTOM. Full section layouts belong to the profile-scoped SMP tree, edited by SMP Edit and its Arrange
+  section. Neither record writes the other.
+- [ ] **Regression bar.** Exercise every admitted slot and monitor in `test_smp_desktop_hosts.py`.
+  Restore semantic intent without losing any identity or restarting playback. If floating is separately
+  admitted, add detach and re-dock tests then. Preserve the two-pane Dashboard parity check.
+
+### 16A. SMP fullscreen arrangement (operator, 7 Nov 2026; lead's design proposal)
+
+Operator: "Freedom but no dead/empty sections and sections must connect, so smp would largely be choosing sections,
+swapping them, resizing them and of course remembering all of this." Also: "SMP being in Fullscreen should be
+remembered", and the Visualizer's own Expanded state is never decided by a preset or a mode switch (plan 01 §D3).
+
+**Model.** Use one tiling tree for Full mode at every size, including fullscreen.
+- **Structure:** each layout is a guillotine split tree.
+  - An internal node is a horizontal or vertical split with one normalised ratio.
+  - A leaf is a section holding exactly one content identity from the §16 inventory: Navigation, Library, Playlist/Queue, Track
+    Information, Artwork, Visualizer, Transport (play/seek/volume), Search/Filter, Status/Audio path.
+- **No holes or overlaps by construction:**
+  - Leaves always tile the screen and share edges, so there are no gaps or overlaps.
+  - Every leaf has content, so there are no empty sections.
+  - Each content appears at most once; the Visualizer stays one owner.
+- **Never pixel rects:** the layout is persisted as the small tree with ratios. It restores on any monitor, DPI or
+  aspect ratio without reauthoring. Full mode has no floating panels; the deferred §16 floating/detach proposal concerns
+  the windowed host, and Pop Out (§8.3) is a separate window.
+
+**Base edit vocabulary, extended by move-to-edge and XY resize in document 04 §8.5:**
+1. **Choose:** a section's picker sets its content. Choosing a content already shown elsewhere swaps the two, so no
+   duplicates appear and nothing is lost.
+2. **Swap:** drag one section onto another; the two contents exchange, with a live preview. Splits don't change.
+3. **Resize:** drag a shared edge to change that one split's ratio.
+   - Snap stops at 1/4, 1/3, 1/2, 2/3 and 3/4 of the split.
+   - Snap to neighbouring parallel edges, so rows and columns line up across the screen; Shift drags freely.
+   - Per-content minimums clamp the drag (e.g. Transport height, Library and Queue width, Artwork near its aspect);
+     a split never yields a section below its minimum.
+4. **Split / remove:** split a section to add a content (only contents not yet shown are offered). Removing a
+   section gives its whole space to its sibling, so space never becomes dead.
+
+**Fitting and alignment:**
+- **Small screens:** when a screen is too small for the minimums, sections fold in a declared priority order
+  (Status → Search → Artwork → Queue …; Transport and the current focus content last). They return when space allows.
+  They never overlap or go off screen.
+- **Styling:** one semantic theme gutter/underlay and inherited surface/shape/motion roles (section 8.2A),
+  with configurable perfectly sharp through fully round outer/inner corners, shared-junction treatment and
+  per-role materials. The default uses the existing legibility face right up to the border rather than a
+  second accidental inset panel (Card_Surface_Materials.md); a chosen theme may intentionally differentiate
+  roles. The tiling tree still has no empty leaves; visual gutters are not layout gaps.
+- **Reflow:** each content reflows to its rect instead of scaling. Library switches between grid and list by width,
+  Transport compresses to icons, Artwork fits its aspect, and the Visualizer fills its section through plan 01's
+  viewport owner.
+
+**Editing and persistence:**
+- **Arrange:** SMP fullscreen gets its own Arrange: section outlines and labels, edge handles, drag-to-swap, and a
+  per-section menu (change content, split horizontally/vertically, remove). Like Dashboard Edit, it edits a draft; Save
+  commits and Esc/Cancel restores the saved tree.
+- **Built-in starts:** 3–4 layouts, e.g. Visualizer Stage (Visualizer large, Transport bottom, Queue right),
+  Library, Now Playing (Artwork + Track Information + Visualizer), Minimal (Visualizer + Transport).
+- **Slots:** three user slots plus the default, like the saver's Layout Slots, with import/export.
+- **Persisted in the SMP profile:** whether SMP is fullscreen (restored at start), the active layout tree, and the
+  slots. Per-aspect-class variants (16:9, 21:9, portrait) are optional later; normalised ratios cover most cases.
+
+**Settings → Layout gets two pills: Widgets and SMP.**
+- Dashboard builds show both and auto-select the one that matters now: SMP when SMP is fullscreen or was last edited, else
+  Widgets.
+- SMP builds show only SMP's Arrange for its fullscreen elements.
+- The pills follow the existing Settings bucket/pill patterns (one open at a time, short names).
+
+**Regression bar (planned):** `test_smp_fullscreen_layout.py`.
+- Random sequences of choose, swap, resize, split and remove never leave a hole, an overlap, an empty leaf or a
+  duplicate content.
+- Minimums hold.
+- The stored tree round-trips to the byte through save and restore across resolutions and DPR.
+- Folding at small sizes is deterministic and reversible.
+- Swaps never restart audio, the queue or the visualizer clock.

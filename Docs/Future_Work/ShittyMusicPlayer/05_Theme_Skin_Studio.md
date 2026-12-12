@@ -1,15 +1,15 @@
 # 05 | Unified Theme, Optional ZIP Skins and Theme & Skin Studio
 
-**Approved planning direction, 16 November 2026; scheduling clarified 23 Nov.** This is a bounded two-layer
-appearance architecture, not a universal third-party skin engine or a change to the current runtime. **Current
-M3 material work, M4 unified Appearance Theme and the Theme Studio are independently valuable Standard/Dashboard
-work that stays active** in Current Plan 1B.8. The scoped ZIP-skin runtime, SMP-specific panes/previews
-and the skin-authoring expansion at M10 remain deferred with SMP plan 02 §8.2B until **after Melt Pool,
-Concrete Rain, a substantial QoL phase and explicit operator readmission** (Future_Work §2.5).
+[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) · Deferred
+
+[Current-product theme architecture](../../Architecture/Settings_Theme_Architecture.md) owns the
+Appearance Theme, Settings and Widget projections and pre-SMP Theme Studio. The latter opens from
+**Settings → Themes → OPEN STUDIO**. Its development needs no player, skin package or SMP preview.
+The following decisions apply only after renewed SMP admission.
 
 ## 1. Two layers and deliberately small skin scope
 
-**Theme (always):** one versioned Appearance Theme with one selected ID/styles every Settings window, ordinary widget, Context Menu, Media and SMP presentation. Semantic roles own common and optional `settings.*`, `widgets.*` and `smp.*` values for colours, fonts, surfaces/materials, face transparency bias, border-surface material, border transparency bias, border thickness and curve/corner geometry. Different scopes can deliberately use different values within the one theme. Native Settings HWND and Qt Quick render through separate adapters with honest material fallbacks.
+**Theme (always):** one versioned Appearance Theme with one selected ID styles every Settings window, ordinary widget, Context Menu, Media and SMP presentation. Semantic roles own common and optional `settings.*`, `widgets.*` and `smp.*` values for colours, fonts, surfaces/materials, face transparency bias, border-surface material, border transparency bias, border thickness and curve/corner geometry. Different scopes can deliberately use different values within the one theme. Native Settings HWND and Qt Quick render through separate adapters with honest material fallbacks.
 
 **Skin (optional):** a bounded, explicit overlay of supported roles, state-dependent glyph/button artwork, custom PNG/SVG shells/masks, shapes and motion for an admitted presentation. It can override almost any supported semantic for that target, but cannot introduce new commands, arbitrary executable QML/JS/Python, shaders, audio/Visualizer ownership or saved layout mutations. Every component without skin support remains fully themeable. Removing a skin restores the resolved theme and user family settings.
 
@@ -17,16 +17,16 @@ Concrete Rain, a substantial QoL phase and explicit operator readmission** (Futu
 
 ## 2. Timing and ownership
 
-- **Current Plan 1B.8 M3 / 1.7b:** measured material-aware border ring with unchanged shared backdrop, Flat/Normal pixel fallback, DPR and corner proof.
-- **Current Plan 1B.8 M4, pre-SMP:** unify Settings and Widget catalogue/theme selection into one authored semantic authority. Theme-authored face/border transparency bias (-1..1 with neutral 0), face/border material, border thickness and four-corner curvature including concentric inner contour are first-class and independently scoped. Existing user Style Overrides apply *relative* to authored baselines; a neutral user override inherits them. No double material density or faux glass.
-- **SMP M0/M1:** consume the already unified theme; build the minimal `.srskin` format, safe loader, appearance-context lookup and one demonstration on actual pane/Media QML. Do NOT build a giant skin framework or the whole Studio.
+- **Current-product M3 / 1.7b:** measured material-aware border ring with unchanged shared backdrop, Flat/Normal pixel fallback, DPR and corner proof.
+- **Current-product M4, pre-SMP:** unify Settings and Widget catalogue/theme selection into one authored semantic authority. Theme-authored face/border transparency bias (-1..1 with neutral 0), face/border material, border thickness and four-corner curvature including concentric inner contour are first-class and independently scoped. Existing user Style Overrides apply *relative* to authored baselines; a neutral user override inherits them. No double material density or faux glass.
+- **SMP M0/M1:** design at M0 using the already unified theme. At M1 build the minimal `.srskin` format, safe loader, appearance-context lookup and one demonstration on actual pane/Media QML. Do NOT build a giant skin framework or the whole Studio.
 - **SMP M7:** prove full/compact styling in Standard/Dashboard compositor and standalone player, the optional user-enabled ordinary Media target, unchanged unrelated widgets and Settings, accessibility, mixed DPI, lifecycle and no playback/Visualizer restart.
-- **Theme Studio, current-product scope (operator, 21/23 Nov):** after the native core, the flip and M4, independently of SMP M0: the visual editor of the unified theme over the production renderer (Current Plan 1B.8, "Theme Studio"). No SMP skin or pane implementation is necessary.
+- **Theme Studio, current-product scope (operator, 21/23 Nov):** after the native core, the flip and M4, independently of SMP M0: the visual editor of the unified theme over the production renderer. No SMP skin or pane implementation is necessary.
 - **SMP M10, after M9 release:** the same Studio gains skin authoring and the SMP Full/Compact previews over the production skin loader. It is an authoring milestone, NOT a second runtime theme migration, a second Studio or a player-release prerequisite.
 
 ## 3. One Themes tab and scoped opt-in
 
-The post-M4 Themes tab has one **Appearance Themes** page (one global selected theme) and a **Skins** page (skin preview/selection, optional Inherit/Coordinated/Independent colour/material mapping and `Apply To` targets). The target list is derived from a small explicit supported-target registry intersected with the skin's manifest, not from an independently maintained catalogue of every widget. Show unsupported targets greyed out with an explanation if helpful. Never add permanent skin-toggle glyph buttons to every live widget; the existing Edit/hover controls have separate purposes.
+Once SMP skins are admitted, extend the existing Themes tab without displacing Style Overrides. Provide one **Appearance Themes** page (one global selected theme) and a **Skins** page (skin preview/selection, optional Inherit/Coordinated/Independent colour/material mapping and `Apply To` targets). The target list is derived from a small explicit supported-target registry intersected with the skin's manifest, not from an independently maintained catalogue of every widget. Show unsupported targets greyed out with an explanation if helpful. Never add permanent skin-toggle glyph buttons to every live widget; the existing Edit/hover controls have separate purposes.
 
 Skin application is an explicit appearance context, NOT the name of the current music provider. `smp_compact` and `ordinary_media` are distinct eligible contexts even though both reuse `MediaPresentation.qml`. The ordinary card always follows the base theme unless the manifest explicitly supports `ordinary_media` AND the user turns it on for that profile. Profile-specific choices cannot mutate the user's selected global theme or another profile's skin settings.
 
@@ -49,3 +49,33 @@ Studio edits **appearance**, not the Full section tree or user layout slots, and
 Curated old linked `.srtheme`/`.srwtheme` pairs can be regenerated semantically into one M4 schema; preserving curated pair bytes or running two selectors forever is unnecessary. User-authored files/Custom settings should be migrated once where possible, or safely backed up and diagnosed without destructive silent loss. Retire old sync/mirror machinery only after M4 real rendering and Settings persistence prove correct.
 
 Release/Studio proof: changing global theme affects all standard surfaces coherently; enabling a skin changes only opted-in declared targets; disabling returns them to the theme; ordinary Media and all unrelated widgets remain unchanged by SMP-only skin selection. No duplicate renderer/audio/Visualizer, no extra material capture, no per-frame skin parsing, no surprise geometry or linked-theme writes. An author can package and re-import a distinct Full/Compact skin without touching code. **Do not widen target coverage merely because the manifest makes adding names easy.**
+
+### 8.2A Theme, shape and motion skeleton: built with M1, edited richly later (operator, 16 Nov)
+
+**Binding decision:** SMP's movable, resizable mock is a **presentation**, not a hard-coded appearance. Before authoring Library/Playlist QML, create a typed semantic style and motion vocabulary that the first panes, compact Media view and later desktop section tree consume. The eventual richer theme editor is an authoring UI for this same contract, never a redesign of components, masks or layout ownership. The unified Appearance Theme from current-product M4 is the canonical semantic authority before SMP starts. An SMP skin is a scoped, validated ZIP overlay on eligible presentations, not a competing global theme engine; see §8.2B below.
+
+- [ ] **Typed versioned roles and inheritance:** design named role groups for window shell/title bar, primary/secondary panes, nested panels, section junctions, queue and library rows, album tiles, artwork frames, navigation/tabs, context menus, transport, buttons/inputs, seek and scrollbar, status, text/icon, hover/selected/playing/focused/disabled and error. A single immutable SMP appearance projection resolves an explicit supported component override -> SMP role -> inherited unified Appearance Theme/material roles -> compiled safe defaults, at style/activation edges. Record typed/ranged schema, sparse override inheritance, stable IDs, migration, import/export and per-profile SMP style selection with one-time legacy user-theme conversion handled by pre-SMP M4, not a permanent parallel Widget Theme runtime. Keep overrides distinct from the saved layout/section tree.
+- [ ] **Full shape spectrum:** expose square `0` through fully round/pill with logical-DP and bounded proportional options. Separate outer window, outer pane/section, inner nested panel, track row/tile, button/control and popup radii. Support four-corner overrides, *concave* interior/split junctions and the relationship between outer and inner corner arcs. Calculate inset/concentric radii and border masks consistently at actual size/DPR. Clip visuals and pointer/focus regions together without square pixels protruding through curved translucent corners or rounded settings changing layout gaps.
+- [ ] **Surfaces and geometry:** independently semantic surface/material recipes (Normal/Glass/Acrylic/Frosted/Mica/Smoked), surface/alternate surface, tint/opacity/contrast, border fill/material inheritance, border thickness/colour, separators, shadows/elevation, focus/selection ring, optional glow/vibrancy and gradients. Named spacing/density/padding/gutter/splitter, typography families/weights/size/line heights, icons, control/seek/scrollbar thickness, minimum hit sizes and accessibility roles. Theme the visual **gutter and shared edge** without introducing holes into the §16A rectangular tiling tree. Do not require an unsupported blur/shader feature to render a fallback correctly; share one bounded backdrop capture per host, not one per row.
+- [ ] **Inherit Studios' Qt Quick motion language:** audit and reuse the accepted `ui/studio/qml/StudioShell.qml` motion behaviour/underlying QML primitives, rather than copy-pasting per-control animations. Existing examples include `ColorAnimation`/opacity transitions around 120 ms, `Easing.OutQuad` hover/move and `Easing.OutBack` 200 ms entrance scale (bounce/overshoot). Share a small declarative `MotionTokens`/QML helper or proven equivalent with roles for appear/retire, hover, press, selection, pane reveal, dock/swap, resize and status feedback; each role selects duration, easing, overshoot/bounce parameters and enabled/disabled state. Leave future bounce/easing selections extensible while defaults faithfully reuse the Studio feel. Theme authors may adjust/pick presets without editing QML. Only animate *presentation values* at event edges, never real-time audio, layout tree mutations, PCM, or visualizer/DSP clocks.
+- [ ] **Reduced motion and performance:** respect OS/application reduced-motion and a full motion-disable option, deterministic initial/restore state, interruptible/reversible transitions and sensible shortened/fade-only equivalents. Avoid independent effects/timers per virtualised row, per-frame Python animation work, shader recompiles, backdrop duplication or hidden-window animation. Keep a single authority for animation when a reusable Qt Quick component already owns it.
+- [ ] **Early proof:** in M1, demonstrate 0/pill and mixed per-corner outer/inner radii, material and opaque fallbacks, light/dark contrast, mouse focus/click geometry, Studio-style entry/bounce and its reduced-motion equivalent, live token changes and 100/125/150/200% DPR on both initial panes. Ensure changing the theme never changes saved geometry, split ratios, row IDs, queue or playback. M7 extends proof to adjoining pane junctions, rearrangement and multiple host surfaces.
+
+### 8.2B Skinning boundaries, packages and future visual Studio (operator, 16 Nov)
+
+- [ ] **M0 design only.** Inventory actual M4 roles, [Settings](Settings.md) navigation, resolver and
+  Studio edit history. Map scoped additions to real [pane](Workspace.md) targets. Decide stable ID collision
+  policy, archive/decode limits and diagnostic messages before writing a loader.
+- [ ] **M1 minimal runtime.** Validate into staging, reject malformed or unbounded inputs from §4, then
+  publish a complete immutable bundle. Inject a failed install and retain the previous selection. Test
+  an invalid required asset separately from an omitted optional glyph. Demonstrate one sample on real QML.
+  Count cold decode, resident bytes and gate-off imports, scans and resources.
+- [ ] **M7 host proof.** Follow the [mock](04_Full_Player_Mock_2026-11-11.md) and [two-host contract](Hosts.md). Show a distinct Full
+  shell and Compact Media under one skin. Vary declared target, profile opt-in and provider independently.
+  Exercise Inherit, Coordinated and Independent colour/material mapping. Confirm unchanged ordinary Media
+  until separately enabled. Test pointer hit regions, keyboard focus, masks, disabled motion and mixed DPI.
+- [ ] **M10 after M9.** Add the §5 editors to the same Studio. Compare real Full and Compact previews with
+  product renders. Exercise missing glyphs, direct manipulation, nested undo/redo, Save/Cancel and a failed
+  export. Export twice and compare reproducibility, import in a clean profile through the shipping loader,
+  then remove the skin. Check restored appearance, unchanged layout slots, queue and selection, and no extra
+  backdrop capture or player/Visualizer restart. Require lead and operator review.

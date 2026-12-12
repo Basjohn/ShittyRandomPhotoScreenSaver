@@ -15,8 +15,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - An open question a test can answer is a box naming that test; one no test can answer is a Watchlist entry (section
   5), never a box. Only Winlogon is out of agent reach (operator, 7 Dec).
 
-- Distant SMP work and its foundation re-entry checks live only in
-  `Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md`; no implementation is admitted here.
+- [SMP admission](Future_Work.md#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026)
+  remains deferred. [Plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
+  owns its future sequence and links the architecture checks.
 
 ## 0. Scope and rules
 

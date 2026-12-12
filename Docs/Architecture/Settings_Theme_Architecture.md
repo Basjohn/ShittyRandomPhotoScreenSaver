@@ -253,39 +253,23 @@ baseline once. Preserve useful family-specific settings and existing contrast ru
 
 Curated theme pairs can be regenerated into the new single schema without byte-preserving the originals or maintaining
 the old mirror catalogue indefinitely. Protect user-created files and Custom state via one-time import/backup with
-diagnostics and safe fallback. SMP Skin ZIPs are an optional SECOND presentation layer, scoped to supported and
-user-enabled targets only, not a third global theme. Normal Settings/ordinary widgets remain fully themeable even where
-skin artwork is unsupported. The full visual authoring Studio is SMP M10, not another theme-engine unification
-milestone. Design: SMP document 05.
+clear diagnostics and recoverable failure. The [current-product Theme Studio](../Tasks/Design/Theme_Studio.md)
+edits this unified theme after M4. The [deferred SMP skin design](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md)
+extends the same editor at M10 with optional target-scoped artwork and Full/Compact previews. Unskinned surfaces
+continue to use the theme. Current theme work has no dependency on player packages or player screens.
 
+## Settings and Studio lifecycle
 
-## Planned live-Settings lifecycle (23 Nov 2026, after M4 and Theme Studio)
+The Dashboard and interactive saver already use `engine/settings_session.py`. Consult the
+[route inventory](../Future_Work/Live_Settings_L2_Readiness.md) and [contracts](../Contracts.md)
+for in-place application, targeted changes, fades and rebuild boundaries. Preserve strict teardown barriers.
+Keep the QWidget Settings shell and layered native backdrop. Project edits through the existing surface owners.
 
-The complete operator-approved design is
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
-Keep the present QWidget Settings shell, typed ThemeSpec, materials,
-semantic style/shape, existing native layered-HWND backdrop and the
-independent Qt Quick Theme Studio. The later **lifecycle** milestone
-introduces an engine-owned asynchronous Settings session: window open
-and close should preserve the healthy graphics generation, safe theme
-updates project live through existing owners, targeted capability
-transactions only touch affected resources. Substantial but safe visual
-reconfigurations use **fade OUT -> commit -> authoritative frame -> fade
-IN** as second-last resort; full display generation teardown is last
-resort with all existing strict barriers. Do not add a second renderer
-or rewrite Settings as QML. **Both Visualizer Studio and Theme Studio
-must continue to CONCEAL Settings after the Studio's first presented
-frame, with Settings completely invisible/non-interactive until Studio
-exits, and restore the SAME QWidget without a double focus swap.**
-Non-modal Settings is not a proposal to show two editors. Use the
-existing one-transition WindowPresence/WM_PAINT strategy adapted for
-the new session, not taskbar minimization or a second window. Enforce
-these invariants with the detailed plan's automated A2/A3 real Qt/Win32
-visibility, focus, paint, first-frame and retirement gates instead of
-routine operator sign-off, without Winlogon or layered-window regression.
-**Not yet implemented:** full-stop Settings behaviour remains current
-until its own L0-L7 acceptance. M4/Theme Studio are not blocked by this
-later work.
+Both Studios must conceal Settings after the first presented editor frame, keep it invisible and non-interactive
+until exit, and restore the same QWidget without a double focus change. Extend the existing WindowPresence and
+WM_PAINT path. Verify focus, paint, first-frame ordering and retirement with the
+[A2/A3 real-window checks](../Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md), including
+layered-window behaviour. Preserve Winlogon restrictions.
 
 ## Proven Windows backdrop mapping
 

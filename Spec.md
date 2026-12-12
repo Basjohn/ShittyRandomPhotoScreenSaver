@@ -1223,9 +1223,9 @@ writes, EOF at its death), so both platforms and every start method behave alike
 - Bars: `tests/test_worker_parent_death.py` (a real supervised parent hard-killed, every child gone within 5 s; the
   negative control with the watch disabled in its children only outlives the bound).
 
-**Application services.** Anything that must outlive display generations (SMP's library repository, playback
-service and queue) is an application service in the engine's one `core.application_services.ApplicationServices`
-registry, modelled on the display-power authority; it is no module global and no second lifecycle tier.
+**Application services.** The engine’s `core.application_services.ApplicationServices` registry owns services
+that outlive display generations. Its production catalogue is empty. The [deferred SMP design](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
+would use this boundary for library, playback and queue services.
 - **Lifetime:** the registry is created in `initialize`. No non-terminal stop touches it (Settings, CUSTOM, monitor
   topology). Terminal shutdown retires it once, in reverse creation order, after the display teardown and before the
   ThreadManager shutdown; on the terminal stop path the network admission fence closes first.
@@ -1251,9 +1251,9 @@ registry, modelled on the display-power authority; it is no module global and no
   Settings generation; it uses `service_owner_key(name)` and cancels that key itself.
 - **Settings-teardown failure stays fatal.** When `stop(reason="settings")` raises, no half-retired generation can be
   proven gone, so there is no safe host for a replacement. Live services are retired first (exactly once, on the UI
-  thread) so devices and database handles close deterministically, then the process exits with code 1. Dashboard Settings therefore keeps playback alive across an ordinary Settings visit but not
-  across a failed teardown. SMP's live Settings (SMP plan §9) is a separate application policy that never enters
-  this teardown path.
+  thread) so devices and database handles close deterministically, then the process exits with code 1.
+  The existing live Settings session (`engine/settings_session.py`) can retain a healthy display generation.
+  Future SMP Settings must revalidate that session’s supported routes and failure boundaries before extending them.
 
 ## Production authority
 

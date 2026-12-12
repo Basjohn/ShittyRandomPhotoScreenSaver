@@ -1,0 +1,79 @@
+# M5–M6 · Media integration and Dashboard takeover
+
+[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) · Deferred
+
+**M5 | Internal SMP Media adapter and outbound Windows SMTC**
+
+- [ ] Add explicit in-process `smp` Media provider, external providers remain available, source selector chooses one analysis owner. Outbound SMTC on real HWND; own session filtered from external GSMTC reading.
+- [ ] **Gate M5:** SMP plays while Media displays Spotify, library commands target SMP, Windows key handler has exactly one recipient, no feedback loops/stale sessions.
+
+- [ ] Trace the provider descriptor to `core/media/media_controller.py`, `widgets/media_runtime.py` and
+  `rendering/quick/widgets/media.py`. Keep the [M3 analysis choice](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) independent of the Media control
+  target. Verify the [provider glyph](Library.md) and unsupported volume states.
+- [ ] Test SMP playing while external Spotify is selected and the reverse, an absent external session,
+  a stale command after a track change and two simultaneous key-delivery routes. Record command ID,
+  addressed service, completion revision and actual Windows session. A single key press advances once.
+- [ ] Recreate the Dashboard HWND during playback. Prove the publisher unsubscribes and rebinds once,
+  playback survives and a retired callback cannot control the next session. Check the real frozen dependency
+  set at release. Keep WinRT feasibility separate from transport functionality.
+
+### 4.2 Source and Media provider arbitration
+
+Current `core/media/provider_registry.py` encodes explicit external Windows GSMTC identities. **Do not** shoehorn SMP into that dictionary as if an AUMID from the player were the controller for the in-process service. Introduce a typed neutral provider descriptor with `external_gsmtc` versus `internal_service` source kind at the same canonical dispatch boundary, leaving all existing external IDs/behaviour intact.
+
+- [ ] `smp` is an explicit selectable **internal** Media source when service is available. It reads `PlaybackStateSnapshot` and calls service commands directly; it never queries its own SMTC through global GSMTC.
+- [ ] Keep Spotify, MusicBee, browser, Apple Music and YouTube Music external sources selectable; keep their specific source identification and fallback rules. No implicit provider activation when SMP starts.
+- [ ] SMP can play with the Media widget set to Spotify. The Library/Playlist pane controls SMP independent of current Media provider. The visualizer may be configured to follow the selected Media source or an explicitly selected active player source; specify a deterministic default and provide clear UI indication. Do not silently mix signals.
+- [ ] When switching sources, retire source-specific subscriptions/generations cleanly, preserve playback/queue, avoid stale metadata/art flashes or dual decoded+loopback analysis of the same audible track. Changing Media selection cannot kill player or auto-restart system sources.
+- [ ] Existing Media's app-volume vs system-volume availability and wheel behaviour remain truthful for internal and external providers. No synthetic provider capabilities.
+
+## 6. Windows playback media session: outbound vs inbound
+
+- [ ] SMP's Windows **SMTC publisher** is an output adapter to player service, independent of existing **GSMTC reader**. Explore `ISystemMediaTransportControlsInterop::GetForWindow` on the real Dashboard/desktop HWND; test actual Python/WinRT availability and frozen dependencies before promising compatibility.
+- [ ] Publish track/artist/album/artwork, playing/paused/stopped, position, duration, capabilities; receive Windows play/pause/skip/seek into the **single** service command owner. Generation-fence every callback, unsubscribe at shutdown.
+- [ ] Mark the player's published AUMID/session as owned; exclude it from *external* source discovery while keeping internal `smp` Media adapter functional. No self-reading feedback or global blanket browser exclusion.
+- [ ] Playback never depends on an SMTC consumer: if OS integration fails, local player/queue/visualizer keep working and report that optional integration unavailable.
+- [ ] Test Media keys while selected external player remains active; no doubled global keys, no program hijacking another provider's session, no duplicate notification/OSD.
+
+<a id="dashboard"></a>
+**M6 | Expanded Media in Dashboard [MANDATORY PRE-PROFILE]**
+
+- [ ] ↗/↙ glyph, responsive full-display media layout, artwork/controls/source truth, optional canonical visualizer, takeover transitions/widgets/OSD/HUD policy reused from accepted EB expansion.
+- [ ] Mutual exclusion between visualizer expansion and media expansion, preserved saved mini layout, other-display operation and Settings/monitor/EDIT lifecycle.
+- [ ] **Gate M6:** real installed Dashboard two-display visual acceptance + native/focused tests; no second player or controller. **Do not create SMP profile until M6 accepted.**
+
+- [ ] Start with the [Expanded Visualizer contract](../Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md).
+  Trace `rendering/quick/qml/DisplayScene.qml`, `MediaPresentation.qml` and `MediaSeekBar.qml`. Capture
+  the mini geometry and active leases first. Fail a transition between takeover types mid-switch and require
+  coherent restoration on that display while the other remains usable.
+- [ ] Inspect actual retained frames, controls, OSD priority and hidden-work counters. Require [M6 review](Verification.md)
+  before introducing any [desktop host](Hosts.md). Expanded Media works with external providers too.
+
+## 7. Dashboard Expanded Media: **complete before SMP profile separation**
+
+This is a **new hard milestone** added by the operator. It reuses Plan 01's display-local takeover, background admission, widget lease and OSD contracts, but renders media-first content rather than a display-wide EB simulation. It is **not the SMP desktop host** and does **not require the later visualizer Pop Out**.
+
+### 7.1 UI modes and glyph semantics
+
+- [ ] Mini/ordinary Media card gains **↗** diagonal-outward glyph. Expanded media view replaces it with **↙** inward-collapse glyph. Draw vectors in the existing semantic style, not Unicode glyphs with inconsistent baselines; separate hitbox, hover fade, tooltip and keyboard accessibility. Visualizer's future desktop **Pop Out** is **square + diagonal arrow** and represents a *different* action/window boundary.
+- [ ] **Swapping arrow in the SMP title bar (full-player mock R1):** the full-player window's title bar carries the
+  same swapping-arrow family: a down-left diagonal arrow that enters the Mini / Normal Media presentation (the compact
+  player of §8.2), the reverse of the expand arrows. It is drawn in the same vector glyph family as the Visualizer
+  card's fullscreen arrows and this section's glyphs (plan 01 M3c), not a separate icon set.
+- [ ] A screen-wide adaptive Media experience uses existing Media track/artwork/transport/seek/volume/state truth, including correct source attribution. It **reflows** artwork, title, controls, playback details and optional canonical visualizer area instead of naïvely scaling the entire 420-ish mini card. Keep theme palette and round-trip to exact saved mini geometry.
+- [ ] If Visualizers is not enabled, expanded Media still works as a media interface. If it is enabled, optional existing visualizer presentation may occupy a defined area, but it is still the **one** visualizer owner/render pipeline, not an independently running second visualizer. No product requirement to force Visualizers capability ON.
+- [ ] Media and EB takeover on one display are mutually exclusive **presentation states**. Use one authoritative display takeover policy, not two flags that can both control background/widget admission; switching expansion types is an ordered exit/enter transaction with predictable persistence and safe restoration.
+- [ ] Distinguish selected Media provider from the audio service. Expanded Media may show external Spotify while SMP continues playing invisibly; no implicit switch, queue reset or ownership transfer. The currently active source is labelled.
+- [ ] Show OSD and genuine system-volume changes in existing lane; avoid overlay collisions with play/seek and album art; no extra volume poll. Existing Media double-click refresh semantics survive in mini and get a deliberately specified expanded action (not an accidental mode switch).
+
+- [ ] Theme and skin context rule (document 05): ordinary Media stays ordinary when SMP is active or the provider is SMP; only a user-enabled `ordinary_media` target in a skin that explicitly supports it can replace its visuals. SMP Compact always reuses the same component with separate `smp_compact` context. Glyph artwork never alters click targets, commands or accessibility.
+
+### 7.2 Technical and lifecycle gates
+
+- [ ] Use the first plan's per-display wallpaper/transition admission receipt and widget fade/dormancy. Another display keeps unaffected transitions and widget services; one expanded Media doesn't globally deactivate visualizers or other providers.
+- [ ] Preserve existing Media model/commands/service; switching mini↔expanded is retained presentation policy, not a new GSMTC controller or media query lane.
+- [ ] Persist expanded-media intent in the canonical Dashboard settings, **not inside a media provider selection or visualizer mode preset**; restore only on eligible startup/Settings/monitor readiness. Ordinary Media widget geometry remains untouched.
+- [ ] Handle Edit Save/Cancel, media source changes, two-display swap/target hotplug, repeated Settings open/close, no-source/error state, actual mixed DPI/screen sizes, input menu overlays and terminal retirement.
+- [ ] Run **cross-feature** tests: EB expanded -> Media expanded, Media expanded -> EB expanded, either -> ordinary; no double hidden-widget scope or missing service leases, preserved single visualizer owner and image-batch accounting.
+- [ ] Compare GPU/CPU/GUI frame-age with mini and collapsed baseline; no second renderer, no hidden full-size card still painting behind. Use native Quick QML tests and real two-display review at the final acceptance gate.
+- [ ] **Gate:** Dashboard Expanded Media is accepted as independently useful, reversible and consistent with current themes/hit-testing. Only then begin third-profile separation.

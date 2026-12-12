@@ -3,7 +3,7 @@
 **Status:** design reference for the full-size ShittyMusicPlayer window, the long-range goal ("far far ahead of
 us"). It is a mock: one example of the layout, coloured by one theme. The lead may adjust it for better UX and
 functionality, and adjust the plans with it. Nothing here is scheduled; the order of work is plan 02
-(`02_ShittyMusicPlayer_Implementation_Plan.md`), whose phase ladder and `--smp` gate still bind. Sections 7 to 9
+([02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md)), whose phase ladder and `--smp` gate still bind. Sections 7 to 9
 record the operator's clarification of the same evening: the product's shape, the contract route for SMP Edit
 and the long-term audio and library goals. SMP is deferred until **after the native core/Vulkan flip, Melt Pool, Concrete Rain and substantial QoL work**, with
 explicit operator readmission (23 Nov 2026). All R1-R16, mock references and future host guarantees remain
@@ -17,8 +17,13 @@ binding design references, not current implementation tasks.
   surfaces and a soft coloured glow behind them. It shows material and vibrancy only; the operator's note: "we can
   do better".
 
-This replaces the earlier concept image (`MusicBee_SRPSS_Concept_2026-09-24.png`) that plan 02 cites as "not in
-the tree".
+This supersedes the original untracked concept image `MusicBee_SRPSS_Concept_2026-09-24.png`.
+
+**Reading by task.** Sections 1–3 record the annotations. Section 4 contains proposals. Sections 7–9
+carry the later product clarification and Edit design, including the separate SMP tree and shared controls.
+Use [Workspace](Workspace.md), [Library](Library.md), [Media](Media.md), [hosts and layouts](Hosts.md),
+[Settings](Settings.md) and [appearance](05_Theme_Skin_Studio.md) for execution. Keep the three questions
+in §6 open until needed. The absence of local images on another machine does not change the annotations.
 
 ## 1. Layout of the mock
 
@@ -40,8 +45,7 @@ Each line is the annotation's meaning; the quoted words are the operator's.
 
 **Title bar**
 - R1. The title bar "also needs swapping arrow glyphs": a down-left diagonal arrow that enters Mini / Normal Media
-  (the reverse of the expand arrows the Visualizer card has; one glyph family, see plan 01 M3c and Current_Plan
-  1B.12).
+  (the reverse of the expand arrows the Visualizer card has, in the same glyph family as plan 01 M3c).
 
 **Navigation row**
 - R2. PODCASTS is replaced by AUDIOBOOKS: a Library special group with add/remove, saveable bookmarks at track
@@ -82,12 +86,12 @@ Each line is the annotation's meaning; the quoted words are the operator's.
 |---|---|---|
 | R1 swapping arrow glyphs | 7.1 UI modes and glyph semantics | Same arrow family as the Visualizer's fullscreen glyphs; down-left returns to Mini / Normal Media. |
 | R2 Audiobooks | 5.1 groups and browse modes | A special group, not a separate product area; bookmarks and chapters are Library data (3.3 persistence). |
-| R3 SMP Edit mode | 16 Full visual rearrangement, 8.2 pane geometry | The existing Edit owner and its handlers, not a second layout system. |
+| R3 SMP Edit mode | 16 Full visual rearrangement, 8.2 pane geometry | Dedicated SMP Edit owner over the Full tree, sharing Edit handlers with ordinary Edit (§8.6). |
 | R4-R6 left pane | 8.3 Visualizer Pop Out, 16 | The one canonical Visualizer; Lyrics and Artist Collage are further presentations of the same pane. |
 | R7-R9 Tracks pane | 3 first visible deliverable, 5.1 favourites, 5.2 metadata | The library filter and the favourites filter are one filter owner with two entry glyphs. |
 | R10 Playing Tracks | 3 (the Playlists pane), 4.1 queue contracts | A compact presentation of the Playlist pane; one widget entry. |
-| R11 Track Information | 5.2 artwork and metadata, 16 | Alignment swap as in Now Playing (Current_Plan 1C.3: side flip and one text group). |
-| R12-R14 transport bar | 4 playback phase, 14 Settings tab with pills | `MediaSeekBar.qml` is already one shared component (Current_Plan 1B.7). |
+| R11 Track Information | 5.2 artwork and metadata, 16 | Alignment swap as in Now Playing (side flip and one text group). |
+| R12-R14 transport bar | 4 playback phase, 14 Settings tab with pills | `MediaSeekBar.qml` is already one shared component. |
 | R15-R16 materials and colours | 8.2, 15 icon and artwork rules | The widget material system (Card_Surface_Materials.md) and semantic theme tokens. |
 
 ## 4. The lead's UX adjustments (proposals, kept apart from the operator's requirements)
@@ -127,14 +131,14 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
 What the example does: translucent panes over a blurred, softly coloured backdrop, a brighter rim on each pane, a
 pink glow under the selected tab and the playing row.
 
-What ours should do better, using what the widget material track has built or is building (Current_Plan 1B.8):
+Use the [card material contract](../../Architecture/Card_Surface_Materials.md) to assess these improvements.
 
 - Real backdrop materials (Glass, Acrylic, Frosted, Mica, Smoked) chosen by the theme, the same shader and
   parameters as the widget cards; no painted fake blur.
 - Legibility by the one ink rule: text that misses its ratio corrects its own ink; panes never go opaque to save
   text and never grow an inset panel.
 - Borders shaded from the same backdrop as the face (the border material, M3/M4), with the window's rounded
-  corners truly see-through (Current_Plan 1B.9).
+  corners truly see-through.
 - Vibrancy as a theme token, not baked colour: the accent glow under selected and playing items comes from the
   semantic accent, so every theme, light themes included, gets a correct one.
 - **16 Nov clarification:** the mock does not prescribe fixed radii, spacing, materials or motion. The first SMP
@@ -192,8 +196,7 @@ Operator: "It's a lot like Fullscreen Visualizer Edit but you can figure out the
 **8.1 Two presentations, one application state.** Small mode and Full mode are two presentations of the same
 live services (playback, queue, library, the one Visualizer owner). Switching between them is a retarget of live
 owners, never a teardown and rebuild: audio, queue position, the system media session and the Visualizer's clock
-and history carry across (plan 02 section 8.2 already requires this; Current_Plan 1C.2 makes "retarget before
-rebuild" a standing rule).
+and history carry across (see [host transfer](Hosts.md)).
 
 **8.2 Small mode is the Media widget's own contract; the host differs by build (P8).** On the screensaver and Dashboard
 builds Small mode *is* the Media widget on the compositor, exactly as today, and never leaves it. On the SMP
@@ -284,9 +287,9 @@ has.
 
 - Media widget, Now Playing and seek bar components stay host-agnostic (no reach into the display compositor).
 - The Visualizer stays one owner that can be retargeted between hosts and rendered at any aspect, strips included
-  (Current_Plan 1C.2, and the border contract of 1C.4).
+  with the same viewport and border rules.
 - Edit handles, guides and snapping stay reusable components, not code welded to the widget layout owner.
-- The native core (plan item 8b, P3) renders the Visualizer into whatever surface its host provides, with no
+- The native core ([native host contract](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)) renders the Visualizer into whatever surface its host provides, with no
   dependency on the image compositor.
 
 ## 9. Long-term audio and library parity (P6)

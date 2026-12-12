@@ -54,12 +54,16 @@ Sources:
 | Per-monitor DPR, frameless, high refresh | No 6.12 entries. (Qt 6.9 changelog items about a vblank-watcher thread for update requests on D3D11/12 are secondary-source only; unconfirmed.) | S1 | Nothing new |
 | `QScreen::grabWindow()` | macOS-only behaviour change. | S1 | Not applicable |
 
-### Multimedia / audio (touches: SMP docs `Docs/Future_Work/ShittyMusicPlayer/`)
+### Multimedia and audio research
+
+The [SMP playback design](ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) owns native
+decoding and output. The Qt API inventory below confers no SMP implementation dependency.
+
 | Item | What it is | Source | Touches |
 |---|---|---|---|
-| Native period size | `QAudioSink`/`QAudioSource` `qsizetype nativePeriodFrameCount() const` (-1 = unset) and `void setNativePeriodFrameCount(qsizetype)`. Values: powers of two 32..4096. Default platform-chosen, typically 1024 frames. Only while stopped. Maps to `IAudioClient::bufferDuration` on Windows. Suggested 64-256 low latency, 2048-4096 robust. Separate from `setBufferSize()`/`setBufferFrameCount()` ring buffer. Unconfirmed: whether it applies in both pull and push modes. | S1, S9 | SMP output latency / underrun trade; visualizer PCM sync (`03_PCM_Source_and_Native_Core_Seams`) |
+| Native period size | `QAudioSink`/`QAudioSource` `qsizetype nativePeriodFrameCount() const` (-1 = unset) and `void setNativePeriodFrameCount(qsizetype)`. Values: powers of two 32..4096. Default platform-chosen, typically 1024 frames. Only while stopped. Maps to `IAudioClient::bufferDuration` on Windows. Suggested 64-256 low latency, 2048-4096 robust. Separate from `setBufferSize()`/`setBufferFrameCount()` ring buffer. Unconfirmed: whether it applies in both pull and push modes. | S1, S9 | Qt audio clients only |
 | Capture | `QScreenCapture`/`QWindowCapture` `maximumFrameRate`. `QMediaCaptureSession::setNativeVideoSource()`. | S1 | Not relevant to SMP |
-| Deprecation | `QMediaMetaData::ThumbnailImage` deprecated, use `CoverArtImage`. | S1 | SMP cover art reading: use `CoverArtImage` |
+| Deprecation | `QMediaMetaData::ThumbnailImage` deprecated, use `CoverArtImage`. | S1 | Qt metadata clients only |
 | Behaviour | `QSoundEffect` always emits `sourceChanged` after `setSource()`. | S1 | Only if used |
 | Device selection / formats | No 6.12 entries. | S1 | Nothing new |
 
@@ -90,12 +94,10 @@ suitability/DO-NOT-TRY matrix and proof packet owned by
 reinterpret that policy here.
 
 1. Indirect draws: `QRhiCommandBuffer::drawIndirect`/`drawIndexedIndirect` gated by `QRhi::DrawIndirect`, multi-draw gated by `DrawIndirectMulti`, `gl_DrawID` via `ShaderDrawParameters`. Plan item: 8b N-steps (native QRhi core, Vulkan front face). Design the draw-submission layer with a CPU-emulated fallback, because D3D11 and old GL report no native multi-draw. Sources S3, S4.
-2. `QAudioSink::setNativePeriodFrameCount()` for SMP output latency control (Windows maps to `IAudioClient::bufferDuration`). Plan item: SMP `02_ShittyMusicPlayer_Implementation_Plan.md` and `03_PCM_Source_and_Native_Core_Seams_2026-11-09.md` (visualizer PCM alignment). Source S9. Measure before choosing a value.
-3. `VK_EXT_device_fault` reporting on the Vulkan backend: wire the device-lost log into the native core's diagnostics (opt-in only, no per-frame cost). Plan item: 8b Vulkan steps. Source S1.
-4. `QQuickWindow::devicePixelRatio` (6.11) / `devicePixelRatioChanged` for mixed-DPR logic; and `QQuickGraphicsConfiguration::setTimestamps` + `QRhi::EnableTimestamps` for the benchmark tooling (older, but confirmed available). Plan items: 1B/1C perf harnesses. Sources S7, S8.
-5. `QMediaMetaData::CoverArtImage` in SMP library code (avoid the deprecated `ThumbnailImage`). SMP plan. Source S1.
-6. `ShapePath.strokeGradient` as an optional Studio/Settings border technique (must still pass the project's seam/zoom check). Source S1. Low priority.
-7. QML hot reload for Studio QML iteration (developer tooling only). Source S10. Low.
+2. `VK_EXT_device_fault` reporting on the Vulkan backend: wire the device-lost log into the native core's diagnostics (opt-in only, no per-frame cost). Plan item: 8b Vulkan steps. Source S1.
+3. `QQuickWindow::devicePixelRatio` (6.11) / `devicePixelRatioChanged` for mixed-DPR logic; and `QQuickGraphicsConfiguration::setTimestamps` + `QRhi::EnableTimestamps` for the benchmark tooling (older, but confirmed available). Plan items: 1B/1C perf harnesses. Sources S7, S8.
+4. `ShapePath.strokeGradient` as an optional Studio/Settings border technique (must still pass the project's seam/zoom check). Source S1. Low priority.
+5. QML hot reload for Studio QML iteration (developer tooling only). Source S10. Low.
 
 ### Watch
 - QSGRenderNode GL state: the 6.12 scene graph sync changes `GL_ARRAY_BUFFER` binding (observed locally); S6 documents "assume no state" and has no 6.12 note, so keep restoring/measuring inherited state (as commit ccc19ef0 does). Cause unconfirmed.
