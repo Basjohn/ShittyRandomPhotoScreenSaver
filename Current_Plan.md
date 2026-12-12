@@ -174,8 +174,7 @@ Steps
      `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measured (13.3 to 13.5, landed).
 9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). Every new control
    lands once, in its mode's bucket map (`ui/studio/schema.py`, `spec_properties`). The controls:
-   - Waveform's Sensitivity and Auto-Zoom (section 9, "Waveform configuration"; its stream, the whole ribbon's travel,
-     landed 12 Dec).
+   - Waveform's Auto-Zoom (section 9, "Waveform configuration"; its stream and Sensitivity landed 12 Dec).
    - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
    - Bubble's brightness headroom (item 8b's Bubble box) and outline thickness (QoL list).
    - The Keep View / Save Camera ruling and Oscilloscope legibility (item 9).
@@ -716,17 +715,14 @@ Checklist
   then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
-  then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
-  `agent_handover.py --retire`:
-  - step 9's Sensitivity: measured and decided (its box), being built on its branch: the spec control, docs first,
-    default 1.0 byte-identical, a relation test that fails for a plain gain, the response rerun at 0.5 / 1.0 / 2.0, and
-    quiet-passage WebPs at each.
+- In flight: nothing (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an
+  independent audit, then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the
+  builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
-  1. Step 9's Sensitivity, then Auto-Zoom (the stream landed 12 Dec); 8.W beside them. 8.V's present request is
-     Qt's own (off limits).
+  1. Step 9's Auto-Zoom (the stream and Sensitivity landed 12 Dec); 8.W beside it. 8.V's present request is Qt's own
+     (off limits).
   2. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
      x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and 8.C's 4K
      covered-against-card retake.
@@ -3451,26 +3447,8 @@ Other lead runs:
   every control for that is findable and says what it does. Travel and pulse are different things and are never
   conflated: travel is the whole ribbon moving across the screen, the Waveform's stream (direction: Travel Direction
   `travel_direction`); a pulse is a swell running along the waveform (Pulse Speed `pulse_speed`, Pulse Direction
-  `pulse_direction`). The stream (Stream Speed, Stream Attack, Stream Decay) landed 12 Dec;
-  `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` owns it.
-  - [ ] **Sensitivity** (operator, 11 Dec: Input Gain "does not qualify at all", and no retired setting comes back).
-    Find the existing adjustment that does what a user expects of sensitivity: at high sensitivity quiet music moves
-    the ribbon visibly, at low only loud music does, and peaks are not simply scaled. Candidates are the reaction
-    stage's thresholds and the energy mapping behind the quiet-to-peak Range targets ("Source routing is set in the
-    matrix"), Hit Impulse, Wave Swell and Height Swell. Measure each on recorded music with
-    `waveform_music_response.py` and expose the one that behaves as sensitivity as "Sensitivity", with a tooltip,
-    through the spec owner. If no single existing adjustment behaves so, record what each does and the lead decides
-    the composition; never a second gain stage. Input Gain stays where it is, under its own name.
-    Measured (12 Dec, the nine recorded songs back to back, music envelope overlaid,
-    `visualizers/waveform_ribbon/sensitivity/20261212_candidates`): only the Source Matrix's curve exponent behaves as
-    sensitivity. Curves x2 / x1 / x0.5 give quiet passages 1.53 / 2.42 / 2.87 and loud 3.64 / 3.92 / 3.86, so the
-    loud-to-quiet ratio moves 2.37 / 1.62 / 1.35 while peaks hold, with no added fall latency. The matrix gain is a gain
-    (it moves the idle ribbon and flattens peaks). The calibrated span floors also behave so but are the fixed
-    real-music calibration, read by other lanes. The pulse rise floor and Power Threshold (colour only) are not
-    sensitivity, and Hit Impulse, Wave Swell and Height Swell do not follow the music. Decided (lead, 12 Dec):
-    Sensitivity (`waveform_ribbon_sensitivity`, Reaction bucket, 0.5-2.0, default 1.0) divides each cell's curve on the
-    Bass, Mids, Highs and Loudness rows, clamped to the matrix's own curve bounds, because it is the one existing stage
-    that changes the ratio rather than the scale; Head Wave and Onsets stay as they are.
+  `pulse_direction`). The stream (Stream Speed, Stream Attack, Stream Decay) and Sensitivity
+  landed 12 Dec; `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` owns them.
   - [ ] **Auto-Zoom** (operator, 11 Dec: both options, mutually exclusive, tooltipped). One Choice:
     - Off.
     - Follow Loudness: today's Dynamic Zoom, up to 20 % wider on a sustained-level follower
