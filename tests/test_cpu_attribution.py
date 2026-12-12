@@ -10,11 +10,20 @@ import pytest
 from tools import cpu_attribution as ca
 
 
+class _Code:                     # hashable by identity, as a real code object is to the sampler's key cache
+    def __init__(self, filename: str, name: str) -> None:
+        self.co_filename, self.co_name = filename, name
+
+
+_CODES: dict = {}
+
+
 def _frame(*keys):
     """A fake stack, leaf first: each key is (filename, function)."""
     frame = None
     for filename, name in reversed(keys):
-        frame = SimpleNamespace(f_code=SimpleNamespace(co_filename=filename, co_name=name), f_back=frame)
+        code = _CODES.setdefault((filename, name), _Code(filename, name))
+        frame = SimpleNamespace(f_code=code, f_back=frame)
     return frame
 
 
@@ -69,3 +78,18 @@ def test_a_busy_python_thread_is_attributed_to_its_function_and_an_idle_one_to_i
     assert all("_spin" not in key for key, _share in rows["idle_probe"]["leaf"])     # control: idle is its wait
     assert ca.SAMPLER_NAME in rows                                                    # its own cost is visible
     assert (tmp_path / "cpu_attribution.txt").read_text(encoding="utf-8").startswith("window 0-0.5 s")
+
+
+def test_a_known_code_object_costs_no_path_work(monkeypatch):
+    """The first live take spent 81 % of a core resolving file paths on every sample: a key is computed once."""
+    code = _Code(str(ca.ROOT / "engine" / "x.py"), "f")
+    assert ca.frame_key(code) == "engine/x.py:f"
+
+    def refuse(_path):
+        raise AssertionError("path work on a known code object")
+
+    monkeypatch.setattr(ca.os.path, "abspath", refuse)
+    monkeypatch.setattr(ca.os.path, "normcase", refuse)
+    assert ca.frame_key(code) == "engine/x.py:f"
+    with pytest.raises(AssertionError):                    # control: an unknown one does the work
+        ca.frame_key(_Code(str(ca.ROOT / "engine" / "y.py"), "g"))

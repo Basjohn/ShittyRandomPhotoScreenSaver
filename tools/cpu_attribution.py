@@ -17,6 +17,7 @@ state: startup, Settings and exit are lifecycle windows, never cost (rule of 29 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import time
@@ -81,16 +82,23 @@ def thread_cpu() -> dict[int, float]:
     return {row.id: row.user_time + row.system_time for row in psutil.Process().threads()}
 
 
+_ROOT_PREFIX = os.path.normcase(str(ROOT)) + os.sep
+_VENV_PREFIX = _ROOT_PREFIX + ".venv" + os.sep
+_KEYS: dict = {}                 # code object -> key: computed once, so a sample costs dictionary reads, not path work
+
+
 def frame_key(code) -> str:
     """``rel/path.py:function`` for this repository's code, ``<lib>/file.py:function`` for the rest."""
-    filename = code.co_filename
-    try:
-        rel = Path(filename).resolve().relative_to(ROOT).as_posix()
-        if not rel.startswith(".venv/"):
-            return f"{rel}:{code.co_name}"
-    except (ValueError, OSError):
-        pass
-    return f"<lib>/{Path(filename).name}:{code.co_name}"
+    key = _KEYS.get(code)
+    if key is None:
+        absolute = os.path.abspath(code.co_filename)
+        folded = os.path.normcase(absolute)
+        if folded.startswith(_ROOT_PREFIX) and not folded.startswith(_VENV_PREFIX):
+            key = f"{absolute[len(_ROOT_PREFIX):].replace(os.sep, '/')}:{code.co_name}"
+        else:
+            key = f"<lib>/{os.path.basename(code.co_filename)}:{code.co_name}"
+        _KEYS[code] = key
+    return key
 
 
 class StackTally:
