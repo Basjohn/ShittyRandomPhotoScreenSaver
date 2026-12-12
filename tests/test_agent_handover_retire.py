@@ -161,3 +161,45 @@ def test_control_retire_without_keep_copies_everything(tmp_path, monkeypatch):
     _seed_keep_case(worktree)
     assert _retire_keep(repo, worktree, None, monkeypatch) == 0
     assert "dropme/c.png" in _arrived(repo)
+
+
+def _make_lead_tree(tmp_path: Path, own_commit: bool):
+    """A repo and the lead's gate tree cut at main's tip; ``own_commit`` gives the gate branch a commit main lacks."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _run("git", "init", "-q", "-b", "main", cwd=repo)
+    (repo / "a.txt").write_text("a")
+    _run("git", "add", "a.txt", cwd=repo)
+    _run("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init", cwd=repo)
+    worktree = tmp_path / "gate"
+    _run("git", "worktree", "add", "-q", str(worktree), "-b", "gate/day", cwd=repo)
+    if own_commit:
+        _run("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x",
+             cwd=worktree)
+    return repo, worktree
+
+
+def test_retire_lead_tree_removes_a_gate_tree_cut_at_main(tmp_path, monkeypatch):
+    repo, worktree = _make_lead_tree(tmp_path, own_commit=False)
+    monkeypatch.setattr(agent_handover, "ROOT", repo)
+    monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
+    assert agent_handover.retire(worktree, lead_tree=True) == 0
+    assert not os.path.lexists(str(worktree))
+
+
+def test_control_retire_without_lead_tree_refuses_the_same_gate_tree(tmp_path, monkeypatch, capsys):
+    repo, worktree = _make_lead_tree(tmp_path, own_commit=False)
+    monkeypatch.setattr(agent_handover, "ROOT", repo)
+    monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
+    assert agent_handover.retire(worktree) == 1
+    assert "not merged into main by a merge commit" in capsys.readouterr().out
+    assert worktree.exists()
+
+
+def test_retire_lead_tree_refuses_a_branch_holding_commits_main_lacks(tmp_path, monkeypatch, capsys):
+    repo, worktree = _make_lead_tree(tmp_path, own_commit=True)
+    monkeypatch.setattr(agent_handover, "ROOT", repo)
+    monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
+    assert agent_handover.retire(worktree, lead_tree=True) == 1
+    assert "commits that are not in main" in capsys.readouterr().out
+    assert worktree.exists()

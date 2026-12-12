@@ -272,8 +272,11 @@ def drive_targets(worktree: Path, drive_root: Path | None = None) -> list[str]:
     return found
 
 
-def retire(worktree: Path, keep: list[str] | None = None) -> int:
-    """Copy a merged agent's evidence into this checkout, then remove its worktree and branch."""
+def retire(worktree: Path, keep: list[str] | None = None, lead_tree: bool = False) -> int:
+    """Copy a merged agent's evidence into this checkout, then remove its worktree and branch.
+
+    ``lead_tree``: the lead's own tree (a wide gate run from a branch cut at main), which has no commits to merge. Its
+    tip must already be in main; every other check stays."""
     if not (worktree / ".git").exists():
         print(f"{worktree.name}: not a worktree")
         return 1
@@ -283,7 +286,13 @@ def retire(worktree: Path, keep: list[str] | None = None) -> int:
     tip = git(worktree, "rev-parse", "HEAD")
     merged_in = {parent for line in git(ROOT, "log", "main", "--merges", "-n", "2000", "--format=%P").splitlines()
                  for parent in line.split()[1:]}
-    if tip not in merged_in:
+    if lead_tree:
+        in_main = subprocess.run(["git", "merge-base", "--is-ancestor", tip, "main"], cwd=ROOT,
+                                 capture_output=True).returncode == 0
+        if not in_main:
+            print(f"{worktree.name}: REFUSED, {branch} has commits that are not in main; merge them first")
+            return 1
+    elif tip not in merged_in:
         print(f"{worktree.name}: REFUSED, {branch} is not merged into main by a merge commit")
         return 1
     dirty = [line for line in git(worktree, "status", "--short").splitlines() if not line.endswith(".rcc")]
@@ -350,7 +359,12 @@ def main() -> int:
     parser.add_argument("--keep", metavar="PATHS_FILE", type=Path,
                         help="with --retire: copy only the evidence paths listed in this file (one per line, relative "
                              "to the worktree's .artifacts); a listed path that is missing refuses the retire")
+    parser.add_argument("--lead-tree", action="store_true",
+                        help="with --retire: the lead's own tree (a wide gate), cut at main with no commits of its "
+                             "own; refused if its branch holds anything main does not")
     args = parser.parse_args()
+    if args.lead_tree and not args.retire:
+        parser.error("--lead-tree is only for --retire")
     if args.keep and not args.retire:
         parser.error("--keep is only for --retire")
     if args.retire:
@@ -362,7 +376,7 @@ def main() -> int:
                 keep = read_keep_list(args.keep)
             except (OSError, ValueError) as exc:
                 parser.error(f"--keep: {exc}")
-        return max(retire(WORKTREES / name, keep) for name in args.worktrees)
+        return max(retire(WORKTREES / name, keep, args.lead_tree) for name in args.worktrees)
     if not WORKTREES.is_dir():
         print("no agent worktrees")
         return 0
