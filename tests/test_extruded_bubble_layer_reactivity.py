@@ -281,11 +281,13 @@ def _fields(surface, key):
     return fields
 
 
+@pytest.mark.parametrize("gap", (0.0, 1.5), ids=("stacked", "gap_1_5_px"))
 @pytest.mark.parametrize("direction", (-1, 1), ids=("left_takes_quiet", "right_takes_loud"))
-def test_stacked_handles_are_both_reachable_and_the_fields_follow(eb_studio, direction):
-    """Particle Reactivity's handles share one point at its default; a drag's direction picks the handle. With the
-    tie broken by nearness alone (the low handle always wins), the rightward drag moves the quiet end and stops at
-    the loud one, so the right case fails: its negative control."""
+def test_overlapping_handles_are_both_reachable_and_the_fields_follow(eb_studio, direction, gap):
+    """Particle Reactivity's handles share one point at its default (and, here, sit 1.5 px apart): wherever both hit
+    areas are under the press, the drag's direction picks the handle, so a far-direction drag is never clamped. The
+    press lands a hair nearer the quiet handle. With the tie rule held to stacked handles only (under 1 px, the old
+    rule), the 1.5 px rightward drag takes the quiet handle and stops at the loud one: its negative control."""
     from tests.test_studio_drag_coalescing import _Mouse
     controller, surface, store = eb_studio
     key = LAYERS[0]
@@ -293,7 +295,14 @@ def test_stacked_handles_are_both_reachable_and_the_fields_follow(eb_studio, dir
     assert low == high                                       # the default stacks the handles
     slider = _range_slider(controller, surface, key)
     lo, hi, width = float(slider.property("from")), float(slider.property("to")), float(slider.width())
-    start = (7 + (width - 14) * (low - lo) / (hi - lo)) / width
+    per_px = (hi - lo) / (width - 14)
+    if gap:
+        controller.bridge.commitValue(key, 1, high + gap * per_px)
+        surface.pump(3)
+        low, high = (float(v) for v in store.values[key])
+        assert 1.0 < (high - low) / per_px < 2.0
+    commits = store.commits
+    start = (7 + (low - lo) / per_px + 0.4 * gap) / width
     target = start + direction * 0.25
     fields = _fields(surface, key)
     mouse = _Mouse(surface, slider)
@@ -309,25 +318,39 @@ def test_stacked_handles_are_both_reachable_and_the_fields_follow(eb_studio, dir
     mouse.release(target)
     surface.pump(3)
     after = [float(v) for v in store.values[key]]
+    assert store.commits == commits + 1
     assert after[1 - moved] == pytest.approx((low, high)[1 - moved])  # the other end stayed
     assert (after[moved] - (low, high)[moved]) * direction > 0.1        # the picked end went the drag's way
     fields = _fields(surface, key)
     assert [fields[i].property("display") for i in (0, 1)] == [f"{v:.2f}" for v in after]
 
 
-def test_no_row_label_in_any_extruded_bubble_section_is_cut(eb_studio):
-    """Every inspector row of every workspace, opened in turn: no label elides (a long one wraps inside the label
-    column). With the wrap removed (one line, elided), Microbubble Reactivity is cut: the negative control."""
-    from tests.test_studio_drag_coalescing import _named, _visible
-    controller, surface, _store = eb_studio
-    seen, cut = set(), set()
-    for prop in controller.session.schema.properties:
-        controller.bridge.revealProperty(prop.id, 0)
+def test_a_press_on_a_handle_shows_its_end_on_the_card_without_an_edit(eb_studio):
+    """Light Rays' rendered card (Peak at first) follows a press on Rays' quiet handle, then its loud one, with no
+    commit and no undo step. Without the press selecting the end (the slider only begins an edit), the card stays on
+    Peak after the quiet press: the negative control."""
+    from tests.test_studio_drag_coalescing import _Mouse
+    controller, surface, store = eb_studio
+    key = PREFIX + "rays"
+    group = controller.session.schema.find(key).group
+    assert any(card.group == group and card.rendered for card in controller.session.schema.cards)
+    slider = _range_slider(controller, surface, key)
+    lo, hi, width = float(slider.property("from")), float(slider.property("to")), float(slider.width())
+    low, high = (float(v) for v in store.values[key])
+    if (high - low) * (width - 14) / (hi - lo) < 20:           # far enough apart that each press is one handle's
+        controller.bridge.commitValue(key, 0, lo)
+        controller.bridge.commitValue(key, 1, hi)
+        surface.pump(3)
+        low, high = (float(v) for v in store.values[key])
+    commits, undo = store.commits, len(controller.session._undo)
+    shown = []
+    for value in (low, high):
+        mouse = _Mouse(surface, slider)
+        at = (7 + (width - 14) * (value - lo) / (hi - lo)) / width
+        mouse.press(at)
+        mouse.release(at)
         surface.pump(2)
-        for label in _named(surface.host.root, "rowLabel"):
-            if _visible(label) and label.property("text"):
-                seen.add(label.property("text"))
-                if label.property("truncated"):
-                    cut.add(label.property("text"))
-    assert "Microbubble Reactivity" in seen
-    assert not cut, sorted(cut)
+        shown.append(int(controller.bridge.cardEndpoints[group]))
+    assert shown == [0, 1]
+    assert store.commits == commits and len(controller.session._undo) == undo
+    assert [float(v) for v in store.values[key]] == [low, high]

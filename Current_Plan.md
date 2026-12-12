@@ -2259,12 +2259,17 @@ Checklist
     Its Studio and timing logs establish the control path. The visible layer and achieved velocity remain
     unmeasured. [R-251](Docs/Historical_Bugs/R-251_Extruded_Bubble_Stream_Speed_Range_Was_Attenuated.md) covers
     the narrower global-stream endpoint repair.
-- [ ] **Finish the Studio motion controls after N5.6.**
-  - [ ] Replace Studio's separate Stream Speed (Quiet) and Stream Speed (Peak) controls with one range
-    slider on the existing range setting. Keep authored values, with no endpoint pinning.
-  - [ ] Add the Motion section for Stream Speed, Drift and, if it belongs there, Path through the
-    existing settings spec owner.
-  - [ ] Add separate Particle Reactivity and Microbubble Reactivity range sliders to Motion, with
+- [~] **Finish the Studio motion controls after N5.6.** Candidate on its branch, under audit; owner doc
+  `Docs/Reference/Extruded_Bubble/Motion_Reactivity_Viewport_Plan.md` §1.2a.
+  - [~] Replace Studio's separate Stream Speed (Quiet) and Stream Speed (Peak) controls with one range
+    slider on the existing range setting. Keep authored values, with no endpoint pinning. Done for every
+    Range in every Studio: the Quiet/Peak selector is retired (operator, 12 Dec).
+  - [~] Add the Motion section for Stream Speed, Drift and, if it belongs there, Path through the
+    existing settings spec owner. The spec's Motion bucket (Settings and Studio) now holds Path, Emission
+    Geometry, Stream Speed, both reactivities, Drift and Drift Direction: Drift and Drift Direction moved in
+    from the `drift` bucket (Emission Geometry was already there), and that bucket (the per-population multipliers) is
+    renamed Population Drift. The Settings dialog's Extruded Bubble layout follows the spec.
+  - [~] Add separate Particle Reactivity and Microbubble Reactivity range sliders to Motion, with
     quiet-to-loud endpoints for each layer. Bind them to the existing settings spec and each
     layer's transport owner. These controls are a separate post-port deliverable from the
     speed-swing investigation.
@@ -3423,8 +3428,8 @@ Other lead runs:
   from the canonical registry, truthful evaluator on its production logical/render path, fixtures, scene objects,
   workspaces and instruments), never a copied shell.
 - The former Bubble scalar-to-range idea is folded in: each adapter picks the right instrument per control under the
-  design pack's control policy (quiet/peak A/B, real ranges only where a true interval exists), with unchanged
-  serialized data unless a migration is justified.
+  design pack's control policy (a spec Range, a genuine quiet-to-loud pair, is one two-handle range row; no
+  scalar, choice or colour becomes a range; 12 Dec), with unchanged serialized data unless a migration is justified.
 - Accepted looks/behaviour (the stored references, presets, timings) must not change.
 
 - [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware: visible window,

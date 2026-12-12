@@ -11,9 +11,9 @@ entire historical EB recovery or permission to retune accepted materials, popula
 
 ## Evidence and its limits
 
-Source baseline: `fa36022ccc8fe1c766cbbcf16f0cb46314f5f187`. No product code, settings or presets changed during
-assessment. One Sol High read-only audit independently traced free-chain visibility and ray response. Findings below
-distinguish source-established behavior, measured replay and hypotheses requiring further reproduction.
+Source baseline: `fa36022ccc8fe1c766cbbcf16f0cb46314f5f187`. No product code, settings or presets changed during assessment.
+One Sol High read-only audit independently traced free-chain visibility and ray response. Findings below distinguish
+source-established behavior, measured replay and hypotheses requiring further reproduction.
 
 Recorded baseline: `logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl`, SHA256
 `92408f4f995713eb23ce426b94b614b27eedbe89326056636047805e5337fc01`.
@@ -30,8 +30,8 @@ Evidence under `tmp/eb_assessment_20261028/`:
   fully visible, ordinary stable IDs exclude cluster members, leaving/popping identities and discontinuous births.
   Forming cohorts are reported separately. Samples are consecutive ID/time observations, not independent actors.
 - `projection_summary.json`: current production camera calculations across five aspect ratios.
-- `p8_pixels/`: 12 production-host offscreen frames at 960×540 over 3–5 seconds, contact sheet and silent GIF. This
-  establishes current captured pixels; 6 fps is **not** a gentle-fade, native cadence or performance acceptance gate.
+- `p8_pixels/`: 12 production-host offscreen frames at 960×540 over 3–5 seconds, contact sheet and silent GIF.
+  This establishes current captured pixels; 6 fps is **not** a gentle-fade, native cadence or performance acceptance gate.
 
 Replay used existing recorded post-DSP features. It is not a new live capture or PCM sensitivity reanalysis.
 The three-second motion sample cannot establish response over all songs, pause/resume or extended held passages.
@@ -217,11 +217,16 @@ Bubble's own keys: Bubble's stream controls are separate, and nothing here touch
 | Stream Source → End (`stream_direction`) | Where the stream starts and heads (the Path). | `controls.stream_path` | canonical |
 | Emission Geometry (`emission_geometry`) | BEAM or SCENE emission. | `controls.emission_geometry` | canonical |
 | Stream Speed (`stream_speed`, Range 0..100 %) | The stream's quiet-to-loud forward speed. | `controls.stream_speed` (x `STREAM_SPEED_FULL` 0.25, x `WORLD_UNIT`) -> the simulation's `_speed` -> `travel` | canonical `[0.25, 0.8]` |
-| Particle Reactivity (`particle_reactivity`, Range 0..2 x) | Decorative specks, particle bands and marine snow: their speed as a multiple of the stream's, quiet to loud. | `controls.particle_reactivity` -> `particle_travel` -> `uSpeckTravel`, `uSnowDrift` and the drift log's cloud travel and speed (snow, specks) | `[1, 1]` |
-| Microbubble Reactivity (`microbubble_reactivity`, Range 0..2 x) | Free bead chains, their plumes and the wake fizz behind bubbles: their speed as a multiple of the stream's, quiet to loud. | `controls.microbubble_reactivity` -> `microbubble_travel` -> `uBeadTravel` and the drift log's chain travel and speed | `[1, 1]` |
-| Drift (`drift`), Drift Direction (`drift_direction`) | Master drift around the stream and its shape (moved here from the Drift bucket). | unchanged | canonical |
+| Particle Reactivity (`particle_reactivity`, Range 0..2 x) | Decorative specks and marine snow: their speed as a multiple of the stream's, quiet to loud. The particle bands are a field fixed in the world that the specks flow through (the speck admission and the sky dust's band glow read no travel), so the bands do not move; the specks gathered in them do. | `controls.particle_reactivity` -> `particle_travel` -> `uSpeckTravel` (specks), `uSnowDrift` (snow) and the drift log's cloud travel and speed (snow, specks) | `[1, 1]` |
+| Microbubble Reactivity (`microbubble_reactivity`, Range 0..2 x) | Free bead chains, their plumes and the wake fizz behind bubbles: their speed as a multiple of the stream's, quiet to loud. | `controls.microbubble_reactivity` -> `microbubble_travel` -> `uBeadTravel`, which the chains' climb and lifetime, their plume scatter (`uBeadScatter` widens around the same climb) and the fizz's run along each wake all read (`rendering/gl_programs/extruded_bubble_program.py`), and the drift log's chain travel and speed | `[1, 1]` |
+| Drift (`drift`), Drift Direction (`drift_direction`) | Master drift around the stream and its shape (moved here from the `drift` bucket). | unchanged | canonical |
 
-The Drift bucket is now **Population Drift**: each population's quiet-to-loud share of master Drift, and Sway.
+The `drift` bucket is now titled **Population Drift**: each population's quiet-to-loud share of master Drift, and
+Sway. Emission Geometry was already in Motion; Drift and Drift Direction moved in. The Settings dialog lays its
+Extruded Bubble page out from these buckets, so its Motion and Population Drift sections show the same rows.
+The stream keeps its own `travel` (`ExtrudedBubbleSnapshot.travel`, published as `ExtrudedBubbleFrame.travel`): the
+record of the stream's transport that the stream-motion tests read. No uniform reads it any more; the layers read
+`particle_travel` / `microbubble_travel`.
 The Path stays in Motion; the Studio edits it as the scene's Path object by its Source / End handles, not as a row.
 
 **Layer speed.** The layer endpoints are placed where Stream Speed's handles are: the stream's own quiet-to-loud place

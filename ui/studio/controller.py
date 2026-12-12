@@ -974,6 +974,14 @@ class StudioBridge(QObject):
         self.cardEndpointsChanged.emit()
         self._c.refresh_preset_previews()
 
+    @Slot(str, int)
+    @_attached
+    def selectEndpoint(self, property_id: str, endpoint: int) -> None:
+        """A press on one handle of a range: its group's rendered Quiet / Peak card shows that end (no edit)."""
+        prop = self._schema.find(property_id)
+        if prop.instrument == RANGE and any(card.group == prop.group and card.rendered for card in self._schema.cards):
+            self.setCardEndpoint(prop.group, endpoint)
+
     def note_endpoint_edit(self, property_id: str, endpoint: int) -> None:
         """An edit of one end of a range: that group's rendered Quiet / Peak card follows that end."""
         prop = self._schema.find(property_id)

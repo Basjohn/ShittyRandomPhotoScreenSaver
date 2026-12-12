@@ -1946,7 +1946,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Range("extruded_bubble_stream_speed", "Stream Speed:", 0.0, 1.0, percent=True, bucket="motion", scalar=True,
                tooltip='Set the quiet-to-loud travel speed along the authored stream: a quiet passage sits near the left handle, a loud one near the right, and phrase changes swing it around that. Silence drifts slowly (Idle).'),
         Range("extruded_bubble_particle_reactivity", "Particle Reactivity:", 0.0, 2.0, bucket="motion", suffix="x",
-              tooltip="Set how fast the specks, particle bands and marine snow ride the stream, as a multiple of its speed: the left handle in quiet passages, the right in loud ones; 1x on both keeps them with the stream."),
+              tooltip="Set how fast the specks and marine snow ride the stream, as a multiple of its speed: the left handle in quiet passages, the right in loud ones; 1x on both keeps them with the stream."),
         Range("extruded_bubble_microbubble_reactivity", "Microbubble Reactivity:", 0.0, 2.0, bucket="motion",
               suffix="x",
               tooltip="Set how fast the bead chains, their plumes and the wake fizz ride the stream, as a multiple of its speed: the left handle in quiet passages, the right in loud ones; 1x on both keeps them with the stream."),

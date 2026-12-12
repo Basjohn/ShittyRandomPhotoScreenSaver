@@ -544,7 +544,6 @@ Rectangle {
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight
-        lineHeight: 0.95
         width: 118
         verticalAlignment: Text.AlignVCenter
         StudioIcon { visible: rowLabel.icon !== ""; name: rowLabel.icon; width: 15; height: 15; stroke: 1.6
@@ -2254,7 +2253,8 @@ Rectangle {
         property bool releaseOnly: false
         property int active: 0                 // the handle the keyboard moves and a drag edits (0 low, 1 high)
         property real dragValue: 0
-        property real tieX: NaN                // stacked handles: the drag's direction picks one
+        property real tieX: NaN                // a press on both handles' hit areas: the drag's direction picks one
+        readonly property real hit: 8          // a handle's hit radius (its 16 px knob)
         property real grab: 0
         readonly property bool dragging: area.pressed
         function frac(v) { return to > from ? Math.max(0, Math.min(1, (v - from) / (to - from))) : 0 }
@@ -2335,23 +2335,25 @@ Rectangle {
             onPressed: function(mouse) {
                 rs.forceActiveFocus()
                 var lowX = rs.xOf(rs.pair[0]), highX = rs.xOf(rs.pair[1])
-                if (Math.abs(lowX - highX) < 1 && Math.abs(mouse.x - lowX) <= 8) {
-                    rs.tieX = mouse.x; rs.active = 1
-                } else {
-                    rs.tieX = NaN
-                    rs.active = Math.abs(mouse.x - lowX) <= Math.abs(mouse.x - highX) ? 0 : 1
-                }
+                var dLow = Math.abs(mouse.x - lowX), dHigh = Math.abs(mouse.x - highX)
+                rs.active = dLow < dHigh ? 0 : 1          // the nearer handle (stacked: the high one)
+                // Both handles' hit areas under the press (stacked or a few pixels apart): the drag's direction
+                // picks the handle, so a drag is never stopped by the handle it did not mean.
+                rs.tieX = dLow <= rs.hit && dHigh <= rs.hit ? mouse.x : NaN
                 var centre = rs.active === 0 ? lowX : highX
-                rs.grab = Math.abs(mouse.x - centre) <= 8 ? mouse.x - centre : 0
+                rs.grab = Math.abs(mouse.x - centre) <= rs.hit ? mouse.x - centre : 0
                 rs.dragValue = rs.pair[rs.active]
+                studio.selectEndpoint(rs.propId, rs.active)   // the pressed end shows on the group's card; no edit
                 studio.beginEdit(rs.propId, rs.label)
-                if (rs.grab === 0 && Math.abs(mouse.x - centre) > 8) rs.move(mouse.x)  // a groove click brings the nearer handle
+                if (rs.grab === 0 && Math.abs(mouse.x - centre) > rs.hit) rs.move(mouse.x)  // a groove click brings the nearer handle
             }
             onPositionChanged: function(mouse) {
                 if (!pressed) return
                 if (!isNaN(rs.tieX)) {
                     if (Math.abs(mouse.x - rs.tieX) < 2) return
                     rs.active = mouse.x > rs.tieX ? 1 : 0
+                    rs.grab = rs.tieX - rs.xOf(rs.pair[rs.active])
+                    rs.dragValue = rs.pair[rs.active]
                     rs.tieX = NaN
                 }
                 rs.move(mouse.x)
