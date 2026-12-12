@@ -4,6 +4,7 @@ Display manager for multi-monitor support.
 Owns one authoritative Quick display unit for each selected screen.
 """
 import random
+import math
 import weakref
 from copy import deepcopy
 from dataclasses import asdict, replace
@@ -285,6 +286,9 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
 #: dialog once it is fully up (``fade_in_settings_paused``). An unpark without a renewal (an abandoned open) lifts it
 #: the same way.
 SETTINGS_PAUSED_FADE_MS = 600
+#: The PAUSED glow's one gentle pulse (design decision 13): after the dim's fade in when pausing, before its fade out
+#: when resuming (the resume's fade holds for it). The start-up reveal's coordinator and easing, sin-shaped.
+PAUSED_GLOW_PULSE_MS = 1100        # operator, 12 Dec: 300 ms gentler and slower than the first 800
 #: The Settings exit's reveal is the start-up's (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups,
 #: nice and very gentle"): one shared scalar opens every renewed widget and the Visualizer behind the held PAUSED dim,
 #: held after the unpark, then the start-up's easing over its length.
@@ -394,6 +398,7 @@ class DisplayManager(QObject):
     # The PAUSED overlay: the value last projected on every display, and the open's (or a plain unpark's) fade.
     _settings_paused_opacity = 0.0
     _settings_paused_fade = None
+    _paused_glow_pulse = None
     _settings_paused_faded = None
     _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
     _settings_exit_fade_out = None  # the close's fade-out of the old layer (QuickStartupRevealCoordinator)
@@ -2077,6 +2082,10 @@ class DisplayManager(QObject):
             return 1
 
         previous_value = [0.0]
+        # Resuming from a full PAUSED: the glow's pulse plays where the lift would start and the lift holds for it
+        # (decision 13). A reason still holding keeps PAUSED at full: no resume, no pulse.
+        if not self._pause_state.paused and self._settings_paused_opacity >= 1.0:
+            delay_ms = max(int(delay_ms), self._start_paused_glow_pulse(delay_ms=delay_ms))
 
         coordinator = QuickStartupRevealCoordinator(
             runtime_generation=generation,
@@ -3879,6 +3888,8 @@ class DisplayManager(QObject):
         target = max(0.0, min(1.0, float(target)))
         if origin == target:
             return
+        # Resuming from a full PAUSED: the glow's pulse plays first and the dim's fade out holds for it (decision 13).
+        hold_ms = self._start_paused_glow_pulse() if (target < origin and origin >= 1.0 and start) else 0
         generation = int(self._runtime_generation or 0)
         manager_ref = weakref.ref(self)
 
@@ -3893,7 +3904,7 @@ class DisplayManager(QObject):
             runtime_generation=generation,
             opacity_sink=_opacity_sink,
             duration_ms=SETTINGS_PAUSED_FADE_MS,
-            delay_ms=0,
+            delay_ms=hold_ms,
             parent=self,
         )
         coordinator.completed.connect(self._on_settings_paused_fade_finished)
@@ -3920,6 +3931,10 @@ class DisplayManager(QObject):
         on_faded, self._settings_paused_faded = self._settings_paused_faded, None
         if fade is not None:
             fade.deleteLater()
+        # Pausing: the dim and PAUSED are fully in, so the glow's pulse plays now (decision 13), before the session's
+        # dialog is built (its modal loop keeps the pulse's animation running).
+        if self._pause_state.paused and self._settings_paused_opacity >= 1.0 and not self._retired:
+            self._start_paused_glow_pulse()
         try:
             if on_faded is not None:
                 on_faded()          # the session builds and shows its modal dialog: it holds the displays from here
@@ -3933,6 +3948,77 @@ class DisplayManager(QObject):
         if fade is not None:
             fade.cancel()
             fade.deleteLater()
+
+    def _paused_glow_strength(self) -> float:
+        """The PAUSED glow's strength 0-1 from the store (0 when the toggle is off or there is no store)."""
+        settings = self.settings_manager
+        if settings is None:
+            return 0.0
+        from rendering.quick.paused_look import resolve_paused_look
+        try:
+            return float(resolve_paused_look(settings.get).resume_glow)
+        except Exception:
+            logger.debug("[PAUSE] Glow strength unreadable; no pulse", exc_info=True)
+            return 0.0
+
+    def _start_paused_glow_pulse(self, *, delay_ms: int = 0) -> int:
+        """One gentle pulse of PAUSED's glow on every live display (design decision 13), after ``delay_ms``: the start-up
+        reveal's coordinator, ``PAUSED_GLOW_PULSE_MS`` eased, its value shaped sin(pi * v) so it swells and settles to 0;
+        nothing runs once it ends. Returns the milliseconds until the glow has settled, which a resume's fade holds for.
+        A pulse already running is never cut or restarted (that would snap the glow): its remaining time is returned.
+        0 (nothing started) when the glow is off, the manager is retired or no display shows."""
+
+        running = self._paused_glow_pulse
+        if running is not None and running.remaining_ms > 0:
+            return int(running.remaining_ms)
+        self._cancel_paused_glow_pulse()
+        if self._retired or not self._live_quick_units() or self._paused_glow_strength() <= 0.0:
+            return 0
+        generation = int(self._runtime_generation or 0)
+        manager_ref = weakref.ref(self)
+
+        def _glow_sink(value: float) -> int:
+            manager = manager_ref()
+            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
+                return 0
+            return manager._project_paused_glow(math.sin(math.pi * value))
+
+        coordinator = QuickStartupRevealCoordinator(
+            runtime_generation=generation,
+            opacity_sink=_glow_sink,
+            duration_ms=PAUSED_GLOW_PULSE_MS,
+            delay_ms=max(0, int(delay_ms)),
+            parent=self,
+        )
+        coordinator.completed.connect(self._on_paused_glow_pulse_finished)
+        self._paused_glow_pulse = coordinator
+        coordinator.start()
+        return max(0, int(delay_ms)) + PAUSED_GLOW_PULSE_MS
+
+    def _on_paused_glow_pulse_finished(self, _generation: int) -> None:
+        pulse, self._paused_glow_pulse = self._paused_glow_pulse, None
+        if pulse is not None:
+            pulse.deleteLater()
+        self._project_paused_glow(0.0)
+
+    def _cancel_paused_glow_pulse(self) -> None:
+        pulse, self._paused_glow_pulse = self._paused_glow_pulse, None
+        if pulse is None:
+            return
+        pulse.cancel()
+        pulse.deleteLater()
+        self._project_paused_glow(0.0)
+
+    def _project_paused_glow(self, factor: float) -> int:
+        changed = 0
+        for unit in self._live_quick_units():
+            setter = getattr(unit.runtime.scene_controller, "set_paused_glow_factor", None)
+            if callable(setter):
+                try:
+                    changed += int(bool(setter(factor)))
+                except Exception:
+                    logger.debug("[PAUSE] Glow projection failed screen=%s", unit.screen_index, exc_info=True)
+        return max(changed, 1)
 
     def _hold_settings_input(self) -> None:
         self._release_settings_input_hold()
@@ -6954,8 +7040,9 @@ class DisplayManager(QObject):
         self._cancel_idle_transition_warmup()
         self._cancel_quick_startup_reveal()
         # A session's PAUSED fade (and its input hold), the exit's fade-out and its reveal end with the generation they
-        # belong to.
+        # belong to, and so does the pause glow's pulse.
         self._cancel_settings_paused_fade()
+        self._cancel_paused_glow_pulse()
         self._cancel_settings_exit_fade_out(restore=False)
         self._cancel_settings_exit_reveal(open_gates=False)
         self._display_startup_generation += 1

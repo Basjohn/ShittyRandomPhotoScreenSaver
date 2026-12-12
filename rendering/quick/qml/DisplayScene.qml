@@ -90,10 +90,10 @@ Item {
     property color pausedBorderColor: "white"
     property real pausedBorderOpacity: 0.8
     property real pausedBorderRadiusPercent: 25  // of the label box's shorter side
-    property real pausedOverallOpacity: 1.0
-    // The resume glow (decision 13): its strength from the look (0 when off) and its swell 0..1, written only with
-    // settingsPausedOpacity by QuickSceneController.set_settings_paused_opacity at the overlay's leaving edge. Nothing
-    // animates here; at rest (held paused or unpaused) the factor is 0 and the effects are not visible.
+    property real pausedDimOpacity: 0.45        // the Paused Dim (Accessibility, Pause)
+    // The pause glow (decision 13): its strength from the look (0 when off) and its pulse 0..1, written frame by frame
+    // by the display manager's pulse (QuickSceneController.set_paused_glow_factor) after the dim's fade in and before
+    // its fade out. Nothing animates here; at rest the factor is 0 and the effects are not visible.
     property real pausedGlowStrength: 0.5
     property real pausedGlowFactor: 0.0
 
@@ -426,7 +426,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             color: "black"
-            opacity: 0.45                  // live edits stay judgeable behind it (L2-c)
+            opacity: displayScene.pausedDimOpacity   // capped at 0.9: live edits stay judgeable behind it (L2-c)
         }
 
         Item {
@@ -448,10 +448,9 @@ Item {
             anchors.centerIn: parent
             width: pausedLabel.implicitWidth + 2 * padding + 2 * borderWidthLogical
             height: pausedLabel.implicitHeight + 1.2 * padding + 2 * borderWidthLogical
-            opacity: displayScene.pausedOverallOpacity
 
-            // The resume glow: a soft blurred copy of the border and of the label in their own colours behind them, sized
-            // in device pixels like the border (scaled with the display's height). Visible only while the overlay leaves.
+            // The pause glow: a soft blurred copy of the border and of the label in their own colours behind them, sized
+            // in device pixels like the border (scaled with the display's height). Visible only during the pulse (decision 13).
             readonly property real glowAmount: displayScene.pausedGlowStrength * displayScene.pausedGlowFactor
             readonly property real glowBlur: Math.min(1.0, (28 * deviceHeight / 1080) / 64.0)
             MultiEffect {

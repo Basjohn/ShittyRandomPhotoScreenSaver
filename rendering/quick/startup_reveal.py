@@ -98,6 +98,15 @@ class QuickStartupRevealCoordinator(QObject):
     def is_completed(self) -> bool:
         return self._completed
 
+    @property
+    def remaining_ms(self) -> int:
+        """Milliseconds until this coordinator completes, its delay included; 0 once completed or cancelled."""
+        if self._cancelled or self._completed:
+            return 0
+        if not self._started:
+            return self._delay_ms + self._duration_ms
+        return max(0, int(self._timeline.totalDuration()) - int(self._timeline.currentTime()))
+
     def prime(self) -> int:
         """Hide every currently admitted widget behind the startup gate."""
 

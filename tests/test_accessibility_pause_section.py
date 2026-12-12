@@ -55,7 +55,7 @@ def test_the_border_rows_follow_the_border_and_the_fixed_thickness_follows_the_s
     tab._pause_controls["border_enabled"].setChecked(False)
     assert not any(_shown(tab, leaf) for leaf in
                    ("border_scale_with_resolution", "border_thickness", "border_color", "border_opacity", "border_radius"))
-    assert _shown(tab, "text_color") and _shown(tab, "opacity")             # the text rows never depend on the border
+    assert _shown(tab, "text_color") and _shown(tab, "dim_opacity")             # the text rows never depend on the border
 
 
 def test_a_commit_reaches_the_store_and_a_reload_shows_it(tab, settings_manager):
@@ -85,3 +85,30 @@ def test_the_pause_section_is_two_closed_buckets_with_one_sentence_and_a_tip_on_
     toggles["auto"].setChecked(True)
     toggles["indicator"].setChecked(True)                                    # one accordion: the peer closes
     assert toggles["indicator"].isChecked() and not toggles["auto"].isChecked()
+
+
+def test_the_paused_font_box_wears_the_shared_combo_skin(tab, qapp):
+    """Operator, 12 Dec: the Paused Font box had "artifacts and a complete shadow mismatch for its shape": the tab never
+    bound the shared combobox style, so the box drew natively under the shared knob and shadow. It now matches a hero
+    font box under the shared style alone."""
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from ui.tabs import shared_styles
+    from ui.widgets import StyledFontComboBox
+
+    def reference(bound: bool):
+        host = QWidget()
+        if bound:
+            shared_styles.bind_shared_styles(host, "COMBOBOX_STYLE")
+        box = StyledFontComboBox(size_variant="hero")
+        QVBoxLayout(host).addWidget(box)
+        box.setCurrentFont(tab._pause_controls["font_family"].currentFont())
+        host.ensurePolished()
+        box.ensurePolished()
+        return host, box
+
+    styled_host, styled = reference(True)
+    bare_host, bare = reference(False)
+    assert styled.sizeHint().height() != bare.sizeHint().height()           # negative control: the style is what differs
+    assert tab._pause_controls["font_family"].sizeHint().height() == styled.sizeHint().height()
+    styled_host.deleteLater()
+    bare_host.deleteLater()

@@ -10,6 +10,7 @@ def test_settings_cancels_runtime_edit_before_layout_or_guided_setup_owns_a_draf
 
     # The dialog is built once PAUSED is up (fade-first open); an immediate fade builds it inside rig.open().
     monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", 0)
+    monkeypatch.setattr(dm, "PAUSED_GLOW_PULSE_MS", 0)
     manager = two_displays
     rig.manager.set("display.show_on_monitors", "ALL")
     rig.manager.set("widgets.family_activation.clocks", True)

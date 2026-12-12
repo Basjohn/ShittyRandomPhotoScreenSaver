@@ -59,10 +59,10 @@ PAUSED_FADE_MS = dm.SETTINGS_PAUSED_FADE_MS
 
 
 def _paused_in(sc):
-    """Open the session and let the PAUSED fade run to its end."""
+    """Open the session and let the PAUSED fade and the glow's pulse after it (decision 13) run to their end."""
     sc.rig.open()
     sc.rig.drain()
-    _wait(sc.app, PAUSED_FADE_MS / 1000.0 + 0.3)
+    _wait(sc.app, (PAUSED_FADE_MS + dm.PAUSED_GLOW_PULSE_MS) / 1000.0 + 0.3)
 
 
 # --- the edges on the real manager -----------------------------------------------------------------------------------------

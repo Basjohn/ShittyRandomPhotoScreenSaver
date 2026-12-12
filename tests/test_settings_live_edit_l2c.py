@@ -450,6 +450,7 @@ def real_rig(rig, two_displays, monkeypatch):  # noqa: F811
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DELAY_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_REVEAL_DURATION_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", 0)
+    monkeypatch.setattr(dm, "PAUSED_GLOW_PULSE_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_FADE_OUT_MS", 0)
     monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 0)
     manager = two_displays

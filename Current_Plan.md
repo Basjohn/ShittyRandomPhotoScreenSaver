@@ -214,27 +214,6 @@ Checklist
   identical, pixels first differing at drawn frame 3; `logs/pytest_chunked/20261212_095309_f396ecee`, batch 15). Both
   pass alone. It is the next side defect to chase: find which path draws a frame from another input at the harness's
   frame edge (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion.
-- [ ] 13.7 The PAUSED indicator's controls (operator, 12 Dec; recorded during the wind-down, not started). Design owner
-  `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` (decision 13 is the glow); the PAUSE rows are
-  `ui/tabs/accessibility_tab.py`; docs first, then code.
-  - [ ] Retire the overall "Paused Opacity" (`accessibility.pause.opacity`). Operator: "The second opacity control
-    is stupid. The Text has an opacity control and the border should have one. The overall is a silly
-    overcomplication." Paused Text Opacity and Border Opacity are the two controls; Border Opacity exists but shows
-    only with the border on, so check it sits beside the text's. Retire the key through the settings migration owner,
-    folding a stored overall value into the two so no profile's look jumps, and remove it from the overlay's binding
-    and the design doc.
-  - [ ] The glow: a gentle pulse when the pause starts and when it ends (operator, 12 Dec: "the glow should be a
-    gentle pulse on pause state start and pause state end"), and today it is not noticeable even at 100 % ("The
-    glow is not noticable whatsoever even at 100%"). Wiring found, not changed: the glow is derived only while the
-    overlay's opacity falls (`rendering/quick/scene_controller.py` `set_settings_paused_opacity`, the leave); while it
-    rises the factor is held at 0, so the start has no pulse. Leads for the invisibility, unverified: the blurred
-    same-colour copies sit behind the label and border inside the fading indicator
-    (`rendering/quick/qml/DisplayScene.qml`, `pausedBorderGlow` and `pausedLabelGlow`), so at the mid-leave peak they
-    are at about half opacity, mostly under the solid strokes. Derive the start pulse at the same one edge (the
-    opacity rising), with no new timer or animation. Measure what it adds in device pixels at 4K on D1 (hidden, both
-    edges captured frame by frame, frozen settings), then make 100 % plainly visible and the default (50) gentle but
-    seen. Prove it with a 3x contact sheet of both edges at 0, 50 and 100 % on dark and bright wallpapers.
-
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
 Context
@@ -1620,8 +1599,8 @@ D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallp
 - [ ] Widgets: Achievement Pulse child placement with `--geo` after Settings/fullscreen return (replaying the saved
   payload on Edit entry must not change the canvas; disabled provider fields must not count as painted capsule rows);
   Gmail and Reddit column gestures by messages (top grips reorder; solid-span endpoints change start/width and
-  truncation); the volume child's drop shadow with a copy of the operator's profile, a 4x crop of the volume bar
-  (R-187); the RSS Pools marks with real stored health after a real fetch.
+  truncation); the volume child's drop shadow on the frozen settings set with the volume child switched on
+  (`--setting`), a 4x crop of the volume bar (R-187); the RSS Pools marks with real stored health after a real fetch.
 - [ ] Materials: the supplied widget material screenshots beside current cards on both wallpapers (the good
   Glass/Frosted volume surfaces, Glass inset/distortion, Studio panels/tabs/headers/wells), the inner rim, transport,
   mute and volume, dark and light palettes and the linked material choice; Settings Opacity Adjust and Widget Opacity

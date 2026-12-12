@@ -466,7 +466,6 @@ class QuickSceneController(QObject):
         # The pause owner's paused state on this display's widget work (``set_ordinary_widgets_paused``); kept here so a
         # host created after the edge starts paused.
         self._ordinary_widgets_paused = False
-        self._paused_leave_from: float | None = None     # the PAUSED overlay's opacity where its leave began (resume glow)
         self._custom_layout_overlay: RetainedCustomLayoutOverlay | None = None
         self._custom_layout_guide_underlay: QQuickItem | None = None
         self._custom_layout_session: CustomLayoutSession | None = None
@@ -2939,21 +2938,21 @@ class QuickSceneController(QObject):
         prior = float(root.property("settingsPausedOpacity") or 0.0)
         if prior == clamped:
             return False
-        # The resume glow (decision 13) is derived here, at the one edge every route's leave passes: the overlay's own
-        # opacity falling. It is a function of the same frame-by-frame value (a swell that peaks mid-leave and ends with
-        # PAUSED), so nothing animates while held paused or unpaused and no second animation or timer exists.
-        if clamped < prior:
-            if self._paused_leave_from is None:
-                self._paused_leave_from = prior
-            progress = 1.0 - clamped / self._paused_leave_from
-            glow = math.sin(math.pi * progress) if clamped > 0.0 else 0.0
-        else:
-            self._paused_leave_from = None
-            glow = 0.0
-        if clamped == 0.0:
-            self._paused_leave_from = None
-        root.setProperty("pausedGlowFactor", glow)
         root.setProperty("settingsPausedOpacity", clamped)
+        return True
+
+    def set_paused_glow_factor(self, factor: float) -> bool:
+        """The PAUSED glow's pulse on this display at ``factor`` 0-1 (design decision 13): the display manager's pulse
+        writes it frame by frame, after the dim's fade in when pausing and before its fade out when resuming. Returns
+        whether anything changed; a retired or closing scene changes nothing."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        clamped = max(0.0, min(1.0, float(factor)))
+        if float(root.property("pausedGlowFactor") or 0.0) == clamped:
+            return False
+        root.setProperty("pausedGlowFactor", clamped)
         return True
 
     def set_paused_look(self, look: object) -> bool:
@@ -2976,7 +2975,7 @@ class QuickSceneController(QObject):
             "pausedBorderScale": bool(look.border_scale_with_resolution),
             "pausedBorderFixedPx": int(look.border_thickness), "pausedBorderColor": color(look.border_color),
             "pausedBorderOpacity": float(look.border_opacity),
-            "pausedBorderRadiusPercent": float(look.border_radius), "pausedOverallOpacity": float(look.opacity),
+            "pausedBorderRadiusPercent": float(look.border_radius), "pausedDimOpacity": float(look.dim_opacity),
             "pausedGlowStrength": float(look.resume_glow),
         }
         for name, value in values.items():

@@ -122,7 +122,7 @@ class AccessibilityTab(QWidget):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(scroll)
 
-        shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE")
+        shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "COMBOBOX_STYLE")   # the Paused Font box
     
     @staticmethod
     def _section_layout(group: QGroupBox) -> QVBoxLayout:
@@ -249,8 +249,8 @@ class AccessibilityTab(QWidget):
         ("font_size", "slider", "Paused Font Size:", {"range": (24, 240), "suffix": " px"}, None),
         ("text_color", "color", "Paused Text Colour:", {}, None),
         ("text_opacity", "slider", "Paused Text Opacity:", {"range": (10, 100), "suffix": "%"}, None),
-        ("opacity", "slider", "Paused Opacity:", {"range": (10, 100), "suffix": "%"}, None),
-        ("resume_glow_enabled", "check", "Resume Glow", {}, None),
+        ("dim_opacity", "slider", "Paused Dim:", {"range": (0, 90), "suffix": "%"}, None),
+        ("resume_glow_enabled", "check", "Pause Glow", {}, None),
         ("resume_glow_strength", "slider", "Glow Strength:", {"range": (5, 100), "suffix": "%"}, "glow"),
     )
 
@@ -274,9 +274,11 @@ class AccessibilityTab(QWidget):
         "font_size": "Size of the PAUSED label at 1080 high; it grows with the display.",
         "text_color": "Colour of the PAUSED label. A Widget Theme may set it until you change it here.",
         "text_opacity": "How solid the PAUSED label is.",
-        "opacity": "Overall opacity of the whole PAUSED indicator (label and border).",
-        "resume_glow_enabled": "A subtle glow around the PAUSED label and border as the pause ends, fading out with it.",
-        "resume_glow_strength": "How strong the resume glow is. 50% is subtle; 100% is the strongest.",
+        "dim_opacity": "How dark the picture goes behind PAUSED while paused. 0% leaves it undimmed; at most 90%, so "
+                       "your edits in Settings still show through.",
+        "resume_glow_enabled": "One gentle glow on the PAUSED label and border once the pause has faded in, and again "
+                               "just before it fades out.",
+        "resume_glow_strength": "How strong the pause glow is. 50% is gentle; 100% is the strongest.",
     }
     _PAUSE_AUTO_LEAVES = frozenset({
         "auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",

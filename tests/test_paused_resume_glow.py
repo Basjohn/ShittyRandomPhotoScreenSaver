@@ -1,7 +1,7 @@
-"""The resume glow (Current_Plan 13.6; design decision 13): as PAUSED leaves, by any route, its text and border give one
-subtle glow that fades out with it. It is derived at the overlay's single leaving edge
-(``QuickSceneController.set_settings_paused_opacity``), never per route, never animated in QML, and costs nothing while
-paused or unpaused. Routes are driven on the real manager; pixels through the hidden host."""
+"""The pause glow (Current_Plan 13.7; design decision 13): one gentle pulse at each pause edge, placed around the
+darkening layer's fade. Pausing, the dim and PAUSED fade in, then the pulse plays; resuming, the pulse plays at full,
+then the dim fades out. The display manager sequences it with the fades it owns; a pulse always settles on its own and
+nothing runs while held. Routes are driven on the real manager, stepped; pixels through the hidden host."""
 from __future__ import annotations
 
 import numpy as np
@@ -12,83 +12,137 @@ from engine.pause_owner import PAUSE_AUTO_TIME, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
 from tests.test_settings_live_pixels_l2 import composed_scene  # noqa: F401  (fixture)
-from tests.test_settings_paused_overlay import PAUSED_FADE_MS, _overlay, _real_paused_fade, _roots, _wait, _label_rect
+from tests.test_settings_paused_overlay import PAUSED_FADE_MS, _overlay, _real_paused_fade, _roots, _label_rect
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
+
+PULSE_MS = dm.PAUSED_GLOW_PULSE_MS        # read before any rig zeroes it
 
 
 def _glow(m):
     return {round(float(root.property("pausedGlowFactor") or 0.0), 3) for root in _roots(m)}
 
 
-def _hold_paused(m, reason=PAUSE_USER):
+def _real_timings(m):
     _real_paused_fade(m)
+    m.monkeypatch.setattr(dm, "PAUSED_GLOW_PULSE_MS", PULSE_MS)
+
+
+def _step(coordinator, ms):
+    coordinator._timeline.pause()
+    coordinator._timeline.setCurrentTime(ms)
+
+
+def _pause_in(m, reason=PAUSE_USER):
+    """Pause, check the dim's fade in carries no glow, and finish it: the pulse (if any) is what starts there."""
+    _real_timings(m)
     m.rig.engine.pause_owner.set_reason(reason, True)
     fade = m.manager._settings_paused_fade
+    _step(fade, PAUSED_FADE_MS // 2)
+    assert 0.0 < min(_overlay(m)) < 1.0 and _glow(m) == {0.0}       # the dim is still fading in: no glow yet
+    assert m.manager._paused_glow_pulse is None
     fade._timeline.setCurrentTime(PAUSED_FADE_MS)
     assert _overlay(m) == {1.0}
-    assert _glow(m) == {0.0}                                         # entering is never a glow
+    return m.manager._paused_glow_pulse
 
 
-def _mid_leave(m):
-    fade = m.manager._settings_paused_fade
-    assert fade is not None
-    fade._timeline.pause()
-    fade._timeline.setCurrentTime(PAUSED_FADE_MS // 2)
+def _paused_and_settled(m, reason=PAUSE_USER):
+    _step(_pause_in(m, reason), PULSE_MS)
+    assert _glow(m) == {0.0} and m.manager._paused_glow_pulse is None
 
 
-def test_a_user_pause_cleared_glows_during_the_leave_and_ends_dark(frig):
+def test_pausing_pulses_once_after_the_dim_is_fully_in_and_settles(frig):
     m = frig
-    _hold_paused(m)
+    pulse = _pause_in(m)
+    assert pulse is not None
+    _step(pulse, PULSE_MS // 2)
+    assert min(_glow(m)) > 0.9 and _overlay(m) == {1.0}              # the swell's peak, at full
+    _step(pulse, PULSE_MS)
+    assert _glow(m) == {0.0} and _overlay(m) == {1.0}
+    assert m.manager._paused_glow_pulse is None                       # held paused: nothing runs
+
+
+def test_resuming_pulses_at_full_and_the_dim_fades_out_after_it(frig):
+    m = frig
+    _paused_and_settled(m)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
-    _mid_leave(m)
-    (mid,) = _glow(m)
-    assert mid > 0.5                                                 # a swell, peaking mid-leave
-    m.manager._settings_paused_fade._timeline.setCurrentTime(PAUSED_FADE_MS)
-    assert _overlay(m) == {0.0} and _glow(m) == {0.0}                # gone with PAUSED
+    pulse, fade = m.manager._paused_glow_pulse, m.manager._settings_paused_fade
+    assert pulse is not None and fade is not None
+    _step(pulse, PULSE_MS // 2)
+    _step(fade, PULSE_MS // 2)                                        # inside the fade's hold
+    assert _overlay(m) == {1.0} and min(_glow(m)) > 0.9               # glowing at full; the dim has not moved
+    _step(pulse, PULSE_MS)
+    fade._timeline.setCurrentTime(PULSE_MS + PAUSED_FADE_MS // 2)
+    assert 0.0 < min(_overlay(m)) < 1.0 and _glow(m) == {0.0}         # the fade follows the settled pulse
+    fade._timeline.setCurrentTime(PULSE_MS + PAUSED_FADE_MS)
+    assert _overlay(m) == {0.0} and m.manager._paused_glow_pulse is None
 
 
-def test_an_auto_reason_clearing_glows_too(frig):
+@pytest.mark.parametrize("route", ["auto_reason", "space"])
+def test_every_resume_route_pulses_before_its_fade(frig, route):
     m = frig
-    _hold_paused(m, PAUSE_AUTO_TIME)
-    m.rig.engine.pause_owner.set_reason(PAUSE_AUTO_TIME, False)
-    _mid_leave(m)
-    assert min(_glow(m)) > 0.5
+    reason = PAUSE_AUTO_TIME if route == "auto_reason" else PAUSE_USER
+    _paused_and_settled(m, reason)
+    if route == "auto_reason":
+        m.rig.engine.pause_owner.set_reason(PAUSE_AUTO_TIME, False)
+    else:
+        m.manager._route_space(m.manager.displays[0])                  # the Space route: manual resume
+    fade = m.manager._settings_paused_fade
+    fade._timeline.pause()
+    assert m.manager._paused_glow_pulse is not None
+    assert fade.remaining_ms >= PULSE_MS + PAUSED_FADE_MS - 20         # the fade holds for the pulse
 
 
-def test_space_resuming_glows_through_the_same_edge(frig):
+def test_the_settings_exit_lift_pulses_first_then_lifts(frig):
     m = frig
-    _hold_paused(m)
-    display = m.manager.displays[0]
-    m.manager._route_space(display)                                  # the Space route: manual resume
-    _mid_leave(m)
-    assert min(_glow(m)) > 0.5
-
-
-def test_the_settings_exit_lift_glows_too(frig):
-    m = frig
-    _real_paused_fade(m)
+    _real_timings(m)
     m.manager._project_settings_paused_opacity(1.0)                  # the session's PAUSED is up
     m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
     m.manager._start_settings_exit_paused_lift(delay_ms=0)
-    lift = m.manager._settings_exit_reveal
-    lift._timeline.pause()
-    lift._timeline.setCurrentTime(500)
-    assert 0.0 < min(_overlay(m)) < 1.0 and min(_glow(m)) > 0.3
-    lift._timeline.setCurrentTime(1000)
-    assert _overlay(m) == {0.0} and _glow(m) == {0.0}
+    lift, pulse = m.manager._settings_exit_reveal, m.manager._paused_glow_pulse
+    assert pulse is not None
+    _step(pulse, PULSE_MS // 2)
+    _step(lift, PULSE_MS // 2)
+    assert _overlay(m) == {1.0} and min(_glow(m)) > 0.9
+    _step(pulse, PULSE_MS)
+    lift._timeline.setCurrentTime(PULSE_MS + 500)
+    assert 0.0 < min(_overlay(m)) < 1.0 and _glow(m) == {0.0}
+    lift._timeline.setCurrentTime(PULSE_MS + 1000)
+    assert _overlay(m) == {0.0}
 
 
-def test_negative_control_a_rise_or_a_hold_never_glows(frig):
+def test_a_pause_during_the_resume_pulse_keeps_paused_and_the_pulse_settles_uncut(frig):
     m = frig
-    _real_paused_fade(m)
+    _paused_and_settled(m)
+    m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
+    pulse = m.manager._paused_glow_pulse
+    _step(pulse, PULSE_MS // 2)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)
+    assert m.manager._settings_paused_fade is None and _overlay(m) == {1.0}
+    assert m.manager._paused_glow_pulse is pulse and min(_glow(m)) > 0.9    # never cut to 0
+    _step(pulse, PULSE_MS)
+    assert _glow(m) == {0.0} and _overlay(m) == {1.0}
+
+
+def test_a_resume_during_the_arrival_pulse_holds_for_its_rest_without_restarting(frig):
+    m = frig
+    pulse = _pause_in(m)
+    _step(pulse, PULSE_MS // 4)
+    m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
+    assert m.manager._paused_glow_pulse is pulse                       # the same pulse, not a new one
     fade = m.manager._settings_paused_fade
     fade._timeline.pause()
-    fade._timeline.setCurrentTime(PAUSED_FADE_MS // 2)
-    assert 0.0 < min(_overlay(m)) < 1.0 and _glow(m) == {0.0}        # mid-rise: no glow
-    fade._timeline.setCurrentTime(PAUSED_FADE_MS)
-    assert _glow(m) == {0.0}                                         # held: none, and nothing is running
-    assert m.manager._settings_paused_fade is None
+    assert fade.remaining_ms == pytest.approx(PULSE_MS - PULSE_MS // 4 + PAUSED_FADE_MS, abs=20)
+
+
+def test_negative_control_with_the_glow_off_nothing_pulses_and_a_resume_fades_at_once(frig):
+    m = frig
+    m.rig.manager.set("accessibility.pause.resume_glow_enabled", False)
+    assert _pause_in(m) is None
+    m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
+    fade = m.manager._settings_paused_fade
+    fade._timeline.pause()
+    assert m.manager._paused_glow_pulse is None
+    assert fade.remaining_ms <= PAUSED_FADE_MS                         # no hold
 
 
 def test_the_strength_and_the_toggle_reach_the_scene(frig):
@@ -105,28 +159,38 @@ def test_the_strength_and_the_toggle_reach_the_scene(frig):
     assert {float(r.property("pausedGlowStrength")) for r in _roots(m)} == {0.0}     # the toggle off: absent
 
 
-def _frame_mid_leave(sc, enabled: bool, strength: int = 50):
+def _frame(sc, *, enabled: bool, strength: int = 50, overlay: float = 1.0, factor: float = 1.0):
     store = sc.store
     store.set("accessibility.pause.resume_glow_enabled", enabled)
     store.set("accessibility.pause.resume_glow_strength", strength)
     sc.manager.apply_live_hud_presentation(refresh_menus=False)
     controller = sc.display.unit.runtime.scene_controller
-    controller.set_settings_paused_opacity(1.0)
-    held = sc.display.grab()
-    controller.set_settings_paused_opacity(0.6)                       # a falling step: the leave
-    return held, sc.display.grab(), float(controller._scene_root.property("pausedGlowFactor"))
+    controller.set_settings_paused_opacity(overlay)
+    controller.set_paused_glow_factor(factor)
+    return sc.display.grab()
 
 
-def test_pixels_the_glow_is_visible_in_the_leave_absent_when_off_and_stronger_at_maximum(composed_scene):
+def _plainly_visible(on, off, region) -> bool:
+    """The operator's bar for 100 %: plainly visible (12 Dec, "not noticable whatsoever even at 100%"). Measured at
+    this scene's size: the pulse's peak at 100 % moves about 4,900 pixels by 64 or more (maximum 147)."""
+    delta = np.abs(on[region][..., :3].astype(int) - off[region][..., :3].astype(int)).max(axis=2)
+    return int((delta >= 64).sum()) >= 1000 and int(delta.max()) >= 100
+
+
+def test_pixels_the_pulse_is_plain_at_100_gentle_at_50_and_absent_at_rest(composed_scene):
     sc = composed_scene
     x0, y0, x1, y1 = _label_rect(sc.display)
     pad = 60
     region = (slice(max(0, y0 - pad), y1 + pad), slice(max(0, x0 - pad), x1 + pad))
-    held_on, leave_on, factor = _frame_mid_leave(sc, True, 50)
-    assert factor > 0.5
-    held_off, leave_off, factor_off = _frame_mid_leave(sc, False)
-    assert not np.array_equal(leave_on[region], leave_off[region])    # the glow is drawn
-    held_max, leave_max, _ = _frame_mid_leave(sc, True, 100)
-    delta = lambda a, b: float(np.abs(a[region][..., :3].astype(int) - b[region][..., :3].astype(int)).sum())  # noqa: E731
-    assert delta(leave_max, leave_off) > delta(leave_on, leave_off)    # the strength reaches it
-    assert np.array_equal(held_on[region], held_off[region])           # held paused: glow on or off is the same frame
+    off = _frame(sc, enabled=False, factor=0.0)
+    peak_max = _frame(sc, enabled=True, strength=100)
+    peak_default = _frame(sc, enabled=True, strength=50)
+    assert _plainly_visible(peak_max, off, region)
+    delta = lambda a: float(np.abs(a[region][..., :3].astype(int) - off[region][..., :3].astype(int)).sum())  # noqa: E731
+    assert 0.0 < delta(peak_default) < delta(peak_max)                 # 50 % is seen, and gentler
+    rest = _frame(sc, enabled=True, strength=100, factor=0.0)
+    assert np.array_equal(rest[region], off[region])                   # held: the glow on or off is the same frame
+    # Negative control: the old design's peak (the swell at half the overlay's opacity, mid-leave) fails the bar.
+    old_off = _frame(sc, enabled=False, overlay=0.5, factor=0.0)
+    old_peak = _frame(sc, enabled=True, strength=100, overlay=0.5)
+    assert not _plainly_visible(old_peak, old_off, region)

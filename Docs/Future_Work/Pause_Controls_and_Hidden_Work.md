@@ -138,7 +138,7 @@ read of 11 Dec (file:line); recheck each before you build on it.
      when the size changes, so the resolution form costs nothing: `clamp(round(height / 180), 6, 12)` device pixels
      (6 at 1080, 8 at 1440, 12 at 2160).
    - The radius is proportional to the label box.
-   - The dim (0.45) and Jost bold are kept.
+   - The dim (45 %, the Paused Dim setting since 12 Dec) and Jost bold are kept.
 6. **Theme roles from the start, in the Widget Theme spec, resolved like `card.*`.**
    - `overlay.control.glyph`: colour, opacity 0.6, size at 4K 30 px, font Jost.
    - `overlay.control.button`: borderless, no fill.
@@ -184,7 +184,12 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Border: on/off; thickness with "Scale With Resolution" (on: the rule above, off: a fixed px slider); colour;
       opacity; corner radius.
     - Text: font, font size, colour.
-    - Paused Opacity: the indicator's overall opacity.
+    - Text opacity beside the border's: the two opacity controls (operator, 12 Dec: the overall Paused Opacity was "a
+      silly overcomplication"). It is retired: a stored value other than 100 is multiplied into both at load and at
+      import (`core/settings/legacy_setting_aliases.fold_paused_opacity`), so no profile's look jumps.
+    - Paused Dim: how dark the picture goes behind PAUSED, 0-90 % (default 45 %, the dim before it was a setting;
+      operator, 12 Dec). The ceiling keeps the Settings session's live edits judgeable through it.
+    - Pause Glow and its strength (decision 13).
     - AUTO-PAUSE (section 3, item 9).
     - Hidden by condition (border off hides its rows; scaling on hides the fixed thickness).
     - Defaults are the look above. Through the spec owner (`core/settings/default_contract.py` and the Settings tab
@@ -206,19 +211,24 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - `auto_time` holds until a manual resume (decision 11); movement never clears it.
     - `auto_display` holds until a manual resume; a display coming back does not clear it.
 
-13. **The resume glow (operator, 12 Dec).**
-    - When: a gentle pulse as PAUSED arrives and as it starts to leave, by any route: the Settings exit, Space, a
-      cleared auto reason, the display's return and, later, the context menu and the glyph (operator, 12 Dec: "the
-      glow should be a gentle pulse on pause state start and pause state end"; the start pulse is not built yet,
-      `Current_Plan.md` 13.7).
-    - What: the PAUSED text, and its border when the border is on, give one subtle glow in their own colour that
-      acknowledges the resume, then fade out with PAUSED; it never vanishes abruptly.
-    - Settings: optional, ON by default (Accessibility, Pause, Indicator: Resume Glow, Glow Strength shown only while
-      the toggle is on).
-    - One place: derived at the overlay's single leaving edge (`QuickSceneController.set_settings_paused_opacity`, where
-      every route's fade lands), never per route. The glow is a function of the overlay's own frame-by-frame opacity (a
-      swell that peaks mid-leave and ends with PAUSED): no new timer or animation, and nothing runs while held paused or
-      unpaused. Sized in device pixels and scaled with the display's height like the border.
+13. **The pause glow (operator, 12 Dec).**
+    - When: one gentle pulse at each pause edge, placed around the darkening layer's fade (operator: "Glow should
+      happen after the darkening fade finishes on pause path and before it does on the resume path"; "I mean the
+      darkening layer fade in both cases"). Pausing, the dim and PAUSED fade in, then the pulse plays. Resuming, the
+      pulse plays at full, then the dim and PAUSED fade out. Every route: the Settings open, and its exit's lift;
+      Space; an auto reason; the display's return; later, the context menu and the glyph.
+    - What: the PAUSED text, and its border when the border is on, swell to a soft glow in their own colour and settle
+      (`PAUSED_GLOW_PULSE_MS`): plainly visible at 100 %, gentle at the default 50 %.
+    - Settings: optional, ON by default (Accessibility, Pause, Indicator: Pause Glow, and Glow Strength shown only
+      while the toggle is on; the stored keys keep their first names, `resume_glow_enabled` and
+      `resume_glow_strength`). Off, there is no pulse and no hold: a resume fades at once.
+    - One place: the display manager sequences the pulse with the fades it owns (`DisplayManager._fade_settings_paused`
+      and the Settings exit's lift): the same coordinator as the fades, projected to every display's `pausedGlowFactor`.
+      A resume holds its fade for the pulse. A pulse always runs to its own end, which is 0, so it never vanishes: a
+      pause arriving during the hold cancels only the fade (PAUSED stays and the pulse settles), and a resume during the
+      arrival's pulse holds its fade for the rest of that pulse instead of starting another. Nothing runs while held
+      paused or unpaused. Known edge: a reason that clears during the exit's lift (the lift started while it held)
+      resumes without a pulse. Sized in device pixels, scaled with the display's height like the border.
 
 ## 4. Proof
 
@@ -287,16 +297,16 @@ read of 11 Dec (file:line); recheck each before you build on it.
   string "false" is off); the store's change connection is kept and dropped at cleanup.
 - **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml`
   `pausedIndicator`): text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous
-  path, no seams), over the 0.45 dim. The border is `clamp(round(device height / 180), 6, 12)` device pixels (6 at 1080,
-  8 at 1440, 12 at 2160), one binding on the display's device-pixel height, or the fixed thickness when "Scale Border
-  With Resolution" is off. Precedence: the user's stored value (when it differs from the default) over the Widget Theme
-  role (`overlay.paused.text`, `overlay.paused.border`; optional roles) over the default. Live group `HUD_PAUSE_LOOK`
-  (`_apply_quick_paused_look` with the HUD presentation). The Accessibility tab's Pause section is table-driven from the
-  spec defaults; rows are hidden by condition, never merely disabled. Pause is a closed-by-default bucket (two leaf
-  buckets, Auto-Pause and Indicator, one accordion; not persisted, so it opens closed every time) with one sentence and
-  a tooltip on every row. The idle clock does not run toward `auto_idle` while Settings holds its pause and restarts at
-  the exit; switching AUTO-PAUSE or one trigger off clears the reason it holds, live (`on_setting_changed`, from the
-  store's change signal; a `user` pause stays). The resume glow is decision 13.
+  path, no seams), over the Paused Dim (default 45 %). The border is `clamp(round(device height / 180), 6, 12)` device
+  pixels (6 at 1080, 8 at 1440, 12 at 2160), one binding on the display's device-pixel height, or the fixed thickness
+  when "Scale Border With Resolution" is off. Precedence: the user's stored value (when it differs from the default)
+  over the Widget Theme role (`overlay.paused.text`, `overlay.paused.border`; optional roles) over the default. Live
+  group `HUD_PAUSE_LOOK` (`_apply_quick_paused_look` with the HUD presentation). The Accessibility tab's Pause section
+  is table-driven from the spec defaults; rows are hidden by condition, never merely disabled. Pause is a
+  closed-by-default bucket (two leaf buckets, Auto-Pause and Indicator, one accordion; not persisted, so it opens closed
+  every time) with one sentence and a tooltip on every row. The idle clock does not run toward `auto_idle` while
+  Settings holds its pause and restarts at the exit; switching AUTO-PAUSE or one trigger off clears the reason it holds,
+  live (`on_setting_changed`, from the store's change signal; a `user` pause stays). The pause glow is decision 13.
 - **Families on the suspension edge.**
   - The Clock's tick stops, as under the cover.
   - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse, System Stats, Abandonment Issues and

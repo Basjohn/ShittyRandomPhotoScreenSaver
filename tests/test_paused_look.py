@@ -30,7 +30,8 @@ def test_the_defaults_are_the_decision_5_look():
     look = resolve_paused_look(_store())
     assert look.text_color == (255, 255, 255, 255) and look.text_opacity == pytest.approx(0.8)
     assert look.border_enabled and look.border_color == (255, 255, 255, 255) and look.border_opacity == pytest.approx(0.8)
-    assert look.border_scale_with_resolution is True and look.opacity == pytest.approx(1.0)
+    assert look.border_scale_with_resolution is True
+    assert look.dim_opacity == pytest.approx(require_canonical_default("accessibility.pause.dim_opacity") / 100.0)
 
 
 def test_a_user_value_beats_the_default_and_is_clamped():

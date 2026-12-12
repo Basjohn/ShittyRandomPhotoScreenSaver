@@ -21,7 +21,11 @@ from core.settings.json_store import (
 )
 from core.settings.legacy_setting_aliases import (
     LEGACY_DOTTED_SETTING_ALIASES,
+    PAUSED_BORDER_OPACITY_KEY,
+    PAUSED_TEXT_OPACITY_KEY,
+    RETIRED_PAUSED_OPACITY_KEY,
     RETIRED_SETTING_KEYS,
+    fold_paused_opacity,
     is_legacy_setting_alias,
 )
 from core.settings.scene3d_detail_input_compat import (
@@ -1775,6 +1779,19 @@ class SettingsManager(QObject):
         repairs = {}
         
         with self._lock:
+            # The retired overall Paused Opacity is folded into the text and border opacities before it is dropped, so
+            # the profile's PAUSED looks the same (legacy_setting_aliases.fold_paused_opacity).
+            if self._settings.contains(RETIRED_PAUSED_OPACITY_KEY):
+                def _stored(key: str) -> Any:
+                    value = self._settings.value(key)
+                    return require_canonical_default(key, self._application) if value is None else value
+
+                folded = fold_paused_opacity(self._settings.value(RETIRED_PAUSED_OPACITY_KEY),
+                                             _stored(PAUSED_TEXT_OPACITY_KEY), _stored(PAUSED_BORDER_OPACITY_KEY))
+                if folded is not None:
+                    self._settings.setValue(PAUSED_TEXT_OPACITY_KEY, folded[0])
+                    self._settings.setValue(PAUSED_BORDER_OPACITY_KEY, folded[1])
+                    repairs[PAUSED_TEXT_OPACITY_KEY] = "Folded the retired overall Paused Opacity"
             for retired_key in sorted(RETIRED_SETTING_KEYS):
                 if self._settings.contains(retired_key):
                     self._settings.remove(retired_key)

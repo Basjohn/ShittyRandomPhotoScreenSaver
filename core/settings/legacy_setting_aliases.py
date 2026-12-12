@@ -22,7 +22,57 @@ RETIRED_SETTING_KEYS = frozenset({
     "transitions.detail_3d",
     "workers.rss.enabled",
     "workers.fft.enabled",
+    "accessibility.pause.opacity",       # folded into the text and border opacities first (fold_paused_opacity)
 }) | frozenset(RETIRED_ROOT_SETTING_KEYS)  # transitions.direction (SC1)
+
+#: The overall Paused Opacity, retired 12 Dec (operator: "The overall is a silly overcomplication"): the text and border
+#: opacities are the two controls. A stored value is folded into them before the key is dropped.
+RETIRED_PAUSED_OPACITY_KEY = "accessibility.pause.opacity"
+PAUSED_TEXT_OPACITY_KEY = "accessibility.pause.text_opacity"
+PAUSED_BORDER_OPACITY_KEY = "accessibility.pause.border_opacity"
+_PAUSED_TEXT_OPACITY_FLOOR = 10     # the Paused Text Opacity slider's minimum: PAUSED stays readable
+
+
+def fold_paused_opacity(opacity: Any, text_opacity: Any, border_opacity: Any) -> tuple[int, int] | None:
+    """The retired overall Paused Opacity (percent) multiplied into the text and border opacities (percent) that replace
+    it, so a profile that lowered it keeps its look: ``(text, border)``, or None when there is nothing to fold (absent,
+    unreadable, or 100). The text keeps its slider's floor of 10; only an overall below that floor's share moves."""
+    try:
+        overall = float(opacity)
+        text = float(text_opacity)
+        border = float(border_opacity)
+    except (TypeError, ValueError):
+        return None
+    if overall >= 100.0:
+        return None
+    share = max(0.0, overall) / 100.0
+    return (max(_PAUSED_TEXT_OPACITY_FLOOR, min(100, round(text * share))), max(0, min(100, round(border * share))))
+
+
+def fold_paused_opacity_in_section(accessibility: dict[str, Any]) -> bool:
+    """The same fold inside one imported ``accessibility`` section, in place, whether it holds the pause dotted
+    (``pause.opacity``) or nested (``pause: {opacity: ...}``). The retired member is removed; a text or border opacity
+    the section does not carry is read as its canonical default. True when anything changed."""
+    from core.settings.default_contract import require_canonical_default
+
+    nested = accessibility.get("pause")
+    if isinstance(nested, dict) and "opacity" in nested:
+        holder, prefix = nested, ""
+    elif "pause.opacity" in accessibility:
+        holder, prefix = accessibility, "pause."
+    else:
+        return False
+    overall = holder.pop(f"{prefix}opacity")
+
+    def current(leaf: str, key: str) -> Any:
+        value = holder.get(f"{prefix}{leaf}")
+        return require_canonical_default(key) if value is None else value
+
+    folded = fold_paused_opacity(overall, current("text_opacity", PAUSED_TEXT_OPACITY_KEY),
+                                 current("border_opacity", PAUSED_BORDER_OPACITY_KEY))
+    if folded is not None:
+        holder[f"{prefix}text_opacity"], holder[f"{prefix}border_opacity"] = folded
+    return True
 
 
 def promote_dashboard_section(data: Mapping[str, Any], *, nested: bool = False) -> tuple[dict[str, Any], bool]:
@@ -85,6 +135,9 @@ def promote_legacy_section_aliases(
 __all__ = [
     "LEGACY_DOTTED_SETTING_ALIASES",
     "RETIRED_SETTING_KEYS",
+    "RETIRED_PAUSED_OPACITY_KEY",
+    "fold_paused_opacity",
+    "fold_paused_opacity_in_section",
     "is_legacy_setting_alias",
     "promote_legacy_section_aliases",
 ]
