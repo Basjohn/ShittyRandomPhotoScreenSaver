@@ -9,6 +9,14 @@ mirror only and cannot override the built-in fallback. Callers inject the
 Selection resolution never mutates persistence or runtime state and always yields
 a valid entry (the built-in fallback when a requested id is absent/invalid), so the
 runtime can never be left without a Widget Theme.
+
+One read per change (plan 13.2t): ``published_widget_theme_catalog`` is the one
+owner the saver's startup and every Settings dialog read through. It reads the
+directory's files once and hands the published catalogue back while they are
+unchanged: same directory, same files by name, modification time and size, and
+no theme file written by this process since (``widget_theme_io``'s write epoch,
+which ``save_widget_theme_file`` advances). Anything else reads them again. A
+Settings open used to parse every ``.srwtheme`` the saver had parsed at startup.
 """
 
 from __future__ import annotations
@@ -115,6 +123,46 @@ def set_current_widget_theme_catalog(catalog: WidgetThemeCatalog) -> None:
     if catalog == _current_widget_theme_catalog:
         return
     _current_widget_theme_catalog = catalog
+
+
+#: What the published catalogue was read from: (that catalogue, its directory, its files' signature, the write epoch).
+_published_source: tuple[WidgetThemeCatalog, Path, tuple, int] | None = None
+
+
+def _files_signature(root: Path) -> tuple:
+    signature = []
+    for path in discover_widget_theme_files(root):
+        try:
+            status = path.stat()
+        except OSError:
+            return ()           # a file that vanished while listed: never equal, so it is read again
+        signature.append((path.name, status.st_mtime_ns, status.st_size))
+    return tuple(signature)
+
+
+def published_widget_theme_catalog(
+    widget_themes_directory: str | PathLike[str],
+) -> WidgetThemeCatalog:
+    """The published catalogue when it was read from these unchanged files, else a fresh read, published.
+
+    The one owner of reading the Widget theme files for the runtime (module docstring): the saver's startup and every
+    Settings dialog come through here, so an open whose files have not changed reads none of them.
+    """
+
+    global _published_source
+    from ui.widget_theme_io import widget_theme_write_epoch
+
+    root = Path(widget_themes_directory)
+    signature = _files_signature(root)
+    epoch = widget_theme_write_epoch()
+    source = _published_source
+    if (source is not None and source[0] is _current_widget_theme_catalog and source[1] == root
+            and source[2] == signature and source[3] == epoch and signature):
+        return _current_widget_theme_catalog
+    catalog = build_widget_theme_catalog(root)
+    set_current_widget_theme_catalog(catalog)
+    _published_source = (_current_widget_theme_catalog, root, signature, epoch)
+    return _current_widget_theme_catalog
 
 
 def build_widget_theme_catalog(
@@ -244,6 +292,7 @@ __all__ = [
     "WidgetThemeSelectionResolution",
     "build_widget_theme_catalog",
     "get_current_widget_theme_catalog",
+    "published_widget_theme_catalog",
     "resolve_widget_theme_selection",
     "set_current_widget_theme_catalog",
     "widget_theme_file_id",

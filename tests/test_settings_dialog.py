@@ -607,13 +607,20 @@ def test_settings_dialog_only_warms_selected_pages_and_keeps_other_pages_lazy(
         delay, admit = pending.pop(0)
         assert delay == 1500
         admit()
-        assert len(pending) == 1
-        for name in ("display", "transitions"):
+        # The idle steps (plan 13.2t: the theme catalogue's completion) run first, each in its own short slice; then
+        # the two warm tabs, one per step.
+        tab_steps = []
+        while pending:
+            assert len(pending) == 1
             delay, callback = pending.pop(0)
-            assert delay == 150
+            idle = bool(dialog._idle_steps)
+            assert delay == (dialog._idle_step_delay_ms if idle else 150)
+            assert not (idle and tab_steps), "every idle step runs before the warm tabs"
+            before = len(built)
             callback()
-            assert built[-1] == name
-        assert pending == []
+            if not idle:
+                tab_steps.append(built[before:])
+        assert tab_steps == [["display"], ["transitions"]]
         assert built == ["display", "transitions"]
         assert dialog.__dict__.get("about_tab") is None
         assert dialog.__dict__.get("themes_tab") is None

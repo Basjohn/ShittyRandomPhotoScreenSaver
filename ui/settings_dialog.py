@@ -717,6 +717,11 @@ class SettingsDialog(QDialog):
         )
         self._background_hydration_delay_ms = 1500
         self._background_hydration_step_delay_ms = 150
+        # Idle work after the open (plan 13.2t), ahead of the warm tabs and in the same queue: short steps, one per
+        # slice, each returning whether it has more to do: the rest of the Settings theme catalogue
+        # (ui/settings_theme_catalog.py "Reading the catalogue"). A close drops what is left.
+        self._idle_steps: list = []
+        self._idle_step_delay_ms = 16
         self._closing = False
         self._no_sources_decision_pending = True
         self._guided_setup_panel = None
@@ -1462,7 +1467,8 @@ class SettingsDialog(QDialog):
         return widget
 
     def _hydrate_remaining_tabs_async(self) -> None:
-        # The initial/restored tab was built synchronously. Only Display and
+        # The initial/restored tab was built synchronously. After the idle steps
+        # (see ``_idle_steps``), only Display and
         # Transitions are subsequently warmed, staggered and cancellable; their
         # presentation-only subscriptions benefit from being ready on first
         # switch. Theme selection is activated before QWidget construction.
@@ -1474,14 +1480,22 @@ class SettingsDialog(QDialog):
             if i not in self._built_tab_indices
             and self._tab_key_for_index(i) in self._background_warm_tab_keys
         ]
-        if not remaining:
-            return
         self._background_tab_queue.extend(remaining)
+        self._idle_steps.extend(self._idle_steps_after_open())
+        if not (self._background_tab_queue or self._idle_steps):
+            return
         if self.isVisible():
             self._start_background_tab_hydration()
 
+    def _idle_steps_after_open(self) -> list:
+        steps: list = []
+        from ui.settings_theme_catalog import complete_settings_theme_catalog_step
+        steps.append(complete_settings_theme_catalog_step)
+        return steps
+
     def _start_background_tab_hydration(self) -> None:
-        if self._closing or self._background_hydration_started or not self._background_tab_queue:
+        if (self._closing or self._background_hydration_started
+                or not (self._background_tab_queue or self._idle_steps)):
             return
         self._background_hydration_started = True
         hydration_start = time.perf_counter()
@@ -1498,23 +1512,35 @@ class SettingsDialog(QDialog):
         )
 
     def _schedule_next_background_build(self) -> None:
-        if self._closing or self._background_build_scheduled or not self._background_tab_queue:
+        if (self._closing or self._background_build_scheduled
+                or not (self._background_tab_queue or self._idle_steps)):
             return
         self._background_build_scheduled = True
+        idle = bool(self._idle_steps)
 
         def _run():
             self._background_build_scheduled = False
             if self._closing:
                 self._background_tab_queue.clear()
+                self._idle_steps.clear()
                 return
-            if not self._background_tab_queue:
-                return
-            index = self._background_tab_queue.pop(0)
-            self._ensure_tab_built(index)
+            if self._idle_steps:
+                step = self._idle_steps[0]
+                try:
+                    more = bool(step())
+                except Exception:
+                    logger.debug("[SETTINGS] Idle step failed; the work it prepares runs when it is needed",
+                                 exc_info=True)
+                    more = False
+                if not more and self._idle_steps and self._idle_steps[0] is step:
+                    self._idle_steps.pop(0)
+            elif self._background_tab_queue:
+                index = self._background_tab_queue.pop(0)
+                self._ensure_tab_built(index)
             self._schedule_next_background_build()
 
         self._schedule_runtime_single_shot(
-            self._background_hydration_step_delay_ms,
+            self._idle_step_delay_ms if idle else self._background_hydration_step_delay_ms,
             _run,
         )
 
@@ -1958,6 +1984,7 @@ class SettingsDialog(QDialog):
             logger.debug("Failed to save dialog geometry on close", exc_info=True)
         self._closing = True
         self._background_tab_queue.clear()
+        self._idle_steps.clear()
         self._background_build_scheduled = False
         # Guided Setup's unsaved changes are resolved first: a source added there exists only once it is kept, so
         # the no-sources prompt below must not judge the store before the user has chosen Keep or Discard.
