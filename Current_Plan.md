@@ -170,7 +170,7 @@ Steps
      pixel by pixel and inspected).
    - Operator, 11 Dec: not only the modes. General Vulkan and the general rendering pipeline (8.V, 8.0), each mode's
      own (8.W, 8.3, 8.4), the documented gaps (the Backlog's native-core leftovers, `Native_Core_Vulkan_Audit.md`,
-     `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measures (13.5).
+     `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measured (13.3 to 13.5, landed).
 9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). Every new control
    lands once, in its mode's bucket map (`ui/studio/schema.py`, `spec_properties`). The controls:
    - Waveform's Sensitivity, its stream (the whole ribbon's travel: speed and acceleration, like Bubble's and Extruded
@@ -499,11 +499,15 @@ Checklist
       `sync`/`card` and the mode's presentation (`spectrum_presentation`, `_ortho_item_matrix`, `_host_window_origin`,
       `scene_controller.apply_visualizer_presentation`), rebuilt every frame. About 5.5 % of a core at 90 a second.
 
-    Qt's render-thread phases sum to about 0.26 ms. Next: split `_request_present`'s 0.61 ms by function, with a
-    GUI-thread-only deterministic window in the same run shape, then cut what is recomputed with unchanged inputs
-    (geometry, matrices, window origin, settings) at its owner. Pixels and logical state must stay identical (stored
-    digests), and cadence is untouched. Note: `tools/cpu_attribution.py`'s GIL-sampled stacks cannot see these short
-    Python bursts (its documented limit); the trace can.
+    Qt's render-thread phases sum to about 0.26 ms. Split (the lead's probe, 12 Dec; hidden Spectrum take
+    `display/d1_run/20261212_8v_probe_present`, 5225 frames): the 0.55 ms is almost all one call, `item.update()` on
+    the native `CompositeItem` (`rendering/quick/scene_controller.py`, `request_visualizer_present`), which is Qt's own
+    `QQuickItem::update()` (no override in `native/core/src/composite.h`): about 0.34 ms of thread CPU and 0.2 ms
+    waiting, per frame, about 3 % of a core at 90 a second. That is the window's update request, so it is
+    presentation and wake timing: off limits, and not cut here. The Python around it costs about 0.01 ms.
+    Remaining in 8.V: the GUI thread's other native work per frame (polish, animations, sync; about 0.4 ms) is Qt's
+    frame too. 8.V's next candidates are outside the frame: per-frame work our owners do that repeats with unchanged
+    inputs, found with WPR native stacks (`tools/scheduler_trace_capture.py`; the machine has elevation).
 - [ ] 8.C The Expanded Visualizer covering a display. Re-measured by the lead, 12 Dec, with `d1_run --cpu-attribution`
   (hidden, D1, Spectrum, 15-55 s after the reveal; `display/d1_run/20261212_8c_spectrum_covered_b` with
   `anything_mixed2`, `_noclip` with the live loopback). The main process is at 22.4-23.0 % of a core (the sampler's own
@@ -701,8 +705,8 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s, 13.5, then 13.6's
-  pause settings and AUTO-PAUSE), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s; 13.5 and 13.6
+  landed, 13.6's follow-ups on its branch), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, late morning; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent
@@ -1881,8 +1885,8 @@ Checklist
 
 - [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 6-8).**
   - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
-    Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is 13.6's manual-unpause
-    call: user and auto reasons only, never the Settings pause (pause design decision 11).
+    Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is `PauseOwner.manual_resume`
+    (13.6, landed): user and auto reasons only, never the Settings pause (pause design decision 11).
   - The look: the thematic font, 60 % opacity, about 30 px at 4K scaled with resolution.
   - The fade: very gentle in as the cursor approaches the corner, very gentle out as it leaves, through a passive
     hover region with no timer.
@@ -1970,7 +1974,7 @@ Checklist
     `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
     It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
   - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
-    holds; resuming uses 13.6's manual-unpause call, never clearing the Settings pause (pause design decision 11).
+    holds; resuming uses `PauseOwner.manual_resume` (13.6, landed), never clearing the Settings pause (pause design decision 11).
   - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in
     the configurable list by default. `Select Preset` reads the current Visualizer/preset catalogue through its
     existing mutable preset owner and capability/current-mode guards; it never pins shipped preset names/counts in
