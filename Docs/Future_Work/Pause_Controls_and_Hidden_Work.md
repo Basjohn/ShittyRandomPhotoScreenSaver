@@ -223,6 +223,13 @@ read of 11 Dec (file:line); recheck each before you build on it.
     host's one suspension edge (`work_suspended` = covered or paused; nothing is hidden by a pause);
   - image batches opened while paused run as the Crossfade on every display (`DisplayManager.crossfade_screens`,
     `PauseState.crossfade_screens`, read once at batch open).
+- **The Settings exit reveal** (13.6): its PAUSED lift ends at full while another reason holds at Settings close (a user
+  or AUTO-PAUSE pause) and at zero when nothing does; the end follows the state as it changes during the lift, rebased
+  from where the overlay stands. A reason clearing during the reveal lets the lift carry it; it never starts its own fade.
+- **Manual unpausing** (13.6, decision 11): `PauseOwner.manual_resume()` clears `user` and every `auto_*` reason in one
+  edge (`MANUAL_RESUME_REASONS`) and nothing else; `manually_resumable` says whether it would. The owner hands itself to
+  its sink (`attach_pause_owner`). Space on the display manager (`_route_space`) resumes and is consumed while one of
+  those reasons holds, else it is media Play/Pause; it never starts a pause.
 - **Families on the suspension edge.**
   - The Clock's tick stops, as under the cover.
   - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse, System Stats, Abandonment Issues and

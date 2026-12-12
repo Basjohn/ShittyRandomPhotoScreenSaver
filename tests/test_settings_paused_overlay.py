@@ -397,3 +397,20 @@ def test_an_edit_while_paused_still_shows_through_the_dim_and_only_on_its_widget
     assert not _outside_differs(paused, edited, sc.display, ["clock"])
     _close(sc.rig)
     assert sc.rig.stops == []
+
+
+def test_the_exit_reveal_does_not_lift_paused_while_another_reason_holds(frig):
+    """Settings closing during a user pause: the session's exit reveal lifts PAUSED only when nothing else pauses the
+    saver (plan 13.6, the pause audit of 12 Dec). The negative control is the same close with no other reason (above:
+    ``test_settings_open_brings_paused_in_on_every_display_and_the_exit_reveal_lifts_it``)."""
+    m = frig
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(PAUSE_USER, True)
+    assert _overlay(m) == {1.0}
+    m.rig.open()
+    assert _overlay(m) == {1.0}
+    _close(m.rig)
+    assert pause.reasons == frozenset({PAUSE_USER})
+    assert _overlay(m) == {1.0}                                         # held by the user's pause
+    pause.set_reason(PAUSE_USER, False)
+    assert _overlay(m) == {0.0}                                         # and lifts when that clears
