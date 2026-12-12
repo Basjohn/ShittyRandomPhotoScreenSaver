@@ -6,7 +6,24 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
+
 from tests.test_waveform_pulse_rim import _settled, _state
+
+
+@pytest.fixture(autouse=True)
+def _no_kept_floor_maps(monkeypatch):
+    """The prepared floor maps are kept while a consumer exists (plan 13.2t): each test starts without either."""
+    import gc
+
+    from rendering.quick.scene3d import waveform_prefetch
+
+    gc.collect()                      # an earlier test's dropped item releases its hold now, not inside this test
+    monkeypatch.setattr(waveform_prefetch, "_CONSUMERS", 0, raising=False)
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None, raising=False)
+    monkeypatch.setattr(waveform_prefetch, "_RESERVED", None)
+    yield
+    gc.collect()                      # and this test's own, while its counts are still in place
 
 
 def _snapshot(**overrides):
@@ -260,6 +277,7 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
     calls: list = []
     release = threading.Event()
     real = plan._decode_floor_images
+    waveform_prefetch.acquire()                               # a consumer (an item drawing Waveform) holds the maps
 
     def slow(floor):
         calls.append(threading.current_thread().name)
@@ -286,7 +304,9 @@ def test_a_prefetched_floor_decode_is_taken_once_and_waited_for_in_flight(monkey
     release.set()
     taker.join(10)
     assert len(calls) == 1 and taken and not waveform_prefetch.pending()
-    inline = plan.floor_images(Floor())                       # nothing reserved now: decoded here
+    assert plan.floor_images(Floor()) is taken[0] and len(calls) == 1      # kept (plan 13.2t): never decoded again
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None, raising=False)
+    inline = plan.floor_images(Floor())                       # nothing reserved or kept now: decoded here
     assert len(calls) == 2 and set(inline) == set(taken[0]) == {"albedo", "roughness", "slope"}
     for name in inline:
         assert np.array_equal(inline[name][0], taken[0][name][0]) and inline[name][1:] == taken[0][name][1:]
@@ -316,6 +336,7 @@ def test_a_prepared_decode_never_runs_after_its_send_or_outlives_its_request(mon
     assert len(calls) == 1 and not waveform_prefetch.pending()           # imports only: the fill was cancelled
 
     pool.work.clear()
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None)             # (the send's decode is kept: start afresh)
     assert native_route.prepare_mode("waveform_ribbon", pool) and waveform_prefetch.pending()
     native_route.release_preparations()                                   # the request settled without a send
     assert not waveform_prefetch.pending()
@@ -342,3 +363,307 @@ def test_the_owner_releases_its_preparation_once_its_transition_settles(monkeypa
     assert owner._sync_present_transaction() is True
     assert released == [True] and owner._preparation_held is False
     assert owner._sync_present_transaction() is True and released == [True]
+
+
+def test_the_prepared_floor_maps_equal_the_synchronous_decode_and_are_reused(monkeypatch):
+    """Plan 13.2t (a): the pool's prepared maps are byte-identical to the synchronous decode. (b): the send's
+    ``floor_images`` takes them with no decode, however often it is called; a send that finds nothing prepared decodes
+    once and keeps it."""
+    import numpy as np
+
+    from core.waveform_ribbon_scene import Floor
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
+
+    reference = plan._decode_floor_images(Floor())
+    waveform_prefetch.acquire()
+    calls: list = []
+    real = plan._decode_floor_images
+    monkeypatch.setattr(plan, "_decode_floor_images", lambda floor: calls.append(1) or real(floor))
+    reservation = waveform_prefetch.reserve()
+    waveform_prefetch.fill(reservation, lambda: plan.prefetched_floor_images(Floor()))
+    assert len(calls) == 1
+    first = plan.floor_images(Floor())
+    second = plan.floor_images(Floor())
+    assert len(calls) == 1 and second is first                   # taken, never decoded on the sending thread
+    assert set(first) == set(reference)
+    for name in reference:
+        assert np.array_equal(first[name][0], reference[name][0]) and first[name][1:] == reference[name][1:]
+        assert first[name][0].dtype == reference[name][0].dtype
+    assert waveform_prefetch.reserve() is None                   # the process holds them: no second preparation
+
+    monkeypatch.setattr(waveform_prefetch, "_PREPARED", None, raising=False)
+    cold = plan.floor_images(Floor())                            # nothing prepared: decoded here, once, then kept
+    again = plan.floor_images(Floor())
+    assert len(calls) == 2 and again is cold
+
+
+def test_nothing_is_kept_without_a_consumer_or_from_a_dropped_request(monkeypatch):
+    """Plan 13.2t: maps decoded for nobody (the Python renderer, a request dropped while its fill ran) are not kept."""
+    from core.waveform_ribbon_scene import Floor
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
+
+    calls: list = []
+    monkeypatch.setattr(plan, "_decode_floor_images", lambda floor: calls.append(1) or {"albedo": None})
+    plan.floor_images(Floor())
+    plan.floor_images(Floor())
+    assert len(calls) == 2 and waveform_prefetch.prepared(plan.floor_maps(Floor())) is None
+    reservation = waveform_prefetch.reserve()
+    assert reservation.set_running_or_notify_cancel()            # the pool's fill is running...
+    waveform_prefetch.take()                                     # ...when its request is dropped
+    reservation.set_result(plan.prefetched_floor_images(Floor()))
+    assert waveform_prefetch.prepared(plan.floor_maps(Floor())) is None
+
+
+class _CoreStub:
+    def mode(self, _host):
+        return _Item()
+
+
+def _waveform_item():
+    from rendering.quick.visualizer import native_route
+
+    return native_route._ModeContent(_CoreStub(), None, {})
+
+
+def test_the_floor_maps_go_when_the_last_consumer_leaves_and_re_entry_prepares_on_the_pool(monkeypatch):
+    """Plan 13.2t, memory: two items draw Waveform and share the maps; the first leaving (its program changed) keeps
+    them, the last leaving (a mode switch, a close, a collected item) drops them. The next activation request decodes
+    them on the pool and the item's send then decodes nothing on the GUI thread."""
+    import gc
+    import threading
+
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
+    from rendering.quick.visualizer import native_route
+
+    snapshot = _snapshot()
+    key = plan.floor_maps(snapshot.logical.mode_state.scene.floor)
+    decoded_on: list = []
+    real = plan._decode_floor_images
+    monkeypatch.setattr(plan, "_decode_floor_images",
+                        lambda floor: decoded_on.append(threading.current_thread()) or real(floor))
+    main = threading.current_thread()
+
+    first, second = _waveform_item(), _waveform_item()
+    assert first._resources_for("waveform_ribbon", snapshot) and second._resources_for("waveform_ribbon", snapshot)
+    assert waveform_prefetch.consumers() == 2 and waveform_prefetch.prepared(key) is not None
+    assert len(decoded_on) == 1                                  # the second item took the first's maps
+    first._release_resources("bubble")                           # a mode switch on one item
+    assert waveform_prefetch.consumers() == 1 and waveform_prefetch.prepared(key) is not None
+    second.release_hold()                                        # the last consumer leaves
+    assert waveform_prefetch.consumers() == 0 and waveform_prefetch.prepared(key) is None
+
+    class Pool:                                                  # the app's IO pool: work on another thread, joined
+        def submit_io_task(self, func):
+            worker = threading.Thread(target=func)
+            worker.start()
+            worker.join(60)
+
+    assert native_route.prepare_mode("waveform_ribbon", Pool())  # the re-entry's request
+    assert len(decoded_on) == 2 and decoded_on[1] is not main
+    third = _waveform_item()
+    assert third._resources_for("waveform_ribbon", snapshot)
+    assert len(decoded_on) == 2                                  # the GUI thread's send decoded nothing
+    del third
+    gc.collect()                                                 # a dropped item is a consumer gone (the backstop)
+    assert waveform_prefetch.consumers() == 0 and waveform_prefetch.prepared(key) is None
+
+
+def test_a_closed_route_releases_its_hold():
+    """Plan 13.2t: the route's close releases the item's hold."""
+    from types import SimpleNamespace
+
+    from rendering.quick.scene3d import waveform_prefetch
+    from rendering.quick.visualizer import native_route
+
+    holder = _waveform_item()
+    holder._hold_maps("waveform_ribbon")
+    holder.composite = SimpleNamespace(destroy=lambda: None)
+    assert waveform_prefetch.consumers() == 1
+    route = object.__new__(native_route.NativeVisualizerRoute)
+    route.closed, route._identity, route._contents, route._edges = False, None, {"mode": holder}, {}
+    route._carried = None
+    route.close()
+    assert waveform_prefetch.consumers() == 0
+
+
+def test_the_worker_path_prepares_the_first_mode_too(monkeypatch):
+    """Plan 13.2t: ``configure`` on the engine-worker path returns early; the draw is on this GUI thread whichever side
+    runs the engine, so the owner prepares the first mode there too."""
+    from types import SimpleNamespace
+
+    from rendering.quick.visualizer import native_route
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    prepared: list = []
+    monkeypatch.setattr(native_route, "prepare_mode", lambda mode, pool: prepared.append((mode, pool)) or True)
+    owner = object.__new__(QuickDisplayVisualizerOwner)
+    owner._retired, owner._configured, owner._engine_worker_admitted = False, False, True
+    owner._controller = SimpleNamespace(mode_id="waveform_ribbon")
+    owner._configure_on_engine_worker = lambda inputs, playing: True
+    pool = object()
+    owner.configure(logical_kwargs={}, presentation_kwargs={}, thread_manager=pool, activation={"x": 1})
+    assert owner._configured and prepared == [("waveform_ribbon", pool)] and owner._first_preparation_held
+    prepared.clear()
+    owner._engine_worker_admitted, owner._configured = False, False       # the in-process path, for parity
+    monkeypatch.setattr("widgets.spotify_visualizer.quick_display_visualizer_owner.configure_logical_controller",
+                        lambda *args, **kwargs: None)
+    owner.configure(logical_kwargs={}, presentation_kwargs={}, thread_manager=pool, activation={"x": 1})
+    assert prepared == [("waveform_ribbon", pool)]
+
+
+def test_the_shader_packs_are_read_from_disk_once_and_the_pool_warms_them(monkeypatch):
+    """Plan 13.2t (a)(b): ``_shader_pack`` returns the file's bytes, reads each file once per process, and the
+    Waveform preparation's work builds the program on the pool so the GUI thread's build reads none."""
+    from pathlib import Path
+
+    from rendering.quick.visualizer import native_route
+    from widgets.spotify_visualizer import shaders
+
+    monkeypatch.setattr(native_route, "_SHADER_PACKS", {})
+    reads: list = []
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: reads.append(self.name) or real(self))
+    name = "waveform_floor.frag"
+    direct = real(Path(shaders.__file__).resolve().parent / f"{name}.qsb")
+    assert native_route._shader_pack(name) == direct
+    assert native_route._shader_pack(name) is native_route._shader_pack(name) and reads.count(f"{name}.qsb") == 1
+
+    reads.clear()
+    native_route._prepare_waveform()()                           # the pool's work (the decode is skipped here)
+    warmed = len(reads)
+    assert warmed > 0
+    reads.clear()
+    native_route.waveform_program(((0.0, 0.0, 0.0),))            # the GUI thread's build
+    assert reads == []
+
+
+def _route_with_stub_core(route_class=None):
+    from types import SimpleNamespace
+
+    from rendering.quick.visualizer import native_route
+
+    class Core:
+        def mode(self, _host):
+            item = _Item()
+            item.composite = SimpleNamespace(set=lambda **_k: None, destroy=lambda: None)
+            return item
+
+        def spectrum(self, _host):
+            return self.mode(_host)
+
+    return (route_class or native_route.NativeVisualizerRoute)(Core(), None)
+
+
+def _identity(mode_id, activation=1):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(mode_id=mode_id, runtime_generation=1, engine_generation=1, activation_id=activation)
+
+
+def test_a_bind_of_another_content_kind_releases_the_waveform_hold():
+    """Plan 13.2t: a route that binds a mode of another content kind (Spectrum's own item) releases the generic item's
+    Waveform hold; the same route binding Waveform again takes it again with no resend."""
+    from rendering.quick.scene3d import waveform_prefetch
+
+    route = _route_with_stub_core()
+    from rendering.quick.visualizer import native_route
+
+    generic = route._content_of(native_route._content_kind("waveform_ribbon"))
+    generic._hold_maps("waveform_ribbon")
+    assert waveform_prefetch.consumers() == 1
+    route.bind(_identity("spectrum"))
+    assert waveform_prefetch.consumers() == 0
+    route.close()
+
+
+def test_a_studio_route_bind_of_waveform_requests_the_pool_preparation_and_its_send_decodes_nothing(monkeypatch):
+    """Plan 13.2t: the route, not the owner, requests the preparation (the Studio never calls ``prepare_mode``): a
+    ``StudioVisualizerRoute`` bind of Waveform with nothing held submits the pool job; once it finished, the first send
+    decodes nothing on the GUI thread. A bind with the maps held or pending requests nothing more."""
+    import threading
+
+    from core.threading.manager import ThreadManager
+    from rendering.quick.scene3d import waveform_plan as plan
+    from rendering.quick.scene3d import waveform_prefetch
+    from rendering.quick.visualizer import native_route
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    decoded_on: list = []
+    real = plan._decode_floor_images
+    monkeypatch.setattr(plan, "_decode_floor_images",
+                        lambda floor: decoded_on.append(threading.current_thread()) or real(floor))
+    submitted: list = []
+
+    class Pool:
+        def submit_io_task(self, func):
+            submitted.append(1)
+            worker = threading.Thread(target=func)
+            worker.start()
+            worker.join(60)
+
+    monkeypatch.setattr(ThreadManager, "get_app_shared", classmethod(lambda cls: Pool()))
+    route = _route_with_stub_core(StudioVisualizerRoute)
+    route.bind(_identity("waveform_ribbon"))
+    assert submitted == [1] and len(decoded_on) == 1 and decoded_on[0] is not threading.current_thread()
+    snapshot = _snapshot()
+    content = route._content
+    assert content._resources_for("waveform_ribbon", snapshot)
+    assert len(decoded_on) == 1                                  # the send took the pool's maps
+    route.bind(_identity("waveform_ribbon", activation=2))      # a preset cycle: held, nothing more requested
+    assert submitted == [1]
+    route.close()
+    assert waveform_prefetch.consumers() == 0 and waveform_prefetch.prepared(
+        plan.floor_maps(snapshot.logical.mode_state.scene.floor)) is None
+
+
+def test_a_route_drops_its_own_untaken_request_when_it_closes(monkeypatch):
+    """Plan 13.2t: a route that requested the preparation and never sent releases the reservation at close."""
+    from core.threading.manager import ThreadManager
+    from rendering.quick.scene3d import waveform_prefetch
+
+    held = _HeldPool()
+    monkeypatch.setattr(ThreadManager, "get_app_shared", classmethod(lambda cls: held))
+    route = _route_with_stub_core()
+    route.bind(_identity("waveform_ribbon"))
+    assert waveform_prefetch.pending()
+    route.close()
+    assert not waveform_prefetch.pending()
+
+
+def test_the_owners_first_mode_reservation_is_released_when_it_settles_or_the_display_parks(monkeypatch):
+    """Plan 13.2t (audit A): the first mode's early reservation is dropped at the first idle sync when the first mode is
+    not Waveform or an item holds the maps, and when the display parks; one still waiting for its Waveform item stays."""
+    from rendering.quick.scene3d import waveform_prefetch
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    def owner(mode_id):
+        made = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+        made._retired, made._worker, made._worker_identity = False, None, None
+        made._sync = SimpleNamespace(sync_latest=lambda: True)
+        made._preparation_held, made._first_preparation_held = False, True
+        made._mode_transition_phase = "idle"
+        made._controller = SimpleNamespace(mode_id=mode_id)
+        return made
+
+    waveform_prefetch.reserve()
+    waiting = owner("waveform_ribbon")
+    assert waiting._sync_present_transaction() is True and waiting._first_preparation_held and waveform_prefetch.pending()
+    other = owner("spectrum")                                    # the first mode was not Waveform after all
+    assert other._sync_present_transaction() is True
+    assert not other._first_preparation_held and not waveform_prefetch.pending()
+    waveform_prefetch.reserve()
+    waveform_prefetch.acquire()                                  # an item holds the maps now: its send took over
+    assert waiting._sync_present_transaction() is True and not waiting._first_preparation_held
+    assert not waveform_prefetch.pending()
+    waveform_prefetch.release()
+    waveform_prefetch.reserve()
+    parked = owner("waveform_ribbon")
+    parked._display_power_on, parked._recovery_stage = True, 0
+    parked._project_expanded_overlays = lambda: None
+    parked._set_display_power_on_worker = lambda on: True
+    parked._worker = object()
+    parked.set_display_power(False)
+    assert not parked._first_preparation_held and not waveform_prefetch.pending()
