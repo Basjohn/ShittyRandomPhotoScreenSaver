@@ -14,7 +14,7 @@ sources, services) stays, and every family instance and the Visualizer are retir
 while the Visualizer is parked (`DisplayManager.renew_live_presentation`), behind the start-up reveal gate it closes
 first; after the unpark the start-up's coordinator holds, then opens every gate (one scalar) behind the held PAUSED
 dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`, operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a full dim
-behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and shown once it is up (operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in QML. The one pause owner every trigger will share is `Current_Plan.md` step 13.
+behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and shown once it is up (operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in QML. The one pause owner every trigger shares is `engine/pause_owner.py` (Settings' session is its first reason).
 A session is interactive (R-279, operator 7 Dec): display windows kept on top (the saver's, a Dashboard kept on top)
 leave the topmost band when it opens and return when it ends, on every end path (`_hold_session_windows` /
 `_release_session_windows`, natively through `core/windows/window_band.py`; the Qt hint stays). A window is kept on
