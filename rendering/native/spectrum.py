@@ -177,10 +177,37 @@ def overflow_geometry(presentation: Any, snapshot: Any, reach: Any, *, window_si
     return geometry, (covers if geometry.overflow_admitted else None)
 
 
+def drawn_presentation_values(presentation: Any) -> dict:
+    """Only the drawn content fields, in the drawn record's own outer rect and quarter-turn basis.
+
+    The committed item's geometry may have been rebased since this snapshot was published. None of its window
+    projection is needed to resolve these six fields; keeping their arithmetic here avoids projecting it twice.
+    """
+    from widgets.spotify_visualizer.presentation_orientation import logical_rect_from_physical_rect
+
+    quarters = int(presentation.content_rotation_quarters) % 4
+    outer_x, outer_y, width, height = (float(v) for v in presentation.outer_rect)
+    if width <= 0.0 or height <= 0.0:
+        raise ValueError("the card's window map is degenerate")
+    x, y, content_width, content_height = (float(v) for v in presentation.content_rect)
+    content = (x - outer_x, y - outer_y, content_width, content_height)
+    if quarters:
+        content = logical_rect_from_physical_rect(content, physical_size=(width, height),
+                                                 content_rotation_quarters=quarters)
+    return {
+        "content_rect": [float(v) for v in content],
+        "viewport_extent": [float(v) for v in presentation.logical_viewport_extent],
+        "visual_scale": float(presentation.uniform_visual_scale),
+        "dpr": float(presentation.dpr),
+        "content_fade": float(presentation.content_fade),
+        "expanded": bool(presentation.expanded_display),
+    }
+
+
 def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, window_size: tuple[float, float],
                           window_pixels: tuple[int, int], host_origin: tuple[float, float] | None = None,
                           item_origin: tuple[float, float] | None = None, scene_item: bool = False,
-                          reach: dict | None = None) -> dict:
+                          reach: dict | None = None, drawn_presentation: Any | None = None) -> dict:
     """The card as the native Spectrum draws it: ``presentation`` (a ``ResolvedVisualizerPresentation``) through its
     composite ``geometry``, in a window of ``window_size`` (logical) and ``window_pixels`` (its framebuffer). The item
     is the Python renderer's: the card's outer size, its content placed against the outer rect, the item itself lying
@@ -195,7 +222,8 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     (top-left origin, the content's orientation) by whole-pixel offsets and signs, exactly; ``item_from_window`` is
     the Python renderer's ``item_from_fragment`` of Qt's float32 item matrix, row for row. ``reach``: an admitted
     overflow's covers (``overflow_geometry``): Python's SceneTarget is then the reached frame's, so ``scene_item`` (and
-    a turned card's ``scene_oriented``) are its covers, not the item's."""
+    a turned card's ``scene_oriented``) are its covers, not the item's. ``drawn_presentation`` supplies only the six
+    drawn content fields when the committed item and snapshot have different presentation records."""
     from rendering.quick.visualizer.implementations.spectrum import item_from_fragment
     from widgets.spotify_visualizer.presentation_orientation import logical_rect_from_physical_rect
 
@@ -212,8 +240,6 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
 
     host_x, host_y = (outer_x, outer_y) if host_origin is None else (float(host_origin[0]), float(host_origin[1]))
     window_x, window_y = (host_x, host_y) if item_origin is None else (float(item_origin[0]), float(item_origin[1]))
-    content_x, content_y, content_width, content_height = (float(v) for v in presentation.content_rect)
-    content = oriented((content_x - outer_x, content_y - outer_y, content_width, content_height))
     target_x, target_y, target_width, target_height = geometry.rect
     target = oriented((target_x - host_x, target_y - host_y, target_width, target_height))
     # The rect's device pixels are counted with the window's own ratio per window axis; the oriented item's x is the
@@ -223,9 +249,10 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     texture_width, texture_height = geometry.texture_size
     viewport = (0, 0, int(window_pixels[0]), int(window_pixels[1]))
     rows = {}
-    for single in (True, False):
-        mapping = item_from_fragment(_ortho_item_matrix(window_size, (window_x, window_y), single=single), viewport,
-                                     item_size, quarters, oriented_size)
+    single_matrix = _ortho_item_matrix(window_size, (window_x, window_y), single=True)
+    for single, matrix in ((True, single_matrix),
+                           (False, _ortho_item_matrix(window_size, (window_x, window_y), single=False))):
+        mapping = item_from_fragment(matrix, viewport, item_size, quarters, oriented_size)
         if mapping is None:
             raise ValueError("the card's window map is degenerate")
         rows[single] = mapping
@@ -233,15 +260,13 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     extra = {}
     if scene_item:
         # ABI 28 (the generic item's card): Python's SceneTarget rect, from the same float32 matrix as the rows above.
-        extra["scene_item"] = item_target_rect(_ortho_item_matrix(window_size, (window_x, window_y), single=True),
-                                               item_size, window_pixels, window_from_target)
+        extra["scene_item"] = item_target_rect(single_matrix, item_size, window_pixels, window_from_target)
         # Python's only (never the core's: ``shown_card`` keeps the core's keys): the window's framebuffer, the
         # viewport a generic mode's settings read where the Python renderer reads ``frame.viewport`` (Extruded
         # Spectrum's Mirror Faces wallpaper map, ``extruded_spectrum_values.settings``).
         extra["window_pixels"] = [int(window_pixels[0]), int(window_pixels[1])]
         if quarters:
-            extra.update(oriented_scene_card(_ortho_item_matrix(window_size, (window_x, window_y), single=True),
-                                             item_size, oriented_size, viewport, quarters))
+            extra.update(oriented_scene_card(single_matrix, item_size, oriented_size, viewport, quarters))
         if reach is not None:
             extra["scene_item"] = window_rect_in_target(reach["window"], window_from_target)
             if quarters:
@@ -250,18 +275,12 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
         "quarters": quarters,
         "item_size": [outer_width, outer_height],
         "oriented_size": list(oriented_size),
-        "content_rect": list(content),
-        "viewport_extent": [float(v) for v in presentation.logical_viewport_extent],
-        "visual_scale": float(presentation.uniform_visual_scale),
-        "dpr": float(presentation.dpr),
-        "content_fade": float(presentation.content_fade),
-        "expanded": bool(presentation.expanded_display),
         # fragPixel (the target's pixel centre, top-left origin) -> the window's pixel (y up), exact.
         "window_from_target": window_from_target,
         # The window's pixel -> the item's oriented logical coordinate: the Python renderer's own float32 rows.
         "item_from_window": [*rows[True][0], *rows[True][1]],
         "target_size": [float(texture_width), float(texture_height)],
-    }
+    } | drawn_presentation_values(presentation if drawn_presentation is None else drawn_presentation)
 
 
 def window_metrics(item: Any, composite: Any) -> tuple[tuple[float, float], tuple[int, int]]:

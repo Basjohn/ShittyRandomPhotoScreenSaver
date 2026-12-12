@@ -99,9 +99,12 @@ Checklist
     `QQuickItem::update()` (no override in `native/core/src/composite.h`): about 0.34 ms of thread CPU and 0.2 ms
     waiting, per frame, about 3 % of a core at 90 a second. That is the window's update request, so it is
     presentation and wake timing: off limits, and not cut here. The Python around it costs about 0.01 ms.
-    Remaining in 8.V: the GUI thread's other native work per frame (polish, animations, sync; about 0.4 ms) is Qt's
-    frame too. 8.V's next candidates are outside the frame: per-frame work our owners do that repeats with unchanged
-    inputs, found with WPR native stacks (`tools/scheduler_trace_capture.py`; the machine has elevation).
+    - [ ] Reprofile the shared path after removing duplicate projection. In 4K hidden D1 Vulkan
+      `display/d1_run/20261212_20261212_8v_card_{spectrum,waveform}`, alternating reconstruction order
+      over 1,350 calls per mode yielded equal cards. Median Spectrum 217.85 → 154.60 µs, Waveform
+      200.70 → 130.75 µs. These measure only card reconstruction. Use `tools/scheduler_trace_capture.py`
+      to find the next repeatable owner cost outside Qt. Keep update, polish, wake and cadence intact.
+      Match workload and clocks before attributing any whole-process change.
 - [ ] Side defect (lead, 12 Dec, `display/d1_run/20261212_8c_spectrum_covered_game60`): under a CPU-starved machine
   the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
   (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and

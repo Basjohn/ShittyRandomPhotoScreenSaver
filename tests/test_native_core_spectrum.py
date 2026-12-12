@@ -283,3 +283,41 @@ def test_the_port_sets_exactly_the_frame_members_by_name() -> None:
     declared = {name for name, _kind in SPECTRUM_BLOCK.fields}
     assert written and written == listed == set(SPECTRUM_FRAME_MEMBERS)
     assert written <= declared
+
+
+@pytest.mark.parametrize("quarters", [0, 1, 2, 3])
+def test_drawn_content_keeps_its_own_basis_after_the_committed_card_is_rebased(quarters):
+    """A rebased item uses its own projection; retained content uses the drawn record's origin/turn/fade."""
+    from dataclasses import replace
+    from rendering.native.composite import composite_geometry
+    from rendering.native.spectrum import spectrum_presentation
+    from widgets.spotify_visualizer.presentation_orientation import logical_rect_from_physical_rect
+
+    committed = _presentation(content_rotation_quarters=(quarters + 1) % 4)
+    drawn = replace(committed, outer_rect=(17., 31., 760., 180.), content_rect=(23., 39., 744., 158.),
+                    content_rotation_quarters=quarters, viewport_extent=((158., 744.) if quarters & 1 else (744., 158.)),
+                    content_fade=0.37, uniform_visual_scale=0.83, dpr=1.25, expanded_display=True,
+                    current_aspect_ratio=744. / 158.)
+    geometry = composite_geometry(committed)
+    kwargs = dict(window_size=(1920., 1082.), window_pixels=(2880, 1623), item_origin=(0., 2.), scene_item=True)
+    item = spectrum_presentation(committed, geometry, **kwargs)
+    card = spectrum_presentation(committed, geometry, drawn_presentation=drawn, **kwargs)
+    content = (6., 8., 744., 158.)
+    if quarters:
+        content = logical_rect_from_physical_rect(content, physical_size=(760., 180.),
+                                                 content_rotation_quarters=quarters)
+    expected_drawn = dict(content_rect=list(content), viewport_extent=[744., 158.], visual_scale=0.83,
+                          dpr=1.25, content_fade=0.37, expanded=True)
+    assert card == item | expected_drawn
+
+
+def test_a_degenerate_drawn_card_still_refuses_after_rebase():
+    from dataclasses import replace
+    from rendering.native.composite import composite_geometry
+    from rendering.native.spectrum import spectrum_presentation
+
+    committed = _presentation()
+    drawn = replace(committed, outer_rect=(0., 0., 0., 180.))
+    with pytest.raises(ValueError, match="window map is degenerate"):
+        spectrum_presentation(committed, composite_geometry(committed), window_size=(1920., 1080.),
+                              window_pixels=(2880, 1620), drawn_presentation=drawn)

@@ -1683,13 +1683,9 @@ class NativeVisualizerRoute:
             if geometry.overflow_admitted else None
         # ABI 28: the card carries Python's SceneTarget rect (scene_item; the generic item reads it, Spectrum's ignores it):
         # an admitted overflow's reach (GENERIC_MODE_OVERFLOW), else the item's.
-        card = spectrum_presentation(presentation, geometry, window_size=window_size, window_pixels=window_pixels,
-                                     scene_item=True, reach=None if overflow is None else overflow[1], **placement)
-        drawn = spectrum_presentation(snapshot.presentation, geometry, window_size=window_size,
-                                      window_pixels=window_pixels, **placement)
-        for key in ("content_rect", "viewport_extent", "visual_scale", "dpr", "content_fade", "expanded"):
-            card[key] = drawn[key]
-        return card
+        return spectrum_presentation(presentation, geometry, window_size=window_size, window_pixels=window_pixels,
+                                     scene_item=True, reach=None if overflow is None else overflow[1],
+                                     drawn_presentation=snapshot.presentation, **placement)
 
     def _overflow(self, presentation: Any, snapshot: Any, metrics: tuple) -> tuple | None:
         """(composite geometry, reach covers or None) of ``snapshot`` drawn on ``presentation``'s card for a mode of
