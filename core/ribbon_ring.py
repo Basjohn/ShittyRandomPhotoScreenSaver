@@ -37,6 +37,16 @@ _CHORD_EPSILON = 1e-12
 _NO_KNOT, _PENDING, _ACTIVE = 0, 1, 2
 
 
+def _cross3(a, b):
+    """Cross product of the ring's float64 three-component rows, in NumPy's multiply/subtract order.
+    Avoid general axis/broadcast dispatch for this fixed shape; neither source is modified."""
+    result = np.empty_like(a)
+    result[:, 0] = a[:, 1]*b[:, 2] - a[:, 2]*b[:, 1]
+    result[:, 1] = a[:, 2]*b[:, 0] - a[:, 0]*b[:, 2]
+    result[:, 2] = a[:, 0]*b[:, 1] - a[:, 1]*b[:, 0]
+    return result
+
+
 class RibbonRing:
     def __init__(self, ribbons: int, *, capacity: int = MAX_PATH_SAMPLES, subdivisions: int = 8,
                  period: float = 1., colours=None, edge_colours=None, seed_side=(0., 1., 0.)):
@@ -175,9 +185,9 @@ class RibbonRing:
         if carried.any():
             previous = self._last_tangent
             c = np.clip((previous*tangent).sum(axis=1), -1., 1.)
-            axis = np.cross(previous, tangent)
-            first = np.cross(axis, self._base)
-            second = np.cross(axis, first)
+            axis = _cross3(previous, tangent)
+            first = _cross3(axis, self._base)
+            second = _cross3(axis, first)
             rotated = self._base + first + second/np.maximum(1. + c, 1e-300)[:, None]
             rotated -= tangent*(rotated*tangent).sum(axis=1)[:, None]
             norm = np.sqrt((rotated*rotated).sum(axis=1))

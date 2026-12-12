@@ -63,6 +63,30 @@ def test_ring_matches_the_stateless_oracle_through_eviction_and_rebase():
             np.testing.assert_allclose(np.cos(twist), [math.cos(tw[r]) for *_, tw in retained], atol=2e-5)
 
 
+@pytest.mark.parametrize("ribbons", [1, 3, 8])
+def test_fixed_cross_transport_is_byte_identical_to_numpy_through_breaks_and_rebases(ribbons, monkeypatch):
+    import core.ribbon_ring as ring_module
+    expected = RibbonRing(ribbons, capacity=32)
+    actual = RibbonRing(ribbons, capacity=32)
+    history = list(knots(ribbons, 200, step=.1))       # eviction and coordinate/position/twist rebases
+    # Repeated positions, reversals and seed-parallel chords; different ribbons take different paths.
+    for i, x in enumerate((0., 1., 2., 1., 0., -1., -1., -1., 0., 1., 2., 3.)):
+        positions = [(x, 0., -10.) if r % 2 == 0 else (0., x, -10.) for r in range(ribbons)]
+        history.append((1e9 + 20. + i*.1, positions, .2, 1060. + i*.3))
+    for coordinate, positions, widths, twists in history:
+        source = np.asarray(positions, dtype=np.float64)
+        source_bytes = source.tobytes()
+        with monkeypatch.context() as patch:
+            patch.setattr(ring_module, "_cross3", np.cross)
+            expected.append(coordinate, source, widths, twists)
+        actual.append(coordinate, source, widths, twists)
+        assert actual.packet() == expected.packet()
+        assert actual._base.dtype == expected._base.dtype == np.dtype(np.float64)
+        assert actual._base.tobytes() == expected._base.tobytes()
+        assert actual._gpu.tobytes() == expected._gpu.tobytes()
+        assert source.tobytes() == source_bytes
+
+
 def test_admitted_knots_are_never_rewritten_by_later_appends():
     ring = RibbonRing(1, capacity=64)
     history = list(knots(1, 400, step=.05))
