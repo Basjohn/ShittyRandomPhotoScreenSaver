@@ -540,7 +540,8 @@ The Studio shows the Stream bucket's rows in its Flow group (one entry in the ad
 
 ### Reaction
 Waveform Ribbon's own controls, following the reactivity guide (`Docs/Guides/Visualizer_Reactivity_Authoring.md`);
-the shared audio controls (sensitivity, input gain, block size) stay at their shared technical owners.
+the shared audio controls (input gain, block size) stay at their shared technical owners. Waveform owns no technical
+noise-floor Sensitivity (it reads the raw lanes ahead of the floor); its Sensitivity is the mode control below.
 - **Passage Response:** how far quiet → loud passages move every (R) control across its range (the eased passage
   drive, §4.2).
 - **Beat Pulse:** how much a hit lifts height and light, and how gently it settles. About 45 ms rise / 0.65 s settle
@@ -548,6 +549,29 @@ the shared audio controls (sensitivity, input gain, block size) stay at their sh
   separately under the lab plan §5.1.
 - **Accent Threshold:** how far an onset must stand out from the recent ones to throw sparks and strands.
 - **Idle Motion:** the head wave's own drift in silence (honest idle, no fake music).
+- **Sensitivity** (operator 11 Dec, lead decision 12 Dec; `waveform_ribbon_reaction_sensitivity`, 0.5-2.0, default 1.0;
+  the Studio shows it in Energy Pulse): how far quiet music moves the waveform. The key is not
+  `waveform_ribbon_sensitivity`: `<mode>_sensitivity` is the technical noise-floor Sensitivity's per-mode key, which the
+  settings model drops for a mode that does not own it (and would collide with it if Waveform ever did). One global
+  factor over the Source Matrix's own curve exponents: every cell's curve on the Bass, Mids, Highs and Loudness rows
+  becomes curve / Sensitivity, clamped to the matrix's admitted curve bounds (`waveform_ribbon_authoring.CURVE_LIMITS`);
+  Head Wave (authored, not music) and Onsets (events, sized at admission) keep their curves. Sources sit on 0..1, so a
+  smaller exponent lifts a quiet source much more than a loud one (a source at 1 stays 1): higher Sensitivity lets soft
+  passages move the ribbon, lower keeps it for loud music, and the loudest moments keep their size. It is a composition
+  of the existing mapping, never a gain stage; Input Gain (technical) stays a pre-FFT gain under its own name, and the
+  default 1.0 is the former mapping byte for byte. `CompiledWaveformSettings` resolves the matrix once per configuration
+  (`sensitive_routing`), so the dynamics read one routing.
+  - Measured (12 Dec, default Preset 3, nine recorded songs back to back without a reset; quiet / loud = the pooled
+    bottom / top quarter of 1 s PCM RMS): drawn amplitude above idle, quiet 1.63 / 2.42 / 2.98 and loud 3.48 / 3.92 /
+    4.02 at Sensitivity 0.5 / 1.0 / 2.0, so loud / quiet 2.14 / 1.62 / 1.35; the idle ribbon unchanged (1.22); no
+    added fall latency (the height drive peaks 1.08 / 1.07 / 0.47 s after its unsmoothed target). The cost at 2.0 on
+    this preset: its height drive already sits at the ceiling at 1.0, so kicks 30-60 s into a song drop from 0.021 to
+    0.001 (born-swell rise). Over the nine-song chain every published frame at 1.0 hashes as the unreshaped matrix
+    (1.01 and 2.0 differ). A plain gain on
+    the same matrix (x0.5 / x2) scaled the idle ribbon too (0.91 / 1.71 against 1.22) and flattened peaks; the
+    reaction thresholds (pulse rise floor, Power Threshold), Hit Impulse, Wave Swell and Height Swell did not behave
+    as sensitivity (Height Swell and Wave Swell do not follow the music at all). Evidence:
+    `.artifacts/evidence/visualizers/waveform_ribbon/sensitivity/` (metrics, envelope overlays, quiet-passage WebPs).
 These sit beside the Shape Tuner, which says *what* each source moves; these say *how* the music arrives.
 
 ### Camera (advanced, shared framed camera)

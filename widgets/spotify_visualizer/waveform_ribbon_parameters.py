@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from core.ribbon_style import RibbonMaterial, RibbonSparks, RibbonStrays
 from core.waveform_ribbon_scene import Recipe, Flow
 from core.waveform_ribbon_dynamics import HybridControls, PulseControls
-from core.waveform_ribbon_authoring import TARGETS, admit_routing, admit_ribbons, admit_palette
+from core.waveform_ribbon_authoring import TARGETS, admit_routing, admit_ribbons, admit_palette, sensitive_routing
 from core.ribbon_bursts import RibbonAccentControls
 from core.ribbon_strand_cohorts import RibbonStrandControls
 
@@ -40,7 +40,8 @@ class CompiledWaveformSettings:
         p=self.values
         def read(key):return p[PREFIX+key]
         cards=detached(admit_ribbons(read('ribbons')))
-        routing=detached(admit_routing(read('routing')))
+        # Sensitivity reshapes the matrix's music curves once per configuration (curve / Sensitivity).
+        routing=detached(sensitive_routing(admit_routing(read('routing')),float(read('reaction_sensitivity'))))
         palette=detached(admit_palette(read('palette')))
         # Unexposed values are primitive/world policy, not guessed missing product settings.
         # Stream Speed (quiet -> loud) through its own spec admission: a stored single speed is equal ends. The

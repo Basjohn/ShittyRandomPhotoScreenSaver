@@ -8,6 +8,12 @@ SOURCES = ('Bass', 'Mids', 'Highs', 'Loudness', 'Onsets', 'Head Wave')
 TARGETS = ('height', 'width', 'bend', 'torsion', 'twist', 'stretch', 'lift', 'spread', 'depth',
            'rotation', 'light', 'sparkle', 'colour', 'highlights')
 RIBBON_CAPACITY = 4
+# A routing cell's admitted gain and curve power (the one owner of these bounds).
+GAIN_LIMITS = (0., 2.)
+CURVE_LIMITS = (.25, 4.)
+# The routing sources that are music levels: Sensitivity reshapes their curves. Onsets are events (sized at
+# admission) and the Head Wave is the authored oscillator: neither is a level Sensitivity may reshape.
+SENSITIVE_SOURCES = ('Bass', 'Mids', 'Highs', 'Loudness')
 # A ribbon card's numeric fields and their admitted (low, high); the one owner of these bounds.
 CARD_LIMITS = {'height': (.1, 2.), 'width': (.1, 2.), 'rate': (.25, 2.), 'phase': (-math.pi*2, math.pi*2),
                'light': (0., 4.)}
@@ -31,8 +37,23 @@ def admit_routing(value):
         row = value[target]
         if len(row) != len(SOURCES) or any(len(cell) != 2 for cell in row):
             raise ValueError('Each ribbon target needs six gain/curve cells')
-        output[target] = [[number(gain, 0., 2.), number(power, .25, 4.)] for gain, power in row]
+        output[target] = [[number(gain, *GAIN_LIMITS), number(power, *CURVE_LIMITS)] for gain, power in row]
     return output
+
+
+def sensitive_routing(routing, sensitivity):
+    """Waveform Sensitivity over an admitted matrix: every cell's curve on a ``SENSITIVE_SOURCES`` row becomes
+    curve / Sensitivity, clamped to ``CURVE_LIMITS``; gains and the other sources are untouched. Sources sit on 0..1,
+    so a smaller power lifts a quiet source far more than a loud one (1 stays 1): a reshaping of the existing mapping,
+    never a gain. 1.0 returns every cell as it was."""
+    sensitivity = float(sensitivity)
+    if not math.isfinite(sensitivity) or sensitivity <= 0.:
+        raise ValueError('Sensitivity must be a finite positive number')
+    low, high = CURVE_LIMITS
+    reshaped = tuple(source in SENSITIVE_SOURCES for source in SOURCES)
+    return {target: [[gain, min(high, max(low, power / sensitivity)) if reshape else power]
+                     for (gain, power), reshape in zip(row, reshaped)]
+            for target, row in routing.items()}
 
 
 def route(row, sources, *, passage=1.):
