@@ -243,27 +243,29 @@ Checklist
 - [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched. Baseline (8 Dec, hidden host,
   `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, 240 frames,
   `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median: the floor 1.69, its pre-pass 0.56,
-  the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the rest under 0.1 each.
-  (a) Its GPU cost: the floor cache (a keyed persistent target, ABI 60, `Native_Port_Playbook.md`) cuts the still-camera
-  floor 1.008 -> 0.591 ms at 4K (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). It is on only
-  while the camera holds (zoom exactly 1, truck exactly 0, since Auto-Zoom moves the view every frame and a cache
-  redrawn every frame costs +1.2 ms) and the yielding floor is off; the key (`waveform_native_schema.project`,
-  `floor_cache_key`) covers every value its pass reads. Limit (`floor_cache_key`'s docstring): the maps enter by path
-  only and the core holds a kept run across a texture upload, harmless while they are fixed assets; a map that becomes
-  a setting needs the held run to carry its textures' generation first. The rest of the floor (~0.8 ms: the ray hit, the
-  mist, the 4x-sample writes) and the other passes above are the remaining cost.
-  (b) Waveform's first entry: the off-GUI-thread prepare (`native_route.prepare_mode`, `waveform_prefetch`, whose
-  docstring states what holds), the priming hold (`PRIME_KNOTS_PER_STEP` 32) and PyOpenGL's removal from the native
-  path (guard `tests/test_native_path_gl_free.py`, the whole import closure) are accepted on Display 1, 12 Dec, all nine
-  modes (`visualizers/devcurve/live_check/20261212_profile_142150`, import trace
-  `import_trace/20261212_all_modes_d1_fixed`): no process loads `OpenGL.GL`; Waveform's worst switch gap is 387 ms,
-  against 623 ms with the last GUI-thread GL load and 963 ms before the priming fix. Left:
+  the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the rest under 0.1 each. (a) Its GPU cost: the floor
+  cache (a keyed persistent target, ABI 60, `Native_Port_Playbook.md`) cuts the still-camera floor 1.008 -> 0.591 ms at
+  4K (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). It is on only while the camera holds (zoom
+  exactly 1, truck exactly 0, since Auto-Zoom moves the view every frame and a cache redrawn every frame costs +1.2 ms)
+  and the yielding floor is off; the key (`waveform_native_schema.project`, `floor_cache_key`) covers every value its
+  pass reads. Limit (`floor_cache_key`'s docstring): the maps enter by path only and the core holds a kept run across a
+  texture upload, harmless while they are fixed assets; a map that becomes a setting needs the held run to carry its
+  textures' generation first. The rest of the floor (~0.8 ms: the ray hit, the mist, the 4x-sample writes) and the other
+  passes above are the remaining cost. (b) Waveform's first entry: the off-GUI-thread prepare
+  (`native_route.prepare_mode`, `waveform_prefetch`, whose docstring states what holds), the priming hold
+  (`PRIME_KNOTS_PER_STEP` 32) and PyOpenGL's removal from the native path (guard `tests/test_native_path_gl_free.py`,
+  the whole import closure) are accepted on Display 1, 12 Dec, all nine modes
+  (`visualizers/devcurve/live_check/20261212_profile_142150`, import trace `import_trace/20261212_all_modes_d1_fixed`):
+  no process loads `OpenGL.GL` (load-independent). The switch gaps are not: that run shared the machine with a test
+  batch (50 frames a second, 25.7 % late, against 84-87 and 0.4 % alone), so the calm figure for Waveform's worst switch
+  gap stays 409 ms (8 Dec, after the priming fix, `live_check/20261208_priming32_all_modes_d1`; 963 ms before it); the
+  last GL load cost at least ~240 ms of it (623 ms in the lighter-loaded run before the fix). Left:
   - [ ] Whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
-  - [ ] Waveform, Neon Lake and Extruded Bubble entries (D1): Waveform's 387 ms worst switch gap, and Neon Lake's and
-    Extruded Bubble's native draw pausing ~265 ms with Qt's own render pass ~145 ms
-    (`quick_before_rendering`), a render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and
-    48 in 11.3 ms, so not pipeline creates); attribute it inside the core's program change (target allocation, texture
-    and mesh uploads, first records) before any fix.
+  - [ ] Waveform, Neon Lake and Extruded Bubble entries (D1): Waveform's 409 ms worst switch gap (calm), and Neon Lake's
+    and Extruded Bubble's native draw pausing ~265 ms with Qt's own render pass ~145 ms (`quick_before_rendering`), a
+    render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and 48 in 11.3 ms, so not pipeline
+    creates); attribute it inside the core's program change (target allocation, texture and mesh uploads, first records)
+    before any fix.
   Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`. (c) its draw rate under a game's load (86.6 a
   second at idle on 7 Dec), the operator's yes for `--load game60` first, any fix at the route's owner, never the
   publication rate, swap interval or pacer. Fidelity by stored digests, reactivity by the store compare.
