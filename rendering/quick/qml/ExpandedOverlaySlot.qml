@@ -48,6 +48,7 @@ Item {
     // Now Playing may choose honest Normal transparency independently of the fullscreen
     // Visualizer card; Preset Name and other users keep the inherited material.
     property string cardSurfaceMode: "inherit"
+    property real cardShadowBlur: stage ? stage.cardShadowBlur : 0.0
     property real cardFillOpacityAdjust: 0.0
     readonly property color adjustedCardColor: stage ? Qt.rgba(
         stage.cardColor.r, stage.cardColor.g, stage.cardColor.b,
@@ -357,7 +358,7 @@ Item {
             surfaceTextColor: slot.textColor
             shadowEnabled: slot.stage.cardShadowEnabled
             shadowColor: slot.stage.cardShadowColor
-            shadowBlur: slot.stage.cardShadowBlur
+            shadowBlur: slot.cardShadowBlur
             shadowOffsetX: slot.stage.cardShadowOffsetX
             shadowOffsetY: slot.stage.cardShadowOffsetY
         }

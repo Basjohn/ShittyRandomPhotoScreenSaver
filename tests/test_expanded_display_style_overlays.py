@@ -175,3 +175,71 @@ def test_the_neighbour_displays_pixels_never_change_with_the_style(host):
         assert not numpy.array_equal(frames[0], frames[1]) and not numpy.array_equal(frames[1], frames[2])
     finally:
         neighbour.close()
+
+
+@pytest.mark.parametrize("overlay,borderless,transparent_border,blurred", [
+    ("NowPlaying", True, False, False),
+    ("NowPlaying", False, False, True),
+    ("NowPlaying", False, True, True),
+    ("Preset", True, False, True),
+])
+def test_now_playing_borderless_has_no_feather_but_other_shadows_remain(
+        host, overlay, borderless, transparent_border, blurred):
+    """Actual DPR 1.25 pixels match zero blur only for the borderless Now Playing.
+
+    Positive width with an authored transparent border, the bordered card and
+    the separate Preset Name are negative controls for overbroad suppression.
+    """
+    import numpy
+
+    from core.settings.default_contract import resolve_card_border_width_px
+    from engine.runtime_destruction import qobject_descendants
+    from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
+
+    width = resolve_card_border_width_px({"global": {"borderless": borderless, "card_border_width_px": 3}})
+    chrome = dict(CARD, border_width=width)
+    if transparent_border:
+        chrome["border_color"] = (230, 234, 240, 0)
+    _ordinary, record = _records("default", card=chrome)
+    scene = host.scene
+    scene.apply_visualizer_presentation(record, active=True)
+    value = canonical_fullscreen_overlays()
+    key = "now_playing" if overlay == "NowPlaying" else "preset"
+    value[key].update(card=True, always_show=True, corner="top_left", scale=1.13)
+    scene.set_visualizer_expanded_overlay_config(resolve_expanded_overlay_config({"fullscreen_overlays": value}))
+    scene.set_visualizer_expanded_overlays_drawn(True)
+    stage = scene._expanded_overlay_stage()
+    stage.setProperty("editing", True)
+    slot = next(node for node in qobject_descendants(stage)
+                if node.objectName() == "expandedOverlay" + overlay)
+    # Finish the finite reveal before comparing pixels; changing presence directly
+    # leaves its running animation able to overwrite it on a later render. Hide the
+    # other overlay so its independent reveal cannot contaminate the comparison.
+    for node in qobject_descendants(stage):
+        if node.objectName() in {"expandedOverlayNowPlaying", "expandedOverlayPreset"} and node != slot:
+            node.setProperty("visible", False)
+    from PySide6.QtCore import QElapsedTimer
+    from PySide6.QtTest import QTest
+
+    timer = QElapsedTimer()
+    timer.start()
+    while float(slot.property("presence")) < 1.0 or float(slot.property("contentOpacity")) < 1.0:
+        assert timer.elapsed() < 5000, "the overlay reveal did not settle"
+        QTest.qWait(10)
+    for _ in range(4):
+        host.render()
+    loader = next(node for node in qobject_descendants(slot) if node.objectName() == "expandedOverlayCard")
+    shell = loader.property("item")
+    assert shell.property("shadowEnabled") is True
+    assert float(shell.property("shadowBlur")) == (CARD["shadow_blur"] if blurred else 0.0)
+    before = host.read()
+    stage.setProperty("cardShadowBlur", 0.0)
+    for _ in range(4):
+        host.render()
+    zero_blur = host.read()
+    assert numpy.array_equal(before, zero_blur) is not blurred
+    # Zero blur must preserve the authored directional cast, not remove shadow.
+    stage.setProperty("cardShadowEnabled", False)
+    for _ in range(4):
+        host.render()
+    assert not numpy.array_equal(zero_blur, host.read())

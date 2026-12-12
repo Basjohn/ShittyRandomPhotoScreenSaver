@@ -301,6 +301,9 @@ Item {
         // material backdrop for Now Playing. Zero bias retains the resolved Normal
         // card alpha. This does not affect the separate Preset Name overlay.
         cardSurfaceMode: "normal"
+        // Borderless Now Playing keeps the themed cast and direction, with a crisp
+        // edge rather than a feather. The bordered card and Preset Name keep blur.
+        cardShadowBlur: overlays.cardBorderWidth > 0.0 ? overlays.cardShadowBlur : 0.0
         cardFillOpacityAdjust: Number(options.cardFillOpacityAdjust || 0.0)
         // Very gentle (operator, 8 Nov).
         fadeInMs: 1300
