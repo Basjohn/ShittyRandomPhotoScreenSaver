@@ -2104,8 +2104,6 @@ Other lead runs:
 
 **Context**
 
-- Reference: `verify_compile.py` and `.github/tools/linux_smoke_dist.py` are retired (caller evidence: the 5 Dec
-  workflow-pins audit, deleted 11 Dec). Both stay in git history.
 - The medium and low Tooling.md rows stay unless a caller check proves them dead.
 - Harness and tooling audit (operator asked, 6 Dec; static, nothing run): full table in
   `.artifacts/audits/tooling_audit_20261206.md`. Every delete or merge removes its Tooling.md row in the same commit
@@ -2285,14 +2283,12 @@ Other lead runs:
 
 **Context**
 
-- Reference: the port is merged. Linux credentials are protected by a per-user Secret Service key with
-  purpose-bound authenticated data and no plaintext fallback; Windows DPAPI bytes, prefixes and legacy reads
-  are unchanged.
+- The port is merged: Linux credentials are protected by a per-user Secret Service key with purpose-bound authenticated
+  data and no plaintext fallback; Windows DPAPI bytes, prefixes and legacy reads are unchanged.
 - The IMAP save commits at one point (temp sibling, then `os.replace`); a `plain::` OAuth token file is refused
   before any unpickle on every platform and left untouched.
-- Record: the 5 Dec credential audit corrections (deleted 11 Dec; fixes `d30b8371b`, `daacb896a`, `8ef89c3ee`,
-  `dda1edad7`, gate 149 passed, evidence `.artifacts/evidence/tests/credentials/20261205_audit_fixes/`); contracts in
-  `core/gmail/imap_credentials.py`, `core/windows/dpapi.py` and `Docs/Architecture/Persisted_Input_Compatibility.md`.
+- Contracts: `core/gmail/imap_credentials.py`, `core/windows/dpapi.py` and
+  `Docs/Architecture/Persisted_Input_Compatibility.md`.
 
 - [ ] Windows credential publication: Steam credentials and the direct OAuth token write still use a fixed
   `.tmp` path. Move both to the IMAP save's temp-sibling-and-replace commit point. Independent
@@ -2420,11 +2416,7 @@ Other lead runs:
 
 ## 2. Awaiting the operator (decisions only; details stay at the item)
 
-- Nothing awaits the operator. Decided 7 Dec (lead; current behaviour kept, nothing to build): the framed aperture on
-  the saver card is left to Edit (Restore Size, wheel up, side drag); the expanded card's hover Edit lane stays
-  withdrawn outside Edit; overlays do nothing on pause (Now Playing is event-only, Always Show stays up); the Audio
-  Analysis group stays in the Spline Curve and Oscilloscope Studios; Studio clips keep their seamless loops. Waveform
-  Preset 4's v7 trade-offs and the small-card fit are closed by the accepted reactivity references (1 Dec).
+- Nothing awaits the operator.
 
 ## 3. Lead and agents: active, paused and queued work
 
@@ -2439,9 +2431,6 @@ Other lead runs:
 - Landed slices live in `Docs/Reference/Architecture_Checklist.md` (AC-01 to AC-12, A-xx audit ids),
   (AC-17 to AC-23: its Tier S "Resolution"), `Docs/Reference/Benchmarks.md` ("Recorded sessions")
   and the Historical Bugs records.
-- **Dispatch guard:** decomposition is part of the brief, not left for the implementer to infer. For a risky task,
-  the lead records one owner/invariant set and one acceptance receipt per slice.
-- This is intentionally lean: existing focused tests and contracts remain the proof, not a new bureaucracy layer.
 
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs;
   the historical lab mismatch has no demonstrated product effect and admits no reactivity work.
@@ -2465,12 +2454,9 @@ Other lead runs:
 - [ ] Repair the shared Achievement Pulse mock field IDs (`build_mock_steam_view_model`): it emits rarity/session,
   while the card accepts total/latest/playtime/previous/source/selected. Existing fixtures can test impossible rows.
 - [ ] **Settings dialog native heap per open and close (R-175; record `Docs/Historical_Bugs/R-175_*`):** the main cause
-  is fixed. Re-measured 7 Dec: the real dialog's round trip leaves +0.02 MB of native heap offscreen, and the live
-  renewal exit's growth is the default heap's kept free space with its allocated bytes flat (L6-r, R-275). The 7 Nov
-  owner suspects are settled: the placeholder `QWidget` wrapper is fixed (R-270), and the barrier's partials were the
-  census's own weakrefs (R-274). Left: the Studio's about 1-2 MB a session (not re-measured), and
-  `QuickSceneFactory`'s docstring (it is per display generation, and its unparented `QQmlComponent`s outlive their
-  engine).
+  is fixed (re-measured 7 Dec: the real dialog's round trip leaves +0.02 MB of native heap offscreen). Left: the
+  Studio's about 1-2 MB a session (not re-measured), and `QuickSceneFactory`'s docstring (it is per display generation,
+  and its unparented `QQmlComponent`s outlive their engine).
 
 #### Environmental test note
 
@@ -3325,7 +3311,7 @@ Other lead runs:
 - [ ] N5.2a leftovers (the seven transitions drawn on Vulkan from their own product fragments):
   - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured). The
     vehicle for a cold compile is the job thread's warm-up class (Native_Core_P3_Decisions.md D9, "As built: point
-    2 (b)"; step 6's box, landed 7 Dec: a cold Neon Lake switch primed 12.1 s off the render thread).
+    2 (b)").
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`
     reports no failure, so the layer's fade-out on failure would not trigger; report it and fail closed.
 
