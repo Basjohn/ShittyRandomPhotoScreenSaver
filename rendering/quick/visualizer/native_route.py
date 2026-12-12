@@ -693,6 +693,23 @@ def _discard_waveform() -> None:
 MODE_DISCARD: dict[str, Callable[[], None]] = {"waveform_ribbon": _discard_waveform}
 
 
+def _preparation_present(mode_id: str) -> bool:
+    """Whether ``mode_id``'s first-entry preparation is already requested or held (nothing more to ask for): Waveform's
+    reservation is pending, or an item holds its maps."""
+    if mode_id != "waveform_ribbon":
+        return False
+    from rendering.quick.scene3d import waveform_prefetch
+
+    return waveform_prefetch.pending() or waveform_prefetch.consumers() > 0
+
+
+def _discard_untaken_preparations() -> None:
+    """A closing route's own request that no item took: dropped unless an item holds the maps (then it is taken)."""
+    prefetch = sys.modules.get("rendering.quick.scene3d.waveform_prefetch")
+    if prefetch is not None and prefetch.consumers() == 0:
+        prefetch.discard()
+
+
 def release_preparations() -> None:
     """Drop every mode's untaken preparation (``MODE_DISCARD``)."""
     for discard in MODE_DISCARD.values():
@@ -1022,6 +1039,9 @@ class NativeVisualizerRoute:
     _carried: CarriedHistory | None = None
     #: The activation a display move asked its storage capture for (``capture_history``).
     _capture_identity: Any = None
+    #: This route asked the pool for its mode's first-entry preparation (``_prepare_for_bind``); dropped at close if
+    #: no item took it.
+    _requested_preparation = False
 
     def __init__(self, core: Any, content_host: Any) -> None:
         self._core = core
@@ -1184,6 +1204,7 @@ class NativeVisualizerRoute:
 
         # The native item and its program first: a failure there leaves no mapping behind (audit 14 Nov, M1), and a
         # program that did not load is loaded again at the next bind rather than drawn without.
+        self._prepare_for_bind(mode_id)
         content = self._content_of(_content_kind(mode_id))
         for other in self._contents.values():
             if other is not content:
@@ -1221,6 +1242,22 @@ class NativeVisualizerRoute:
         self._snapshot = None
         self._faded_out = False       # a new activation: its card's content fade brings it in
         self._prepared_reported = False
+
+    def _prepare_for_bind(self, mode_id: str) -> None:
+        """Plan 13.2t: a route that binds a mode with first-entry work (``MODE_PREPARE``: Waveform's floor maps and shader
+        packs) while nothing is prepared or held requests the pool preparation itself, so every host (the saver, the
+        Studio's preview, capture tiles) gets it, not only the owner's activation request. Needs the app's shared pool
+        (``ThreadManager.get_app_shared``); without one the program does that work itself, as before. A request this
+        route made and no item took is dropped when the route closes (``close``)."""
+        if mode_id not in MODE_PREPARE or _preparation_present(mode_id):
+            return
+        try:
+            from core.threading.manager import ThreadManager
+
+            if prepare_mode(mode_id, ThreadManager.get_app_shared()):
+                self._requested_preparation = True
+        except Exception:
+            logger.exception("[NATIVE_ROUTE] could not request %s's preparation", mode_id)
 
     def take_history(self) -> CarriedHistory | None:
         """A display move's source, before its source is cleared (the scene's transfer): the bound activation's held
@@ -1312,6 +1349,9 @@ class NativeVisualizerRoute:
             return
         self.unbind()
         self.closed = True
+        if self._requested_preparation:
+            self._requested_preparation = False
+            _discard_untaken_preparations()
         self._carried = None
         self._disarm_edges()
         contents, self._contents = list(self._contents.values()), {}

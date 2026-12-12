@@ -55,9 +55,10 @@ def floor_maps(floor) -> tuple[str, str, str]:
 
 def floor_images(floor) -> dict:
     """The floor's maps, prepared once per process (plan 13.2t, ``waveform_prefetch``): the kept decode when it is of the
-    same maps (no work at all); else the activation request's reserved decode (waited for while it runs; cancelled and
-    done here when it has not started); else decoded here. Whatever is decoded is kept for the next call. See
-    :func:`_decode_floor_images`."""
+    same maps (no work at all); else the pool's reserved decode (waited for while it runs); else decoded here, which is
+    the only GUI-thread decode: the pool job had not started (the send takes the reservation over rather than waiting
+    behind the pool's queue) or none was requested. A decode is kept only while a consumer exists
+    (``waveform_prefetch.remember``). See :func:`_decode_floor_images`."""
     key = floor_maps(floor)
     kept = waveform_prefetch.prepared(key)
     if kept is not None:

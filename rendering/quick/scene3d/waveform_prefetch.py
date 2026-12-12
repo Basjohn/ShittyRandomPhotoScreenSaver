@@ -9,16 +9,24 @@ used when its key is the send's floor. So the maps are never decoded twice and a
 send (audit 8 Dec, M2). :func:`discard` drops an untaken one when its request is superseded, settles or its owner
 retires (M1): an untaken reservation never outlives its request.
 
-Plan 13.2t (12 Dec): the maps are prepared before their first send and kept only while a Waveform consumer exists.
-A consumer is a native item holding Waveform's resources (``native_route._ModeContent``: the active mode on a display,
-the Studio's preview): it :func:`acquire`s before its send and :func:`release`s when its program changes to another
-mode, its route binds another content, or it closes (a retired owner, the Studio closing). While one exists the send's
-decode is kept (:func:`remember`, one entry: the shipped floor's key and maps, ~25 MB) and every later send takes it
-(:func:`prepared`) with no decode. The last release drops the maps; the next activation request prepares them again on
-the pool (``native_route.prepare_mode``). Without a consumer nothing is kept (a Python-renderer decode, a dropped
-request). The owner starts the first mode's preparation at its configuration, on either engine path. The GUI path
-decodes only when no preparation was started, or it had not started when the send came (the send never waits behind
-the pool's queue); a texture lost with the maps gone decodes there too (rare, and the decode is then kept).
+Plan 13.2t (12 Dec), exactly what holds:
+- Who prepares. The maps are decoded on the app's IO pool, requested early by (1) the owner at its configuration (either
+  engine path) and at a mode's activation request (``native_route.prepare_mode``), and (2) any route that binds Waveform
+  with nothing pending or held (``NativeVisualizerRoute._prepare_for_bind``: the saver, the Studio's preview, capture
+  tiles), when the app-shared pool exists.
+- Who holds. A consumer is a native item holding Waveform's resources (``native_route._ModeContent``). It
+  :func:`acquire`s before its send and :func:`release`s when its program changes to another mode, its route binds
+  another content kind, or its route closes (a retired owner, the Studio closing, a finished capture); a weakref
+  finalizer is the backstop. Only while a consumer exists is a decode kept (:func:`remember`, one entry: the shipped
+  floor's key and maps, ~25 MB), and every later send takes it (:func:`prepared`) with no decode. The last release
+  drops the maps. Nothing is kept without a consumer (a Python-renderer decode, a dropped request, a lost-texture
+  resend after the last consumer left: that one decodes again on the GUI thread, once per loss, and is not kept).
+- Untaken reservations. A filled reservation waits for its send; it is dropped when another mode's request supersedes
+  it, when the owner's first transition settles on another mode or an item holds the maps, when the display parks, at
+  the owner's retire, and when the route that requested it closes with no item holding the maps.
+- The one GUI-thread decode. ``waveform_plan.floor_images`` decodes on the GUI thread only when the pool job has not
+  started when the send comes (a backed-up pool) or none was requested: the send takes the reservation over rather
+  than waiting behind the pool's queue. A job already running is waited for.
 
 The shader-pack cache (``native_route._shader_pack``) is per process and small: the 35-odd Waveform packs, 592 KB of
 ``.qsb`` bytes in all (measured 12 Dec); it holds no pixels.

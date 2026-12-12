@@ -22,6 +22,7 @@ process for the run. In process, every edge runs here: the controller's beat eng
 from __future__ import annotations
 
 import math
+import sys
 import time
 from dataclasses import replace
 from typing import Any, Callable, Mapping
@@ -477,6 +478,8 @@ class QuickDisplayVisualizerOwner:
                 self._drop_recovery_hold()
             else:
                 self._rearm_recovery_deadline()
+        if not on and self._first_preparation_held:
+            self._release_first_preparation()          # nothing draws while parked: no maps held for a draw
         if self._worker is not None:
             return self._set_display_power_on_worker(on)
         if not on:
@@ -1989,6 +1992,8 @@ class QuickDisplayVisualizerOwner:
                 # The request settled, committed (its program took what it needed while fading in) or abandoned:
                 # nothing prepared for it is kept (audit 8 Dec, M1).
                 self._release_preparation()
+            if self._first_preparation_held and self._first_preparation_settled():
+                self._release_first_preparation()
             if self._worker is not None and self._worker_identity is None:
                 return False                          # the engine worker's identity is not bound yet (its reply is)
             return self._sync.sync_latest()
@@ -3206,6 +3211,23 @@ class QuickDisplayVisualizerOwner:
                          "in %d ms) mode=%s", _ACTIVATION_TRANSACTION_DEADLINE_MS, self._controller.mode_id)
         self._signal_transition_failure("deadline:" + phase)
 
+    def _first_preparation_settled(self) -> bool:
+        """The first mode's early preparation is no longer waiting for its item: the first mode is not the one prepared
+        after all, or an item drawing it holds the maps now (its send took the reservation over)."""
+        if str(self._controller.mode_id) != "waveform_ribbon":
+            return True
+        from rendering.quick.scene3d import waveform_prefetch
+
+        return waveform_prefetch.consumers() > 0
+
+    def _release_first_preparation(self) -> None:
+        """Drop the first mode's untaken reservation only (``waveform_prefetch.discard``, never another owner's request:
+        ``release_preparations`` is global). A parked display, a settled first mode and the owner's retire call it."""
+        self._first_preparation_held = False
+        prefetch = sys.modules.get("rendering.quick.scene3d.waveform_prefetch")
+        if prefetch is not None:
+            prefetch.discard()
+
     def _release_preparation(self) -> None:
         self._preparation_held = False
         try:
@@ -3218,8 +3240,9 @@ class QuickDisplayVisualizerOwner:
     def retire(self) -> bool:
         if self._retired:
             return False
-        if self._preparation_held or self._first_preparation_held:
-            self._first_preparation_held = False
+        if self._first_preparation_held:
+            self._release_first_preparation()
+        if self._preparation_held:
             self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
         # Disarm the queued one-shot before touching Qt/engine retirement roots;

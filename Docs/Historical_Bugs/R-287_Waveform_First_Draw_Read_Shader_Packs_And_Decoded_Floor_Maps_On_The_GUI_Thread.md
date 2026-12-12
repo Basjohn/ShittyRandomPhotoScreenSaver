@@ -19,27 +19,27 @@ key, a lost texture, a second display) decoded again. `_shader_pack` had no memo
 
 ## Fix
 
-The owner of the rule is `rendering/quick/scene3d/waveform_prefetch.py` (module docstring). The floor maps are
-prepared on the pool before their first send and kept only while a Waveform consumer exists: a native item holding
-Waveform's resources (`native_route._ModeContent`; the active mode on a display, the Studio's preview) acquires before
-its send and releases when its program changes to another mode, its route binds another content kind, or it closes
-(`NativeVisualizerRoute.close`: owner retirement, the Studio closing; a weakref finalizer is the backstop). The last
-release drops the maps (about 25 MB); the next activation request prepares them again on the pool
-(`native_route.prepare_mode`). `waveform_plan.floor_images` takes the kept maps with no decode.
-`native_route._shader_pack` reads each file once per process (Waveform's 592 KB of packs, no pixels), and
-`_prepare_waveform`'s pool work builds the program once so the packs are in memory before the GUI thread's own build.
-The owner starts the first mode's preparation at configuration on both engine paths (`_prepare_first_mode`: the
-worker path returned early before; its draw is on this GUI thread either way, the engine worker only publishes
-frames), and releases it at retire if never taken. Shaders and pixels are byte-identical.
+The owner of the rule is `rendering/quick/scene3d/waveform_prefetch.py` (module docstring, exact statement). In short:
+- The floor maps are decoded on the app's IO pool, requested by the owner at configuration (both engine paths) and at
+  an activation request, and by any route that binds Waveform with nothing pending or held
+  (`NativeVisualizerRoute._prepare_for_bind`: the saver, the Studio preview, capture tiles).
+- They are kept (about 25 MB) only while a native item holds Waveform's resources (`_ModeContent`: acquire before the
+  send; release on a program change, a bind of another content kind, route close, or the finalizer). The last release
+  drops them; re-entry prepares again on the pool.
+- An untaken reservation is dropped at supersede, at the first transition settling on another mode or an item taking
+  over, at a display park, at retire and at the requesting route's close.
+- `waveform_plan.floor_images` takes kept maps with no decode. The one GUI-thread decode left: the pool job had not
+  started when the send came (the send takes the reservation over, never waits behind the queue), or none was
+  requested. A texture lost after the last consumer left decodes on the GUI thread again and is not kept.
+- `native_route._shader_pack` reads each file once per process (592 KB, no pixels); `_prepare_waveform`'s pool work
+  builds the program once so the packs are in memory before the GUI thread's own build.
+Shaders and pixels are byte-identical.
 
 ## Bar
 
-`tests/test_native_waveform_route.py`, each with a negative control seen failing (the keep-until-release line, the
-worker path's call, the hold in `_resources_for`, the release on a program change, each removed in turn): prepared maps
-equal the synchronous decode with no second decode; nothing kept without a consumer or from a dropped request; maps go
-when the last of two consumers leaves, re-entry decodes on a pool thread and the item's send decodes nothing on the GUI
-thread; the route's close releases; the worker-path configure prepares the first mode; the packs are read once and
-warmed by the pool. Canonical Waveform L identical (run on the first form of the change; re-run on this one is in the
-report).
-
-Limit: a texture the core finds lost after the last consumer left decodes on the GUI thread once and keeps the maps.
+`tests/test_native_waveform_route.py`, each with a negative control seen failing: prepared maps equal the synchronous
+decode with no second decode; nothing kept without a consumer; maps go when the last of two consumers leaves and
+re-entry decodes on a pool thread; route close and a bind of another content kind release; a Studio-route bind of
+Waveform submits the pool preparation and its first send decodes nothing on the GUI thread; the worker-path configure
+prepares the first mode; the owner's first reservation is released when its first mode settles or parks. Canonical
+Waveform L identical.
