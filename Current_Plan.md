@@ -719,8 +719,9 @@ Checklist
 - In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
   `agent_handover.py --retire`:
-  - step 9's Sensitivity, phase 1: the candidates measured on the nine recorded songs back to back, no product
-    change; the lead decides from the numbers, then the same helper builds it.
+    - step 9's Sensitivity: measured and decided (its box), being built on its branch: the spec control, docs first,
+    default 1.0 byte-identical, a relation test that fails for a plain gain, the response rerun at 0.5 / 1.0 / 2.0, and
+    quiet-passage WebPs at each.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
@@ -3144,6 +3145,11 @@ Other lead runs:
   173 h of continuous running at 1.6, 92 h at Stream Speed's 3.0 ceiling, and the refusal is not caught in `advance`.
   First find what resets the dynamics in a long session (mode switch, sleep, track change); if nothing bounds it,
   rebase travel and the ring's positions by whole spans at one owner, with a test that crosses the limit.
+- Findings for the operator (12 Dec, the Sensitivity measurement; reactivity, so no work starts without the operator's
+  word): Hit Impulse at 0 and at 3 draws the same ribbon as its default (dead on the drawn ribbon); the born swell
+  repeats at a near-fixed cadence instead of following the music; at the default the height drive sits at its ceiling
+  almost all the time, so kicks 30-60 s into a song draw 0.17 of the early ones (0.79 with the curves doubled).
+  Evidence: `visualizers/waveform_ribbon/sensitivity/20261212_candidates`.
 
 #### Operator-selected recovery baseline (3 Nov)
 
@@ -3455,6 +3461,16 @@ Other lead runs:
     `waveform_music_response.py` and expose the one that behaves as sensitivity as "Sensitivity", with a tooltip,
     through the spec owner. If no single existing adjustment behaves so, record what each does and the lead decides
     the composition; never a second gain stage. Input Gain stays where it is, under its own name.
+    Measured (12 Dec, the nine recorded songs back to back, music envelope overlaid,
+    `visualizers/waveform_ribbon/sensitivity/20261212_candidates`): only the Source Matrix's curve exponent behaves as
+    sensitivity. Curves x2 / x1 / x0.5 give quiet passages 1.53 / 2.42 / 2.87 and loud 3.64 / 3.92 / 3.86, so the
+    loud-to-quiet ratio moves 2.37 / 1.62 / 1.35 while peaks hold, with no added fall latency. The matrix gain is a gain
+    (it moves the idle ribbon and flattens peaks). The calibrated span floors also behave so but are the fixed
+    real-music calibration, read by other lanes. The pulse rise floor and Power Threshold (colour only) are not
+    sensitivity, and Hit Impulse, Wave Swell and Height Swell do not follow the music. Decided (lead, 12 Dec):
+    Sensitivity (`waveform_ribbon_sensitivity`, Reaction bucket, 0.5-2.0, default 1.0) divides each cell's curve on the
+    Bass, Mids, Highs and Loudness rows, clamped to the matrix's own curve bounds, because it is the one existing stage
+    that changes the ratio rather than the scale; Head Wave and Onsets stay as they are.
   - [ ] **Auto-Zoom** (operator, 11 Dec: both options, mutually exclusive, tooltipped). One Choice:
     - Off.
     - Follow Loudness: today's Dynamic Zoom, up to 20 % wider on a sustained-level follower
