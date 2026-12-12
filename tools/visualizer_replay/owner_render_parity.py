@@ -789,27 +789,39 @@ class NativeSceneMirror(SceneMirror):
             self.route.prepare()
             self.host.render()
 
-    #: The longest the mirror waits for the core's first draw of a bound stream (R-285), seconds.
-    FIRST_DRAW_WAIT_S = 20.0
+    #: The longest the mirror waits for the core's job thread to finish priming a build's units (R-285), seconds.
+    PRIME_WAIT_S = 60.0
 
     def _settle_first_draw(self) -> None:
-        """The core makes a program's pipelines asynchronously and draws nothing from a record until they are made, so
-        under load the first drawn frame of a bind fell at a different input on each path (R-285). A frame is read
-        only once the bound stream has drawn (``drawn_bind == binds``; a failing or absent stream is not waited for),
-        the scene rendered again meanwhile. Only a stream that has drawn nothing yet waits: no drawn state advances."""
-        import time
+        """The core primes a build's pipeline units on its job thread; the records after the build make the units that
+        are primed and draw nothing until the last is made, so how many records the first draw of a bind waited
+        depended on how far the job thread had got, and under load it fell at a different input on each path
+        (R-285). No record can be had by rendering the same frame again (a record is a published frame), so the
+        wait is for the priming itself: after each frame of a bind that has not drawn yet, the GUI thread blocks on
+        its own events until no unit is queued or priming (``prime_unfinished == 0``; the end of a prime asks for the
+        next record through the item's queued update, which this loop delivers), and the next input's record then
+        finds every unit primed, as an unloaded run does. A bind that has drawn, a failing or an absent stream waits
+        for nothing; a prime that does not end raises, naming the stream."""
+        from PySide6.QtCore import QCoreApplication, QEventLoop
 
         route = self.route
         content = None if route is None else getattr(route, "_content", None)
         if content is None or getattr(route, "_identity", None) is None:
             return
-        end = time.monotonic() + self.FIRST_DRAW_WAIT_S
-        while time.monotonic() < end:
+        end = time.monotonic() + self.PRIME_WAIT_S
+        while True:
             status = content.composite.content_status()
-            if status is None or status.failing or status.binds <= 0 or status.drawn_bind == status.binds:
+            if (status is None or status.failing or status.binds <= 0 or status.drawn_bind == status.binds
+                    or status.prime_unfinished <= 0):
                 return
-            time.sleep(0.005)
-            self.host.render()
+            if time.monotonic() >= end:
+                mode = content.composite.state().get("mode") or {}
+                raise RuntimeError(
+                    f"the core's job thread did not finish priming the bound {route._identity.mode_id} stream within "
+                    f"{self.PRIME_WAIT_S:.0f} s: binds {status.binds}, drawn_bind {status.drawn_bind}, draws "
+                    f"{status.draws}, warm_pending {status.warm_pending}, prime_unfinished {status.prime_unfinished}, "
+                    f"last reason {mode.get('last_reason')!r}")
+            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.WaitForMoreEvents, 50)
 
     def frame(self, index: int) -> dict:
         if self.route is not None and self.route.identity is not None:
