@@ -24,6 +24,7 @@ import json
 import re
 from pathlib import Path
 import sys
+import threading
 from typing import Any, Dict, List, Mapping, TYPE_CHECKING
 
 from core.logging.logger import get_logger
@@ -994,19 +995,25 @@ def _rebuild_mode(mode: str) -> None:
                        mode, _presets_root() / mode, len(_PRESET_SOURCE_PATHS[mode]))
 
 
-_CATALOGUE_BUILDS = 0       # > 0 while a mode's catalogue is being read (the lender bridge stands aside)
+# One reentrant lock guards the check-and-build of a mode's catalogue (reads nest on one thread), and the build depth
+# is per thread: a read on another thread must neither see this thread's build as its own nor skip its own.
+_BUILD_LOCK = threading.RLock()
+_BUILD_STATE = threading.local()    # .depth > 0 on a thread while it reads a mode's catalogue (the lender bridge stands aside)
+
+
+def _catalogue_build_depth() -> int:
+    return getattr(_BUILD_STATE, "depth", 0)
 
 
 @contextlib.contextmanager
 def _catalogue_build():
     """Preset payloads are being read (a mode's catalogue, or the shared tree's first bootstrap, which parses every
     shipped preset): no read inside it consults or builds another mode's catalogue."""
-    global _CATALOGUE_BUILDS
-    _CATALOGUE_BUILDS += 1
+    _BUILD_STATE.depth = _catalogue_build_depth() + 1
     try:
         yield
     finally:
-        _CATALOGUE_BUILDS -= 1
+        _BUILD_STATE.depth -= 1
 
 
 def _build_presets_for_mode(mode: str) -> List[VisualizerPreset]:
@@ -1075,7 +1082,7 @@ def _build_presets_for_mode(mode: str) -> List[VisualizerPreset]:
 
 def _is_unbuilt(mode: str) -> bool:
     presets = _PRESETS.get(mode)
-    return presets is not None and len(presets) == 1 and _CATALOGUE_BUILDS == 0
+    return presets is not None and len(presets) == 1 and _catalogue_build_depth() == 0
 
 
 def get_presets(mode: str) -> List[VisualizerPreset]:
@@ -1083,12 +1090,13 @@ def get_presets(mode: str) -> List[VisualizerPreset]:
 
     The first call for a mode reads its folder (and only that mode's). A mode whose folder holds no readable
     preset raises :class:`NoAuthoredPresets` (nothing is cached as a failure: the next call reads again)."""
-    if _is_unbuilt(mode):
-        _rebuild_mode(mode)
-    try:
-        return _PRESETS[mode]
-    except KeyError as exc:
-        raise KeyError(f"unknown visualizer preset mode: {mode!r}") from exc
+    with _BUILD_LOCK:
+        if _is_unbuilt(mode):
+            _rebuild_mode(mode)
+        try:
+            return _PRESETS[mode]
+        except KeyError as exc:
+            raise KeyError(f"unknown visualizer preset mode: {mode!r}") from exc
 
 
 def catalogue_token() -> tuple:

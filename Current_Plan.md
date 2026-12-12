@@ -516,16 +516,12 @@ Checklist
   the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
   (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
   loopback to the main process exactly when the machine is busiest. The fallback is the designed, warned one; the
-  defect is that it never re-attempts the worker once it answers. Decide at the owner whether a late-answering worker
-  is adopted (the bounded fallback stays the floor); the four engine-worker tests that hit the same 6000 ms deadline
-  under load (13.2t's shader helper, 12 Dec) are this case.
-  - [ ] Its cause (`display/d1_run/20261212_8c_spectrum_card`, the helpers' test load only, no generator): the worker
-    spends 2.7 s starting, then `core/settings/visualizer_presets.py`'s `_build_all_at_import()` builds all nine modes'
-    presets at import (3.3-3.5 s) before it can answer a configure for one mode. The main side gives up at 6 s and
-    releases the mapping; the worker's late configure then fails with an ERROR traceback (`engine_worker.py:1017`,
-    `SharedMemory` not found) where a late answer to an ended session is stale, not an error. The main process pays
-    the same 3.3 s at its own import. Fix: a mode's presets are built on its first use (every reader goes through one
-    accessor; the import-time failure rule of 1C.1 holds), and a configure for a released mapping is logged stale.
+  defect is that it never re-attempts the worker once it answers. The worker no longer builds presets before its first
+  answer (merged 12 Dec); whether that alone keeps it inside 6000 ms under load is the lead's hidden take.
+- [ ] Startup (the lazy-preset audit, 12 Dec): the main process still builds all nine modes' presets on its main
+  thread inside `SettingsManager()` (`main.py:609` and `:870`, through `normalize_visualizer_section_mapping` and
+  `resolve_all_preset_indices_from_mapping`, `visualizer_preset_indices.py:217`), about 1 s of startup; normalising
+  needs each mode's Custom index, not its presets. Find whether a per-mode Custom index can be read without a build.
 - [ ] Side defect (tooling, 12 Dec): `tools/gpu_load_generator.py --profile game60` on an already busy machine took 102 s
   to calibrate, then achieved 0.4 fps at 4 % GPU (22 CPU workers at duty 0.95 starved its own frame loop): the reference
   load did not form, so that take is a CPU-starvation case, not game60. The generator must report a load that did not

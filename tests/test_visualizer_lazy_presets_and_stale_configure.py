@@ -190,3 +190,67 @@ def test_a_configure_that_fails_on_a_live_mapping_stays_an_error(caplog):
     assert reply.success is False and not reply.payload.get("stale")
     errors = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert len(errors) == 1 and errors[0].exc_info
+
+
+def _read_from_two_threads(mode):
+    import threading
+    start = threading.Barrier(2)
+    results: list = []
+
+    def read():
+        start.wait()
+        results.append(vp.get_presets(mode))
+
+    threads = [threading.Thread(target=read) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=20)
+    return results
+
+
+@pytest.fixture
+def slow_build(unbuilt_registry, monkeypatch):
+    """Every build takes a moment, so a second reader arrives while the first is still building."""
+    import time
+    inner = vp._build_presets_for_mode
+
+    def slow(mode):
+        time.sleep(0.3)
+        return inner(mode)
+
+    monkeypatch.setattr(vp, "_build_presets_for_mode", slow)
+    return unbuilt_registry
+
+
+def test_two_threads_reading_one_unbuilt_mode_both_get_the_built_list_from_one_build(slow_build):
+    mode = MODES[0]
+    results = _read_from_two_threads(mode)
+    assert len(results) == 2 and all(len(presets) > 1 for presets in results)
+    assert slow_build == [mode]                                   # built once, not once per reader
+
+
+def test_without_the_lock_a_second_reader_builds_again_negative_control(slow_build, monkeypatch):
+    import contextlib
+    monkeypatch.setattr(vp, "_BUILD_LOCK", contextlib.nullcontext())
+    mode = MODES[0]
+    _read_from_two_threads(mode)
+    assert slow_build.count(mode) > 1                             # the race the lock closes
+
+
+def test_a_read_inside_a_build_of_the_same_mode_does_not_recurse(unbuilt_registry, monkeypatch):
+    import contextlib
+    mode = MODES[0]
+    real_build = vp._catalogue_build
+    seen: list[int] = []
+
+    @contextlib.contextmanager
+    def reading_inside():
+        with real_build():
+            seen.append(len(vp.get_presets(mode)))                # inside the build: the seed, never a second build
+            yield
+
+    monkeypatch.setattr(vp, "_catalogue_build", reading_inside)
+    assert len(vp.get_presets(mode)) > 1
+    assert seen and set(seen) == {1} and unbuilt_registry.count(mode) == 1
+    assert vp._catalogue_build_depth() == 0
