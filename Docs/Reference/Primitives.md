@@ -577,7 +577,10 @@ These six are an **approved eventual integration backlog**, not candidate-only o
 Original-mode ports, Studio N5.8 and NF finish first; independent high-potential primitive harnesses can proceed on the
 non-blocking track. Every integration adds an optional mode feature, comprehensive canonical Studio appearance AND
 music-response controls, and a **NEW freely mutable demonstration preset**. The preset is human-authorable evidence, NOT
-a test input or golden; tests are built exclusively from synthetic data. The complete rendered-fidelity, reactivity,
+a test input or golden; tests are built exclusively from synthetic data. Each new Visualizer primitive
+gets its own dedicated preset in each host. Make its effect legible through distinct composition,
+material and lighting, with a matched on/off or quality comparison in the source harness. Existing
+presets and completed transitions remain untouched. The complete rendered-fidelity, reactivity,
 control and rejection contract for each is in the subsection "Approved demonstrations: admission contract and art
 direction" below. No new mode renderer, camera, clock, audio analysis lane or backend parity gate.
 
@@ -674,7 +677,10 @@ proof of reactivity. Operator signs off live music response and editable authore
 **The seven demonstrations**
 
 **1. Extruded Bubble: Kelp Cathedral (N6.7 mesh shaders if valuable, N6.2 geometry, N4.h shadows,
-existing N4.k shafts).** Build a genuine small underwater kelp habitat in the same scene coordinate
+existing N4.k shafts).** Use the operator-selected [Kelp Cathedral original](Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png)
+as the primary composition and fidelity target. Keep the dark rooted shelves, translucent blade edges, open
+turquoise water, surface caustics, refracted foliage and bubbles at multiple depths. Canopy Cut isolates
+directional shadows only. Build a genuine small underwater kelp habitat in the same scene coordinate
 frame as the bubbles: individually rooted and tapered curved stalks with physically attached
 fronds, coherent variation in height, spacing, branching, shape, leaf size, curl, translucency,
 surface normals, light interception and real depth/occlusion. Spatial composition should
