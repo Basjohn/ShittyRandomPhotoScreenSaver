@@ -296,6 +296,12 @@ Checklist
   - [ ] **The PAUSED indicator's look** (decision 5): text at 80 %, a rounded white border at 80 %, its thickness by
     resolution (6 px at 1080, 8 at 1440, 12 at 2160; one binding on the display's height, so no static fallback is
     needed). The look comes from the role `overlay.paused`, defaulting to it.
+  - [ ] **The resume glow** (operator, 12 Dec, design decision 13): as PAUSED starts to leave, by any route (the
+    Settings exit, Space, the context menu, the glyph, a cleared auto reason, the display's return), the PAUSED text and
+    its border (when the border is on) give one subtle glow that acknowledges the resume, then fade out with PAUSED,
+    never vanishing. It is optional and on by default, with an adjustable strength in the Accessibility PAUSE
+    section. It is driven at the indicator's one leaving edge, never per route. It costs nothing while paused or
+    unpaused: the glow animates only during the leave.
   - [ ] **Accessibility: a PAUSE section** (decision 10): the indicator's border (on/off, thickness with Scale With
     Resolution or a fixed size, colour, opacity, radius), font, font size, colour and Paused Opacity. Defaults are the
     look above; rows hide by condition. The user's values beat the theme role.
