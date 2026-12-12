@@ -276,6 +276,8 @@ Checklist
     loosened).
   - [ ] A third (13.5's audit, 12 Dec): `test_feeds_artwork_stays_inside_its_frame[grid]` and `[list]` fail on main
     under load (1 pass in 4 runs of the same command). Same fixer, same rule: find the race, never loosen a bound.
+  - [ ] A fourth (the wide gate, 12 Dec): `test_without_the_job_tree_a_suspended_child_is_orphaned_negative_control`
+    read the CREATE_SUSPENDED child's state as 'running' (`test_studio_worker_lifetime.py:145`); it passes alone.
 - [ ] 13.5 What 13.3 and 13.4 left (`engine/pause_owner.py` and the cover edge; paused main CPU 13.07 % to 0.61 %,
   `.artifacts/evidence/pause_owner/`; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5):
   - Abandonment Issues and Achievement Pulse go on the suspension edge.
@@ -673,9 +675,13 @@ Checklist
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, morning; `tools/agent_handover.py` lists the worktrees):
-  - The milestone wide gate runs from `.claude/worktrees/gate` (branch `gate/20261212`, main at `ca8afe305` plus a copy
-    of `release/native_module`), log `.artifacts/gate_20261212.log`; retire that worktree with the tool afterwards.
-    Its reds plus the reopened shape-instrument flake go to one Sonnet fixer with the exact list.
+  - The milestone wide gate (main at `ca8afe305`, `.artifacts/gate_20261212.log`): 29 of 32 batches. Reds:
+    - the threading policy against 13.2u's parent watch, fixed (an exemption with its reason, R-284);
+    - three load flakes, each passing alone: the shape-instrument press, the Feeds artwork frame
+      (`test_qtquick_artwork_frame_containment.py`), and the worker lifetime negative control
+      (`test_studio_worker_lifetime.py:145`, state read 'running' for a child created suspended).
+
+    The three flakes go to one Sonnet fixer with this list.
   - Helper branches, each audited independently before its `--no-ff` merge:
     - 13.2t's Settings and Studio open path (the Opus helper);
     - 13.2t's shader pack and floor images;

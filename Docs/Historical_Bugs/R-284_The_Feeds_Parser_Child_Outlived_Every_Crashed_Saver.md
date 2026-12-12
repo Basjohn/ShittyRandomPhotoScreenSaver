@@ -49,3 +49,7 @@ all four outlive the bound. Before the fix the first test fails on the parser ch
 
 Every multiprocessing child uses `parent_watch` (its own loop: `ParentWatch.wait_for`; a stdlib loop:
 `exit_with_parent`). A new kind of child is not done until it is in the probe.
+
+The 12 Dec wide gate found the parent watch's daemon thread against the threading policy
+(`tests/unit/test_policy_compliance.py`): the relevant set had not included the policy test. It is exempted there with
+its reason (no ThreadManager in a stdlib pool child, and the thread holds nothing).
