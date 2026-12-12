@@ -10,9 +10,8 @@ Live, ordered work only.
 
 **Operator sequencing (latest)**
 
-- Step 7 (Settings foundations and live Settings) closed 7 Dec; what only a visible native window can show is in 1B.14's
-  D1 session. Step 8's optimisations lead (8.W Waveform on Vulkan, then 8.V the Vulkan path's own cost), step 6 beside
-  them.
+- Step 8's optimisations lead (8.W Waveform on Vulkan, then 8.V the Vulkan path's own cost), step 6 beside them; what
+  only a visible native window can show is in 1B.14's D1 session.
 - Residual Linux distribution/provider work is owned by `Linux_Plan.md`.
 - Accepted reactivity stays closed unless the operator reports a new defect; no music-response changes are admitted.
 - An open question a test can answer is a box naming that test; one no test can answer is a Watchlist entry (section
@@ -21,7 +20,6 @@ Live, ordered work only.
 
 **Product sequence (23 Nov, reordered 29 Nov)**
 
-- The Vulkan-native core and the flip are done (operator, 29 Nov).
 - Order from here: the needed fixes and the optimisations, then a substantial operator-reviewed quality-of-life phase,
   then Reactive Liquid / Audio Melt Pool and Concrete Rain.
 - Distant SMP work and its foundation re-entry checks live only in
@@ -60,9 +58,6 @@ Live, ordered work only.
 
 ### Linux compatibility
 
-- The admitted native-core/WSL2 port slice is complete (operator, 4 Dec): the native module, transport and worker were
-  verified; the frozen products, DEB/AppImage paths and packaged identity were exercised; and the product ran visibly
-  under WSLg/software Vulkan.
 - [`Linux_Plan.md`](Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up) remains the sole owner of residual
   Linux distribution and narrow provider/functionality work (for example Flatpak/FUSE/release integration or
   provider-specific verification); none of that is a global gate for Settings.
@@ -81,9 +76,8 @@ Live, ordered work only.
 
 ### Architecture checklist
 
-- `Docs/Reference/Architecture_Checklist.md` (the 6 Nov audit, verified against source on 7 Nov): AC-01 to AC-12 are
-  landed; the AC-13 remainder and AC-14 to AC-16 are boxes in item 6. Nothing else in it is admitted until it appears
-  here.
+- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder and AC-14 to AC-16 are boxes in item 6. Nothing else
+  in it is admitted until it appears here.
 
 ### If you are the lead (orchestrator)
 
@@ -105,12 +99,6 @@ Live, ordered work only.
   (`Agent_Worktree_Rules.md`). Operator, 12 Dec: "if you need load when we don't have any remember we have --game60":
   a take that needs load while none runs uses game60 without a question card.
 
-#### State (29 Nov)
-
-- Native and registered on Vulkan: Spectrum, Spline Curve, Bubble, the Oscilloscope, Waveform, Extruded Bubble, Neon
-  Lake, Extruded Spectrum and Sphere.
-- The background family (presenter, backdrop, all 28 transitions) is native on both APIs and its Python route is deleted
-  (N5.2h). Sphere, the last port, is native and registered (T and C pass on both APIs).
 - Every port and optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T,
   C); per-mode tools are named in each mode's own guide.
 
@@ -151,16 +139,11 @@ Steps
      189 x 126 cells, plus 1.90 MB for `basin_mesh_points`; 23.69 and 30.29 MB for the larger painted-reach keys, up to
      eight kept); the renderer already holds the uploaded mesh, so the cache saves nothing per frame: drop it, keep one
      entry, or build a float32 array the upload takes directly.
-7. **Window motion for Settings and the Studio**: closed 8 Dec (operator: "Very good! Give Studio exit a slightly
-   longer fade 150ms and otherwise perfect. We can move on."). Owners: Spec.md "Window Motion" (the keys, Settings'
-   fade and slide), `Docs/Reference/Visualizer_Studio.md` section 4 (the Studio's reveal and fades, its exit 150 ms),
-   the study `Docs/Future_Work/Settings_Studio_Motion_Investigation.md`; the harness `tools/studio_harness.py`. Its
-   Linux proof is `Linux_Plan.md` Phase 2's Window Motion box.
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
    further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
      optimizations significantly." Waveform on Vulkan and the Vulkan path's per-frame cost lead step 8 (boxes 8.W and
-     8.V); the 29 Nov 4K figures for Bubble (88 %) and Extruded Bubble (95 %) are history.
+     8.V).
    - Every take records the saver's GPU % and GPU ms per frame (`usage_sampler`'s engine counters, as `preflip_pack`
      does) next to fps, and each mode gets a GPU budget box with its own root cause.
    - Operator, 29 Nov: no live or load session now ("pageantry", optimisations are known to be needed); first a targeted
@@ -216,77 +199,55 @@ Context
 Checklist
 
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
-  (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`). Attributed in 13.2t (lazy imports and the
-  surface's construction on the GUI thread, 1.0-1.4 s in every mode) and fixed with it: warm both where the user does
-  not wait.
+  (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`): lazy imports and the surface's construction on
+  the GUI thread, 1.0-1.4 s in every mode (attributed in 13.2t). Fixed with it: warm both where the user does not wait.
 - [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Waveform Studio's preview stalls 1.7-2.4 s right after it opens
-  (`[STUDIO] preview gap`, every Waveform run; no Sphere, Neon Lake or Extruded Spectrum run).
-  - Measured (12 Dec, `20261212_s131_dedup_*`): the hidden host is cleared. It is made in 123 ms, 4 s after the gap
-    (`[CAPTURE] hidden host made at the first capture: 3840x2160 in 123 ms`).
-  - Attributed (12 Dec): the hidden harness with `--gui-stall-stacks` (`20261212_*_s132t_attr_*`; Waveform three times
-    with Feeds on and three with every Feeds widget off, Sphere twice).
-    - Feeds is cleared on this path. With it off, Waveform stalls as with it on: 13 stalls against 13-16, the longest
-      1.2-1.4 s either way.
-    - Caveat: the pause owner now stops provider fetches during a Settings session, so Feeds reached its gate 4 times
-      a run, against 120 before the merges.
-  - What the GUI thread does, by stack:
-    - Every mode's first Studio open, 1.0-1.4 s: lazy imports on the GUI thread, then the surface's construction
-      (`ui/studio/surface.py:142`, `controller.open` `:1720`), then Qt's own work in the event loop. This is 13.2s's
-      open.
-    - Waveform only, 0.85 s at the workspace switch: `_rebuild_inspector` (`ui/studio/controller.py:534`), then
-      Waveform's ribbon dynamics replaying history on the GUI thread. That is the 33-frame replay
-      (`core/waveform_ribbon_dynamics.py` `advance`, `_advance_bands` and `snapshot`; `core/ribbon_ring.py`).
-    - Waveform only, 0.39 s: the native route's shader pack and program
-      (`rendering/quick/visualizer/native_route.py:197`, `:534`) and the floor images' decode
-      (`rendering/quick/scene3d/waveform_plan.py:92-101`).
-    - Settings' open, 0.41 s: the theme catalog loads theme files in the dialog's constructor
-      (`ui/settings_theme_catalog.py:203`, `ui/settings_theme_io.py:393`). Then the Visualizers tab's build, 0.37 s
-      (`ui/tabs/visualizers_tab.py:224`).
-    - Each Studio commit, 0.25-0.27 s:
-      - the settings snapshot's hydration reads (`visualizers_tab.py:534` through `settings_link.snapshot`);
-      - the save's store publication (`core/settings/settings_manager.py:1579-1595`).
-  - Fix at the owners, largest first:
-    - [~] Waveform's Studio replay is spread over frames (lead, 12 Dec): the preset tiles' private evaluator replays
-      its 3 s within the Studio's frame budget and answers `PREVIEW_PENDING` until it lands, the tile keeping its
-      swatch (`ui/studio/waveform_adapter.py` `_preview_frame`, the controller's `_serve_preview`; rule in
-      `Docs/Reference/Visualizer_Studio.md` → Previews). The frame is the one-shot replay's, byte for byte, and the
-      dynamics are untouched (`tests/test_studio_preview_pacing.py`, negative control: all three fail on the old
-      code). Left: the stall re-measure on a calm machine.
-        - [~] Landed with R-286 (`c3e2a2cf0`, 12 Dec), each left only to the calm re-measure: the Studio's shared
-              modules
-      and the stored mode's adapter are imported at Settings' idle, one step a slice (`ui/studio/warm_up.py`; closes
-      13.2s once measured); the theme catalogues leave the dialog's constructor (read at its idle in 25 ms slices);
-      the Visualizers tab's first visit builds and styles once. Indicative hidden Sphere before and after: the
-      Settings-open stall 1071-1172 to 886 ms, the first Studio open 1216-2010 to 1119 ms.
-    - The commit path's reads and publication are measured per call, then cut where they repeat.
-
-    Each fix is proven by the same runs, comparing stall counts and lengths.
+  (`[STUDIO] preview gap`, every Waveform run; no Sphere, Neon Lake or Extruded Spectrum run). The hidden host is
+  cleared (made in 123 ms, 4 s after the gap) and so is Feeds (the stalls are the same with every Feeds widget off).
+  Evidence: the hidden harness with `--gui-stall-stacks` (`20261212_*_s132t_attr_*`). What the GUI thread does:
+  - Every mode's first Studio open, 1.0-1.4 s: lazy imports, then the surface's construction
+    (`ui/studio/surface.py:142`, `controller.open` `:1720`), then Qt's own work in the event loop (13.2s).
+  - Waveform only, 0.85 s at the workspace switch: `_rebuild_inspector` (`ui/studio/controller.py:534`), then the
+    ribbon dynamics replaying history on the GUI thread (the 33-frame replay: `core/waveform_ribbon_dynamics.py`
+    `advance`, `_advance_bands`, `snapshot`; `core/ribbon_ring.py`).
+  - Waveform only, 0.39 s: the native route's shader pack and program (`rendering/quick/visualizer/native_route.py:197`,
+    `:534`) and the floor images' decode (`rendering/quick/scene3d/waveform_plan.py:92-101`).
+  - Settings' open, 0.41 s: the theme catalog loads theme files in the dialog's constructor
+    (`ui/settings_theme_catalog.py:203`, `ui/settings_theme_io.py:393`); then the Visualizers tab's build, 0.37 s
+    (`ui/tabs/visualizers_tab.py:224`).
+  - Each Studio commit, 0.25-0.27 s: the settings snapshot's hydration reads (`visualizers_tab.py:534` through
+    `settings_link.snapshot`) and the save's store publication (`core/settings/settings_manager.py:1579-1595`).
+  - Fix at the owners, largest first; each fix is proven by the same runs, comparing stall counts and lengths:
+    - [~] Waveform's Studio replay is spread over frames: the preset tiles' private evaluator replays its 3 s within the
+      Studio's frame budget and answers `PREVIEW_PENDING` until it lands, the tile keeping its swatch
+      (`ui/studio/waveform_adapter.py` `_preview_frame`, the controller's `_serve_preview`; rule in
+      `Docs/Reference/Visualizer_Studio.md` -> Previews; `tests/test_studio_preview_pacing.py`). Unaccepted: the stall
+      re-measure on a calm machine.
+    - [~] R-286's warm-up: the Studio's shared modules and the stored mode's adapter are imported at Settings' idle
+      (`ui/studio/warm_up.py`; closes 13.2s once measured), the theme catalogues are read at the dialog's idle, the
+      Visualizers tab's first visit builds and styles once. Unaccepted: the calm re-measure (indicative hidden Sphere:
+      the Settings-open stall 1071-1172 to 886 ms, the first Studio open 1216-2010 to 1119 ms).
+    - [ ] The commit path's reads and publication are measured per call, then cut where they repeat.
   - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
     attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
     the deliberate maximum the product captures, or remake it at idle.
-- [~] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` was flaky under load. Cause: the core
-  primes a build's pipeline units on its job thread and draws nothing until the last is made, so the first drawn frame
-  of a bind fell at a different input on each path (the tool's fault, not the product's; `sync_present` is cleared).
-  Fixed in the tool (R-285, `efb987e50`): after a bind's first frame it waits on a sleeping local event loop until the
-  core reports nothing priming, raising after 60 s. Left: one `waveform_ribbon` difference in 4 loaded copies, and one
-  `sphere` difference in the stream merge's 302-file chunked run (`..._at_non_default_settings[sphere]`: digests
+- [~] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` is flaky under load: the worker and
+  in-process paths differ by one whole frame at a varying index on a varying mode (regions, frame counts and logical
+  digests equal; the hidden OpenGL production scene draws it). The tool's own fault is fixed (a bind's first frame
+  waits until the core reports nothing priming); what remains is unexplained: one `waveform_ribbon` difference in 4
+  loaded copies and one `sphere` difference in the 12 Dec chunked run (`..._at_non_default_settings[sphere]`: digests
   identical, pixels first differing at drawn frame 3; `logs/pytest_chunked/20261212_095309_f396ecee`, batch 15). Both
-  pass alone and both are unexplained (the prime wait was satisfied). It recurs under load, so it is the next side
-  defect to chase. History (merged from two 7-8 Dec boxes): one whole frame differed between the worker and in-process
-  paths at a varying index (1, 3, 7, 73) on a different mode each time (oscilloscope, bubble, extruded_spectrum, sphere,
-  shockwave_grid, waveform_ribbon), regions, frame counts and logical digests equal; it predates step 6 and draws on the
-  hidden OpenGL production scene. Find which path draws a frame from another input at the harness's frame edge
-  (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion.
+  pass alone. It is the next side defect to chase: find which path draws a frame from another input at the harness's
+  frame edge (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion.
 - [ ] The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
 Context
 
-- Survey evidence: `.artifacts/evidence/native_core/gpu_4k_survey/20261129_survey/` (`findings.json`). Vulkan, Display 1
-  (60 Hz), the expanded card at 3840x2160, GPU ms a frame (median): Neon Lake 6.73, Extruded Bubble 6.69, Bubble 5.23,
-  Waveform 3.93, Spline Curve 1.40, Oscilloscope 0.66, Spectrum 0.26, Sphere 0.14, Extruded Spectrum 0.08; the canonical
-  card costs 3.5-4.5x less for the heavy four.
+- Survey evidence (29 Nov): `.artifacts/evidence/native_core/gpu_4k_survey/20261129_survey/` (`findings.json`; Vulkan,
+  Display 1, the expanded card at 3840x2160): the canonical card costs 3.5-4.5x less for the heavy four. Current figures
+  are in 8.W, 8.3 and the attribution below.
 - The hole is architectural, not one mode's (operator, 29 Nov: "a huge architectural hole/leak in our performance"):
   each heavy mode draws its whole scene at full 4K at a cost a 4090 should not need, Neon Lake into a 4x-multisampled
   target with three colour outputs.
@@ -305,7 +266,6 @@ Context
   records GPU ms, GPU %, clock and fps before and after on D1, under whatever load runs.
 - The boxes below follow reward (operator, 7 Dec: "Waveform and Neon Lake currently perform the worst"): 8.W, then 8.3
   (Neon Lake's scene cost), then 8.V.
-  Step 6's pipeline warm-up (ABI 59) changed neither mode's per-frame cost: it moves a switch's compiles only.
 - **Attribution (lead, 7 Dec; D1, idle, expanded card at 3840x2160, `anything_mixed2`, Usu wallpaper; Qt's whole frame
   under `--gpu-pass-timing` and PresentMon, Tooling.md 4.1; `display/d1_run/20261207_w8b_*`):** both heavy modes draw
   86.6-89.6 a second at idle (Waveform 86.6, Neon Lake 89.6; 29 Nov: 52.6 and 63.1). Per frame at 2.4-2.8 GHz: Neon
@@ -325,153 +285,49 @@ Context
     fullscreen/geometry checks remain separate.
   - L/P/T/C remain separate; timing evidence for new affected changes follows the same guide, without reopening accepted
     proofing or adding trace-disabled overhead.
-- **Accepted Bubble GPU baseline:** the tile pass and the lead's nvidia-smi pairs are landed (30 Nov); the native Vulkan
-  audit's H7 owns the evidence. No outstanding tile-pass implementation, merge or baseline run.
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized hidden
   host, the json and per-key settings residuals.
 
 Checklist
 
-- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched: (a) its GPU cost, the surface 3.53 ms a frame
-  at 4K expanded (7 Dec attribution above; 3.93 in the 29 Nov survey), cut exactly first. Split (8 Dec, hidden host, no
-  display: `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, item 3812x2132, 240 frames
-  from input 1200; `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median, the units 3.72:
-  the floor 1.69, its pre-pass 0.56, the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the rest under 0.1
-  each. The floor and its pre-pass are 60 %: the first exact cut is there. The floor by variant (8 Dec, same take,
-  attribution only, the source restored and the packs rebaked byte-identical;
-  `w8_waveform_cost/20261208_floor_variant_*`): of its 1.70 ms the albedo grain (two anisotropic reads) is 0.38, the
-  broad slope (two anisotropic reads) 0.39 plus 0.11 in the pre-pass, the ground light 0.15, the fog volume read twice
-  0.015 (noise: not worth a change); the rest (~0.8: the ray hit, the mist, the 4x-sample writes) stays. Next: the
-  grain, the slope and its rise are view-fixed (world position and its screen gradients only), so with the camera still
-  they are the same every frame: cache them per pixel in a single-sample 32-bit float target re-drawn only when the
-  camera, the item size or the preset changes, and read them back (exact: the same arithmetic, stored at full
-  precision). Up to ~0.85 ms of 3.56 at 4K; first the camera's motion in the saver (no per-frame drift in
-  `scene3d/waveform.py` or `waveform_plan.py`; confirm in the native route: a camera that moves every frame makes it a
-  no-op). The yielding floor (`waveform_ribbon_floor_give`, off by default) moves the hit point with the music: with it
-  on, the cache holds only where no dent reaches, or stays off. The camera (8 Dec): `waveform_camera` is the settings,
-  the card's framed view and the zoom only, so it holds between frames in the saver unless Auto-Zoom is on (its zoom,
-  and Follow Pulse's truck, move the view every frame; the cache is then off, below). The core work it needs: a
-  single-sampled target of four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across
-  frames, and its pass drawn only when its key changes (camera, item size, the floor's recipe values) without the target
-  being cleared on the frames it is skipped. Read 8 Dec (`mode_content.cpp`, the record loop): a scene target's first
-  run of every record begins and clears it even when its passes' `when` skips their draws, so today no target keeps
-  content across records. Landed 8 Dec: ABI 60 (`Native_Port_Playbook.md` owns the rule): a target declaring
-  `"persistent": "<record u32 key>"` (single-sampled, no mips, no `previous_frame`, not a cube, its passes one run of
-  draw passes without `when`) has that run kept whole (no begin, no clear) while it holds its last drawn run (the same
-  build, allocation generation and content size) and the key equals the value it was drawn at, and drawn whole
-  otherwise; a run with a missed draw holds nothing. Keyed by value: the first form (c8c953ca, a `when` flag) passed its
-  round (`native_core/n5_6/20261208_w8_persistent`) but lost a change when a newer record replaced the flagged one
-  before a draw (found designing the cache pass; its audit agreed). The keyed module 97fc53f1 passes the focused tests
-  (62) and `eb_core_check.py --rounds persistent skip` on OpenGL and Vulkan, validation clean
-  (`native_core/n5_6/20261208_w8_persistent_keyed`). The floor cache landed 8 Dec on it: `FLOOR_FRAGMENT` writes the
-  grain (rgb) and rise into four r32f attachments of `floor_cache` (`SRPSS_FLOOR_CACHE`, pass files
-  `waveform_floor_cache.vert`/`.frag`, the floor's block shared whole) and the floor reads them by `texelFetch` at
-  `gl_FragCoord` (`uFloorCache`, samplers 9-12; the Python renderer leaves it 0). The switch and the key are the
-  record's (`waveform_native_schema.project`, `floor_cache_key`: a crc32 of the values the pass reads): on only while
-  the camera holds (zoom exactly 1 and truck exactly 0: Auto-Zoom moves the view every frame, where a cache is redrawn
-  every frame, +1.2 ms at 4K) and the yielding floor is off; off, the key is 0 (one draw, never read). Six of seven
-  shipped presets and the defaults have both off; the acceptance fixture has both on. VRAM 16 bytes a pixel (~130 MB at
-  4K). Still camera at 4K: the floor 1.008 -> 0.591 ms median (-41 %), the cache kept; fidelity: the moving camera
-  identical to native-before at 4K and 1080, the still camera speckle only (1-2 pixels a frame, 1 LSB, in 8 and 6 of 60
-  frames: the two variants' float rounding; the same delivery with the cache off is identical), OpenGL against Vulkan
-  PASS both ways (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Audited 8 Dec (e47764e1f): the
-  key gains `uFlat` (the pass returns before writing on a flat floor), and
-  `test_the_floor_cache_key_covers_every_value_its_pass_reads` traces the pass's code against `FLOOR_CACHE_INPUTS`, each
-  exemption named. Limit (`floor_cache_key`'s docstring): the maps enter by path only and the core holds a kept run
-  across a texture upload, harmless while they are fixed assets; a map that becomes a setting needs the held run to
-  carry its textures' generation first. (b) [~] Waveform's first entry off the GUI thread (step 6, 8 Dec):
-  `waveform_plan` owns `SCENE_SAMPLES`, `BURST_QUAD` and `floor_vertices`, so the native route never imports the GL
-  renderer (its Waveform imports ~0.7 s cold -> 0.11 s), and `native_route.prepare_mode` (`MODE_PREPARE`: the record's
-  modules and the floor maps' decode) runs on the app's IO pool from the activation request, the decode taken once by
-  `floor_images`. D1 (devcurve, eight switches, recorded music): Waveform's entry largest swap gap 945 -> 963 ms,
-  unchanged, because the gap was never GUI work (attributed 8 Dec, below); the GUI stall stacks lose the 207 ms import
-  stall in `waveform_program`, and the whole scene's worst frame at the entry (PERF_HUD `dt_max_ms`) 302 -> 170 and 127
-  ms (single runs). Kept, not reverted: once the priming hold below is gone, these ~0.2-0.4 s of GUI work (the floor
-  decode 120-220 ms, the imports) would sit on the entry's critical path. Not accepted until a D1 entry run after the
-  hold's fix.
-  - [~] Audited 8 Dec (Opus Medium, lifecycle); fixed the same day. M1: an abandoned Waveform request held its
-    decoded floor maps (~25 MB) until the next Waveform entry. M2: a fill that ran after its send decoded the
-    maps a second time and held them. Now one reservation (`rendering/quick/scene3d/waveform_prefetch`,
-    standard library only, so the GUI thread's cost at the request is the reservation) settles who decodes through
-    its `Future`: the send cancels a pending one and decodes itself, waits for a running one, uses a done one whose
-    key is its floor; a cancelled fill does nothing. The owner releases what it prepared at its first idle sync
-    (committed or abandoned) and at retire (`release_preparations`); another mode's request drops it as before.
-    Tests: `tests/test_native_waveform_route.py` (taken once and waited in flight; a send overtaking the queue, the
-    late fill a no-op; release and supersede; the owner's idle release). L1, accepted: with two displays, one
-    owner's request or release drops another display's Waveform reservation; that send then decodes on the GUI
-    thread, as before step 6 (no leak, no double decode).
-  - Attribution (8 Dec, D1; tools and README in `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`:
-    a per-process import trace, a 10 ms GUI-thread sampler, the frame trace's events per switch). During Waveform's
-    810 ms gap Qt renders the scene throughout (~110 fps), the worker publishes, the GUI sends every update; only
-    `native_visualizer_draw` stops. The GUI thread sits in Qt's event loop (no Python run over 30 ms). The cause is a
-    designed hold: `waveform_frame_ready` holds every frame until the ribbon's model is `ready`, and
-    `WaveformRibbonModel` primes its 256-knot idle history 4 knots a logical step (`core/waveform_ribbon_dynamics.py`,
-    "a bounded activation preparation step"): 64 steps x 11.11 ms = 711 ms held, for 74 ms of CPU in all (worst
-    step 14 ms, the first). The render side is not it (`native_warm`: 29 pipelines created in 8.7 ms, primed 31.7).
-  - [~] The priming hold (step 6; the operator's go-ahead 8 Dec, superseding the Waveform performance note's "do not
-    retune priming"): `PRIME_KNOTS_PER_STEP` 4 -> 32, so a new model is ready after 8 logical steps (~89 ms) instead
-    of 64 (711 ms). Not all at once: the model is built inside the first logical step (the frame runtime's `advance`),
-    so the whole history there would be one ~58 ms step; 32 knots cost 7.3 ms a step here (0.23 ms a knot), inside the
-    11.11 ms step. A fixed count, never a time budget (replays and the worker's identity gates need the same steps
-    primed on every machine). The same knots in the same order (the idle history is a function of the index alone),
-    and the model's state at `ready` is the same, so the live reaction to music is unchanged from there (test: the
-    same live inputs after either priming give equal snapshots); replays that start at activation draw from their
-    8th input, not their 64th (their undrawn priming inputs 63 -> 7). Built 8 Dec
-    (`test_the_priming_rate_changes_only_when_the_model_is_ready`: 64 -> 8 steps, the same history, equal live
-    snapshots, a control; the 809 Waveform and ribbon tests green). D1, all nine modes switched in turn
-    (`visualizers/devcurve/live_check/20261208_priming32_all_modes_d1`): Waveform's entry gap 963 -> 409 ms, its
-    switch 1599 -> 1060 ms; the others as before (sphere 88, Extruded Spectrum 95, Neon Lake 248, EB 299, spectrum 71,
-    oscilloscope 87, bubble 102, devcurve 85). What remains of Waveform's is no GUI work (no GUI-thread Python run of
-    30 ms) but Qt's own render pass stalling 248 ms at the program change, the Neon Lake/EB class (the box below).
-    Audited 8 Dec (Sonnet): sound (priming returns before time advances; nothing reads the old rate). Onsets are now
-    admitted from the 8th step, not the 64th (the intended gain; the model's reaction from ready is unchanged); three
-    tests that primed a fixed 64 steps now prime until ready.
-  - [~] PyOpenGL contamination of the native path (operator 8 Dec: "improving architecture, not leaving debt"). The D1
-    import trace over all nine modes (`visualizers/devcurve/import_trace/20261208_gl_importers_all_modes_d1`, every
-    module that imports PyOpenGL logged even when already loaded): the 2D modes (spectrum, oscilloscope, bubble,
-    devcurve), Sphere, Neon Lake and the worker process import none; the app's startup loaded `OpenGL.GL` through
-    Extruded Bubble's native shaders (`gl_programs.extruded_bubble_program` taking GLSL from `scene3d.defocus`,
-    `probe` and `target`, which imports `shafts`: 285 ms on the GUI thread, 1.1 s cold), so every later import was
-    free; Extruded Spectrum's values imported `scene3d.shadows`, Waveform's eight `scene3d` GL modules, and EB's and
-    Neon Lake's values `scene3d.target._bucket` and `shafts`. Built 8 Dec: every GL-free definition the native path
-    read moved to a GL-free owner, the GL modules importing it back (their GL classes, tests, tools and labs
-    unchanged): the scene target's emission/OIT text -> `gl_programs/scene3d.py`; `gl_programs/scene3d_defocus.py`,
-    `scene3d_probe.py` (text, tap count, face rotation and projection), `scene3d_shafts.py` (the shafts' source,
-    GLSL and program declarations, their names public); `scene3d/shadow_geometry.py`; `scene3d/ribbon_values.py`
-    (`RibbonValues`, grade, sweep, bursts' values); `scene3d/waveform_values.py` (floor give, fog volume, pulse rim,
-    colour grade, field values). EB's and Neon Lake's values read the native bucket owner
-    (`native.scene_targets.bucket_pixels`, the same rule) instead of the Python renderer's private `_bucket`.
-    Guard: `tests/test_native_path_gl_free.py` (every import, function-local ones too, under the native path's roots
-    against the modules that load PyOpenGL at module level, transitively; a control). Proof: importing EB's, Neon
-    Lake's, Extruded Spectrum's and Waveform's native paths and `native_route` leaves `OpenGL.GL` unloaded; layer L
-    identical to the store for six modes and EB's full set (`native_core/step6_gl_split/20261208_store_l_<mode>`;
-    Waveform's store is the side defect below); EB's packs 38/38 current, the split byte-identical. The chunked suite
-    (8 Dec): every red attributed and fixed but the boxed render-parity race (its own box), among them step 6's own
-    prefetch thread, which `test_policy_compliance` refused as a raw `threading.Thread`: `prepare_mode` now runs on
-    the app's ThreadManager IO pool (the owner keeps the manager `configure` gives it; none, nothing is prepared),
-    and a request for another mode drops an untaken preparation (`MODE_DISCARD`: a superseded Waveform request held
-    its decoded floor maps until the next Waveform entry; a test's leftover found it).
-    Audited 8 Dec (Sonnet): moved code identical, the bucket rule equal, no import cycle; the guard's analysis
-    hardened from its findings (a package's relative imports anchor at the package, an import names its parent
-    packages, module-level `try`/`if` imports count; controls for each). Pending: a D1 run of all nine modes with
-    the importer trace (startup without `OpenGL.GL`).
-    PyOpenGL's remaining consumers, statically audited 8 Dec: `gl_error_policy` imports the bare package (its
-    flags); `mip_chain` and `offscreen_target` import `OpenGL.GL` inside the functions that call GL; the modules
-    that load it at import are `scene3d`'s Python GL renderer (15, `target` among them), which nothing outside
-    `scene3d` reaches any more, the registries' string-named `scene3d` modules included. The one runtime path
-    left, fixed: the photo transitions' `native_scene.motion_geometry` read `scene3d.target._bucket`, loading
-    PyOpenGL at a motion-blurred 3D run's first frame; it reads `native.scene_targets.bucket_pixels` (the same
-    rule, pinned by `test_native_scene_targets`), and the guard covers `native_scene` and `native_background`.
-    Whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses) stays open.
+- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched. Baseline (8 Dec, hidden host,
+  `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, 240 frames,
+  `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median: the floor 1.69, its pre-pass 0.56,
+  the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the rest under 0.1 each.
+  (a) Its GPU cost: the floor cache (a keyed persistent target, ABI 60, `Native_Port_Playbook.md`) cuts the still-camera
+  floor 1.008 -> 0.591 ms at 4K (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). It is on only
+  while the camera holds (zoom exactly 1, truck exactly 0, since Auto-Zoom moves the view every frame and a cache
+  redrawn every frame costs +1.2 ms) and the yielding floor is off; the key (`waveform_native_schema.project`,
+  `floor_cache_key`) covers every value its pass reads. Limit (`floor_cache_key`'s docstring): the maps enter by path
+  only and the core holds a kept run across a texture upload, harmless while they are fixed assets; a map that becomes
+  a setting needs the held run to carry its textures' generation first. The rest of the floor (~0.8 ms: the ray hit, the
+  mist, the 4x-sample writes) and the other passes above are the remaining cost.
+  (b) [~] Waveform's first entry off the GUI thread (step 6): `waveform_plan` owns `SCENE_SAMPLES`, `BURST_QUAD` and
+  `floor_vertices`, so the native route never imports the GL renderer; `native_route.prepare_mode` (`MODE_PREPARE`: the
+  record's modules and the floor maps' decode) runs on the app's IO pool from the activation request, the decode taken
+  once by `floor_images`; one reservation (`rendering/quick/scene3d/waveform_prefetch`) settles who decodes
+  (`tests/test_native_waveform_route.py`). Accepted limit: with two displays one owner's request or release drops
+  another display's Waveform reservation, and that send decodes on the GUI thread. Unaccepted: a D1 entry run after
+  the priming fix below (single runs showed the entry's worst frame 302 -> 170 and 127 ms).
+  - [~] The priming hold (the operator's go-ahead 8 Dec): `PRIME_KNOTS_PER_STEP` 4 -> 32, so a new Waveform model is
+    ready after 8 logical steps (~89 ms) instead of 64 (711 ms). A fixed count, never a time budget; the same knots in
+    the same order, so the reaction from ready is unchanged
+    (`test_the_priming_rate_changes_only_when_the_model_is_ready`). D1, all nine modes
+    (`visualizers/devcurve/live_check/20261208_priming32_all_modes_d1`): Waveform's entry gap 963 -> 409 ms; what
+    remains is Qt's own render pass stalling 248 ms at the program change, the Neon Lake/EB class (the box below).
+  - [~] PyOpenGL out of the native path (operator 8 Dec: "improving architecture, not leaving debt"): every GL-free
+    definition the native path reads lives in a GL-free owner, the GL modules importing it back; the guard is
+    `tests/test_native_path_gl_free.py`; `native_route` and the four 3D native paths leave `OpenGL.GL` unloaded.
+    Pending: a D1 run of all nine modes with the importer trace (startup without `OpenGL.GL`; the tracer is
+    `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`). Whether PyOpenGL can leave the product (the Python
+    renderer's tools, labs and harnesses) stays open.
   - [ ] Neon Lake and Extruded Bubble entries (D1): the native draw pauses ~265 ms and Qt's own render pass ~145 ms
     (`quick_before_rendering`), a render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and
     48 in 11.3 ms, so not pipeline creates); attribute it inside the core's program change (target allocation, texture
     and mesh uploads, first records) before any fix.
-  Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`, `20261208_import_trace_all_modes_d1`,
-  `visualizers/extruded_bubble/live_check/20261208_step6_waveform_entry_stacks*_d1`,
-  `20261208_waveform_entry_gui_samples_d1`. (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6
-  on 29 Nov), the operator's yes for `--load game60` first, any fix at the route's owner, never the publication rate,
-  swap interval or pacer. Fidelity by stored digests, reactivity by the store compare.
+  Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`. (c) its draw rate under a game's load (86.6 a
+  second at idle on 7 Dec), the operator's yes for `--load game60` first, any fix at the route's owner, never the
+  publication rate, swap interval or pacer. Fidelity by stored digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
@@ -495,25 +351,13 @@ Checklist
     Remaining in 8.V: the GUI thread's other native work per frame (polish, animations, sync; about 0.4 ms) is Qt's
     frame too. 8.V's next candidates are outside the frame: per-frame work our owners do that repeats with unchanged
     inputs, found with WPR native stacks (`tools/scheduler_trace_capture.py`; the machine has elevation).
-- [ ] 8.C The Expanded Visualizer covering a display. Re-measured by the lead, 12 Dec, with `d1_run --cpu-attribution`
-  (hidden, D1, Spectrum, 15-55 s after the reveal; `display/d1_run/20261212_8c_spectrum_covered_b` with
-  `anything_mixed2`, `_noclip` with the live loopback). The main process is at 22.4-23.0 % of a core (the sampler's own
-  3.4 % included) at 79.5-89.5 frames a second, about 2.2 ms a frame:
-  - the GUI thread 11.8-12.2 %, with under 1 % of its samples in Python (the rest is Qt's own frame work in C++);
-  - Qt's render thread 6.0-6.1 %;
-  - the worker's wake listener 0.6 %.
-
-  13.4's 75-77 % (`pause_owner/{before,after}_covered`) does not reproduce, with or without the clip; those runs shared
-  the machine with GPU test batches. Covered against card (the lead's retake, 12 Dec, after the worker fix; hidden on
-  the primary with Display 1 off, Spectrum, `anything_mixed2`, about 93 frames a second;
-  `display/d1_run/20261212_8c_retake_{covered,card}`; usage samples 30-75 s): both stayed on the engine worker.
-  - Covered: the app at 41-44 % of a core, the main process at 21-26 % and the worker process at 18-19 %.
-  - Card: the app at 49-58 %, the main process at 30-39 % and the worker process at 18-19 %. The photo scene renders
-    beneath the card (Qt's render thread at 13.1 % against 5.7 %), and the IO pool loads images (4.6 %).
-
-  At 1440p, covering a display costs less than the card. That is not the 4K case 8.C is about: 13.4's 75-77 % was
-  taken on Display 1 at 4K, and covered_b's 22-23 % main process (4K, before the worker fix) has no 4K card or
-  worker figure beside it. What is left:
+- [ ] 8.C The Expanded Visualizer covering a display. Measured 12 Dec with `d1_run --cpu-attribution` (hidden, Spectrum,
+  `anything_mixed2`, 15-55 s after the reveal; `display/d1_run/20261212_8c_spectrum_covered_b`): at 4K the main process
+  is at 22.4-23.0 % of a core (the sampler's 3.4 % included) at 79.5-89.5 frames a second, about 2.2 ms a frame: the GUI
+  thread 11.8-12.2 % (under 1 % of its samples in Python, the rest Qt's own frame work), Qt's render thread 6.0-6.1 %,
+  the worker's wake listener 0.6 %. 13.4's 75-77 % does not reproduce (those runs shared the machine with GPU test
+  batches). At 1440p covering costs less than the card (the app 41-44 % of a core against 49-58 %, the photo scene
+  rendering beneath the card; `display/d1_run/20261212_8c_retake_{covered,card}`).
   - Open, not blocking (operator, 12 Dec): retake covered against card at 4K on Display 1 (hidden) once it is back, same
     shape, with the worker's CPU.
   - The worker process's steady 18-19 % of a core in both cases (its logical tick, compute lanes and loopback) is the
@@ -609,36 +453,18 @@ Checklist
     versus tier-derived sample requests, compare 2x against 4x for the operator, and preserve exact old Auto behaviour
     before any default change. Switching methods preserves the user's last subordinate choice for each method but never
     makes Native MSAA and temporal reconstruction simultaneously effective on the same scene input.
-    - [~] 2x against 4x, looked at (8 Dec, the operator's question; evidence `visualizers/msaa_2x_vs_4x/20261208`,
-      Vulkan and OpenGL, a runtime-patched variant, no product change). Nothing assumes four samples (the per-sample
-      shaders loop on `uSamples`/`gl_SampleID`; `scene_targets.cpp` clamps the request); the Vulkan NaN resolve was
-      only ever the rejected fast clear. 4x against 2x: EB 0.36 % of pixels at 1440p, 0.17 % at 4K, scattered
-      glow speckle, silhouettes shader-antialiased; Neon Lake 2.2 % and 1.9 %, dotted 1-pixel steps on the shore
-      and horizon, and 1x is barely further (2.3 %): its edges are mostly the ray-marched surface, which MSAA does
-      not touch. The operator: "no noticeable loss". Sources: the tier (`scene3d.py:83,85`, High 4, Balanced 2)
-      for EB, Neon Lake and Sphere; Extruded Spectrum the tier's count x2 under Smooth Edges; Waveform a fixed 4
-      (`waveform_plan.py:39`, D14 choice D); Oscilloscope 1. Next: the GPU cost per mode at 4K, 4x against 2x and
-      1x on a quiet GPU (gpu_frame with PresentMon GPUBusy; the 15 Nov figure, 0.4-0.6 ms for 4x over 1x, was
-      a plane, not EB's per-sample OIT resolve or Neon Lake's three-output target), then the default with the
-      operator.
     - [~] 2x is the visualizers' most (the operator, 8 Dec: "even just going to 2x MSAA maximum would be a gain if
-      nothing breaks"; rule: `Docs/Future_Work/Native_Core_P3_Decisions.md` D14 point 7's amendment). Landed:
+      nothing breaks"; rule: `Docs/Future_Work/Native_Core_P3_Decisions.md` D14 point 7's amendment):
       `scene3d.SCENE_SAMPLES_MAX` 2, enforced by `scene_samples`; High's `overlay_samples` 2 (EB, Neon Lake, Sphere);
-      Waveform's fixed 2; Extruded Spectrum's Smooth Edges the tier's count on, single-sampled off (a factor under a 2x
-      cap had no effect). Transitions keep their Antialiasing choice. Checked first (`more/` beside the first evidence):
-      no mode breaks; Sphere, Waveform and Extruded Spectrum (from 8x) slightly softer, dotted edge pixels; Waveform's
-      edge-on sheets continuous at 2x. 4K Vulkan, whole frame (`native_stream_cost`, hidden host): EB 7.30 -> 7.01 ms,
-      Neon Lake 3.11 -> 2.76, Waveform 3.59 -> 3.22, Extruded Spectrum 0.186 -> 0.102 (from 8x), Sphere 0.229 -> 0.203;
-      three runs ramped their clock (relative figures). Stores re-baselined with this reason: Extruded Spectrum's L and
-      P (25 runs, 8 Dec, `visualizers/extruded_spectrum/store/20261208_msaa2x`). EB's L and P (13 runs,
-      `visualizers/extruded_bubble/store/20261208_msaa2x_b`). Neon Lake's L and P (195 runs, every one stored,
-      `visualizers/shockwave_grid/store/20261208_msaa2x_b`). Sphere has no store (the operator, 1 Dec: an unprotected
-      placeholder). Waveform's L and P (5 runs, every one stored, under its accepted speckle,
-      `visualizers/waveform_ribbon/store/20261208_msaa2x_speckle`). Not TAA (motion vectors for every procedural
-      surface, ghosting on beat-driven flashes, history breaks the deterministic stores; temporal AA belongs to
-      DLSS/FSR's admitted modes); not SMAA as a default (an added pass that softens stars, sparks and distant bubbles
-      and shimmers in motion). Neon Lake's stair-steps are its ray-marched surface, which no MSAA count touches:
-      analytic (fwidth) antialiasing there, inside 8.3.
+      Waveform's fixed 2; Extruded Spectrum's Smooth Edges the tier's count on, single-sampled off. Transitions keep
+      their Antialiasing choice. Whole frame at 4K Vulkan: EB 7.30 -> 7.01 ms, Neon Lake 3.11 -> 2.76, Waveform 3.59 ->
+      3.22, Extruded Spectrum 0.186 -> 0.102, Sphere 0.229 -> 0.203 (relative figures; evidence
+      `visualizers/msaa_2x_vs_4x/20261208`). Stores re-baselined with this reason
+      (`visualizers/*/store/20261208_msaa2x*`). Decisions: not TAA (motion vectors for every procedural surface,
+      ghosting on beat-driven flashes, history breaks the deterministic stores; temporal AA belongs to DLSS/FSR's
+      admitted modes); not SMAA as a default (an added pass that softens stars, sparks and distant bubbles and shimmers
+      in motion). Neon Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
+      antialiasing there, inside 8.3.
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
     route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
     lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial
@@ -663,35 +489,18 @@ Checklist
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
-  resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
-  the fused near-lens fade defect below and the near-defocus residual above.
+  resources"). Left: the fused near-lens fade defect below and the near-defocus residual above.
   - [ ] Defect (operator, 30 Nov, Vulkan, E1's D1 run): a bubble near the lens should blur and fade out, but when it has
-    fused with another only part of the fusion vanishes, leaving half a fused formation cut off. The near-lens fade
-    looks per bubble while the fused surface is shared: the fade must follow the fused shape (one factor for the merged
-    surface, e.g. blended by the same weights as the fusion). Check OpenGL too; fix with 8.4's agent, with stills.
-    Cause (read 8 Dec): the cluster's vertex stage (`CLUSTER` in `gl_programs/extruded_bubble_program.py`) multiplies
-    each member's alpha by its own `ebLens` factor, and the fragment blends the members' alphas by the union's
-    smooth-min weights: per pixel, so a member fading at the lens takes its side of the shared surface (and the neck
-    toward it) with it while its partner stays whole, the half formation cut off. Blending by the fusion's weights (the
-    suggestion above) is what it does already. The blur had the same fault (the canonical take's input 4659, cluster
-    0: the larger member's projected share crosses `wide` and blurs, its partner stays sharp, operator 8 Dec "shouldn't
-    both bubbles there be blurry?"), and so did the logic: a Pop collision pops only the smaller member and leaving
-    (water surface, end plane, world edge) is per bubble, so a formation could lose one side while the rest stayed.
-    Fix [~], a formation is one body (operator, 8 Dec: formations never unfuse, so pops and lifetime are shared):
-    render: one lens factor (members' least) and one lens circle (members' largest, the one its near-layer routing
-    already used) for the whole formation; logic (`extruded_bubble_simulation.py`): a member that starts to pop or to
-    leave takes every member with it at the same step. Fade-in differences (a member fuses at alpha >= 0.6) stay
-    blended by the weights: a fade-in, never a cut. Packs rebaked (`tools/eb_native_shaders.py`). Built 8 Dec: the
-    render half's stills (`visualizers/extruded_bubble/near_lens_fusion/20261208_formation_stills`, the canonical
-    take's input 4659 drawn from one delivery stream with HEAD's packs and the new ones): before, the smaller member
-    sharp beside its blurred, faded partner; after, the formation blurred and faded as one, every changed pixel inside
-    it (the ordinary bubble beside it unchanged). The stored P compare with the fade alone changed that one frame of
-    4660. Tests: `test_a_formation_pops_and_retires_as_one` (pop and leave, one opacity step for step; an unfused
-    control), the prune test exercising removal directly; EB's 63 simulation and shader files green. Audited 8 Dec
-    (Sonnet): sound but for a leaving formation whose members' alphas differ (one fused while fading in): the dimmer
-    reached zero and was pruned first. Fixed: a leaving formation's members fade in proportion, all gone at the same
-    step (the test covers alpha .7 for pop and leave). EB's L and P re-baselined 8 Dec with this reason (13 runs,
-    every one stored; evidence `visualizers/extruded_bubble/near_lens_fusion/20261208_store_capture_formation`).
+    fused with another only part of the fusion vanished, leaving half a fused formation cut off (the cluster shader
+    faded and blurred each member by its own lens factor while the fragment blended the members by the union's
+    smooth-min weights). Operator, 8 Dec: formations never unfuse, so pops and lifetime are shared.
+    - [~] Built 8 Dec: render, one lens factor (members' least) and one lens circle (members' largest) for the whole
+      formation (`CLUSTER` in `gl_programs/extruded_bubble_program.py`, packs rebaked by `tools/eb_native_shaders.py`);
+      logic (`extruded_bubble_simulation.py`): a member that starts to pop or to leave takes every member with it at the
+      same step, a leaving formation's members fading in proportion. Fade-in differences stay blended by the weights.
+      Stills `visualizers/extruded_bubble/near_lens_fusion/20261208_formation_stills`; tests
+      `test_a_formation_pops_and_retires_as_one` and the prune test; EB's L and P re-baselined with this reason.
+      Unaccepted: the operator's look; OpenGL still to check.
 - [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness; remaining
   mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
@@ -714,14 +523,10 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s; 13.5 and 13.6 landed),
-  then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
-  takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
-  checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
-  then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
-  `agent_handover.py --retire`:
-  - none.
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s), then step 9's controls,
+  then step 8's 8.W and 8.V with step 6 beside them. Step 8 takes the slots it can use: 8.V (with 8.C) is the lead's
+  once the wide gate and 13.2t's tile fix land. The lead owns checkpoints and dispatch (roster and audit choice: the
+  Orchestrator Handbook, section 1; usage brakes: its section 5).
 - The lead, next, in order:
   1. Step 9's next control: Extruded Bubble's stream and particle range sliders and Motion section (1B.10a); 8.W
      beside it. 8.V's present request is Qt's own
@@ -729,28 +534,16 @@ Checklist
   2. Display 1 is back (operator, 12 Dec, afternoon), so now: 13.2t's calm re-measure (its before runs were on Display
      1: Waveform x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and
      8.C's 4K covered-against-card retake.
-- Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
-  audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
-  with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
-  (EB's L and P re-baselined, audited). Next, in order:
-  1. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer's kept copy is
-     `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
-  2. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
-     yes for `--load game60`, 8.V. D1 is connected: the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. After 8.W and 8.V: EB's fused near-lens fade
   (8.4), switch GUI/resource gaps (step 6), then Neon Lake's reflected-sky work (8.3 round 2). Retakes
   requiring real displays retain the existing operator hold.
 - [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
-  replacement store. The Python renderer deletion is landed; neither its implementation nor recording recovery remains
-  live work.
-- Working rules (operator, 21 Nov; handbook 7a and section 3-4, proof guide section 3): critical path only; related
-  work to the agent that holds it, unrelated to a fresh one; regression guards only after acceptance; unattended runs at
-  once; briefs name the owning checklists, merges check the report bullet by bullet against the cited evidence; ABI
-  numbers reserved at dispatch; main built once per batch of C++ merges. Turned cards (operator, 28 Nov): rotation is a
-  minor side feature; turned cards get a visual look for gross defects (placement, rotation, missing content, broken
-  geometry), not parity scrutiny.
+  replacement store.
+- Working rules: `Docs/Guides/Orchestrator_Handbook.md` sections 3-4 and 7a; the proof guide section 3. Turned cards
+  (operator, 28 Nov): rotation is a minor side feature; turned cards get a visual look for gross defects (placement,
+  rotation, missing content, broken geometry), not parity scrutiny.
 - [ ] Waveform follow-ups:
   - [ ] One GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught
     no message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
@@ -758,12 +551,6 @@ Checklist
     before and after, margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now
     drawing natively. Awaiting Validation before a Waveform consumer: the available-GPU proof validates the harness, not
     quiet-GPU performance admission.
-
-- Reference for the N5.4 box: step 4 (29 Nov, Display 1, no load, `anything_mixed2`): Waveform draws 52.6 a second on
-  Vulkan (swap gap 19.8 ms median, 6.3 % late) against 83.6 on OpenGL (11.46 ms), both from 90 revisions a second.
-  Sphere on the same Vulkan loop draws 89.8 (4803 draws of 4805 publishes, 11.13 ms), so the wait is Waveform's route,
-  not Vulkan's frame driver. Evidence `visualizers/{waveform_ribbon,sphere}/step4_d1/20261129_t_*`. On 7 Dec
-  Waveform draws 86.6 a second at idle (step 8's attribution).
 
 - Background track: N5.2f's box keeps the D1 hitch rows (section 1 Order step 4) and the non-indirect fallback form.
 - [ ] Transition warm-up side defects (N5.2h fix 7):
@@ -782,46 +569,27 @@ Checklist
   path, the frame driver, the trace and sampler on that path) at its owner, through the scripts (step 8); evidence
   `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
-- [ ] Intermittent red (8 Dec evening suite at 3f40e9853, `logs/pytest_chunked/20261208_183227_dc8b8a42` batch 02;
-  passed alone right after, then 0 of 20 under a parallel store capture):
+- [ ] Intermittent red (8 Dec evening suite, `logs/pytest_chunked/20261208_183227_dc8b8a42` batch 02; passed alone right
+  after, then 0 of 20 under a parallel store capture):
   `test_studio_shape_instrument.py::test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`
   [shockwave_grid terrain shaper] (the press hit nothing, `(0.0, '')`, where a node was expected: geometry not
   yet laid out at the press?). Watch: if it recurs, find the ordering at its owner, never loosen the assertion.
-  Its sibling in that suite (batch 12, the EB record route's arena keys on a mode change, 1 of 20 under load) was
-  the test's own read between the worker's write and its publication, fixed in the test's wait (0 of 20 after).
-- Waveform's Vulkan frame at input 1406 (8 Dec): 1 level at 2 pixels of that single frame in about 1 play in 4,
-  never carried on; synchronisation validation with shader accesses found no hazard (its negative control found 12).
-  Accepted speckle (operator, 8 Dec): `reactivity_store.ACCEPTED_SPECKLE`, rule in Fast_Reactivity_Baselines.md
-  section 9; L and P re-baselined under it. Evidence `visualizers/waveform_ribbon/store/20261208_1406_repro`.
-- [~] Resource packs Qt refused (side defect, 8 Dec; 16 suite reds: Guided Setup, onboarding paint, qrc assets):
-  `onboarding_assets.rcc` (13:49, the Linux/WSL work's hour) carried rcc's header flag 0x04, zstd, which the Windows
-  wheels' Qt cannot read; its provenance called it current because the toolchain identity names package versions,
-  not the codecs rcc was built with. Fixed [~]: `regen_qrc.py` passes `-compress-algo zlib` (every runtime reads
-  it) under provenance schema 3 (a schema-2 pack may be zstd and rebuilds once); `--qrc` alone targets that
-  product manifest's own pack (it defaulted to `assets.rcc`, and wrote the onboarding assets over the core pack once
-  today), any other manifest needs `--output`. Worktrees (operator, 8 Dec: "worktrees often forget the rcc"): the
-  packs stay generated and ignored (30 MB recompressed per asset change would bloat history and be a second, stale
-  truth); `tests/conftest.py` builds a missing pack at session start (proved: both removed, one session rebuilt them,
-  schema 3, zlib, registering). Tests: the real-rcc fixture's header and registration, the own-pack default.
-  Audited 8 Dec (Sonnet): conftest also rebuilds a present pack whose provenance schema is older (proved), and a
-  failed build warns instead of aborting every session.
+- [~] Resource packs Qt refused (side defect, 8 Dec; 16 suite reds): `onboarding_assets.rcc` carried rcc's zstd flag,
+  which the Windows wheels' Qt cannot read. Fixed [~]: `regen_qrc.py` passes `-compress-algo zlib` under provenance
+  schema 3; `--qrc` alone targets the product manifest's own pack, any other manifest needs `--output`;
+  `tests/conftest.py` builds a missing or older-schema pack at session start and a failed build warns (operator, 8 Dec:
+  "worktrees often forget the rcc"; the packs stay generated and ignored).
 - Evidence folders hold no runnable `.py`: `test_no_srpss_environment_reads` scans the whole tree, so a measurement
   script kept as evidence is stored `.py.txt` (8 Dec: the import trace's `sitecustomize.py`).
 
 ### Item 1. Operator-reported defects first
 
 - [~] Defect (operator, 8 Dec, a dual-display run): "The floor of waveform has degraded in fidelity tremendously when
-  fullscreen." The run was on OpenGL (the default profile stores `opengl`; Dashboard stores `vulkan`). Past 1080 rows
-  the floor's reflection term runs in its pre-pass, which bound the reflection mipped as `uReflection` and unmipped as
-  its unread `uSpecular` (since the native program, 9c697a483, 21 Nov; OpenGL drew the native route from the 29 Nov
-  flip). OpenGL keeps one sampler state per texture, so the pre-pass read the reflection without mips: sharp stacked
-  copies of the ribbons. Fixed: the placeholder takes the reflection's state, and a pass declaration refuses one texture
-  under two states (`rendering/native/mode.py`; Native_Port_Playbook N4.a). Hidden 4K replay
-  (`native_stream_player.py --apis opengl vulkan`, `.artifacts/evidence/visualizers/waveform_ribbon/gl_floor/`): OpenGL
-  against Vulkan failed 6 of 6 frames before, passes 6 of 6 after; Vulkan's frames are byte-identical before and after.
-  Left: an OpenGL Fullscreen still on D1 (`visualizer_live_check.py --setting 'display.render_backend_mode="opengl"'`;
-  D1 was absent when the fix landed). (The report's "switched to the wrong display" is fixed: a Fullscreen excursion
-  comes back on its display after a re-admission.)
+  fullscreen." The run was on OpenGL. Fixed: the floor's pre-pass bound the reflection mipped as `uReflection` and
+  unmipped as `uSpecular`, and OpenGL keeps one sampler state per texture; the placeholder takes the reflection's state
+  and a pass declaration refuses one texture under two states (`rendering/native/mode.py`; Native_Port_Playbook N4.a).
+  Hidden 4K replay (`.artifacts/evidence/visualizers/waveform_ribbon/gl_floor/`): OpenGL against Vulkan 6 of 6 frames.
+  Left: an OpenGL Fullscreen still on D1 (`visualizer_live_check.py --setting 'display.render_backend_mode="opengl"'`).
 - [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high
   and medium findings, then the Build Foundry's port from Tkinter to PySide6.
 - [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`
