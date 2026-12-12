@@ -722,15 +722,13 @@ Checklist
   then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
   `agent_handover.py --retire`:
   - none.
-- Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
-  summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
   1. Step 9's next control: Extruded Bubble's stream and particle range sliders and Motion section (1B.10a); 8.W
      beside it. 8.V's present request is Qt's own
      (off limits).
-  2. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
-     x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and 8.C's 4K
-     covered-against-card retake.
+  2. Display 1 is back (operator, 12 Dec, afternoon), so now: 13.2t's calm re-measure (its before runs were on Display
+     1: Waveform x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and
+     8.C's 4K covered-against-card retake.
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
