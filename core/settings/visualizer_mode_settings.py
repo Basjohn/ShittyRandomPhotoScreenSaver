@@ -2171,8 +2171,9 @@ def _waveform_ribbon() -> ModeSettings:
         'enters on one side and flows to the other. Pulse Direction, held swells, sparks, strands and the floor all '
         'follow it. Changing it fades the ribbons out and back in.'))
     # The stream (12 Dec): the former History Speed slider, now quiet -> loud; a stored single speed is equal ends.
-    # Its loud end tops out at the fastest stream the history ring holds (stream_speed_ceiling, 3.0 at 6 knots/s).
-    entries.append(Range(prefix+'flow_speed','Stream Speed:',.4,stream_speed_ceiling(),bucket='stream',logical=True,
+    # Its loud end tops out at the fastest stream the history ring holds (stream_speed_ceiling, 3.0 at 6 knots/s); its
+    # floor is the former slider's bottom until slow streams stop throwing arcs past the frame's top.
+    entries.append(Range(prefix+'flow_speed','Stream Speed:',.8,stream_speed_ceiling(),bucket='stream',logical=True,
         scalar=True,
         tooltip='How fast the whole waveform travels across the view, from quiet (left handle) to loud music (right '
         'handle). Equal handles keep one steady speed. Pulses travel along the waveform separately (Pulse Speed).'))

@@ -435,9 +435,10 @@ def head_phase_per_knot():
 
 
 def head_rate_limit(controls):
-    """The largest head rate ``head_rate`` may return for these controls (>= 1: the quiet end itself never binds)."""
+    """The largest head rate ``head_rate`` may return for these controls (>= 1: the quiet end itself never binds). Over
+    every laid card, shown or not: ``_append`` lays all four ribbons, so a hidden fast card fades in unaliased."""
     flow = controls.scene.flow
-    fastest = max(abs(float(card['rate'])) for card in controls.cards[:max(1,controls.count)])
+    fastest = max(abs(float(card['rate'])) for card in controls.cards)
     per_knot = .7*fastest*2.*math.pi*flow.head_hz/flow.knot_hz
     return max(1.,head_phase_per_knot()/per_knot) if per_knot > 0. else math.inf
 
@@ -451,14 +452,15 @@ def head_rate(speed, low, limit=math.inf):
 
 def carrier_wavelength(controls):
     """Longest local carrier wavelength (world units) of the active cards: y = sin(.7p), p advancing at
-    rate*2pi*head_hz (slowed by up to .31*phase_swell), laid at the stream's quiet end's spacing (the laid head wave
-    advances at speed / quiet end, so its spatial wavelength is the quiet end's at every speed; ``head_rate``)."""
+    rate*2pi*head_hz (slowed by up to .31*phase_swell), laid at speed / head rate: the quiet end's spacing at every
+    speed, except where ``head_rate_limit`` binds, where the loud end lays max(low, high / limit), the longest."""
     flow = controls.scene.flow
     rates = [abs(float(card['rate'])) for card in controls.cards[:max(1,controls.count)]]
     slowest = min(rates)*.7*flow.head_hz*(1.-.31*min(1.,abs(flow.phase_swell)))
     if slowest <= 0.:
         return GEOM_MAX_WAVELENGTH
-    return min(GEOM_MAX_WAVELENGTH,stream_ends(controls)[0]/slowest)
+    low,high = stream_ends(controls)
+    return min(GEOM_MAX_WAVELENGTH,max(low,high/head_rate_limit(controls))/slowest)
 
 
 def row_gradient(f,xs):
@@ -820,13 +822,13 @@ class WaveformDynamics:
             # A bounded activation preparation step, not replayed/catch-up audio. Remain at the initial state until
             # the idle history is complete; prepared reveal cannot expose provisional head/tail segments.
             stop = min(self.ring.capacity,self._primed+PRIME_KNOTS_PER_STEP)
-            low,high = stream_ends(c)
-            self.speed = stream_speed(low,high,self.stream)   # the idle history travels at the current speed
-            rate = head_rate(self.speed,low,head_rate_limit(c))
+            # The follower is at rest until the history is complete (it advances only once ready), so the idle
+            # history is the quiet stream: its speed is the quiet end and its head rate exactly 1.
+            low = stream_ends(c)[0]
+            self.speed = low
             for index in range(self._primed,stop):
                 when = (index-(self.ring.capacity-1))/c.scene.flow.knot_hz
-                self._append(when,self.speed*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when*rate,
-                             (0.,0.,0.),0.,0.)
+                self._append(when,low*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when,(0.,0.,0.),0.,0.)
             self._primed = stop
             self._snapshot = None
             return self.snapshot()

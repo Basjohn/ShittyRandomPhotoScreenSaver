@@ -179,10 +179,133 @@ def test_the_loud_end_tops_out_at_the_fastest_stream_the_history_ring_holds():
         _sustained(ceiling + .2, history + 5.)
 
 
-def test_the_wavelength_cap_reads_the_quiet_end():
+def _with_flow_speed(controls, speed):
+    """The controls with the scene's flow speed set apart from the stream's ends (they agree by construction)."""
+    from dataclasses import replace
+    return replace(controls, scene=replace(controls.scene, flow=replace(controls.scene.flow, speed=speed)))
+
+
+def _slowest(controls):
+    flow = controls.scene.flow
+    rates = [abs(float(card['rate'])) for card in controls.cards[:max(1, controls.count)]]
+    return min(rates) * .7 * flow.head_hz * (1. - .31 * min(1., abs(flow.phase_swell)))
+
+
+def test_the_wavelength_cap_is_the_quiet_ends_where_the_head_rate_is_free():
+    """Read from the stream's ends, never the scene's flow speed: set apart, the cap does not move."""
     low, high = _ends()
-    assert carrier_wavelength(_compiled(flow_speed=[low, high]).controls) == \
-        carrier_wavelength(_compiled(flow_speed=[low, low]).controls)
+    controls = _compiled(flow_speed=[low, high]).controls
+    assert dyn.head_rate_limit(controls) > high / low
+    expected = min(dyn.GEOM_MAX_WAVELENGTH, low / _slowest(controls))
+    for speed in (low, high, 2. * high):
+        assert carrier_wavelength(_with_flow_speed(controls, speed)) == pytest.approx(expected, rel=1e-12)
+
+
+def _corner():
+    """Wave Rate's top, every card at the authoring maximum rate, Stream Speed's widest ends: the head rate binds."""
+    from dataclasses import replace
+    from core.waveform_ribbon_authoring import CARD_LIMITS
+    speed, wave = _spec().control(SPEED), _spec().control(P + 'wave_rate')
+    controls = _compiled(flow_speed=[speed.low, speed.high], wave_rate=wave.high).controls
+    cards = type(controls.cards)({**card, 'rate': CARD_LIMITS['rate'][1]} for card in controls.cards)
+    return replace(controls, cards=cards), speed.low, speed.high
+
+
+def test_the_wavelength_cap_is_the_loud_ends_where_the_head_rate_binds():
+    """Bound, the loud end lays max(low, high / limit): the cap must be that longest wavelength, or the slope bound
+    is too loose and the envelope too narrow there."""
+    controls, low, high = _corner()
+    limit = dyn.head_rate_limit(controls)
+    assert high / limit > low                                               # the loud end really is longer
+    expected = min(dyn.GEOM_MAX_WAVELENGTH, high / limit / _slowest(controls))
+    assert carrier_wavelength(controls) == pytest.approx(expected, rel=1e-12)
+    assert carrier_wavelength(controls) > low / _slowest(controls)
+
+
+def test_the_bound_counts_hidden_cards():
+    """All four ribbons are laid shown or not, so a hidden fast card bounds the head rate too."""
+    from dataclasses import replace
+    from core.waveform_ribbon_authoring import CARD_LIMITS
+    controls, low, high = _corner()
+    slow = type(controls.cards)({**card, 'rate': CARD_LIMITS['rate'][0]} for card in controls.cards[:1])
+    shown_slow = replace(controls, cards=slow + controls.cards[1:], count=1)
+    assert dyn.head_rate_limit(shown_slow) == dyn.head_rate_limit(controls)
+
+
+def _laid_knots(low, high, mode='Travelling Pulse'):
+    """Every knot laid (position, phase), and whether the history was complete when it was laid."""
+    compiled = _compiled(flow_speed=[low, high], reaction_mode=mode)
+    model = WaveformDynamics(compiled.controls)
+    laid, append = [], model._append
+
+    def record(when, position, phase, *rest):
+        laid.append((position, phase, model.ready))
+        return append(when, position, phase, *rest)
+    model._append = record
+    speeds = []
+    for step in _inputs():
+        dt = step.pop('dt')
+        model.advance(dt, **step, controls=compiled.controls)
+        speeds.append(model.speed)
+    assert max(speeds) - min(speeds) > .25 * (high - low)                   # the stream really changed speed
+    return laid, 2 * math.pi * compiled.controls.scene.flow.head_hz / low
+
+
+def test_every_knot_is_laid_at_the_quiet_ends_phase_per_unit_of_position():
+    """The initial fill and the lag placement of each knot (between ticks) keep the head wave's phase per unit of
+    position the quiet end's: a knot laid at the current speed with the time-driven lag would break it."""
+    laid, expected = _laid_knots(*_ends())
+    fill = [knot for knot in laid if not knot[2]]
+    live = [knot for knot in laid if knot[2]]
+    assert len(fill) > 100 and len(live) > 30
+    for knots in (fill, live):
+        ratios = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(knots, knots[1:])]
+        assert min(ratios) == pytest.approx(expected, rel=1e-9) and max(ratios) == pytest.approx(expected, rel=1e-9)
+
+
+def test_the_head_wave_source_keeps_its_time_phase_whatever_the_speed():
+    """The Head Wave routing source is music-timed: with differing ends it advances at head_hz, not with the stream."""
+    low, high = _ends()
+    compiled = _compiled(flow_speed=[low, high])
+    model = WaveformDynamics(compiled.controls)
+    seen, clamp = [], dyn.clamp_sources
+    flow = compiled.controls.scene.flow
+    with patch.object(dyn, 'clamp_sources', lambda sources: seen.append(sources[-1]) or clamp(sources)):
+        phase, expected, speeds = flow.phase, [], []
+        for step in _inputs():
+            dt = step.pop('dt')
+            ready = model.ready
+            model.advance(dt, **step, controls=compiled.controls)
+            if ready:
+                phase += 2 * math.pi * flow.head_hz * dt
+                expected.append(.5 + .5 * math.sin(phase))
+                speeds.append(model.speed)
+    assert max(speeds) > low + .25 * (high - low)
+    assert seen == pytest.approx(expected, abs=1e-9)
+
+
+def test_frozen_past_advects_with_the_current_speed():
+    """Frozen Past's held grid travels with the cloth: each tick it moves as far as the stream did."""
+    low, high = _ends()
+    compiled = _compiled(flow_speed=[low, high], reaction_mode='Frozen Past')
+    model = WaveformDynamics(compiled.controls)
+    moved, advect = [], model._frozen_advect
+    model._frozen_advect = lambda flow: moved.append(flow) or advect(flow)
+    pairs = []
+    for step in _inputs():
+        dt = step.pop('dt')
+        before, count = model.travel, len(moved)
+        model.advance(dt, **step, controls=compiled.controls)
+        if model.ready and len(moved) == count + 1:
+            pairs.append((moved[-1], model.travel - before, model.speed))
+    assert len(pairs) > 100 and max(speed for *_, speed in pairs) > low + .25 * (high - low)
+    assert [flow for flow, *_ in pairs] == pytest.approx([travel for _, travel, _ in pairs], rel=1e-9)
+
+
+def test_a_stored_value_that_is_not_a_speed_admits_as_the_default():
+    default = [float(v) for v in require_canonical_default('widgets.spotify_visualizer.' + SPEED)]
+    for junk in (True, float('nan'), 'fast', None):
+        assert list(_compiled(flow_speed=junk).controls.stream_speed) == default
 
 
 def _laid_phase_per_distance():

@@ -19,6 +19,12 @@ def _stream_speed_control():
     return require_mode_settings('waveform_ribbon').control(PREFIX+'flow_speed')
 
 
+def _stream_speed_default():
+    """Stream Speed's canonical default: what a stored value that is not a speed (a bool, NaN, junk) admits as."""
+    from core.settings.default_contract import require_canonical_default
+    return require_canonical_default('widgets.spotify_visualizer.'+PREFIX+'flow_speed')
+
+
 def detached(value):
     if is_dataclass(value):
         return type(value)(**{field.name:detached(getattr(value,field.name)) for field in fields(value)})
@@ -40,7 +46,7 @@ class CompiledWaveformSettings:
         # Stream Speed (quiet -> loud) through its own spec admission: a stored single speed is equal ends. The
         # scene's flow speed is the quiet end, the one that sets the laid wave's spacing at every speed; the dynamics
         # place the current speed between the ends (HybridControls.stream_speed).
-        stream=tuple(float(v) for v in _stream_speed_control().admit(read('flow_speed'),read('flow_speed')))
+        stream=tuple(float(v) for v in _stream_speed_control().admit(read('flow_speed'),_stream_speed_default()))
         flow=Flow(speed=stream[0],head_hz=float(read('wave_rate')),
                   phase_swell=float(read('wave_swell')),amplitude_swell=float(read('height_swell')),
                   fade_in=.1,fade_out=.5,direction=-1. if read('travel_direction')=='Left To Right' else 1.)
