@@ -10,6 +10,10 @@ own process, one sampler thread:
   (self) and every distinct function on the stack (cumulative). A thread that is waiting in C shows its wait call as
   the leaf (``exec``, ``wait``, ``select``): that is idle time, not cost.
 
+Limit: the sampler needs the GIL to look, so a short pure-Python burst that releases the GIL before the switch
+interval (5 ms) is mostly seen after it ends; time a callback spends in Qt calls is seen under its Python caller.
+Read a Python thread's CPU from the table and its samples as where it waits and calls, not as exact Python time.
+
 It writes ``cpu_attribution.json`` and ``cpu_attribution.txt`` into the run's folder. The sampler is opt-in, runs only
 in the window, and its own thread is in the table, so its cost is read beside the rest. The window must lie in steady
 state: startup, Settings and exit are lifecycle windows, never cost (rule of 29 Sep).

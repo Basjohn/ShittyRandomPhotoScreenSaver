@@ -504,10 +504,37 @@ Checklist
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
   per-frame cost outside the mode's passes.
-- [ ] 8.C The Expanded Visualizer covering a display (13.4's measurement, 12 Dec,
-  `.artifacts/evidence/pause_owner/{before,after}_covered`). With every covered widget stopped, the main process's CPU
-  did not fall (75.1 % to 77.1 %); context switches fell from 2306/s to 1935/s. What is left is the Visualizer's own
-  frame path on the main process, the same cost as 8.V: attribute it with 8.V's tools before any cut. Cadence untouched.
+- [ ] 8.C The Expanded Visualizer covering a display. Re-measured by the lead, 12 Dec, with `d1_run --cpu-attribution`
+  (hidden, D1, Spectrum, 15-55 s after the reveal; `display/d1_run/20261212_8c_spectrum_covered_b` with
+  `anything_mixed2`, `_noclip` with the live loopback). The main process is at 22.4-23.0 % of a core (the sampler's own
+  3.4 % included) at 79.5-89.5 frames a second, about 2.2 ms a frame:
+  - the GUI thread 11.8-12.2 %, with under 1 % of its samples in Python (the rest is Qt's own frame work in C++);
+  - Qt's render thread 6.0-6.1 %;
+  - the worker's wake listener 0.6 %.
+
+  13.4's 75-77 % (`pause_owner/{before,after}_covered`) does not reproduce, with or without the clip; those runs shared
+  the machine with GPU test batches. Covered against card is still open: the card take (`20261212_8c_spectrum_card`)
+  fell back to in process (the side defect below), so it is retaken after that fix. What is left is 8.V's per-frame
+  cost. Next, split the GUI thread's native frame work by Qt's own render-loop timing (polish, animations, sync,
+  render) in the same run shape. Cadence untouched.
+- [ ] Side defect (lead, 12 Dec, `display/d1_run/20261212_8c_spectrum_covered_game60`): under a CPU-starved machine
+  the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
+  (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
+  loopback to the main process exactly when the machine is busiest. The fallback is the designed, warned one; the
+  defect is that it never re-attempts the worker once it answers. Decide at the owner whether a late-answering worker
+  is adopted (the bounded fallback stays the floor); the four engine-worker tests that hit the same 6000 ms deadline
+  under load (13.2t's shader helper, 12 Dec) are this case.
+  - [ ] Its cause (`display/d1_run/20261212_8c_spectrum_card`, the helpers' test load only, no generator): the worker
+    spends 2.7 s starting, then `core/settings/visualizer_presets.py`'s `_build_all_at_import()` builds all nine modes'
+    presets at import (3.3-3.5 s) before it can answer a configure for one mode. The main side gives up at 6 s and
+    releases the mapping; the worker's late configure then fails with an ERROR traceback (`engine_worker.py:1017`,
+    `SharedMemory` not found) where a late answer to an ended session is stale, not an error. The main process pays
+    the same 3.3 s at its own import. Fix: a mode's presets are built on its first use (every reader goes through one
+    accessor; the import-time failure rule of 1C.1 holds), and a configure for a released mapping is logged stale.
+- [ ] Side defect (tooling, 12 Dec): `tools/gpu_load_generator.py --profile game60` on an already busy machine took 102 s
+  to calibrate, then achieved 0.4 fps at 4 % GPU (22 CPU workers at duty 0.95 starved its own frame loop): the reference
+  load did not form, so that take is a CPU-starvation case, not game60. The generator must report a load that did not
+  form as a failure (and stop), never as `ready`.
 - [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on Vulkan,
   D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 % (median ~26
