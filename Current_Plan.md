@@ -254,8 +254,12 @@ Checklist
       `Docs/Reference/Visualizer_Studio.md` → Previews). The frame is the one-shot replay's, byte for byte, and the
       dynamics are untouched (`tests/test_studio_preview_pacing.py`, negative control: all three fail on the old
       code). Left: the stall re-measure on a calm machine.
-    - The Studio's imports and first surface are warmed at idle before the first open (closes 13.2s).
-    - The theme catalog is read once, outside the dialog's constructor.
+        - [~] Landed with R-286 (`c3e2a2cf0`, 12 Dec), each left only to the calm re-measure: the Studio's shared
+              modules
+      and the stored mode's adapter are imported at Settings' idle, one step a slice (`ui/studio/warm_up.py`; closes
+      13.2s once measured); the theme catalogues leave the dialog's constructor (read at its idle in 25 ms slices);
+      the Visualizers tab's first visit builds and styles once. Indicative hidden Sphere before and after: the
+      Settings-open stall 1071-1172 to 886 ms, the first Studio open 1216-2010 to 1119 ms.
     - The commit path's reads and publication are measured per call, then cut where they repeat.
 
     Each fix is proven by the same runs, comparing stall counts and lengths.
@@ -712,23 +716,18 @@ Checklist
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, midday; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (Sonnet, mechanical only):
-  - 13.2t's Settings and Studio open path (the Opus helper; branch `worktree-agent-af5f432387fb04594`, commits
-    `12fd4adc9`, `cccad5cc4`, `597ad868f`, `2de4a2792`, `b25a71c46`): built; the Settings-open crash is root-caused
-    and fixed in `b25a71c46` (the opt-in GUI-stall sampler held the GUI thread's frame while formatting, keeping a
-    PySide temporary wrapper alive that the Text bucket's controls were attached to; main has it whenever the
-    sampler is on; now a faulthandler dump, no frame held). Next: one independent Sonnet High audit of the whole
-    branch, dispatched when the render-parity helper reports (one working helper at 75 % of the five-hour window);
-  - the render-parity flake (R-285): its first fix hung on the worker path (a sleep-polled wait the draw never
-    satisfied); its builder is making the wait event-driven, once per bind, raising on timeout.
+  - the render-parity flake (R-285, branch `worktree-agent-a559d098ea051ef86`): the fix waits for the core's priming
+    after a bind's first frame (`283d09888`), audited MERGE AFTER FIXES; the lead's fix replaces a busy `processEvents`
+    spin with a sleeping local event loop; its test file runs, then the clerk merges. One `waveform_ribbon` flake in 4
+    loaded copies remains, unexplained (the prime wait was already satisfied there).
 
   After each merge, retire the builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
-- The lead, next, in order (5-hour window at 75 % at midday: no new helper until it resets; the two running are not
-  interrupted):
-  1. When the open-path branch's crash cause and audit land, the clerk merges it; then re-measure 13.2t on a calm
-     machine (Waveform x3, Sphere x2, `--gui-stall-stacks`, the `20261212_*_s132t_attr_*` runs as the before).
-  2. When the render-parity fix reports, a cheap audit, then the clerk merges it.
+- The lead, next, in order (5-hour window at 75 % at midday: one working helper at a time until it resets):
+  1. Re-measure 13.2t on a calm machine (the open path is merged, `c3e2a2cf0`) (Waveform x3, Sphere x2,
+     `--gui-stall-stacks`, the `20261212_*_s132t_attr_*` runs as the before).
+  2. The render-parity branch's merge once its test file passes (above).
   3. 8.C: the 4K covered-against-card retake (open, not blocking) when Display 1 is back.
   4. Step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
