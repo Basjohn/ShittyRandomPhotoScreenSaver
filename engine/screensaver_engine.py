@@ -288,10 +288,14 @@ class ScreensaverEngine(QObject):
         from engine.pause_owner import PauseOwner
 
         self.pause_owner = PauseOwner()
+        self._settings_bridge = None        # (signal, slot) of the store's change connection, kept to disconnect at cleanup
         # AUTO-PAUSE (13.6): its three triggers enter through the owner; the settings manager is read when evaluated.
         from engine.auto_pause import AutoPause
 
-        self.auto_pause = AutoPause(self.pause_owner, lambda key: self.settings_manager.get(key))
+        self.auto_pause = AutoPause(
+            self.pause_owner, lambda key: self.settings_manager.get(key),
+            schedule=self._schedule_auto_pause_deadline,
+        )
         # The application-service tier (core.application_services): created in
         # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,
         # monitor topology), retired only by terminal shutdown. Generations
@@ -675,6 +679,7 @@ class ScreensaverEngine(QObject):
                     self.event_system.publish('settings.changed', {'key': key, 'value': value})
             
             self.settings_manager.settings_changed.connect(_on_settings_signal)
+            self._settings_bridge = (self.settings_manager.settings_changed, _on_settings_signal)
             logger.debug("SettingsManager signal bridged to EventSystem")
             
             # Sync transition cycle index with current settings
@@ -1704,6 +1709,7 @@ class ScreensaverEngine(QObject):
                     logger.warning("[FALLBACK] Failed to show first image")
                     self._schedule_startup_first_image_retry()
             
+            self.auto_pause.begin_run()         # the one AUTO-PAUSE deadline (armed only while a time trigger is on)
             # Start rotation timer
             if self._rotation_timer and not suspended and self._display_power_on():
                 self._rotation_timer.start()
@@ -1744,6 +1750,25 @@ class ScreensaverEngine(QObject):
         """Delegates to engine.engine_lifecycle."""
         from engine.engine_lifecycle import stop_qtimer_safe
         stop_qtimer_safe(self, timer, description=description)
+
+    def _schedule_auto_pause_deadline(self, seconds: float, callback):
+        """AUTO-PAUSE's one single-shot deadline (a ``QTimer`` through the ThreadManager); +1 ms so a coarse timer that
+        fires a hair early still finds the deadline passed (or re-arms for the sliver)."""
+        manager = self.thread_manager
+        return None if manager is None else manager.single_shot(int(seconds * 1000) + 1, callback)
+
+    def _stop_auto_pause(self) -> None:
+        self.auto_pause.close()
+
+    def _disconnect_settings_bridge(self) -> None:
+        """Drop the store's change connection (the EventSystem bridge and AUTO-PAUSE's live switch-off); a late signal
+        after cleanup changes nothing."""
+        bridge, self._settings_bridge = self._settings_bridge, None
+        if bridge is not None:
+            try:
+                bridge[0].disconnect(bridge[1])
+            except (RuntimeError, TypeError):
+                pass
 
     def cleanup(self) -> None:
         """Delegates to engine.engine_lifecycle."""
@@ -1999,7 +2024,6 @@ class ScreensaverEngine(QObject):
     def _on_rotation_timer(self) -> None:
         """Handle rotation timer timeout."""
         logger.debug("Rotation timer triggered")
-        self.auto_pause.on_rotation_tick()
         if self._has_active_image_change_work():
             logger.info(
                 "[TRANSITION][ROTATION] expiry_coalesced reason=active_image_change"

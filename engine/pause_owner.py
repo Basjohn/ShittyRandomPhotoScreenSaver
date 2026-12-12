@@ -83,6 +83,13 @@ class PauseOwner:
         self._state = PauseState()
         self._sink: PauseSink | None = None
         self._applied: PauseState | None = None      # what the bound sink has applied (None: nothing yet)
+        self._observers: list = []                   # callbacks (reason, active) after a reason edge
+
+    def observe(self, callback) -> None:
+        """Register ``callback(reason, active)``, called after every reason edge ``set_reason`` makes (AUTO-PAUSE stamps its
+        idle clock at Settings' exit this way). The owner outlives generations; so do its observers."""
+        if callback not in self._observers:
+            self._observers.append(callback)
 
     @property
     def state(self) -> PauseState:
@@ -128,6 +135,8 @@ class PauseOwner:
         self._state = replace(self._state, reasons=frozenset(reasons))
         logger.info("[PAUSE] %s %s reasons=%s", reason, "added" if active else "cleared",
                     ",".join(sorted(reasons)) or "-")
+        for callback in tuple(self._observers):
+            callback(reason, bool(active))
         return self._apply()
 
     @property
@@ -154,7 +163,11 @@ class PauseOwner:
         state = replace(self._state, display_power_on=bool(on), display_power_generation=int(generation))
         if state == self._state:
             return False
+        changed_power = state.display_power_on != self._state.display_power_on
         self._state = state
+        if changed_power:
+            for callback in tuple(self._observers):
+                callback("display_power", bool(on))
         return self._apply()
 
     def _apply(self) -> bool:
