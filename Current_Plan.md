@@ -504,6 +504,21 @@ Checklist
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
   per-frame cost outside the mode's passes.
+  - [ ] Attribution (lead, 12 Dec; Spectrum expanded over D1, hidden, 90 a second; the frame trace of
+    `display/d1_run/20261212_8c_spectrum_covered_b`, `tools/frame_trace_report.py`). The GUI thread's chain from the
+    worker's wake to the present request is about 0.92 ms a frame:
+    - the wake to the snapshot, 0.26 ms;
+    - the snapshot to the commit, 0.05 ms;
+    - **the commit to the present request, 0.61 ms median.** That is `_request_present()`
+      (`widgets/spotify_visualizer/quick_presentation_sync.py:275`): the owner's `sync_present` into the native route's
+      `sync`/`card` and the mode's presentation (`spectrum_presentation`, `_ortho_item_matrix`, `_host_window_origin`,
+      `scene_controller.apply_visualizer_presentation`), rebuilt every frame. About 5.5 % of a core at 90 a second.
+
+    Qt's render-thread phases sum to about 0.26 ms. Next: split `_request_present`'s 0.61 ms by function, with a
+    GUI-thread-only deterministic window in the same run shape, then cut what is recomputed with unchanged inputs
+    (geometry, matrices, window origin, settings) at its owner. Pixels and logical state must stay identical (stored
+    digests), and cadence is untouched. Note: `tools/cpu_attribution.py`'s GIL-sampled stacks cannot see these short
+    Python bursts (its documented limit); the trace can.
 - [ ] 8.C The Expanded Visualizer covering a display. Re-measured by the lead, 12 Dec, with `d1_run --cpu-attribution`
   (hidden, D1, Spectrum, 15-55 s after the reveal; `display/d1_run/20261212_8c_spectrum_covered_b` with
   `anything_mixed2`, `_noclip` with the live loopback). The main process is at 22.4-23.0 % of a core (the sampler's own
