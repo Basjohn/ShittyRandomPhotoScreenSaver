@@ -704,9 +704,12 @@ Checklist
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, midday; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (Sonnet, mechanical only):
-  - 13.2t's Settings and Studio open path (the Opus helper): built; it is root-causing the one-off "StyledFontComboBox
-    already deleted" at Settings open (`ui/tabs/visualizers_fullscreen_page.py`, under forced-GC stress, main
-    compared) before its audit;
+  - 13.2t's Settings and Studio open path (the Opus helper; branch `worktree-agent-af5f432387fb04594`, commits
+    `12fd4adc9`, `cccad5cc4`, `597ad868f`, `2de4a2792`, `b25a71c46`): built; the Settings-open crash is root-caused
+    and fixed in `b25a71c46` (the opt-in GUI-stall sampler held the GUI thread's frame while formatting, keeping a
+    PySide temporary wrapper alive that the Text bucket's controls were attached to; main has it whenever the
+    sampler is on; now a faulthandler dump, no frame held). Next: one independent Sonnet High audit of the whole
+    branch, dispatched when the render-parity helper reports (one working helper at 75 % of the five-hour window);
   - the render-parity flake (R-285): its first fix hung on the worker path (a sleep-polled wait the draw never
     satisfied); its builder is making the wait event-driven, once per bind, raising on timeout.
 
