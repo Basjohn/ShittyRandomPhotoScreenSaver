@@ -857,10 +857,9 @@ def _install_visualizer_body_host(tab, controls_layout, *, retire_body=None) -> 
                     )
             raise
 
-    widgets_value = tab._settings.get("widgets") if hasattr(tab, "_settings") else {}
-    section = widgets_value.get("spotify_visualizer", {}) if isinstance(widgets_value, dict) else {}
+    # The one leaf (a read of the whole widgets root copies all of it; plan 13.2t).
     mode_activation = (
-        section.get("mode_activation") if isinstance(section, dict) else None
+        tab._settings.get("widgets.spotify_visualizer.mode_activation") if hasattr(tab, "_settings") else None
     )
     # Validate/normalize at the canonical registry seam before the lazy host owns
     # the derived enabled-id view.

@@ -15,6 +15,21 @@ widgets. ``activate_persisted_settings_theme`` performs one resolved runtime
 activation only; it never resets to Default Dark before trying a custom theme.
 This avoids a loader-created Default->custom visual flash while retaining an
 unconditional built-in fallback when the selection cannot be resolved.
+
+Reading the catalogue (plan 13.2t)
+----------------------------------
+Activation reads only what the selection needs: the selected file (a retagged
+name's few same-stem candidates; nothing for the built-in), never the other
+files, so a Settings dialog's constructor parses one theme, not every one
+(0.4 s of its open in the saver's Settings session). It publishes that partial
+catalogue with its completion pending. The rest is read once, by whichever
+comes first: ``complete_settings_theme_catalog_step`` (the dialog's idle queue,
+a few files per slice, ``CATALOG_SLICE_BUDGET_S``) or the first reader
+(``get_current_settings_theme_catalog`` finishes it synchronously, so no reader
+ever sees a partial catalogue). The completed catalogue is the one
+``build_settings_theme_catalog`` gives for the files listed at activation, with
+the selected theme's spec object reused, and the dialog's release (below)
+applies to it as to the partial one it was handed.
 """
 
 from __future__ import annotations
@@ -125,10 +140,66 @@ _current_settings_theme_catalog = SettingsThemeCatalog(
     issues=(),
 )
 
+#: The published partial catalogue and the reader that completes it; dropped once complete or no longer published.
+_pending_completion: tuple[SettingsThemeCatalog, "_SettingsThemeCatalogReader"] | None = None
+#: The partial catalogue an activation handed out and the complete one that replaced it (the release's lineage).
+_completed_from: tuple[SettingsThemeCatalog, SettingsThemeCatalog] | None = None
+
+#: How long one idle completion slice may read files for (at least one file a slice).
+CATALOG_SLICE_BUDGET_S = 0.025
+
+
+def _pending_reader() -> "_SettingsThemeCatalogReader | None":
+    global _pending_completion
+    if _pending_completion is None:
+        return None
+    partial, reader = _pending_completion
+    if partial is not _current_settings_theme_catalog:
+        _pending_completion = None          # a newer catalogue (or a test's) was published over it
+        return None
+    return reader
+
+
+def _publish_completed(reader: "_SettingsThemeCatalogReader") -> None:
+    global _current_settings_theme_catalog, _pending_completion, _completed_from
+    partial = _current_settings_theme_catalog
+    complete = reader.catalog()
+    _current_settings_theme_catalog = complete
+    _completed_from = (partial, complete)
+    _pending_completion = None
+
+
+def complete_settings_theme_catalog_step() -> bool:
+    """Read the published catalogue's next files for up to ``CATALOG_SLICE_BUDGET_S``; whether files remain.
+
+    The dialog's idle queue calls this until it returns False. Nothing pending (complete, released or replaced): False.
+    """
+
+    import time
+
+    reader = _pending_reader()
+    if reader is None:
+        return False
+    deadline = time.perf_counter() + CATALOG_SLICE_BUDGET_S
+    reader.read_next()
+    while not reader.done and time.perf_counter() < deadline:
+        reader.read_next()
+    if reader.done:
+        _publish_completed(reader)
+        return False
+    return True
+
 
 def get_current_settings_theme_catalog() -> SettingsThemeCatalog:
-    """Return the last startup-resolved catalogue, or built-in-only fallback."""
+    """Return the last startup-resolved catalogue, or built-in-only fallback.
 
+    Always complete: a catalogue still being read at idle is finished here first.
+    """
+
+    reader = _pending_reader()
+    if reader is not None:
+        reader.finish()
+        _publish_completed(reader)
     return _current_settings_theme_catalog
 
 
@@ -182,6 +253,93 @@ def _filename_from_theme_id(theme_id: str) -> str | None:
     return filename
 
 
+def _read_catalog_file(
+    path: Path,
+) -> SettingsThemeCatalogEntry | SettingsThemeCatalogIssue | Path:
+    """One discovered file's place in the catalogue: an entry, an issue, or (the canonical mirror) its path."""
+
+    try:
+        theme = load_settings_theme_file(path)
+    except (OSError, SettingsThemeFileError, TypeError, ValueError) as exc:
+        return SettingsThemeCatalogIssue(source_path=path, error=str(exc))
+
+    # The canonical Default Dark file is a serialization mirror/template,
+    # not a second authority. It may assist Foundry/export later but startup
+    # does not depend on reading it to obtain the default appearance.
+    if path.name.casefold() == CANONICAL_DEFAULT_THEME_FILENAME.casefold():
+        if theme == DEFAULT_DARK_SETTINGS_THEME:
+            return path
+        return SettingsThemeCatalogIssue(
+            source_path=path,
+            error=(
+                "Canonical Default Dark mirror does not equal the "
+                "compiled fallback and was excluded."
+            ),
+        )
+
+    try:
+        theme_id = _file_theme_id(path.name)
+    except ValueError as exc:
+        return SettingsThemeCatalogIssue(source_path=path, error=str(exc))
+
+    return SettingsThemeCatalogEntry(
+        theme_id=theme_id,
+        name=theme.name,
+        theme=theme,
+        source_path=path,
+        is_builtin=False,
+    )
+
+
+class _SettingsThemeCatalogReader:
+    """One themes directory's catalogue, read a file at a time (listed once, each file read at most once)."""
+
+    def __init__(self, themes_directory: str | PathLike[str]) -> None:
+        self.paths: tuple[Path, ...] = tuple(discover_settings_theme_files(Path(themes_directory)))
+        self._read: dict[int, SettingsThemeCatalogEntry | SettingsThemeCatalogIssue | Path] = {}
+        self._next = 0
+
+    @property
+    def done(self) -> bool:
+        return len(self._read) == len(self.paths)
+
+    def read(self, index: int) -> SettingsThemeCatalogEntry | SettingsThemeCatalogIssue | Path:
+        if index not in self._read:
+            self._read[index] = _read_catalog_file(self.paths[index])
+        return self._read[index]
+
+    def read_next(self) -> None:
+        while self._next < len(self.paths) and self._next in self._read:
+            self._next += 1
+        if self._next < len(self.paths):
+            self.read(self._next)
+
+    def catalog(self) -> SettingsThemeCatalog:
+        """The catalogue of the files read so far, in discovery (filename) order, the built-in entry first."""
+
+        entries: list[SettingsThemeCatalogEntry] = [_builtin_default_entry()]
+        issues: list[SettingsThemeCatalogIssue] = []
+        canonical_default_path: Path | None = None
+        for index in sorted(self._read):
+            result = self._read[index]
+            if isinstance(result, SettingsThemeCatalogEntry):
+                entries.append(result)
+            elif isinstance(result, SettingsThemeCatalogIssue):
+                issues.append(result)
+            else:
+                canonical_default_path = result
+        return SettingsThemeCatalog(
+            entries=tuple(entries),
+            issues=tuple(issues),
+            canonical_default_path=canonical_default_path,
+        )
+
+    def finish(self) -> SettingsThemeCatalog:
+        while not self.done:
+            self.read_next()
+        return self.catalog()
+
+
 def build_settings_theme_catalog(
     themes_directory: str | PathLike[str],
 ) -> SettingsThemeCatalog:
@@ -191,70 +349,8 @@ def build_settings_theme_catalog(
     not exist. Invalid files are reported as issues and never become selectable.
     """
 
-    root = Path(themes_directory)
-    builtin = _builtin_default_entry()
-
-    entries: list[SettingsThemeCatalogEntry] = [builtin]
-    issues: list[SettingsThemeCatalogIssue] = []
-    canonical_default_path: Path | None = None
-
-    for path in discover_settings_theme_files(root):
-        try:
-            theme = load_settings_theme_file(path)
-        except (OSError, SettingsThemeFileError, TypeError, ValueError) as exc:
-            issues.append(
-                SettingsThemeCatalogIssue(
-                    source_path=path,
-                    error=str(exc),
-                )
-            )
-            continue
-
-        # The canonical Default Dark file is a serialization mirror/template,
-        # not a second authority. It may assist Foundry/export later but startup
-        # does not depend on reading it to obtain the default appearance.
-        if path.name.casefold() == CANONICAL_DEFAULT_THEME_FILENAME.casefold():
-            if theme == DEFAULT_DARK_SETTINGS_THEME:
-                canonical_default_path = path
-            else:
-                issues.append(
-                    SettingsThemeCatalogIssue(
-                        source_path=path,
-                        error=(
-                            "Canonical Default Dark mirror does not equal the "
-                            "compiled fallback and was excluded."
-                        ),
-                    )
-                )
-            continue
-
-        try:
-            theme_id = _file_theme_id(path.name)
-        except ValueError as exc:
-            issues.append(
-                SettingsThemeCatalogIssue(
-                    source_path=path,
-                    error=str(exc),
-                )
-            )
-            continue
-
-        entries.append(
-            SettingsThemeCatalogEntry(
-                theme_id=theme_id,
-                name=theme.name,
-                theme=theme,
-                source_path=path,
-                is_builtin=False,
-            )
-        )
-
     # Discovery is already deterministic by filename; built-in remains first.
-    return SettingsThemeCatalog(
-        entries=tuple(entries),
-        issues=tuple(issues),
-        canonical_default_path=canonical_default_path,
-    )
+    return _SettingsThemeCatalogReader(themes_directory).finish()
 
 
 def read_persisted_theme_id(
@@ -397,7 +493,7 @@ def activate_persisted_settings_theme(
     recover on a later run instead of silently destroying the user's choice.
     """
 
-    global _current_settings_theme_catalog
+    global _current_settings_theme_catalog, _pending_completion, _completed_from
 
     from core.settings.surface_opacity import project_settings_opacity_adjust, resolve_opacity_adjust
 
@@ -405,14 +501,39 @@ def activate_persisted_settings_theme(
 
     opacity_changed = project_settings_opacity_adjust(resolve_opacity_adjust(settings.get("widgets"), "settings"))
     opacity_changed = project_settings_borderless(resolve_settings_borderless(settings.get("ui"))) or opacity_changed
-    catalog = build_settings_theme_catalog(themes_directory)
-    resolution = resolve_persisted_settings_theme(settings, catalog)
+    requested = read_persisted_theme_id(settings)
+    reader = _SettingsThemeCatalogReader(themes_directory)
+    _read_selection_files(reader, requested)
+    # The partial catalogue holds every file the selection can resolve to, so it resolves as the whole one would.
+    catalog = reader.catalog()
+    resolution = resolve_theme_selection(catalog, requested)
     activate_catalog_theme(resolution.entry, force_refresh=opacity_changed)
     _current_settings_theme_catalog = catalog
+    _pending_completion = None if reader.done else (catalog, reader)
+    _completed_from = None
     return SettingsThemeStartupResult(
         catalog=catalog,
         resolution=resolution,
     )
+
+
+def _read_selection_files(reader: _SettingsThemeCatalogReader, requested: str) -> None:
+    """Read the files ``requested`` resolves among: its own file, and when that is no entry, a retagged name's
+    same-stem files (``_retagged_entry`` matches only among those). The built-in or an invalid identity reads none."""
+
+    filename = _filename_from_theme_id(requested)
+    if filename is None:
+        return
+    names = [path.name for path in reader.paths]
+    if filename in names and isinstance(reader.read(names.index(filename)), SettingsThemeCatalogEntry):
+        return
+    stem = Path(filename).stem
+    base = strip_material_tag(stem)
+    if not base or base == stem:
+        return
+    for index, path in enumerate(reader.paths):
+        if strip_material_tag(path.stem).casefold() == base.casefold():
+            reader.read(index)
 
 
 def release_settings_theme_catalog(catalog: SettingsThemeCatalog) -> bool:
@@ -423,13 +544,20 @@ def release_settings_theme_catalog(catalog: SettingsThemeCatalog) -> bool:
     heap frozen at the display reveal, and under a live Settings session in the heap every full collection rescans.
     The published catalogue shrinks to the built-in entry plus the active theme's entry (already held by the runtime),
     so the active theme still resolves. Only the catalogue that is still published is replaced: a newer dialog's
-    catalogue is never released by an older dialog's teardown. Returns whether it was released.
+    catalogue is never released by an older dialog's teardown. The partial catalogue a dialog was handed stands for
+    the complete one that replaced it (module docstring); a completion still pending is dropped unread. Returns
+    whether it was released.
     """
 
-    global _current_settings_theme_catalog
+    global _current_settings_theme_catalog, _pending_completion, _completed_from
 
     if catalog is not _current_settings_theme_catalog:
-        return False
+        lineage = _completed_from
+        if lineage is None or lineage[0] is not catalog or lineage[1] is not _current_settings_theme_catalog:
+            return False
+        catalog = _current_settings_theme_catalog
+    _pending_completion = None
+    _completed_from = None
     active = get_active_settings_theme()
     builtin = catalog.builtin_default
     kept = tuple(entry for entry in catalog.entries[1:] if entry.theme is active)[:1]
@@ -444,6 +572,7 @@ def release_settings_theme_catalog(catalog: SettingsThemeCatalog) -> bool:
 __all__ = [
     "BUILTIN_DEFAULT_THEME_ID",
     "CANONICAL_DEFAULT_THEME_FILENAME",
+    "CATALOG_SLICE_BUDGET_S",
     "SETTINGS_THEME_SELECTION_KEY",
     "SettingsThemeCatalog",
     "SettingsThemeCatalogEntry",
@@ -454,6 +583,7 @@ __all__ = [
     "activate_catalog_theme",
     "activate_persisted_settings_theme",
     "build_settings_theme_catalog",
+    "complete_settings_theme_catalog_step",
     "get_current_settings_theme_catalog",
     "persist_settings_theme_selection",
     "read_persisted_theme_id",

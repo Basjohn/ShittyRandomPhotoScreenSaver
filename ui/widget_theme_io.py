@@ -301,6 +301,7 @@ def save_widget_theme_file(
 ) -> Path:
     """Atomically write one complete canonical ``.srwtheme`` file (explicit export)."""
 
+    global _write_epoch
     target = Path(path)
     if target.suffix.lower() != WIDGET_THEME_FILE_EXTENSION:
         raise ValueError(f"Widget theme files must use {WIDGET_THEME_FILE_EXTENSION}")
@@ -324,6 +325,7 @@ def save_widget_theme_file(
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp_path, target)
+        _write_epoch += 1          # a published catalogue read before this write is read again (widget_theme_catalog)
     finally:
         if temp_path is not None and temp_path.exists():
             try:
@@ -331,6 +333,16 @@ def save_widget_theme_file(
             except OSError:
                 pass
     return target
+
+
+#: Advanced by every theme file this process writes (``save_widget_theme_file``).
+_write_epoch = 0
+
+
+def widget_theme_write_epoch() -> int:
+    """How many times this process has written a Widget theme file (its catalogue's reuse key)."""
+
+    return _write_epoch
 
 
 def discover_widget_theme_files(
@@ -367,4 +379,5 @@ __all__ = [
     "widget_theme_from_payload",
     "widget_theme_to_json",
     "widget_theme_to_payload",
+    "widget_theme_write_epoch",
 ]

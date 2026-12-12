@@ -14,9 +14,8 @@ from typing import Any, Mapping, Protocol
 from ui.widget_theme_active import set_active_widget_theme
 from ui.widget_theme_catalog import (
     WidgetThemeCatalog,
-    build_widget_theme_catalog,
     get_current_widget_theme_catalog,
-    set_current_widget_theme_catalog,
+    published_widget_theme_catalog,
 )
 from ui.widget_theme_runtime import (
     ResolvedWidgetTheme,
@@ -209,10 +208,12 @@ def activate_persisted_widget_theme(
     *,
     settings_theme_id: str | None = None,
 ) -> WidgetThemeStartupResult:
-    """Resolve persisted identity before retained runtime/UI construction."""
+    """Resolve persisted identity before retained runtime/UI construction.
 
-    catalog = build_widget_theme_catalog(widget_themes_directory)
-    set_current_widget_theme_catalog(catalog)
+    The catalogue comes from its one reader, which reads the files only when they changed since it last published.
+    """
+
+    catalog = published_widget_theme_catalog(widget_themes_directory)
     state = read_widget_theme_state(settings)
     resolved = activate_widget_theme_state(
         settings,

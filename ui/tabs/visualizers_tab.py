@@ -8,6 +8,11 @@ the selected mode's Custom controls. Their tab-owned references are evacuated be
 a retireable mode body is destroyed; mode-specific bodies stay lazy under
 :class:`VisualizerModeBodyHost` and are constructed only when their visible mode pill
 is selected.
+
+Build cost (plan 13.2t; the tab is built on the GUI thread at its first visit): the tab's shared styles are bound
+before any child exists, so the tree is styled once (a stylesheet set on a built tree restyles every descendant);
+reads take the Visualizer section or the one leaf they need, never a copy of the whole widgets root; and a visit
+selects its page once (the dialog's build restores nothing when a visit follows, ``SettingsDialog._ensure_tab_built``).
 """
 from __future__ import annotations
 
@@ -139,6 +144,20 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         return widgets_defaults
 
     def _setup_ui(self) -> None:
+        # V7 acceptance: the old Widgets-hosted builders inherited this complete
+        # control skin from WidgetsTab. Rebind the same canonical Settings-theme
+        # vocabulary at the new top-level owner so sliders/spinboxes/combos do not
+        # fall through to platform/Qt presentation. Bound before any child exists:
+        # a stylesheet set on a built tree repolishes every descendant (the whole
+        # tab's styling a second time, the largest step of this build; plan 13.2t).
+        shared_styles.bind_shared_styles(
+            self,
+            "SPINBOX_STYLE",
+            "TOOLTIP_STYLE",
+            "CIRCLE_CHECKBOX_STYLE",
+            "COMBOBOX_STYLE",
+            "SLIDER_STYLE",
+        )
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -226,19 +245,6 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
-
-        # V7 acceptance: the old Widgets-hosted builders inherited this complete
-        # control skin from WidgetsTab. Rebind the same canonical Settings-theme
-        # vocabulary at the new top-level owner so sliders/spinboxes/combos do not
-        # fall through to platform/Qt presentation.
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "TOOLTIP_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "SLIDER_STYLE",
-        )
 
     def _make_mode_pill(self, text: str) -> QPushButton:
         button = QPushButton(text)
@@ -385,10 +391,9 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
     def _stored_visualizer_mode(self) -> str:
         """The live Visualizer's mode: ``widgets.spotify_visualizer.mode`` (the runtime's and Settings' one durable
-        authority) as the host's enabled set resolves it."""
-        widgets = self._settings.get("widgets")
-        section = widgets.get("spotify_visualizer") if isinstance(widgets, dict) else None
-        stored = section.get("mode") if isinstance(section, dict) else None
+        authority) as the host's enabled set resolves it. Read as the one leaf: a read of the whole widgets root copies
+        all of it (plan 13.2t)."""
+        stored = self._settings.get("widgets.spotify_visualizer.mode")
         effective, _substituted = resolve_effective_mode(
             str(stored or DEFAULT_VISUALIZER_MODE),
             build_visualizer_mode_activation(self._vis_body_host.enabled_modes),
@@ -531,11 +536,9 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._save_settings_now()
 
     def _prepare_mode_hydration_config(self, mode_id: str) -> dict[str, Any]:
-        widgets = self._settings.get("widgets")
-        if not isinstance(widgets, dict):
-            widgets = {}
-        stored = widgets.get("spotify_visualizer", {})
-        section = deepcopy(stored) if isinstance(stored, dict) else {}
+        # The section alone, already the caller's own copy (``SettingsManager.get``): never the whole widgets root.
+        stored = self._settings.get("widgets.spotify_visualizer")
+        section = stored if isinstance(stored, dict) else {}
         section["mode"] = mode_id
         section["mode_activation"] = build_visualizer_mode_activation(
             self._vis_body_host.enabled_modes
@@ -752,17 +755,17 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         return was_pending
 
     def _load_settings(self, *, construct_active_body: bool = False) -> None:
-        widgets = self._settings.get("widgets")
-        if not isinstance(widgets, dict):
-            widgets = {}
-        section = widgets.get("spotify_visualizer", {})
-        requested_activation = section.get("mode_activation") if isinstance(section, dict) else None
-        self._fullscreen_page.load(section.get("fullscreen_overlays") if isinstance(section, dict) else None)
+        # The Visualizer section alone (all the loader reads): never a copy of the whole widgets root.
+        section = self._settings.get("widgets.spotify_visualizer")
+        if not isinstance(section, dict):
+            section = {}
+        requested_activation = section.get("mode_activation")
+        self._fullscreen_page.load(section.get("fullscreen_overlays"))
         # Retire newly-disabled bodies before a full loader can rehydrate them.
         self._vis_body_host.set_mode_activation(requested_activation)
         load_visualizer_settings(
             self,
-            widgets,
+            {"spotify_visualizer": section},
             construct_active_body=construct_active_body,
         )
         # Loader resolves effective mode; host owns the effective enabled set.
