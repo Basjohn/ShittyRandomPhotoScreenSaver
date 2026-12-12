@@ -2958,7 +2958,8 @@ class QuickSceneController(QObject):
 
     def set_paused_look(self, look: object) -> bool:
         """The PAUSED indicator's look (``rendering.quick.paused_look.PausedLook``) on this display. Re-callable: only a
-        changed property is written. Returns whether anything changed; a retired or closing scene changes nothing."""
+        changed property is written. Returns True when the look is applied (whether or not a property changed), False for
+        a closed admission (a retired or closing scene): the HUD presentation's answer convention."""
 
         root = self._scene_root
         if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
@@ -2978,12 +2979,10 @@ class QuickSceneController(QObject):
             "pausedBorderRadiusPercent": float(look.border_radius), "pausedOverallOpacity": float(look.opacity),
             "pausedGlowStrength": float(look.resume_glow),
         }
-        changed = False
         for name, value in values.items():
             if root.property(name) != value:
                 root.setProperty(name, value)
-                changed = True
-        return changed
+        return True
 
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
 

@@ -288,6 +288,7 @@ class ScreensaverEngine(QObject):
         from engine.pause_owner import PauseOwner
 
         self.pause_owner = PauseOwner()
+        self._settings_bridge = None        # (signal, slot) of the store's change connection, kept to disconnect at cleanup
         # AUTO-PAUSE (13.6): its three triggers enter through the owner; the settings manager is read when evaluated.
         from engine.auto_pause import AutoPause
 
@@ -675,6 +676,7 @@ class ScreensaverEngine(QObject):
                     self.event_system.publish('settings.changed', {'key': key, 'value': value})
             
             self.settings_manager.settings_changed.connect(_on_settings_signal)
+            self._settings_bridge = (self.settings_manager.settings_changed, _on_settings_signal)
             logger.debug("SettingsManager signal bridged to EventSystem")
             
             # Sync transition cycle index with current settings
@@ -1744,6 +1746,16 @@ class ScreensaverEngine(QObject):
         """Delegates to engine.engine_lifecycle."""
         from engine.engine_lifecycle import stop_qtimer_safe
         stop_qtimer_safe(self, timer, description=description)
+
+    def _disconnect_settings_bridge(self) -> None:
+        """Drop the store's change connection (the EventSystem bridge and AUTO-PAUSE's live switch-off); a late signal
+        after cleanup changes nothing."""
+        bridge, self._settings_bridge = self._settings_bridge, None
+        if bridge is not None:
+            try:
+                bridge[0].disconnect(bridge[1])
+            except (RuntimeError, TypeError):
+                pass
 
     def cleanup(self) -> None:
         """Delegates to engine.engine_lifecycle."""

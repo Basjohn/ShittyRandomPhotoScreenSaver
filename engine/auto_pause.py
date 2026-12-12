@@ -20,6 +20,13 @@ from typing import Any, Callable
 from core.logging.logger import get_logger
 from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_SETTINGS_SESSION, PauseOwner
 
+
+def _truthy(value: Any) -> bool:
+    """A stored boolean, as the store itself reads one: a historical string such as "false" is false."""
+    from core.settings.settings_manager import SettingsManager
+
+    return SettingsManager.to_bool(value)
+
 logger = get_logger(__name__)
 
 _PREFIX = "accessibility.pause."
@@ -34,10 +41,16 @@ class AutoPause:
         self._last_move = self._started
         self._time_fired = False
         self._idle_fired = False
+        owner.observe(self._on_reason_edge)
+
+    def _on_reason_edge(self, reason: str, active: bool) -> None:
+        """Settings' pause clearing restarts the idle clock at that edge (input inside the dialog never reached the saver)."""
+        if reason == PAUSE_SETTINGS_SESSION and not active:
+            self._last_move = self._clock()
 
     def _on(self, key: str) -> bool:
         try:
-            return bool(self._read(_PREFIX + key))
+            return _truthy(self._read(_PREFIX + key))
         except Exception:
             return False
 
@@ -63,17 +76,16 @@ class AutoPause:
             return
         now = self._clock()
         if PAUSE_SETTINGS_SESSION in self._owner.reasons:
-            # Input inside the Settings dialog never reaches the saver windows, so the idle clock does not run toward
-            # auto_idle while Settings holds its pause; it restarts here and counts again from the Settings exit.
+            # While Settings holds its pause neither time trigger runs: input inside the dialog never reaches the saver
+            # windows (the idle clock is held at now and restarts at the exit edge), and the time trigger waits and fires
+            # at the first check after the exit.
             self._last_move = now
-            return_idle = True
-        else:
-            return_idle = False
+            return
         if not self._time_fired and self._on("auto_time_enabled") and now - self._started >= self._seconds("auto_time_minutes"):
             self._time_fired = True
             logger.info("[AUTO_PAUSE] time trigger")
             self._owner.set_reason(PAUSE_AUTO_TIME, True)
-        if (not return_idle and not self._idle_fired and self._on("auto_idle_enabled")
+        if (not self._idle_fired and self._on("auto_idle_enabled")
                 and now - self._last_move >= self._seconds("auto_idle_minutes")):
             self._idle_fired = True
             logger.info("[AUTO_PAUSE] idle trigger")
@@ -89,7 +101,7 @@ class AutoPause:
     def on_setting_changed(self, key: str, value: Any) -> None:
         """A store edit: switching AUTO-PAUSE, or one trigger, off clears the auto reason it already holds, live. Other
         reasons (a user pause) stay; the owner's own manual resume still ends the rest."""
-        if value or not str(key).startswith(_PREFIX):
+        if _truthy(value) or not str(key).startswith(_PREFIX):
             return
         for reason in self._OFF_CLEARS.get(str(key)[len(_PREFIX):], ()):
             self._owner.set_reason(reason, False)

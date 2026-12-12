@@ -271,7 +271,16 @@ read of 11 Dec (file:line); recheck each before you build on it.
   `auto_time` and `auto_display` only a manual resume (decisions 11 and 12). The pause reads its keys from the store
   directly, as the other Accessibility readers do (`_apply_quick_dimming`, `_apply_quick_pixel_shift`): the
   `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's resumers, this box wires Space; the
-  context menu's Pause row and the overlay glyph are their own boxes.
+  context menu's Pause row and the overlay glyph are their own boxes. The checks ride the rotation tick, whose interval is
+  1 s to 3600 s (`IMAGE_INTERVAL_MAX_SECONDS`), so an idle or time trigger can be late by up to one picture interval (a
+  1-hour interval: up to an hour). No always-on engine tick of a minute or less exists (the usage sampler is opt-in
+  telemetry, the Clock's tick is a widget that suspends, the RSS refresh is hours): open for the lead, options: a
+  single deadline armed only while a time trigger is enabled and cancelled when off or paused (a new, demand-driven
+  timer), or accepting the lateness as documented. The rotation timer keeps running while paused (decision 2) and
+  stops only with the displays' power (no trigger can fire while the displays are off). While Settings holds its pause
+  neither time trigger runs: the idle clock restarts at the exit edge (`PauseOwner.observe`) and `auto_time` fires at
+  the first check after it. Boolean switches are read through `SettingsManager.to_bool` (a stored string "false" is
+  off); the store's change connection is kept and dropped at cleanup.
 - **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`):
   text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous path, no seams), over
   the 0.45 dim. The border is `clamp(round(device height / 180), 6, 12)` device pixels (6 at 1080, 8 at 1440, 12 at 2160),

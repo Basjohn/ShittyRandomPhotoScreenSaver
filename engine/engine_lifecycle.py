@@ -754,6 +754,9 @@ def stop(
 def cleanup(engine: ScreensaverEngine) -> None:
     """Clean up all resources."""
     logger.info("Cleaning up screensaver engine...")
+    disconnect_bridge = getattr(engine, "_disconnect_settings_bridge", None)
+    if callable(disconnect_bridge):
+        disconnect_bridge()
 
     try:
         pending_barrier = getattr(

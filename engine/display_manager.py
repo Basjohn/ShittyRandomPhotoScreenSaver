@@ -1693,7 +1693,7 @@ class DisplayManager(QObject):
         except Exception:
             theme = None
         look = resolve_paused_look(settings.get, theme=theme)
-        return [bool(unit.runtime.scene_controller.set_paused_look(look)) or True]
+        return [bool(unit.runtime.scene_controller.set_paused_look(look))]
 
     def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
         settings = self.settings_manager

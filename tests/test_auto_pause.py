@@ -272,3 +272,102 @@ def test_negative_control_a_key_press_is_not_a_pointer_move(frig):
     runtime = manager.displays[0].runtime
     runtime._input.handle_key_press(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Shift, Qt.KeyboardModifier.NoModifier))
     assert moves == []
+
+
+# ------------------------------------------------------------------------------ the delta audit's follow-ups
+def test_the_store_change_connection_is_dropped_at_cleanup_and_a_late_signal_changes_nothing(qt_app):
+    from PySide6.QtCore import QObject, Signal
+
+    from engine.screensaver_engine import ScreensaverEngine
+
+    class _Store(QObject):
+        settings_changed = Signal(str, object)
+
+    store = _Store()
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=1)
+    rig.tick(2)
+    assert PAUSE_AUTO_TIME in rig.owner.reasons
+    engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    slot = lambda key, value: rig.auto.on_setting_changed(key, value)          # noqa: E731
+    store.settings_changed.connect(slot)
+    engine._settings_bridge = (store.settings_changed, slot)
+    store.settings_changed.emit("accessibility.pause.auto_time_enabled", False)   # the real signal clears it live
+    assert PAUSE_AUTO_TIME not in rig.owner.reasons
+    rig.owner.set_reason(PAUSE_AUTO_TIME, True)
+    engine._disconnect_settings_bridge()
+    store.settings_changed.emit("accessibility.pause.auto_time_enabled", False)   # a late signal after cleanup
+    assert PAUSE_AUTO_TIME in rig.owner.reasons
+    engine._disconnect_settings_bridge()                                          # idempotent
+
+
+def test_cleanup_calls_the_bridge_disconnect_first():
+    from engine.engine_lifecycle import cleanup
+
+    calls: list[str] = []
+    engine = SimpleNamespace(_disconnect_settings_bridge=lambda: calls.append("bridge"))
+    try:
+        cleanup(engine)
+    except Exception:
+        pass                                                                    # the rest needs a live engine
+    assert calls == ["bridge"]
+
+
+def test_a_settings_session_shorter_than_the_interval_does_not_leave_a_stale_idle_stamp():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
+    rig.tick(8)                                                             # 8 minutes idle before Settings opens
+    rig.owner.set_reason("settings_session", True)
+    rig.now += 60                                                           # a one-minute session: no rotation tick in it
+    rig.owner.set_reason("settings_session", False)                         # the exit edge stamps the clock
+    rig.tick(3)                                                             # 3 minutes later (11 since the last move)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons                         # counted from the exit, not from before
+    rig.tick(8)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+
+
+def test_negative_control_without_the_exit_stamp_the_short_session_pauses_early():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
+    rig._owner_observers = rig.owner._observers[:]
+    rig.owner._observers.clear()                                            # the old rule: the next tick does the stamping
+    rig.tick(8)
+    rig.owner.set_reason("settings_session", True)
+    rig.now += 60
+    rig.owner.set_reason("settings_session", False)
+    rig.tick(3)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # the stale stamp: 11 minutes counted
+
+
+def test_the_time_trigger_waits_while_settings_holds_its_pause_and_fires_at_the_first_check_after():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=5)
+    rig.owner.set_reason("settings_session", True)
+    rig.tick(20)
+    assert PAUSE_AUTO_TIME not in rig.owner.reasons                         # waits through the session
+    rig.owner.set_reason("settings_session", False)
+    rig.tick(0)
+    assert PAUSE_AUTO_TIME in rig.owner.reasons                             # the first check after the exit
+
+
+def test_negative_control_the_time_trigger_fires_inside_the_session_when_the_session_is_not_held():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=5)
+    rig.tick(20)
+    assert PAUSE_AUTO_TIME in rig.owner.reasons
+
+
+def test_a_historical_string_false_reads_as_off():
+    rig = _Rig(auto_enabled="false", auto_time_enabled="true", auto_time_minutes=1)
+    rig.tick(10)
+    assert rig.owner.reasons == frozenset()                                 # "false" master: off (bool("false") was True)
+    rig.values["auto_enabled"] = "true"
+    rig.tick(0)
+    assert PAUSE_AUTO_TIME in rig.owner.reasons
+    rig.auto.on_setting_changed("accessibility.pause.auto_time_enabled", "false")   # an off edge arriving as a string
+    assert PAUSE_AUTO_TIME not in rig.owner.reasons
+
+
+def test_the_paused_look_apply_answers_true_when_applied_and_false_for_a_closed_admission(frig):
+    manager = frig.manager
+    unit = manager.displays[0]
+    assert manager._apply_quick_paused_look(unit) == [True]
+    assert manager._apply_quick_paused_look(unit) == [True]                 # re-callable, unchanged: still applied
+    controller = unit.runtime.scene_controller
+    controller._scene_root = None                                           # a closed admission
+    assert manager._apply_quick_paused_look(unit) == [False]
