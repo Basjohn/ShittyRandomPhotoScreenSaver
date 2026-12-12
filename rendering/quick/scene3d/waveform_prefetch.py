@@ -9,13 +9,19 @@ used when its key is the send's floor. So the maps are never decoded twice and a
 send (audit 8 Dec, M2). :func:`discard` drops an untaken one when its request is superseded, settles or its owner
 retires (M1): an untaken reservation never outlives its request.
 
-Plan 13.2t (12 Dec): the maps are prepared ONCE PER PROCESS. A finished decode (the pool's fill, or a send's own) is
-remembered (:func:`remember`, one entry: the shipped floor's key and maps, ~25 MB) and every later send takes it
-(:func:`prepared`) without decoding, whatever became of the request that started it: a fill that finished after its
-request was dropped is kept, not wasted, so the next send never repeats it on the GUI thread. The GUI path therefore
-decodes only when no preparation was ever started or it had not started when the send came (the send never waits
-behind the pool's queue). The owner starts the preparation as early as it knows the mode (``native_route.prepare_mode``
-at an activation request, and at its first configuration when Waveform is already the mode).
+Plan 13.2t (12 Dec): the maps are prepared before their first send and kept only while a Waveform consumer exists.
+A consumer is a native item holding Waveform's resources (``native_route._ModeContent``: the active mode on a display,
+the Studio's preview): it :func:`acquire`s before its send and :func:`release`s when its program changes to another
+mode, its route binds another content, or it closes (a retired owner, the Studio closing). While one exists the send's
+decode is kept (:func:`remember`, one entry: the shipped floor's key and maps, ~25 MB) and every later send takes it
+(:func:`prepared`) with no decode. The last release drops the maps; the next activation request prepares them again on
+the pool (``native_route.prepare_mode``). Without a consumer nothing is kept (a Python-renderer decode, a dropped
+request). The owner starts the first mode's preparation at its configuration, on either engine path. The GUI path
+decodes only when no preparation was started, or it had not started when the send came (the send never waits behind
+the pool's queue); a texture lost with the maps gone decodes there too (rare, and the decode is then kept).
+
+The shader-pack cache (``native_route._shader_pack``) is per process and small: the 35-odd Waveform packs, 592 KB of
+``.qsb`` bytes in all (measured 12 Dec); it holds no pixels.
 """
 from __future__ import annotations
 
@@ -25,7 +31,29 @@ from typing import Any, Callable
 
 _LOCK = threading.Lock()
 _RESERVED: Future | None = None     # its result: (the maps' key, the decoded maps)
-_PREPARED: tuple[Any, dict] | None = None    # the finished decode, kept for the process (plan 13.2t)
+_PREPARED: tuple[Any, dict] | None = None    # the finished decode, kept while a consumer exists (plan 13.2t)
+_CONSUMERS = 0                                # native items holding Waveform's resources
+
+
+def acquire() -> None:
+    """A consumer begins (before its send)."""
+    global _CONSUMERS
+    with _LOCK:
+        _CONSUMERS += 1
+
+
+def release() -> None:
+    """A consumer ends; the last one drops the kept maps."""
+    global _CONSUMERS, _PREPARED
+    with _LOCK:
+        _CONSUMERS = max(0, _CONSUMERS - 1)
+        if _CONSUMERS == 0:
+            _PREPARED = None
+
+
+def consumers() -> int:
+    with _LOCK:
+        return _CONSUMERS
 
 
 def prepared(key: Any) -> dict | None:
@@ -36,10 +64,11 @@ def prepared(key: Any) -> dict | None:
 
 
 def remember(key: Any, maps: dict) -> None:
-    """Keep ``maps`` as the process's prepared decode (the one entry: a different floor replaces it)."""
+    """Keep ``maps`` as the prepared decode while a consumer exists (the one entry: a different floor replaces it)."""
     global _PREPARED
     with _LOCK:
-        _PREPARED = (key, maps)
+        if _CONSUMERS > 0:
+            _PREPARED = (key, maps)
 
 
 def reserve() -> Future | None:
@@ -59,9 +88,7 @@ def fill(future: Future, decode: Callable[[], tuple[Any, dict]]) -> None:
     if not future.set_running_or_notify_cancel():
         return
     try:
-        key, maps = decode()
-        remember(key, maps)               # kept even if its request was dropped meanwhile: never decoded again
-        future.set_result((key, maps))
+        future.set_result(decode())       # kept by the send that takes it (a consumer), never by a dropped request
     except BaseException as exc:       # the taker raises it, as its own decode would
         future.set_exception(exc)
 

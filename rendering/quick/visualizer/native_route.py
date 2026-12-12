@@ -194,8 +194,10 @@ _SHADER_PACKS_LOCK = threading.Lock()
 
 def _shader_pack(filename: str) -> bytes:
     """A pack of the Visualizer modes' shader folder (``tools/regen_qrc.py --shaders`` bakes it beside its source).
-    Read from disk once per process (plan 13.2t: Waveform's ~35 packs were 0.39 s of file reads on the GUI thread at
-    its first draw); ``_prepare_waveform`` reads them on the pool, so the program's build takes them from memory."""
+    Read from disk once per process and kept (plan 13.2t: Waveform's ~35 packs were 0.39 s of file reads on the GUI
+    thread at its first draw); ``_prepare_waveform`` reads them on the pool, so the program's build takes them from
+    memory. The cache's size is the packs' bytes: Waveform's come to 592 KB (measured 12 Dec), about 1 MB with the
+    other modes' packs; it holds no pixels."""
     with _SHADER_PACKS_LOCK:
         kept = _SHADER_PACKS.get(filename)
     if kept is not None:
@@ -1183,6 +1185,9 @@ class NativeVisualizerRoute:
         # The native item and its program first: a failure there leaves no mapping behind (audit 14 Nov, M1), and a
         # program that did not load is loaded again at the next bind rather than drawn without.
         content = self._content_of(_content_kind(mode_id))
+        for other in self._contents.values():
+            if other is not content:
+                getattr(other, "release_hold", lambda: None)()    # a mode of another content kind: Waveform left
         content.load(mode_id)
         code = mode_code(mode_id)
         values = {"runtime_generation": int(identity.runtime_generation),
@@ -1311,6 +1316,7 @@ class NativeVisualizerRoute:
         self._disarm_edges()
         contents, self._contents = list(self._contents.values()), {}
         for content in contents:
+            getattr(content, "release_hold", lambda: None)()
             content.composite.destroy()
 
     # ---------------------------------------------------------------------------------------------- the edges
@@ -1816,6 +1822,8 @@ class _ModeContent:
     the settings; then the stream with its runtime schema (``native_schema.schema_for_mode``)."""
 
     _held_carried = False       # the instance's ``_held`` came with a display move (``adopt_history``)
+    _holding = False            # counted as a Waveform consumer (``waveform_prefetch``)
+    _hold_finalizer: Any = None
     _program_storage = False    # N3.9: the program on the item declares storage buffers (a GPU-held history)
     _storage_source: Any = None  # N3.9: a display move's source item, carried from once this item holds the program
 
@@ -1832,6 +1840,27 @@ class _ModeContent:
         self._images: frozenset = frozenset()               # the program's storage images (sized as its targets are)
         self._resources: tuple | None = None                # (mode, key, sender) of the meshes and textures sent
         self._held: tuple[str, Any] | None = None            # (mode, its held state: GENERIC_MODE_HELD)
+
+    def _hold_maps(self, mode_id: str) -> None:
+        """Plan 13.2t: this item draws Waveform, so the floor maps are kept for it (``waveform_prefetch.acquire``). The
+        finalizer is the backstop for an item dropped without ``close``."""
+        if mode_id != "waveform_ribbon" or self._holding:
+            return
+        from rendering.quick.scene3d import waveform_prefetch
+
+        waveform_prefetch.acquire()
+        self._holding = True
+        self._hold_finalizer = weakref.finalize(self, waveform_prefetch.release)
+
+    def release_hold(self) -> None:
+        """This item no longer draws Waveform (its program changed, its route bound another content, it closes): the
+        last consumer's release drops the kept floor maps. Idempotent."""
+        if not self._holding:
+            return
+        self._holding = False
+        finalizer, self._hold_finalizer = self._hold_finalizer, None
+        if finalizer is not None:
+            finalizer()                   # runs ``waveform_prefetch.release`` once
 
     def load(self, mode_id: str) -> None:
         if self._pack is None or self._pack[0] != mode_id:
@@ -1935,6 +1964,7 @@ class _ModeContent:
         resources = GENERIC_MODE_RESOURCES.get(mode_id)
         if resources is None or snapshot is None:
             return False
+        self._hold_maps(mode_id)          # before the send: its decode is kept for this consumer
         mode_held = self._held_for(mode_id)
         key, send = resources(snapshot) if mode_held is None else resources(snapshot, mode_held)
         held = self._resources
@@ -1953,6 +1983,8 @@ class _ModeContent:
         """Checkpoint audit 13 F3: once ``mode_id``'s program is on the item, the meshes and textures another mode sent
         go (``remove_mesh``, ``remove_texture``; released at the next record), except a name ``mode_id`` sent itself.
         A mode returned to sends its own again (its held key is gone). Only at a program change, never per frame."""
+        if mode_id != "waveform_ribbon":
+            self.release_hold()           # another mode's program is on the item: Waveform's maps are no longer needed
         held = self._resources
         if held is None:
             return

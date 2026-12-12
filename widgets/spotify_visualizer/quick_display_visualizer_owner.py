@@ -232,6 +232,7 @@ class QuickDisplayVisualizerOwner:
     _expanded_display_style = "default"
     # Mode preparation default (none held); the activation hook and _release_preparation own the instance value.
     _preparation_held = False
+    _first_preparation_held = False     # plan 13.2t: the first mode's preparation, released at retire if never taken
     # Engine-worker path class defaults (in process until __init__ reads the path); the worker path owns the values.
     _engine_worker_admitted = False
     _retiring = False            # set first by retire(), joined or not (A9-L1)
@@ -547,6 +548,7 @@ class QuickDisplayVisualizerOwner:
             self._configure_services = {"thread_manager": thread_manager, "process_supervisor": process_supervisor}
             if self._configure_on_engine_worker(inputs, playing=playing):
                 self._configured = True
+                self._prepare_first_mode(thread_manager)
                 return
         configure_logical_controller(
             self._controller,
@@ -561,12 +563,16 @@ class QuickDisplayVisualizerOwner:
         )
 
         self._configured = True
-        # Plan 13.2t: a first mode with first-entry work (Waveform's shader packs and floor maps) is prepared now, on
-        # the pool, not by its program on this thread at its first draw. Not held: the program takes what it needs.
+        self._prepare_first_mode(thread_manager)
+
+    def _prepare_first_mode(self, thread_manager: Any | None) -> None:
+        """Plan 13.2t: a first mode with first-entry work (Waveform's floor maps, shader packs) is prepared now, on the
+        pool, whichever side runs its engine (the draw is on this GUI thread either way: the engine worker only
+        publishes frames), not by its program on this thread at its first draw. Not held: the program takes what it needs."""
         try:
             from rendering.quick.visualizer.native_route import prepare_mode
 
-            prepare_mode(str(self._controller.mode_id), thread_manager)
+            self._first_preparation_held = prepare_mode(str(self._controller.mode_id), thread_manager)
         except Exception:
             logger.exception("[SPOTIFY_VIS] Could not start the first mode's preparation")
 
@@ -3212,7 +3218,8 @@ class QuickDisplayVisualizerOwner:
     def retire(self) -> bool:
         if self._retired:
             return False
-        if self._preparation_held:
+        if self._preparation_held or self._first_preparation_held:
+            self._first_preparation_held = False
             self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
         # Disarm the queued one-shot before touching Qt/engine retirement roots;
