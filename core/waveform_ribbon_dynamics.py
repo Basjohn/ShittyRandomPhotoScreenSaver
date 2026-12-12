@@ -18,6 +18,8 @@ from core.waveform_ribbon_scene import Recipe
 from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
 from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
+from core.waveform_ribbon_reach import (FLOOR_GIVE_LIFT_MAX, SHEET_CENTRE_SOFT, SHEET_HALF_WIDTH_SOFT,
+                                       STATIC_HEIGHT_LIFT, TILT_MAX, TROUGH_LIFT_MAX)
 from core.waveform_ribbon_view import axis_line, axis_reach, axis_window, span_line, truck_room
 
 
@@ -195,13 +197,15 @@ KICK_TWIST, KICK_STRAND_LEAN = .6, 1.5
 
 # Floor clearance (operator, 5 Nov; see WaveformDynamics._floor_room): the packet origin sits PACKET_FLOOR_HEIGHT above
 # the world floor; a ribbon whose lower edge would come within TROUGH_CLEARANCE of it lifts as a whole (never reshaped),
-# by up to TROUGH_LIFT_MAX, easing up over TROUGH_ATTACK and down over TROUGH_RELEASE per stage (two stages).
-PACKET_FLOOR_HEIGHT, TROUGH_CLEARANCE, TROUGH_ROOM_MIN, TROUGH_LIFT_MAX = 2., .3, .4, 3.
+# by up to TROUGH_LIFT_MAX, easing up over TROUGH_ATTACK and down over TROUGH_RELEASE per stage (two stages). The
+# lift caps (TROUGH_LIFT_MAX, FLOOR_GIVE_LIFT_MAX, STATIC_HEIGHT_LIFT) and TILT_MAX live in core.waveform_ribbon_reach,
+# the owner of how far the ribbons reach.
+PACKET_FLOOR_HEIGHT, TROUGH_CLEARANCE, TROUGH_ROOM_MIN = 2., .3, .4
 # Floor first (operator 7 Nov: "I've noticed some of the presets clipping through the floor ... We'd rather it goes a
 # bit higher when it has to than clips"; supersedes 6 Nov's "top edge first"). At a limit of 1.5 the visible lower edge
 # went through the floor on 7-72% of music ticks (recorded continuous play, both card sizes); the lift is a pure offset,
-# so a higher limit changes nothing but height. Floor Give (a floor that yields to the ribbon) keeps the former limit.
-FLOOR_GIVE_LIFT_MAX = 1.5
+# so a higher limit changes nothing but height. Floor Give (a floor that yields to the ribbon) keeps the former limit
+# (FLOOR_GIVE_LIFT_MAX).
 TROUGH_ATTACK, TROUGH_RELEASE, TROUGH_VIEW = .15, 1.2, 32.  # TROUGH_VIEW: the fallback view without a card span
 # The card's top edge (core.waveform_ribbon_view.card_span) still bounds the lift, but may take back at most
 # TOP_GIVE_BACK of what the floor asks for: the crest keeps TOP_CLEARANCE below the top whenever the floor allows it, and
@@ -221,7 +225,6 @@ TOP_GIVE_BACK = 1.5
 TROUGH_LOOKAHEAD = 5.
 # Height Shift options (operator, 5 Nov). Static Height holds every ribbon at a constant STATIC_HEIGHT_LIFT through every
 # passage (the former top of the shift; unchanged when the dynamic limit rose).
-STATIC_HEIGHT_LIFT = 1.5
 # Tilt Shift: while the lift moves, the side the history travels toward leads by TILT_LEAD seconds of lift velocity
 # (bounded softly to TILT_MAX world units each side), so it rises first and settles first. History travels toward -x.
 HEIGHT_MODES = ('Dynamic Height Shift', 'Static Height')
@@ -229,7 +232,7 @@ HEIGHT_MODES = ('Dynamic Height Shift', 'Static Height')
 # change shrinks and dims a ribbon), swaps the published direction while they are gone, then fades them back in over
 # the same time: never a mirrored pop. The history itself is untouched (it lives on its own axis).
 DIRECTION_FADE = .6
-TILT_LEAD, TILT_MAX, TILT_SIDE, TILT_EASE = .35, .6, -1., .3   # the lead eases over TILT_EASE seconds (no tick steps)
+TILT_LEAD, TILT_SIDE, TILT_EASE = .35, -1., .3   # the lead eases over TILT_EASE seconds (no tick steps)
 
 # Selectable reaction modes (operator, 5 Nov). All share the injection and the couplings above.
 REACTION_MODES = ('Travelling Pulse', 'Frozen Past', 'Whole Swell', 'Group Wave')
@@ -356,6 +359,24 @@ def fixed_response(target, key):
 def follower(value, target, dt, attack, release):
     tau = attack if target > value else release
     return target + (value-target)*math.exp(-dt/max(tau,1e-5))
+
+
+@dataclass(frozen=True)
+class PulseFraming:
+    """Follow Pulse's framing (``WaveformDynamics.pulse_framing``): the lit section's light share, its first, middle
+    and last world x, its centre (the middle from the authored frame's centre over the frame's half span) and reach,
+    and the (zoom, truck) target. Nothing lit frames nothing: ``UNFRAMED``."""
+    lit: float = 0.
+    first: float = 0.
+    middle: float = 0.
+    last: float = 0.
+    centre: float = 0.
+    reach: float = 0.
+    zoom: float = 1.
+    truck: float = 0.
+
+
+UNFRAMED = PulseFraming()
 
 
 def soft_room(value, low, high):
@@ -819,10 +840,10 @@ class WaveformDynamics:
         """``auto_zoom``: the Auto-Zoom option, Zoom Amount and Focus (``core.settings.waveform_ribbon_camera.AutoZoom``).
         ``view_span``: (low, high) world x of the scene axis the framed camera shows (configuration from the
         capture; ``core.waveform_ribbon_view.visible_span``), optionally with the world y of the card's top edge above
-        that axis (None for none; the floor lift never lifts a crest through it) and then the camera's clip rows on
-        then the authored camera's projection x view (``card_span``'s (low, high, top, mvp); Auto-Zoom's frame
-        geometry, ``axis_line`` and ``truck_room``: without it, an unturned frame showing the span). None keeps the
-        last one supplied (initially none)."""
+        that axis (None for none; the floor lift never lifts a crest through it), and then the authored camera's
+        projection x view: ``card_span``'s (low, high, top, mvp), Auto-Zoom's frame geometry (``axis_line`` and
+        ``truck_room``; without it, an unturned frame showing the span). None keeps the last one supplied (initially
+        none)."""
         if not math.isfinite(dt) or not 0. <= dt <= .1:
             raise ValueError('Ribbon logical dt must be finite in 0..0.1 seconds')
         if view_span is not None:
@@ -1628,7 +1649,8 @@ class WaveformDynamics:
                 self.truck = self._bounded_truck(self.truck,self.zoom)
             return
         if auto_zoom.mode=='Follow Pulse':
-            self._zoom_target,self._truck_target = self._pulse_framing(auto_zoom)
+            framing = self.pulse_framing(auto_zoom)
+            self._zoom_target,self._truck_target = framing.zoom,framing.truck
             self._zoom_stage = follower(self._zoom_stage,self._zoom_target,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
             self.zoom = follower(self.zoom,self._zoom_stage,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
             self._advance_truck(dt)
@@ -1644,17 +1666,19 @@ class WaveformDynamics:
             self._truck_target = 0.
             self._advance_truck(dt)
 
-    def _pulse_framing(self,auto_zoom):
-        """Follow Pulse's (zoom, truck) target for the lit section (``_lit_band``), in the frame's own geometry
-        (``axis_window``). The zoom narrows by up to Amount, in proportion to the room the framing leaves; the truck
-        brings the section's centre Focus of the way to the zoomed window's centre, eased into the room that zoom
-        frees (``soft_room`` in ``_truck_room``). While the section lies inside the authored frame, the target always
-        holds it: the zoom is never narrower than the narrowest window that can, and the truck stays where that
-        window does."""
+    def pulse_framing(self,auto_zoom):
+        """Follow Pulse's framing of the lit section (``_lit_band``) in the frame's own geometry (``axis_window``),
+        the one owner of its maths: ``PulseFraming`` with the section, its centre (from the authored frame's centre
+        over the frame's half span along the scene axis) and reach (the zoom at which the untrucked frame's edge
+        reaches its farther end, ``axis_reach``; at most 1), and the (zoom, truck) target. The zoom narrows by up to
+        Amount, in proportion to the room the framing leaves; the truck brings the section's centre Focus of the way to
+        the zoomed window's centre, eased into the room that zoom frees (``soft_room`` in ``_truck_room``). While the
+        section lies inside the authored frame, the target always holds it: the zoom is never narrower than the
+        narrowest window that can, and the truck stays where that window does. Read only."""
         line = self._axis_line()
         band = self._lit_band(line)
         if band is None:
-            return 1.,0.
+            return UNFRAMED
         lit,first,middle,last = band
         outer = axis_window(line)
         half,centre = .5*(outer[1]-outer[0]),.5*(outer[0]+outer[1])
@@ -1671,14 +1695,15 @@ class WaveformDynamics:
                 else:
                     zoom = trial
             zoom = fits
+        framing = PulseFraming(lit,first,middle,last,(middle-centre)/half,reach,zoom,0.)
         window,room = axis_window(line,zoom),self._truck_room(zoom)
         if window is None or room is None:
-            return zoom,0.
+            return framing
         low,high = room
         truck = soft_room(auto_zoom.focus*(middle-.5*(window[0]+window[1])),low,high)
         if inside:
             truck = min(max(truck,max(low,last-window[1])),min(high,first-window[0]))
-        return zoom,truck
+        return replace(framing,truck=truck)
 
     def _frames(self,line,zoom,first,last):
         """Whether some bounded truck holds world x first..last of the axis inside the window zoomed to ``zoom``."""
@@ -1718,26 +1743,15 @@ class WaveformDynamics:
         if self.truck == 0. and abs(self._truck_stage) < 1e-9 and self._truck_target == 0.:
             self._truck_stage = 0.   # home: exactly the authored camera (the floor cache needs truck == 0)
 
-    def lit_section(self):
-        """(lit, centre, reach) of the lit pulse Follow Pulse frames, inside the view: ``lit`` its light over
-        ZOOM_LIT_LEVEL (0..1); ``centre`` its world x from the authored frame's centre over that frame's half span
-        along the scene axis; ``reach`` the zoom at which the untrucked frame's edge reaches its farther end
-        (``axis_reach``; at most 1). Read only."""
-        line = self._axis_line()
-        band = self._lit_band(line)
-        if band is None:
-            return 0.,0.,0.
-        lit,first,middle,last = band
-        low,high = axis_window(line)
-        return lit,(middle-.5*(low+high))/(.5*(high-low)),min(1.,max(axis_reach(line,first),axis_reach(line,last)))
-
     def _lit_band(self,line):
         """(lit, first, middle, last) world x of the lit pulse inside the view, or None. With discrete bands
         (Travelling Pulse, Frozen Past) the lit pulse is the newest band in view (a Centre Out pair together), its
         Pulse Width core: every band is lit alike (their light saturates), so the newest is the one arriving; it
         hands over when the next enters. Otherwise (Group Wave, Whole Swell) it is where the published appearance
-        field (``pulse_at``) holds ZOOM_LIT_SHARE of its in-view peak (a smoothstep), its extent weighted by that
-        share and its middle by the field's mass. ``lit`` is its light over ZOOM_LIT_LEVEL (0..1)."""
+        field (``pulse_at``) holds ZOOM_LIT_SHARE of its in-view peak (a smoothstep weight): the section runs between
+        the outermost places that weight crosses one half (the field at half its peak), interpolated between grid
+        cells so it moves continuously, and its middle is the field's weighted mass. ``lit`` is its light over
+        ZOOM_LIT_LEVEL (0..1)."""
         low,high = axis_window(line) or (self._view_world or (-TROUGH_VIEW,TROUGH_VIEW))
         sign = -1. if self.direction < 0. else 1.
         if sign < 0.:   # history axis -> world x is mirrored (Travel Direction): world x = sign x history x
@@ -1759,12 +1773,18 @@ class WaveformDynamics:
             return None
         share = np.clip((level/peak-ZOOM_LIT_SHARE[0])/(ZOOM_LIT_SHARE[1]-ZOOM_LIT_SHARE[0]),0.,1.)
         weight = share*share*(3.-2.*share)
-        middle = .5*(low+high)
-        offset = (PULSE_GRID[inside]-middle)*weight
+        grid = PULSE_GRID[inside]
+        held = np.flatnonzero(weight >= .5)   # never empty: the peak's weight is 1
+
+        def crossing(outside,within):   # where the weight crosses one half between two neighbouring cells
+            a,b = weight[outside],weight[within]
+            return float(grid[outside]+(grid[within]-grid[outside])*(.5-a)/(b-a))
+        first = crossing(held[0]-1,held[0]) if held[0] > 0 else float(grid[0])
+        last = crossing(held[-1]+1,held[-1]) if held[-1] < grid.size-1 else float(grid[-1])
         mass = weight*level
-        ends = sorted((sign*(middle+float(offset.min())),sign*(middle+float(offset.max()))))
-        centre = sign*(middle+float((mass*(PULSE_GRID[inside]-middle)).sum()/mass.sum()))
-        return unit(peak/ZOOM_LIT_LEVEL),ends[0],centre,ends[1]
+        middle = sign*float((mass*grid).sum()/mass.sum())
+        first,last = sorted((sign*first,sign*last))
+        return unit(peak/ZOOM_LIT_LEVEL),first,middle,last
 
     def _value(self,key):
         low,high = self.controls.ranges[key]
@@ -1875,8 +1895,9 @@ class WaveformDynamics:
         rows[:,:,0] = x-raw.world_origin[0]-self.controls.scene.flow.head_x+self.travel
         # One common smooth bounding domain prevents floor-crossing/clamp kinks at extreme editor values. Peaks
         # are meant to rise high: the framing makes room for them, the body is never capped to fit a frame.
-        rows[:,:,3] = 3.5*np.tanh(rows[:,:,3]*shape['width']*(1.+.35*geometric)/3.5)
-        rows[:,:,2] = 5.*np.tanh(z/5.)
+        # The soft bounds (core.waveform_ribbon_reach): a sheet's half width, and its centre's depth and height.
+        rows[:,:,3] = SHEET_HALF_WIDTH_SOFT*np.tanh(rows[:,:,3]*shape['width']*(1.+.35*geometric)/SHEET_HALF_WIDTH_SOFT)
+        rows[:,:,2] = SHEET_CENTRE_SOFT*np.tanh(z/SHEET_CENTRE_SOFT)
         twist = terms.twist*shape['twist']+shape['torsion']*(1.6*m*terms.torsion_a+.12*h*terms.torsion_b)
         data[:,5::KNOT_ROWS,1] = twist+twist_phase+angle+idle*.18*np.sin(.28*clock+terms.idle_twist+_OWNER)
         data[:,1,0] = 0.
@@ -1891,7 +1912,7 @@ class WaveformDynamics:
         # eases through two stages on the logical clock (see _floor_room); a deeper trough than the cap may still graze.
         hang = np.abs(rows[:,:,3]*np.cos(data[:,5::KNOT_ROWS,1]))
         room = max(TROUGH_ROOM_MIN,PACKET_FLOOR_HEIGHT+values['lift']-TROUGH_CLEARANCE)
-        soft_y = 5.*np.tanh(y/5.)
+        soft_y = SHEET_CENTRE_SOFT*np.tanh(y/SHEET_CENTRE_SOFT)
         # The card's top above the packet's rest line, scaled with Auto-Zoom (the long lens is all but orthographic).
         headroom = None if self._view_top is None else \
             (self._view_top-PACKET_FLOOR_HEIGHT)*self.zoom-TOP_CLEARANCE-values['lift']

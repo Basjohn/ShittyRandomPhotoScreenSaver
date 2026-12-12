@@ -2073,6 +2073,7 @@ def _waveform_ribbon() -> ModeSettings:
     from core.waveform_ribbon_authoring import RIBBON_CAPACITY
     from core.ribbon_bursts import MAX_BURST
     from core.settings.waveform_ribbon_camera import AUTO_ZOOM_MODES, FOV_RANGE, ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE
+    from core.waveform_ribbon_reach import LIFT_RANGE, SHEET_CAMBER_RANGE, STRAND_REACH_RANGE
     from core.waveform_ribbon_dynamics import stream_speed_ceiling
     prefix = 'waveform_ribbon_'
     buckets = tuple(Bucket(key,title,helper,advanced=advanced) for key,title,helper,advanced in (
@@ -2104,7 +2105,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('height','Carrier Height',0.,3.,'shape'),('width','Sheet Width',.05,2.,'shape'),
         ('bend','Pulse Strength',0.,3.,'pulse'),('torsion','Elastic Torsion',0.,4.,'shape'),
         ('twist','Local Twisting',0.,4.,'shape'),('stretch','Elastic Stretch',0.,2.,'shape'),
-        ('lift','Vertical Lift',-.8,2.,'shape'),('spread','Ribbon Separation',0.,3.,'shape'),
+        ('lift','Vertical Lift',*LIFT_RANGE,'shape'),('spread','Ribbon Separation',0.,3.,'shape'),
         ('depth','Depth Bending',0.,3.,'shape'),('rotation','Axial Speed',0.,360.,'flow'),
         ('light','Musical Light',0.,3.,'surface'),('sparkle','Particle Admission',0.,1.,'sparks'),
         ('colour','Colour Shift',0.,1.,'colour'),('highlights','Highlight Packing',0.,1.,'surface'))
@@ -2201,7 +2202,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('glint_reactivity','Highlight Response',0.,3.,False),
         ('glint_radius','Highlight Size',.01,1.,False),('strand_white','Filament Whiteness',0.,1.,False),
         ('rim_white','Rim Whiteness',0.,1.,False),('strand_jitter','Filament Variety',0.,.9,False),
-        ('strand_variation','Filament Contrast',0.,1.,False),('cross_curve','Sheet Camber',0.,1.,False),
+        ('strand_variation','Filament Contrast',0.,1.,False),('cross_curve','Sheet Camber',*SHEET_CAMBER_RANGE,False),
         ('glow','Sheet Glow',0.,4.,False),('hot','White-Hot Cores',0.,1.,False)):
         entries.append(Range(prefix+'material_'+name,label+':',low,high,bucket='surface',integer=integer,
                              scale=1 if integer else 1000,decimals=0 if integer else 3,
@@ -2218,7 +2219,7 @@ def _waveform_ribbon() -> ModeSettings:
         ('strand_eol','Lifetime',.5,30.,'strands'),('strand_fade','Tip Fade Share',.1,1.,'strands'),
         ('strand_pulse_growth','Repeat Stretch',0.,1.,'strands'),
         ('strand_pulse_glow','Repeat Glow',0.,4.,'strands'),('strand_span','Emitter Span',8.,128.,'strands'),
-        ('strand_length','Length',1.,16.,'strands'),('strand_reach','Reach',0.,4.,'strands'),
+        ('strand_length','Length',1.,16.,'strands'),('strand_reach','Reach',*STRAND_REACH_RANGE,'strands'),
         ('strand_chance','Admission',0.,1.,'strands'),('strand_width','Width',.1,4.,'strands'),
         ('strand_light','Light',0.,10.,'strands'),('strand_beads','Droplets',0.,8.,'strands'),
         ('strand_peel','Peel Time',.1,4.,'strands'),('strand_halo','Halo',0.,2.,'strands'),

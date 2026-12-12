@@ -14,6 +14,7 @@ import numpy as np
 from core.settings import framed_camera as fc
 from core.settings.waveform_ribbon_camera import NEAR, FAR
 from core.waveform_ribbon_scene import SPEC
+from core.waveform_ribbon_reach import CONTENT_ABOVE, CONTENT_BELOW, CONTENT_DEPTH
 
 
 def axis_window(line, scale=1.):
@@ -57,23 +58,30 @@ def axis_line(mvp):
     return tuple((float(row[0]),float(row[1]*y+row[2]*z+row[3])) for row in mvp)
 
 
-# How far the ribbons can reach from the scene axis, in height and depth: the packet's soft bounds on a sheet's
-# centre (5 tanh(./5), core.waveform_ribbon_dynamics.WaveformDynamics.snapshot) plus its half width (3.5 tanh) plus
-# the floor lift's cap (3., TROUGH_LIFT_MAX; a test holds them equal). Auto-Zoom's truck keeps everything within this
-# of the axis that the zoomed frame shows inside the authored frame (``truck_room``).
-CONTENT_REACH = 5.+3.5+3.
+def content_volume():
+    """The ribbons' volume about the scene axis, ((low, high) world y, (low, high) world z), all x: how far they reach
+    above, below and either side in depth (``core.waveform_ribbon_reach``, the one owner of those terms)."""
+    _,y0,z0 = SPEC.pivot
+    return (y0-CONTENT_BELOW,y0+CONTENT_ABOVE),(z0-CONTENT_DEPTH,z0+CONTENT_DEPTH)
 
 
-def _content_corners(zoom, mvp):
-    """The corners of the content's volume (CONTENT_REACH about the scene axis, all x) inside the frame zoomed to
-    ``zoom``: a convex solid, so its corners are where the volume's four edge lines cross the frame's planes, and
-    where the frame's four edge rays cross the volume's faces (the near and far planes never bound it)."""
+def content_corners(zoom, mvp):
+    """The corners of the content's volume (``content_volume``) inside the frame zoomed to ``zoom``: a convex solid
+    cut by the frame's four side and top/bottom planes, so its corners are where the volume's four edge lines cross
+    those planes and where the frame's four edge rays cross the volume's faces. The eye is never inside the volume
+    (``truck_room`` holds that), so it is never a corner. The near and far planes are left out, and leaving a
+    bounding plane out only enlarges the solid, so the bound stays safe (it never admits a truck the whole solid
+    would refuse). The near plane never cuts the volume: the grounded orbit keeps the eye at least 37 world units in
+    front of it. The far plane cuts it only at the widest authorable frames (yaw at the 35 degree cap, the widest
+    lens, a wide card, the eye flown out: corners to 1.0014 of the far depth), where the edge rays run nearly along
+    the axis; there the bound is a little tighter than the drawn frame needs. Yaw past the cap would let an edge ray
+    run parallel to the axis, and the corners (and the bound) would run away."""
     r0,r1,_,r3 = mvp
     planes = [tuple(zoom*r3[i]+sign*row[i] for i in range(4)) for row in (r0,r1) for sign in (-1.,1.)]
-    _,y0,z0 = SPEC.pivot
+    (y_low,y_high),(z_low,z_high) = content_volume()
     corners = []
-    for y in (y0-CONTENT_REACH,y0+CONTENT_REACH):
-        for z in (z0-CONTENT_REACH,z0+CONTENT_REACH):
+    for y in (y_low,y_high):
+        for z in (z_low,z_high):
             low,high = -math.inf,math.inf
             for p in planes:
                 k,c = p[0],p[1]*y+p[2]*z+p[3]
@@ -87,40 +95,50 @@ def _content_corners(zoom, mvp):
                     high = min(high,-c/k)
             if math.isfinite(low) and math.isfinite(high) and low <= high:
                 corners += [(low,y,z),(high,y,z)]
-    eye = _eye(mvp)
+    eye = camera_eye(mvp)
+    faces = ((1,y_low,(2,z_low,z_high)),(1,y_high,(2,z_low,z_high)),(2,z_low,(1,y_low,y_high)),
+             (2,z_high,(1,y_low,y_high)))
     for a in planes[:2]:
         for b in planes[2:]:
             ray = (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])   # the frame's edge through the eye
             if r3[0]*ray[0]+r3[1]*ray[1]+r3[2]*ray[2] < 0.:
                 ray = (-ray[0],-ray[1],-ray[2])
-            for axis,centre in ((1,y0),(2,z0)):
+            for axis,face,(other,low,high) in faces:
                 if abs(ray[axis]) < 1e-12:
                     continue
-                for face in (centre-CONTENT_REACH,centre+CONTENT_REACH):
-                    t = (face-eye[axis])/ray[axis]
-                    point = (eye[0]+t*ray[0],eye[1]+t*ray[1],eye[2]+t*ray[2])
-                    if t > 0. and abs(point[1]-y0) <= CONTENT_REACH*(1.+1e-9) and \
-                            abs(point[2]-z0) <= CONTENT_REACH*(1.+1e-9):
-                        corners.append(point)
+                t = (face-eye[axis])/ray[axis]
+                point = (eye[0]+t*ray[0],eye[1]+t*ray[1],eye[2]+t*ray[2])
+                slack = 1e-9*(high-low)
+                if t > 0. and low-slack <= point[other] <= high+slack:
+                    corners.append(point)
     return corners
 
 
 @functools.lru_cache(maxsize=8)
-def _eye(mvp):
+def camera_eye(mvp):
     """The camera's eye in world space: where clip x, y and w all vanish."""
     r0,r1,_,r3 = mvp
     return tuple(float(v) for v in np.linalg.solve(np.array((r0[:3],r1[:3],r3[:3])),-np.array((r0[3],r1[3],r3[3]))))
 
 
+@functools.lru_cache(maxsize=64)
 def truck_room(zoom, mvp):
     """(low, high): the trucks that keep everything the frame zoomed to ``zoom`` shows of the content's volume
-    (CONTENT_REACH about the scene axis) inside the authored frame of ``mvp`` (4x4, rows), or None for none (a zoom of
-    1 or wider, or no content in view). The truck slides the zoomed frame along world x; each authored side/top/bottom
-    plane, linear in the truck, holds over the volume's corners in view (``_content_corners``), so the nearest
-    content depth binds and the bound is exact over the whole volume, at any turn and tilt."""
+    (``content_volume``) inside the authored frame of ``mvp`` (4x4, row tuples), or None for none: a zoom of 1 or
+    wider, no content in view, or the eye inside the volume (no authorable camera puts it there: the grounded orbit
+    holds the eye 64-104 world units from the pivot within 35 degrees of yaw, so at least 52 units nearer the camera
+    than the axis, 37 past the volume's depth; the guard keeps the corner search honest should that change). The truck
+    slides the zoomed frame along world x; each authored side/top/bottom plane, linear in the truck, holds over the
+    volume's corners in view (``content_corners``), so the nearest content depth binds and the bound is exact over the
+    whole volume, at any turn and tilt. Cached on its inputs: the renderer's ``physical_view`` asks for the zoom and
+    camera the dynamics just bounded."""
     if zoom >= 1.:
         return None
-    corners = _content_corners(zoom,mvp)
+    (y_low,y_high),(z_low,z_high) = content_volume()
+    _,y,z = camera_eye(mvp)
+    if y_low <= y <= y_high and z_low <= z <= z_high:
+        return None
+    corners = content_corners(zoom,mvp)
     if not corners:
         return None
     r0,r1,_,r3 = mvp

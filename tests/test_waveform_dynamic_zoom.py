@@ -14,8 +14,8 @@ from core.settings.visualizer_mode_settings import Choice, require_mode_settings
 from core.settings.waveform_ribbon_camera import (AUTO_ZOOM_KEY, AUTO_ZOOM_MODES, ZOOM_AMOUNT_KEY, ZOOM_FOCUS_KEY,
                                                   AutoZoom, auto_zoom, auto_zoom_mode)
 from core.waveform_ribbon_dynamics import PulseControls, WaveformDynamics
-from core.waveform_ribbon_view import (CONTENT_REACH, axis_line, axis_window, truck_room, visible_mvp, visible_span,
-                                       visible_top)
+from core.waveform_ribbon_view import (axis_line, axis_window, camera_eye, content_corners, content_volume, truck_room,
+                                       visible_mvp, visible_span, visible_top)
 from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
 from widgets.spotify_visualizer.view_orbit import view_camera_operated
 from tests.test_waveform_ribbon_dynamics import controls, primed
@@ -130,13 +130,13 @@ HALF = .5*(SPAN[1]-SPAN[0])
 
 def follow(model, zoom, seconds, inputs=QUIET, span=SPAN, **extra):
     """(followed section's reach, the zoom's target, the zoom, the section's centre, the truck) every tick; the
-    centre in world x (``lit_section``'s share of the half span, times the half span)."""
+    centre in world x (``pulse_framing``'s share of the half span, times the half span)."""
     rows = []
     half = .5*(span[1]-span[0])
     for _ in range(round(seconds*90)):
         model.advance(1/90, **inputs, auto_zoom=zoom, view_span=span, **extra)
-        _lit, centre, reach = model.lit_section()
-        rows.append((reach, model._zoom_target, model.zoom, centre*half, model.truck))
+        framing = model.pulse_framing(zoom)
+        rows.append((framing.reach, model._zoom_target, model.zoom, framing.centre*half, model.truck))
     return np.asarray(rows)
 
 
@@ -174,7 +174,7 @@ def test_focus_centres_tighter_and_amount_sets_the_depth():
     model = pulse_model()
     launch(model, AutoZoom('Follow Pulse', AMOUNT, .5))
     follow(model, AutoZoom('Follow Pulse', AMOUNT, .5), 1.5)
-    assert abs(model.lit_section()[1]) > .25
+    assert abs(model.pulse_framing(AutoZoom('Follow Pulse', AMOUNT, .5)).centre) > .25
     result = {}
     for focus, amount in ((.3, AMOUNT), (.9, AMOUNT), (.9, 2*AMOUNT)):
         twin = copy.deepcopy(model)
@@ -275,20 +275,23 @@ def test_the_truck_moves_the_eye_and_its_look_at_along_world_x_only():
     np.testing.assert_allclose(moved_view@(point+(1., 0., 0., 0.)), view@point)   # the world slides by the truck
 
 
-def _shown_outside(parameters, zoom, truck_view):
-    """The largest overshoot past the authored frame, in authored-frame half widths (ndc), of the content volume's
-    points (CONTENT_REACH about the axis, across the frame) that the trucked, zoomed camera shows."""
-    from core.waveform_ribbon_scene import SPEC
+def _shown_outside(parameters, zoom, truck):
+    """The largest overshoot past the authored frame, in authored-frame half widths (ndc), of what the trucked,
+    zoomed frame shows of the content's volume: checked at that solid's own vertices (``content_corners``, slid by
+    the truck, the volume being the same at every x), which is exact, the shown solid being convex and the authored
+    frame too. Each vertex is first checked to be shown (inside the trucked, zoomed frame), so none is spurious."""
     view, projection, _, _ = physical_view(parameters, 2.)
-    low, high = visible_span(parameters, 2.)
-    _, y0, z0 = SPEC.pivot
-    reach = np.linspace(-CONTENT_REACH, CONTENT_REACH, 9)
-    grid = np.array([(x, y0+y, z0+z, 1.) for x in np.linspace(2*low-high, 2*high-low, 241) for y in reach
-                     for z in reach]).T
-    authored, shown = (projection@view)@grid, truck_view@grid
-    seen = (shown[3] > 0) & (np.abs(shown[0]) <= shown[3]) & (np.abs(shown[1]) <= shown[3])
-    over = np.maximum(np.abs(authored[0]), np.abs(authored[1]))/authored[3]-1.
-    return float(np.max(np.where(seen, over, 0.)))
+    authored = projection@view
+    _, moved_projection, _, _ = physical_view(parameters, 2., zoom=zoom)
+    corners = content_corners(zoom, visible_mvp(parameters, 2.))
+    assert corners
+    points = np.array([(x+truck, y, z, 1.) for x, y, z in corners]).T
+    slid = view.copy()
+    slid[:3, 3] -= view[:3, :3]@np.array((truck, 0., 0.))
+    shown = (moved_projection@slid)@points
+    assert np.all(shown[3] > 0.) and np.all(np.maximum(np.abs(shown[0]), np.abs(shown[1])) <= shown[3]*(1.+1e-9))
+    clip = authored@points
+    return float(np.max(np.maximum(np.abs(clip[0]), np.abs(clip[1]))/clip[3]-1.))
 
 
 @pytest.mark.parametrize('turn', (-1., 0., .6))
@@ -307,24 +310,22 @@ def test_the_drawn_truck_keeps_the_content_inside_the_authored_frame(turn, tilt)
                 assert truck == 0.
                 continue
             assert side*truck > 0., (zoom, side)
-            assert _shown_outside(parameters, zoom, projection@view) < 1e-9, (zoom, side, truck)
+            assert _shown_outside(parameters, zoom, truck) < 1e-9, (zoom, side, truck)
 
 
-def test_without_the_render_bound_the_truck_shows_world_outside_the_frame(monkeypatch):
-    """Negative controls: past its bound (the render clamp removed), or bound on the scene axis alone, the trucked
-    frame shows content beyond the authored frame by more than a 4K pixel (2/3840 of the half width)."""
-    import core.waveform_ribbon_view as view_module
+def test_past_its_bound_the_truck_shows_world_outside_the_frame():
+    """Negative controls: a truck a tenth of the room past its bound, or bound on the scene axis alone, shows
+    content beyond the authored frame by more than a 4K pixel (2/3840 of the half width)."""
     parameters = _parameters(-1., .5)
     mvp = visible_mvp(parameters, 2.)
     low, high = truck_room(.8, mvp)
-    monkeypatch.setattr(view_module, 'bounded_truck', lambda truck, zoom, mvp: truck)
-    view, projection, _, _ = physical_view(parameters, 2., zoom=.8, truck=high+.1*(high-low))
-    assert _shown_outside(parameters, .8, projection@view) > 2./3840.
+    assert _shown_outside(parameters, .8, high) < 1e-9
+    assert _shown_outside(parameters, .8, high+.1*(high-low)) > 2./3840.
+    assert _shown_outside(parameters, .8, low-.1*(high-low)) > 2./3840.
     # The scene axis alone: its window slid to the authored frame's edge (the bound before 12 Dec's audit).
     line = axis_line(mvp)
     outer, inner = axis_window(line), axis_window(line, .5)
-    view, projection, _, _ = physical_view(parameters, 2., zoom=.5, truck=outer[1]-inner[1])
-    assert _shown_outside(parameters, .5, projection@view) > 2./3840.
+    assert _shown_outside(parameters, .5, outer[1]-inner[1]) > 2./3840.
 
 
 def real_span(turn, tilt=0.):
@@ -359,12 +360,63 @@ def test_a_turned_camera_frames_in_its_own_window_and_draws_the_dynamics_truck(t
         band = model._lit_band(line)
         if band is not None and band[0] > 0. and low <= band[1] and band[3] <= high:
             framed += 1
-            target, truck = model._pulse_framing(zoom)
+            framing = model.pulse_framing(zoom)
+            target, truck = framing.zoom, framing.truck
             window = axis_window(line, target)
             assert window[0]+truck <= band[1]+1e-9 and band[3] <= window[1]+truck+1e-9
     # The truck uses most of the frame's own, asymmetric room on both sides (a bound symmetric about the span's
     # middle would be drawn clamped on the tight side), and the section crosses the frame.
     assert min(used) > .75 and framed > 90
+
+
+def field_run(mode, span, parameters, zoom, ticks=720):
+    """A field mode on quiet music, kicked every 2 s: each tick's framing (``pulse_framing``) and (zoom, truck);
+    every tick the renderer draws the dynamics' truck."""
+    pulse = PulseControls(direction='Head To Tail', width=3., speed=6., fade=20., mode=mode, count=1)
+    model = primed(replace(controls(), rotation_enabled=False, pulse=pulse))
+    model.advance(1/90, **SILENT, view_span=span)
+    rows = []
+    for tick in range(ticks):
+        model.advance(1/90, hit=1. if tick % 180 == 0 else 0., **QUIET, auto_zoom=zoom, view_span=span)
+        assert drawn_truck(parameters, model) == pytest.approx(model.truck, abs=1e-12)
+        rows.append((model.pulse_framing(zoom), model.zoom, model.truck))
+    return rows
+
+
+def test_a_group_wave_frames_its_lit_section_on_a_turned_camera():
+    """Group Wave follows the section where the field's weight is meaningful (between its half-weight crossings),
+    not the whole weighted extent, which always held the window's middle: on a turned camera the section leaves
+    the window's middle, the truck follows it to its side, and the target framing holds it whenever the authored
+    frame does."""
+    parameters, span = real_span(.6)
+    low, high, _top, mvp = span
+    line = axis_line(mvp)
+    window = axis_window(line)
+    middle = .5*(window[0]+window[1])
+    framed = aside = followed = 0
+    for framing, _zoom, truck in field_run('Group Wave', span, parameters, AutoZoom('Follow Pulse', 2*AMOUNT, 1.)):
+        if not framing.lit > 0.:
+            continue
+        aside += not framing.first <= middle <= framing.last
+        followed += abs(truck) > .01*HALF and truck*(framing.middle-middle) > 0.
+        if low <= framing.first and framing.last <= high:
+            framed += 1
+            shown = axis_window(line, framing.zoom)
+            assert shown[0]+framing.truck <= framing.first+1e-9 and framing.last <= shown[1]+framing.truck+1e-9
+    assert framed > 360 and aside > 180 and followed > 180
+
+
+def test_a_whole_swell_spans_the_view_and_holds_the_centre():
+    """Whole Swell lights the whole ribbon at once: its meaningful section spans the view, so Follow Pulse narrows
+    only by the light and keeps the frame where it is (a truck under a hundredth of the half span)."""
+    parameters, span = real_span(.6)
+    window = axis_window(axis_line(span[3]))
+    rows = field_run('Whole Swell', span, parameters, AutoZoom('Follow Pulse', 2*AMOUNT, 1.), ticks=360)
+    lit = [(framing, truck) for framing, _zoom, truck in rows if framing.lit > 0.]
+    assert len(lit) > 300
+    for framing, truck in lit:
+        assert framing.first <= window[0]+1. and framing.last >= window[1]-1.
+        assert abs(truck) < .01*HALF
 
 
 def test_left_to_right_mirrors_the_reframe():
@@ -442,3 +494,77 @@ def test_camera_operation_is_read_from_orbit_motion_or_flight():
     host = SimpleNamespace(_view_orbit_motion=SimpleNamespace(mode_id='waveform_ribbon'))
     assert view_camera_operated(host, 'waveform_ribbon')
     assert not view_camera_operated(host, 'extruded_bubble')
+
+
+def test_the_content_volume_follows_every_reach_term(monkeypatch):
+    """The content volume (``core.waveform_ribbon_reach``) is the sum of the terms that move the drawn ribbons off
+    the scene axis, each from its one owner: the spec's slider ranges are the reach module's, the dynamics' soft
+    bounds, lift caps and tilt lead are the reach module's own objects, and the packet a hot model publishes stays
+    inside the volume's centre-line terms. Negative control: a soft bound the dynamics grew alone leaves it."""
+    import core.waveform_ribbon_dynamics as dyn
+    import core.waveform_ribbon_reach as reach
+    spec = {entry.key: entry for entry in require_mode_settings('waveform_ribbon').entries}
+    for key, owned in (('waveform_ribbon_lift', reach.LIFT_RANGE),
+                       ('waveform_ribbon_material_cross_curve', reach.SHEET_CAMBER_RANGE),
+                       ('waveform_ribbon_strand_reach', reach.STRAND_REACH_RANGE)):
+        entry = spec[key]
+        assert (entry.low, entry.high) == owned, key
+    for name in ('SHEET_CENTRE_SOFT', 'SHEET_HALF_WIDTH_SOFT', 'TROUGH_LIFT_MAX', 'FLOOR_GIVE_LIFT_MAX',
+                 'STATIC_HEIGHT_LIFT', 'TILT_MAX'):
+        assert getattr(dyn, name) is getattr(reach, name), name
+    body = (reach.SHEET_CENTRE_SOFT+reach.SHEET_HALF_WIDTH_SOFT*np.hypot(1., reach.SHEET_CAMBER_RANGE[1])
+            + reach.STRAND_REACH_RANGE[1]*(1.+reach.STRAND_SWAY))
+    floor = max(reach.TROUGH_LIFT_MAX, reach.FLOOR_GIVE_LIFT_MAX, reach.STATIC_HEIGHT_LIFT)
+    assert reach.CONTENT_ABOVE == pytest.approx(body+reach.LIFT_RANGE[1]+floor+reach.TILT_MAX)
+    assert reach.CONTENT_BELOW == pytest.approx(body-reach.LIFT_RANGE[0]+reach.TILT_MAX)
+    assert reach.CONTENT_DEPTH == pytest.approx(body)
+    from core.waveform_ribbon_view import SPEC
+    (y_low, y_high), (z_low, z_high) = content_volume()
+    assert (y_high-SPEC.pivot[1], SPEC.pivot[1]-y_low, z_high-SPEC.pivot[2]) == pytest.approx(
+        (reach.CONTENT_ABOVE, reach.CONTENT_BELOW, reach.CONTENT_DEPTH))
+
+    def hot_packet():
+        c = controls()
+        ranges = dict(c.ranges, height=(6., 6.), depth=(6., 6.), width=(6., 6.), lift=(reach.LIFT_RANGE[1],)*2)
+        model = primed(replace(c, ranges=ranges))
+        for tick in range(270):
+            model.advance(1/90, hit=1. if tick % 30 == 0 else 0., **HEAVY)
+        n = len(model.controls.cards)
+        return np.frombuffer(model.snapshot().packet.payload, np.float32).reshape(n_capacity(), -1, 4)[:n, 4:]
+
+    def n_capacity():
+        return dyn.RIBBON_CAPACITY
+
+    def inside(packet):
+        rows = packet.reshape(packet.shape[0], -1, 5, 4)[:, :, 0]
+        centre_above = reach.SHEET_CENTRE_SOFT+reach.LIFT_RANGE[1]+floor+reach.TILT_MAX
+        return (rows[..., 1].max() <= centre_above
+                and np.abs(rows[..., 2]).max() <= reach.SHEET_CENTRE_SOFT
+                and np.abs(rows[..., 3]).max() <= reach.SHEET_HALF_WIDTH_SOFT)
+    assert inside(hot_packet())
+    monkeypatch.setattr(dyn, 'SHEET_CENTRE_SOFT', 2.*reach.SHEET_CENTRE_SOFT)
+    monkeypatch.setattr(dyn, 'SHEET_HALF_WIDTH_SOFT', 2.*reach.SHEET_HALF_WIDTH_SOFT)
+    assert not inside(hot_packet())
+
+
+def test_the_eye_never_enters_the_content_volume():
+    """The grounded orbit keeps every authorable eye (any turn, Scene Scale, pan and Camera Position offset at the
+    ends of their ranges) well in front of the content volume; an eye inside it (a hand-built camera at the pivot)
+    gets no room at all, never a room from a corner search the eye would invalidate."""
+    from core.waveform_ribbon_view import SPEC
+    (y_low, y_high), (z_low, z_high) = content_volume()
+    for turn in (-1., 0., 1.):
+        for scale in (.25, 4.):
+            for offset in ((-1., -1., -1.), (1., 1., 1.), (0., 0., -1.)):
+                parameters = dict(_parameters(turn, .5), waveform_ribbon_scene_scale=scale,
+                                  waveform_ribbon_camera_position=list(offset))
+                _, y, z = camera_eye(visible_mvp(parameters, 2.))
+                assert z-z_high > 30., (turn, scale, offset)
+    mvp = np.asarray(visible_mvp(_parameters(), 2.))
+    eye = np.array(camera_eye(tuple(map(tuple, mvp.tolist()))))
+    inside = mvp.copy()
+    inside[:, 3] += mvp[:, :3]@(eye-np.asarray(SPEC.pivot))   # the same camera moved to the pivot
+    inside = tuple(map(tuple, inside.tolist()))
+    assert np.allclose(camera_eye(inside), SPEC.pivot)
+    assert y_low < SPEC.pivot[1] < y_high and z_low < SPEC.pivot[2] < z_high
+    assert truck_room(.8, inside) is None and truck_room(.8, tuple(map(tuple, mvp.tolist()))) is not None
