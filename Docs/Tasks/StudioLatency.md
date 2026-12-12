@@ -23,7 +23,7 @@
     the same Pulse Speed edit. A private-profile control without subscribers took 66.71 → 45.10 ms
     after removing the second normalization (12 interleaved pairs, identical notices and revision counts,
     `.artifacts/evidence/studio/commit/20261212_prepared/`). Require live timing before claiming that gain.
-  - [ ] Measure standalone Settings preview cadence. Only RUN requests 1 ms timer resolution in `main.py`.
+  - [ ] **On hold by operator request.** Measure standalone Settings preview cadence only on resumption. Only RUN requests 1 ms timer resolution in `main.py`.
     The Studio harness runs under `/s` and the drag profiler manually pumps frames. Neither establishes
     whether standalone `/c` swaps fall to 15.6 ms ticks.
     - [ ] Arm the real Settings dialog on CONFIG show in a fresh child with an isolated frozen profile.

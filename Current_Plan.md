@@ -97,17 +97,21 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Match conditions for comparisons and disclose missing counters.
 
-- [ ] **13 — Studio responsiveness and frame correctness.** Start with the checklist below.
+- [ ] **13 — Studio essentials only.** Measure the live edit path alongside step 9. Keep the remaining
+  investigations in [Studio latency](Docs/Tasks/StudioLatency.md). Standalone Settings cadence is on hold.
+  Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **9 — Studio controls and acceptance.** [Resolve Studio controls and mode configuration](Docs/Tasks/Controls.md).
   Cover Bubble [brightness](Docs/Tasks/NativeModes.md) and [outline scaling](Docs/Tasks/QoL.md) in the existing
   spec and Studio bucket map. In parallel, [Accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first.
 - [ ] **8 — Optimisation.** [Attribute Vulkan frame cost and remove redundant work](Docs/Tasks/Performance.md).
-  Waveform (8.W), general Vulkan (8.V), Extruded Bubble (8.4), then Neon Lake (8.3). Include shared work (8.0)
+  Prioritise shared Vulkan work (8.V and 8.0) alongside controls. Retain Waveform (8.W), Extruded Bubble
+  (8.4), then Neon Lake (8.3) for mode-specific work
   and the remaining settings and GPU gates. Use the [native checks](Docs/Tasks/NativeChecks.md) as applicable.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md).
-  Require host parity and Studio acceptance before integration.
+  Start the N6.2 retained scene proof and mode-specific visual targets in parallel. Require host parity
+  and Studio acceptance before artistic integration. Keep mock images separate from native evidence.
   Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for step 12.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
@@ -121,9 +125,8 @@ Match conditions for comparisons and disclose missing counters.
 
 Use the [13.2t reproduction and validation checklist](Docs/Tasks/StudioLatency.md).
 
-- [ ] Profile Pulse Speed’s exact replay under load. Separate first visible feedback from convergence.
-- [ ] Attribute remaining edit latency, synchronous publication and Settings reveal stalls.
-- [ ] Measure standalone Settings preview cadence against the saver under comparable load.
+- [ ] Check the live Pulse Speed commit under recorded load. Prioritise proven frame loss and blocking
+  stalls. Use agent-runnable source harnesses for all active measurements, with core builds only.
 
 ## Related work by scope
 
