@@ -409,8 +409,24 @@ Pulse Direction) are swells running along it and are not the stream. Its own Set
   `WaveformDynamics` integrates `travel += speed x dt`. Equal ends are a constant stream, byte for byte the former
   music-blind History Speed; a stored scalar (every preset before 12 Dec) admits as equal ends (`Range(scalar=True)`).
   Every reader of the speed takes the current one (the lag placement of a knot, Frozen Past's advection, the initial
-  idle fill); the history's carrier wavelength cap (`carrier_wavelength`) takes the loud end, its longest. The
-  follower is ordinary dynamics state, so the Studio's exact replay and the worker carry it.
+  idle fill). The follower is ordinary dynamics state, so the Studio's exact replay and the worker carry it.
+- **The same ribbon, travelling faster** (12 Dec, after the first build crowded crests where the stream was slow and
+  stretched them where it was fast): a spatial feature laid into the history from a time-driven source is as long as
+  speed / rate, so each one is decided.
+  - The laid head wave (`phase`) advances at speed / quiet end (`head_rate`), so its crest spacing is the quiet end's
+    at every speed; the carrier wavelength cap (`carrier_wavelength`) reads the quiet end accordingly. The Head Wave
+    routing source keeps its own time-driven phase (`source_phase`): its reactivity is not the stream's.
+  - Knots stay music-timed (one music sample every 1/6 s; the renderer's age fade and admission anchor are on time),
+    so a crest is sampled by fewer knots when fast. The head rate is bounded so the fastest card's carrier advances at
+    most the phase a knot any constant speed already lays (`head_phase_per_knot`: Wave Rate's top, a card's top rate;
+    about 7 knots a crest). At the canonical cards and Wave Rate it never binds (about 12 knots a crest at 1.6 -> 3.0);
+    where a high Wave Rate, a fast card and wide ends meet, the crests stretch a little at the loud end instead.
+  - The music laid on the knots (the bands' envelope) is music-timed by decision: a loud stretch covers more of the
+    view while it travels faster. The depth sway is spatial already; twist, roll and the idle motion are global.
+  - Equal ends: the head rate is exactly 1, so they stay byte for byte the former stream.
+  - A slow constant stream throws tall arcs past the top of the frame (0.8 equal ends, the former code path, reaches
+    the frame's top row; 1.6 stays more than 600 px below it at 4K): a known defect of slow speeds, not of the stream.
+    A quiet end at or above the default keeps the shape the default shows.
 - **Stream Attack, Stream Decay** (seconds, defaults 0.5 and 3.0): the follower's rise and fall; the attack faster,
   the decay gentle, so the stream accelerates into a loud passage and coasts down after it. They act only while the
   ends differ (the spec's `when` compares to fixed values, so they stay shown).
