@@ -856,6 +856,7 @@ class GmailPresentationModel(QObject):
         if self._retired:
             return
         self._retired = True
+        self._work_suspension.retire()          # no admission wait or queued stop outlives the model
         self._active = False
         if self._runtime_service is not None and self._runtime_attached:
             self._runtime_service.stop()

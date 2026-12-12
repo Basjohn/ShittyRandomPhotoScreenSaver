@@ -690,6 +690,7 @@ class FeedPresentationModel(QObject):
         if self._retired:
             return
         self._retired = True
+        self._work_suspension.retire()          # no admission wait or queued stop outlives the model
         self._active = False
         service = self._runtime_service
         if service is not None:

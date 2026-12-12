@@ -233,6 +233,21 @@ class AbandonmentRuntimeService:
             logger.debug("[STEAM] Abandonment rotation delivery failed", exc_info=True)
             return False
 
+
+    def is_settled(self) -> bool:
+        """Whether the accepted startup is complete: the cache load has landed. The suspension edge's admission
+        stops the runtime only then (``rendering.quick.widgets.work_suspension``)."""
+        return self._running and self._activation_cache_preloaded
+
+    def _notify_settled(self) -> None:
+        consumer = self._consumer()
+        hook = getattr(consumer, "on_runtime_settled", None) if consumer is not None else None
+        if callable(hook) and self._consumer_alive():
+            try:
+                hook()
+            except Exception:
+                logger.debug("[STEAM] settled notification failed", exc_info=True)
+
     def set_thread_manager(self, thread_manager: Any) -> None:
         self._thread_manager = thread_manager
 
@@ -477,6 +492,7 @@ class AbandonmentRuntimeService:
             self._request_consumer_fade()
         elif arm:
             self._arm_cadence()
+        self._notify_settled()
 
     # ------------------------------------------------------------------
     # Source refresh / explicit manual refresh

@@ -663,8 +663,14 @@ class AchievementPulsePresentationModel(QObject):
         self._achievement_runtime_service = service
 
     def _admission_settled(self) -> bool:
-        """Whether the model shows a loaded state (content, empty or error), not its initial loading one: the admission stops the provider at the first such state (``ProviderWorkSuspension.admitted``)."""
-        return self.card.state != "connect_required"
+        """Whether the runtime's startup has completed (its cache load landed, artwork included): ``connect_required`` is
+        both the placeholder before the load and the final no-connection card, so the runtime says when it is done."""
+        service = self._achievement_runtime_service
+        return bool(service is not None and service.is_settled())
+
+    def on_runtime_settled(self) -> None:
+        """The runtime's startup settled without a change signal (a cache miss, a landed artwork)."""
+        self._work_suspension.check()
 
     def set_presentation_covered(self, covered: bool) -> bool:
         """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
@@ -954,6 +960,7 @@ class AchievementPulsePresentationModel(QObject):
         if self._retired:
             return
         self._retired = True
+        self._work_suspension.retire()          # no admission wait or queued stop outlives the model
         self._active = False
         if self._achievement_runtime_service is not None and self._runtime_attached:
             self._achievement_runtime_service.stop()

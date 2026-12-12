@@ -589,6 +589,7 @@ class RedditPresentationModel(QObject):
             service.stop()
             service.detach_consumer(self)
         self._retired = True
+        self._work_suspension.retire()          # no admission wait or queued stop outlives the model
         self._held_rows = ()
         self._row_model.replace_rows(())
 

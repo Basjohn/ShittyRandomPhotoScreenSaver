@@ -247,8 +247,13 @@ read of 11 Dec (file:line); recheck each before you build on it.
     suspended display starts its provider, because it must show its real content, and the provider stops at the first
     change after which the model shows a loaded state: content, empty or error (each family's `_admission_settled`).
     An initial loading state or a refreshing flag alone does not count, and a failed fetch waits for the family's
-    error state. A lift, a repeated suspension or a retirement before that cancels the stop. The next lift starts the
-    stopped provider like any other.
+    error state. The stop is never inside the delivery that settled the model: it is queued past it
+    (`work_suspension._defer_call`), so that delivery's own follow-ups (the Steam cards' fade request, Achievement
+    Pulse's artwork schedule) run first. The Steam cards' settledness is the runtime's own cache-load-complete event
+    (`is_settled`, artwork loads included), never the card state (`connect_required` is both the placeholder and the final
+    no-connection card); Games You Follow settles on the snapshot's acceptance (`check()`), as an unchanged display emits
+    nothing. A lift, a repeated suspension or a retirement (every model's `retire()` drops the wait and the queued stop)
+    before that cancels the stop. The next lift starts the stopped provider like any other.
 - **Not on the edge** (13.5 candidates):
   - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose.
 - **Measured** (`.artifacts/evidence/pause_owner/`; hidden D1 harness, Display 1 at 4K, `--noupdates`, main process,

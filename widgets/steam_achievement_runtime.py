@@ -202,6 +202,21 @@ class AchievementPulseRuntimeService:
         except Exception:
             logger.debug("[STEAM] Achievement Pulse fade request failed", exc_info=True)
 
+
+    def is_settled(self) -> bool:
+        """Whether the accepted startup is complete: the cache load has landed and its artwork loads have ended. The suspension edge's admission
+        stops the runtime only then (``rendering.quick.widgets.work_suspension``)."""
+        return self._running and self._activation_cache_preloaded and not self._artwork_inflight_key and not self._latest_artwork_inflight_key
+
+    def _notify_settled(self) -> None:
+        consumer = self._consumer()
+        hook = getattr(consumer, "on_runtime_settled", None) if consumer is not None else None
+        if callable(hook) and self._consumer_alive():
+            try:
+                hook()
+            except Exception:
+                logger.debug("[STEAM] settled notification failed", exc_info=True)
+
     def set_thread_manager(self, thread_manager: Any) -> None:
         self._thread_manager = thread_manager
 
@@ -455,6 +470,7 @@ class AchievementPulseRuntimeService:
             self._request_consumer_fade()
         elif arm:
             self._arm_cadence()
+        self._notify_settled()
 
     # ------------------------------------------------------------------
     # Source refresh / explicit manual refresh
@@ -744,7 +760,11 @@ class AchievementPulseRuntimeService:
             return False
         return True
 
-    def _commit_artwork(
+    def _commit_artwork(self, *args: Any) -> None:
+        self._apply_artwork(*args)
+        self._notify_settled()
+
+    def _apply_artwork(
         self,
         owner_generation: int,
         request_id: int,
@@ -841,7 +861,11 @@ class AchievementPulseRuntimeService:
             return False
         return True
 
-    def _commit_latest_artwork(
+    def _commit_latest_artwork(self, *args: Any) -> None:
+        self._apply_latest_artwork(*args)
+        self._notify_settled()
+
+    def _apply_latest_artwork(
         self,
         owner_generation: int,
         request_id: int,

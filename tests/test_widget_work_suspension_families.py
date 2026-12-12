@@ -686,6 +686,36 @@ class _Counting:
         return True
 
 
+class _QueuedStop:
+    def __init__(self, callback) -> None:
+        self.callback, self.cancelled = callback, False
+
+    def cancel(self) -> bool:
+        self.cancelled = True
+        return True
+
+
+_QUEUED: list[_QueuedStop] = []
+
+
+@pytest.fixture(autouse=True)
+def _queued_stops(monkeypatch):
+    """The admission's stop is queued past the delivery that settled the model: tests flush the queue by hand."""
+    import rendering.quick.widgets.work_suspension as module
+
+    _QUEUED.clear()
+    monkeypatch.setattr(module, "_defer_call", lambda callback: _QUEUED.append(_QueuedStop(callback)) or _QUEUED[-1])
+    yield
+    _QUEUED.clear()
+
+
+def _flush() -> None:
+    for handle in list(_QUEUED):
+        if not handle.cancelled:
+            handle.callback()
+    _QUEUED.clear()
+
+
 class _Model:
     """A model's states as the families name them: ``loading`` (initial), ``refreshing`` (a flag over whatever is
     shown), then a loaded state (``ready``, ``empty``, ``error``)."""
@@ -721,8 +751,11 @@ def test_a_family_admitted_while_suspended_stops_only_after_its_loaded_state_and
     model.set("loading", refreshing=False)                                  # a loading state again
     assert service.calls == [] and model.signal.slots                       # neither counts: still running
     model.set(loaded)                                                       # the content-bearing state
-    assert service.calls == ["stop"] and model.signal.slots == []
+    assert service.calls == [] and model.signal.slots == []                 # queued past the delivery, not inside it
+    _flush()
+    assert service.calls == ["stop"]
     model.set(loaded, refreshing=True)
+    _flush()
     assert service.calls == ["stop"]                                        # once
     suspension.apply(False, service, active=True)
     assert service.calls == ["stop", "start"]
@@ -734,6 +767,7 @@ def test_a_refresh_after_content_does_not_stop_a_second_time_nor_before_the_cont
     model.set("ready")
     model.set("ready", refreshing=True)
     model.set("ready", refreshing=False)
+    _flush()
     assert service.calls == ["stop"]
 
 
@@ -743,6 +777,7 @@ def test_negative_control_the_first_state_change_rule_stops_at_the_refreshing_fl
     service, model = _Counting(), _Model()
     _admit(model, service, settled=lambda: True)
     model.set(refreshing=True)                                              # refreshing first
+    _flush()
     assert service.calls == ["stop"] and model.state == "loading"           # stopped with no content shown
 
 
@@ -758,12 +793,39 @@ def test_a_lift_or_a_retirement_before_the_loaded_state_cancels_the_stop():
     suspension.apply(False, service, active=True)                           # lifted first: the family just runs
     assert model.signal.slots == [] and service.calls == []
     model.set("ready")
+    _flush()
     assert service.calls == []
     model.state = "loading"
     suspension.apply(True, service, active=False)
     suspension.admitted(service, model.signal, active=lambda: model.active, settled=model.settled)
     model.active = False                                                    # retired before its content
     model.set("ready")
+    _flush()
+    assert service.calls == []
+
+
+def test_a_lift_between_the_settling_delivery_and_the_queued_stop_cancels_the_stop():
+    service, model = _Counting(), _Model()
+    suspension = _admit(model, service)
+    model.set("ready")                                                      # settled: the stop is queued
+    suspension.apply(False, service, active=True)                           # the lift arrives first
+    _flush()
+    assert service.calls == []
+
+
+def test_retire_cancels_the_wait_and_the_queued_stop_at_once():
+    service, model = _Counting(), _Model()
+    suspension = _admit(model, service)
+    assert model.signal.slots
+    suspension.retire()
+    assert model.signal.slots == []                                         # the wait is dropped
+    model.set("ready")
+    _flush()
+    assert service.calls == []
+    suspension2 = _admit(model, service)
+    model.set("ready")                                                      # queued ...
+    suspension2.retire()                                                    # ... and retired before it runs
+    _flush()
     assert service.calls == []
 
 
