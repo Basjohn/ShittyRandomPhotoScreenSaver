@@ -5,7 +5,7 @@ import math
 from PySide6.QtCore import Qt, Signal, QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath, QLinearGradient
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QDoubleSpinBox, QTabWidget
-from core.waveform_ribbon_authoring import RIBBON_CAPACITY, SOURCES, TARGETS, admit_routing, admit_ribbons, admit_palette
+from core.waveform_ribbon_authoring import CURVE_LIMITS, RIBBON_CAPACITY, SOURCES, TARGETS, admit_routing, admit_ribbons, admit_palette
 from ui.widgets import StyledComboBox
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs.shared_styles import NoWheelSlider
@@ -98,8 +98,9 @@ class _PowerCurve(QWidget):
 
     def _drag(self,event):
         area=self.rect().adjusted(12,12,-12,-12)
-        value=max(.5**4,min(.5**.25,(area.bottom()-event.position().y())/max(1,area.height())))
-        self.power=max(.25,min(4.,math.log(value)/math.log(.5)));self.changed.emit(self.power);self.update()
+        low,high=CURVE_LIMITS
+        value=max(.5**high,min(.5**low,(area.bottom()-event.position().y())/max(1,area.height())))
+        self.power=max(low,min(high,math.log(value)/math.log(.5)));self.changed.emit(self.power);self.update()
 
     def mousePressEvent(self,event):
         if event.button()==Qt.MouseButton.LeftButton:self._drag(event)

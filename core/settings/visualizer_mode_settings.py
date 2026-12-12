@@ -807,8 +807,8 @@ def audio_analysis_entries(mode_id: str, *, block_size: int, agc: float) -> tupl
             "This behaves like changing the source volume before analysis, without changing actual playback "
             "volume.\nLower = calmer visualizer, higher = stronger pickup. 100% = no change."
             # A mode that owns no Sensitivity reads only lanes ahead of it (raw signals): this is its sensitivity.
-            + ("" if "sensitivity" in owned else f"\n{name} has no Sensitivity setting: this is how strongly it "
-                                                 "hears the music."),
+            + ("" if "sensitivity" in owned else f"\n{name} reads the music ahead of the noise floor: this scales "
+                                                 "everything it hears, quiet and loud alike."),
             bucket=t, percent=True, tick=25),
         "kick_lane_gain": lambda key: Slider(
             key, "Kick Lane Gain:", 0.0, 2.0,
@@ -2138,6 +2138,9 @@ def _waveform_ribbon() -> ModeSettings:
         'passages let go between their swells: the body releases faster the softer the music, so quiet phrases rise '
         'and fall instead of holding, and a quieter passage after a loud one stays quieter instead of growing back to '
         'full size. Loud passages keep the Decay set in Response.'))
+    entries.append(Slider(prefix+'reaction_sensitivity','Sensitivity:',.5,2.,bucket='pulse',logical=True,tooltip='How much '
+        'quiet music moves the waveform: higher lets soft passages move it, lower keeps it for loud music. The loudest '
+        'moments stay the same size.'))
     entries.append(Slider(prefix+'kick_accent','Kick Accent:',0.,1.,bucket='reaction',logical=True,tooltip='How much '
         'of a kick the ribbon cannot show (a loud, full passage, or every pulse already on screen) goes to a brief '
         'faster roll and twist, a burst of sparks at the swell and free strands leaning toward it; 0 leaves those '

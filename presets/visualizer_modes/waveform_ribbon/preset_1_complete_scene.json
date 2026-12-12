@@ -634,6 +634,7 @@
         "waveform_ribbon_height_mode": "Dynamic Height Shift",
         "waveform_ribbon_tilt_shift": true,
         "waveform_ribbon_breathing": 0.7,
+        "waveform_ribbon_reaction_sensitivity": 1.0,
         "waveform_ribbon_kick_accent": 0.7,
         "waveform_ribbon_pulse_direction": "Head To Tail",
         "waveform_ribbon_pulse_width": 7.855691056910569,
