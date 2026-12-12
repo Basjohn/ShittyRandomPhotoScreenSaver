@@ -267,9 +267,10 @@ Checklist
     remains is Qt's own render pass stalling 248 ms at the program change, the Neon Lake/EB class (the box below).
   - [~] PyOpenGL out of the native path (operator 8 Dec: "improving architecture, not leaving debt"): every GL-free
     definition the native path reads lives in a GL-free owner, the GL modules importing it back; the guard is
-    `tests/test_native_path_gl_free.py`; `native_route` and the four 3D native paths leave `OpenGL.GL` unloaded.
-    Pending: a D1 run of all nine modes with the importer trace (startup without `OpenGL.GL`; the tracer is
-    `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`). Whether PyOpenGL can leave the product (the Python
+    `tests/test_native_path_gl_free.py` (it walks the native path's whole import closure, function-local imports
+    included); `native_route` and the four 3D native paths leave `OpenGL.GL` unloaded. The D1 all-modes import trace of
+    12 Dec (`visualizers/devcurve/import_trace/20261212_all_modes_d1`) found and fixed Waveform's last GUI-thread load
+    (`waveform_plan` read `ribbon_grade` from the GL renderer). Whether PyOpenGL can leave the product (the Python
     renderer's tools, labs and harnesses) stays open.
   - [ ] Neon Lake and Extruded Bubble entries (D1): the native draw pauses ~265 ms and Qt's own render pass ~145 ms
     (`quick_before_rendering`), a render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and
