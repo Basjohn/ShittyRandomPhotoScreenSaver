@@ -59,13 +59,6 @@ def _named(root, name):
     return found
 
 
-#: The shell's alpha over a transparent clear was read from the GL offscreen surface the Studio's Python route had.
-#: The native core's hidden host (the one Studio surface now) has no transparent clear: what it reads back is opaque
-#: under the chrome and alpha 4 where the shell paints nothing. These cases fail there until it has one (strict: a
-#: host that gains it makes them pass, and they are then unmarked).
-HIDDEN_HOST_NOT_TRANSPARENT = "the native hidden host reads back no transparent clear (opaque, alpha 4 outside)"
-
-
 @pytest.fixture
 def studio(qt_app):
     from rendering.gl_error_policy import disable_per_call_gl_error_checking
@@ -243,7 +236,6 @@ def _studio_corner_alphas(surface, dpr):
     return outside, ring
 
 
-@pytest.mark.xfail(strict=True, reason=HIDDEN_HOST_NOT_TRANSPARENT)
 @pytest.mark.parametrize("dpr", [1.5, 2.0])
 def test_the_window_corners_outside_the_rounded_border_are_see_through(qt_app, dpr):
     """The Studio's full-window fills (window surface, title bar) are rounded inside the shared rounded border, so
@@ -576,7 +568,6 @@ def test_every_panel_rim_is_lit_along_its_straight_edges(studio):
     assert abs(_rim_lift(surface, rim, "left")) < 2.0
 
 
-@pytest.mark.xfail(strict=True, reason=HIDDEN_HOST_NOT_TRANSPARENT)
 def test_a_translucent_panel_composites_its_fill_once(studio):
     import numpy as np
     controller, surface = studio("waveform_ribbon", theme=_translucent_panel_theme(), transparent=True)
