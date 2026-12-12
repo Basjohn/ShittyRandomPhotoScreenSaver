@@ -960,7 +960,7 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   per frame and commits once on release (undo / redo), a dragged node passes its neighbour, click adds within the
   limit, removal stops at the minimum, lanes pass each other with the lane set kept, the pinned lane, each layout's
   own lanes, exact entry and keyboard steps; real mouse events on the hidden shell (drag with a wobble, click to
-  add, right-click to remove), the fades (layout change, node added / removed) and the canvas repainting in a
+  add, right-click to remove; each geometry read waits with `settle_geometry` in `tools/studio_shape_capture.py`, pumping until the node and lane-marker positions are equal on two consecutive pumps, never a wall-time pump; a 30 s deadline fails loudly naming what never settled), the fades (layout change, node added / removed) and the canvas repainting in a
   changed theme ink. Negative controls throughout.
 - `tests/test_spectrum_studio_replay_budget.py` — exact replays rewind (pristine / checkpoints) instead of
   re-configuring, equal production for every Spectrum-owned key, and spread over frames under the Studio's budget.
