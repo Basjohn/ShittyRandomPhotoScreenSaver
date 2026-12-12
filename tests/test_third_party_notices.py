@@ -87,6 +87,26 @@ def test_an_owner_at_another_version_than_the_report_is_refused(tmp_path: Path) 
         tpn.build_owners(report, linux=False)
 
 
+@pytest.mark.parametrize("mode", ["standalone", "onefile"])
+def test_app_local_msvc_notice_tracks_only_shipped_qt_dependencies(tmp_path, mode):
+    folder = tmp_path / "Microsoft Visual Studio/18/Enterprise/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT"
+    folder.mkdir(parents=True)
+    names = ("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll")
+    for name in names:
+        (folder / name).touch()
+    report = _report(tmp_path, sources=[], distributions={}, mode=mode)
+    entries = "".join(f'<included_dll source_path="{folder / name}" />' for name in names)
+    report.write_text(report.read_text().replace("<distributions>", entries + "<distributions>"))
+    output = tpn.write_notices(tmp_path, report, linux=False)
+    notice, = output.glob("Microsoft_Visual_C++_Runtime-*/NOTICE-SRPSS.txt")
+    assert all(name in notice.read_text() for name in names)
+    assert "Microsoft Visual C++ Runtime" in (output / "README.txt").read_text()
+    for stray in (tmp_path / names[0], folder / "unrelated.dll", folder / "msvcp140d.dll"):
+        stray.touch()
+        with pytest.raises(tpn.NoticeError, match="without an owner"):
+            tpn.build_owners(_report(tmp_path, sources=[str(stray)], distributions={}), linux=False)
+
+
 def test_a_shipped_file_with_no_owner_is_refused_on_windows(tmp_path: Path) -> None:
     stray = tmp_path / "elsewhere" / "stray.dll"
     stray.parent.mkdir()

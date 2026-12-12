@@ -7,6 +7,7 @@ says was copied or compiled in. Each shipped file is traced to its owner:
 * a file under ``site-packages`` belongs to the installed distribution whose RECORD lists it;
 * a file under the interpreter's prefix belongs to Python itself;
 * a file under the repository belongs to SRPSS;
+* on Windows, the app-local MSVC libraries from Visual Studio’s CRT redist tree belong to Microsoft;
 * on Linux, any other absolute file belongs to the Debian/Ubuntu package ``dpkg`` names.
 
 The folder holds, per owner, its own license files (Qt's commercial-licence placeholder is
@@ -295,6 +296,12 @@ def ffmpeg_notice(libraries: list[Path]) -> tuple[str, list[str]]:
     return "\n".join(lines) + "\n", texts
 
 
+# Qt imports these app-local release DLLs. Never claim an arbitrary DLL by basename.
+_MSVC_CRT = re.compile(
+    r"/microsoft visual studio/18/(?:enterprise|professional|community|buildtools)/vc/redist/msvc/"
+    r"(14\.\d+\.\d+)/x64/microsoft\.vc145\.crt/msvcp140(?:_[12])?\.dll$", re.IGNORECASE)
+
+
 def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.startswith("linux"),
                  system_owner: Callable[[str], tuple[str, str, Path]] | None = None) -> tuple[list[Owner], list[Path]]:
     root = read_report(report)
@@ -308,6 +315,7 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
     by_distribution: dict[str, list[str]] = {}
     distributions: dict[str, metadata.Distribution] = {}
     systems: dict[str, tuple[str, str, Path]] = {}
+    runtimes: dict[str, set[str]] = {}
     ffmpeg: list[Path] = []
     unowned: list[str] = []  # every refusal of this kind at once, not one per build
     attributed = attribute_shared({source: records[source] for source in sources if source in records})
@@ -323,6 +331,8 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
             unowned.append(f"{source}: no installed distribution lists it")
         elif _within(source, repo) or any(_within(source, prefix) for prefix in prefixes):
             continue  # SRPSS's own files, or Python's (its licence is always included)
+        elif not linux and (crt := _MSVC_CRT.search(Path(source).as_posix())):
+            runtimes.setdefault(crt[1], set()).add(source)
         elif linux:
             try:
                 package, version, copyright_file = (system_owner or default_system_owner)(source)
@@ -337,6 +347,13 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
 
     # Every Nuitka product embeds the Python runtime and links Nuitka's runtime library.
     owners = [_python_owner(), _nuitka_owner(root.get("mode") == "onefile")]
+    for version, paths in sorted(runtimes.items()):
+        names = ", ".join(sorted(Path(path).name for path in paths))
+        owners.append(Owner("msvc-crt", "Microsoft Visual C++ Runtime", version,
+                            "Microsoft Visual Studio 2026 redistribution terms",
+                            "https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution",
+                            note=f"Copyright (c) Microsoft Corporation. All rights reserved.\n"
+                                 f"Bundled runtime libraries: {names}", shipped=paths))
     for key in sorted(distributions):
         distribution = distributions[key]
         expected = reported.get(key)
