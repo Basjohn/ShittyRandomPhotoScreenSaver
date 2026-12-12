@@ -20,7 +20,11 @@
     `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
   - [ ] Each Studio commit, 0.25-0.27 s: the settings snapshot's hydration reads (`visualizers_tab.py:534` through
     `settings_link.snapshot`) and the save's store publication (`core/settings/settings_manager.py:1579-1595`),
-        measured per call, then cut where they repeat.
+    measured per call, then cut where they repeat.
+    - [ ] Remove duplicate section normalization through the existing SettingsManager memo. Private Custom
+      probe saw the identical input twice in 5/5 commits and paired reuse measured 88 → 59 ms without the
+      engine graph (`.artifacts/evidence/studio/commit/20261212_attribution/`). Verify independent copies,
+      catalogue invalidation, presets, notices and revision parity. Repeat paired timing and measure live separately.
   - [ ] Side question (lead, 12 Dec): Settings run as its own process (`/c`) never requests 1 ms timer resolution
     (only RUN does, `main.py`), so its Studio preview's frame requests (Qt Quick's 5 ms update timer) may fire on
     15.6 ms ticks. The 13.2t harness opens the Studio inside the saver, so this is unmeasured: measure the preview's
