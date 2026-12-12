@@ -617,6 +617,7 @@ class HybridSnapshot:
     strands: bytes = b''
     strand_origin: float = 0.
     zoom: float = 1.
+    truck: float = 0.               # Auto-Zoom's Follow Pulse: world x the camera moves by (physical_view(truck=))
     direction: float = 1.           # published Travel Direction (Flow.direction): history axis -> world x sign
     pulse: bytes = b''              # published pulse appearance field (pulse_at) on PULSE_GRID, float32, history x
 
@@ -709,6 +710,7 @@ class WaveformDynamics:
         self.passage = self.phrase = 0.
         self.zoom, self._sustain = 1., 0.
         self._zoom_stage = self._zoom_target = 1.   # Follow Pulse: the first of its two stages, and its target
+        self.truck = self._truck_stage = self._truck_target = 0.   # Follow Pulse's camera truck (world x), likewise
         self._glow = 0.  # swell-shaped light response to hits (rise HIT_GLOW_RISE, settle HIT_GLOW_SETTLE)
         self._pulse = np.zeros((2,PULSE_GRID.size))  # travelling toward -x, toward +x
         self._fresh = np.zeros((2,PULSE_GRID.size))  # the same transport with a short fade: recently launched swells
@@ -1604,14 +1606,21 @@ class WaveformDynamics:
         self._sustain = follower(self._sustain,self.passage,dt,ZOOM_SUSTAIN_ATTACK,ZOOM_SUSTAIN_RELEASE)
         if hold:
             return
+        half = self._view_half()
         if auto_zoom.mode=='Follow Pulse':
-            lit,_centre,reach = self.lit_section()
-            # Never below the reach (tanh(y) <= y, Focus <= 1): the lit section stays in frame; the tanh bounds the
-            # depth softly by the amount, so the zoom eases toward its bound rather than pinning on it.
-            self._zoom_target = target = \
-                1.-auto_zoom.amount*lit*math.tanh(auto_zoom.focus*(1.-reach)/auto_zoom.amount)
+            lit,centre,reach = self.lit_section()
+            # The zoom narrows by up to Amount, in proportion to the room the framing leaves (never below what keeps
+            # the section in the trucked frame: z >= reach - Focus*|centre|/half while the truck is unbound, and a
+            # bound truck sits at the frame's edge, which always holds it; Amount <= 1 keeps z above that). The truck
+            # centres the section by Focus inside the room that zoom frees, (1 - zoom) x half, approached softly (a
+            # tanh), so it eases toward the room's edge rather than stopping on it.
+            room = min(1.,max(0.,1.-reach+auto_zoom.focus*abs(centre)/half))
+            self._zoom_target = target = 1.-auto_zoom.amount*lit*room
+            free = max(1e-9,(1.-target)*half)
+            self._truck_target = free*math.tanh(auto_zoom.focus*centre/free) if lit > 0. else 0.
             self._zoom_stage = follower(self._zoom_stage,target,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
             self.zoom = follower(self.zoom,self._zoom_stage,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
+            self._advance_truck(dt,half)
             return
         if auto_zoom.mode=='Follow Loudness':
             share = unit((self._sustain-.25)/.5)
@@ -1620,6 +1629,24 @@ class WaveformDynamics:
             target = 1.  # switching off eases back to the authored framing; it never jumps
         self.zoom = follower(self.zoom,target,dt,ZOOM_OUT_SECONDS,ZOOM_IN_SECONDS)
         self._zoom_stage = self._zoom_target = self.zoom   # Follow Pulse resumes from here, without a jump
+        if self.truck or self._truck_stage:   # leaving Follow Pulse: the truck eases home (exactly 0 otherwise)
+            self._truck_target = 0.
+            self._advance_truck(dt,half)
+
+    def _view_half(self):
+        low,high = self._view_world if self._view_world is not None else (-TROUGH_VIEW,TROUGH_VIEW)
+        return .5*(high-low)
+
+    def _advance_truck(self,dt,half):
+        """The truck's two cascaded stages, then the bound: the zoomed window (zoom x the unzoomed span along the
+        scene axis) slides by the truck, so |truck| <= (1 - zoom) x half keeps it inside the unzoomed frame, every
+        tick (none while the zoom is 1 or wider)."""
+        self._truck_stage = follower(self._truck_stage,self._truck_target,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
+        truck = follower(self.truck,self._truck_stage,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
+        bound = max(0.,1.-self.zoom)*half
+        self.truck = min(bound,max(-bound,truck))
+        if self.truck == 0. and abs(self._truck_stage) < 1e-9 and self._truck_target == 0.:
+            self._truck_stage = 0.   # home: exactly the authored camera (the floor cache needs truck == 0)
 
     def lit_section(self):
         """(lit, centre, reach) of the lit pulse Follow Pulse frames, inside the view: ``lit`` its light over
@@ -1850,6 +1877,6 @@ class WaveformDynamics:
         packet = RibbonPacket(data.tobytes(),raw.instances,raw.vertices,(raw.world_origin[0],2.,0.),raw.coordinate_origin)
         self._snapshot = HybridSnapshot(packet,self.time,self.travel,self.angle,self.angular_speed,self.twist_phase,
             tuple(self.drive.items()),tuple(values.items()),self.ready,passage=self.passage,
-            head_x=self.controls.scene.flow.head_x,zoom=self.zoom,direction=self.direction,
+            head_x=self.controls.scene.flow.head_x,zoom=self.zoom,truck=self.truck,direction=self.direction,
             pulse=(self._level if self._rim_share==1. else self._level*self._rim_share).astype(np.float32).tobytes())
         return self._snapshot

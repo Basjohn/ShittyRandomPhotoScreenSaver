@@ -585,7 +585,10 @@ One Choice, **Auto-Zoom** (`waveform_ribbon_dynamic_zoom`, Off / Follow Loudness
 **Zoom Amount** (`waveform_ribbon_zoom_amount`, 5-50 %, default 20 %, enabled for both options) and **Focus**
 (`waveform_ribbon_zoom_focus`, 10-100 %, default 70 %, enabled for Follow Pulse). The options are mutually exclusive by
 construction. The zoom is one logical scalar on `WaveformDynamics` (`zoom`, published on the snapshot): the lens extent
-scale `physical_view(zoom=)` applies, about the authored view's centre; the physical eye, pose and world never move.
+scale `physical_view(zoom=)` applies, about the authored view's centre. Follow Pulse adds a camera truck (`truck`,
+published too): `physical_view(truck=)` moves the eye and its look-at point together along world x, so the pose and the
+lens never change and the fog march's symmetric frustum still holds; the camera is built per frame in Python
+(`waveform_camera`, the native record's own pass values), so the truck needs no native or ABI change.
 `core/settings/waveform_ribbon_camera.py` owns the modes, their admission and the `AutoZoom` the capture and the
 Studio pass to `advance(auto_zoom=)`.
 - **Follow Loudness** is the former Dynamic Zoom, byte for byte at the default amount: a sustained-level follower of
@@ -600,31 +603,40 @@ Studio pass to `advance(auto_zoom=)`.
   field (`pulse_at`) holds about half its in-view peak (smoothstep .25-.75, so it grows and shrinks continuously;
   Whole Swell's uniform field reaches the edge, so it does not zoom). Its **reach** is how far from the view's
   centre it extends, over the half view (1 at the frame's edge), its **lit** share its light over `ZOOM_LIT_LEVEL`
-  (it fades with Pulse Fade). The target is 1 - Amount x lit x tanh(Focus x (1 - reach) / Amount): a section near
-  the centre draws the view in, one travelling toward the edge lets it back out, nothing lit returns it to 1. Since
-  tanh(y) <= y and Focus <= 1, the target is never below the reach: the lit section is never framed out, and Amount
-  bounds the depth softly (the tanh), so the zoom eases toward its bound rather than pinning on it. Higher Focus
-  frames the section more tightly. Two cascaded followers (`ZOOM_PULSE_EASE` each, both ways) make the zoom's speed
-  continuous, so a band born or fading changes it smoothly. Follow Pulse never widens past the authored framing (the
-  zoom stays in [1 - Amount, 1]), so it never reveals world the authored camera does not show.
+  (it fades with Pulse Fade). The view narrows toward it and centres on it:
+  - **Zoom:** target 1 - Amount x lit x room, room = clip(1 - reach + Focus x |centre| / half, 0, 1): deeper the
+    more room the framing leaves. Since Amount <= 1, z >= reach - Focus x |centre| / half, which keeps the section in
+    the trucked frame while the truck is unbound (a bound truck sits at the frame's edge, which always holds it).
+  - **Truck:** target free x tanh(Focus x centre / free), free = (1 - zoom target) x half: Focus sets how tightly it
+    centres, approached softly so it eases toward the room's edge rather than stopping on it. The bound, every tick:
+    |truck| <= (1 - zoom) x half in the dynamics, and exactly at render (`_bounded_truck`: the trucked, zoomed
+    window's part of the scene axis inside the unzoomed frame's, at any camera turn), so neither edge ever shows past
+    the unzoomed view and the ribbon's ends stay off-screen; none at a zoom of 1 or wider.
+  - Two cascaded followers each (`ZOOM_PULSE_EASE`, both ways) make both speeds continuous; a handover to the next
+    band glides. Nothing lit returns both home (zoom 1, truck exactly 0). Follow Pulse never widens past the authored
+    framing (the zoom stays in [1 - Amount, 1]).
 - **Unchanged:** the sustain follower runs in every option (as before), the pulse field, its dynamics and every other
-  response are only read. While the camera is operated (`view_camera_operated`) the zoom and its stage hold; switching
-  to Off eases back to 1 on the option's own followers, never a jump.
+  response are only read. While the camera is operated (`view_camera_operated`) the zoom, the truck and their stages
+  hold; switching options eases both on the followers, never a jump.
 - **Migration at the spec's single admission point:** the same key admits a stored bool (True becomes Follow Loudness,
   False becomes Off; `auto_zoom_mode`, the Choice's normalizer), as Stream Speed's Range admits a stored scalar, so
   stored profiles and presets keep their look without a rewrite. The camera bucket's keys are read every tick, as the
   other camera controls are, so all three are live in Settings and the Studio; the Studio's preview orbit is not a
   camera operation (no hold).
-- **The floor cache (8.W)** is on only while the zoom is exactly 1 (`waveform_native_schema.project`), so it stays
-  off whenever either option moves the zoom, as before.
+- **The floor cache (8.W)** is on only while the zoom is exactly 1 and the truck exactly 0
+  (`waveform_native_schema.project`; its key reads the eye and matrices, which the truck moves), so it stays off
+  whenever the view moves.
 - Measured (12 Dec, default Preset 3, nine recorded songs back to back without a reset, 49 095 ticks; Amount 20 %,
   Focus 70 %): Off and Follow Loudness hash byte for byte as the former off and on (every tick's packet, sparks,
-  strands, pulse field, drives, zoom; Amount 21 % and Follow Pulse differ). Follow Pulse: zoom 0.81-1.00 (p05 0.81,
-  p95 1.00), never at its bound, no velocity reversal faster than 4 Hz (147 reversals in 9 min, Follow Loudness 86),
-  correlation with the lit pulse's reach 0.96 at a 0.8 s lag; Follow Loudness for reference: 0.80-1.16, 11 % of ticks
-  at its soft/idle bound (its design: idle narrows fully). Evidence:
-  `.artifacts/evidence/visualizers/waveform_ribbon/auto_zoom/` (digests, traces, overlay, loud-passage WebPs and
-  sheet).
+  strands, pulse field, drives, zoom; Amount 21 % and Follow Pulse differ), rerun with the truck. Follow Pulse: zoom
+  0.85-1.00 (p05 0.86, p95 0.91), never at its bound, no velocity reversal faster than 4 Hz; truck |p50| 1.57, p95
+  1.91, max 2.05 world units of the 32-unit span (about 5 % of the view's width), bound held on every tick, best
+  correlation with the band's centre 0.83 at 0.9 s, the band nearer the frame's centre than the authored centre on
+  90 % of lit ticks. At 20 % the reframe reads but is mild (the zoom frees only (1 - zoom) x half to travel); a
+  first form that let the zoom sit at its bound moved the frame 3.2 units but sat on both bounds (43 % of ticks).
+  Follow Loudness for reference: 0.80-1.16, 11 % of ticks at its soft/idle bound (its design: idle narrows fully).
+  Evidence: `.artifacts/evidence/visualizers/waveform_ribbon/auto_zoom/` (digests, traces, overlays, loud-passage
+  WebPs and sheets; `*_truck*` are the reframing build's).
 
 #### Infinite floor and continuous world coverage
 

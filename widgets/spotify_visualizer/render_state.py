@@ -853,6 +853,7 @@ class WaveformRibbonFrame:
     strands: bytes = b''
     strand_origin: float = 0.
     zoom: float = 1.
+    truck: float = 0.   # Auto-Zoom's Follow Pulse: world x the eye and its look-at point move by (physical_view)
     pulse: bytes = b''  # the logical owner's pulse appearance field on PULSE_GRID (float32, history x), or empty
     # The drawn card's framed view the logical side built this frame for (``core.framed_view.FramedView``'s three
     # numbers), or () before a card is drawn: the native record builds the camera from it (N0.4, D5.5; N5.4), and the
@@ -882,6 +883,9 @@ class WaveformRibbonFrame:
         zoom=_finite(self.zoom,name='waveform dynamic zoom')
         if not .5<=zoom<=2.:raise ValueError('Waveform dynamic zoom must be in 0.5..2')
         object.__setattr__(self,'zoom',zoom)
+        truck=_finite(self.truck,name='waveform truck')
+        if abs(truck)>64.:raise ValueError('Waveform truck must be within 64 world units')
+        object.__setattr__(self,'truck',truck)
         if not isinstance(self.pulse,bytes) or len(self.pulse) not in (0,PULSE_BYTES):
             raise ValueError('Waveform pulse field must be immutable and match the pulse grid')
         view=tuple(self.framed_view)

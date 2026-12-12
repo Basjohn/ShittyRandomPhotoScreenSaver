@@ -15,12 +15,12 @@ from typing import Any
 from core.framed_view import FramedView
 
 
-def waveform_ribbon_camera(parameters: Mapping[str, Any], view: FramedView, *, zoom: float = 1.0):
+def waveform_ribbon_camera(parameters: Mapping[str, Any], view: FramedView, *, zoom: float = 1.0, truck: float = 0.0):
     """(view, projection, eye, lens): what ``QuickWaveformRibbonRenderer`` draws with (``physical_view`` at the card's
     pixel aspect and its content aperture, ``framed_aperture_scale(..., content=True)``)."""
     from core.waveform_ribbon_view import physical_view
 
-    return physical_view(parameters, view.pixel_aspect, view.aperture_scale, zoom=zoom)
+    return physical_view(parameters, view.pixel_aspect, view.aperture_scale, zoom=zoom, truck=truck)
 
 
 def extruded_bubble_camera(parameters: Mapping[str, Any], view: FramedView):

@@ -14,8 +14,10 @@ from core.settings.waveform_ribbon_camera import NEAR, FAR
 from core.waveform_ribbon_scene import SPEC
 
 
-def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.):
-    """``zoom`` scales the visible extent (Auto-Zoom); the physical eye, pose and world never move.
+def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.,truck=0.):
+    """``zoom`` scales the visible extent (Auto-Zoom); ``truck`` (Auto-Zoom's Follow Pulse) moves the eye and its
+    look-at point together along world x by that many world units, so the framed window slides along the scene axis
+    by exactly that much (any camera turn); the pose, the lens and the world never change.
 
     Perspective is the only projection (Orthographic retired 5 Nov 2026); ``lens`` is the tangent pair."""
     fov=float(parameters['waveform_ribbon_camera_fov'])
@@ -25,7 +27,25 @@ def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.):
     view[:3,3]=-view[:3,:3]@np.asarray(eye)
     tangents=fc.viewport_tangents(fov,aspect,aperture_scale,SPEC.fov_range)
     lens=(tangents[0]*zoom,tangents[1]*zoom);projection=fc.perspective_matrix(lens,NEAR,FAR)
-    return view,np.asarray(projection).reshape(4,4,order='F'),np.asarray(eye),lens
+    projection=np.asarray(projection).reshape(4,4,order='F')
+    if truck:
+        truck=_bounded_truck(float(truck),view,projection,tangents)
+        if truck:
+            eye=(eye[0]+truck,eye[1],eye[2])
+            view[:3,3]=-view[:3,:3]@np.asarray(eye)
+    return view,projection,np.asarray(eye),lens
+
+
+def _bounded_truck(truck,view,projection,tangents):
+    """``truck`` limited so the zoomed window's part of the scene axis stays inside the unzoomed frame's, exactly,
+    at any camera turn (the dynamics bound it by (1 - zoom) x half the span; a turned perspective camera's window is
+    not centred on its span, so the frame's own spans decide). A zoom of 1 or wider admits none."""
+    from core.ribbon_continuation import frustum_axial_span
+    y,z=SPEC.pivot[1],SPEC.pivot[2]
+    line=((y,y),(z,z))
+    low,high=frustum_axial_span(np.asarray(fc.perspective_matrix(tangents,NEAR,FAR)).reshape(4,4,order='F')@view,line)
+    inner_low,inner_high=frustum_axial_span(projection@view,line)
+    return min(max(truck,low-inner_low),high-inner_high) if low<=inner_low and inner_high<=high else 0.
 
 
 def visible_span(parameters:Mapping,aspect:float,aperture_scale:float=1.):

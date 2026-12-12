@@ -120,60 +120,71 @@ def test_camera_operation_freezes_and_switching_off_eases_back_without_a_jump():
 
 # --- Follow Pulse -----------------------------------------------------------------------------------------------
 
+HALF = .5*(SPAN[1]-SPAN[0])
+
+
 def follow(model, zoom, seconds, inputs=QUIET, **extra):
-    """(lit section's reach, the zoom's target, the zoom) every tick."""
+    """(followed section's reach, the zoom's target, the zoom, the section's centre, the truck) every tick."""
     rows = []
     for _ in range(round(seconds*90)):
         model.advance(1/90, **inputs, auto_zoom=zoom, view_span=SPAN, **extra)
-        rows.append((model.lit_section()[2], model._zoom_target, model.zoom, model.lit_section()[1]))
+        _lit, centre, reach = model.lit_section()
+        rows.append((reach, model._zoom_target, model.zoom, centre, model.truck))
     return np.asarray(rows)
 
 
-def test_the_target_follows_the_lit_pulse_across_the_view():
-    zoom = AutoZoom('Follow Pulse', AMOUNT, .8)
+def test_the_frame_reframes_toward_the_band_across_the_view():
+    focus = .8
+    zoom = AutoZoom('Follow Pulse', AMOUNT, focus)
     model = pulse_model()
     launch(model, zoom)
     rows = follow(model, zoom, 6.)
-    reach, target, centre = rows[:, 0], rows[:, 1], rows[:, 3]
+    reach, target, z, centre, truck = rows.T
     seen = reach > 0.
     assert seen.sum() > 270
-    # The band crosses the view toward -x (Head To Tail): its position moves one way, its reach falls toward the
-    # centre and rises after it, and the target falls and rises with it: the view draws in, then lets it back out.
+    # The band crosses the view toward -x (Head To Tail); the frame's centre follows it across, the same side.
     assert np.all(np.diff(centre[seen]) <= 1e-9)
-    nearest = int(np.argmin(np.where(seen, reach, 9.)))
-    assert 0 < nearest < len(rows)-1
-    ranks = [np.argsort(np.argsort(v)) for v in (reach[seen], target[seen])]
-    assert np.corrcoef(*ranks)[0, 1] > .95   # the target rises and falls with the reach (rank correlation)
-    assert target[nearest] < target[seen].max()-.5*AMOUNT
-    # Never framed out, never pinned: the target stays above the lit pulse's reach and strictly above the bound.
-    assert np.all(target[seen] >= reach[seen]-1e-12)
-    assert np.all(target > 1.-AMOUNT)
-    # The zoom follows its target, smoothly (two cascaded stages: no step).
-    assert np.argmin(rows[:, 2]) > nearest
-    assert max(abs(np.diff(rows[:, 2]))) < .02*AMOUNT
+    off = seen & (np.abs(centre) > .25*HALF)
+    assert off.sum() > 90
+    # It follows with the followers' lag (two cascaded stages): best correlation with the band's centre within 1.5 s.
+    best = max(np.corrcoef(centre[seen][:len(centre[seen])-lag], truck[seen][lag:])[0, 1] for lag in range(0, 136, 9))
+    assert best > .9
+    # It reframes, not only narrows: the band sits nearer the frame's centre than the authored centre, and the
+    # truck uses a real share of the room the zoom frees.
+    moved = off & (truck*centre > 0.)
+    assert moved.sum() > 90 and np.all(np.abs(centre[moved]-truck[moved]) < np.abs(centre[moved]))
+    assert np.abs(truck).max() > .5*AMOUNT*HALF
+    # The bound, every tick: the zoomed window stays inside the unzoomed frame.
+    assert np.all(np.abs(truck) <= (1.-z)*HALF+1e-12)
+    # The zoom narrows toward the band, never pinned on its bound, never below what keeps the band in the trucked
+    # frame (z >= reach - Focus*|centre|/half), and both move smoothly (two cascaded stages: no step).
+    assert np.all(target > 1.-AMOUNT) and target[seen].min() < 1.-.5*AMOUNT
+    assert np.all(target[seen] >= reach[seen]-focus*np.abs(centre[seen])/HALF-1e-12)
+    assert max(abs(np.diff(z))) < .02*AMOUNT and max(abs(np.diff(truck))) < .02*HALF
 
 
-def test_focus_frames_tighter_and_amount_bounds_the_depth():
+def test_focus_centres_tighter_and_amount_sets_the_depth():
     model = pulse_model()
     launch(model, AutoZoom('Follow Pulse', AMOUNT, .5))
-    follow(model, AutoZoom('Follow Pulse', AMOUNT, .5), 2.5)
-    targets = {}
+    follow(model, AutoZoom('Follow Pulse', AMOUNT, .5), 1.5)
+    assert abs(model.lit_section()[1]) > .25*HALF
+    result = {}
     for focus, amount in ((.3, AMOUNT), (.9, AMOUNT), (.9, 2*AMOUNT)):
         twin = copy.deepcopy(model)
         twin.advance(1/90, **QUIET, auto_zoom=AutoZoom('Follow Pulse', amount, focus), view_span=SPAN)
-        targets[focus, amount] = twin._zoom_target
-    assert 1.-AMOUNT < targets[.9, AMOUNT] < targets[.3, AMOUNT] < 1.
-    assert targets[.9, 2*AMOUNT] < targets[.9, AMOUNT]
+        result[focus, amount] = (twin._zoom_target, abs(twin._truck_target))
+    assert result[.9, AMOUNT][1] > result[.3, AMOUNT][1] > 0.
+    assert 1.-AMOUNT < result[.9, AMOUNT][0] < 1. and result[.9, 2*AMOUNT][0] < result[.9, AMOUNT][0]
 
 
-def test_centre_out_pulses_open_the_view_as_they_travel_out():
+def test_centre_out_pulses_stay_centred_and_open_the_view_as_they_travel_out():
     zoom = AutoZoom('Follow Pulse', AMOUNT, .8)
     model = pulse_model('Centre Out')
     launch(model, zoom)
     rows = follow(model, zoom, 2.5)
     seen = rows[:, 0] > 0.
     reach, target = rows[seen, 0], rows[seen, 1]
-    assert np.all(np.diff(reach) >= -1e-9)
+    assert np.all(np.diff(reach) >= -1e-9) and np.abs(rows[:, 4]).max() < 1e-6 * HALF
     # The pair is born at the centre: the view draws in while its light rises, then opens as the pair travels out.
     deepest = int(np.argmin(target))
     assert reach[deepest] < .5 and target[deepest] < 1.-.5*AMOUNT
@@ -185,29 +196,42 @@ def test_nothing_lit_returns_to_the_authored_framing():
     model = pulse_model()
     rows = follow(model, zoom, 3., SILENT)
     assert np.all(rows[:, 0] == 0.) and np.all(rows[:, 1] == 1.) and np.all(rows[:, 2] == 1.)
+    assert np.all(rows[:, 4] == 0.)
+    # After a band has gone, the frame comes home: centred and unzoomed.
+    model = pulse_model()
+    launch(model, zoom)
+    assert abs(follow(model, zoom, 1.5)[-1, 4]) > 0.
+    pulse = replace(model.controls.pulse, fade=.2)
+    model.controls = replace(model.controls, pulse=pulse)
+    home = follow(model, zoom, 12., SILENT)
+    assert abs(home[-1, 4]) < 1e-3*HALF and home[-1, 2] > 1.-1e-3*AMOUNT
+    assert np.all(np.abs(home[:, 4]) <= (1.-home[:, 2])*HALF+1e-12)
 
 
 def test_follow_pulse_holds_while_the_camera_is_operated():
     zoom = AutoZoom('Follow Pulse', AMOUNT, .8)
     model = pulse_model()
     launch(model, zoom)
-    follow(model, zoom, 2.)
-    held = model.zoom
-    assert held < 1.
+    follow(model, zoom, 1.5)
+    held = model.zoom, model.truck
+    assert held[0] < 1. and held[1] != 0.
     rows = follow(model, zoom, 2., zoom_hold=True)
-    assert np.all(rows[:, 2] == held)
-    released = follow(model, zoom, .5)[:, 2]
-    assert max(abs(np.diff(np.r_[held, released]))) < .02*AMOUNT   # resumes from where it held, without a jump
+    assert np.all(rows[:, 2] == held[0]) and np.all(rows[:, 4] == held[1])
+    released = follow(model, zoom, .5)
+    assert max(abs(np.diff(np.r_[held[0], released[:, 2]]))) < .02*AMOUNT   # resumes without a jump
+    assert max(abs(np.diff(np.r_[held[1], released[:, 4]]))) < .02*HALF
 
 
 def test_switching_between_options_never_jumps():
     model = pulse_model()
     zoom = AutoZoom('Follow Pulse', AMOUNT, .8)
     launch(model, zoom)
-    values = list(follow(model, zoom, 2.)[:, 2])
+    rows = [follow(model, zoom, 1.5)]
     for option in (LOUDNESS, auto_zoom({}), zoom):
-        values += list(follow(model, option, 1.5)[:, 2])
-    assert max(abs(np.diff(values))) < .02*AMOUNT
+        rows.append(follow(model, option, 1.5))
+    rows = np.concatenate(rows)
+    assert max(abs(np.diff(rows[:, 2]))) < .02*AMOUNT and max(abs(np.diff(rows[:, 4]))) < .02*HALF
+    assert np.all(np.abs(rows[:, 4]) <= np.maximum(0., 1.-rows[:, 2])*HALF+1e-12)
 
 
 # --- The lens -----------------------------------------------------------------------------------------------------
@@ -222,6 +246,44 @@ def test_zoom_scales_the_visible_extent_only():
     np.testing.assert_array_equal(view, zoomed_view)
     np.testing.assert_array_equal(eye, zoomed_eye)
     np.testing.assert_allclose(np.asarray(zoomed_lens[:2]), 1.2*np.asarray(lens[:2]))
+
+
+def _parameters(turn=0.):
+    return {key: value for key, value in (
+        ('waveform_ribbon_turn', turn), ('waveform_ribbon_tilt', 0.), ('waveform_ribbon_scene_scale', 1.),
+        ('waveform_ribbon_scene_pan_x', 0.), ('waveform_ribbon_scene_pan_y', 0.), ('waveform_ribbon_camera_fov', 5),
+        ('waveform_ribbon_camera_position', [0., 0., 0.]))}
+
+
+def test_the_truck_moves_the_eye_and_its_look_at_along_world_x_only():
+    parameters = _parameters()
+    view, projection, eye, lens = physical_view(parameters, 2.)
+    same = physical_view(parameters, 2., truck=0.)
+    for a, b in zip((view, projection, eye, lens), same):
+        np.testing.assert_array_equal(np.asarray(a), np.asarray(b))   # no truck: byte for byte the authored camera
+    moved_view, moved_projection, moved_eye, moved_lens = physical_view(parameters, 2., zoom=.8, truck=1.)
+    np.testing.assert_array_equal(moved_view[:3, :3], view[:3, :3])                  # the same pose
+    np.testing.assert_allclose(np.asarray(moved_eye)-np.asarray(eye), (1., 0., 0.))
+    point = np.array((3., 1., -2., 1.))
+    np.testing.assert_allclose(moved_view@(point+(1., 0., 0., 0.)), view@point)   # the world slides by the truck
+
+
+@pytest.mark.parametrize('turn', (0., .6, -1.))
+def test_the_bounded_truck_keeps_the_zoomed_window_inside_the_unzoomed_frame(turn):
+    from core.ribbon_continuation import frustum_axial_span
+    from core.waveform_ribbon_scene import SPEC
+    parameters = _parameters(turn)
+    y, z = SPEC.pivot[1], SPEC.pivot[2]
+
+    def span(**camera):
+        view, projection, _, _ = physical_view(parameters, 2., **camera)
+        return frustum_axial_span(projection@view, ((y, y), (z, z)))
+    low, high = span()
+    half = .5*(high-low)
+    for zoom in (.95, .8, .6):
+        for side in (-1., 1.):
+            inner = span(zoom=zoom, truck=side*(1.-zoom)*half)
+            assert low-1e-3*half <= inner[0] < inner[1] <= high+1e-3*half, (turn, zoom, side, inner, (low, high))
 
 
 def test_camera_operation_is_read_from_orbit_motion_or_flight():

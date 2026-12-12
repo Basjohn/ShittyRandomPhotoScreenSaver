@@ -831,7 +831,8 @@ def frame_camera(frame, size, extent, style):
     aperture = framed_aperture_scale(studio_presentation(size, extent, style), content=True)
     parameters = frame.parameters
     view, projection, _eye, _lens = physical_view(parameters, width / height, aperture,
-                                                  zoom=float(getattr(frame, "zoom", 1.0)))
+                                                  zoom=float(getattr(frame, "zoom", 1.0)),
+                                                  truck=float(getattr(frame, "truck", 0.0)))
     return np.asarray(projection) @ np.asarray(view), aperture
 
 
