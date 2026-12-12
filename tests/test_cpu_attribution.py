@@ -163,6 +163,7 @@ def test_the_worker_samples_itself_over_the_saver_window(tmp_path):
     assert main["samples"] > 20
     assert any("_sleeping_worker" in key for key, _share in main["cumulative"])
     assert report["window_s"][1] == 1.0
+    assert report["switch_interval_s"] == 0.0005
 
 
 def test_a_worker_spawned_after_the_window_writes_nothing(tmp_path):

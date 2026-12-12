@@ -17,7 +17,9 @@ Read a Python thread's CPU from the table and its samples as where it waits and 
 The saver's child processes (the engine worker, the Feeds parser) are measured by thread from the saver over the
 same window. The engine worker also runs its own sampler (``install_worker_sampler``, which ``d1_run`` installs: the
 runner wraps the worker's start, so the product is unchanged); it counts the window from the saver's reveal, handed
-down at the worker's spawn, and writes ``cpu_attribution_worker_<pid>.json/.txt``.
+down at the worker's spawn, and writes ``cpu_attribution_worker_<pid>.json/.txt``. Its compute bursts (about 1 ms)
+end inside the 5 ms GIL switch interval, so the worker's sampler lowers the interval to 0.5 ms for the window only
+(recorded in the report): the stacks then show the bursts, at a small cost in extra GIL switches.
 
 It writes ``cpu_attribution.json`` and ``cpu_attribution.txt`` into the run's folder. The sampler is opt-in, runs only
 in the window, and its own thread is in the table, so its cost is read beside the rest. The window must lie in steady
@@ -167,10 +169,11 @@ class CpuAttribution:
     """The sampler: armed by ``start_after_reveal``; writes its report at END or at ``finish``."""
 
     def __init__(self, out: Path, window: tuple[float, float], *, hz: float = 100.0,
-                 stem: str = "cpu_attribution") -> None:
+                 stem: str = "cpu_attribution", switch_interval: float | None = None) -> None:
         self.out = Path(out)
         self.window = window
         self.stem = stem
+        self.switch_interval = switch_interval
         self.handoff: WorkerHandoff | None = None
         self.period = 1.0 / float(hz)
         self.tally = StackTally()
@@ -213,6 +216,9 @@ class CpuAttribution:
         start = max(start, elapsed)          # a child that started late measures the rest of the window
         self.window = (start, end)
         me = threading.get_ident()
+        previous_interval = sys.getswitchinterval()
+        if self.switch_interval is not None:
+            sys.setswitchinterval(self.switch_interval)
         self._cpu_start = thread_cpu()
         self._child_start = child_cpu()
         began = time.perf_counter()
@@ -228,6 +234,7 @@ class CpuAttribution:
             next_at += self.period
             self._stop.wait(max(0.0, next_at - time.perf_counter()))
         self._wall = [began, time.perf_counter()]
+        sys.setswitchinterval(previous_interval)
         self._child_end = child_cpu()
         self.write(thread_cpu())
 
@@ -252,6 +259,7 @@ class CpuAttribution:
                               _native_names(), {thread.ident: (thread.native_id, thread.name)
                                                 for thread in threading.enumerate()}, self.window)
         report["children"] = self._children()
+        report["switch_interval_s"] = self.switch_interval or sys.getswitchinterval()
         (self.out / f"{self.stem}.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
         (self.out / f"{self.stem}.txt").write_text(render_text(report), encoding="utf-8")
         return report
@@ -288,7 +296,8 @@ class WorkerHandoff:
 
 def worker_entry(request_queue, response_queue, *, factory, out, window, revealed, epoch) -> None:
     """The engine worker's start under ``--cpu-attribution``: its own sampler over the saver's window, then the worker."""
-    sampler = CpuAttribution(Path(out), tuple(window), stem=f"cpu_attribution_worker_{os.getpid()}")
+    sampler = CpuAttribution(Path(out), tuple(window), stem=f"cpu_attribution_worker_{os.getpid()}",
+                             switch_interval=0.0005)
     sampler.start_in_child(revealed, epoch)
     factory(request_queue, response_queue)
 
