@@ -1673,6 +1673,11 @@ Material, fixture, recording, settings, presentation and input provenance are un
 preserved, and all other 15 reference files (including all L files) remain byte-identical. Receipt:
 `.artifacts/evidence/native_core/fast_proof/20261202_bubble_border/slice_receipt.json`.
 
+**Class isolation.** `tests/test_bubble_outline_controls.py` checks Settings and Studio against the same
+presentation controls. Each width multiplier affects only its own class, including its ghost, on card and
+expanded synthetic inputs. Border Scaling governs their shared viewport growth. The seam check witnesses
+width changes across a tile boundary. It cannot establish equivalence with an unculled reference.
+
 ### 18.11 Neon Lake High material admission
 
 The lead admits the frozen extended authored fixture

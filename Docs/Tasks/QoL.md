@@ -120,11 +120,6 @@
   explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
   is absent, never a silent black. It is evidence presentation, not a pixel golden.
 
-- [ ] Step 9 Bubble outline residual. Verify independent big/small width multipliers in Settings and Studio
-  (`visualizer_mode_settings.py`, `bubble_border_values`, `bubble.frag` and the tile pass). Both already scale
-  separately. Viewport growth is shared (`bubble_border_scaling`). Test whether the requested per-class scaling
-  requires independent viewport growth before adding any control. Preserve existing width, ghost and culling reach
-  on card and fullscreen. Compare the [fullscreen proof](../Guides/Fast_Reactivity_Baselines.md) from 2 Dec.
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").
