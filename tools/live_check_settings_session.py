@@ -782,11 +782,9 @@ class SettingsSessionDriver:
             if visible and not dialog.isVisible():
                 driver._place_before_show(dialog, "Settings dialog")
                 dialog.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus, True)
-                hwnd = int(dialog.winId())              # the native window exists, not yet shown
-                if sys.platform == "win32" and hwnd:
-                    import ctypes
+                from tools.hidden_window_region import set_empty_region
 
-                    ctypes.WinDLL("user32").SetWindowRgn(hwnd, ctypes.WinDLL("gdi32").CreateRectRgn(0, 0, 0, 0), False)
+                set_empty_region(int(dialog.winId()))  # checked before any show; a null HWND is a refusal
             return set_visible(dialog, visible)
 
         show_event = dialog_class.showEvent

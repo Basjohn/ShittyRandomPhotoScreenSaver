@@ -26,10 +26,9 @@
   - [ ] Measure standalone Settings preview cadence. Only RUN requests 1 ms timer resolution in `main.py`.
     The Studio harness runs under `/s` and the drag profiler manually pumps frames. Neither establishes
     whether standalone `/c` swaps fall to 15.6 ms ticks.
-    - [ ] Before showing any hidden window, make `tools/studio_harness.py` and `tools/visualizer_live_check.py`
-      check empty-region creation and assignment. Inject failures and prove no show or region leak. Keep
-      the parent visibility watchdog, focus suppression and private frozen profile.
-    - [ ] Arm the real Settings dialog on CONFIG show in a fresh child. Reuse the OPEN STUDIO route and
-      timestamp `frameSwapped` at emission during active preview without screenshot overhead. Compare
+    - [ ] Arm the real Settings dialog on CONFIG show in a fresh child with an isolated frozen profile.
+      Use `tools/hidden_window_region.py` before show, focus suppression and the parent visibility
+      watchdog. Reuse the OPEN STUDIO route and timestamp `frameSwapped` at emission during active preview
+      without screenshot overhead. Compare
       matched `/c` and `/s` runs with load, clocks, timer request and invisible-process opt-out results.
       Only share RUN's timer lifecycle if the paired control shows a gain. Verify release at close.

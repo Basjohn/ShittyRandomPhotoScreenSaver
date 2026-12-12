@@ -46,6 +46,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools import artifact_paths  # noqa: E402
+from tools.hidden_window_region import set_empty_region as _set_empty_region  # noqa: E402
 
 STAGES = ("settings_open", "studio_open", "studio_swap", "studio_exit", "settings_close")
 FRAME_MS = 50                       # a frame every 50 ms while a stage runs
@@ -76,11 +77,6 @@ class _LineTap(logging.Handler):
             return
         if message.startswith("[STUDIO] "):
             self.driver.lines.append({"at": self.driver.now(), "line": message})
-
-
-def _set_empty_region(hwnd: int) -> None:
-    if sys.platform == "win32" and hwnd:
-        ctypes.WinDLL("user32").SetWindowRgn(int(hwnd), ctypes.WinDLL("gdi32").CreateRectRgn(0, 0, 0, 0), False)
 
 
 def _natively_visible(widget) -> bool:

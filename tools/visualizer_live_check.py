@@ -690,19 +690,20 @@ def install_invisible_windows(screens: set[int] | None = None) -> None:
         return ((window_flags & ~Qt.WindowType.WindowStaysOnTopHint) | Qt.WindowType.Tool
                 | Qt.WindowType.WindowDoesNotAcceptFocus)
 
-    show_on_screen = window.QuickDisplayWindow.show_on_screen
-    gdi32 = ctypes.WinDLL("gdi32")
+    from tools.hidden_window_region import set_empty_region
+
+    queue_meta_call = window.QuickDisplayWindow._queue_meta_call
     chosen = None if screens is None else {int(index) for index in screens}
 
     def hidden(quick_window) -> bool:
         return chosen is None or int(quick_window.screen_index) in chosen
 
-    def invisible_show(self):
-        # Placement is committed and the show is only queued: create the native window now, on its screen
-        # (earlier, in __init__, it is created before its screen and the display reads as displaced).
-        show_on_screen(self)
-        if hidden(self):
-            _user32.SetWindowRgn(int(self.winId()), gdi32.CreateRectRgn(0, 0, 0, 0), False)
+    def invisible_queue(self, method):
+        # show_on_screen has committed screen/geometry before reaching this edge. Guard before the queued
+        # invocation exists: an exception after queueing cannot retract a show already handed to Qt.
+        if method in ("show", "showFullScreen") and hidden(self):
+            set_empty_region(int(self.winId()))
+        return queue_meta_call(self, method)
 
     if chosen is None:
         flags = state.QuickWindowPolicy.flags
@@ -717,7 +718,7 @@ def install_invisible_windows(screens: set[int] | None = None) -> None:
                 self.setFlags(invisible(self.flags()))
 
         window.QuickDisplayWindow.__init__ = construct_hidden
-    window.QuickDisplayWindow.show_on_screen = invisible_show
+    window.QuickDisplayWindow._queue_meta_call = invisible_queue
 
 
 def install_recorded_music(stack, clip: Path, *, clip_start: float, seconds: float, app_args) -> None:
