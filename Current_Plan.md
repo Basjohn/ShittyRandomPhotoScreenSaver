@@ -107,14 +107,12 @@ Live, ordered work only.
 Context
 
 - Operator, 29 Nov: "The flip is done and a live compiled run is not on the cards till I say so. What we're doing now
-  are fixes that are needed ... and the optimizations because they are significantly needed." Current-product GPU
-  cost remains an optimization priority.
-- Side by side: step 8 takes the slots it can use, and step 6 and the needed fixes (the NF residual defects below, the
-  N5.x residuals that are real faults) take the rest.
-- No frozen build, live or load session is a gate for any step; one runs only when the operator calls it. Work is never
-  put off because other load is running: a take under load is the real-life case, recorded with its conditions.
-- Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes from it only when no step above
-  can use that slot (operator, 15 Nov); within a backlog section its own internal order holds.
+  are fixes that are needed ... and the optimizations because they are significantly needed."
+- Step 8 takes the slots it can use; step 6 and the needed fixes (the NF residuals, the N5.x residuals that are real
+  faults) take the rest. Everything else (Item 1, sections 1B, 1C, 1D, 1A, hygiene) is backlog: a slot takes from it
+  only when no step above can use that slot (operator, 15 Nov); within a backlog section its own order holds.
+- No frozen build, live or load session gates any step; one runs only when the operator calls it. Work is never put off
+  because other load is running: a take under load is recorded with its conditions.
 
 Steps
 
@@ -142,19 +140,10 @@ Steps
 8. **The optimisations (8.W and 8.V first, step 6 beside them)**: the Vulkan path's CPU cost (the Performance box),
    further measured GPU work, the general optimisation gates, the json and per-key settings residuals.
    - Operator, 7 Dec: "EB and Bubble no longer use that many resources. However Waveform and general Vulkan could use
-     optimizations significantly." Waveform on Vulkan and the Vulkan path's per-frame cost lead step 8 (boxes 8.W and
-     8.V).
-   - Every take records the saver's GPU % and GPU ms per frame (`usage_sampler`'s engine counters, as `preflip_pack`
-     does) next to fps, and each mode gets a GPU budget box with its own root cause.
-   - Operator, 29 Nov: no live or load session now ("pageantry", optimisations are known to be needed); first a targeted
-     4K measurement of every mode through the scripts, then the optimisation plan.
-   - Each optimisation passes fast checks: its fidelity (native before against after by stored digests, touched layers
-     only) and reactivity; the full reactivity check runs once per mode, after all of its optimisations pass, as the
-     reactivity store compare against stored hashes (operator, 29 Nov: fast checks, never several 60 s songs redrawn
-     pixel by pixel and inspected).
-   - Operator, 11 Dec: not only the modes. General Vulkan and the general rendering pipeline (8.V, 8.0), each mode's
-     own (8.W, 8.3, 8.4), the documented gaps (the Backlog's native-core leftovers, `Native_Core_Vulkan_Audit.md`,
-     `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measured (13.3 to 13.5, landed).
+     optimizations significantly." Operator, 11 Dec: not only the modes: general Vulkan and the rendering pipeline (8.V,
+     8.0), each mode's own (8.W, 8.3, 8.4) and the documented gaps (the Backlog's native-core leftovers,
+     `Native_Core_Vulkan_Audit.md`, `Native_Core_Vulkan_Performance_Research.md`).
+   - The method, gates and off-limits rules are step 8's Context below.
 9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). Every new control
    lands once, in its mode's bucket map (`ui/studio/schema.py`, `spec_properties`). The controls:
    - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
@@ -163,16 +152,11 @@ Steps
    Section 9's per-mode Studio acceptance reviews run beside them: step 10's integrations wait on a host mode's
    accepted Studio. Before the first new mode's Studio, which is then only its bucket map and extras.
 10. **The other new primitives and the approved integrations**, right after step 9 (operator, 8 Dec: "we go on
-    primitives after Step 9 so we can get some features users will appreciate"), always before step 12. Only
-    primitives that need no new mode (operator, 11 Dec): N6 and N4's unconsumed items whose consumer is an existing
-    mode, and item 8b's N4 / N6 integrations once each host mode's native parity and Studio are accepted. N6.1 (surface
-    field) stays here: N6.8's ice-sheet edge and Neon Lake's water consume it. N6.7 (mesh shaders) moves to step 12:
-    its preferred first consumer is Melt Pool. Step 10 does not end before
-    N6.8's goal is met (operator, 8 Dec: "before Step 10 ends we would have achieved our Mock ... Or done our best to do
-    so or better"): Parity+ against the ice mock (operator, 8 Dec: "Parity+ is the goal, we always accept uplift but
-    mocks are the bar and this check is particularly harsh when it comes to fidelity"). Every part of the mock at its
-    fidelity or better; a part short of the bar stays open with the lead's record of what was built and tried, and only
-    the operator closes it below the bar.
+    primitives after Step 9 so we can get some features users will appreciate"), always before step 12. Only primitives
+    that need no new mode (operator, 11 Dec): N6 and N4's unconsumed items whose consumer is an existing mode, and item
+    8b's integrations once each host mode's native parity and Studio are accepted. N6.1 stays here; N6.7 moves to step
+    12 (Melt Pool is its first consumer). Step 10 does not end before N6.8's ice-mock goal is met (its box holds the
+    operator's words).
 11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, and the overlay control glyphs of 11 Dec
     with their theme roles (box in the QoL round, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`; the
     pause settings and AUTO-PAUSE moved to 13.6, operator 12 Dec). Operator, 29 Nov: as much as possible lands before
@@ -245,46 +229,27 @@ Checklist
 
 Context
 
-- Survey evidence (29 Nov): `.artifacts/evidence/native_core/gpu_4k_survey/20261129_survey/` (`findings.json`; Vulkan,
-  Display 1, the expanded card at 3840x2160): the canonical card costs 3.5-4.5x less for the heavy four. Current figures
-  are in 8.W, 8.3 and the attribution below.
-- The hole is architectural, not one mode's (operator, 29 Nov: "a huge architectural hole/leak in our performance"):
-  each heavy mode draws its whole scene at full 4K at a cost a 4090 should not need, Neon Lake into a 4x-multisampled
-  target with three colour outputs.
-- **Off limits (core rule; operator, 29 Nov: "do not fuck with refresh rate or visualizer cadence"; Spec.md "Do not
+- **Off limits (core rule; operator, 29 Nov: "do not fuck with refresh rate or visualizer cadence"):** the Visualizer's
+  90 Hz logical cadence, its publication and wake, the swap interval, vsync and the Quick pacer (`Spec.md` "Do not
   improve counters by reducing authored cadence"; `Performance_Optimization_Contract.md` "Quick presentation
-  authority"):** the Visualizer's 90 Hz logical cadence, its publication and wake, the swap interval, vsync and the
-  Quick pacer. The cost is cut per frame, never by drawing fewer frames.
-- The idle background is free; the scene around a running Visualizer costs 0.7-1.0 ms a frame.
-- Task Manager reads utilisation at the current clock (light modes run at 400-800 MHz, so Spectrum's 0.26 ms shows 9-20
-  %): judge by GPU ms and clock together.
+  authority"). The cost is cut per frame, never by drawing fewer frames. The window presents `Composed: Copy with GPU
+  GDI` (DWM composes Display 1): presentation is a fact only.
+- The hole is architectural (operator, 29 Nov: "a huge architectural hole/leak in our performance"): each heavy mode
+  draws its whole scene at full 4K at a cost a 4090 should not need. Survey: `.artifacts/evidence/native_core/
+  gpu_4k_survey/20261129_survey/`; each box below carries its own latest figure.
+- Current baselines at 4K expanded, D1 idle (lead, 7 Dec; `display/d1_run/20261207_w8b_*`): Neon Lake's surface
+  3.78 ms, Waveform's 3.53 ms; outside the surface about 0.35 ms (the present copy, the job thread). Judge by
+  `gpu_frame`, `surface` and PresentMon's `GPUBusy` with the clock (Task Manager reads utilisation at the current
+  clock; Tooling.md 4.1), never the engine counter alone.
+- Idle is the best case (operator, 7 Dec: "this is only without any load which is unrealistic for most users"): a draw
+  rate under a game's load is measured with `--load game60`.
 - Fidelity (operator, 7 Dec: "everything eventually gets addressed and ideally with no fidelity loss. Fidelity uplifts
-  are accepted if they ever happen"): exact cuts first; a lossy one only when no exact cut is left; an uplift is
-  welcome.
-- Gates for every box: an exact optimisation passes its touched layers' stored digests and the reactivity store compare
-  unchanged; a lossy one (render scale, fewer samples) is shown to the operator with stills before it lands. Each box
-  records GPU ms, GPU %, clock and fps before and after on D1, under whatever load runs.
-- The boxes below follow reward (operator, 7 Dec: "Waveform and Neon Lake currently perform the worst"): 8.W, then 8.3
-  (Neon Lake's scene cost), then 8.V.
-- **Attribution (lead, 7 Dec; D1, idle, expanded card at 3840x2160, `anything_mixed2`, Usu wallpaper; Qt's whole frame
-  under `--gpu-pass-timing` and PresentMon, Tooling.md 4.1; `display/d1_run/20261207_w8b_*`):** both heavy modes draw
-  86.6-89.6 a second at idle (Waveform 86.6, Neon Lake 89.6; 29 Nov: 52.6 and 63.1). Per frame at 2.4-2.8 GHz: Neon
-  Lake's Qt frame 3.85 ms, its surface 3.78, the process's GPU busy (PresentMon) 4.19; Waveform's Qt frame 3.61, surface
-  3.53. The GPU cost is the mode's own surface; outside it ~0.35 ms (the present copy, the job thread). Windows' engine
-  counter reads 48-54 % (5.4-6.0 ms a frame) against PresentMon's 4.2 ms, and the 75-82 % read earlier the same evening
-  ran beside GPU test runs: judge by `gpu_frame`, `surface` and PresentMon's `GPUBusy`, never the engine counter alone.
-  The window presents `Composed: Copy with GPU GDI` (DWM composes Display 1, display latency ~30 ms): presentation is
-  off limits, recorded as a fact only. CPU: the main process 45-72 % of a core (8.V).
-- Idle is the best case (operator, 7 Dec: "this is only without any load which is unrealistic for most users"): the
-  cuts are per-frame GPU and CPU cost, which is what a loaded machine feels; a draw rate under a game's load is measured
-  with `--load game60` after the operator's yes.
-- **Accepted reactivity references (operator, 1 Dec; not live work):** use the eight protected High/Vulkan L/P sets and
-  accepted proofing in `Docs/Guides/Fast_Reactivity_Baselines.md`; when each run happens: its 1.1; re-baselining
-  (extremely rare, operator only): its 9.2.
-  - Sphere remains intentionally unprotected: do not run its response windows, branch admission or replacement captures;
-    fullscreen/geometry checks remain separate.
-  - L/P/T/C remain separate; timing evidence for new affected changes follows the same guide, without reopening accepted
-    proofing or adding trace-disabled overhead.
+  are accepted if they ever happen"): exact cuts first; a lossy one only when no exact cut is left and with stills to
+  the operator. Gates for every box: touched layers' stored digests and the reactivity store compare unchanged; GPU ms,
+  GPU %, clock and fps before and after on D1, under whatever load runs. The full reactivity check runs once per mode,
+  after all its optimisations pass (operator, 29 Nov: fast checks, never several 60 s songs redrawn pixel by pixel).
+- The boxes follow reward (operator, 7 Dec: "Waveform and Neon Lake currently perform the worst"): 8.W, then 8.3, then
+  8.V. Reactivity references: `Docs/Guides/Fast_Reactivity_Baselines.md` (its 1.1 and 9.2); Sphere stays unprotected.
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized hidden
   host, the json and per-key settings residuals.
 
@@ -392,13 +357,11 @@ Checklist
   reference load did not form, so that take is a CPU-starvation case, not game60. The generator must report a load that
   did not form as a failure (and stop), never as `ready`.
 - [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even
-  Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on Vulkan,
-  D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 % (median ~26
-  %), dwm.exe 0.2-1.3 % (not composited), the GPU at ~750 MHz and 50-57 W against 36 W idle. About 2.9 ms busy a frame
-  at that clock, of which Devcurve's own passes are ~1.4 ms: half is outside the mode, and the mode's half is itself far
-  too much for a curve. Find and rank what every frame pays outside the mode's passes (the native surface and its
-  composite, the Quick scene's whole-window render, card materials, widgets, the background presenter, the swapchain
-  format, extra copies or resolves) and fix it at its owner.
+  Devcurve uses 30% GPU when it would use under 10% before"). Devcurve expanded at 4K on Vulkan, D1 fullscreen
+  (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): about 2.9 ms busy a frame at ~750 MHz, of which the mode's
+  own passes are ~1.4 ms; the window is composed by GDI copy. Find and rank what every frame pays outside the mode's
+  passes (the native surface and its composite, the Quick scene's whole-window render, card materials, widgets, the
+  background presenter, the swapchain format, extra copies or resolves) and fix it at its owner.
   - [ ] Round 2 residuals (8.6 folded in, same mechanism; exact lobe sharing and opaque-cover rejection are landed; the
     time outside the timed command buffer is attributed, 7 Dec above: ~0.35 ms, and the window is composed by GDI copy,
     not flipped as 29 Nov's DWM reading suggested): (b) every full-screen 4K layer that is static or hidden between
@@ -430,29 +393,18 @@ Checklist
   separately authorized 8.19 mechanism review. Extra Calm is optional/default-off and the shared implementation is
   unchanged. The port has no identified wiring blocker, but increasing Calm is not guaranteed to reduce every final
   motion metric. Preserve the retained counterexample; do not retune Bubble/EB or solid-bar hysteresis under this item.
-- [ ] **8.10 3D Quality architecture + granular user controls** (operator 29 Nov / expanded 4 Dec). The current Settings
-  → 3D Quality page is too thin for the native/Vulkan era: keep the existing General → family → mode
-  High/Balanced/Performance/KAK inheritance, but split **budget tier** from individually useful rendering-quality
-  mechanisms before adding more controls. Binding design and implementation order:
-  `Docs/Future_Work/Scene3D_Quality_Architecture.md`.
-  - [ ] **8.10a God-struct avoidance first.** Inventory every current `Scene3DDetail` field and `scene3d_detail`
-    consumer, then preserve today's effective pictures while introducing one typed quality-feature registry/resolver.
-    `scene3d_quality.py` remains the tier/inheritance authority; mode descriptors declare only supported quality-feature
-    IDs; shared feature semantics live once in the feature registry. Do not add `vrs`, DLSS, reflection/fog/surface
-    knobs, etc. as an ever-growing `Scene3DDetail` dataclass. Do not create per-mode Settings builders or persistence
-    islands.
-  - [ ] **8.10b Descriptor-driven 3D Quality UI.** Under 3D Visualizers, each active 3D mode gets its existing Detail
-    row plus **only** the granular quality controls that mode has actually admitted. Every row shows its effective
-    `Now:` state/reason. Unsupported/unrelated modes do not display a meaningless disabled row. These controls are
-    presentation quality, never Visualizer preset or Studio-authored values.
-  - [ ] **8.10c One Render Method path; Native/MSAA first.** Do not present MSAA, DLSS and FSR as independent additive
-    switches. Add one mutually exclusive per-mode Render Method model: `Auto / Native / NVIDIA DLSS / AMD FSR`, but
-    expose only methods that the mode/provider has actually admitted. The selected method reveals only its subordinate
-    row: Native → `Anti-aliasing: Auto / Off / 2x / 4x MSAA`; DLSS → its admitted DLAA/Quality/Balanced/Performance
-    choices; FSR → its admitted Native AA/Quality/Balanced/ Performance choices. Start with Native only. Inventory fixed
-    versus tier-derived sample requests, compare 2x against 4x for the operator, and preserve exact old Auto behaviour
-    before any default change. Switching methods preserves the user's last subordinate choice for each method but never
-    makes Native MSAA and temporal reconstruction simultaneously effective on the same scene input.
+- [ ] **8.10 3D Quality architecture + granular user controls** (operator 29 Nov / expanded 4 Dec). Keep the General
+  -> family -> mode High/Balanced/Performance/KAK inheritance and split the budget tier from individually useful
+  quality mechanisms. Binding design and implementation order: `Docs/Future_Work/Scene3D_Quality_Architecture.md`
+  (Render Method: its section 6).
+  - [ ] **8.10a God-struct avoidance first.** Inventory every `Scene3DDetail` field and consumer, keep today's
+    pictures, add one typed quality-feature registry/resolver (`scene3d_quality.py` stays the tier authority; mode
+    descriptors declare supported feature IDs); no ever-growing dataclass, no per-mode Settings builders.
+  - [ ] **8.10b Descriptor-driven 3D Quality UI.** Per active 3D mode its Detail row plus only the controls it has
+    admitted, each with its effective `Now:` reason; presentation quality, never preset or Studio values.
+  - [ ] **8.10c One Render Method path; Native/MSAA first.** `Auto / Native / NVIDIA DLSS / AMD FSR`, only admitted
+    methods, one subordinate row each (Native: Anti-aliasing Auto / Off / 2x / 4x MSAA); never Native MSAA and temporal
+    reconstruction at once; exact old Auto behaviour preserved before any default change.
     - [~] 2x is the visualizers' most (the operator, 8 Dec: "even just going to 2x MSAA maximum would be a gain if
       nothing breaks"; rule: `Docs/Future_Work/Native_Core_P3_Decisions.md` D14 point 7's amendment):
       `scene3d.SCENE_SAMPLES_MAX` 2, enforced by `scene_samples`; High's `overlay_samples` 2 (EB, Neon Lake, Sphere);
@@ -465,20 +417,13 @@ Checklist
       admitted modes); not SMAA as a default (an added pass that softens stars, sparks and distant bubbles and shimmers
       in motion). Neon Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
       antialiasing there, inside 8.3.
-  - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
-    route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
-    lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial
-    Auto policy: High Off; Balanced/Performance/KAK On through the accepted conservative recipe, with a mode-specific
-    override only when evidence justifies it. VRS may coexist with Native/DLSS/FSR only after that exact combination is
-    admitted for that mode; otherwise the row reports a concise unavailable reason while preserving the stored VRS
-    choice. On OpenGL or unsupported Vulkan hardware likewise retain the stored choice and report the effective
-    unavailable/off reason; never manufacture an OpenGL VRS twin.
-  - [ ] **8.10e Later quality controls use the same registry path only when they matter** (reflection, shadow,
-    volumetric/atmosphere, soft-layer resolution, surface quality, later per-mode reconstruction where separately
-    admitted). **Frame Generation is not part of this quality architecture** and 3D Transitions do not gain
-    DLSS/FSR/reconstruction controls without a newly measured transition-specific problem and operator approval. Mesh
-    shaders, subgroup operations, raw Vulkan, descriptor indexing, attachment load/store policy and other implementation
-    mechanisms are **not** user controls merely because they exist.
+  - [ ] **8.10d VRS user-controllable only after renderer admission under 8.9:** per admitted mode `Auto / Off / On`
+    (On is the mode's accepted recipe, never blanket 2x2; Auto: High Off, the other tiers On); the stored choice is kept
+    and an unavailable reason shown on OpenGL or unsupported hardware; never an OpenGL VRS twin.
+  - [ ] **8.10e Later quality controls** (reflection, shadow, atmosphere, soft-layer resolution, surface quality) use
+    the same registry only when they matter. Frame Generation is not part of it; 3D Transitions gain no DLSS/FSR
+    controls without a measured problem and operator approval; mesh shaders, subgroups, raw Vulkan and the like are
+    never user controls.
 - [ ] 8.3 Neon Lake's scene run (seven passes into one 4x MSAA 4K target with three colour outputs and depth): the
   surface is 3.78 ms a frame at 4K expanded and boost clocks (7 Dec attribution above; 6.60 in the 29 Nov survey). Split
   it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). Its draw rate is
@@ -762,66 +707,17 @@ Checklist
 
 #### Standing rules of this item (not boxes)
 
-- A port is done when it has (a) single-sampled pixel parity on OpenGL against the Python renderer it replaces
-  (`tools/visualizer_replay/owner_render_parity.py`) at the widened run set (variants `a` and `b` and every Choice
-  offer: `tools/conventions_identity.py` `mode_runs(mode, offers=True)`; never presets), (b) the same scene on Vulkan
-  in the hidden host against the
-  native OpenGL result, within a tolerance the port states, (c) the frame trace and render-thread figures beside
-  the Python path's with zero calls holding a Python thread state, (d) Settings, Studio and engine-worker parity
-  and the mode's own tests green, (e) GPU time per pass and nothing per frame at rest, (f) one bounded Vulkan
-  rehearsal on Display 1 by the lead (D10), (g) no rebuild for Settings or Studio work (lead, 14 Nov, from the
-  operator's question): the mode's fragment shaders load at runtime from the product's own `.qsb` (baked by
-  `tools/regen_qrc.py --shaders`), every Settings-derived value is resolved in Python from the spec and packed by
-  the core by reflected name (a settings block re-packed only on a Settings or card change), and C++ holds only
-  per-frame and simulation arithmetic; a test adds a settings-only uniform and draws it with no module rebuild.
-  Then the Python renderer and its shaders are deleted in the same change (a transition's at the background
-  family's switch, N5.2h). Never two permanent renderers.
-- Every primitive and service is proved on its own off-screen harness scene (GPU time median and p90, lazy
-  creation, no work when dormant, clean retirement); none becomes a second renderer, clock or camera. Read the 3D
-  foundation lessons (`Docs/Reference/Transitions.md`) before a 3D slice and append after it.
-- A native route required for the original **existing-mode port** is a measured D5.3 service with its
-  mandated OpenGL counterpart. Once the original mode is ported and accepted, a NEW optional fidelity
-  feature may explicitly require Vulkan features, such as mesh shading, without duplicating that
-  extra artwork on OpenGL (operator's D5.3 supersession of 23 Nov). Its absence must be accurately shown
-  as feature-unavailable in the Studio while the mode's original OpenGL path stays unaffected.
-  No experimental extras change the accepted original appearance or hold up the flip.
-- No new 3D primitive is built in the Python OpenGL renderer unless an open defect needs it; new modes are built
-  on the native core only (was N1.5), through its generic mode content (N2.9): a new mode is a Python simulation in
-  the engine worker (off the render thread, publishing its frame record), its shaders loaded at runtime and its
-  spec, with no C++ and no build round while it is iterated to its mock and reactivity goals. Hand-written C++
-  for a mode is an optimisation admitted only after those goals are met and a measurement shows the hot path; a
-  new GPU technique is a primitive, built and proved once in C++ and then used by every mode as data (lead,
-  14 Nov, from the operator's question).
-- High-potential primitives are built without an existing consumer; low-potential ones only with an admitted
-  consumer (operator, 12 Nov). **Operator refinement, 23 Nov: their preferred artistic result is an
-  optional, genuinely music-reactive feature in an existing accepted Visualizer, demonstrated by a NEW
-  mutable authored preset, rather than a standalone showcase WebP.** This does not replace the primitive's
-  standalone harness, median/p90 GPU timings, validation, dormancy or retirement proofs. All SIX integrations
-  in the N6 demonstration box below are **approved implementation work** once their dependencies and modes
-  are ready. They must not block native mode-port parity, N5.8 Studio migration, NF (the Vulkan flip), or
-  existing accepted modes. Add the feature as an adjustable, real production Studio surface, with visual
-  AND musical-response controls; no hard-coded showcase-only effect or on/off-only implementation.
-  **ABSOLUTE PRESET TEST BAN:** NEVER use ANY shipped/operator-authored preset as a test input, fixture,
-  schema oracle, screenshot golden, hash, saved-value expectation, parity baseline or regression pin.
-  That includes all demonstration presets and their slot/file identities. Do not read them in automated
-  tests, restore them to an older version, or make a test pass depend on their current contents. Tests
-  construct synthetic TEST-OWNED configurations/audio/seeds/files and check the actual feature contracts.
-  Presets are mutable demonstration ART, and a human may reauthor them freely without breaking tests.
-  The catalogue's "what this makes possible" notes remain in `Docs/Reference/Primitives.md`, with
-  underlying resource facts in `Docs/Reference/Scene3D_Resources.md`.
+- Owned elsewhere: `Docs/Reference/Primitives.md` section 1, rules 1 to 8 (when a port is done, primitives proved on
+  their own harness, high and low potential, no new 3D primitive in the Python renderer, the preset test ban, dormancy
+  at rest, the OpenGL-twin rule, the old S3D ids) and `Docs/Guides/Native_Port_Playbook.md` (the port checklist and the
+  standard proof).
 - The protected clip and background commits (ce07b991, 07486d83, 985b9d53) are not retuned while the Python path
   lives; the native background must measure no worse than them before it replaces them.
 - The native module is compiled only by the GitHub workflow (operator, 12 Nov; handbook section 8; N0.9): an agent
-  commits, the lead pushes its branch and runs the build, the agent never starts one. Frozen builds stay the
-  lead's, on GitHub.
-- The shared 3D architecture is inside this item, in order (operator, 12 Nov: "definitely put in the 3D work
-  needed into the native work plan, in detail and order"): the port rewrites every renderer, so it is decided
-  and built here, never afterwards and never twice. The old primitive ids: S3D-1 is N4.b, S3D-2 N4.c, S3D-3 N6.2
-  (photo shells N6.4), S3D-4 N6.1, S3D-5 N4.d, S3D-6 N4.h, S3D-7 N4.f1 and N4.f2 with its smoke N6.3 and lightning N6.6.
-  The old stage names: P3.1 and P3.2 are N2; P3.3 is N5.2; P3.4 is N5; P3.5 is NF; P4 is N4.f2 (N4.f1 is the fog
-  volume port). What exists in
-  the Python substrate and is therefore a port is listed in `Docs/Reference/Scene3D_Resources.md` ("Shared
-  Scene3D capability inventory").
+  commits, the lead pushes its branch and runs the build, the agent never starts one. Frozen builds stay the lead's.
+- The shared 3D architecture is decided and built inside this item, never afterwards and never twice (operator,
+  12 Nov: "definitely put in the 3D work needed into the native work plan, in detail and order"); the Python substrate
+  it ports is inventoried in `Docs/Reference/Scene3D_Resources.md` ("Shared Scene3D capability inventory").
 
 #### P2 remainders (the worker is the default; none of these holds N0 to N2 open)
 
@@ -1293,78 +1189,18 @@ Checklist
 - [ ] N6.3 Advected smoke and haze on the volume primitive. **High potential** (atmosphere for every 3D scene;
   shares N4.f2's reduced-resolution path).
 
-- [ ] N6.8 Frost and ice (operator, 20 Nov). **Consumer known:** Extruded Bubble's icy-water look, which reads nothing
-  like ice today. A surface treatment: a rime or frost layer (a procedural frost normal and scatter, crystalline
-  sparkle), refraction through ice (on N4.d's rough receivers and the scene probe), and an ice-to-water edge on N6.1's
-  dynamic surface field. Research first: which parts are new and which are compositions of N4.d, N4.j and N6.1. Then its
-  harness proof like the other primitives, then the consumer. A step 10 deliverable (operator, 8 Dec; it was "very low
-  priority" on 14 Nov, when EB's arctic look had "nothing icey about it"): the work is new EB capabilities plus
-  authoring the ice preset with them, judged by the lead against the mock below (4K stills beside it, crops of the
-  frosted shells, the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers. Parity+ (operator, 8
-  Dec): the mock is the bar, uplift always welcome, and the fidelity check is harsh: crystal detail in the rime, facets
-  and refraction in the chunks, the wakes, the sheet's broken underside, caustics and shafts each at least as fine as
-  the mock's. The ice preset is a whole scene (operator, 8 Dec; `Extruded_Bubble/Target.md` section 8): from every
-  orbitable and travelable direction it feels like a true scene without gaps, never lighting or bands hyper-focused on
-  the default view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills
-  from each.
-  - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
-    `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
-    under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
-    rime and frost crystals grown over one side of the shell (the large foreground bubble heavily, small ones barely);
-    flat faceted ice chunks drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust and
-    microbubbles. The research names which parts are compositions (EB's shafts and stream, N4.d refraction, N6.1's
-    surface for the sheet) and which need new primitives (the frost growth on a shell, the faceted chunk), more than one
-    if needed.
-  - **Every effect customizable (operator, 8 Dec)**, spec-declared in `visualizer_mode_settings.py` like EB's other
-    controls: freeze direction (the side the frost grows from), freeze speed, freeze amount; chunk count, chunk size,
-    chunk reactivity and chunk speed in the form of EB's Stream Speed (chunks ride the stream).
-- [ ] N6.7 Dense procedural geometry route (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not
-  merely speed). **Two distinct consumers, with different compatibility contracts:**
-  - **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL ->
-    native Vulkan parity and all accepted rendering. If mesh shaders subsequently **accelerate/rewrite
-    that original accepted rendering**, its QRhi/indirect or compute-cull + indirect twin must
-    preserve the same original picture on OpenGL and Vulkan without the feature. Candidates
-    remain existing EB beads/bubbles, Neon Lake terrain/culling and Waveform ribbons.
-    Proof: original-mode visual parity with the twin, N2.6 GPU median/p90, clean validation.
-    A **new** optional artistic effect ADDED after native port acceptance (approved N6 Kelp
-    Cathedral, for example) may instead be feature-gated Vulkan-only, with no OpenGL
-    reproduction of its *new art*, and disabled without perturbing the base mode.
-    Neither class changes existing presets or holds up the native Studio or NF flip.
-    N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their
-    new artistic consumers are in the N4/N6 approved integration box below.
-  - **New modes authored only after the Vulkan-default flip:** may explicitly require Vulkan and
-    `VK_EXT_mesh_shader` when it enables their intended geometry and fidelity; **no OpenGL or non-mesh twin and no
-    pixel-parity obligation to an implementation that never existed.** Selectable OpenGL remains for existing modes,
-    not as a mandated renderer for new Vulkan-only modes. Modes requiring unavailable capabilities are visibly
-    unavailable with an accurate reason rather than silently substituted, degraded, or allowed to fail device creation.
-    Consumers in order: **Reactive Liquid / Audio Melt Pool first, Concrete Rain second** (their contracts are in
-    `Docs/Future_Work/`). Neither is obliged to use mesh shaders for every pass; admit where it helps the authored
-    target. Higher fidelity is a valid admission reason without proving that traditional rendering was too slow.
-  - **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a
-    focused native harness: feature/limit discovery, shader admission, raw-pass recording, one triangle-count
-    scene, clean validation and measured cost; barriers, bounds, teardown and device loss are proved with Melt
-    Pool. **Melt Pool is the preferred first production/artistic
-    consumer**, because it is a newly authored Vulkan-native mode with no legacy OpenGL picture or existing-mode
-    parity debt; it exercises the capability against the architecture N6.7 was created to enable. Kelp Cathedral
-    remains approved eventual work and may use the already-proven capability, but it is **not the foundation or a
-    prerequisite for Melt Pool**: using an accepted dual-backend mode merely to prove N6.7 would unnecessarily drag
-    EB feature gating, Studio controls and demonstration-preset admission into the primitive bring-up. If Kelp is
-    independently scheduled earlier in a genuinely free slot, it may become the first *shipped* consumer, but it
-    must not delay, reshape or become the acceptance oracle for the shared mesh-shader service. No change to existing
-    accepted EB, presets or OpenGL output.
-  - **Native seam:** use the core-owned Vulkan device (D6), enabled feature bits and reported limits; a reusable
-    raw-Vulkan graphics-pass service inside the frame driver's existing pass graph, with
-    `QRhiCommandBuffer::ExternalContent` and `beginExternal()/endExternal()`, retrieving the current native command
-    buffer *after* `beginExternal`. Own `VkPipeline`/`VkPipelineLayout`, descriptor bindings, render-pass
-    compatibility, state transitions, resource hazards, deferred destruction and loss recovery through the core;
-    create/warm pipelines outside visible `render` calls. Do not introduce a separate frame loop, window,
-    compositor, resource owner or per-mode renderer.
-  - **Shader admission:** add Vulkan-only `.mesh` and optional `.task` GLSL -> SPIR-V (`SPV_EXT_mesh_shader`)
-    compilation and validation, embedded with the native packs; keep existing `qsb` cross-backend
-    `.vert/.frag/.comp` checks intact. Never try to cross-compile mesh/task stages to GLSL 430, HLSL 5.0 or
-    MSL 1.2. Harness proof: a compilation failure control, feature-disabled refusal, one triangle-count scene
-    with GPU timing and clean validation; synchronisation, limits, teardown, device loss and the visual acceptance
-    against the authored mock belong to Melt Pool's own boxes. No raw pipeline is created on devices without support.
+- [ ] N6.8 Frost and ice (operator, 20 Nov). Consumer known: Extruded Bubble's icy-water look. A step 10 deliverable
+  (operator, 8 Dec: "before Step 10 ends we would have achieved our Mock ... Or done our best to do so or better";
+  "Parity+ is the goal, we always accept uplift but mocks are the bar"). Goal image: `references/EB Ice Primitives Goal
+  Preset Mock.png` (the operator's local reference folder). Research first (which parts are compositions of N4.d, N4.j,
+  N6.1), then harness proof, then the consumer and its whole-scene ice preset (every effect spec-declared and
+  customizable: freeze direction, speed and amount; chunk count, size, reactivity and speed). Detail: `Docs/Reference/
+  Primitives.md`, "N6.8 Frost and ice and N6.7 dense procedural geometry".
+- [ ] N6.7 Dense procedural geometry route (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not merely
+  speed). First a focused native harness (feature and limit discovery, Vulkan-only `.mesh`/`.task` shader admission, raw
+  pass in the core's frame driver, one triangle-count scene, clean validation, measured cost); Melt Pool is the
+  preferred first production consumer (step 12), Kelp Cathedral never its prerequisite. Existing modes keep their
+  OpenGL twin; new post-flip modes need none. Detail and the native seam: same Primitives.md section.
 
 #### N4 / N6 approved primitive demonstration integrations (operator, 23 Nov; POST-FLIP ARTISTIC WORK)
 

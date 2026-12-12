@@ -19,7 +19,7 @@ code** is what a single Visualizer mode or transition draws with its own shaders
 `rendering/quick/transitions/implementations/`) and anything in `scene3d/` that only one mode imports. The
 borderline cases are listed in section 3, entry E26.
 
-Rules (all from item 8b's "Standing rules of this item"):
+Rules (owned here; item 8b's standing rules link to them):
 
 1. **Proved on its own off-screen harness** (item 8b, standing rules): GPU time median and p90, lazy creation, no work
    when dormant, clean retirement. A primitive never becomes a second renderer, clock or camera. Read the Lessons before
@@ -28,8 +28,13 @@ Rules (all from item 8b's "Standing rules of this item"):
    rules; operator, 12 Nov: "High potential primitives should be built regardless, low potential only when a consumer.
    We can always improve."). The lead classifies and writes the class at each item. The class is given below where the
    plan gives it; where it gives none the entry says "no class stated".
-3. **No new 3D primitive in the Python OpenGL renderer** unless an open defect needs it; new modes are built on the
-   native core only (item 8b, standing rules).
+3. **No new 3D primitive is built in the Python OpenGL renderer** unless an open defect needs it; new modes are built on
+   the native core only (was N1.5), through its generic mode content (N2.9): a new mode is a Python simulation in the
+   engine worker (off the render thread, publishing its frame record), its shaders loaded at runtime and its spec, with
+   no C++ and no build round while it is iterated to its mock and reactivity goals. Hand-written C++ for a mode is an
+   optimisation admitted only after those goals are met and a measurement shows the hot path; a new GPU technique is a
+   primitive, built and proved once in C++ and then used by every mode as data (lead, 14 Nov, from the operator's
+   question).
 4. **The principal artistic delivery is an optional real visualizer integration, not a mandatory
    standalone showcase WebP** (operator, 23 Nov). The primitive's own independent harness, median/p90 GPU
    cost, validation, resource/dormancy and retirement evidence remain absolute. When an existing accepted
@@ -49,10 +54,19 @@ Rules (all from item 8b's "Standing rules of this item"):
 5. **Dormancy at rest**: nothing allocates before a consumer warms it, nothing costs per frame at rest, everything is
    released at `park()` or retirement (Lessons line 207; `Scene3D_Resources.md` "Fixed-size scene and post-process
    allocations"). Diagnostic instrumentation is opt-in (memory: no recurring work at rest).
-6. **A port is done** only with single-sampled pixel parity against the Python renderer, the Vulkan result within a
-   stated tolerance (D12's shared pixel tolerance), trace figures, GPU time per pass and a bounded rehearsal, and then
-   the Python renderer is deleted in the same change (item 8b, standing rules, first bullet). Never two permanent
-   renderers.
+6. **A port is done** when it has (a) single-sampled pixel parity on OpenGL against the Python renderer it replaces
+   (`tools/visualizer_replay/owner_render_parity.py`) at the widened run set (variants `a` and `b` and every Choice
+   offer: `tools/conventions_identity.py` `mode_runs(mode, offers=True)`; never presets), (b) the same scene on Vulkan
+   in the hidden host against the native OpenGL result, within a tolerance the port states, (c) the frame trace and
+   render-thread figures beside the Python path's with zero calls holding a Python thread state, (d) Settings, Studio
+   and engine-worker parity and the mode's own tests green, (e) GPU time per pass and nothing per frame at rest, (f) one
+   bounded Vulkan rehearsal on Display 1 by the lead (D10), (g) no rebuild for Settings or Studio work (lead, 14 Nov,
+   from the operator's question): the mode's fragment shaders load at runtime from the product's own `.qsb` (baked by
+   `tools/regen_qrc.py --shaders`), every Settings-derived value is resolved in Python from the spec and packed by the
+   core by reflected name (a settings block re-packed only on a Settings or card change), and C++ holds only per-frame
+   and simulation arithmetic; a test adds a settings-only uniform and draws it with no module rebuild. Then the Python
+   renderer and its shaders are deleted in the same change (a transition's at the background family's switch, N5.2h).
+   Never two permanent renderers.
 7. **D5.3's mandatory OpenGL twin is for original existing-mode port parity** (item 8b,
    D5.3's 23 Nov supersession). Additional optional Vulkan-only fidelity features
    may sit on an already accepted mode without cloning the extra effect for OpenGL;
@@ -802,6 +816,86 @@ preset that shows the shape variation, translucency, fragmentation, glow and par
 | **N6.4** | Photo-textured shells and planes with real depth | **Low until a consumer** | none stated; "a transition or a mode built round the user's photos" | N3.1 targets, N4.j environments | none admitted |
 | **N6.5** | The opt-in deformable sheet | **Low until a consumer** | none stated | N4.l's bendable grid, N4.e | none admitted |
 | **N6.6** | Lightning: procedural bolt geometry and its light | **Low until a consumer** | "one effect" | N4.f2 (S3D-7's lightning), N3.4 bloom | none admitted |
+
+### N6.8 Frost and ice and N6.7 dense procedural geometry: design and operator wording
+
+(Moved from `Current_Plan.md` item 8b, 12 Dec 2026; the plan keeps one box each.)
+
+**N6.8 Frost and ice** (operator, 20 Nov).
+
+**Consumer known:** Extruded Bubble's icy-water look, which reads nothing
+like ice today. A surface treatment: a rime or frost layer (a procedural frost normal and scatter, crystalline
+sparkle), refraction through ice (on N4.d's rough receivers and the scene probe), and an ice-to-water edge on N6.1's
+dynamic surface field. Research first: which parts are new and which are compositions of N4.d, N4.j and N6.1. Then its
+harness proof like the other primitives, then the consumer. A step 10 deliverable (operator, 8 Dec; it was "very low
+priority" on 14 Nov, when EB's arctic look had "nothing icey about it"): the work is new EB capabilities plus
+authoring the ice preset with them, judged by the lead against the mock below (4K stills beside it, crops of the
+frosted shells, the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers. Parity+ (operator, 8
+Dec): the mock is the bar, uplift always welcome, and the fidelity check is harsh: crystal detail in the rime, facets
+and refraction in the chunks, the wakes, the sheet's broken underside, caustics and shafts each at least as fine as
+the mock's. The ice preset is a whole scene (operator, 8 Dec; `Extruded_Bubble/Target.md` section 8): from every
+orbitable and travelable direction it feels like a true scene without gaps, never lighting or bands hyper-focused on
+the default view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills
+from each.
+- **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
+  `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
+  under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
+  rime and frost crystals grown over one side of the shell (the large foreground bubble heavily, small ones barely);
+  flat faceted ice chunks drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust and
+  microbubbles. The research names which parts are compositions (EB's shafts and stream, N4.d refraction, N6.1's
+  surface for the sheet) and which need new primitives (the frost growth on a shell, the faceted chunk), more than one
+  if needed.
+- **Every effect customizable (operator, 8 Dec)**, spec-declared in `visualizer_mode_settings.py` like EB's other
+  controls: freeze direction (the side the frost grows from), freeze speed, freeze amount; chunk count, chunk size,
+  chunk reactivity and chunk speed in the form of EB's Stream Speed (chunks ride the stream).
+
+**N6.7 Dense procedural geometry route** (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not
+merely speed). **Two distinct consumers, with different compatibility contracts:**
+- **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL ->
+  native Vulkan parity and all accepted rendering. If mesh shaders subsequently **accelerate/rewrite
+  that original accepted rendering**, its QRhi/indirect or compute-cull + indirect twin must
+  preserve the same original picture on OpenGL and Vulkan without the feature. Candidates
+  remain existing EB beads/bubbles, Neon Lake terrain/culling and Waveform ribbons.
+  Proof: original-mode visual parity with the twin, N2.6 GPU median/p90, clean validation.
+  A **new** optional artistic effect ADDED after native port acceptance (approved N6 Kelp
+  Cathedral, for example) may instead be feature-gated Vulkan-only, with no OpenGL
+  reproduction of its *new art*, and disabled without perturbing the base mode.
+  Neither class changes existing presets or holds up the native Studio or NF flip.
+  N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their
+  new artistic consumers are in the N4/N6 approved integration box below.
+- **New modes authored only after the Vulkan-default flip:** may explicitly require Vulkan and
+  `VK_EXT_mesh_shader` when it enables their intended geometry and fidelity; **no OpenGL or non-mesh twin and no
+  pixel-parity obligation to an implementation that never existed.** Selectable OpenGL remains for existing modes,
+  not as a mandated renderer for new Vulkan-only modes. Modes requiring unavailable capabilities are visibly
+  unavailable with an accurate reason rather than silently substituted, degraded, or allowed to fail device creation.
+  Consumers in order: **Reactive Liquid / Audio Melt Pool first, Concrete Rain second** (their contracts are in
+  `Docs/Future_Work/`). Neither is obliged to use mesh shaders for every pass; admit where it helps the authored
+  target. Higher fidelity is a valid admission reason without proving that traditional rendering was too slow.
+- **N6.7 bring-up and first consumer order (operator, 4 Dec):** prove the reusable mesh/task pipeline first in a
+  focused native harness: feature/limit discovery, shader admission, raw-pass recording, one triangle-count
+  scene, clean validation and measured cost; barriers, bounds, teardown and device loss are proved with Melt
+  Pool. **Melt Pool is the preferred first production/artistic
+  consumer**, because it is a newly authored Vulkan-native mode with no legacy OpenGL picture or existing-mode
+  parity debt; it exercises the capability against the architecture N6.7 was created to enable. Kelp Cathedral
+  remains approved eventual work and may use the already-proven capability, but it is **not the foundation or a
+  prerequisite for Melt Pool**: using an accepted dual-backend mode merely to prove N6.7 would unnecessarily drag
+  EB feature gating, Studio controls and demonstration-preset admission into the primitive bring-up. If Kelp is
+  independently scheduled earlier in a genuinely free slot, it may become the first *shipped* consumer, but it
+  must not delay, reshape or become the acceptance oracle for the shared mesh-shader service. No change to existing
+  accepted EB, presets or OpenGL output.
+- **Native seam:** use the core-owned Vulkan device (D6), enabled feature bits and reported limits; a reusable
+  raw-Vulkan graphics-pass service inside the frame driver's existing pass graph, with
+  `QRhiCommandBuffer::ExternalContent` and `beginExternal()/endExternal()`, retrieving the current native command
+  buffer *after* `beginExternal`. Own `VkPipeline`/`VkPipelineLayout`, descriptor bindings, render-pass
+  compatibility, state transitions, resource hazards, deferred destruction and loss recovery through the core;
+  create/warm pipelines outside visible `render` calls. Do not introduce a separate frame loop, window,
+  compositor, resource owner or per-mode renderer.
+- **Shader admission:** add Vulkan-only `.mesh` and optional `.task` GLSL -> SPIR-V (`SPV_EXT_mesh_shader`)
+  compilation and validation, embedded with the native packs; keep existing `qsb` cross-backend
+  `.vert/.frag/.comp` checks intact. Never try to cross-compile mesh/task stages to GLSL 430, HLSL 5.0 or
+  MSL 1.2. Harness proof: a compilation failure control, feature-disabled refusal, one triangle-count scene
+  with GPU timing and clean validation; synchronisation, limits, teardown, device loss and the visual acceptance
+  against the authored mock belong to Melt Pool's own boxes. No raw pipeline is created on devices without support.
 
 ### Unbuilt N4 items (ported with their consumer, or on the primitives track)
 
