@@ -342,7 +342,9 @@ class Colour:
 class Range:
     """Two floats on one bar, ``low <= high``, persisted as ``[low, high]`` and shown as the shared range
     slider (``ui/widgets/visual_controls.py``) of ``scale`` positions per unit. The usual reactive use: what an
-    amount is with quiet music (low) and with loud music (high). Labels read as ``Slider`` values do."""
+    amount is with quiet music (low) and with loud music (high). Labels read as ``Slider`` values do.
+    ``scalar`` admits a stored single number x as ``[x, x]`` (a former ``Slider`` keeps its value exactly: equal
+    ends are the constant it was)."""
 
     key: str
     label: str
@@ -360,8 +362,13 @@ class Range:
     enabled_when: EnabledWhen = ()
     source: bool = False
     availability: tuple[str, str] = ()
+    scalar: bool = False
 
     def admit(self, value: object, default: object) -> list[float | int]:
+        if self.scalar and not isinstance(value, (list, tuple, bool)) and _finite(value) is not None:
+            value = (value, value)
+        if self.scalar and not isinstance(default, (list, tuple, bool)) and _finite(default) is not None:
+            default = (default, default)
         pair = list(value) if isinstance(value, (list, tuple)) else []
         numbers = [_finite(v) for v in pair[:2]]
         if len(numbers) != 2 or any(number is None for number in numbers):
@@ -2066,12 +2073,15 @@ def _waveform_ribbon() -> ModeSettings:
     from core.waveform_ribbon_authoring import RIBBON_CAPACITY
     from core.ribbon_bursts import MAX_BURST
     from core.settings.waveform_ribbon_camera import FOV_RANGE
+    from core.waveform_ribbon_dynamics import stream_speed_ceiling
     prefix = 'waveform_ribbon_'
     buckets = tuple(Bucket(key,title,helper,advanced=advanced) for key,title,helper,advanced in (
         ('ribbons','Ribbons','Four retained ribbon identities, colours and character.',False),
         ('shape','Shape & Reactivity','Elastic body, local twisting and quiet to peak targets.',False),
         ('pulse','Reaction','How music swells the waveform, like waves on water: always with its own shape.',False),
-        ('flow','Flow & Axial Roll','History travels steadily; axial roll turns the waveform like a skewer.',False),
+        ('stream','Stream','The whole waveform travelling across the view: its speed with the music, and its direction.',
+         False),
+        ('flow','Flow & Axial Roll','The head wave\'s rate and swell; axial roll turns the waveform like a skewer.',False),
         ('colour','Colour','Colour nodes and shifts in the most powerful musical regions.',False),
         ('surface','Sheet & Highlights','Silk, fine strands, glowing rims and localized dense highlights.',False),
         ('sparks','Sparks','Bounded particles born from musical history.',False),
@@ -2103,7 +2113,7 @@ def _waveform_ribbon() -> ModeSettings:
             tooltip='Quiet → peak '+label.lower()+'. Source routing is set in the matrix.',
             suffix='°/s' if key=='rotation' else ''))
     for key,label,low,high,bucket in (
-        ('flow_speed','History Speed',.8,2.4,'flow'),('wave_rate','Wave Rate',.08,.6,'flow'),
+        ('wave_rate','Wave Rate',.08,.6,'flow'),
         ('wave_swell','Wave Swell',0.,1.,'flow'),('height_swell','Height Swell',0.,1.,'flow'),
         ('elastic_frequency','Elastic Frequency',.05,4.,'reaction'),('damping','Elastic Damping',.1,.95,'reaction'),
         ('impulse','Hit Impulse',0.,3.,'reaction'),('attack','Attack',.01,.5,'reaction'),
@@ -2157,9 +2167,22 @@ def _waveform_ribbon() -> ModeSettings:
                               suffix=' s' if key=='pulse_fade' else '',
                               **({'integer':True,'scale':1,'decimals':0} if key=='pulse_count' else {})))
     entries.append(Choice(prefix+'travel_direction','Travel Direction:',('Right To Left','Left To Right'),
-        bucket='flow',logical=True,tooltip='Which way the waveform history travels across the view: new history '
+        bucket='stream',logical=True,tooltip='Which way the waveform history travels across the view: new history '
         'enters on one side and flows to the other. Pulse Direction, held swells, sparks, strands and the floor all '
         'follow it. Changing it fades the ribbons out and back in.'))
+    # The stream (12 Dec): the former History Speed slider, now quiet -> loud; a stored single speed is equal ends.
+    # Its loud end tops out at the fastest stream the history ring holds (stream_speed_ceiling, 3.0 at 6 knots/s); its
+    # floor is the former slider's bottom until slow streams stop throwing arcs past the frame's top.
+    entries.append(Range(prefix+'flow_speed','Stream Speed:',.8,stream_speed_ceiling(),bucket='stream',logical=True,
+        scalar=True,
+        tooltip='How fast the whole waveform travels across the view, from quiet (left handle) to loud music (right '
+        'handle). Equal handles keep one steady speed. Pulses travel along the waveform separately (Pulse Speed).'))
+    entries.append(Slider(prefix+'stream_attack','Stream Attack:',.05,3.,bucket='stream',logical=True,suffix=' s',
+        tooltip='Seconds the stream takes to speed up as the music gets louder. Acts only when the Stream Speed '
+        'handles differ.'))
+    entries.append(Slider(prefix+'stream_decay','Stream Decay:',.1,10.,bucket='stream',logical=True,suffix=' s',
+        tooltip='Seconds the stream takes to slow down again as the music gets quieter; longer coasts more gently. '
+        'Acts only when the Stream Speed handles differ.'))
     entries.extend((Toggle(prefix+'rotation_enabled','','Axial Roll',bucket='flow',logical=True),
                     Range(prefix+'twist_speed','Twist Rate:',0.,5.,bucket='flow',logical=True,
                           tooltip='Quiet → peak local rolling twist rate in radians per second.')))

@@ -33,7 +33,8 @@ def test_travel_direction_is_one_canonical_choice_resolved_into_the_flow():
     from core.settings.visualizer_mode_settings import require_mode_settings
     from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
     control = next(c for c in require_mode_settings('waveform_ribbon').controls if c.key == KEY)
-    assert control.bucket == 'flow' and set(control.choices) == {'Right To Left', 'Left To Right'}
+    # The stream's direction heads the Stream bucket (step 9, 12 Dec), beside Stream Speed.
+    assert control.bucket == 'stream' and set(control.choices) == {'Right To Left', 'Left To Right'}
     values = parameters()
     assert values[KEY] == 'Right To Left' and CompiledWaveformSettings(values).base.flow.direction == Flow().direction == 1.
     values[KEY] = 'Left To Right'

@@ -79,6 +79,8 @@
           244
         ],
         "waveform_ribbon_flow_speed": 1.2,
+        "waveform_ribbon_stream_attack": 0.5,
+        "waveform_ribbon_stream_decay": 3.0,
         "waveform_ribbon_fog_clearance": [
           0.35,
           0.7
