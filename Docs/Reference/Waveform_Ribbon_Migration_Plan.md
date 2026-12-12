@@ -595,29 +595,53 @@ Studio pass to `advance(auto_zoom=)`.
   the passage (2.5 s up / 4 s down) places the target between 1 - Amount (soft or idle) and 1 + Amount (heavy
   sustained passages) on a smoothstep, and the zoom follows it (1.2 s out / 7 s in), so single hits never pump the
   camera.
-- **Follow Pulse** frames the lit pulse inside the card's visible span (`view_span`; `WaveformDynamics.lit_section`).
-  With discrete bands (Travelling Pulse, Frozen Past) it is the newest band in view (a Centre Out pair together), its
-  Pulse Width core: every band is lit alike (their light saturates: in-view peak p5-p99 .61-.74 on the nine songs,
-  so a field threshold spanned every band and the reach sat at the frame's edge), so the newest is the one arriving,
-  and it hands over when the next enters. Otherwise (Group Wave, Whole Swell) it is where the published appearance
-  field (`pulse_at`) holds about half its in-view peak (smoothstep .25-.75, so it grows and shrinks continuously;
-  Whole Swell's uniform field reaches the edge, so it does not zoom). Its **reach** is how far from the view's
-  centre it extends, over the half view (1 at the frame's edge), its **lit** share its light over `ZOOM_LIT_LEVEL`
-  (it fades with Pulse Fade). The view narrows toward it and centres on it:
-  - **Zoom:** target 1 - Amount x lit x room, room = clip(1 - reach + Focus x |centre| / half, 0, 1): deeper the
-    more room the framing leaves. Since Amount <= 1, z >= reach - Focus x |centre| / half, which keeps the section in
-    the trucked frame while the truck is unbound (a bound truck sits at the frame's edge, which always holds it).
-  - **Truck:** target free x tanh(Focus x centre / free), free = (1 - zoom target) x half: Focus sets how tightly it
-    centres, approached softly so it eases toward the room's edge rather than stopping on it. The bound, every tick:
-    |truck| <= (1 - zoom) x half in the dynamics, and exactly at render (`_bounded_truck`: the trucked, zoomed
-    window's part of the scene axis inside the unzoomed frame's, at any camera turn), so neither edge ever shows past
-    the unzoomed view and the ribbon's ends stay off-screen; none at a zoom of 1 or wider.
+- **Follow Pulse** frames the lit pulse inside the card's frame (`WaveformDynamics.lit_section`). With discrete bands
+  (Travelling Pulse, Frozen Past) it is the newest band in view (a Centre Out pair together), its Pulse Width core:
+  every band is lit alike (their light saturates: in-view peak p5-p99 .61-.74 on the nine songs, so a field threshold
+  spanned every band and the reach sat at the frame's edge), so the newest is the one arriving, and it hands over when
+  the next enters. Otherwise (Group Wave, Whole Swell) it is where the published appearance field (`pulse_at`) holds
+  about half its in-view peak (smoothstep .25-.75, so it grows and shrinks continuously; Whole Swell's uniform field
+  reaches the edge, so it does not zoom). Travel Direction's mirror applies (world x = the published direction x the
+  history's x). Its **reach** is the zoom at which the untrucked frame's edge reaches its farther end (1 at the
+  frame's edge), its **lit** share its light over `ZOOM_LIT_LEVEL` (it fades with Pulse Fade). The view narrows toward
+  it and centres on it:
+  - **The frame's own geometry** (`core/waveform_ribbon_view.py`, which owns it for the dynamics and the renderer
+    alike): the capture's view span carries the authored camera's projection x view (`card_span`'s (low, high, top,
+    mvp)). On the scene axis, the frame zoomed to z shows `axis_window(axis_line(mvp), z)` (the axis leaves a turned
+    and tilted frame through whichever plane it meets first, a side or the top/bottom; a turned perspective camera's
+    window is not centred on its span). Without a camera (tests, the replay tools' bare span) it is an unturned frame
+    showing the span.
+  - **Zoom:** target 1 - Amount x lit x room, room = clip(1 - reach + Focus x |centre| / half, 0, 1) (centre the
+    section's middle from the frame's, half the frame's half span): deeper the more room the framing leaves; never
+    narrower than the narrowest window that can still hold the section while the authored frame does (a bisection on
+    the frame's own windows).
+  - **Truck:** the target brings the section's middle Focus of the way to the zoomed window's middle, eased into the
+    room the zoom frees (a tanh toward the side it points, so it approaches the room's edge without stopping on it),
+    then kept where the target window holds the section: the target framing always holds it while the authored frame
+    does (tested at Turn .6 and -1 on the frame's real span). The eased camera lags it: at Pulse Speed 6 world units
+    a second, Amount 20 %, Focus 70 %, the core's edge passes the trucked frame's edge by up to about half the core's
+    half width on 7-9 % of the ticks it is in the authored frame, its middle never; at Amount 50 %, Focus 100 % by
+    about 1.5 core half widths, the middle on 10-12 % (a recorded property of the two .45 s stages, not a bound).
+  - **The bound** (`truck_room`, applied by the dynamics every tick and by `physical_view` to whatever it is given, one
+    function on the same camera, so the drawn truck is the dynamics' to the last bit): everything the zoomed frame
+    shows of the content's volume (`CONTENT_REACH` = 11.5 world units about the axis in height and depth: the
+    packet's soft bounds on a sheet's centre, its half width and the floor lift's cap) stays inside the authored
+    frame. Each authored side/top/bottom plane is linear in the truck, so it holds over the volume's corners in the
+    zoomed frame (the volume's edge lines across the frame's planes, the frame's edge rays across the volume's faces);
+    the nearest content depth binds. None at a zoom of 1 or wider. Bounding on the scene axis alone (the first form)
+    let content off the axis show past the authored frame: up to 101 px at 4K at Amount 50 % on an unturned camera
+    (25 px at 20 %; the camera is 80 units away, the content up to 4 units nearer), and up to 4 144 px at Turn -1,
+    Tilt .5, FOV 5; with the volume bound 0 px everywhere over Turn -1 to 1, Tilt -.5 to .5, FOV 2-35, Amount 20 % and
+    50 %. The room it costs at the default camera: 1.06 world units each way at 20 % where the axis alone gave 1.24.
   - Two cascaded followers each (`ZOOM_PULSE_EASE`, both ways) make both speeds continuous; a handover to the next
     band glides. Nothing lit returns both home (zoom 1, truck exactly 0). Follow Pulse never widens past the authored
     framing (the zoom stays in [1 - Amount, 1]).
 - **Unchanged:** the sustain follower runs in every option (as before), the pulse field, its dynamics and every other
   response are only read. While the camera is operated (`view_camera_operated`) the zoom, the truck and their stages
-  hold; switching options eases both on the followers, never a jump.
+  hold; the held truck still meets the re-aimed frame's bound as the camera turns (continuously, as the frame turns),
+  so the drawn truck stays the dynamics' and release eases on from it without a step. Switching options eases both on
+  the followers, never a jump. Leaving the Waveform retires its logical state (the runtime controller clears its mode
+  states on a mode change), so returning starts at zoom 1 and truck 0.
 - **Migration at the spec's single admission point:** the same key admits a stored bool (True becomes Follow Loudness,
   False becomes Off; `auto_zoom_mode`, the Choice's normalizer), as Stream Speed's Range admits a stored scalar, so
   stored profiles and presets keep their look without a rewrite. The camera bucket's keys are read every tick, as the
@@ -628,7 +652,8 @@ Studio pass to `advance(auto_zoom=)`.
   whenever the view moves.
 - Measured (12 Dec, default Preset 3, nine recorded songs back to back without a reset, 49 095 ticks; Amount 20 %,
   Focus 70 %): Off and Follow Loudness hash byte for byte as the former off and on (every tick's packet, sparks,
-  strands, pulse field, drives, zoom; Amount 21 % and Follow Pulse differ), rerun with the truck. Follow Pulse: zoom
+  strands, pulse field, drives, zoom; Amount 21 % and Follow Pulse differ), rerun with the truck and after the audit
+  (Follow Pulse's figures below the same to three places then). Follow Pulse: zoom
   0.85-1.00 (p05 0.86, p95 0.91), never at its bound, no velocity reversal faster than 4 Hz; truck |p50| 1.57, p95
   1.91, max 2.05 world units of the 32-unit span (about 5 % of the view's width), bound held on every tick, best
   correlation with the band's centre 0.83 at 0.9 s, the band nearer the frame's centre than the authored centre on
@@ -636,7 +661,8 @@ Studio pass to `advance(auto_zoom=)`.
   first form that let the zoom sit at its bound moved the frame 3.2 units but sat on both bounds (43 % of ticks).
   Follow Loudness for reference: 0.80-1.16, 11 % of ticks at its soft/idle bound (its design: idle narrows fully).
   Evidence: `.artifacts/evidence/visualizers/waveform_ribbon/auto_zoom/` (digests, traces, overlays, loud-passage
-  WebPs and sheets; `*_truck*` are the reframing build's).
+  WebPs and sheets; `*_truck*` are the reframing build's; `20261212_offaxis` and `20261212_audit` the audit's: the
+  off-axis measurement, `offaxis.py`, and the negative controls).
 
 #### Infinite floor and continuous world coverage
 
