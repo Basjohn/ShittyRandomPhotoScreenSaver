@@ -40,6 +40,12 @@ Checklist
   1.62 ms respectively. Load moved substantially between runs. Repeat paired trials before attribution.
   The disabled cache mesh now clips before shading. Measure its remaining allocation/clear separately
   on first entry and resize. The active scene still needs the exact same grid and derivatives.
+  - [ ] Reproduce the D1 clock range in the isolated harness before attributing the swap gap.
+    With the Dashboard snapshot, `anything_mixed2` and DPR 1.5, three 4K isolates
+    (`native_core/w8_waveform_cost/20261212_d1cost1` through `d1cost3`) gave median whole
+    4.64–4.73 ms, floor 1.42–1.45, reflection prepass 0.47 and ribbon resolve 0.31. Cache
+    enabled on all 480 timed inputs. Median sampled clocks of 2,055–2,460 MHz differ from
+    D1's 1,485 MHz. Compare like clock intervals and separate the shared cost using 8.V.
   - [ ] For a new candidate, pair the moving take with the private held-camera control (Dynamic Zoom
     off, Floor Give zero). Reusing the last depth sample and narrowing the anisotropic loop showed
     no dependable improvement (`20261212_a*` and `20261212_h*`). Keep existing tap order and coverage.

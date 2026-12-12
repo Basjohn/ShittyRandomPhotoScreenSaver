@@ -105,7 +105,7 @@ Match conditions for comparisons and disclose missing counters.
 - [ ] **8 — Optimisation.** [Attribute Vulkan frame cost and remove redundant work](Docs/Tasks/Performance.md).
   Prioritise shared Vulkan work (8.V and 8.0) alongside controls.
   - [ ] Compare 4K Waveform surface passes with the loaded D1 swap gap under matched clocks.
-    Separate held and moving camera results. Follow 8.W with Extruded Bubble
+    Start with the Dashboard replay in 8.W. Separate held and moving camera results. Follow 8.W with Extruded Bubble
     (8.4), then Neon Lake (8.3) for mode-specific work and the remaining settings and GPU gates.
     Use the [native checks](Docs/Tasks/NativeChecks.md) as applicable.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
