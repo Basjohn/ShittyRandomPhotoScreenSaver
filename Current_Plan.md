@@ -496,10 +496,20 @@ Checklist
   - the worker's wake listener 0.6 %.
 
   13.4's 75-77 % (`pause_owner/{before,after}_covered`) does not reproduce, with or without the clip; those runs shared
-  the machine with GPU test batches. Covered against card is still open: the card take (`20261212_8c_spectrum_card`)
-  fell back to in process (the side defect below), so it is retaken after that fix. What is left is 8.V's per-frame
-  cost. Next, split the GUI thread's native frame work by Qt's own render-loop timing (polish, animations, sync,
-  render) in the same run shape. Cadence untouched.
+  the machine with GPU test batches. Covered against card (the lead's retake, 12 Dec, after the worker fix; hidden on
+  the primary with Display 1 off, Spectrum, `anything_mixed2`, about 93 frames a second;
+  `display/d1_run/20261212_8c_retake_{covered,card}`; usage samples 30-75 s): both stayed on the engine worker.
+  - Covered: the app at 41-44 % of a core, the main process at 21-26 % and the worker process at 18-19 %.
+  - Card: the app at 49-58 %, the main process at 30-39 % and the worker process at 18-19 %. The photo scene renders
+    beneath the card (Qt's render thread at 13.1 % against 5.7 %), and the IO pool loads images (4.6 %).
+
+  Covering a display costs less than the card, so the Expanded Visualizer adds no cost of its own. What is left:
+  - The worker process's steady 18-19 % of a core in both cases (its logical tick, compute lanes and loopback) is the
+    largest single Visualizer cost now. Split it by thread in the worker process (`tools/cpu_attribution.py` samples
+    only the saver process today) before any cut.
+  - 8.V's GUI-thread frame cost is Qt's own (see 8.V).
+
+  Cadence untouched.
 - [ ] Side defect (lead, 12 Dec, `display/d1_run/20261212_8c_spectrum_covered_game60`): under a CPU-starved machine
   the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
   (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
