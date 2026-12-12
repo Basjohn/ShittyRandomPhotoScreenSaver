@@ -398,8 +398,9 @@ must reach these realized targets rather than dead head controls.
 ### Stream (12 Dec)
 The stream is the whole ribbon travelling across the view, as in Bubble and Extruded Bubble; pulses (Pulse Speed,
 Pulse Direction) are swells running along it and are not the stream. Its own Settings bucket, Stream, holds:
-- **Stream Speed** (R, `waveform_ribbon_flow_speed`, world units a second, 0.4-3.0; about 85 px a second per unit at
-  4K): the quiet end is the speed with no music, the loud end the speed at the loudest passage. The top is the fastest
+- **Stream Speed** (R, `waveform_ribbon_flow_speed`, world units a second, 0.8-3.0; about 85 px a second per unit at
+  4K): the quiet end is the speed with no music, the loud end the speed at the loudest passage. The floor is the
+  former History Speed slider's bottom, kept until the slow-stream arc defect (below) is fixed. The top is the fastest
   stream the history ring holds (`stream_speed_ceiling`): its 255 retained knots span (255 / 6 knots a second) x
   speed world units, and the ring refuses a knot beyond its float32 position spread (128), so the plan's 6.0 (about
   8 s across a 4K screen) needs a longer ring domain or fewer retained seconds first. A follower of the
@@ -407,17 +408,20 @@ Pulse Direction) are swells running along it and are not the stream. Its own Set
   p05..p98 over nine recorded songs; a follower of the raw level reached 0.77 at most), places it:
   speed = low + (high - low) x follower, and
   `WaveformDynamics` integrates `travel += speed x dt`. Equal ends are a constant stream, byte for byte the former
-  music-blind History Speed; a stored scalar (every preset before 12 Dec) admits as equal ends (`Range(scalar=True)`).
+  music-blind History Speed; a stored scalar (every preset before 12 Dec) admits as equal ends (`Range(scalar=True)`),
+  and a stored value that is not a speed at all falls back to the spec's default.
   Every reader of the speed takes the current one (the lag placement of a knot, Frozen Past's advection, the initial
   idle fill). The follower is ordinary dynamics state, so the Studio's exact replay and the worker carry it.
 - **The same ribbon, travelling faster** (12 Dec, after the first build crowded crests where the stream was slow and
   stretched them where it was fast): a spatial feature laid into the history from a time-driven source is as long as
   speed / rate, so each one is decided.
   - The laid head wave (`phase`) advances at speed / quiet end (`head_rate`), so its crest spacing is the quiet end's
-    at every speed; the carrier wavelength cap (`carrier_wavelength`) reads the quiet end accordingly. The Head Wave
+    at every speed. The carrier wavelength cap (`carrier_wavelength`) is the longest laid wavelength: the quiet end's,
+    or, where the head rate's bound (next point) binds, the loud end's max(low, high / limit). The Head Wave
     routing source keeps its own time-driven phase (`source_phase`): its reactivity is not the stream's.
   - Knots stay music-timed (one music sample every 1/6 s; the renderer's age fade and admission anchor are on time),
-    so a crest is sampled by fewer knots when fast. The head rate is bounded so the fastest card's carrier advances at
+    so a crest is sampled by fewer knots when fast. The head rate is bounded so the fastest laid card's carrier (all
+    four ribbons are laid, shown or not, so a hidden card fades in clean) advances at
     most the phase a knot any constant speed already lays (`head_phase_per_knot`: Wave Rate's top, a card's top rate;
     about 7 knots a crest). At the canonical cards and Wave Rate it never binds (about 12 knots a crest at 1.6 -> 3.0);
     where a high Wave Rate, a fast card and wide ends meet, the crests stretch a little at the loud end instead.
@@ -429,7 +433,7 @@ Pulse Direction) are swells running along it and are not the stream. Its own Set
     A quiet end at or above the default keeps the shape the default shows.
 - **Stream Attack, Stream Decay** (seconds, defaults 0.5 and 3.0): the follower's rise and fall; the attack faster,
   the decay gentle, so the stream accelerates into a loud passage and coasts down after it. They act only while the
-  ends differ (the spec's `when` compares to fixed values, so they stay shown).
+  ends differ (the spec's `enabled_when` compares to fixed values, so they stay enabled).
 - **Travel Direction** (Right To Left default, Left To Right): `Flow.direction` is the history's one sign. All history
   computation stays on the history axis (head at +head_x, travelling toward -axis), so packets are identical either
   way; `WaveformScene` alone maps the axis into the world (x mirror on the history-bound view, the bursts' clip matrix,
