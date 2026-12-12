@@ -122,6 +122,36 @@ def settle(surface, seconds: float = 0.35) -> None:
     surface.pump()
 
 
+def shape_geometry(row) -> tuple:
+    """Every node handle's and lane marker's drawn position in ``row``: what a pointer test is about to read."""
+    nodes = _named(row, "shapeNode")
+    markers = _named(row, "shapeLaneMarker")
+    return (tuple((float(n.x()), float(n.y())) for n in nodes),
+            tuple((float(m.x()), float(m.y()), float(m.width()), float(m.height())) for m in markers))
+
+
+def settle_geometry(surface, read, what: str, deadline: float = 30.0):
+    """Pump frames until ``read()`` returns the same value on two consecutive pumps; returns that value.
+    The exit condition is the geometry holding, not wall time: under load a fixed pump leaves it unlaid-out.
+    ``read`` may return None or raise (not laid out yet) which counts as not settled. ``deadline`` (seconds) is
+    only a guard: it fails loudly naming ``what`` rather than letting the test read a half-laid-out scene."""
+    end = time.perf_counter() + deadline
+    previous, last_error = None, None
+    while True:
+        surface.pump()
+        try:
+            current = read()
+        except (IndexError, RuntimeError, AttributeError) as error:
+            current, last_error = None, error
+        if current is not None and current == previous:
+            return current
+        previous = current
+        if time.perf_counter() > end:
+            raise AssertionError(f"{what} never settled within {deadline:.0f} s (last read {current!r}, "
+                                 f"last error {last_error!r})")
+        time.sleep(0.004)
+
+
 def composed(pixels, underlay):
     """The grabbed frame (premultiplied alpha) over ``underlay`` (r, g, b in 0..255), opaque."""
     import numpy

@@ -322,7 +322,7 @@ Checklist
     are flaky. A different member fails on each run (oscilloscope; bubble and sphere; then waveform_ribbon;
     shockwave_grid), on main as well, under the machine's load (two suites and a capture at once). Never loosen a
     threshold to make them pass. A read-only investigation (12 Dec) separated them:
-    - Shape instrument, test-side: `test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`
+    - [~] Shape instrument, test-side (candidate: branch `worktree-agent-aecc8752e70013472`, commit below; both test files green): `test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`
       presses after `settle(surface, 0.3)`, a wall-time pump (`tools/studio_shape_capture.py:116-122`). Under load
       the marker and node geometry are not laid out yet, so the press hits nothing (`dragPart ''`,
       `tests/test_studio_shape_instrument.py:688`). Fix: before a geometry read, pump until the geometry holds its
