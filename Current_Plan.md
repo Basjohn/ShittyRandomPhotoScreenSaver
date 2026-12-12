@@ -724,9 +724,11 @@ Checklist
     the unzoomed frame at every turn, tilt and FOV where the axis-only bound reached 25 px at 20 %; the dynamics and
     renderer clamp alike; mirror, hold, clamp, cache-gate and mode-switch tests with negative controls; Off and Follow
     Loudness still byte-identical; 73 related files green). Documented, unchanged: the eased frame trails a fast band
-    (its core edge past the zoomed frame on 7-9 % of ticks at the defaults, its centre never). Next: a delta audit of
-    `3b39287a6..97a5cc4ca` (about 350 lines of new view geometry; its own Haiku rules check first), then the merge,
-    with 8.W's floor-cache lines updated to say the cache needs zoom 1 and truck 0, then retire the worktree.
+    (its core edge past the zoomed frame on 7-9 % of ticks at the defaults, its centre never). Its delta audit: merge
+    after fixes (the content volume misses Vertical Lift and the tilt lead, 14.1 against 11.5, so the 0 px claim
+    fails; the eye inside the volume; `truck_room` uncached per tick; an analytic volume test; field modes always hold
+    the centre; `lit_section` a duplicate); being fixed on its branch, then the merge, with 8.W's floor-cache lines
+    updated to say the cache needs zoom 1 and truck 0, then retire the worktree.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
