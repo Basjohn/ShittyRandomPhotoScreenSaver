@@ -11,6 +11,7 @@ from __future__ import annotations
 from tests._invisible_windows import keep_off_screen  # real but never on screen
 
 import math
+import time
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,7 @@ def _wait_releasing_gil(ms: int) -> None:
     loop.exec()
 QML_ROOT = Path(__file__).resolve().parents[1] / "rendering" / "quick" / "qml"
 SCALE = 2.0
+IMAGE_READY = 1  # QML ``Image.Ready``
 
 
 def _red_png(path: Path) -> Path:
@@ -52,6 +54,32 @@ def _visual(root: QQuickItem, name: str) -> QQuickItem | None:
         if found is not None:
             return found
     return None
+
+
+def _unlanded_images(root: QQuickItem) -> list[str]:
+    """Every image in the scene that has a source and has not landed, and ``["<no image>"]`` while none has a source
+    yet (the delegates are still being created). An ``Image`` (its ``status`` enum has no Python converter, so it is
+    read by ``progress``) has landed at progress 1; an ``ArtworkFadeImage`` (it carries ``_pendingSource`` and an int
+    ``status``) when its status is Ready and it has committed its incoming texture, so its fade-in is over. Read off
+    the items' own properties: no timer, no wall time."""
+    found, pending, stack = 0, [], [root]
+    while stack:
+        item = stack.pop()
+        stack.extend(item.childItems())
+        fade, progress, source = item.property("_pendingSource"), item.property("progress"), item.property("source")
+        if source is None or (fade is None and progress is None):
+            continue
+        if not (source.toString() if hasattr(source, "toString") else str(source)):
+            continue
+        found += 1
+        if fade is not None:
+            landed = (str(fade) == "" and str(item.property("_displayedSource") or "") != ""
+                      and item.property("status") == IMAGE_READY)
+        else:
+            landed = float(progress) >= 1.0
+        if not landed:
+            pending.append(item.objectName() or type(item).__name__)
+    return pending if found else ["<no image>"]
 
 
 class _Scene:
@@ -74,7 +102,18 @@ class _Scene:
         self.window.show()
 
     def grab(self) -> QImage:
-        _wait_releasing_gil(1400)  # asynchronous decode + ArtworkFadeImage's fade-in
+        """The window's pixels once every image has landed (decoded, and for ``ArtworkFadeImage`` faded in and
+        committed). The wait is on the images' own state, not on wall time: under machine load a fixed wait rendered
+        the frame before the asynchronous decode had finished."""
+        deadline = time.monotonic() + 60.0   # only a guard: it fails loudly, naming what never landed
+        while True:
+            pending = _unlanded_images(self.root)
+            if not pending:
+                break
+            if time.monotonic() > deadline:
+                pytest.fail(f"images never landed: {pending}")
+            _wait_releasing_gil(10)
+        _wait_releasing_gil(50)  # one more frame polished with the committed texture before the grab
         return self.window.grabWindow()
 
     def close(self) -> None:
