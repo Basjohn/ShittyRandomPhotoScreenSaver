@@ -148,11 +148,22 @@ def test_abandonment_retirement_cancels_the_wait_and_the_queued_stop(monkeypatch
     rig = _abandonment(monkeypatch)
     rig.model.set_presentation_covered(True)
     rig.model.activate(rig.manager)
-    rig.land()                                                              # settled: a stop is queued
-    rig.model.retire()
+    assert rig.model._work_suspension._admit_connection is not None         # the wait is armed
+    rig.model.retire()                                                      # retired BEFORE the load lands
+    assert rig.model._work_suspension._admit_connection is None             # dropped at once, by the model's retire()
     _flush()
-    assert rig.service.is_retired() or not rig.service.is_running()
-    assert all(item.cancelled for item in _QUEUE) or not _QUEUE
+    assert _QUEUE == []
+
+
+def test_abandonment_retirement_after_the_settle_cancels_the_queued_stop_before_it_runs(monkeypatch):
+    rig = _abandonment(monkeypatch)
+    rig.model.set_presentation_covered(True)
+    rig.model.activate(rig.manager)
+    rig.land()                                                              # settled: a stop is queued, held
+    queued = [item for item in _QUEUE if not item.cancelled]
+    assert queued
+    rig.model.retire()
+    assert all(item.cancelled for item in queued)                           # cancelled before the flush
 
 
 # ---------------------------------------------------------------------------------------------- Achievement Pulse
@@ -233,11 +244,22 @@ def test_achievement_retirement_cancels_the_wait_and_the_queued_stop(monkeypatch
     rig = _achievement(monkeypatch)
     rig.model.set_presentation_covered(True)
     rig.model.activate(rig.manager)
-    rig.land_cache()
-    rig.model.retire()
-    _flush()
-    assert not rig.service.is_running()                                     # retire's own stop; the queued one is gone
+    assert rig.model._work_suspension._admit_connection is not None
+    rig.model.retire()                                                      # retired BEFORE the cache load lands
     assert rig.model._work_suspension._admit_connection is None
+    _flush()
+    assert _QUEUE == []
+
+
+def test_achievement_retirement_after_the_settle_cancels_the_queued_stop_before_it_runs(monkeypatch):
+    rig = _achievement(monkeypatch)
+    rig.model.set_presentation_covered(True)
+    rig.model.activate(rig.manager)
+    rig.land_cache()
+    queued = [item for item in _QUEUE if not item.cancelled]
+    assert queued
+    rig.model.retire()
+    assert all(item.cancelled for item in queued)
 
 
 # ------------------------------------------------------------------------------------ the other seven families

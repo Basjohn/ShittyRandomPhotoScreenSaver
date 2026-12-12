@@ -255,15 +255,53 @@ class AccessibilityTab(QWidget):
     def _pause_key(self, leaf: str) -> str:
         return f"accessibility.pause.{leaf}"
 
+    _PAUSE_TIPS = {
+        "auto_enabled": "Lets the saver pause itself on the triggers below. Off by default; nothing is checked while off.",
+        "auto_time_enabled": "Pauses once, this long after the saver started. Space resumes it, and it stays resumed for the run.",
+        "auto_time_minutes": "Minutes after the saver starts. Checked on the picture rotation, so it can be late by one interval.",
+        "auto_idle_enabled": "Pauses after a period with no mouse movement; moving the mouse resumes it. Time spent in Settings does not count.",
+        "auto_idle_minutes": "Minutes without mouse movement. Checked on the picture rotation, so it can be late by one interval.",
+        "auto_display_enabled": "Pauses when a monitor disconnects, so nothing runs on a changed layout. Space resumes it.",
+        "border_enabled": "Draws a rounded border around the PAUSED label.",
+        "border_scale_with_resolution": "Keeps the border the same apparent thickness on every display: 6 px at 1080, 8 at 1440, 12 at 2160.",
+        "border_thickness": "Border thickness in pixels when it does not scale with the resolution.",
+        "border_color": "Colour of the PAUSED border. A Widget Theme may set it until you change it here.",
+        "border_opacity": "How solid the PAUSED border is.",
+        "border_radius": "How round the border corners are; 50% is a pill.",
+        "font_family": "Font of the PAUSED label.",
+        "font_size": "Size of the PAUSED label at 1080 high; it grows with the display.",
+        "text_color": "Colour of the PAUSED label. A Widget Theme may set it until you change it here.",
+        "text_opacity": "How solid the PAUSED label is.",
+        "opacity": "Overall opacity of the whole PAUSED indicator (label and border).",
+    }
+    _PAUSE_AUTO_LEAVES = frozenset({
+        "auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
+        "auto_display_enabled",
+    })
+
     def _create_pause_group(self) -> QGroupBox:
-        """Create the Pause group: AUTO-PAUSE triggers, then the PAUSED indicator's look."""
+        """Create the Pause group: one sentence, then two closed buckets, Auto-Pause and Indicator (the Steam page's
+        bucket UX; the buckets are one accordion and open closed every time Settings opens)."""
+        from ui.tabs.shared_styles import build_bucket_toggle
+
         group = QGroupBox("Pause")
         layout = self._section_layout(group)
+        intro = QLabel("Choose when the saver pauses itself and how the PAUSED indicator looks.")
+        intro.setWordWrap(True)
+        shared_styles.apply_shared_label_style(intro, "ACCESSIBILITY_SECTION_DESC_STYLE")
+        layout.addWidget(intro)
         self._pause_controls: dict[str, QWidget] = {}
         self._pause_rows: dict[str, QWidget] = {}
         self._pause_value_labels: dict[str, QLabel] = {}
+        self._pause_buckets = {}
+        auto_toggle, _auto_body, auto_layout = build_bucket_toggle(
+            layout, "Auto-Pause", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
+        look_toggle, _look_body, look_layout = build_bucket_toggle(
+            layout, "Indicator", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
+        self._pause_buckets = {"auto": auto_toggle, "indicator": look_toggle}
         for leaf, kind, label, options, shown_when in self._PAUSE_ROWS:
             key = self._pause_key(leaf)
+            layout = auto_layout if leaf in self._PAUSE_AUTO_LEAVES else look_layout
             if kind == "check":
                 row = QCheckBox(label)
                 row.setProperty("circleIndicator", True)
@@ -293,15 +331,11 @@ class AccessibilityTab(QWidget):
                     control.currentFontChanged.connect(lambda f, k=key: self._on_pause_changed(k, f.family()))
                     content.addWidget(control)
                     content.addStretch()
+            tip = self._PAUSE_TIPS[leaf]
+            row.setToolTip(tip)
+            control.setToolTip(tip)
             self._pause_controls[leaf] = control
             self._pause_rows[leaf] = row
-        note = QLabel(
-            "Auto-Pause freezes the saver on the chosen triggers (default off). Space resumes a pause; "
-            "Settings keeps its own pause."
-        )
-        note.setWordWrap(True)
-        shared_styles.apply_shared_label_style(note, "ACCESSIBILITY_SECTION_DESC_STYLE")
-        layout.addWidget(note)
         return group
 
     def _pause_flag(self, leaf: str) -> bool:

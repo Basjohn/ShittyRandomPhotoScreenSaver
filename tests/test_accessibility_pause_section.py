@@ -25,7 +25,7 @@ def tab(qapp, settings_manager):
 
 
 def _shown(tab, leaf: str) -> bool:
-    return tab._pause_rows[leaf].isVisibleTo(tab)
+    return not tab._pause_rows[leaf].isHidden()      # the row's own condition, whatever the bucket shows
 
 
 def test_the_controls_start_at_the_spec_owners_defaults(tab):
@@ -74,3 +74,14 @@ def test_negative_control_loading_commits_nothing(tab, settings_manager):
     tab.accessibility_changed.connect(lambda: seen.append(1))
     tab.load_from_settings()
     assert seen == []
+
+
+def test_the_pause_section_is_two_closed_buckets_with_one_sentence_and_a_tip_on_every_row(tab):
+    toggles = tab._pause_buckets
+    assert set(toggles) == {"auto", "indicator"}
+    assert not toggles["auto"].isChecked() and not toggles["indicator"].isChecked()      # closed by default
+    assert all(tab._pause_rows[leaf].toolTip() for leaf in tab._pause_rows)
+    assert all(tab._pause_controls[leaf].toolTip() for leaf in tab._pause_controls)
+    toggles["auto"].setChecked(True)
+    toggles["indicator"].setChecked(True)                                    # one accordion: the peer closes
+    assert toggles["indicator"].isChecked() and not toggles["auto"].isChecked()
