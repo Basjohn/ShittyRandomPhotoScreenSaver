@@ -71,3 +71,19 @@ None. Every rule, decision and figure open work needs stayed in the plan, conden
 | `  - [ ] **8.10d VRS becomes user-controllable only after renderer admi` | owned elsewhere | `Docs/Future_Work/Scene3D_Quality_Architecture.md` |
 | `- [ ] N6.8 Frost and ice (operator, 20 Nov).` and `- [ ] N6.7 Dense procedural geometry route` (full design text) | design detail | moved to `Docs/Reference/Primitives.md`, "N6.8 Frost and ice and N6.7 dense procedural geometry: design and operator wording"; the plan keeps one condensed box each |
 | `#### Standing rules of this item (not boxes)` (port-done rule (a)-(g), no-new-3D-primitive paragraph, preset ban, D5.3 twin rule, old ids) | owned elsewhere | `Docs/Reference/Primitives.md` section 1 rules 3 and 6 (fuller text moved in), rules 1-8; port checklist in `Docs/Guides/Native_Port_Playbook.md`; the plan keeps the protected-commits rule, the GitHub-build rule and the shared-3D pointer |
+| `- [ ] N0.6 D6's proof (the record is D6's` | owned elsewhere (excused-defect list; its owner is vk_validation.py and the Qt facts doc) | `Native_Core_N06_N07_Qt_Facts.md` section I |
+| `- [ ] D5.3's formats service, its one listed use:` | design detail | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`, Lead rulings moved from Current_Plan.md |
+| `- [ ] N4.c Compacted populations (sprites and streaks` | changelog / duplicate (three sub-boxes folded into the box) | history only |
+| `- [ ] N4.d Planar reflections and rough receivers (Waveform's floor)` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` N4.d |
+| `- [ ] N4.e Heightfields and refined terrain meshes` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` N4.e and rulings section |
+| `- [ ] N4.h Shared shadows (one fitted directional depth map` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` (shadows section) |
+| `- [ ] N4.k Light shafts: the shared owner` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` N4.k and rulings section |
+| `  - The worker process's steady 18-19 % of a core` | changelog (the by-function sampler breakdown kept to its conclusion) | history only |
+| `- Source implementation candidate (19 Nov, awaiting compiled shader` | changelog / condensed (15 boxes folded into 8 deliverables; contract in Card_Surface_Materials.md section 3.2.1) | `Docs/Architecture/Card_Surface_Materials.md` §3.2.1 |
+| `### 7.0 Method: production components first` | owned elsewhere (Lab method) | `Docs/Guides/Visualizer_Labs.md`; `Docs/Guides/Visualizer_Visual_Tuning.md` |
+| `- [ ] D5.3's formats service` (velocity ruling), `Lead's ruling` blocks of N4.d, N4.e, N4.h, N4.k | design detail | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`: its existing N4.d, N4.e and N4.k sections, plus the new "Lead rulings moved from `Current_Plan.md`" section (velocity, light-shaft volumes, heightfield sampling) |
+| `- [ ] N4.c Compacted populations` three sub-boxes | duplicate | folded into the one N4.c box (same text, condensed) |
+| `- [ ] N0.6 D6's proof` excused-defect list | owned elsewhere | `Native_Core_N06_N07_Qt_Facts.md` section I; `native/core/python/vk_validation.py` |
+| `### 7.0 Method: production components first` | owned elsewhere | `Docs/Guides/Visualizer_Labs.md`; `Docs/Guides/Visualizer_Visual_Tuning.md` |
+| `- Source implementation candidate (19 Nov` (1.7b, 15 boxes) | design detail / condensed | contract in `Docs/Architecture/Card_Surface_Materials.md` §3.2.1; eight deliverable boxes kept in the plan |
+| `  - The worker process's steady 18-19 %` (8.C by-function breakdown) | changelog | conclusion kept; sampler evidence paths `20261212_8c_worker_stacks*` history only |
