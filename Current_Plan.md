@@ -3450,8 +3450,16 @@ Other lead runs:
     sees it always at one speed, unchanged by any option. First find out whether anything moves the whole ribbon today:
     measure the ribbon's screen-space travel on rendered frames at History Speed's default and extremes, and at other
     flow settings. If a buried setting does change it, that setting is the start (operator: "that is the right
-    direction"). Then give the Waveform the shared stream controls, named and behaving like the other modes' (Bubble:
-    Stream Constant Speed, Stream Reactivity, Stream Speed Cap; Extruded Bubble: the quiet-to-loud Stream Speed range):
+    direction"). Measured (lead, 12 Dec, hidden 4K grabs half a second apart, `anything_mixed2`,
+    `display/d1_run/20261212_wf_travel_s{08,16,24}`): History Speed (`flow_speed`) is the stream. The whole ribbon
+    drifts at a constant, music-blind speed, linear in it, about 85 px a second per unit at 4K: 0.8 gives 60 px a second
+    (64 s to cross the screen), the default 1.6 gives 136 (28 s), 2.4 gives 200 (19 s); the dynamics advance it as
+    `travel += flow.speed * dt` (`core/waveform_ribbon_dynamics.py`). So History Speed is the start: it becomes the
+    stream's speed, and its reactivity is new. `flow.speed` also sets the history's spatial wavelength
+    (`GEOM_MAX_WAVELENGTH` against `flow.speed / slowest`) and the frozen and initial-fill paths, so a varying speed
+    reaches every reader of it. Then give the Waveform the shared stream controls, named and behaving like the other
+    modes' (Bubble: Stream Constant Speed, Stream Reactivity, Stream Speed Cap; Extruded Bubble: the quiet-to-loud
+    Stream Speed range):
     - a stream speed;
     - its music reactivity with acceleration, the attack faster than a gentle decay.
     Travel Direction (Right To Left, Left To Right) stays the stream's direction. Pulse Speed and Pulse Direction move
