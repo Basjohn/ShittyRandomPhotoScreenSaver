@@ -37,6 +37,7 @@ PREROLL = 1.5                # held first-input pre-roll so history is primed be
 _BUCKET_PLACEMENT = {
     "ribbons": ("composition", "Ribbons"),
     "flow": ("composition", "Flow"),
+    "stream": ("composition", "Flow"),   # the whole ribbon's travel: Travel Direction heads Flow, Stream Speed beside it
     "shape": ("reactivity", "Shape Response"),
     "pulse": ("reactivity", "Energy Pulse"),
     "reaction": ("reactivity", "Timing"),

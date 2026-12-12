@@ -28,6 +28,11 @@ def unit(value):
 # anything_mixed; 5 Nov audit). Real music otherwise uses about a fifth of every authored quiet->peak range.
 BAND_SPAN = ((.25, .85), (.10, .82), (.02, .80))
 PASSAGE_SPAN = (.45, .80)
+# The stream's span of the calibrated level ``power`` (step 9, 12 Dec): pooled 1 s means p05..p98 over nine recorded
+# songs played back to back (anything_mixed2, ragdoll, nightsolong, human_heavy1, 1985_loud1, cindarellaman_heavy2,
+# dontyouseemetrying, growingpains, samesea). A follower of the raw level reached 0.77 at most (p95 0.63) and never
+# neared Stream Speed's loud end; spread over this span (soft knee above 0.8) it travels the whole range.
+STREAM_SPAN = (.05, .65)
 ENERGY_SPAN = (.25, .75)
 ENERGY_WEIGHTS = (.5, .35, .15)
 # Phrase-scale body energy: rises within a bar, settles within about a beat and a half. Beats articulate through the
@@ -391,15 +396,39 @@ def spread_impulse_velocity(frequency, damping):
     return 1./peak
 
 
+def stream_speed_ceiling(knot_hz=None):
+    """The fastest stream the history ring holds (world units a second, rounded down to 0.1): its retained knots
+    ((capacity - 1) / knot_hz seconds of history) must stay within the ring's float32 position spread of the newest
+    one, or the ring refuses the knot. Stream Speed's loud end is admitted up to this."""
+    from core.ribbon_geometry import MAX_PATH_SAMPLES
+    from core.ribbon_ring import MAX_POSITION_SPREAD
+    from core.waveform_ribbon_scene import Flow
+    knot_hz = Flow.knot_hz if knot_hz is None else knot_hz
+    return math.floor(10.*MAX_POSITION_SPREAD*knot_hz/(MAX_PATH_SAMPLES-1))/10.
+
+
+def stream_ends(controls):
+    """Stream Speed's (quiet, loud) ends in world units a second: the authored range, or the constant flow speed."""
+    if controls.stream_speed:
+        low,high = controls.stream_speed
+        return float(low),float(high)
+    return controls.scene.flow.speed,controls.scene.flow.speed
+
+
+def stream_speed(low, high, share):
+    """The stream's speed at follower ``share`` (0..1) between its ends; equal ends give ``low`` exactly."""
+    return low+(high-low)*share
+
+
 def carrier_wavelength(controls):
     """Longest local carrier wavelength (world units) of the active cards: y = sin(.7p), p advancing at
-    rate*2pi*head_hz (slowed by up to .31*phase_swell), carried by the history at flow speed."""
+    rate*2pi*head_hz (slowed by up to .31*phase_swell), carried by the history at the stream's loud (fastest) end."""
     flow = controls.scene.flow
     rates = [abs(float(card['rate'])) for card in controls.cards[:max(1,controls.count)]]
     slowest = min(rates)*.7*flow.head_hz*(1.-.31*min(1.,abs(flow.phase_swell)))
     if slowest <= 0.:
         return GEOM_MAX_WAVELENGTH
-    return min(GEOM_MAX_WAVELENGTH,flow.speed/slowest)
+    return min(GEOM_MAX_WAVELENGTH,stream_ends(controls)[1]/slowest)
 
 
 def row_gradient(f,xs):
@@ -521,6 +550,12 @@ class HybridControls:
     breathing: float = 0.
     kick_accent: float = 0.           # share of a sustained kick the geometry cannot show sent to roll and sparks
     floor_give: float = 0.            # Floor Give (the floor yields): the lift keeps FLOOR_GIVE_LIFT_MAX
+    # Stream Speed (quiet, loud) in world units a second; empty: the constant scene.flow.speed. The current speed is
+    # placed between the ends by a follower of the calibrated level (Stream Attack rise, Stream Decay fall, seconds;
+    # their values are the Settings', compiled by CompiledWaveformSettings).
+    stream_speed: tuple = ()
+    stream_attack: float = 0.
+    stream_decay: float = 0.
 
 
 @dataclass(frozen=True)
@@ -623,6 +658,10 @@ class WaveformDynamics:
         self._kick_twist = 0.     # Kick Accent's eased twist nudge (radians per second)
         self.phase = controls.scene.flow.phase
         self.bands, self.power = (0.,0.,0.),0.
+        # The stream (Stream Speed): a follower of the calibrated level ``power`` (Stream Attack / Stream Decay) and
+        # the speed it places between the ends, read by every travel computation of the tick.
+        self.stream = 0.
+        self.speed = stream_speed(*stream_ends(controls),self.stream)
         self.passage = self.phrase = 0.
         self.zoom, self._sustain = 1., 0.
         self._glow = 0.  # swell-shaped light response to hits (rise HIT_GLOW_RISE, settle HIT_GLOW_SETTLE)
@@ -747,9 +786,10 @@ class WaveformDynamics:
             # A bounded activation preparation step, not replayed/catch-up audio. Remain at the initial state until
             # the idle history is complete; prepared reveal cannot expose provisional head/tail segments.
             stop = min(self.ring.capacity,self._primed+PRIME_KNOTS_PER_STEP)
+            self.speed = stream_speed(*stream_ends(c),self.stream)   # the idle history travels at the current speed
             for index in range(self._primed,stop):
                 when = (index-(self.ring.capacity-1))/c.scene.flow.knot_hz
-                self._append(when,c.scene.flow.speed*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when,
+                self._append(when,self.speed*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when,
                              (0.,0.,0.),0.,0.)
             self._primed = stop
             self._snapshot = None
@@ -782,7 +822,10 @@ class WaveformDynamics:
         self._shape_input[0]=shape_target+(old_first-shape_target)*shape_decay
         self._advance_zoom(dt,bool(dynamic_zoom),bool(zoom_hold))
         self.time += dt
-        self.travel += c.scene.flow.speed*dt
+        # The stream: equal ends are the constant speed exactly (low + 0 x follower); the follower runs either way.
+        self.stream = follower(self.stream,span(power,*STREAM_SPAN),dt,c.stream_attack,c.stream_decay)
+        self.speed = stream_speed(*stream_ends(c),self.stream)
+        self.travel += self.speed*dt
         self.phase += 2*math.pi*c.scene.flow.head_hz*dt
         sources = (*bands,power,self._hit,.5+.5*math.sin(self.phase))
         # Fast bands articulate inside the level; a quiet passage still shows its beats, only smaller.
@@ -856,7 +899,7 @@ class WaveformDynamics:
             if self._next_knot <= self.time+1e-9:
                 when = self._next_knot
                 lag = self.time-when
-                self._append(when,self.travel-c.scene.flow.speed*lag,
+                self._append(when,self.travel-self.speed*lag,
                              self.phase-2*math.pi*c.scene.flow.head_hz*lag,bands,power,self._hit,self._shape_input[1])
                 self._next_knot += 1./c.scene.flow.knot_hz
         self._snapshot = None
@@ -1116,7 +1159,7 @@ class WaveformDynamics:
         cells roll with the history, never re-interpolated: a held shape never melts) and new cloth enters at the
         current values. Leaving the mode blends the held state into the live one over FROZEN_BODY_RELEASE (smoothstep:
         never a pop), the held grid still travelling with the cloth."""
-        flow = self.controls.scene.flow.speed*dt
+        flow = self.speed*dt
         live = self._frozen_rows()
         kernel,_ = self._blur_kernel(GEOM_WAVES)
         fresh = self._pulse[0]+self._pulse[1]

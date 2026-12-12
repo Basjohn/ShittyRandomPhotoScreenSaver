@@ -1,0 +1,220 @@
+"""The Waveform's stream (step 9, 12 Dec): Stream Speed is a quiet -> loud Range placed by a follower of the calibrated
+level, with Stream Attack and Stream Decay.
+
+Equal ends are the former constant History Speed byte for byte: every published frame is compared with the
+constant-speed form (the follower's contribution removed), a stored single speed with its equal-ends list, and a
+negative control proves the digest sees a follower applied wrongly at equal ends. Differing ends travel faster with
+louder music, stay between the ends and survive the Studio's exact step-state capture. Settings are the frozen test
+copy plus test-owned overrides; ends and bounds are read from the spec and canonical defaults, never pinned.
+"""
+from __future__ import annotations
+
+import hashlib
+import random
+from unittest.mock import patch
+
+import pytest
+
+import core.waveform_ribbon_dynamics as dyn
+from core.settings.default_contract import require_canonical_default
+from core.settings.visualizer_mode_settings import Range, Slider, require_mode_settings
+from core.waveform_ribbon_dynamics import WaveformDynamics, carrier_wavelength
+from tests._visualizer_frozen_settings import frozen_visualizer_settings
+from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings
+
+P = 'waveform_ribbon_'
+SPEED, ATTACK, DECAY = P + 'flow_speed', P + 'stream_attack', P + 'stream_decay'
+_TICKS = 900
+
+
+def _spec():
+    return require_mode_settings('waveform_ribbon')
+
+
+def _ends():
+    """Two distinct speeds inside the control's own range (a third and two thirds of the way)."""
+    control = _spec().control(SPEED)
+    span = control.high - control.low
+    return control.low + span / 3., control.low + 2. * span / 3.
+
+
+def _compiled(**changes):
+    overrides = {P + key: value for key, value in {'sparks_enabled': True, 'strands_enabled': True, **changes}.items()}
+    return CompiledWaveformSettings({**frozen_visualizer_settings('waveform_ribbon'), **overrides})
+
+
+def _inputs(seed=7):
+    """Seeded music: a quiet stretch, a loud stretch, silence, then mixed, with beats."""
+    rng = random.Random(seed)
+    bands = [.2, .15, .1]
+    for tick in range(_TICKS):
+        loud = 250 <= tick < 500
+        aim = .85 if loud else .2
+        bands = [min(1., max(0., value + rng.uniform(-.06, .06) + .02 * (aim - value))) for value in bands]
+        beat = tick % 40 == 0 or rng.random() < .03
+        yield dict(dt=1 / 90 + rng.uniform(-.002, .002), bands=tuple(bands), intensity=.2 + .7 * bands[0],
+                   presence=0. if 600 <= tick < 660 else 1., hit=rng.uniform(.3, 1.) if beat else 0.,
+                   hit_components=(rng.random(), rng.random(), rng.random()) if beat else None,
+                   accent=rng.uniform(.1, .6) if beat else 0.)
+
+
+def _published(compiled, model=None):
+    """Per tick: a digest of the packet, sparks, strands, pulse field, travel and resolved scene; and the model."""
+    model = model or WaveformDynamics(compiled.controls)
+    digests = []
+    for step in _inputs():
+        dt = step.pop('dt')
+        snapshot = model.advance(dt, **step, controls=compiled.controls, view_span=(-16., 16., 7.5))
+        digest = hashlib.sha256()
+        for part in (snapshot.packet.payload, snapshot.particles, snapshot.strands, snapshot.pulse):
+            digest.update(part)
+        digest.update(repr((snapshot.time, snapshot.travel, snapshot.drives, snapshot.passage)).encode())
+        digest.update(repr(compiled.scene(snapshot)).encode())
+        digests.append(digest.hexdigest())
+    assert model.ready
+    return digests, model
+
+
+def _constant(low, high, share):
+    """The former stream: the constant speed, no follower."""
+    assert low == high
+    return low
+
+
+@pytest.mark.parametrize('mode', ('Travelling Pulse', 'Frozen Past'))
+def test_equal_ends_publish_exactly_the_constant_stream(mode):
+    speed = _ends()[0]
+    stored_scalar, _ = _published(_compiled(flow_speed=speed, reaction_mode=mode))
+    stored_pair, _ = _published(_compiled(flow_speed=[speed, speed], reaction_mode=mode))
+    with patch.object(dyn, 'stream_speed', _constant):
+        constant, _ = _published(_compiled(flow_speed=speed, reaction_mode=mode))
+    assert stored_scalar == stored_pair == constant
+    assert len(set(constant)) > _TICKS // 2
+
+
+def test_the_digest_sees_a_follower_applied_at_equal_ends():
+    """Negative control: the follower added on top of the speed (low + high x share) instead of across the span."""
+    speed = _ends()[0]
+    production, _ = _published(_compiled(flow_speed=[speed, speed]))
+    with patch.object(dyn, 'stream_speed', lambda low, high, share: low + high * share):
+        slipped, _ = _published(_compiled(flow_speed=[speed, speed]))
+    assert slipped != production
+
+
+def test_differing_ends_travel_faster_with_louder_music_and_stay_between_the_ends():
+    low, high = _ends()
+    model = WaveformDynamics(_compiled(flow_speed=[low, high]).controls)
+    compiled = _compiled(flow_speed=[low, high])
+    speeds, levels = [], []
+    for step in _inputs():
+        dt = step.pop('dt')
+        model.advance(dt, **step, controls=compiled.controls)
+        if model.ready:
+            speeds.append(model.speed)
+            levels.append(model.power)
+    assert all(low <= speed <= high for speed in speeds)
+    assert min(speeds) < low + .5 * (high - low) < max(speeds)
+    quiet = sorted(speed for speed, level in zip(speeds, levels) if level <= sorted(levels)[len(levels) // 4])
+    loud = sorted(speed for speed, level in zip(speeds, levels) if level >= sorted(levels)[3 * len(levels) // 4])
+    assert sum(loud) / len(loud) > sum(quiet) / len(quiet)
+
+
+def test_attack_is_faster_than_decay_and_both_shape_the_follower():
+    attack, decay = (float(require_canonical_default('widgets.spotify_visualizer.' + key)) for key in (ATTACK, DECAY))
+    assert attack < decay
+    low, high = _ends()
+    rise = {}
+    for name, times in (('default', {}), ('slow', {'stream_attack': 4. * attack, 'stream_decay': 4. * decay})):
+        compiled = _compiled(flow_speed=[low, high], **times)
+        model = WaveformDynamics(compiled.controls)
+        while not model.ready:
+            model.advance(1 / 90, bands=(0., 0., 0.), intensity=0., presence=0.)
+        for _ in range(int(attack * 90)):
+            model.advance(1 / 90, bands=(1., 1., 1.), intensity=1., presence=1., controls=compiled.controls)
+        rise[name] = model.stream
+    assert 0. < rise['slow'] < rise['default'] < 1.
+
+
+def test_the_stream_survives_the_studios_exact_step_state():
+    from ui.studio.replay_engine import StepState
+    low, high = _ends()
+    compiled = _compiled(flow_speed=[low, high])
+    model = WaveformDynamics(compiled.controls)
+    steps = list(_inputs())
+    for step in steps[:400]:
+        model.advance(step['dt'], **{k: v for k, v in step.items() if k != 'dt'}, controls=compiled.controls)
+    assert model.stream > 0.
+    state = StepState(None, keep=(compiled,), owners=(model,))
+
+    def run():
+        out = []
+        for step in steps[400:]:
+            snap = model.advance(step['dt'], **{k: v for k, v in step.items() if k != 'dt'}, controls=compiled.controls)
+            out.append((snap.travel, model.speed, hashlib.sha256(snap.packet.payload).hexdigest()))
+        return out
+    first = run()
+    state.restore()
+    assert run() == first
+
+
+def _sustained(speed, seconds):
+    from dataclasses import replace
+    # The controls directly: the Settings admission clamps to the ceiling, the dynamics take what they are given.
+    model = WaveformDynamics(replace(_compiled().controls, stream_speed=(speed, speed)))
+    for _ in range(int(seconds * 90)):
+        model.advance(1 / 90, bands=(.5, .5, .5), intensity=.8, presence=1.)
+    return model
+
+
+def test_the_loud_end_tops_out_at_the_fastest_stream_the_history_ring_holds():
+    """Stream Speed's ceiling is the ring's: a whole history at it is admitted, a little faster is refused."""
+    from core.ribbon_geometry import MAX_PATH_SAMPLES
+    from core.waveform_ribbon_dynamics import stream_speed_ceiling
+    ceiling = _spec().control(SPEED).high
+    assert ceiling == stream_speed_ceiling()
+    history = (MAX_PATH_SAMPLES - 1) / _compiled().controls.scene.flow.knot_hz
+    assert _sustained(ceiling, history + 5.).ready
+    with pytest.raises(ValueError, match='float32 local domain'):
+        _sustained(ceiling + .2, history + 5.)
+
+
+def test_the_wavelength_cap_reads_the_loud_end():
+    low, high = _ends()
+    assert carrier_wavelength(_compiled(flow_speed=[low, high]).controls) == \
+        carrier_wavelength(_compiled(flow_speed=[high, high]).controls)
+
+
+def test_stream_controls_are_declared_once_in_the_spec():
+    spec = _spec()
+    speed, attack, decay = (spec.control(key) for key in (SPEED, ATTACK, DECAY))
+    assert isinstance(speed, Range) and speed.scalar and speed.label == 'Stream Speed:'
+    assert isinstance(attack, Slider) and isinstance(decay, Slider)
+    direction = spec.control(P + 'travel_direction')
+    assert speed.bucket == attack.bucket == decay.bucket == direction.bucket
+    assert all(control.tooltip for control in (speed, attack, decay))
+    assert not any(getattr(control, 'label', '') == 'History Speed:' for control in spec.controls)
+    keys = [control.key for control in spec.controls]
+    assert keys.index(SPEED) == keys.index(direction.key) + 1      # beside Travel Direction
+    default = require_canonical_default('widgets.spotify_visualizer.' + SPEED)
+    assert speed.admit(default, default) == [float(v) for v in default]
+
+
+def test_range_scalar_admission_is_equal_ends_and_opt_in():
+    control = _spec().control(SPEED)
+    default = require_canonical_default('widgets.spotify_visualizer.' + SPEED)
+    middle = (control.low + control.high) / 2.
+    assert control.admit(middle, default) == [middle, middle]
+    assert control.admit(control.high + 1., default) == [control.high, control.high]
+    assert control.admit(True, default) == [float(v) for v in default]
+    assert control.admit([control.high, control.low], default) == [control.low, control.high]
+    plain = Range('x', 'X:', control.low, control.high)
+    assert plain.admit(middle, default) == [float(v) for v in default]
+
+
+def test_the_studio_places_the_stream_beside_travel_direction():
+    from ui.studio.waveform_adapter import build_schema
+    schema = build_schema()
+    speed, direction = schema.find(SPEED), schema.find(P + 'travel_direction')
+    assert (speed.workspace, speed.group) == (direction.workspace, direction.group)
+    for key in (ATTACK, DECAY):
+        assert schema.find(key).group == direction.group

@@ -615,6 +615,8 @@
           1.0
         ],
         "waveform_ribbon_flow_speed": 1.6,
+        "waveform_ribbon_stream_attack": 0.5,
+        "waveform_ribbon_stream_decay": 3.0,
         "waveform_ribbon_wave_rate": 0.33,
         "waveform_ribbon_wave_swell": 0.12,
         "waveform_ribbon_height_swell": 0.12,

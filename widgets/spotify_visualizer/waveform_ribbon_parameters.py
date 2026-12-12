@@ -13,6 +13,12 @@ from core.ribbon_strand_cohorts import RibbonStrandControls
 PREFIX='waveform_ribbon_'
 
 
+def _stream_speed_control():
+    """Stream Speed's spec control (its admission owns the stored-scalar rule)."""
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    return require_mode_settings('waveform_ribbon').control(PREFIX+'flow_speed')
+
+
 def detached(value):
     if is_dataclass(value):
         return type(value)(**{field.name:detached(getattr(value,field.name)) for field in fields(value)})
@@ -31,7 +37,11 @@ class CompiledWaveformSettings:
         routing=detached(admit_routing(read('routing')))
         palette=detached(admit_palette(read('palette')))
         # Unexposed values are primitive/world policy, not guessed missing product settings.
-        flow=Flow(speed=float(read('flow_speed')),head_hz=float(read('wave_rate')),
+        # Stream Speed (quiet -> loud) through its own spec admission: a stored single speed is equal ends. The
+        # scene's flow speed is the loud end, the stream's fastest (the history's carrier wavelength cap reads it);
+        # the dynamics place the current speed between the ends.
+        stream=tuple(float(v) for v in _stream_speed_control().admit(read('flow_speed'),read('flow_speed')))
+        flow=Flow(speed=stream[1],head_hz=float(read('wave_rate')),
                   phase_swell=float(read('wave_swell')),amplitude_swell=float(read('height_swell')),
                   fade_in=.1,fade_out=.5,direction=-1. if read('travel_direction')=='Left To Right' else 1.)
         self.base=detached(Recipe(flow=flow,palette=palette,
@@ -55,7 +65,8 @@ class CompiledWaveformSettings:
                                 falloff=float(read('pulse_falloff')),deflate=float(read('frozen_deflate'))),
             height_mode=str(read('height_mode')),tilt_shift=bool(read('tilt_shift')),breathing=float(read('breathing')),
             kick_accent=float(read('kick_accent')),
-            floor_give=float(read('floor_give')))
+            floor_give=float(read('floor_give')),
+            stream_speed=stream,stream_attack=float(read('stream_attack')),stream_decay=float(read('stream_decay')))
 
     def _scene_plan(self):
         """What scene() reads from the immutable settings, resolved once per compiled configuration: each driven
