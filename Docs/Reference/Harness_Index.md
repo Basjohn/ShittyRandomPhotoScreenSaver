@@ -372,7 +372,9 @@ independent of product work queues without owning a raw ad-hoc thread or a secon
 
 The real saver from source on one named display, bounded, with frames, logs and the frame trace brought back. Lead-run
 for visible runs (operator, 11 Nov: bounded runs on Display 1 are permitted; 12 Nov: Display 0 only rarely, for a specific check nothing else can make, with `--allow-primary`, never in tests or automated runs); agents run it
-only with `--hidden`. `--help` prints the ready recipes (the first: Spline Curve's bar border at the card edge).
+only with `--hidden`. A `--hidden` run whose display is absent (Display 1 switched off) runs on Display 0 instead,
+every window still invisible under the hidden guard, and prints a NOTE (operator, 12 Dec); a visible run still
+refuses. `--help` prints the ready recipes (the first: Spline Curve's bar border at the card edge).
 
 ```powershell
 .venv\Scripts\python.exe tools\d1_run.py --list-displays

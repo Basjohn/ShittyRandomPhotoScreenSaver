@@ -81,6 +81,15 @@ def test_the_display_choice_refuses_one_display_a_missing_index_and_the_primary(
         d1_run.check_display_choice([D0], 0, allow_primary=True)
 
 
+def test_a_hidden_run_whose_display_is_absent_falls_back_to_the_primary_and_a_visible_run_never_does():
+    assert d1_run.hidden_fallback_display([D0, D1], 1, hidden=True) is None        # present: no fallback
+    assert d1_run.hidden_fallback_display([D0], 1, hidden=False) is None           # visible: refused later
+    assert d1_run.hidden_fallback_display([D0], 1, hidden=True) == D0.index        # Display 1 off: the primary
+    assert d1_run.check_display_choice([D0], D0.index, hidden_fallback=True) is D0
+    with pytest.raises(d1_run.Refusal, match="only 1 display"):
+        d1_run.check_display_choice([D0], D0.index)
+
+
 def test_the_windows_monitor_must_match_exactly_one_and_not_the_primary():
     assert d1_run.match_monitor(D1, MONITORS) is MONITORS[1]
     with pytest.raises(d1_run.Refusal, match="matches 0"):

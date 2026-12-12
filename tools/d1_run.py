@@ -41,6 +41,8 @@ Output goes through ``tools/artifact_paths.py`` + ``tools/evidence_media.py``: t
 is published to ``.artifacts/evidence/display/d1_run/<YYYYMMDD>_<label>/`` on success; a failed run's scratch is kept
 and its path printed. ``--hidden`` (agents): the same run with the saver's windows presented but invisible
 (``visualizer_live_check.install_invisible_windows``): it proves the plumbing, not what the panel shows.
+A ``--hidden`` run whose display is absent (Display 1 switched off) runs on the primary display instead, every window
+still invisible under the same guard, and says so (operator, 12 Dec); a visible run still refuses.
 """
 from __future__ import annotations
 
@@ -195,8 +197,26 @@ def enumerate_displays() -> list[Display]:
     return displays
 
 
-def check_display_choice(displays: list[Display], index: int, *, allow_primary: bool = False) -> Display:
-    """The chosen display, or ``Refusal``: two or more displays, the index present, not the primary."""
+def hidden_fallback_display(displays: list[Display], index: int, *, hidden: bool) -> int | None:
+    """The display a ``--hidden`` run uses when ``index`` is absent: the primary one, or None (no fallback).
+
+    Operator, 12 Dec: while Display 1 is off, hidden runs go on Display 0. Every window of a hidden run stays invisible
+    (the hidden guard kills the run if one could show a pixel), so the primary display shows nothing. A visible run
+    never falls back."""
+    if not hidden or any(display.index == index for display in displays):
+        return None
+    return next((display.index for display in displays if display.primary), None)
+
+
+def check_display_choice(displays: list[Display], index: int, *, allow_primary: bool = False,
+                         hidden_fallback: bool = False) -> Display:
+    """The chosen display, or ``Refusal``: two or more displays, the index present, not the primary.
+    ``hidden_fallback``: a hidden run moved here by :func:`hidden_fallback_display` (one display is enough)."""
+    if hidden_fallback:
+        chosen = next((display for display in displays if display.index == index), None)
+        if chosen is None:
+            raise Refusal(f"no display {index} (present: {', '.join(str(d.index) for d in displays)})")
+        return chosen
     if len(displays) < 2:
         raise Refusal(f"only {len(displays)} display present; a D1 run needs a second display")
     chosen = next((display for display in displays if display.index == index), None)
@@ -1703,8 +1723,16 @@ def main(argv=None) -> int:
         if reason:
             raise Refusal(reason)
         displays = enumerate_displays()
-        chosen = check_display_choice(displays, args.display, allow_primary=args.allow_primary)
-        monitor = match_monitor(chosen, win32_monitors(), allow_primary=args.allow_primary)
+        fallback = hidden_fallback_display(displays, args.display, hidden=args.hidden)
+        if fallback is not None:
+            if args.with_hidden_display is not None:
+                raise Refusal(f"display {args.display} is absent; a two-display run cannot fall back to one display")
+            print(f"NOTE: display {args.display} is absent; this --hidden run uses display {fallback}, every window "
+                  "invisible (operator, 12 Dec)")
+            args.display = fallback
+        chosen = check_display_choice(displays, args.display, allow_primary=args.allow_primary,
+                                      hidden_fallback=fallback is not None)
+        monitor = match_monitor(chosen, win32_monitors(), allow_primary=args.allow_primary or fallback is not None)
         if args.with_hidden_display is not None and not any(
                 display.index == args.with_hidden_display for display in displays):
             raise Refusal(f"no display {args.with_hidden_display} for --with-hidden-display "
