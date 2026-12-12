@@ -258,16 +258,32 @@ Checklist
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
   (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
   it, then move the build off the GUI edge at its owner or warm it where the user does not wait.
-- [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Studio preview froze about 2.3 s right after the Studio showed in
-  full (`[STUDIO] preview gap 2352 ms`, `20261212_s131_keeper_waveform_b`). The suspect is the process's hidden host,
-  made lazily on the GUI thread at the first rendered card (`native_capture._canvas_host` →
-  `bootstrap.native_hidden_host`: a Vulkan device, a QQuickRenderControl and a target at the largest screen's size).
-  The same stall gave R-283's grab its timeout. Measure it first: `[CAPTURE] hidden host made ... in N ms` now logs
-  the creation's time. If it is the cost, make the host before the reveal or at idle, never on the first card. In the
-  same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
-  attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
-  the deliberate maximum the product captures, or remake it at idle. Also landed with R-283: the gap log's default
-  cause no longer claims "no frame was requested".
+- [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Waveform Studio's preview stalls 1.7-2.4 s right after it opens
+  (`[STUDIO] preview gap`, every Waveform run; no Sphere, Neon Lake or Extruded Spectrum run).
+  - Measured (12 Dec, `20261212_s131_dedup_*`): the hidden host is cleared. It is made in 123 ms, 4 s after the gap
+    (`[CAPTURE] hidden host made at the first capture: 3840x2160 in 123 ms`).
+  - Leads, not causes:
+    - Waveform's replays run over about 33 frames (1.3-1.7 s; Sphere's and Neon Lake's over 1, 60-170 ms): its
+      history warm-up. The gap at open is as long as one.
+    - Feeds refreshes every 2-3 s through the whole Studio session (held 0.1-3.6 s, mostly network). Feeds has a
+      record of GUI-thread costs each called fixed (R-104, R-262, R-267; operator, 12 Dec: "every time it has
+      supposedly been fixed"). Equal holds in Sphere and Neon Lake without a gap do not clear it: a hold is not GUI
+      time.
+  - Blind spot (read from source, 12 Dec): Settings opens a lifecycle window at its session's start
+    (`engine/settings_session.py:1215`, `engine/engine_handlers.py:341`). Only the replacement's reveal closes it.
+    The stall sampler (`core/performance/gui_stall_sampler.py`) disarms inside it and watches only Visualizer GUI
+    wakes, which Settings parks. No GUI stall during a Settings or Studio session has ever been sampled, so a Feeds
+    stall there was invisible after every fix.
+  - Attribute before any fix. The sampler's owner gains an opt-in GUI-thread heartbeat for the Settings session: the
+    GUI thread's stack when it misses its heartbeat by over 150 ms, and the stall's length. It stays one sampler, and
+    the operator's lifecycle rule (startup and teardown are not stall points) is kept. Then, on the hidden harness:
+    - Waveform three times with Feeds on and three times with every Feeds widget off;
+    - Sphere twice as the control.
+
+    The fix goes where the stacks point. 13.2s's 791 ms first open is attributed by the same runs.
+  - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
+    attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
+    the deliberate maximum the product captures, or remake it at idle.
 - [ ] 13.2u Side defect (R-283's crashed runs, 12 Dec): a saver that dies (crash, kill) leaves its multiprocessing
   workers running for good. Two (15 and 31 MB, idle) were still alive 32 and 78 minutes after their savers'
   access violations; `core/process/supervisor.py` has no parent-death watch. Owner fix, both platforms: each worker's
