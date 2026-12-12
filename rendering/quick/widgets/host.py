@@ -439,12 +439,14 @@ class RetainedOverlayWidget:
             self._retirement_callbacks.append(callback)
 
     def set_cover_handler(self, handler: Callable[[bool], object] | None) -> None:
-        """Bind the family's presentation pause for its display's Expanded Visualizer cover.
+        """Bind the family's work suspension for its display: the Expanded Visualizer's cover, or the saver paused.
 
-        ``handler(True)`` runs at the cover edge and ``handler(False)`` at the uncover edge (events, never a timer
-        or a poll), and at once when the widget is bound, or transferred, onto a display that is already covered.
-        Only presentation cadence belongs here (work that exists only to draw); providers, models and leases are
-        never paused by it (plan 01 M3, Suspension).
+        ``handler(True)`` runs at the suspension edge and ``handler(False)`` when it lifts (events, never a timer
+        or a poll), and at once when the widget is bound, or transferred, onto a display already suspended. The
+        handler stops its family's draw-only cadence (the Clock's tick) or its provider's cadence
+        (``rendering.quick.widgets.work_suspension``: a provider shared with an unsuspended display keeps its cadence,
+        and one refresh runs at resume if one fell due). Nothing is retired and no model or lease is released
+        (operator, 7 Nov: the widgets underneath stay); live edits still apply and render.
         """
 
         self._cover_handler = handler
@@ -633,6 +635,8 @@ class OrdinaryWidgetPresentationHost:
         # Expanded Visualizer cover (plan 01 M3): the scene controller's one edge. QML fades the lanes; this host
         # pauses the presentation-only cadence beneath them (bound cover handlers, the refresh-edge clock).
         self._ordinary_widgets_covered = False
+        # The pause owner's paused state (step 13.3): the same suspension, with the lanes left drawn.
+        self._ordinary_widgets_paused = False
         self._retired = False
 
     @property
@@ -674,27 +678,58 @@ class OrdinaryWidgetPresentationHost:
     def ordinary_widgets_covered(self) -> bool:
         return self._ordinary_widgets_covered
 
+    @property
+    def ordinary_widgets_paused(self) -> bool:
+        return self._ordinary_widgets_paused
+
+    @property
+    def work_suspended(self) -> bool:
+        """The display's ordinary widget work is suspended: its lanes are covered, or the saver is paused."""
+        return self._ordinary_widgets_covered or self._ordinary_widgets_paused
+
     def set_ordinary_widgets_covered(self, covered: bool) -> bool:
         """Pause (or resume) presentation-only work under the display's covered ordinary lanes.
 
-        Called by ``QuickSceneController.set_ordinary_widgets_covered`` at the takeover's cover edges only. Each
-        ordinary widget's bound cover handler runs (the OSD's foreground lane is outside the cover), and refresh
-        edges stop animating. Nothing is retired, rebuilt or re-admitted, and no provider, model or lease is
-        touched: on uncover every widget resumes from its live state (a Clock publishes the current time before
-        the lanes start fading back in). Returns whether anything changed.
+        Called by ``QuickSceneController.set_ordinary_widgets_covered`` at the takeover's cover edges only. With
+        ``set_ordinary_widgets_paused`` it drives the one suspension edge (``_set_work_suspended``). Nothing is
+        retired, rebuilt or re-admitted: on uncover every widget resumes from its live state (a Clock publishes the
+        current time before the lanes start fading back in). Returns whether anything changed.
         """
 
         covered = bool(covered)
         if self._retired or covered == self._ordinary_widgets_covered:
             return False
+        suspended = self.work_suspended
         self._ordinary_widgets_covered = covered
+        self._set_work_suspended(suspended)
+        return True
+
+    def set_ordinary_widgets_paused(self, paused: bool) -> bool:
+        """The pause owner's paused state (``QuickSceneController.set_ordinary_widgets_paused``): the same suspension
+        edge as the cover, with the lanes left drawn (the widgets stay visible under the PAUSED dim, and a live
+        Settings edit still applies and renders its frame). Returns whether anything changed."""
+
+        paused = bool(paused)
+        if self._retired or paused == self._ordinary_widgets_paused:
+            return False
+        suspended = self.work_suspended
+        self._ordinary_widgets_paused = paused
+        self._set_work_suspended(suspended)
+        return True
+
+    def _set_work_suspended(self, was_suspended: bool) -> None:
+        """The one suspension edge (step 13.4): each ordinary widget's bound cover handler runs (the OSD's foreground
+        lane is outside it) and refresh edges stop animating (``set_cover_handler`` says what a handler stops)."""
+
+        suspended = self.work_suspended
+        if suspended == was_suspended:
+            return
         clock = self._refresh_transition_clock
         if clock is not None:
-            clock.set_covered(covered)
+            clock.set_covered(suspended)
         for widget in tuple(self._live):
             if self._in_cover_lane(widget):
-                widget._apply_cover(covered)
-        return True
+                widget._apply_cover(suspended)
 
     def _in_cover_lane(self, widget: RetainedOverlayWidget) -> bool:
         """Whether a widget paints in the ordinary lane the cover fades (everything but the foreground OSD)."""
@@ -705,7 +740,7 @@ class OrdinaryWidgetPresentationHost:
         return foreground is None or widget.item.parentItem() is not foreground
 
     def _covers(self, widget: RetainedOverlayWidget) -> bool:
-        return self._ordinary_widgets_covered and self._in_cover_lane(widget)
+        return self.work_suspended and self._in_cover_lane(widget)
 
     @property
     def refresh_transition_clock(self) -> RefreshTransitionClock:
@@ -1385,6 +1420,7 @@ class OrdinaryWidgetPresentationHost:
         self._unexpected_qt_deaths = []
         self._retired = True
         self._ordinary_widgets_covered = False
+        self._ordinary_widgets_paused = False
         self._surface_demand_listener = None
         self._surface_backdrop = None
         clock, self._refresh_transition_clock = self._refresh_transition_clock, None

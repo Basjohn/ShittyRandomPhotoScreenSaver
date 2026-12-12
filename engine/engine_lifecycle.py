@@ -131,6 +131,11 @@ def teardown_display_runtime(
     if manager is None:
         engine._display_initialized = False
         return None
+    # The retiring generation leaves the pause owner first: no pause or power edge reaches it from here (the owner's
+    # state is kept for the next generation, which binds at its construction).
+    pause_owner = getattr(engine, "pause_owner", None)
+    if pause_owner is not None:
+        pause_owner.unbind(manager)
     from core.diagnostics import lifecycle_window
 
     lifecycle_window.open_window(f"teardown:{reason}")   # closed by the next reveal, if any

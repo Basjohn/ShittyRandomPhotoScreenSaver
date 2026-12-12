@@ -15,6 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from engine.pause_owner import PAUSE_SETTINGS_SESSION
+from tests._display_manager_doubles import bound_pause_owner
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -75,8 +78,9 @@ def _owner_class(constructed: list):
 
         session_parked = False
 
-        def set_settings_session_park(self, parked) -> bool:
-            self.session_parked = bool(parked)
+        def set_park_reason(self, reason, active) -> bool:
+            assert reason == "paused"
+            self.session_parked = bool(active)
             return True
 
         def start(self) -> None:
@@ -433,13 +437,14 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
     manager._configure_quick_visualizer_input_admission = lambda *_args, **_kwargs: None
 
     assert manager._quick_visualizer_owner is None
-    assert manager.set_settings_session_park(True) is False        # no owner yet: nothing changes, the reason is recorded
+    pause = bound_pause_owner(manager)
+    assert pause.set_reason(PAUSE_SETTINGS_SESSION, True) is False  # no owner yet: nothing changes, the state is recorded
     assert manager._admit_quick_visualizer([display]) is True
     (owner,) = constructed
     assert owner.session_parked is True                            # born parked (manager record -> service -> binding)
-    assert manager.set_settings_session_park(False) is True        # the close's unpark reaches the new owner
+    assert pause.set_reason(PAUSE_SETTINGS_SESSION, False) is True  # the close's unpause reaches the new owner
     assert owner.session_parked is False
-    assert manager._settings_session_parked is False
+    assert manager._pause_state.paused is False
 
 
 # --- a construct that raises: every cleanup step runs, the ORIGINAL error is raised -------------------------------------

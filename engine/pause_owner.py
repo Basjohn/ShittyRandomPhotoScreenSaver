@@ -1,0 +1,154 @@
+"""The one pause owner (Current_Plan step 13.3; design ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` section 3).
+
+One engine-scoped owner holds every reason the saver is paused, and the console display power, as one composed
+state. Every trigger enters and leaves through ``set_reason`` (display power through ``set_display_power``); no
+trigger writes an effect itself. The owner's one sink, the live display generation (``DisplayManager``), applies the
+composed state as a whole (``apply_pause_state``), so clearing one reason never undoes another: the saver stays
+paused while any reason remains, and the display-power park survives every pause reason's end.
+
+GUI thread only, and lock-free on purpose: every caller is an engine signal slot or Settings session code. A trigger
+from another thread posts to the GUI thread first.
+
+Pause reasons (any present: paused):
+
+* ``settings_session``: a Settings session is open over the running displays (``engine.settings_session``).
+* ``user``: the overlay Pause glyph (step 11).
+* ``auto_time``, ``auto_idle``, ``auto_display``: AUTO-PAUSE's triggers (step 11).
+* ``minimized``: the overlay Minimize glyph (step 11).
+
+What paused means is the sink's (the Visualizer parked, every image transition a Crossfade, draw-only widget work
+and provider cadences suspended through the widget hosts' suspension edge, the PAUSED overlay shown). Display power
+keeps its own stronger effects (rotation stopped by the engine, transitions snapped, the Visualizer parked); the
+Expanded Visualizer's per-display cover keeps its own fact (the takeover coordinator's covered unit) and the same
+suspension edge, and meets the pause in ``PauseState.crossfade_screens``.
+
+The owner outlives display generations: a generation binds at construction (and is brought to the current state at
+once, as a generation built while the displays are off always was) and unbinds at its retirement. Qt-free.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import Iterable, Protocol
+
+from core.logging.logger import get_logger
+
+logger = get_logger(__name__)
+
+PAUSE_SETTINGS_SESSION = "settings_session"
+PAUSE_USER = "user"
+PAUSE_AUTO_TIME = "auto_time"
+PAUSE_AUTO_IDLE = "auto_idle"
+PAUSE_AUTO_DISPLAY = "auto_display"
+PAUSE_MINIMIZED = "minimized"
+PAUSE_REASONS = (PAUSE_SETTINGS_SESSION, PAUSE_USER, PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY,
+                 PAUSE_MINIMIZED)
+
+
+@dataclass(frozen=True)
+class PauseState:
+    """The composed state the sink applies; immutable, compared edge to edge."""
+
+    reasons: frozenset[str] = field(default_factory=frozenset)
+    display_power_on: bool = True
+    display_power_generation: int = 0
+
+    @property
+    def paused(self) -> bool:
+        return bool(self.reasons)
+
+    def crossfade_screens(self, selected: Iterable[int], covered: Iterable[int] = ()) -> frozenset[int]:
+        """The screens whose image transitions run as the Crossfade: every selected screen while paused, else the
+        selected screens the Expanded Visualizer covers."""
+        selected = frozenset(int(screen) for screen in selected)
+        if self.paused:
+            return selected
+        return selected & frozenset(int(screen) for screen in covered)
+
+
+class PauseSink(Protocol):
+    def apply_pause_state(self, state: PauseState, previous: PauseState | None) -> bool:
+        """Apply ``state`` (``previous`` is what the sink last applied, None right after it is bound); whether the
+        Visualizer's park changed."""
+
+
+class PauseOwner:
+    """The composed pause reasons and display power; one bound sink applies them."""
+
+    def __init__(self) -> None:
+        self._state = PauseState()
+        self._sink: PauseSink | None = None
+        self._applied: PauseState | None = None      # what the bound sink has applied (None: nothing yet)
+
+    @property
+    def state(self) -> PauseState:
+        return self._state
+
+    @property
+    def paused(self) -> bool:
+        return self._state.paused
+
+    @property
+    def reasons(self) -> frozenset[str]:
+        return self._state.reasons
+
+    @property
+    def sink(self) -> PauseSink | None:
+        return self._sink
+
+    def bind(self, sink: PauseSink) -> bool:
+        """Bind the live display generation and bring it to the current state at once (a generation built while
+        paused or while the displays are off starts that way). Replaces any previously bound sink."""
+        self._sink = sink
+        self._applied = None
+        return self._apply()
+
+    def unbind(self, sink: PauseSink) -> None:
+        """The generation retires: it no longer receives edges (the state itself is kept for the next one)."""
+        if self._sink is sink:
+            self._sink = None
+            self._applied = None
+
+    def set_reason(self, reason: str, active: bool) -> bool:
+        """Add or clear one pause reason. Adding a present reason or clearing an absent one changes nothing; an
+        unknown reason is refused (``ValueError``). Returns whether the bound sink's Visualizer park changed."""
+        if reason not in PAUSE_REASONS:
+            raise ValueError(f"unknown pause reason {reason!r}; known: {PAUSE_REASONS}")
+        reasons = set(self._state.reasons)
+        reasons.add(reason) if active else reasons.discard(reason)
+        if frozenset(reasons) == self._state.reasons:
+            return False
+        self._state = replace(self._state, reasons=frozenset(reasons))
+        logger.info("[PAUSE] %s %s reasons=%s", reason, "added" if active else "cleared",
+                    ",".join(sorted(reasons)) or "-")
+        return self._apply()
+
+    def set_display_power(self, on: bool, *, generation: int = 0) -> bool:
+        """The console display power edge (``core.display_power`` through the engine): registered here and applied by
+        the sink with its own effects. Returns whether the bound sink's Visualizer park changed."""
+        state = replace(self._state, display_power_on=bool(on), display_power_generation=int(generation))
+        if state == self._state:
+            return False
+        self._state = state
+        return self._apply()
+
+    def _apply(self) -> bool:
+        sink = self._sink
+        if sink is None or self._state == self._applied:
+            return False
+        previous, self._applied = self._applied, self._state
+        return bool(sink.apply_pause_state(self._state, previous))
+
+
+__all__ = [
+    "PAUSE_AUTO_DISPLAY",
+    "PAUSE_AUTO_IDLE",
+    "PAUSE_AUTO_TIME",
+    "PAUSE_MINIMIZED",
+    "PAUSE_REASONS",
+    "PAUSE_SETTINGS_SESSION",
+    "PAUSE_USER",
+    "PauseOwner",
+    "PauseSink",
+    "PauseState",
+]

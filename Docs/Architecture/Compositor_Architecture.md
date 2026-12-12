@@ -342,7 +342,9 @@ pause reasons compose so clearing one cannot unpark another. A parked
 Visualizer has zero active tick/capture/GPU work; a disabled feature must
 instead be fully retired. The pause composition itself was brought forward
 by the operator on 11 Dec: `Current_Plan.md` step 13 builds the one pause
-owner (design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`); the rest
+owner (design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`;
+`engine/pause_owner.py`, applied by `DisplayManager.apply_pause_state`, section 5
+of that design); the rest
 of the transactional live Settings milestone keeps its place after M4,
 Theme Studio and the post-Concrete-Rain phase.
 

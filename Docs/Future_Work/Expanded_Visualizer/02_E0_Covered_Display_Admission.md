@@ -115,13 +115,14 @@ edges are no-ops until a collapse commits.
   included), `requested_name` and Random record, and drops direction and effect parameters, the D10 precedent (a
   transition without a renderer runs as Crossfade with its own duration). Same request path, same
   `start_transition`, same finalization.
-- Coverage: `covered_crossfade_screens()` reads `ExpandedDisplayCoordinator.covered_unit` (rule 2, one owner). It is
+- Coverage: `crossfade_screens()` reads `ExpandedDisplayCoordinator.covered_unit` (rule 2, one owner) and composes it
+  with the pause owner (`PauseState.crossfade_screens`: every selected screen while paused, step 13.3). It is
   frozen into `_quick_batch_crossfade_screens` when `_begin_quick_transition_batch` opens a batch, so a cover edge never
   changes a running batch (rule 5: a run started before the cover finishes intact under the card).
 - Idle preparation: `_admit_idle_warm_step` warms Crossfade on the covered display and
   `_prepare_transition_run_geometry` builds no authored run geometry for it; other displays warm and build as before.
-- Logged once per batch per covered screen: `[EXPANDED_VIS][BATCH] covered screen=N runs Crossfade duration_ms=D
-  (batch effect X)`.
+- Logged once per batch per crossfaded screen: `[TRANSITION][BATCH] covered screen=N runs Crossfade duration_ms=D
+  (batch effect X)` (`paused` in place of `covered` while the saver is paused).
 - Why it stays within the contract: D existed to keep authored transition work (3D scenes, multipass effects, run
   geometry, the warm-up of those) off the display whose frame the Visualizer owns, without breaking the batch
   invariants. C keeps every authored effect off it and keeps the invariants by construction, because the display never

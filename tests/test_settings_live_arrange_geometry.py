@@ -249,7 +249,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
     try:
         identities = (unit.runtime, unit.runtime.window)
         m.rig.open()
-        assert "settings_session" in owner.park_reasons
+        assert "paused" in owner.park_reasons
         item = next(item for item in page.model.session.items() if item.model_identity == "spotify_visualizer")
         page.model.move(item.source_key, QRect(item.current_global_rect).translated(83, 41), snap=False)
         page.model.scale(item.source_key, 1.13)
@@ -259,7 +259,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
         # The close renews the Visualizer (a fresh owner from the store, unparked); the display's runtime and window stay.
         renewed = m.manager._quick_visualizer_owner
         assert m.rig.stops == [] and owner.is_retired and renewed is not None and renewed is not owner
-        assert not renewed.is_retired and "settings_session" not in renewed.park_reasons
+        assert not renewed.is_retired and "paused" not in renewed.park_reasons
         assert (unit.runtime, unit.runtime.window) == identities
         actual = unit.runtime.scene_controller.visualizer_item.presentation
         # A fresh owner's normal startup hydration is the oracle (planar viewports fit uniformly, so their

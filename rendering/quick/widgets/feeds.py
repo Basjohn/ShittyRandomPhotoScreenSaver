@@ -31,6 +31,7 @@ from rendering.custom_child_geometry import CustomChildSize, child_role_map, cla
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
+from .work_suspension import ProviderWorkSuspension
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
     ORDINARY_TEXT_SHADOW_BASE,
@@ -628,6 +629,7 @@ class FeedPresentationModel(QObject):
         self._interaction_enabled = False
         self._active = False
         self._retired = False
+        self._work_suspension = ProviderWorkSuspension("Feeds")
 
     def set_runtime_service(self, service: object) -> None:
         if self._retired or self._runtime_service is not None:
@@ -637,6 +639,12 @@ class FeedPresentationModel(QObject):
             raise AttributeError("Feed runtime service is not attachable")
         self._runtime_service = service
         attach(self)
+
+    def set_presentation_covered(self, covered: bool) -> bool:
+        """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
+        provider's cadence stops while suspended and refreshes once at resume if one fell due
+        (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
+        return self._work_suspension.apply(covered, self._runtime_service, active=self._active and not self._retired)
 
     def activate(self, thread_manager: object) -> None:
         if self._retired or self._active or self._runtime_service is None:
@@ -1138,6 +1146,8 @@ class RetainedFeedPresentation:
             card_style=model.style.card_style,
         )
         self._retained.add_retirement_callback(model.retire)
+        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
+        self._retained.set_cover_handler(model.set_presentation_covered)
         self._retained.set_custom_layout_size_payload_handler(model.apply_custom_layout_size_payload)
         host.set_widget_input_state_handler(self._retained, self.apply_input_state)
         open_signal = getattr(self._retained.item, "openItemRequested", None)

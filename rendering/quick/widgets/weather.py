@@ -32,6 +32,7 @@ from .theme_projection import (
     resolve_rgba_role,
 )
 
+from .work_suspension import ProviderWorkSuspension
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
     ORDINARY_TEXT_SHADOW_BASE,
@@ -425,6 +426,7 @@ class WeatherPresentationModel(QObject):
         self._snapshot = _initial_snapshot(config, style)
         self._active = False
         self._retired = False
+        self._work_suspension = ProviderWorkSuspension("Weather")
         self._content_extent: tuple[int, int] | None = None
         descriptor = get_widget_runtime_descriptor(config.widget_id)
         if descriptor is None:
@@ -454,6 +456,12 @@ class WeatherPresentationModel(QObject):
     @property
     def is_active(self) -> bool:
         return self._active and not self._retired
+
+    def set_presentation_covered(self, covered: bool) -> bool:
+        """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
+        provider's cadence stops while suspended and refreshes once at resume if one fell due
+        (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
+        return self._work_suspension.apply(covered, self._runtime_service, active=self._active and not self._retired)
 
     def activate(self, thread_manager: Any) -> None:
         if self._retired:
@@ -947,6 +955,8 @@ class RetainedWeatherPresentation:
             card_style=model.style.card_style,
         )
         self._retained.add_retirement_callback(model.retire)
+        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
+        self._retained.set_cover_handler(model.set_presentation_covered)
         self._retained.set_custom_layout_size_payload_handler(
             self._apply_custom_layout_size_payload
         )

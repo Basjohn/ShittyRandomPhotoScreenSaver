@@ -283,6 +283,11 @@ class ScreensaverEngine(QObject):
         # created in initialize(), retired in cleanup(), outliving every display
         # runtime generation and Settings round trip.
         self._display_power = None
+        # The one pause owner (engine.pause_owner, step 13.3): every pause reason and the display power edge compose
+        # here, outliving display generations; the live DisplayManager is its sink (bound at construction).
+        from engine.pause_owner import PauseOwner
+
+        self.pause_owner = PauseOwner()
         # The application-service tier (core.application_services): created in
         # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,
         # monitor topology), retired only by terminal shutdown. Generations
@@ -1025,6 +1030,8 @@ class ScreensaverEngine(QObject):
         authority.power_changed.connect(self._on_display_power_changed)
         authority.start(thread_manager=self.thread_manager)
         self._display_power = authority
+        # The pause owner starts from the authority's truth (a generation built while off starts paused).
+        self.pause_owner.set_display_power(bool(authority.is_on), generation=int(authority.generation))
 
     def _initialize_application_services(self) -> None:
         """Create the one application-service registry for this process (idempotent).
@@ -1066,9 +1073,8 @@ class ScreensaverEngine(QObject):
                     logger.info("[DISPLAY_POWER] Rotation paused")
             except Exception:
                 logger.debug("[DISPLAY_POWER] Rotation pause failed", exc_info=True)
-        manager = self.display_manager
-        if manager is not None:
-            manager.set_display_power(bool(on), generation=int(generation))
+        # Registered with the pause owner, which has the live generation apply it (``set_display_power``'s effects).
+        self.pause_owner.set_display_power(bool(on), generation=int(generation))
         from widgets.clock_ticker import get_global_clock_ticker
 
         get_global_clock_ticker().set_display_power_suspended(not on)
@@ -1130,9 +1136,9 @@ class ScreensaverEngine(QObject):
             )
             
             display_manager = self.display_manager
-            if self._display_power is not None and not self._display_power.is_on:
-                # A generation built while the displays are off starts paused.
-                display_manager.set_display_power(False, generation=self._display_power.generation)
+            # The pause owner's sink from here: a generation built while the displays are off, or while paused, starts
+            # that way.
+            self.pause_owner.bind(display_manager)
             display_manager.set_random_transition_selection(
                 self._random_transition_history.current
             )

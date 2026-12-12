@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from engine import display_manager as dm
+from engine.pause_owner import PAUSE_SETTINGS_SESSION, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import REBUILD, frig, two_displays  # noqa: F401  (fixtures)
 from tests.test_settings_live_pixels_l2 import (  # noqa: F401  (fixtures)
@@ -225,11 +226,27 @@ def test_an_unpark_without_a_renewal_lifts_paused_with_its_own_fade(frig):
     """An abandoned open unparks without renewing anything: no exit reveal, the overlay fades out alone."""
     m = frig
     faded: list = []
-    m.manager.set_settings_session_park(True)
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(PAUSE_SETTINGS_SESSION, True)
     assert _overlay(m) == {0.0} and not m.manager._settings_paused_fade.is_started   # waits for the session
     assert m.manager.fade_in_settings_paused(lambda: faded.append(True)) is True
     assert _overlay(m) == {1.0} and faded == [True]
-    m.manager.set_settings_session_park(False)
+    pause.set_reason(PAUSE_SETTINGS_SESSION, False)
+    assert _overlay(m) == {0.0}
+
+
+def test_a_pause_other_than_the_session_shows_paused_at_once(frig):
+    """Every pause reason shows PAUSED (design decision 2); only the session's open waits to start the fade (its dialog
+    is built once the overlay is up). The negative control is the session's reason itself (above)."""
+    m = frig                                                            # the rig's fades complete as they start
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(PAUSE_USER, True)
+    assert _overlay(m) == {1.0}                                         # no session to start it: it ran at once
+    pause.set_reason(PAUSE_SETTINGS_SESSION, True)                     # Settings opened during the user pause
+    assert m.manager.fade_in_settings_paused(lambda: None) is False     # already up: the session builds at once
+    pause.set_reason(PAUSE_USER, False)
+    assert _overlay(m) == {1.0}                                         # still paused by the session
+    pause.set_reason(PAUSE_SETTINGS_SESSION, False)
     assert _overlay(m) == {0.0}
 
 

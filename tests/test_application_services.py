@@ -77,8 +77,8 @@ def _fake_display_manager_class(engine: ScreensaverEngine, events: list, leases:
         def set_control_hint_memory(self, _shown_modes) -> None:
             return None
 
-        def set_settings_session_park(self, _parked) -> bool:
-            return False       # the Settings session parks the Visualizer; no fade here, so the dialog builds at once
+        def apply_pause_state(self, _state, _previous) -> bool:
+            return False       # the pause owner's sink: the Settings session pauses; no fade here, so the dialog builds at once
 
         def initialize_displays(self) -> int:
             return 1

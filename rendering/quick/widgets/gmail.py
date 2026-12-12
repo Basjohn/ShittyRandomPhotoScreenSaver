@@ -49,6 +49,7 @@ from widgets.gmail_components import (
 if TYPE_CHECKING:
     from widgets.gmail_runtime import GmailRuntimeSnapshot
 
+from .work_suspension import ProviderWorkSuspension
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
     ORDINARY_TEXT_SHADOW_BASE,
@@ -518,6 +519,7 @@ class GmailPresentationModel(QObject):
         self._runtime_attached = False
         self._active = False
         self._retired = False
+        self._work_suspension = ProviderWorkSuspension("Gmail")
         # CUSTOM content-extent override (logical content box, pre-uniform-scale).
         # None on every non-CUSTOM path -> authored size + ``limit`` govern.
         self._content_extent: tuple[int, int] | None = None
@@ -557,6 +559,12 @@ class GmailPresentationModel(QObject):
         if self._runtime_service is not None:
             raise RuntimeError("Gmail presentation already has a runtime service")
         self._runtime_service = service
+
+    def set_presentation_covered(self, covered: bool) -> bool:
+        """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
+        provider's cadence stops while suspended and refreshes once at resume if one fell due
+        (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
+        return self._work_suspension.apply(covered, self._runtime_service, active=self._active and not self._retired)
 
     def activate(self, thread_manager: Any | None = None) -> bool:
         if self._retired:
@@ -1121,6 +1129,8 @@ class RetainedGmailPresentation:
             card_style=model.style.card_style,
         )
         self._retained.add_retirement_callback(model.retire)
+        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
+        self._retained.set_cover_handler(model.set_presentation_covered)
         self._retained.set_custom_layout_size_payload_handler(
             self._apply_custom_layout_size_payload
         )

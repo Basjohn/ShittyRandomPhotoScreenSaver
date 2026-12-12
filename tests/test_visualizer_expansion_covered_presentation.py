@@ -1,9 +1,10 @@
 """Expanded Visualizer M3, Suspension: presentation-only work under a covered display pauses and resumes exactly.
 
 Operator (8 Nov): "I see in the logs that widgets are still doing work when they are not visible because of
-fullscreen visualizer". Provider cadence and model updates keep running by design (plan 01 M3, Suspension: Media
-feeds the Visualizer, backends are generation-shared, a rebuild would re-arm refresh bursts). What exists only to
-draw pauses at the cover edge and resumes at the uncover edge (events, no timer or poll):
+fullscreen visualizer". What exists only to draw pauses at the cover edge (and while the saver is paused, Current_Plan
+step 13) and resumes at the uncover edge (events, no timer or poll). Provider cadence suspends at the same edge through
+each family's reusable service stop and start (``tests/test_widget_work_suspension.py``); Media keeps running (it
+feeds the Visualizer and Expanded Now Playing):
 
 * the Clock's one-second publication: a covered Clock leaves the process-global ticker (which stops when no visible
   Clock remains); uncovering publishes the current time at once, before the lanes fade back in, then rejoins it;
@@ -292,3 +293,46 @@ def test_refresh_edges_under_the_cover_settle_at_once_and_animate_again_after(di
     glyph.setParentItem(None)
     glyph.setParent(None)
     glyph.deleteLater()
+
+
+@pytest.mark.qt
+def test_paused_suspends_the_same_draw_only_work_without_hiding_and_composes_with_the_cover(display, ticker):
+    """Paused (Pause_Controls_and_Hidden_Work.md decision 3) runs the cover's suspension edge with the lanes left
+    shown: the Clock leaves the ticker and a refresh edge settles at once. Paused and covered compose: clearing either
+    while the other holds keeps the work suspended; clearing the last resumes it on the current time. The negative
+    control is the unpaused, uncovered Clock: it holds its subscription (asserted first)."""
+    scene = display.scene
+    manager = _ThreadManager()
+    now = [datetime(2026, 11, 8, 5, 40, 0, tzinfo=ZONE)]
+    clock = _clock(display, now)
+    clock.activate(manager)
+    refresh = scene.ordinary_widget_host.refresh_transition_clock
+    glyph = _refresh_glyph(display)
+    try:
+        assert ticker.get_lifecycle_ownership_snapshot()["total"] == 1 and manager.running
+        assert scene.set_ordinary_widgets_paused(True) is True
+        assert scene.set_ordinary_widgets_paused(True) is False
+        assert _cover_opacity(display) == 1.0                       # nothing hidden: the lanes stay shown
+        assert clock.model.is_covered and ticker.get_lifecycle_ownership_snapshot()["total"] == 0
+        assert not manager.running
+        glyph.setProperty("busy", True)                              # a refresh edge while paused: settled at once
+        assert not refresh.active and float(glyph.property("transitionProgress")) == 1.0
+
+        scene.set_ordinary_widgets_covered(True)
+        assert scene.set_ordinary_widgets_paused(False) is True      # the pause ends; the cover still holds
+        assert clock.model.is_covered and ticker.get_lifecycle_ownership_snapshot()["total"] == 0
+        scene.set_ordinary_widgets_paused(True)
+        scene.set_ordinary_widgets_covered(False)                    # the cover ends; the pause still holds
+        assert clock.model.is_covered and ticker.get_lifecycle_ownership_snapshot()["total"] == 0
+
+        now[0] = datetime(2026, 11, 8, 5, 47, 12, tzinfo=ZONE)
+        assert scene.set_ordinary_widgets_paused(False) is True      # the last reason: resumes on the current time
+        assert not clock.model.is_covered and clock.model.timeText == "05:47:12"
+        assert ticker.get_lifecycle_ownership_snapshot()["total"] == 1 and manager.running
+        glyph.setProperty("busy", False)
+        assert refresh.active                                        # edges animate again
+    finally:
+        glyph.setParentItem(None)
+        glyph.setParent(None)
+        glyph.deleteLater()
+        clock.retire()

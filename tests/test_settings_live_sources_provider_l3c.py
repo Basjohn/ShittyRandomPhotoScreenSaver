@@ -577,6 +577,7 @@ def media_displays(rig, qt_app, settings_manager, monkeypatch, qtbot):  # noqa: 
     generator = _two_displays(qt_app, settings_manager, monkeypatch, qtbot, unentried=False)
     manager = next(generator)
     rig.engine.display_manager = manager
+    rig.engine.pause_owner.bind(manager)               # the engine binds its live generation to the pause owner
     try:
         yield rig, manager
     finally:

@@ -171,7 +171,8 @@ immutable widgets snapshot, and hands it to an existing presentation method. Tod
 
 ## 4. The parked Visualizer
 
-While parked (`set_settings_session_park(True)`, `engine/display_manager.py:3217-3231`, owner `:428-450`) the logical side, capture
+While parked (then `set_settings_session_park(True)`; since step 13.3 the pause owner's `settings_session` reason,
+`DisplayManager.apply_pause_state`, `engine/pause_owner.py`) the logical side, capture
 and tick stop and the last frame stays. At unpark `_apply_park(True)` (`quick_display_visualizer_owner.py:452-483`) only calls
 `unpark_logical_side` or the worker power edge. It reads no store key, so nothing carries a per-mode edit today. PROVED.
 

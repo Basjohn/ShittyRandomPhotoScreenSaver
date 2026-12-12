@@ -168,6 +168,7 @@ def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     manager = DisplayManager(settings_manager=settings_manager, runtime_generation=812)
     assert manager.initialize_displays() >= 1
     rig.engine.display_manager = manager
+    rig.engine.pause_owner.bind(manager)               # the engine binds its live generation to the pause owner
     _as_after_the_startup_reveal(manager)
     display = _Display(manager, qt_app)
     assert "clock" in display.unit.presenter.bound_widget_ids

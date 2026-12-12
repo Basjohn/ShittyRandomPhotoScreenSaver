@@ -455,6 +455,7 @@ def real_rig(rig, two_displays, monkeypatch):  # noqa: F811
     manager = two_displays
     assert isinstance(manager, DisplayManager)
     rig.engine.display_manager = manager
+    rig.engine.pause_owner.bind(manager)               # the engine binds its live generation to the pause owner
     yield rig, manager
     _deliver()
 

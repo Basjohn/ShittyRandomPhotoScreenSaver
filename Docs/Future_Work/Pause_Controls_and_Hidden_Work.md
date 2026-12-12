@@ -200,3 +200,46 @@ read of 11 Dec (file:line); recheck each before you build on it.
   edits a preset.
 - **Pause composition.** One reason clearing never unparks another (Settings open during a user pause; display-off
   during Settings).
+
+## 5. The owner as built (steps 13.3 and 13.4)
+
+- **The owner.** `engine/pause_owner.py`: `PauseOwner` on the engine (`engine.pause_owner`), outliving display
+  generations.
+  - `set_reason(reason, active)` for the six reasons (`PAUSE_REASONS`; an unknown one raises `ValueError`).
+  - `set_display_power(on, generation=)`: the engine's display power edge registers here.
+  - `bind(sink)` / `unbind(sink)`: the live `DisplayManager` binds at construction and is brought to the current
+    state at once; the teardown unbinds it.
+  - The composed `PauseState` (reasons, display power) goes to the one sink, `DisplayManager.apply_pause_state(state,
+    previous)`. It applies display power through `set_display_power` (unchanged effects) and the paused edge as one
+    edge however many reasons compose it.
+- **The Settings session** adds and clears `settings_session` (`engine/settings_session._set_session_pause`); the
+  park, the readied PAUSED fade the session starts, and the timings are unchanged. A rebuild close clears it after
+  the old generation unbinds, so the new generation starts unpaused.
+- **The paused edge** (`apply_pause_state`):
+  - the Visualizer owner's `paused` park reason (`VisualizerHostBinding.apply_paused`; an owner built while paused
+    starts parked);
+  - the PAUSED fade (started at once for every reason but the session's open);
+  - every display's `QuickSceneController.set_ordinary_widgets_paused`, which joins the Expanded cover in the ordinary
+    host's one suspension edge (`work_suspended` = covered or paused; nothing is hidden by a pause);
+  - image batches opened while paused run as the Crossfade on every display (`DisplayManager.crossfade_screens`,
+    `PauseState.crossfade_screens`, read once at batch open).
+- **Families on the suspension edge.**
+  - The Clock's tick stops, as under the cover.
+  - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse and System Stats stop their provider through
+    its reusable `stop()`/`start()` (`rendering/quick/widgets/work_suspension.ProviderWorkSuspension`).
+  - A shared provider keeps its cadence for an unsuspended consumer. At resume its own activation rule refreshes once
+    when a refresh fell due, never a replay.
+- **Not on the edge yet** (13.5 candidates):
+  - Abandonment Issues and Achievement Pulse: their `start()` after `stop()` re-arms rotation and artwork only through
+    the activation fade.
+  - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose.
+  - A family admitted while its display is suspended starts its provider as its admission (it renders) and suspends
+    at the display's next edge.
+- **Measured** (`.artifacts/evidence/pause_owner/`; hidden D1 harness, Display 1 at 4K, `--noupdates`, main process,
+  before = `dca70a935`):
+  - Paused by the Settings session, 20-60 s: CPU 13.07 % to 0.61 %, context switches 407.5/s to 180.5/s, Quick
+    frames 576/min to 18/min.
+  - Covered by the fullscreen Visualizer, 15-55 s: CPU 75.1 % to 77.1 % (the Visualizer's own cadence, untouched),
+    context switches 2306/s to 1935/s.
+  - Provider fetch counts are proved by `tests/test_widget_work_suspension.py` with an injected clock: none while
+    every consumer is suspended, one at resume when one fell due.

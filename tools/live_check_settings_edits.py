@@ -34,7 +34,7 @@ cannot be evaluated is "not proven" and fails the run, it never passes):
   outstanding, ``live_applies`` at least one, no ``live_failed``); look, otherlook and unknown edits are NOT (held in
   ``live_outstanding``, no apply for them); chrome is recorded as ``applied``, ``failed`` (the apply refused, the close
   rebuilds) or ``held``, never asserted.
-* ``visualizer_parked``: no ``set_settings_session_park(False)`` and no activation request while the dialog is open,
+* ``visualizer_parked``: no unpaused edge (``DisplayManager.apply_pause_state``) and no activation request while the dialog is open,
   and the frame trace shows no Visualizer work in the open window (``_gate_visualizer_park``).
 * ``revert`` (only with ``revert``): the product's revert reported success with nothing unrestored, the drain after it
   left nothing outstanding and no apply failed.
