@@ -276,7 +276,8 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
             self._quick_readiness_by_screen = {}
             self._quick_custom_layout_owner = SimpleNamespace(undo_last_change=lambda: None)
         def __getattr__(self, name):
-            if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested"):
+            if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested",
+                        "pointer_moved"):
                 return SimpleNamespace(emit=lambda *a: None)
             return lambda *a, **kw: None
     _manager_method("_connect_quick_runtime")(Manager(), unit, startup_generation=0)

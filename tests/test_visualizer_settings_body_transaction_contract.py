@@ -2,16 +2,41 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_lazy_visualizer_body_factory_cleans_failed_qt_body_before_reraise() -> None:
-    source = (ROOT / "ui/tabs/widgets_tab_media.py").read_text(encoding="utf-8")
-    factory = source[source.index("    def _factory(mode_id):"):source.index("    widgets_value =", source.index("    def _factory(mode_id):"))]
-    assert "except Exception:" in factory
-    assert "retire_body(mode_id, failed)" in factory
-    assert "controls_layout.removeWidget(failed)" in factory
-    assert "raise\n" in factory
+def test_lazy_visualizer_body_factory_cleans_failed_qt_body_before_reraise(monkeypatch) -> None:
+    """A builder that created its container and then failed hydration has the body retired and the error re-raised."""
+    from types import SimpleNamespace
+
+    from core.settings import visualizer_mode_registry as registry
+    from ui.tabs import widgets_tab_media as media
+
+    mode_id = "spectrum"
+    attr = media._VIS_MODE_CONTAINER_ATTR[mode_id]
+    container = SimpleNamespace()
+    tab = SimpleNamespace()
+
+    def builder(built_tab, _layout) -> None:
+        setattr(built_tab, attr, container)       # the container joins the live layout before hydration
+
+    class _Boom(RuntimeError):
+        pass
+
+    def hydrate(*_args, **_kwargs) -> None:
+        raise _Boom("hydration failed")
+
+    monkeypatch.setattr(registry, "load_mode_settings_builder", lambda _mode: builder)
+    monkeypatch.setattr(media, "_hydrate_visualizer_mode_body", hydrate)
+    retired: list = []
+    media._install_visualizer_body_host(tab, SimpleNamespace(), retire_body=lambda m, body: retired.append((m, body)))
+
+    with pytest.raises(_Boom):
+        tab._vis_body_host.select(mode_id)
+    assert retired == [(mode_id, container)]
+    assert not tab._vis_body_host.is_constructed(mode_id)
 
 
 def test_mode_body_marks_bodies_and_builds_no_custom_only_regions() -> None:

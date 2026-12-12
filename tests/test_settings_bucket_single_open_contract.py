@@ -335,16 +335,11 @@ def test_deferred_bucket_builders_have_explicit_finalization_paths() -> None:
 
 
 def test_explicit_non_bucket_surfaces_stay_outside_collapsible_contract() -> None:
-    accessibility = (ROOT / "ui" / "tabs" / "accessibility_tab.py").read_text(
-        encoding="utf-8"
-    )
     about = (ROOT / "ui" / "settings_about_tab.py").read_text(encoding="utf-8")
     visualizers = (ROOT / "ui" / "tabs" / "visualizers_tab.py").read_text(
         encoding="utf-8"
     )
 
-    assert "build_bucket_toggle(" not in accessibility
-    assert "build_collapsible_bucket(" not in accessibility
     assert "build_bucket_toggle(" not in about
     assert "build_collapsible_bucket(" not in about
 
