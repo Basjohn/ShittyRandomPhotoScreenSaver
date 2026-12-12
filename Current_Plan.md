@@ -1823,8 +1823,18 @@ Checklist
       typed value outside the choices is now refused.
 
     Evidence `.artifacts/evidence/studio/translator/`. Relevant set (67 files): green apart from the three
-    `test_studio_chrome` strict xfails that passed on main too (unmarked on main, `fcfb66eae`). Next: the lead reads
-    the diff, then merges `--no-ff` after the P re-capture.
+    `test_studio_chrome` strict xfails that passed on main too (unmarked on main, `fcfb66eae`).
+    Independent read-only audit (12 Dec): merge.
+    - No regression. A choice row cannot take typed input (QML chips), so refusing an unknown choice costs nothing.
+    - `build_schema` raises only on a static spec change, which the per-mode test catches.
+    - The old import paths survive only in tests the branch repoints. Neither other branch touches its files.
+
+    Merge `--no-ff` after the P re-capture.
+  - [ ] Side defect (the translator's audit, 12 Dec, pre-existing): the Studio drops an unavailable control where
+    Settings shows it disabled with its reason, which breaks "fade, never vanish". Today these are Extruded
+    Spectrum's three cast-shadow controls (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`); the translator now applies the
+    same rule to every mode. Fix: `StudioProperty` gains an enabled state with its tooltip reason, the row renders
+    dimmed, and `tests/test_studio_spec_translator.py` asserts presence and disabled, not absence.
 - [ ] Studio camera saving has two buttons (operator, 28 Nov, later work): "I think there is duplication in save
   camera. The save camera button works well but there is a second button that claims to be involved with saving a
   camera (And tick mark glyph I think?) which is either useless or poorly explained." The second is the toolbar's
