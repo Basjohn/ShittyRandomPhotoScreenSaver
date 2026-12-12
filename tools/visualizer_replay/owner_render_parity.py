@@ -714,7 +714,7 @@ class _ParityRoute:
                 return super()._fail(inputs, exc, stage=stage)
 
         route = Route(core, content_host)
-        paired_pixels = mirror.paired_pixels and not NATIVE_UNPRIMED
+        paired_pixels = bool(getattr(mirror, "paired_pixels", False)) and not NATIVE_UNPRIMED
         if NATIVE_SURFACE_FORMAT is not None or paired_pixels:
             if NATIVE_SURFACE_FORMAT is not None:
                 route.surface_format = NATIVE_SURFACE_FORMAT  # the target-format measurement (round 5)
