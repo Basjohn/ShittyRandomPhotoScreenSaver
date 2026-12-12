@@ -56,3 +56,40 @@ None. Every rule, decision and figure open work needs stayed in the plan, conden
 - Removed "Dispatch guard" (section 3) is assumed to be covered by `Docs/Guides/Orchestrator_Handbook.md`; not verified there.
 - Removed "Waveform's Vulkan frame at input 1406" relies on `Fast_Reactivity_Baselines.md` section 9 owning the accepted-speckle rule (the removed text cited it); not reread.
 - The plan is 3,639 -> 3,369 lines: most of what remains is open work (specs of open boxes, side defects, Watchlist), which the brief says to keep.
+
+## Pass 2 (design moved to owner docs, boxes condensed)
+
+| Start anchor | Reason | Facts now live |
+|---|---|---|
+| `#### N4 / N6 approved primitive demonstration integrations` (context, common admission contract, boxes 1-7 art direction) | design detail | moved to `Docs/Reference/Primitives.md` section 5, "Approved demonstrations: admission contract and art direction"; the plan keeps seven one-line boxes |
+| `- Operator, 29 Nov: "The flip is done and a live compiled run` | superseded / duplicate (Order context condensed) | history only |
+| `8. **The optimisations (8.W and 8.V first, step 6 beside them)**` | duplicate (step 8's gates restated in the Order) | step 8 Context below |
+| `10. **The other new primitives and the approved integrations**` | owned elsewhere (the N6.8 box holds the Parity+ words) | N6.8 box in item 8b and `Docs/Reference/Primitives.md` |
+| `- Survey evidence (29 Nov): `.artifacts/evidence/native_core/gpu_4k_su` | duplicate / stale (29 Nov survey figures, 7 Dec attribution paragraph, reactivity-reference rules the guide owns) | `Docs/Guides/Fast_Reactivity_Baselines.md`; 8.W and 8.3 carry the figures |
+| `- [ ] 8.0 The broad per-frame fault (operator, 29 Nov:` | changelog (reproduction narrative condensed) | history only |
+| `- [ ] **8.10 3D Quality architecture + granular user controls**` | owned elsewhere (design in the quality architecture doc) | `Docs/Future_Work/Scene3D_Quality_Architecture.md` sections 6 and following |
+| `  - [ ] **8.10d VRS becomes user-controllable only after renderer admi` | owned elsewhere | `Docs/Future_Work/Scene3D_Quality_Architecture.md` |
+| `- [ ] N6.8 Frost and ice (operator, 20 Nov).` and `- [ ] N6.7 Dense procedural geometry route` (full design text) | design detail | moved to `Docs/Reference/Primitives.md`, "N6.8 Frost and ice and N6.7 dense procedural geometry: design and operator wording"; the plan keeps one condensed box each |
+| `#### Standing rules of this item (not boxes)` (port-done rule (a)-(g), no-new-3D-primitive paragraph, preset ban, D5.3 twin rule, old ids) | owned elsewhere | `Docs/Reference/Primitives.md` section 1 rules 3 and 6 (fuller text moved in), rules 1-8; port checklist in `Docs/Guides/Native_Port_Playbook.md`; the plan keeps the protected-commits rule, the GitHub-build rule and the shared-3D pointer |
+| `- [ ] N0.6 D6's proof (the record is D6's` | owned elsewhere (excused-defect list; its owner is vk_validation.py and the Qt facts doc) | `Native_Core_N06_N07_Qt_Facts.md` section I |
+| `- [ ] D5.3's formats service, its one listed use:` | design detail | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`, Lead rulings moved from Current_Plan.md |
+| `- [ ] N4.c Compacted populations (sprites and streaks` | changelog / duplicate (three sub-boxes folded into the box) | history only |
+| `- [ ] N4.d Planar reflections and rough receivers (Waveform's floor)` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` N4.d |
+| `- [ ] N4.e Heightfields and refined terrain meshes` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` N4.e and rulings section |
+| `- [ ] N4.h Shared shadows (one fitted directional depth map` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` (shadows section) |
+| `- [ ] N4.k Light shafts: the shared owner` | owned elsewhere | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md` N4.k and rulings section |
+| `  - The worker process's steady 18-19 % of a core` | changelog (the by-function sampler breakdown kept to its conclusion) | history only |
+| `- Source implementation candidate (19 Nov, awaiting compiled shader` | changelog / condensed (15 boxes folded into 8 deliverables; contract in Card_Surface_Materials.md section 3.2.1) | `Docs/Architecture/Card_Surface_Materials.md` §3.2.1 |
+| `### 7.0 Method: production components first` | owned elsewhere (Lab method) | `Docs/Guides/Visualizer_Labs.md`; `Docs/Guides/Visualizer_Visual_Tuning.md` |
+| `- [ ] D5.3's formats service` (velocity ruling), `Lead's ruling` blocks of N4.d, N4.e, N4.h, N4.k | design detail | `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`: its existing N4.d, N4.e and N4.k sections, plus the new "Lead rulings moved from `Current_Plan.md`" section (velocity, light-shaft volumes, heightfield sampling) |
+| `- [ ] N4.c Compacted populations` three sub-boxes | duplicate | folded into the one N4.c box (same text, condensed) |
+| `- [ ] N0.6 D6's proof` excused-defect list | owned elsewhere | `Native_Core_N06_N07_Qt_Facts.md` section I; `native/core/python/vk_validation.py` |
+| `### 7.0 Method: production components first` | owned elsewhere | `Docs/Guides/Visualizer_Labs.md`; `Docs/Guides/Visualizer_Visual_Tuning.md` |
+| `- Source implementation candidate (19 Nov` (1.7b, 15 boxes) | design detail / condensed | contract in `Docs/Architecture/Card_Surface_Materials.md` §3.2.1; eight deliverable boxes kept in the plan |
+| `  - The worker process's steady 18-19 %` (8.C by-function breakdown) | changelog | conclusion kept; sampler evidence paths `20261212_8c_worker_stacks*` history only |
+| `- [ ] The context menu's Pause row and the Pause glyph take `PauseOwne` | duplicate (pointer; the Pause row box is in the QoL Context Menu pill, the glyph in the overlay glyph box) | QoL round boxes |
+| `  - [ ] Locate the capture step's 4x cost on Vulkan at 4K on a quiet G` | changelog (condensed) | history only |
+| `  - [ ] A real loss injection cannot reach:` | changelog (condensed; audit 11 detail stays in Checkpoint_Audits_Nov21.md) | `Docs/Future_Work/Checkpoint_Audits_Nov21.md` |
+| `  - [ ] **Semantic completeness alongside unification` .. `Regenerate curated themes` (M4 design sub-boxes) | design detail | `Docs/Architecture/Settings_Theme_Architecture.md`, "M4 Unified Appearance Theme: planned design detail"; five condensed boxes kept in the plan |
+| `- [ ] State that leaks between tests in one process` (seven cases) | design detail / owned elsewhere | `Docs/TestSuite.md`, "State that leaks between tests in one process"; one condensed box kept |
+| `- [ ] The context menu's Pause row and the Pause glyph take` | duplicate | the QoL Context Menu pill's Pause row box and the overlay glyph box |

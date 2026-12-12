@@ -1,13 +1,18 @@
 # Settings Theme Architecture
 
-Expansion persistence follows the [single-current-context Settings bucket contract](Settings_Bucket_Persistence_Contract.md).
-Connector rails show that hierarchy; they do not own its stored editing path.
+Expansion persistence follows the [single-current-context Settings bucket
+contract](Settings_Bucket_Persistence_Contract.md). Connector rails show that hierarchy; they do not own its stored
+editing path.
 
-Durable contract for the QWidget Settings theme system, native backdrop ownership and theme authoring. This document owns the current Settings-theme architecture. Historical investigation belongs under `Docs/Historical_Bugs/`; temporary theme migration notes do not override this contract.
+Durable contract for the QWidget Settings theme system, native backdrop ownership and theme authoring. This document
+owns the current Settings-theme architecture. Historical investigation belongs under `Docs/Historical_Bugs/`; temporary
+theme migration notes do not override this contract.
 
 ## Product boundary
 
-Settings remains a frameless QWidget/QDialog surface. The top-level Settings widget uses `WA_TranslucentBackground`; on Windows Qt presents that top-level as a layered HWND. Theme implementation must therefore preserve the composition contract that has been physically validated on this actual window architecture.
+Settings remains a frameless QWidget/QDialog surface. The top-level Settings widget uses `WA_TranslucentBackground`; on
+Windows Qt presents that top-level as a layered HWND. Theme implementation must therefore preserve the composition
+contract that has been physically validated on this actual window architecture.
 
 The theme stack is deliberately split by responsibility:
 
@@ -47,23 +52,22 @@ surface overrides keep this shared foreground rule. An inherited Windows palette
 on a light semantic surface. This adds no theme field, watcher, surface adjustment or shadow override.
 
 `ui/theme_semantics.py` derives light-palette admission from existing semantic foreground/surface roles; it stores no
-theme state. `ui/theme_typography.py` copies authored fonts and adds a real weight increment for light palettes.
-Jost uses a private variable family with explicit `wght`, retaining the original static family for dark matching;
-other variable families retain their axes, and static families use their nearest stronger installed face.
-Settings applies the reversible policy through existing root/shared/lazy style edges, including tooltips. Quick
-uses the generation-owned notifying typography input and shared text primitives. The retained display generation
-(Dashboard and ordinary saver) receives a resolved Widget-theme commit at the Settings exit through its scene owners, and
-the exit's renewal admits the family cards fresh with it; the older stop-and-restart route still constructs a fresh
-factory. See `Docs/Contracts.md` and the readiness document's current Widget-theme boundary.
-No extra theme watcher or frame-time font scan exists.
+theme state. `ui/theme_typography.py` copies authored fonts and adds a real weight increment for light palettes. Jost
+uses a private variable family with explicit `wght`, retaining the original static family for dark matching; other
+variable families retain their axes, and static families use their nearest stronger installed face. Settings applies the
+reversible policy through existing root/shared/lazy style edges, including tooltips. Quick uses the generation-owned
+notifying typography input and shared text primitives. The retained display generation (Dashboard and ordinary saver)
+receives a resolved Widget-theme commit at the Settings exit through its scene owners, and the exit's renewal admits the
+family cards fresh with it; the older stop-and-restart route still constructs a fresh factory. See `Docs/Contracts.md`
+and the readiness document's current Widget-theme boundary. No extra theme watcher or frame-time font scan exists.
 Repeated projection must not accumulate weight, replace the stored font choice or change dark glyph pixels.
 
 Runtime text/header-logo shadow softness is an explicit global Settings choice,
 `widgets.shadows.soft_text_on_light_themes`, projected once through the existing family styles. It keeps text shadows
 enabled under the existing master, signed offsets and opacity. `SoftShadowEffect` supplies one fixed-kernel diffuse
 profile, applied to half-resolution shadow-only captures; header logos reuse their existing effect layer. It does not
-blur foreground text or alter card backgrounds. Dark palettes and an unchecked modifier retain their original hard
-path. Settings-window theme-authored `ShadowStyle` values are unchanged. See the shadow authority in `Docs/Contracts.md`.
+blur foreground text or alter card backgrounds. Dark palettes and an unchecked modifier retain their original hard path.
+Settings-window theme-authored `ShadowStyle` values are unchanged. See the shadow authority in `Docs/Contracts.md`.
 
 ## Borderless and shared controls
 
@@ -88,7 +92,8 @@ Borderless button treatment. Current visual acceptance debt is tracked only in `
 A complete `.srtheme` owns:
 
 - `backdrop.mode`: `off`, `acrylic`, `glass`, `frosted`, `mica` or `smoked`;
-- `backdrop.tint`: material tint recipe payload; retained in the schema for all modes, but Glass does not apply it. The tinted materials need non-zero alpha. Frosted, Mica and Smoked derive their material tint from it
+- `backdrop.tint`: material tint recipe payload; retained in the schema for all modes, but Glass does not apply it. The
+  tinted materials need non-zero alpha. Frosted, Mica and Smoked derive their material tint from it
   (`NativeBackdropStyle.native_tint`, renderer constants in `ui/settings_theme_spec.py`): Frosted mixes it halfway to
   white at a heavier strength (a milky haze), Mica keeps it near-solid (the wallpaper only faintly through), Smoked
   desaturates and darkens it. They are the card materials' family (`Card_Surface_Materials.md` 3.5) on the Settings
@@ -97,15 +102,28 @@ A complete `.srtheme` owns:
 - the complete semantic Settings shadow-role map;
 - the complete semantic gradient-role map.
 
-`ui/settings_theme_io.py` admits a file whole or rejects it whole. Current parsing is schema-v6-only after the explicit `ui.settings_theme_input_compat` boundary has promoted an exact supported schema-v5 user file. Unknown/missing roles, wrong format/schema or invalid values do not partially merge into a theme. Compiled Default Dark remains the unconditional no-file/failure fallback.
+`ui/settings_theme_io.py` admits a file whole or rejects it whole. Current parsing is schema-v6-only after the explicit
+`ui.settings_theme_input_compat` boundary has promoted an exact supported schema-v5 user file. Unknown/missing roles,
+wrong format/schema or invalid values do not partially merge into a theme. Compiled Default Dark remains the
+unconditional no-file/failure fallback.
 
-Schema v6 owns `about.art.liquid`, the Settings-only colour authority for the explicitly masked liquid/background field in `:/srpss/branding/about/Logo.png` and `:/srpss/branding/about/Shoogle300W.png` (sources in `ui/assets/branding/about/`). The companion masks preserve source shading/alpha and leave bubbles, text, outlines, fish shading and drop shadows untouched. New theme generation may seed `about.art.liquid` from `chrome.outer_border` RGB, but these are **independently operator-editable artistic roles** after authoring. Never assert all current themes match one another or pin a named theme's current palette. The role remains explicit/editable in Theme Foundry, not a second runtime inheritance mechanism. Supported schema-v5 user themes are admitted only by `ui.settings_theme_input_compat`: the v5 colour-role set must be exact, then `about.art.liquid` is seeded from `chrome.outer_border` RGB at full alpha and the payload becomes v6 before strict current parsing. No arbitrary missing/unknown role is default-merged.
+Schema v6 owns `about.art.liquid`, the Settings-only colour authority for the explicitly masked liquid/background field
+in `:/srpss/branding/about/Logo.png` and `:/srpss/branding/about/Shoogle300W.png` (sources in
+`ui/assets/branding/about/`). The companion masks preserve source shading/alpha and leave bubbles, text, outlines, fish
+shading and drop shadows untouched. New theme generation may seed `about.art.liquid` from `chrome.outer_border` RGB, but
+these are **independently operator-editable artistic roles** after authoring. Never assert all current themes match one
+another or pin a named theme's current palette. The role remains explicit/editable in Theme Foundry, not a second
+runtime inheritance mechanism. Supported schema-v5 user themes are admitted only by `ui.settings_theme_input_compat`:
+the v5 colour-role set must be exact, then `about.art.liquid` is seeded from `chrome.outer_border` RGB at full alpha and
+the payload becomes v6 before strict current parsing. No arbitrary missing/unknown role is default-merged.
 
-The persisted theme selection is resolved and validated before first Settings construction. Persistence must never deliberately flash Default Dark before a valid saved custom theme.
+The persisted theme selection is resolved and validated before first Settings construction. Persistence must never
+deliberately flash Default Dark before a valid saved custom theme.
 
 ## Theme file storage / packaged path authority
 
-Settings Themes and the current Widget Themes (colours plus an optional card material) share one durable **theme root** rather than inventing separate installation trees.
+Settings Themes and the current Widget Themes (colours plus an optional card material) share one durable **theme root**
+rather than inventing separate installation trees.
 
 Installed/frozen Windows builds use the same stable ProgramData base used by other SRPSS curated/runtime assets:
 
@@ -130,9 +148,9 @@ Source/development resolution mirrors that hierarchy:
 ```
 
 `ui/settings_theme_paths.py` owns this resolved-root policy. Frozen/installed builds resolve directly to the stable
-ProgramData theme root above, including Diagnostic; source/dev builds resolve the repository `themes` tree. Installer scripts seed the same
-ProgramData tree from the bundled curated pack, matching the existing preset-seeding model. Do not reintroduce a frozen
-build placeholder or teach `settings_theme_catalog.py` to merge multiple roots.
+ProgramData theme root above, including Diagnostic; source/dev builds resolve the repository `themes` tree. Installer
+scripts seed the same ProgramData tree from the bundled curated pack, matching the existing preset-seeding model. Do not
+reintroduce a frozen build placeholder or teach `settings_theme_catalog.py` to merge multiple roots.
 
 Resolution rules:
 
@@ -147,32 +165,53 @@ Resolution rules:
    `%ProgramData%\SRPSS\themes\widgets\Custom.srwtheme`;
 8. compiled Default Dark remains the unconditional Settings fallback even if the external directory is absent/invalid.
 
-Widget Theme palette roles are runtime **baseline/defaults** rather than a writer that erases existing per-family `widgets.<family>.card.*` settings. Explicit family card values win for that family; the Context Menu consumes Widget Theme values directly because it has no family layer. This precedence is independent of the shared filesystem root.
+Widget Theme palette roles are runtime **baseline/defaults** rather than a writer that erases existing per-family
+`widgets.<family>.card.*` settings. Explicit family card values win for that family; the Context Menu consumes Widget
+Theme values directly because it has no family layer. This precedence is independent of the shared filesystem root.
 
-Widget Theme schema v3 separates a strict core card/context role set from a sparse optional semantic vocabulary. Specialized roles may be omitted and inherit through `ui/widget_visual_roles.py`: exact role -> semantic parent -> runtime `local.*` current value -> preserved fallback, with an intentional family override above the theme when one exists. `local.*` roles are never file/persistence data. This is the approved mechanism for separators, panels, gradients, branded headers, Media controls and similar visual-only detail; do not encode those fallbacks independently in each widget and do not make every optional role mandatory in every `.srwtheme`. The resolver vocabulary is intentionally larger than the Settings GUI. **Branded Header Fill/Text/Border are no longer per-family Settings palettes:** shared `header.*` semantics own them, with `Header Fill` exposed once in `Widgets -> General -> Style Overrides`. Durable specialized family overrides such as Media Seek/Volume may remain where they represent a genuinely useful family contract. Retired family header fields are compatibility inputs only until their deletion horizon; they are not permission to recreate hidden header authority.
+Widget Theme schema v3 separates a strict core card/context role set from a sparse optional semantic vocabulary.
+Specialized roles may be omitted and inherit through `ui/widget_visual_roles.py`: exact role -> semantic parent ->
+runtime `local.*` current value -> preserved fallback, with an intentional family override above the theme when one
+exists. `local.*` roles are never file/persistence data. This is the approved mechanism for separators, panels,
+gradients, branded headers, Media controls and similar visual-only detail; do not encode those fallbacks independently
+in each widget and do not make every optional role mandatory in every `.srwtheme`. The resolver vocabulary is
+intentionally larger than the Settings GUI. **Branded Header Fill/Text/Border are no longer per-family Settings
+palettes:** shared `header.*` semantics own them, with `Header Fill` exposed once in
+`Widgets -> General -> Style Overrides`. Durable specialized family overrides such as Media Seek/Volume may remain where
+they represent a genuinely useful family contract. Retired family header fields are compatibility inputs only until
+their deletion horizon; they are not permission to recreate hidden header authority.
 
 Widget Theme implementation should follow the same one-root principle and keep its own built-in/default-safe behavior as
 defined by the Widget Theme contract. Theme selection IDs remain portable and must not encode absolute ProgramData/repo
-paths. A real `.srwtheme` file is produced only by explicit import/export/authoring flow, not as a side effect of changing
-a runtime swatch.
+paths. A real `.srwtheme` file is produced only by explicit import/export/authoring flow, not as a side effect of
+changing a runtime swatch.
 
 ### Settings / Widget Theme linking
 
-Settings Themes and Widget Themes are independently selectable palettes with an optional **bidirectional stable-ID link**.
-The link is one persisted relationship state and is surfaced on both theme pages with the same lock/unlock affordance.
+Settings Themes and Widget Themes are independently selectable palettes with an optional **bidirectional stable-ID
+link**. The link is one persisted relationship state and is surfaced on both theme pages with the same lock/unlock
+affordance.
 
 While linked:
 
 - selecting a Settings Theme selects and persists its explicitly paired Widget Theme;
 - selecting a Widget Theme selects and persists its explicitly paired Settings Theme;
-- pairing is resolved only through stable metadata IDs (`linked_settings_theme_id` and the catalogue reverse lookup), never
-  through display-name matching;
+- pairing is resolved only through stable metadata IDs (`linked_settings_theme_id` and the catalogue reverse lookup),
+  never through display-name matching;
 - an unpaired theme or settings-persisted Widget `Custom` snapshot cannot silently break the relationship; the user must
   switch to Independent first.
 
-While independent, either catalogue may change without mutating the other. Card Surface/Card Border/Header Fill edits that create Widget `Custom` therefore also require/produce an independent Widget-theme state rather than inventing a synthetic Settings counterpart.
+While independent, either catalogue may change without mutating the other. Card Surface/Card Border/Header Fill edits
+that create Widget `Custom` therefore also require/produce an independent Widget-theme state rather than inventing a
+synthetic Settings counterpart.
 
-`Widgets -> General -> Style Overrides` is the single ordinary-widget shared styling surface: Card Surface, Card Border and Header Fill are theme-authoring edits that fork the full resolved palette to Widget `Custom`; **Reset All Colours to Theme** explicitly normalizes ordinary family colour/card-alpha compatibility overrides back to canonical Inherit values; Card Border Width and Surface Material (`Docs/Architecture/Card_Surface_Materials.md`) are global style values outside Widget Theme schema. The reset is operator-invoked, never a startup migration, and excludes Visualizer-authored colours. Runtime Widget Themes are colour/semantic bundles only; Settings-window Glass/Acrylic remains a separate native-window concern.
+`Widgets -> General -> Style Overrides` is the single ordinary-widget shared styling surface: Card Surface, Card Border
+and Header Fill are theme-authoring edits that fork the full resolved palette to Widget `Custom`; **Reset All Colours to
+Theme** explicitly normalizes ordinary family colour/card-alpha compatibility overrides back to canonical Inherit
+values; Card Border Width and Surface Material (`Docs/Architecture/Card_Surface_Materials.md`) are global style values
+outside Widget Theme schema. The reset is operator-invoked, never a startup migration, and excludes Visualizer-authored
+colours. Runtime Widget Themes are colour/semantic bundles only; Settings-window Glass/Acrylic remains a separate
+native-window concern.
 
 Hydrated Feeds, Steam-card and System Stats savers project their base payload from current stored values restricted to
 canonical default keys, then replace the controls the page actually owns. Supported unexposed local styling therefore
@@ -181,25 +220,43 @@ explicit Reset All Colours and imports remain authoritative because the base is 
 Reset membership derives from the canonical widget-family catalogue, including disabled families and every Clock,
 Feeds, Steam and System Stats member. Visualizer-authored colours remain excluded; no second family list is maintained.
 
-The curated catalogue contains Settings themes and deterministic Widget mirrors, including genuinely light/white-adjacent themes and silver/metal themes (catalogue discovery owns membership and count).
+The curated catalogue contains Settings themes and deterministic Widget mirrors, including genuinely
+light/white-adjacent themes and silver/metal themes (catalogue discovery owns membership and count).
 
 **Materials and light themes (operator, 8 Nov 2026).** A theme's material is the window's base, not decoration under an
-opaque shell: `window.dialog_glass` stays under half opacity on every theme with a material. Light themes carry a
-tinted pale material (Frosted or Mica): over untinted Glass a dark desktop shows through, so dark text could only stay
-legible by making the shell nearly opaque, which hid the material entirely (the light themes' "no material at all").
-Every text role of a light theme and of every Frosted/Mica/Smoked theme holds 4.5:1 small / 3:1 large over its
-surface stack, over its material, over a black and a white desktop (`tools/theme_legibility.py`; compositing is
-affine in the desktop colour, so those two bound every wallpaper). Bar:
-`tests/test_theme_material_legibility_contract.py`. Dark themes on untinted Glass or a light Acrylic tint do not
-meet that bar over a bright wallpaper; that is recorded in `Current_Plan.md`, not hidden. Mirrors use the same stable-ID projection authority as the original pack. Dark-text light/light-metal Widget mirrors also establish a high-opacity light runtime card floor because, unlike the Settings HWND, runtime cards sit directly over arbitrary wallpaper. Regeneration must remain deterministic; mirrors change only when their semantic source/mapping intentionally changes.
+opaque shell: `window.dialog_glass` stays under half opacity on every theme with a material. Light themes carry a tinted
+pale material (Frosted or Mica): over untinted Glass a dark desktop shows through, so dark text could only stay legible
+by making the shell nearly opaque, which hid the material entirely (the light themes' "no material at all"). Every text
+role of a light theme and of every Frosted/Mica/Smoked theme holds 4.5:1 small / 3:1 large over its surface stack, over
+its material, over a black and a white desktop (`tools/theme_legibility.py`; compositing is affine in the desktop
+colour, so those two bound every wallpaper). Bar: `tests/test_theme_material_legibility_contract.py`. Dark themes on
+untinted Glass or a light Acrylic tint do not meet that bar over a bright wallpaper; that is recorded in
+`Current_Plan.md`, not hidden. Mirrors use the same stable-ID projection authority as the original pack. Dark-text
+light/light-metal Widget mirrors also establish a high-opacity light runtime card floor because, unlike the Settings
+HWND, runtime cards sit directly over arbitrary wallpaper. Regeneration must remain deterministic; mirrors change only
+when their semantic source/mapping intentionally changes.
 
 ## Planned M4 unified Appearance Theme (after border M3, before SMP)
 
-**Future design, not yet the current runtime.** The two Settings/Widget catalogues, `.srtheme`/`.srwtheme` and their Linked/Independent selector described above are transitional. Current Plan 1B.8 M4 replaces these **after** M3's material-aware border ring is accepted, **before** SMP M0. The long-term system has ONE authored Appearance Theme, one catalogue and one selected theme ID, with independently assignable `settings.*`, `widgets.*` and later SMP semantic scopes. Its actual native Windows Settings and retained Qt Quick widget rendering projections stay separate; neither invents backdrop pixels to imitate glass.
+**Future design, not yet the current runtime.** The two Settings/Widget catalogues, `.srtheme`/`.srwtheme` and their
+Linked/Independent selector described above are transitional. Current Plan 1B.8 M4 replaces these **after** M3's
+material-aware border ring is accepted, **before** SMP M0. The long-term system has ONE authored Appearance Theme, one
+catalogue and one selected theme ID, with independently assignable `settings.*`, `widgets.*` and later SMP semantic
+scopes. Its actual native Windows Settings and retained Qt Quick widget rendering projections stay separate; neither
+invents backdrop pixels to imitate glass.
 
-Theme-authored semantic controls include surface material/colour and **surface transparency bias** (neutral 0), border-surface material/colour and **border transparency bias** (neutral 0), **border thickness**, and **four-corner curvature** (correct inner/outer relationship), plus other existing palettes and typography. A neutral user Style Override inherits the authored theme value rather than cancelling it; a nonzero user adjustment applies relative to that baseline once. Preserve useful family-specific settings and existing contrast rules.
+Theme-authored semantic controls include surface material/colour and **surface transparency bias** (neutral 0),
+border-surface material/colour and **border transparency bias** (neutral 0), **border thickness**, and **four-corner
+curvature** (correct inner/outer relationship), plus other existing palettes and typography. A neutral user Style
+Override inherits the authored theme value rather than cancelling it; a nonzero user adjustment applies relative to that
+baseline once. Preserve useful family-specific settings and existing contrast rules.
 
-Curated theme pairs can be regenerated into the new single schema without byte-preserving the originals or maintaining the old mirror catalogue indefinitely. Protect user-created files and Custom state via one-time import/backup with diagnostics and safe fallback. SMP Skin ZIPs are an optional SECOND presentation layer, scoped to supported and user-enabled targets only, not a third global theme. Normal Settings/ordinary widgets remain fully themeable even where skin artwork is unsupported. The full visual authoring Studio is SMP M10, not another theme-engine unification milestone. Design: SMP document 05.
+Curated theme pairs can be regenerated into the new single schema without byte-preserving the originals or maintaining
+the old mirror catalogue indefinitely. Protect user-created files and Custom state via one-time import/backup with
+diagnostics and safe fallback. SMP Skin ZIPs are an optional SECOND presentation layer, scoped to supported and
+user-enabled targets only, not a third global theme. Normal Settings/ordinary widgets remain fully themeable even where
+skin artwork is unsupported. The full visual authoring Studio is SMP M10, not another theme-engine unification
+milestone. Design: SMP document 05.
 
 
 ## Planned live-Settings lifecycle (23 Nov 2026, after M4 and Theme Studio)
@@ -242,21 +299,25 @@ material calibration; Glass gains density; Smoked reduces dark surfaces only. St
 Interaction fills retain their authored state distinction and receive the same mapping at their own layer.
 
 The same module owns the actual text/surface stack map used by the analytic legibility tool. After density is resolved,
-semantic ink keeps its authored RGB when raising ink alpha suffices; otherwise the smallest readable mix toward either black or white preserves hue and seeks the role's contrast bar.
-Runtime material cards with dark ink use the same order against their bounded panel (density capped at this
-calibration of the card's own surface; `SurfaceContrast.legibleInk`, `Card_Surface_Materials.md` 3.3 "Dark ink"):
-the surface keeps its density and the ink is corrected.
-Encoded ink brightness alone does not choose polarity; the actual composed locations do.
-Mode buttons resolve checked and hover ink separately against those states, including styled subsection parents;
-a state ink alone may cross to the opposite pole, and only when its own pole cannot read and the result lies beyond
-every location (R-186: a dark checked fill under dark mode text);
-the lock icon consumes the same checked/hover ink, with checked precedence. State inks are cached derivatives, never extra authored tokens. Faint 10–11px tertiary/helper ink reserves
-0.3 contrast headroom above 4.5 for actual antialiasing; mode-state ink reserves 5.1 for its small geometric icon/text. The disabled action text (`control.ghost_action.disabled_text`, a disabled button's label) holds a 3:1 floor (`DISABLED_TEXT_FLOOR`) over the button fill under the group, subsection and sidebar parents, polarity kept and well below the enabled 4.5:1: the authored role is a dim ink at low alpha, which read 1.3-1.75:1 in about 70 of the 100 shipped themes (7 Dec survey); like the other inks, an Off theme without an adjustment stays authoring identity. No extra panel density is invented when a very
-transparent stack cannot meet a conservative desktop bound. Native pixel evidence remains necessary for actual ink,
-blur and layered-window composition; the analytic model cannot prove every painted glyph or native AA sample.
-`SettingsThemeSpec.material_tint()` exposes the cached material tint, and `window_surface()` composes the existing
-window role over that tint once. `native_backdrop_request()` selects the existing untinted Accent state-3 blur for
-every enabled Settings material. This avoids Acrylic state 4's observed alpha-insensitive luminosity on light tints;
+semantic ink keeps its authored RGB when raising ink alpha suffices; otherwise the smallest readable mix toward either
+black or white preserves hue and seeks the role's contrast bar. Runtime material cards with dark ink use the same order
+against their bounded panel (density capped at this calibration of the card's own surface; `SurfaceContrast.legibleInk`,
+`Card_Surface_Materials.md` 3.3 "Dark ink"): the surface keeps its density and the ink is corrected. Encoded ink
+brightness alone does not choose polarity; the actual composed locations do. Mode buttons resolve checked and hover ink
+separately against those states, including styled subsection parents; a state ink alone may cross to the opposite pole,
+and only when its own pole cannot read and the result lies beyond every location (R-186: a dark checked fill under dark
+mode text); the lock icon consumes the same checked/hover ink, with checked precedence. State inks are cached
+derivatives, never extra authored tokens. Faint 10–11px tertiary/helper ink reserves 0.3 contrast headroom above 4.5 for
+actual antialiasing; mode-state ink reserves 5.1 for its small geometric icon/text. The disabled action text
+(`control.ghost_action.disabled_text`, a disabled button's label) holds a 3:1 floor (`DISABLED_TEXT_FLOOR`) over the
+button fill under the group, subsection and sidebar parents, polarity kept and well below the enabled 4.5:1: the
+authored role is a dim ink at low alpha, which read 1.3-1.75:1 in about 70 of the 100 shipped themes (7 Dec survey);
+like the other inks, an Off theme without an adjustment stays authoring identity. No extra panel density is invented
+when a very transparent stack cannot meet a conservative desktop bound. Native pixel evidence remains necessary for
+actual ink, blur and layered-window composition; the analytic model cannot prove every painted glyph or native AA
+sample. `SettingsThemeSpec.material_tint()` exposes the cached material tint, and `window_surface()` composes the
+existing window role over that tint once. `native_backdrop_request()` selects the existing untinted Accent state-3 blur
+for every enabled Settings material. This avoids Acrylic state 4's observed alpha-insensitive luminosity on light tints;
 Qt owns the controllable tint and haze. Glass has no material tint and retains its untinted primitive; Normal remains
 Off. The raw `NativeBackdropStyle.native_tint()` recipe and authoring files remain unchanged.
 
@@ -279,11 +340,14 @@ Glass/Acrylic/Frosted/Mica/Smoked
     -> remaining semantic Qt surfaces compose above it
 ```
 
-`ACCENT_ENABLE_BLURBEHIND` is the undocumented AccentPolicy state used through `SetWindowCompositionAttribute`. It is **not** the documented `DwmEnableBlurBehindWindow` API. Windows documentation about the latter must not be used to declare AccentPolicy state 3 equivalent, obsolete or unsupported.
+`ACCENT_ENABLE_BLURBEHIND` is the undocumented AccentPolicy state used through `SetWindowCompositionAttribute`. It is
+**not** the documented `DwmEnableBlurBehindWindow` API. Windows documentation about the latter must not be used to
+declare AccentPolicy state 3 equivalent, obsolete or unsupported.
 
 ### Glass visual ownership
 
-Glass is intentionally untinted at the native layer. A Glass theme obtains its appearance from the semantic Qt layers painted over state-3 blur:
+Glass is intentionally untinted at the native layer. A Glass theme obtains its appearance from the semantic Qt layers
+painted over state-3 blur:
 
 - `window.dialog_glass` controls the outer semantic surface;
 - title bar, sidebar, navigation, panels, lists, buttons and other role alpha values compose above it;
@@ -293,17 +357,19 @@ Do not make Glass opacity by inventing a hidden native tint or by changing the n
 
 ## Live Settings-root QObject lifetime
 
-`ui/settings_theme.py` keeps registered Settings roots in a Python `WeakSet`, but **Python wrapper lifetime is not C++ QObject
-lifetime under PySide**. A `SettingsDialog` wrapper can remain weak-referenceable after Qt has deleted the underlying C++
-object. Theme publication must therefore validate each registered root with Shiboken before applying QSS.
+`ui/settings_theme.py` keeps registered Settings roots in a Python `WeakSet`, but **Python wrapper lifetime is not C++
+QObject lifetime under PySide**. A `SettingsDialog` wrapper can remain weak-referenceable after Qt has deleted the
+underlying C++ object. Theme publication must therefore validate each registered root with Shiboken before applying QSS.
 
 Required transaction behavior:
 
-- an invalid/deleted QObject wrapper is stale ownership debris: prune it from the registry and continue publishing the theme;
+- an invalid/deleted QObject wrapper is stale ownership debris: prune it from the registry and continue publishing the
+  theme;
 - if a `RuntimeError` occurs and Shiboken confirms the target became invalid, prune it and continue;
 - a renderer failure from a still-valid Settings root is **not** stale ownership and must remain fatal so
   `settings_theme_runtime.py` can roll the theme transaction back;
-- do not solve stale wrappers by weakening all renderer errors, retry timers, event-loop pumping or asynchronous QSS replay.
+- do not solve stale wrappers by weakening all renderer errors, retry timers, event-loop pumping or asynchronous QSS
+  replay.
 
 This distinction is important for native Glass/Acrylic as well as QSS. A stale root-QSS listener must not abort theme
 publication before the live native-backdrop listeners receive the committed theme.
@@ -317,7 +383,8 @@ The native mode is stateful but simple. Avoid compositor churn.
 - Off -> material: install state 3 once.
 - Repeated Off is cached even though the adapter returns False to mean no material is active.
 
-No post-show retries, zero-delay timers, stylesheet replay, event-loop pumping or repeated native calls are part of this contract.
+No post-show retries, zero-delay timers, stylesheet replay, event-loop pumping or repeated native calls are part of this
+contract.
 
 The mode -> AccentPolicy mapping is one function, `core/windows/dwm_blur.py:apply_backdrop`, called by Settings'
 backdrop owner and by the Visualizer Studio's frameless window (`ui/studio/surface.py`), which carries the active
@@ -357,15 +424,21 @@ The following were investigated and are **not** current implementation options:
 - native-then-QSS replay ordering;
 - near-clear state-4 Acrylic as a fake Glass underlay.
 
-The system-backdrop path accepted DWM writes/readbacks but failed to compose reliably on first startup. The near-clear state-4 experiment produced an opaque black Settings surface. The physically accepted solution is state-3 Glass on the same AccentPolicy family as Acrylic.
+The system-backdrop path accepted DWM writes/readbacks but failed to compose reliably on first startup. The near-clear
+state-4 experiment produced an opaque black Settings surface. The physically accepted solution is state-3 Glass on the
+same AccentPolicy family as Acrylic.
 
-A future move to DWM system backdrops is an **architecture change**, not a theme tweak. It requires a deliberate non-layered/native-host presentation design and fresh physical proof before this contract changes.
+A future move to DWM system backdrops is an **architecture change**, not a theme tweak. It requires a deliberate
+non-layered/native-host presentation design and fresh physical proof before this contract changes.
 
 ## Semantic QSS ownership
 
-`ui/settings_theme_qss.py` is the central colour serializer. Opaque semantic values may render as compact hex; translucent values must retain integer 0-255 alpha in Qt `rgba(...)` syntax.
+`ui/settings_theme_qss.py` is the central colour serializer. Opaque semantic values may render as compact hex;
+translucent values must retain integer 0-255 alpha in Qt `rgba(...)` syntax.
 
-`ui/settings_theme.py`, `ui/tabs/shared_styles.py` and component renderers own selector/geometry application while ThemeSpec owns visual values. Typography, spacing, radii, dimensions and behavior stay renderer-owned unless deliberately promoted into the schema.
+`ui/settings_theme.py`, `ui/tabs/shared_styles.py` and component renderers own selector/geometry application while
+ThemeSpec owns visual values. Typography, spacing, radii, dimensions and behavior stay renderer-owned unless
+deliberately promoted into the schema.
 
 The rounded Settings outer edge remains renderer-owned: its geometry and painter live in
 `ui/settings_window_edge.py` (`paint_forged_window_edge`), called by Settings' `ForgedWindowEdgeOverlay` and by the
@@ -415,8 +488,9 @@ Offscreen captures prove the painter and the Studio shell but cannot close this 
 profile and controlled backgrounds; never substitute its offscreen functional checks for those pixels. The rejected
 logical-mask and post-Accent physical-region evidence of 9 Nov is under
 `.artifacts/evidence/settings/native_outer_border/` (`20261109_border_before`, `20261109_border_candidate`,
-`20261109_region_diagnostic`, `20261109_physical_region_diagnostic`). [Microsoft's rounded-corner guidance](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners)
-also excludes per-pixel alpha layering and window regions from system rounding, including the opt-in API.
+`20261109_region_diagnostic`, `20261109_physical_region_diagnostic`). [Microsoft's rounded-corner
+guidance](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) also excludes
+per-pixel alpha layering and window regions from system rounding, including the opt-in API.
 
 ### Native corner measurements (11 Nov 2026, plan 1B.9)
 
@@ -457,14 +531,14 @@ The Studio is proven off-screen (`20261111_offscreen_see_through`, a never-shown
 corner alpha outside the border is 1 where it was 255. Its native capture never showed the Quick scene (the window
 rectangle composited only the material, and one capture hung), so the Studio has no native corner evidence yet.
 
-Settings shadows remain under `ui/widgets/control_shadow.py`; ThemeSpec supplies their semantic visual parameters. Runtime screensaver widget shadow authority is separate.
-A control's body cast (`_BodyShadowEffect`) draws the control through `drawSource` (exact), except inside another
-effect (a `StyledPopup`'s body carries a drop shadow): there `drawSource` renders the widget with its offset applied
-twice, so the pool popup's pills and Order combo were drawn displaced or not at all while their casts stayed in place
-(operator, 7 Dec), and the control is drawn as Qt's own effects draw their source, its device-coordinate pixmap under
-an identity transform. The popup
-body (`PopupSurface`) paints `popup.container.surface` at full opacity: a popup is its own window with no native
-material behind it, so a translucent body showed the page through it unblurred.
+Settings shadows remain under `ui/widgets/control_shadow.py`; ThemeSpec supplies their semantic visual parameters.
+Runtime screensaver widget shadow authority is separate. A control's body cast (`_BodyShadowEffect`) draws the control
+through `drawSource` (exact), except inside another effect (a `StyledPopup`'s body carries a drop shadow): there
+`drawSource` renders the widget with its offset applied twice, so the pool popup's pills and Order combo were drawn
+displaced or not at all while their casts stayed in place (operator, 7 Dec), and the control is drawn as Qt's own
+effects draw their source, its device-coordinate pixmap under an identity transform. The popup body (`PopupSurface`)
+paints `popup.container.surface` at full opacity: a popup is its own window with no native material behind it, so a
+translucent body showed the page through it unblurred.
 
 Rounded borders on action buttons (every `OutlinedButton` role: compact, standard and the Sources look, each keeping
 its original size), buckets, lists, the content area and popups are painted as one `QPainterPath` stroke
@@ -485,10 +559,10 @@ pill, which reads as a stuck hover in themes that fill it. Navigation pills, mod
 Enable/Disable All actions keep their own theme roles. Only
 warning, error and success popups show a glyph beside the title; a plain question or notice shows its title alone.
 
-Bucket headers (`BucketToggle`, every collapsible bucket in Settings and the wizard) lay out their label exactly as
-Qt's tool-button label does (arrow box `iconSize.width + 4` by the content height, title after it) except that the
-title sits 1 px (normal) or 2 px (large) further from the arrow, because the windows11 down arrow fills its box. The
-size hint grows by the same amount, so a title never clips at any scale. The header padding is renderer geometry defined once in
+Bucket headers (`BucketToggle`, every collapsible bucket in Settings and the wizard) lay out their label exactly as Qt's
+tool-button label does (arrow box `iconSize.width + 4` by the content height, title after it) except that the title sits
+1 px (normal) or 2 px (large) further from the arrow, because the windows11 down arrow fills its box. The size hint
+grows by the same amount, so a title never clips at any scale. The header padding is renderer geometry defined once in
 `ui/settings_theme.py` (its QSS and `BucketToggle` both read it; the renderer never imports widgets).
 
 Expanded bucket children use `BucketTreeBody` (`ui/widgets/bucket_tree.py`) through the shared bucket and Visualizer
@@ -513,26 +587,40 @@ original units through `ui/onboarding/common.py`, including Arrange's readable m
 
 ## `dark.qss` status
 
-`themes/dark.qss` is **retired and physically deleted**. Both runtime loaders are gone after caller-proofing the surviving structure: `ui/settings_theme.py` owns the narrow Settings-root typography/checkbox structural base, `ui/settings_menu_style.py` owns tray-menu structure using ThemeSpec context-menu roles, and the color-picker wrapper owns its residual subsettings chrome. No legacy palette was copied into a replacement monolith.
+`themes/dark.qss` is **retired and physically deleted**. Both runtime loaders are gone after caller-proofing the
+surviving structure: `ui/settings_theme.py` owns the narrow Settings-root typography/checkbox structural base,
+`ui/settings_menu_style.py` owns tray-menu structure using ThemeSpec context-menu roles, and the color-picker wrapper
+owns its residual subsettings chrome. No legacy palette was copied into a replacement monolith.
 
-The permanent rule is simple: never restore `dark.qss`, add a fallback stylesheet loader, or replace it with another monolithic Settings QSS. Surviving structure belongs to narrow renderer/component owners; colour, opacity and shadow semantics belong to `SettingsThemeSpec`. Native backdrop code and forged edge geometry remain separate owners unless an independently proven defect requires change. Acceptance evidence is retained in `Docs/TestSuite.md`; the completed execution diary is not a live architecture document.
+The permanent rule is simple: never restore `dark.qss`, add a fallback stylesheet loader, or replace it with another
+monolithic Settings QSS. Surviving structure belongs to narrow renderer/component owners; colour, opacity and shadow
+semantics belong to `SettingsThemeSpec`. Native backdrop code and forged edge geometry remain separate owners unless an
+independently proven defect requires change. Acceptance evidence is retained in `Docs/TestSuite.md`; the completed
+execution diary is not a live architecture document.
 
 ## Theme Foundry authoring contract
 
-Theme Foundry must consume the current `SettingsThemeSpec` and `ui.settings_theme_io` APIs directly. It may not maintain a private old schema.
+Theme Foundry must consume the current `SettingsThemeSpec` and `ui.settings_theme_io` APIs directly. It may not maintain
+a private old schema.
 
 Required backdrop authoring semantics:
 
 - expose `Off`, `Acrylic`, `Glass`, `Frosted`, `Mica` and `Smoked` as supported schema-v6 modes;
-- tint controls are meaningful only for the tinted materials (Acrylic, Frosted, Mica, Smoked), whose alpha must remain non-zero;
-- Glass must be described as untinted AccentPolicy state-3 blur whose visible colour/opacity comes from semantic Qt surfaces;
+- tint controls are meaningful only for the tinted materials (Acrylic, Frosted, Mica, Smoked), whose alpha must remain
+  non-zero;
+- Glass must be described as untinted AccentPolicy state-3 blur whose visible colour/opacity comes from semantic Qt
+  surfaces;
 - Glass must never be authored as a pale/clear Acrylic recipe;
 - the DWM system-backdrop experiments (Mica/transient window, rejected above) are not selectable theme modes; the
   selectable Mica is the AccentPolicy Acrylic recipe described in the schema section;
 - save only complete themes that strict runtime loading can round-trip;
-- `Save Widget Counterpart…` is an explicit authoring action, not runtime coupling: persist the current Settings theme into the catalogue first so it has a stable `builtin:`/`file:` identity, then generate/save the `.srwtheme` through the same `widget_counterpart_for_settings_theme()` authority used by the curated mirror pack; never duplicate the semantic mapping inside Foundry.
+- `Save Widget Counterpart…` is an explicit authoring action, not runtime coupling: persist the current Settings theme
+  into the catalogue first so it has a stable `builtin:`/`file:` identity, then generate/save the `.srwtheme` through
+  the same `widget_counterpart_for_settings_theme()` authority used by the curated mirror pack; never duplicate the
+  semantic mapping inside Foundry.
 
-Foundry previews are authoring aids, not runtime authorities. The actual Settings window remains the final visual oracle for layered composition.
+Foundry previews are authoring aids, not runtime authorities. The actual Settings window remains the final visual oracle
+for layered composition.
 
 ## Change guardrail
 
@@ -547,24 +635,25 @@ inspect exact current source
 -> update this contract only when the proven architecture changes
 ```
 
-Do not fix a native-material problem by perturbing stylesheet order, and do not fix a QSS-role problem by changing the native compositor.
+Do not fix a native-material problem by perturbing stylesheet order, and do not fix a QSS-role problem by changing the
+native compositor.
 
 ## Shared content-list style
 
 Settings' content lists (both theme catalogues, Sources' Folders and online lists) are `OutlinedListWidget`s bound to
 one style, `shared_styles.SETTINGS_LIST_STYLE` (`apply_settings_list_style`): the list typography (Jost family, one
-size, projected through `settings_typography_qss` like every shared style, so light palettes get the readability
-face) and the row height (`SETTINGS_LIST_ROW_HEIGHT`). Surface, text, hover, selection, padding and radius stay with
-the root `QListWidget` rule in `ui/settings_theme.py`; the frame is painted seam-free. Row delegates draw their text
-with the list's own font (the style's), set no font and synthesise no face; distinctions are semantic (a short ALL
-CAPS tag in `control.list.selected_accent`, as Sources' `JMIT POOL` rows), never a slant. Painted row glyphs (the
-theme star, Sources' status marks) share one stroke width (`theme_list.LIST_GLYPH_STROKE`). Bar:
+size, projected through `settings_typography_qss` like every shared style, so light palettes get the readability face)
+and the row height (`SETTINGS_LIST_ROW_HEIGHT`). Surface, text, hover, selection, padding and radius stay with the root
+`QListWidget` rule in `ui/settings_theme.py`; the frame is painted seam-free. Row delegates draw their text with the
+list's own font (the style's), set no font and synthesise no face; distinctions are semantic (a short ALL CAPS tag in
+`control.list.selected_accent`, as Sources' `JMIT POOL` rows), never a slant. Painted row glyphs (the theme star,
+Sources' status marks) share one stroke width (`theme_list.LIST_GLYPH_STROKE`). Bar:
 `tests/test_settings_list_style_real_dialog.py`. The lists' vertical bar is the theme's, from the same owner
 (`shared_styles._settings_scrollbar_qss`: input-surface track, list-accent handle, no arrow buttons); the filter's
 suggestion popup (`COMBOBOX_POPUP_VIEW_STYLE`) takes the same bar, and so does every tab's scroll area
 (`shared_styles.SCROLL_AREA_STYLE`, bound live through `apply_scroll_area_style`; Guided Setup's pages in Settings
-included). Without it Qt paints the platform style's native bar
-(black and white under Fusion/offscreen, the system's own scheme under Windows 11), which ignores the theme. Active Just Make It Work pools are rows in Sources' list (heading
+included). Without it Qt paints the platform style's native bar (black and white under Fusion/offscreen, the system's
+own scheme under Windows 11), which ignores the theme. Active Just Make It Work pools are rows in Sources' list (heading
 "Pools and Custom Feeds"), an arrow glyph and the `JMIT POOL` tag, with a right-aligned validity mark read from stored
 health (no network, no timer); the style is 12 pt Jost on 32 px rows. Evidence (12 Nov, Sources above Themes at 2x on
 three themes): `.artifacts/evidence/settings/rss_pools/20261111_restyle/`.
@@ -630,4 +719,59 @@ the right of the Linked / Independent button, across the row's free space.
 
 ## Theme sorting (standalone tool)
 
-[Theme Sorter Foundry](../Guides/Theme_Sorter_Foundry.md) previews editable Settings themes on itself and performs explicit paired Widget/Settings theme file rename/delete using `linked_settings_theme_id`. It does not change product theme selection. [Test Durability](../Guides/Test_Durability.md) prevents freezing current curated colours, file names or pack count in tests.
+[Theme Sorter Foundry](../Guides/Theme_Sorter_Foundry.md) previews editable Settings themes on itself and performs
+explicit paired Widget/Settings theme file rename/delete using `linked_settings_theme_id`. It does not change product
+theme selection. [Test Durability](../Guides/Test_Durability.md) prevents freezing current curated colours, file names
+or pack count in tests.
+
+## M4 Unified Appearance Theme: planned design detail
+
+(Moved from `Current_Plan.md` item 1B.8, 12 Dec 2026; the plan keeps one box per deliverable. Status: planned, not
+built.)
+
+- **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
+  inventory](Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
+  independent Settings/widget/fullscreen surfaces, then give missing eligible elements typed roles **where the
+  element genuinely has an authored surface/ink purpose**, especially the Media Control Bar (distinct from the Media
+  card), volume child, branded headers, seekbar track/fill and overlay controls. Seed every new role with the
+  **effective visual value the element renders today**, including existing style overrides, so the default unified
+  theme is visually unchanged unless the operator explicitly requests a change. Preserve fullscreen Now Playing’s
+  two fill-opacity biases as neutral-zero adjustments on the resolved Normal semantic alpha, not new standalone
+  colour authority or preset metadata. Preserve shared renderer/semantic ownership and per-element
+  inheritance/Normal overrides; avoid indiscriminate material passes for decorative lines, tiny fills or
+  already-correct surfaces. Prove baseline parity with before/after pixels before re-authoring aesthetics.
+- **Media application-volume child border thickness becomes semantic at M4 (operator, 19 Nov):** introduce an
+  authored, typed `media.volume.outline.width` thickness role shared by both the vertical track and its filled-level
+  outline, and use the current **2.5 logical px** as the unified-theme baseline. The Widgets → Media → Volume
+  Control **Outline Width** setting, added before M4, must then become an explicit override of that role; an
+  untouched/default value must inherit the theme instead of freezing all users at 2.5 px. Preserve non-default
+  user-authored widths across migration, including zero (intentional no outline). Keep the material-border 20% alpha
+  adjustment and the single-stroke clipping behavior independent of thickness. Confirm round-trip, theme
+  switch/reset, DPI scaling, both alignment sides, Normal/material states and no new renderer or capture.
+- **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
+  border: colour, thickness, surface) has an overarching semantic, and each element (a widget's border, the volume
+  child's outline) may carry an optional sub-semantic that takes authority for that element when provided.
+  - Design check first: resolve the hierarchy once, at theme load and on change, into flat per-element values,
+    so drawing reads one value with no per-frame lookup chain. Record the cost (zero recurring work) and the
+    precedence: element sub-semantic, then role semantic, then theme default, then user Style Override where exposed.
+  - Defaults: no sub-semantic is authored where today's look comes from the role. Where an element differs today,
+    its sub-semantic reproduces that, so the regenerated themes render as now (pixel comparison per theme).
+- **Theme-authored legibility guard per eligible surface:** evaluate a typed semantic on/off (and inheritance
+  precedence) for the guard/legibility panel, resolving theme default -> user Style Override if that component
+  exposes one -> material child, with no duplicate shader or capture. Defaults mirror **current effective
+  per-component states**: the ordinary Media card keeps its guard; the volume child and Media Control Bar do not
+  have theirs restored by accident. Do not apply a global switch that disables guards on unrelated cards or
+  sacrifices necessary contrast; prove light/dark/bright-scene ink accessibility and independently configurable
+  card/child guards.
+- Regenerate curated themes semantically into the new format; preserving old bundled .srtheme/.srwtheme pairs
+  byte-for-byte is not required. Retire the duplicate catalogues/mirror sync after accepted projection. Convert
+  user-authored themes and Custom values in a bounded one-time importer where possible; otherwise back up the
+  originals and report a safe fallback. No silent deletion of personal files. Author the colour fixes in the same pass
+  (theme authoring, no solver change): the accents whose corrected text ink collapses toward the card text (Royal
+  Orchard most, #3e4f2c to #97a08d with 48 % of its colour kept, and Smoke Quartz; Slate Lavender, Tungsten Blues,
+  Lantern Grove and Riviera Dusk keep 61-70 %;
+  `.artifacts/evidence/materials/20261111_m2b/ink_rule/accent_collapse_candidates_3x.png`), the accent as a graphic
+  under 3:1 on eight dark themes (Royal Orchard 1.44, Tungsten Blues 2.27, Lantern Grove 2.32, Slate Lavender 2.35,
+  Smoke Quartz 2.59, Riviera Dusk 2.67, Forest Rose 2.89, Nordic Signal 2.89), and the raw linked Widget Theme roles
+  that fail `tools/theme_legibility.py` (especially widget.accent on widget.panel and header surfaces; its report
+  keeps the failing roles, because runtime ink correction does not make a raw mirror export pass).
