@@ -509,8 +509,11 @@ Checklist
   - Open, not blocking (operator, 12 Dec): retake covered against card at 4K on Display 1 (hidden) once it is back, same
     shape, with the worker's CPU.
   - The worker process's steady 18-19 % of a core in both cases (its logical tick, compute lanes and loopback) is the
-    largest single Visualizer cost now. Split it by thread in the worker process (`tools/cpu_attribution.py` samples
-    only the saver process today) before any cut.
+    largest single Visualizer cost now. Split it by thread in the worker process before any cut:
+    `tools/cpu_attribution.py` now reports every child process of the saver by thread (12 Dec), but unnamed, because
+    Python 3.14 does not name OS threads on Windows. Next: name the project's threads natively at their five start sites
+    (`core/threading/{affinity_lanes,background_tasks,compute_lanes,listener_threads}.py`,
+    `widgets/spotify_visualizer/logical_runtime.py`), one helper, so the split (and WPR, PresentMon) reads names.
   - 8.V's GUI-thread frame cost is Qt's own (see 8.V).
 
   Cadence untouched.

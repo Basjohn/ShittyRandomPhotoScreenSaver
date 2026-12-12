@@ -42,8 +42,9 @@ def parse_window(text: str) -> tuple[float, float]:
     return begin, finish
 
 
-def _native_names() -> dict[int, str]:
-    """Native thread id -> description, for threads Python did not start."""
+def _native_names(process=None) -> dict[int, str]:
+    """Native thread id -> description, for threads Python did not start (``process``: a psutil.Process, default
+    this one; Python 3.14 names its own threads natively, so a child's Python threads are named too)."""
     names: dict[int, str] = {}
     if sys.platform == "win32":
         import ctypes
@@ -58,7 +59,7 @@ def _native_names() -> dict[int, str]:
         if describe is None:
             return names
         describe.argtypes = (wintypes.HANDLE, ctypes.POINTER(ctypes.c_wchar_p))
-        for row in psutil.Process().threads():
+        for row in (process or psutil.Process()).threads():
             handle = kernel32.OpenThread(0x0800, False, row.id)       # THREAD_QUERY_LIMITED_INFORMATION
             if not handle:
                 continue
@@ -71,7 +72,7 @@ def _native_names() -> dict[int, str]:
                     kernel32.LocalFree(ctypes.cast(text, ctypes.c_void_p))
                 kernel32.CloseHandle(handle)
     elif sys.platform.startswith("linux"):
-        for task in Path("/proc/self/task").iterdir():
+        for task in Path(f"/proc/{process.pid if process else 'self'}/task").iterdir():
             try:
                 names[int(task.name)] = (task / "comm").read_text(encoding="utf-8").strip()
             except (OSError, ValueError):
@@ -79,11 +80,40 @@ def _native_names() -> dict[int, str]:
     return names
 
 
-def thread_cpu() -> dict[int, float]:
-    """Native thread id -> CPU seconds so far (user + system)."""
+def thread_cpu(process=None) -> dict[int, float]:
+    """Native thread id -> CPU seconds so far (user + system); ``process`` a psutil.Process, default this one."""
     import psutil
 
-    return {row.id: row.user_time + row.system_time for row in psutil.Process().threads()}
+    return {row.id: row.user_time + row.system_time for row in (process or psutil.Process()).threads()}
+
+
+def child_cpu() -> dict[int, tuple[object, dict[int, float]]]:
+    """Every child process of the saver (the engine worker, the Feeds parser): pid -> (process, its thread CPU)."""
+    import psutil
+
+    found = {}
+    for child in psutil.Process().children(recursive=True):
+        try:
+            found[child.pid] = (child, thread_cpu(child))
+        except (psutil.Error, OSError):
+            continue
+    return found
+
+
+def child_report(start: dict, end: dict, names: dict[int, dict[int, str]], labels: dict[int, str],
+                 wall_s: float) -> list[dict]:
+    """Per child process alive at START and END: its CPU % of one core by thread over the window."""
+    rows = []
+    for pid in sorted(set(start) & set(end)):
+        before, after = start[pid], end[pid]
+        threads = [{"tid": tid, "name": names.get(pid, {}).get(tid, ""),
+                    "cpu_pct": round(100.0 * max(0.0, after[tid] - before[tid]) / wall_s, 2) if wall_s > 0 else 0.0}
+                   for tid in sorted(set(before) & set(after))]
+        threads.sort(key=lambda row: row["cpu_pct"], reverse=True)
+        rows.append({"pid": pid, "label": labels.get(pid, ""), "threads": threads,
+                     "total_cpu_pct": round(sum(row["cpu_pct"] for row in threads), 2)})
+    rows.sort(key=lambda row: row["total_cpu_pct"], reverse=True)
+    return rows
 
 
 _ROOT_PREFIX = os.path.normcase(str(ROOT)) + os.sep
@@ -140,6 +170,7 @@ class CpuAttribution:
         self._thread: threading.Thread | None = None
         self._written = False
         self._cpu_start: dict[int, float] = {}
+        self._child_start: dict = {}
         self._wall: list[float] = []
 
     def start_after_reveal(self) -> None:
@@ -161,6 +192,7 @@ class CpuAttribution:
             return
         me = threading.get_ident()
         self._cpu_start = thread_cpu()
+        self._child_start = child_cpu()
         began = time.perf_counter()
         deadline = began + (end - start)
         next_at = began
@@ -174,7 +206,21 @@ class CpuAttribution:
             next_at += self.period
             self._stop.wait(max(0.0, next_at - time.perf_counter()))
         self._wall = [began, time.perf_counter()]
+        self._child_end = child_cpu()
         self.write(thread_cpu())
+
+    def _children(self) -> list[dict]:
+        end = getattr(self, "_child_end", {})
+        start = {pid: cpu for pid, (_process, cpu) in self._child_start.items()}
+        names, labels = {}, {}
+        for pid, (process, _cpu) in end.items():
+            try:
+                names[pid] = _native_names(process)
+            except Exception:
+                names[pid] = {}
+            labels[pid] = _child_label(process)
+        return child_report(start, {pid: cpu for pid, (_process, cpu) in end.items()}, names, labels,
+                            self._wall[1] - self._wall[0] if self._wall else 0.0)
 
     def write(self, cpu_end: dict[int, float]) -> dict:
         if self._written:
@@ -183,9 +229,18 @@ class CpuAttribution:
         report = build_report(self._cpu_start, cpu_end, self._wall[1] - self._wall[0], self.tally,
                               _native_names(), {thread.ident: (thread.native_id, thread.name)
                                                 for thread in threading.enumerate()}, self.window)
+        report["children"] = self._children()
         (self.out / "cpu_attribution.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
         (self.out / "cpu_attribution.txt").write_text(render_text(report), encoding="utf-8")
         return report
+
+
+def _child_label(process) -> str:
+    try:
+        line = process.cmdline()
+    except Exception:
+        return ""
+    return " ".join(part.rsplit("\\", 1)[-1] for part in line[:3])[:80]
 
 
 def build_report(cpu_start: dict[int, float], cpu_end: dict[int, float], wall_s: float, tally: StackTally,
@@ -226,6 +281,9 @@ def render_text(report: dict, *, rows: int = 20, python_rows: int = 6) -> str:
         lines += [f"  {share:5.1f}  {key}" for key, share in row["leaf"][:15]]
         lines.append("  cumulative, this repository's frames:")
         lines += [f"  {share:5.1f}  {key}" for key, share in row["cumulative"][:15]]
+    for child in report.get("children", []):
+        lines += ["", f"child {child['pid']} ({child['label']}): {child['total_cpu_pct']} % of a core"]
+        lines += [f"  {row['cpu_pct']:7.2f}  {row['tid']:>6}  {row['name']}" for row in child["threads"][:rows]]
     return "\n".join(lines) + "\n"
 
 

@@ -93,3 +93,37 @@ def test_a_known_code_object_costs_no_path_work(monkeypatch):
     assert ca.frame_key(code) == "engine/x.py:f"
     with pytest.raises(AssertionError):                    # control: an unknown one does the work
         ca.frame_key(_Code(str(ca.ROOT / "engine" / "y.py"), "g"))
+
+
+def test_a_child_process_is_reported_by_thread_over_the_window():
+    from tools.cpu_attribution import child_report
+
+    start = {10: {1: 1.0, 2: 0.5}, 11: {7: 0.0}}
+    end = {10: {1: 3.0, 2: 0.5, 3: 9.0}, 12: {8: 1.0}}
+    rows = child_report(start, end, {10: {1: "srpss-visualizer-logical"}}, {10: "python engine_worker"}, 4.0)
+    assert [row["pid"] for row in rows] == [10]                      # only a child alive at both ends counts
+    assert rows[0]["threads"][0] == {"tid": 1, "name": "srpss-visualizer-logical", "cpu_pct": 50.0}
+    assert rows[0]["total_cpu_pct"] == 50.0                          # a thread born inside the window is left out
+
+
+def test_a_live_childs_threads_are_measured_from_the_parent():
+    """The worker's threads are read from the saver process. Python 3.14 does not name OS threads on Windows, so the
+    names come only from threads that set a native description (Qt's, the drivers'); the CPU split is complete."""
+    import subprocess
+    import sys
+
+    from tools.cpu_attribution import child_cpu
+
+    code = ("import threading, time\n"
+            "threading.Thread(target=time.sleep, args=(30,), daemon=True).start()\n"
+            "print('ready', flush=True); time.sleep(30)\n")
+    child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        assert child.stdout.readline().strip() == "ready"
+        found = child_cpu()
+        assert child.pid in found
+        assert len(found[child.pid][1]) >= 2                          # the main thread and the started one
+    finally:
+        child.kill()
+        child.wait(timeout=10)
