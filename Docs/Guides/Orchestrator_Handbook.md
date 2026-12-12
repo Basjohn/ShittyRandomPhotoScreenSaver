@@ -28,10 +28,10 @@ section.
   operator). Use the strongest reasoning model actually available and treat `Current_Plan.md`'s current roster as
   the session authority; historical model assignments below are examples, not permission to trust a degraded model
   with unbounded architectural interpretation.
-- **Fable 5.2 High** is used only on the operator's request, as a one-off audit at a major architectural milestone (for example a native
-  core stage closing, a backend switch). The lead asks for it by spawning one agent with `model: "fable"`, a
-  fixed question and a brief that names the few documents it may edit (the decision documents and the plan,
-  never product code, tests or builds); nobody else edits the plan while it runs; nothing else runs on Fable.
+- **Fable 5.2 High** is used only on the operator's request, as a one-off audit at a major architectural milestone (for
+  example a native core stage closing, a backend switch). The lead asks for it by spawning one agent with
+  `model: "fable"`, a fixed question and a brief that names the few documents it may edit (the decision documents and
+  the plan, never product code, tests or builds); nobody else edits the plan while it runs; nothing else runs on Fable.
   Its decisions are written with their reasons where the brief says, and the lead reviews and merges the branch.
 - **Agent slots, the cap** (operator, 12 Nov 2026 evening; agents were dying to usage limits before delivering;
   brand-neutral alternatives added 14 Nov). Each slot is a role; the model is whichever provider runs it:
@@ -106,15 +106,20 @@ it, and a hook spends no model tokens: it is a local script that adds one line t
 costs one helper turn. If the lead measures either as wasteful or untrustworthy, both are dropped (operator's rule)
 and this section records why.
 
-- **Wiring.** Script `C:\Users\Basjohn\.claude\hooks\srpss_helpers.py`, state `srpss_helpers.json` beside it (the
-  keeper's id and use count, last synced sha), both outside the repo. The hooks sit in this repo's
-  `.claude/settings.local.json` (gitignored):
+- **Wiring (durable since 12 Dec).** The script is versioned in this repo: `.claude/hooks/srpss_helpers.py`. Its
+  hooks block is `.claude/hooks/hooks.settings.json`; merge its `"hooks"` into this repo's `.claude/settings.local.json`
+  (gitignored, per machine). The script keeps its state (`srpss_helpers.json`: the keeper's id and use count, the last
+  synced sha) and its generated files in `~/.claude/hooks/`, outside the repo, and creates that folder on first run.
+  To restore on a new machine or after a lost settings file: merge the block, then run `srpss_helpers.py init` (arm at
+  `origin/main`) and `digest`. The hooks:
   - SessionStart with matcher `compact` runs `compact`.
   - PreToolUse on Agent|SendMessage|Bash|PowerShell runs `check`.
   - PostToolUse on Bash|PowerShell runs `push`.
+  - SubagentStop runs `substop` (a helper that ends its turn only to wait on a run is told once to wait in the
+    foreground instead: every helper stop wakes the lead's far larger context).
 
   The script's docstring lists its commands: `digest`, `set doc_keeper <agent id>`, `clear doc_keeper`, `init` (re-arm
-  at `origin/main` after a gap) and `show`.
+  at `origin/main` after a gap) and `show`. An edit to the script is committed like any tool.
 - **Rules digest (12 Dec).** `srpss_digest.md` and `srpss_plan_toc.md` sit beside the script and are generated, never
   edited by hand.
   - The digest lists each memory file with its description and the bold labels of its rules (about 10 KB).
@@ -180,11 +185,11 @@ and this section records why.
 
 ## 3. The cycle, step by step
 
-1. **Plan first.** The task exists in `Current_Plan.md` as an item with one box per step, starting with a
-   root-cause box (the cause proved on the real product path, with a negative control), then the contract, the
-   fix at the owner, the guard test, the evidence, the docs. Commit and push the plan before dispatching. A defect
-   under about one agent-hour needs one box with the agent id, no more. A box holds its verdict and evidence path;
-   figures go in commits and evidence, never into the plan.
+1. **Plan first.** The task exists in `Current_Plan.md` as an item with one box per step, starting with a root-cause box
+   (the cause proved on the real product path, with a negative control), then the contract, the fix at the owner, the
+   guard test, the evidence, the docs. Commit and push the plan before dispatching. A defect under about one agent-hour
+   needs one box, no more. A box holds its verdict and evidence path; figures go in commits and evidence, never into the
+   plan.
 2. **Brief.** Short: "read `Docs/Guardrails/Agent_Worktree_Rules.md`, then `Current_Plan.md` item X; the item is
    your brief", plus only what the item cannot say (the review point where it must stop, files another agent is
    in, anything the operator said that day). Never restate the environment rules. Never narrow or rewrite a
@@ -205,13 +210,26 @@ and this section records why.
    **Before sending, check the brief for contradictions** against `Docs/Guardrails/Agent_Worktree_Rules.md` and the
    proof guide's load and run rules. An agent that meets two rules that disagree follows the stricter one and stops,
    which is how the N5.2f hitch was left attributed but unfixed.
-3. **Dispatch** with `isolation: "worktree"`, the slot's `model` and `effort`. Note the agent id in the plan item.
+3. **Dispatch** with `isolation: "worktree"`, the slot's `model` and `effort`, after the rules check (section 1b).
+   The plan's Resume here names the work as in flight, never the agent id or model (`tools/agent_handover.py` lists
+   the worktrees).
 4. **While it runs:** do not poll. If it seems stuck, `tools/agent_handover.py <worktree>` shows its journal,
    commits and live processes.
 5. **Report.** It answers box by box. Check it against the diff, never on trust (section 4).
-6. **Merge** (section 6), retire the worktree with `tools/agent_handover.py --retire` (it copies the evidence first),
-   trim the copied evidence to what the report cites,
-   delete the landed boxes from the plan, write what the audit left open as new boxes, push.
+   - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any
+     audit is spent. A failed look goes back to the same builder with what it must show.
+   - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
+     to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
+     substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
+     Auto-Zoom's delta audit found the content volume missing two offsets the fix round had introduced); a small fix
+     round the lead reviews itself.
+   - **Calm-machine hold:** when the lead needs the machine quiet for timing runs, the brief or a message says "no
+     tests, runs or captures until the lead says go"; reading, design, docs and code continue, and the lead sends "go"
+     when its runs end.
+6. **Merge** (section 6; the item's focused tests run on the merged tree before the merge commit, and the landed box is
+   deleted in that commit), retire the worktree with `tools/agent_handover.py --retire` (it copies the evidence first),
+   trim the copied evidence to what the report cites, delete the landed boxes from the plan, write what the audit left
+   open as new boxes, push.
 
 ### 3a. The lead's gates (operator, 29 Nov: "you are the orchestrator"; I cannot always catch this)
 
@@ -234,8 +252,8 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
    defect box needs only the first line.
 2. **Guards in the tool, not in the brief** (mistake-proofing). A long-running tool prints its runs and estimated
    minutes before it starts. Over about 10 minutes, it refuses without an explicit `--full` and prints the scoped
-   command (thresholds and triggers: `Fast_Reactivity_Baselines.md` 1.1). It refuses a run that cannot judge. Practitioner guidance on agent cost agrees: gate before the run;
-   a report afterwards is no control.
+   command (thresholds and triggers: `Fast_Reactivity_Baselines.md` 1.1). It refuses a run that cannot judge.
+   Practitioner guidance on agent cost agrees: gate before the run; a report afterwards is no control.
 3. **Stop-loss at every notice.** Each agent notice or operator message asks of every running job: is its remaining
    output still needed? If not, stop it now. A finished fraction is no reason to continue, and stopping never waits
    for a run to end.
@@ -304,9 +322,10 @@ Agents can stop at any moment, and **an agent of an earlier session cannot be re
        workflow. The session that reads it deletes it afterwards.
     3. The upcoming tasks in order, with a rough percentage of progress for the one in hand (in `handoff.md` and in
        the closing message).
-- **After a cut-off in the same session:** always resume the same agent with SendMessage, and tell it about any
-  handover commit. Never start a fresh agent for the same task unless its context is over about 200k; then start a fresh successor from its journal, per 7a. Its transcript holds the analysis. On 13 Nov a
-  fresh start threw away an Extruded Bubble agent's reading, after its empty worktree had been cleaned up.
+- **After a cut-off in the same session:** always resume the same agent with SendMessage, and tell it about any handover
+  commit. Never start a fresh agent for the same task unless its context is over about 200k; then start a fresh
+  successor from its journal, per 7a. Its transcript holds the analysis. On 13 Nov a fresh start threw away an Extruded
+  Bubble agent's reading, after its empty worktree had been cleaned up.
 - **Every brief requires:**
   - a WIP commit at least every 20–30 minutes of edits, even mid-step;
   - evidence and baselines written to disk the moment they are measured;
@@ -358,17 +377,18 @@ From the main checkout, on `main`:
 
 `--retire` copies the worktree's whole evidence tree into the main checkout (never overwriting), refuses an unmerged
 branch, uncommitted work or a live process, and only then removes the worktree and its local branch. A remote
-`worktree-agent-*` or temporary experimental branch is also disposable once its work is merged or explicitly
-abandoned: prune the remote ref after that decision instead of letting GitHub become a branch graveyard. Never batch
-delete remote branches while any are still candidate recovery sources; `main` and tags are not part of this cleanup.
-`--retire agent-<id> --keep <paths file>` copies only the paths the file lists (one per line, relative to the worktree's `.artifacts`; a missing path refuses the retire), so the report-cited keep group is copied and the rest never lands here. Before recording a branch as merged with `git merge -s ours`, run `git log --oneline main..<branch>`: it must list only
-that branch's own commits, whose content is already on main. If it lists another branch's commits (an agent merged a
-work-in-progress branch), never use `-s ours`: git would then treat those commits as merged and silently drop them
-from the later real merge. Never remove an agent
-worktree with a bare `git worktree remove --force`: its evidence is untracked and is deleted for good (the 1C.4
-comparison sheets were lost that way on 12 Nov). Trim the copied evidence to what the report cites afterwards.
-`git pull --rebase=merges` can fail on a long merge-commit subject ("Filename too long" on `refs/rewritten/...`):
-`git rebase --abort`, then fetch and push or merge origin instead.
+`worktree-agent-*` or temporary experimental branch is also disposable once its work is merged or explicitly abandoned:
+prune the remote ref after that decision instead of letting GitHub become a branch graveyard. Never batch delete remote
+branches while any are still candidate recovery sources; `main` and tags are not part of this cleanup.
+`--retire agent-<id> --keep <paths file>` copies only the paths the file lists (one per line, relative to the worktree's
+`.artifacts`; a missing path refuses the retire), so the report-cited keep group is copied and the rest never lands
+here. Before recording a branch as merged with `git merge -s ours`, run `git log --oneline main..<branch>`: it must list
+only that branch's own commits, whose content is already on main. If it lists another branch's commits (an agent merged
+a work-in-progress branch), never use `-s ours`: git would then treat those commits as merged and silently drop them
+from the later real merge. Never remove an agent worktree with a bare `git worktree remove --force`: its evidence is
+untracked and is deleted for good (the 1C.4 comparison sheets were lost that way on 12 Nov). Trim the copied evidence to
+what the report cites afterwards. `git pull --rebase=merges` can fail on a long merge-commit subject ("Filename too
+long" on `refs/rewritten/...`): `git rebase --abort`, then fetch and push or merge origin instead.
 
 Commit messages end with the trailer above and carry no AI attribution. The operator's own edits (presets,
 defaults, the installer script) are committed and pushed at once, silently.
@@ -384,10 +404,15 @@ defaults, the installer script) are committed and pushed at once, silently.
   - Every GPU timing or memory figure records whether the displays were on, and is compared only with figures taken
     in the same state.
 
-- Display 0 (the operator's primary): rare. The lead may use it only for a specific check nothing else can make (operator, 12 Nov: "you can use Display 0 again when you need to", then "The permission is still rare. Do not make display 0 part of automated tests and use it rarely as possible"), through `tools/d1_run.py --allow-primary`, bounded, the reason in the run's label; never in a test, recipe or automated run; agents never take it. Bounded runs on Display 1 are the lead's, through `tools/d1_run.py`; agents never show
-  a window on a real screen.
+- Display 0 (the operator's primary): rare. The lead may use it only for a specific check nothing else can make
+  (operator, 12 Nov: "you can use Display 0 again when you need to", then "The permission is still rare. Do not make
+  display 0 part of automated tests and use it rarely as possible"), through `tools/d1_run.py --allow-primary`, bounded,
+  the reason in the run's label; never in a test, recipe or automated run; agents never take it. Bounded runs on Display
+  1 are the lead's, through `tools/d1_run.py`; agents never show a window on a real screen.
 - Load runs (game60) only after the operator's yes, at most 10 minutes, lead only, with nothing else running.
-- Builds only through GitHub workflows (`tools/github_remote_build.py`), never on this machine's resources; agents never build. Local frozen builds, local installer compiles (Build Runner's Inno step) and the Reddit Helper's local build stay the operator's own to run.
+- Builds only through GitHub workflows (`tools/github_remote_build.py`), never on this machine's resources; agents never
+  build. Local frozen builds, local installer compiles (Build Runner's Inno step) and the Reddit Helper's local build
+  stay the operator's own to run.
 - Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port
   global gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
   `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane
@@ -399,7 +424,7 @@ defaults, the installer script) are committed and pushed at once, silently.
 - Verification is the lead's job: what can be proved by a harness, a hidden run, a Display 1 run or a frozen build
   is proved, not handed to the operator; what has no simple test goes to the Watchlist and holds nothing open.
 
-### 7a. Staying on course and spending lean (operator, 21 Nov 2026: about 30 % of a week's quota in one day, much of it astray)
+### 7a. Staying on course and spending lean (operator, 21 Nov 2026: 30 % of a week's quota in a day, much of it astray)
 
 - **Critical path only.** Before every dispatch, name the critical-path item it serves: the next port, a core feature
   a port needs, an open blocker, an acceptance, or the flip. If it serves none, it is a backlog box, however
@@ -433,18 +458,20 @@ defaults, the installer script) are committed and pushed at once, silently.
   High. Opus keeps any failure the sweep finds. Turns are the cost (every turn re-reads the context), and a sweep
   is many turns of little reasoning.
 - **No ticket system** (lead, 27 Nov, on the operator's question). The plan as live checklists already acts as the
-  ticket store. Agents read only their box: in the 17-27 Nov transcripts, the plan slices read were a few percent of
-  an agent's context. An external tracker would put its tool schemas into every turn of every agent and split the
-  one owner of open work. What costs is turns times context (above), not the plan's size. Beads (`bd`, 28 Nov, operator's question): a CLI, so no schemas, and its dependency graph's `bd ready` is neat, but it targets none of the measured costs (prefix, turns per brief, compaction re-reads) and would move open work out of the plan; not adopted. Revisit only if the lead's
-  own plan reads become a measurable share.
+  ticket store. Agents read only their box: in the 17-27 Nov transcripts, the plan slices read were a few percent of an
+  agent's context. An external tracker would put its tool schemas into every turn of every agent and split the one owner
+  of open work. What costs is turns times context (above), not the plan's size. Beads (`bd`, 28 Nov, operator's
+  question): a CLI, so no schemas, and its dependency graph's `bd ready` is neat, but it targets none of the measured
+  costs (prefix, turns per brief, compaction re-reads) and would move open work out of the plan; not adopted. Revisit
+  only if the lead's own plan reads become a measurable share.
 - **Resume or fresh, by the agent's context size.** Resuming an agent after a long wait (a GitHub build, a lead run)
   writes its whole context to cache again. Resume related work when the agent's context is small (under about
   200k); otherwise start a fresh agent whose brief starts from the branch and journal (section 5's successor line).
   This refines "related work continues" below; it does not replace it.
-- **Related work continues; unrelated work starts fresh.** An agent's every turn re-reads its whole context. Next
-  work that builds on what an agent already holds (its branch, its findings, the proof of its own change) goes to
-  that agent by `SendMessage`; it compacts itself by size (about 400k tokens, section 7a). Unrelated work gets a fresh agent with a short brief
-  (section 3), never a resumed one carrying another item's context. Interim "waiting" notices need no reply;
+- **Related work continues; unrelated work starts fresh.** An agent's every turn re-reads its whole context. Next work
+  that builds on what an agent already holds (its branch, its findings, the proof of its own change) goes to that agent
+  by `SendMessage`; it compacts itself by size (about 400k tokens, section 7a). Unrelated work gets a fresh agent with a
+  short brief (section 3), never a resumed one carrying another item's context. Interim "waiting" notices need no reply;
   follow-ups go only when they change what the agent does.
 - **Proofs after acceptance are regression guards.** A core change re-proves only the modes it is likely to touch;
   all modes only after major work or a likely knock-on (`Native_Parity_And_Timing_Proof.md` section 3 owns the rule).
@@ -499,7 +526,9 @@ Added 12 Nov 2026 with the native core's direction (`Docs/Future_Work/Native_Cor
   primitives track that never holds the flip. A track's next port's C++ is dispatched only when its last one is
   merged; its reading, research and design boxes may start as soon as the last port's code is merged.
 
-- Retiring a worktree also deletes its remote branch when the lead pushed it for a GitHub build (`git push origin --delete <branch>`); old branches are archived as `archive/<name>` tags only when they hold unported work (13 Nov: the Linux branch).
+- Retiring a worktree also deletes its remote branch when the lead pushed it for a GitHub build
+  (`git push origin --delete <branch>`); old branches are archived as `archive/<name>` tags only when they hold unported
+  work (13 Nov: the Linux branch).
 
 ### 8a. P1 spike build retirement (16 Nov 2026)
 

@@ -252,27 +252,15 @@ Checklist
   only and the core holds a kept run across a texture upload, harmless while they are fixed assets; a map that becomes
   a setting needs the held run to carry its textures' generation first. The rest of the floor (~0.8 ms: the ray hit, the
   mist, the 4x-sample writes) and the other passes above are the remaining cost.
-  (b) [~] Waveform's first entry off the GUI thread (step 6): `waveform_plan` owns `SCENE_SAMPLES`, `BURST_QUAD` and
-  `floor_vertices`, so the native route never imports the GL renderer; `native_route.prepare_mode` (`MODE_PREPARE`: the
-  record's modules and the floor maps' decode) runs on the app's IO pool from the activation request, the decode taken
-  once by `floor_images`; one reservation (`rendering/quick/scene3d/waveform_prefetch`) settles who decodes
-  (`tests/test_native_waveform_route.py`). Accepted limit: with two displays one owner's request or release drops
-  another display's Waveform reservation, and that send decodes on the GUI thread. Unaccepted: a D1 entry run after
-  the priming fix below (single runs showed the entry's worst frame 302 -> 170 and 127 ms).
-  - [~] The priming hold (the operator's go-ahead 8 Dec): `PRIME_KNOTS_PER_STEP` 4 -> 32, so a new Waveform model is
-    ready after 8 logical steps (~89 ms) instead of 64 (711 ms). A fixed count, never a time budget; the same knots in
-    the same order, so the reaction from ready is unchanged
-    (`test_the_priming_rate_changes_only_when_the_model_is_ready`). D1, all nine modes
-    (`visualizers/devcurve/live_check/20261208_priming32_all_modes_d1`): Waveform's entry gap 963 -> 409 ms; what
-    remains is Qt's own render pass stalling 248 ms at the program change, the Neon Lake/EB class (the box below).
-  - [~] PyOpenGL out of the native path (operator 8 Dec: "improving architecture, not leaving debt"): every GL-free
-    definition the native path reads lives in a GL-free owner, the GL modules importing it back; the guard is
-    `tests/test_native_path_gl_free.py` (it walks the native path's whole import closure, function-local imports
-    included); `native_route` and the four 3D native paths leave `OpenGL.GL` unloaded. The D1 all-modes import trace of
-    12 Dec (`visualizers/devcurve/import_trace/20261212_all_modes_d1`) found and fixed Waveform's last GUI-thread load
-    (`waveform_plan` read `ribbon_grade` from the GL renderer). Whether PyOpenGL can leave the product (the Python
-    renderer's tools, labs and harnesses) stays open.
-  - [ ] Neon Lake and Extruded Bubble entries (D1): the native draw pauses ~265 ms and Qt's own render pass ~145 ms
+  (b) Waveform's first entry: the off-GUI-thread prepare (`native_route.prepare_mode`, `waveform_prefetch`, whose
+  docstring states what holds), the priming hold (`PRIME_KNOTS_PER_STEP` 32) and PyOpenGL's removal from the native
+  path (guard `tests/test_native_path_gl_free.py`, the whole import closure) are accepted on Display 1, 12 Dec, all nine
+  modes (`visualizers/devcurve/live_check/20261212_profile_142150`, import trace
+  `import_trace/20261212_all_modes_d1_fixed`): no process loads `OpenGL.GL`; Waveform's worst switch gap is 387 ms,
+  against 623 ms with the last GUI-thread GL load and 963 ms before the priming fix. Left:
+  - [ ] Whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
+  - [ ] Waveform, Neon Lake and Extruded Bubble entries (D1): Waveform's 387 ms worst switch gap, and Neon Lake's and
+    Extruded Bubble's native draw pausing ~265 ms with Qt's own render pass ~145 ms
     (`quick_before_rendering`), a render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and
     48 in 11.3 ms, so not pipeline creates); attribute it inside the core's program change (target allocation, texture
     and mesh uploads, first records) before any fix.

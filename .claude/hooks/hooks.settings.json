@@ -1,0 +1,71 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe",
+            "args": [
+              "-I",
+              "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.claude/hooks/srpss_helpers.py",
+              "compact"
+            ],
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe",
+            "args": [
+              "-I",
+              "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.claude/hooks/srpss_helpers.py",
+              "push"
+            ],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Agent|SendMessage|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe",
+            "args": [
+              "-I",
+              "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.claude/hooks/srpss_helpers.py",
+              "check"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe",
+            "args": [
+              "-I",
+              "F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.claude/hooks/srpss_helpers.py",
+              "substop"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
