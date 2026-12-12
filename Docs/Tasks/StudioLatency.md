@@ -13,12 +13,19 @@
     stateful snapshot. Skipping intermediates changed 2,567 packet bytes, particles and floor state
     (`.artifacts/evidence/studio/replay/20261212_snapshot_consumers/`). Compare first feedback and convergence.
     Use `20261212_material_replay_2` (2.5 s dwell) for overlapping edits. Keep the same logical answers.
+    The new `20261212_pulse_remeasure` receipt (same harness directory, 4K, 150%, 4.5 s dwell, frozen
+    profile, GPU spots 78% at 1770 MHz and 83–86% at 1260 MHz) shows a 2,145 ms gap and 2,212 ms
+    replay over 59 evaluation frames. Studio drew at 1,837 ms, reached full visibility at 2,841 ms,
+    Settings at 2,083 ms, with 13 stall reports. The profile source and load differed. Compare only
+    after matching the starting value, profile, screenshot workload and clocks via `plan.json`.
   - [ ] Trace the two non-replay gaps (1,695 and 1,735 ms in the longer-dwell run) at Studio open and clip
     readiness against the GUI stall stacks. Separate initial render, clip arrival and pending Settings work.
   - [ ] Settings' open is unchanged at 1.8 s to full visibility despite the warm-up's idle reads (the theme catalog
     was 0.41 s in the dialog's constructor, `ui/settings_theme_catalog.py:203`; the Visualizers tab's build 0.37 s,
     `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
-  - [ ] Re-measure the 250–270 ms live Studio commit under the engine subscriber graph. Attribute
+  - [ ] If commit blocking recurs, instrument the historical 250–270 ms commit inside the engine session.
+    The new Pulse event to log took ~66 ms including dispatch and logging. That interval cannot isolate
+    subscribers or prove first feedback. Attribute
     `settings_link.snapshot` hydration, Custom writes and each Settings subscriber separately against
     the same Pulse Speed edit. A private-profile control without subscribers took 66.71 → 45.10 ms
     after removing the second normalization (12 interleaved pairs, identical notices and revision counts,

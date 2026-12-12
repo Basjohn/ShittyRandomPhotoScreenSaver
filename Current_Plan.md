@@ -125,8 +125,8 @@ Match conditions for comparisons and disclose missing counters.
 
 Use the [13.2t reproduction and validation checklist](Docs/Tasks/StudioLatency.md).
 
-- [ ] Check the live Pulse Speed commit under recorded load. Prioritise proven frame loss and blocking
-  stalls. Use agent-runnable source harnesses for all active measurements, with core builds only.
+- [ ] Prioritise the reproduced two-second Pulse Speed replay gap when resuming Studio work.
+  Use agent-runnable source harnesses for all active measurements, with core builds only.
 
 ## Related work by scope
 
