@@ -1093,6 +1093,9 @@ python native/core/python/scene_target_check.py --module-dir release/native_modu
 # measurements fail the proof and require a repeat (D15 point 7). No wall-time substitute for native counters.
 # Run under stated GPU conditions (nvidia-smi is recorded before and after); no automatic native-pair admission.
 python native/core/python/mesh_buffer_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
+# N6.2 retained scene proof. This isolated round bakes only its own shaders. Add --require-validation when
+# the Vulkan validation layer is installed. Inspect native_core/n3_2/<run>/summary.json and static_scene_*.png.
+python native/core/python/mesh_buffer_check.py --module-dir release/native_module --apis opengl vulkan --rounds static_scene --label n62_corner
     [--apis opengl vulkan] [--rounds parity forms used retarget rest steady retire cost stream_ring] [--label n32_mesh_buffers]
 # N3.3 (D16): compute passes on the harness scenes native/core/python/compute_passes (field: Waveform's body field, the
 # knots as a storage stream into a 2D RGBA32F image a pass samples; chain: the floor give field, store then an imageLoad

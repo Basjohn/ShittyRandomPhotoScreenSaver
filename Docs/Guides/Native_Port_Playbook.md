@@ -156,6 +156,14 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   stream, first offset, wrong front face, `instances_past_used`, `firstInstance`, remade streams, skipped release);
   sprites judged against their own quad conversion, never `gl_PointSize` (D15 "decided from the first proofs").
 
+- N6.2 static geometry uses `core/scene_geometry.py`. Key the immutable triangle stream on `CornerShape.key`,
+  independent of camera, lighting and surface response. The Y-up corner has a continuous metre grid across
+  its curved join, tangents along +X and interpolated material weight. Reject collapsed float32 seams.
+  `mesh_buffer_check.py --rounds static_scene` uses the shared camera projection and target clip. Compare
+  the unfolded receiver, normals, roughness, contact darkening and reversed winding/normal controls.
+  Orbit must upload no mesh. Retarget on detail or shape change and resend after loss. This analytic
+  contact check leaves cast shadows to the directional-shadow proof.
+
 <a id="pb-e9"></a>
 ### E9 The block arena and pass blocks (D15 point 3; catalogue: [E9](../Reference/Primitives.md#e9))
 - Contract: every block of a content lives in one `Dynamic` uniform buffer at `ubufAligned` offsets, written once per

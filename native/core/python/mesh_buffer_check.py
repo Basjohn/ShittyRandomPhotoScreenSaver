@@ -48,6 +48,12 @@ Rounds:
              Vulkan against OpenGL (rule b), replacement without a build, nothing uploaded at rest, the byte counts,
              the overlay released, the linear gate's refusal and recovery, teardown to zero; controls: flipped rows,
              RGBA16F storage, the overlay left bound. The checks live in float_texture_check.
+  static_scene (optional; each native API) N6.2 retained floor/back-wall corner: normals/tangents, receiver
+             coordinates, orbit/distance/grazing/material/light changes without uploads, one initial build/upload,
+             compatible shape/detail replacement, card resize/restore, forced-device-loss and scene-graph
+             recreation/resend, zero live resources afterward. Controls: reversed normals and winding. Separate
+             harness-only packs; native OpenGL/Vulkan compared within the existing geometry tolerance. No Python
+             renderer/mode integration, cast-shadow or timing acceptance claim. PNGs and NPZ beside summary.json.
   rest       (each API) nothing uploaded, written or recorded over frames at rest; control: a new record writes.
   steady     (each API) frames of new records: the core's buffers created, mesh, stream and ownership counts flat, the
              process's private bytes recorded; control: streams made again every record (the counts grow).
@@ -68,7 +74,7 @@ Rounds:
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/mesh_buffer_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
-  [--apis opengl vulkan] [--rounds parity forms used retarget uniform_vectors float_textures rest steady retire cost
+  [--apis opengl vulkan] [--rounds parity forms used retarget uniform_vectors float_textures static_scene rest steady retire cost
    stream_ring]
   [--label n32_mesh_buffers]
   [--ring-payloads waveform_288KiB waveform_288KiB_used_4KiB ...]
@@ -105,7 +111,7 @@ from tools import pixel_tolerance as pt  # noqa: E402
 
 APIS = ("opengl", "vulkan")
 ROUNDS = ("parity", "forms", "used", "retarget", "rest", "steady", "retire", "cost", "stream_ring")
-OPTIONAL_ROUNDS = ("uniform_vectors", "float_textures")
+OPTIONAL_ROUNDS = ("uniform_vectors", "float_textures", "static_scene")
 #: The rounds a Python reference child serves (with OpenGL among the APIs).
 REFERENCE_ROUNDS = ("parity", "float_textures")
 CHILD_TIMEOUT_S = 1800
@@ -1520,6 +1526,11 @@ def child(args) -> dict:
 
                         record[name] = float_texture_check.round_float_textures(
                             sys.modules[__name__], core, engine, app, args.api, packs, out)
+                    elif name == "static_scene":
+                        import static_scene_check
+
+                        record[name] = static_scene_check.round_static_scene(
+                            sys.modules[__name__], core, engine, app, args.api, packs, out)
                 except Exception:
                     record[name] = {"pass": False, "error": traceback.format_exc()}
     finally:
@@ -1608,7 +1619,18 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     environment = vk_validation.environment_record(_ALLOWED_ENV)
     conditions = {"before": _gpu_conditions()}
-    bake = bake_packs(out)
+    if args.rounds == ["static_scene"]:
+        # A self-contained primitive scene needs none of the historical scene packs.
+        folder = _work(out) / "packs"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "bake_facts.json").write_text("{}", encoding="utf-8")
+        bake = {}
+    else:
+        bake = bake_packs(out)
+    if "static_scene" in args.rounds:
+        import static_scene_check
+
+        static_scene_check.bake_packs(out)
     results: dict = {}
     children = [a for a in APIS if a in args.apis]
     if any(name in args.rounds for name in REFERENCE_ROUNDS) and "opengl" in args.apis:
@@ -1659,6 +1681,16 @@ def main(argv: list[str] | None = None) -> int:
                 failed.append(f"float_textures {rule}: " + json.dumps(
                     {k: v for k, v in compared.items() if not (v.get("fetch_vertex_exact") and v.get("pass"))}
                     or floats.get(rule), default=str)[:1500])
+    if "static_scene" in args.rounds and set(APIS).issubset(args.apis):
+        import static_scene_check
+
+        try:
+            static_cross = static_scene_check.cross_compare(sys.modules[__name__], out)
+        except Exception:
+            static_cross = {"pass": False, "error": traceback.format_exc()}
+        cross = {**(cross or {}), "static_scene": static_cross}
+        if not static_cross["pass"]:
+            failed.append("static_scene native API parity failed; inspect cross.static_scene")
     if not environment["clean"]:
         failed.append(f"environment: {', '.join(environment['contaminating_set'])} set")
     summary = {"apis": args.apis, "rounds": args.rounds, "environment": environment, "gpu_conditions": conditions,
