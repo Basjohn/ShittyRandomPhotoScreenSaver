@@ -717,10 +717,11 @@ Checklist
   then a `--no-ff` merge by the lead's clerk (mechanical only):
   - step 9's Waveform stream (its worktree is listed by `tools/agent_handover.py`): built to its box's design with the
     head-rate fix (the laid head wave advances at speed / quiet end, so crests keep the quiet end's spacing; equal ends
-    byte-identical; ends 0.4-3.0, 3.0 being the history ring's ceiling). The lead's look passes: 1.6 -> 3.0 reads as the
+    byte-identical; ends 0.8-3.0, 3.0 being the history ring's ceiling). The lead's look passes: 1.6 -> 3.0 reads as the
     same ribbon as equal ends 1.6, travelling faster (`visualizers/waveform_ribbon/stream/20261212_ab_head_rate`).
-    The earlier main reference ran at the Dashboard profile's own 2.27, so it was never like for like. In audit, then
-    the clerk's merge.
+    The earlier main reference ran at the Dashboard profile's own 2.27, so it was never like for like. Its audit: merge after fixes (the wavelength cap where the head rate's limit
+    binds, four tests that could not fail, the floor back to the old 0.8, the admission's fallback, the limit over
+    every laid card); being fixed on its branch, then the clerk's merge.
 
   After each merge, retire the builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
@@ -3146,10 +3147,13 @@ Other lead runs:
 - Keep C-primary elastic response and A's accumulated twisting.
 - [ ] **Slow streams throw tall arcs past the frame's top (side defect, 12 Dec).** At a constant 0.8 (equal ends, the
   former code path) the ribbon reaches the frame's top row at 4K; at 1.6 it stays more than 600 px below it
-  (`display/d1_run/20261212_wf_stream_eq08` against `20261212_wf_stream_eq16`, recorded music). Stream Speed's quiet end
-  goes down to 0.4, so the Studio reaches it. First find why a slower history throws taller arcs (denser knots under
-  the same swell, or the framed camera's vertical fit), then fix it at that owner, with a negative control at 0.4 and
-  0.8 on recorded music.
+  (`display/d1_run/20261212_wf_stream_eq08` against `20261212_wf_stream_eq16`, recorded music). Stream Speed's quiet end keeps the old 0.8 floor until this is fixed (the design's 0.4 waits on it). First find why a slower history throws taller arcs (denser knots under
+  the same swell, or the framed camera's vertical fit), then fix it at that owner, with a negative control at 0.4 and 0.8 on recorded music.
+- [ ] **Travel is never rebased (side defect, 12 Dec, found by the stream's audit).** `WaveformDynamics.travel` only
+  grows, and the history ring refuses a position past `MAX_WORLD_MAGNITUDE` (1e6, `core/ribbon_geometry.py`): about
+  173 h of continuous running at 1.6, 92 h at Stream Speed's 3.0 ceiling, and the refusal is not caught in `advance`.
+  First find what resets the dynamics in a long session (mode switch, sleep, track change); if nothing bounds it,
+  rebase travel and the ring's positions by whole spans at one owner, with a test that crosses the limit.
 
 #### Operator-selected recovery baseline (3 Nov)
 
