@@ -282,37 +282,16 @@ Checklist
     ends_on_the_frame_before_the_session` failed under load with and without 13.6's change; it passes alone.
   - The four flakes above go to one fixer (render parity has its own helper). A product defect found on the way is
     reported at file:line and fixed at its owner as its own box, never patched in the test.
-- [ ] 13.5 What 13.3 and 13.4 left (`engine/pause_owner.py` and the cover edge; paused main CPU 13.07 % to 0.61 %,
-  `.artifacts/evidence/pause_owner/`; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5):
-  - Abandonment Issues and Achievement Pulse go on the suspension edge.
-  - A family enabled while its display is suspended runs until the next edge: it is admitted suspended.
-  - Proof breadth: only Feeds' fetches are counted in a test; the other six families are checked bound (by AST), and
-    Weather's refresh at resume (its startup-refresh timer) has no test.
-- [ ] 13.6 The pause settings and AUTO-PAUSE (operator, 12 Dec: "auto-pause and pause settings is best brought
-  forward"; from the QoL round; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 5, 9, 10).
-  After 13.5, by the same helper. The overlay control glyphs stay in step 11.
-  - [ ] First, before the first new pause reason: the Settings exit-reveal lift (`engine/display_manager.py`) stops
-    fading PAUSED out at Settings close while another reason holds (the pause audit, 12 Dec; latent until then).
-  - [ ] **The PAUSED indicator's look** (decision 5): text at 80 %, a rounded white border at 80 %, its thickness by
-    resolution (6 px at 1080, 8 at 1440, 12 at 2160; one binding on the display's height, so no static fallback is
-    needed). The look comes from the role `overlay.paused`, defaulting to it.
-  - [ ] **The resume glow** (operator, 12 Dec, design decision 13): as PAUSED starts to leave, by any route (the
-    Settings exit, Space, the context menu, the glyph, a cleared auto reason, the display's return), the PAUSED text and
-    its border (when the border is on) give one subtle glow that acknowledges the resume, then fade out with PAUSED,
-    never vanishing. It is optional and on by default, with an adjustable strength in the Accessibility PAUSE
-    section. It is driven at the indicator's one leaving edge, never per route. It costs nothing while paused or
-    unpaused: the glow animates only during the leave.
-  - [ ] **Accessibility: a PAUSE section** (decision 10): the indicator's border (on/off, thickness with Scale With
-    Resolution or a fixed size, colour, opacity, radius), font, font size, colour and Paused Opacity. Defaults are the
-    look above; rows hide by condition. The user's values beat the theme role.
-  - [ ] **AUTO-PAUSE, default OFF** (decision 9): after N minutes; after N minutes without input movement; on a display
-    disconnecting. Each trigger's minutes show only when it is on. The time checks ride the existing rotation tick, the
-    idle stamp is taken per move, and the disconnection uses the reconcile's `screenRemoved` and topology-loss edges, so
-    no new timer and Linux works. Every trigger goes through the one pause owner.
-  - [ ] **Manual unpausing** (design decision 11; operator, 12 Dec: "manual unpausing only applies to auto or manual
-    pause never settings pause"): Space resumes a user or auto pause (one owner call clearing `user` and `auto_*`),
-    never `settings_session`, `minimized` or display power. Unpaused, Space stays media Play/Pause (operator, 12 Dec).
-    The context menu's Pause row (the Context Menu pill box) and the Pause glyph (step 11) use the same call.
+- [ ] 13.6's follow-ups (the delta audit and the lead's review, 12 Dec; the same builder, on its branch):
+  - The settings store's change connection to AUTO-PAUSE (`engine/screensaver_engine.py`) is disconnected at teardown,
+    with one test through the real signal.
+  - The idle clock restarts when Settings' pause clears, not at the next rotation tick (a session shorter than the
+    interval leaves a stale stamp).
+  - `auto_time` waits while Settings holds its pause and fires at the first check after it.
+  - `_apply_quick_paused_look` (`engine/display_manager.py`) returns its real result, not always true.
+  - If the rotation interval can exceed a minute, the AUTO-PAUSE checks ride an existing tick of at most a minute.
+  - The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes (the Context
+    Menu pill box, step 11).
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 

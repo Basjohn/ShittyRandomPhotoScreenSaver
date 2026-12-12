@@ -41,6 +41,10 @@ PAUSE_AUTO_TIME = "auto_time"
 PAUSE_AUTO_IDLE = "auto_idle"
 PAUSE_AUTO_DISPLAY = "auto_display"
 PAUSE_MINIMIZED = "minimized"
+#: The reasons a manual resume (Space, the context menu's Pause row, the overlay Pause glyph) clears (design decision 11):
+#: the user's own pause and every AUTO-PAUSE reason. Never ``settings_session`` (only the session's close), ``minimized``
+#: or the console display power.
+MANUAL_RESUME_REASONS = ("user", "auto_time", "auto_idle", "auto_display")
 PAUSE_REASONS = (PAUSE_SETTINGS_SESSION, PAUSE_USER, PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY,
                  PAUSE_MINIMIZED)
 
@@ -101,6 +105,9 @@ class PauseOwner:
         paused or while the displays are off starts that way). Replaces any previously bound sink."""
         self._sink = sink
         self._applied = None
+        attach = getattr(sink, "attach_pause_owner", None)
+        if callable(attach):
+            attach(self)
         return self._apply()
 
     def unbind(self, sink: PauseSink) -> None:
@@ -123,6 +130,24 @@ class PauseOwner:
                     ",".join(sorted(reasons)) or "-")
         return self._apply()
 
+    @property
+    def manually_resumable(self) -> bool:
+        """Whether a manual resume would clear anything: a user or AUTO-PAUSE reason holds."""
+        return any(reason in self._state.reasons for reason in MANUAL_RESUME_REASONS)
+
+    def manual_resume(self) -> bool:
+        """The one manual unpausing call (design decision 11): clear ``user`` and every ``auto_*`` reason in one edge.
+        ``settings_session``, ``minimized`` and the display power stay (a resume while Settings holds leaves the
+        display paused for the session). Returns whether a reason was cleared. It never starts a pause."""
+        held = self._state.reasons & frozenset(MANUAL_RESUME_REASONS)
+        if not held:
+            return False
+        self._state = replace(self._state, reasons=self._state.reasons - held)
+        logger.info("[PAUSE] manual resume cleared=%s reasons=%s", ",".join(sorted(held)),
+                    ",".join(sorted(self._state.reasons)) or "-")
+        self._apply()
+        return True
+
     def set_display_power(self, on: bool, *, generation: int = 0) -> bool:
         """The console display power edge (``core.display_power`` through the engine): registered here and applied by
         the sink with its own effects. Returns whether the bound sink's Visualizer park changed."""
@@ -141,6 +166,7 @@ class PauseOwner:
 
 
 __all__ = [
+    "MANUAL_RESUME_REASONS",
     "PAUSE_AUTO_DISPLAY",
     "PAUSE_AUTO_IDLE",
     "PAUSE_AUTO_TIME",

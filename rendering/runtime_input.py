@@ -80,6 +80,7 @@ class RuntimeInputOwner(QObject):
     previous_image_requested = Signal()
     cycle_transition_requested = Signal()
     play_pause_requested = Signal()
+    pointer_moved = Signal()        # every pointer move, before any gesture or exit rule (AUTO-PAUSE's idle stamp)
     home_play_pause_requested = Signal()
     previous_track_requested = Signal()
     next_track_requested = Signal()
@@ -551,6 +552,7 @@ class RuntimeInputOwner(QObject):
         event: QMouseEvent,
         global_ctrl_held: bool = False,
     ) -> bool:
+        self.pointer_moved.emit()
         if self._should_suppress_runtime_pointer_input("mouseMoveEvent"):
             return True
         if self._visualizer_drag_origin is not None:

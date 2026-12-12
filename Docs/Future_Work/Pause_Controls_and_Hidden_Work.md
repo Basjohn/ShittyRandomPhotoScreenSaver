@@ -193,6 +193,24 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Space (operator, 12 Dec: "Space is media play pause but that is while unpaused"): unpaused, it is media
       Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
+12. **What ends each AUTO-PAUSE reason (lead, 12 Dec, revisitable).**
+    - `auto_idle` is the condition "N minutes without input movement", so input movement ends it: the same input edge
+      that stamps the idle time clears the reason through the owner (no timer, no poll). It then re-arms for the next
+      idle period. A `user` pause beside it stays.
+    - `auto_time` holds until a manual resume (decision 11); movement never clears it.
+    - `auto_display` holds until a manual resume; a display coming back does not clear it.
+
+13. **The resume glow (operator, 12 Dec).**
+    - When: as PAUSED starts to leave, by any route: the Settings exit, Space, a cleared auto reason, the display's
+      return and, later, the context menu and the glyph.
+    - What: the PAUSED text, and its border when the border is on, give one subtle glow in their own colour that
+      acknowledges the resume, then fade out with PAUSED; it never vanishes abruptly.
+    - Settings: optional, ON by default (Accessibility, Pause, Indicator: Resume Glow, Glow Strength shown only while the
+      toggle is on).
+    - One place: derived at the overlay's single leaving edge (`QuickSceneController.set_settings_paused_opacity`, where
+      every route's fade lands), never per route. The glow is a function of the overlay's own frame-by-frame opacity (a
+      swell that peaks mid-leave and ends with PAUSED): no new timer or animation, and nothing runs while held paused or
+      unpaused. Sized in device pixels and scaled with the display's height like the border.
 
 ## 4. Proof
 
@@ -235,18 +253,63 @@ read of 11 Dec (file:line); recheck each before you build on it.
     host's one suspension edge (`work_suspended` = covered or paused; nothing is hidden by a pause);
   - image batches opened while paused run as the Crossfade on every display (`DisplayManager.crossfade_screens`,
     `PauseState.crossfade_screens`, read once at batch open).
+- **The Settings exit reveal** (13.6): its PAUSED lift ends at full while another reason holds at Settings close (a user
+  or AUTO-PAUSE pause) and at zero when nothing does; the end follows the state as it changes during the lift, rebased
+  from where the overlay stands. A reason clearing during the reveal lets the lift carry it; it never starts its own fade.
+- **Manual unpausing** (13.6, decision 11): `PauseOwner.manual_resume()` clears `user` and every `auto_*` reason in one
+  edge (`MANUAL_RESUME_REASONS`) and nothing else; `manually_resumable` says whether it would. The owner hands itself to
+  its sink (`attach_pause_owner`). Space on the display manager (`_route_space`) resumes and is consumed while one of
+  those reasons holds, else it is media Play/Pause; it never starts a pause.
+- **AUTO-PAUSE** (13.6, decision 9; `engine/auto_pause.py`, default OFF, `accessibility.pause.auto_*`): three triggers
+  enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last input movement, both
+  checked on the engine's existing rotation tick (`_on_rotation_timer`); `auto_display`: a display disconnecting, on
+  `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float per
+  move (`pointer_moved`, from the runtime input's move handler). No timer exists; with the master switch off one store
+  read per edge is all that runs. The settings are read when evaluated (a live edit applies at once, group
+  `AUTO_PAUSE_READ`). The time trigger fires once per run; the idle trigger is cleared by the next input move and re-arms
+  (decision 12); neither re-pauses on the tick after a manual resume. What ends each reason: `auto_idle` movement,
+  `auto_time` and `auto_display` only a manual resume (decisions 11 and 12). The pause reads its keys from the store
+  directly, as the other Accessibility readers do (`_apply_quick_dimming`, `_apply_quick_pixel_shift`): the
+  `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's resumers, this box wires Space; the
+  context menu's Pause row and the overlay glyph are their own boxes.
+- **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`):
+  text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous path, no seams), over
+  the 0.45 dim. The border is `clamp(round(device height / 180), 6, 12)` device pixels (6 at 1080, 8 at 1440, 12 at 2160),
+  one binding on the display's device-pixel height, or the fixed thickness when "Scale Border With Resolution" is off.
+  Precedence: the user's stored value (when it differs from the default) over the Widget Theme role
+  (`overlay.paused.text`, `overlay.paused.border`; optional roles) over the default. Live group `HUD_PAUSE_LOOK`
+  (`_apply_quick_paused_look` with the HUD presentation). The Accessibility tab's Pause section is table-driven from the
+  spec defaults; rows are hidden by condition, never merely disabled. Pause is a closed-by-default bucket (two leaf
+  buckets, Auto-Pause and Indicator, one accordion; not persisted, so it opens closed every time) with one sentence and a
+  tooltip on every row. The idle clock does not run toward `auto_idle` while Settings holds its pause and restarts at the
+  exit; switching AUTO-PAUSE or one trigger off clears the reason it holds, live (`on_setting_changed`, from the
+  store's change signal; a `user` pause stays). The resume glow is decision 13.
 - **Families on the suspension edge.**
   - The Clock's tick stops, as under the cover.
-  - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse and System Stats stop their provider through
-    its reusable `stop()`/`start()` (`rendering/quick/widgets/work_suspension.ProviderWorkSuspension`).
+  - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse, System Stats, Abandonment Issues and
+    Achievement Pulse stop their provider through its reusable `stop()`/`start()`
+    (`rendering/quick/widgets/work_suspension.ProviderWorkSuspension`).
   - A shared provider keeps its cadence for an unsuspended consumer. At resume its own activation rule refreshes once
     when a refresh fell due, never a replay.
-- **Not on the edge yet** (13.5 candidates):
-  - Abandonment Issues and Achievement Pulse: their `start()` after `stop()` re-arms rotation and artwork only through
-    the activation fade.
+  - Abandonment Issues and Achievement Pulse (step 13.5): their `start()` without the activation fade is the resume.
+    The runtime keeps the accepted presentation, and at resume it re-arms its own cadence without the fade: the
+    rotation timer (Abandonment only) with the remainder of the interval that was running when it stopped, and one
+    activation-rule refresh with the cache's age advanced by the time spent stopped (none when still fresh). A cache
+    load the stop dropped runs again and its content arrives as a content transition, never a bare swap; an
+    activation fade the stop pre-empted is still owed and runs at resume.
+  - **Admitted while suspended** (step 13.5; a Settings session's live edit included): a model activated on a
+    suspended display starts its provider, because it must show its real content, and the provider stops at the first
+    change after which the model shows a loaded state: content, empty or error (each family's `_admission_settled`).
+    An initial loading state or a refreshing flag alone does not count, and a failed fetch waits for the family's
+    error state. The stop is never inside the delivery that settled the model: it is queued past it
+    (`work_suspension._defer_call`), so that delivery's own follow-ups (the Steam cards' fade request, Achievement
+    Pulse's artwork schedule) run first. The Steam cards' settledness is the runtime's own cache-load-complete event
+    (`is_settled`, artwork loads included), never the card state (`connect_required` is both the placeholder and the final
+    no-connection card); Games You Follow settles on the snapshot's acceptance (`check()`), as an unchanged display emits
+    nothing. A lift, a repeated suspension or a retirement (every model's `retire()` drops the wait and the queued stop)
+    before that cancels the stop. The next lift starts the stopped provider like any other.
+- **Not on the edge** (13.5 candidates):
   - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose.
-  - A family admitted while its display is suspended starts its provider as its admission (it renders) and suspends
-    at the display's next edge.
 - **Measured** (`.artifacts/evidence/pause_owner/`; hidden D1 harness, Display 1 at 4K, `--noupdates`, main process,
   before = `dca70a935`):
   - Paused by the Settings session, 20-60 s: CPU 13.07 % to 0.61 %, context switches 407.5/s to 180.5/s, Quick
@@ -254,4 +317,6 @@ read of 11 Dec (file:line); recheck each before you build on it.
   - Covered by the fullscreen Visualizer, 15-55 s: CPU 75.1 % to 77.1 % (the Visualizer's own cadence, untouched),
     context switches 2306/s to 1935/s.
   - Provider fetch counts are proved by `tests/test_widget_work_suspension.py` with an injected clock: none while
-    every consumer is suspended, one at resume when one fell due.
+    every consumer is suspended, one at resume when one fell due. `tests/test_widget_work_suspension_families.py`
+    does the same for each of the other families through its real runtime service (fetches or ticks counted while
+    suspended and at resume), with a negative control each.

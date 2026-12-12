@@ -356,6 +356,8 @@ class DisplayManager(QObject):
     
     exit_requested = Signal()
     monitors_changed = Signal(int)  # new monitor count
+    pointer_moved = Signal()  # one pointer move on any display (AUTO-PAUSE's idle stamp)
+    display_lost = Signal()  # a display disconnected: screenRemoved or a topology-loss reconcile (AUTO-PAUSE)
     # Not retired until retire_runtime; __init__ owns the instance value (a class default, like the owner's
     # display-power defaults, so a route reached on a manager built without __init__ reads it too).
     _retired = False
@@ -925,6 +927,8 @@ class DisplayManager(QObject):
             logger.debug("[DISPLAY_MANAGER] Monitor reconcile no-op reason=%s count=%d", reason, new_count)
             return
 
+        if new_count < old_count:
+            self.display_lost.emit()        # the topology-loss edge (the reconcile's own, beside screenRemoved)
         self.screen_count = new_count
         self._screen_signature = new_signature
         logger.info(
@@ -1021,6 +1025,7 @@ class DisplayManager(QObject):
     def _on_screen_removed(self, screen: QScreen) -> None:
         """Handle screen removed event."""
         logger.info("Screen removed: %s" % screen.name())
+        self.display_lost.emit()
         self._disconnect_monitor_screen(screen)
         self._schedule_monitor_reconcile("screenRemoved")
 
@@ -1672,7 +1677,23 @@ class DisplayManager(QObject):
         neither stops nor restarts its timer. Returns each setter's answer (False: a closed admission, not applied)."""
 
         return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
-                + self._apply_quick_halo_and_glow(unit))
+                + self._apply_quick_halo_and_glow(unit) + self._apply_quick_paused_look(unit))
+
+    def _apply_quick_paused_look(self, unit: QuickDisplayUnit) -> list[bool]:
+        """The PAUSED indicator's look (Accessibility, PAUSE; the active Widget Theme's ``overlay.paused.*`` roles) on one
+        display, from the store. Re-callable; a value no setter refuses changes nothing."""
+        settings = self.settings_manager
+        if settings is None:
+            return []
+        from rendering.quick.paused_look import resolve_paused_look
+        from ui.widget_theme_active import get_active_widget_theme
+
+        try:
+            theme = get_active_widget_theme()
+        except Exception:
+            theme = None
+        look = resolve_paused_look(settings.get, theme=theme)
+        return [bool(unit.runtime.scene_controller.set_paused_look(look)) or True]
 
     def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
         settings = self.settings_manager
@@ -2034,15 +2055,27 @@ class DisplayManager(QObject):
         during it cancels it and fades PAUSED back from where it stands."""
 
         generation = int(self._runtime_generation or 0)
-        paused_from = self._settings_paused_opacity
         manager_ref = weakref.ref(self)
+        # The lift lifts PAUSED only while nothing else pauses the saver (plan 13.6, the pause audit of 12 Dec): another
+        # reason holding at Settings close (a user or AUTO-PAUSE pause) keeps it at full, and the end follows the state
+        # as it changes during the lift (rebased from where the overlay stands, never a jump).
+        base = {"opacity": self._settings_paused_opacity, "value": 0.0, "end": None}
 
         def _opacity_sink(value: float) -> int:
             manager = manager_ref()
             if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
                 return 0
-            manager._project_settings_paused_opacity(paused_from * (1.0 - value))
+            end = 1.0 if manager._pause_state.paused else 0.0
+            if base["end"] is not None and end != base["end"]:
+                base["opacity"], base["value"] = manager._settings_paused_opacity, previous_value[0]
+            base["end"] = end
+            previous_value[0] = value
+            span = max(1e-6, 1.0 - base["value"])
+            progress = min(1.0, max(0.0, (value - base["value"]) / span))
+            manager._project_settings_paused_opacity(base["opacity"] + (end - base["opacity"]) * progress)
             return 1
+
+        previous_value = [0.0]
 
         coordinator = QuickStartupRevealCoordinator(
             runtime_generation=generation,
@@ -2956,8 +2989,9 @@ class DisplayManager(QObject):
             lambda visible: live_unit_route(self._enforce_single_quick_context_menu)
             if visible else None
         )
+        runtime.pointer_moved.connect(self.pointer_moved.emit)
         runtime.play_pause_requested.connect(
-            lambda: live_unit_route(self._route_quick_media_transport, "play")
+            lambda: live_unit_route(self._route_space)
         )
         runtime.home_play_pause_requested.connect(
             lambda: live_unit_route(self._route_quick_media_transport, "play")
@@ -3769,6 +3803,19 @@ class DisplayManager(QObject):
                     "left" if lowered else "returned to", moved)
         return moved
 
+    def attach_pause_owner(self, owner: object) -> None:
+        """The pause owner binding this generation hands itself over, for the manual resume (``_route_space``)."""
+        self._pause_owner = owner
+
+    def _route_space(self, display: object) -> None:
+        """Space (design decision 11): while a user or AUTO-PAUSE reason holds it resumes through the one owner call and
+        is consumed; otherwise it is media Play/Pause. It never starts a pause and never clears Settings' pause."""
+        owner = getattr(self, "_pause_owner", None)
+        if owner is not None and owner.manually_resumable:
+            owner.manual_resume()
+            return
+        self._route_quick_media_transport(display, "play")
+
     def apply_pause_state(self, state: PauseState, previous: PauseState | None) -> bool:
         """The pause owner's sink (``engine.pause_owner.PauseOwner``): apply its composed state to this generation.
         ``previous`` is what this generation last applied, None when it has just been bound (it is brought to the
@@ -3801,7 +3848,7 @@ class DisplayManager(QObject):
                 self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
                 opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
                 self._fade_settings_paused(1.0, start=not opening)
-            elif not self._settings_exit_reveal_pending:
+            elif not self._settings_exit_reveal_pending and self._settings_exit_reveal is None:
                 self._fade_settings_paused(0.0, start=True)     # no renewal (an abandoned open): the overlay lifts alone
             for unit in self._live_quick_units():
                 setter = getattr(unit.runtime.scene_controller, "set_ordinary_widgets_paused", None)

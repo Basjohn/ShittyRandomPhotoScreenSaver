@@ -4,6 +4,7 @@ Accessibility configuration tab for settings dialog.
 Provides accessibility-focused features:
 - Background Dimming: Adds a semi-transparent black overlay behind widgets
 - Widget Pixel Shift: Subtle periodic movement to prevent burn-in on older displays
+- Pause: AUTO-PAUSE triggers and the PAUSED indicator's look (Current_Plan 13.6)
 """
 from typing import Optional
 from PySide6.QtWidgets import (
@@ -11,11 +12,14 @@ from PySide6.QtWidgets import (
     QGroupBox, QCheckBox, QScrollArea,
 )
 from PySide6.QtCore import Signal, Qt
+from PySide6.QtGui import QColor, QFont
 
 from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from core.logging.logger import get_logger
 from ui.tabs import shared_styles
+from ui.styled_popup import ColorSwatchButton
+from ui.widgets import StyledFontComboBox
 from ui.tabs.shared_styles import (
     NoWheelSlider,
     style_group_box,
@@ -106,6 +110,9 @@ class AccessibilityTab(QWidget):
         shift_group = self._create_pixel_shift_group()
         layout.addWidget(shift_group)
         
+        # PAUSE group (AUTO-PAUSE and the PAUSED look)
+        layout.addWidget(self._create_pause_group())
+
         layout.addStretch()
         
         scroll.setWidget(content)
@@ -222,6 +229,171 @@ class AccessibilityTab(QWidget):
         
         return group
     
+    # ------------------------------------------------------------------------------------------------- PAUSE
+    # One row table: (key leaf, kind, label, options, shown-when). Rows are hidden by their condition, never merely
+    # disabled; the defaults are the spec owner's (``accessibility.pause.*``), the live apply is the store's.
+    _PAUSE_ROWS = (
+        ("auto_enabled", "check", "Enable Auto-Pause", {}, None),
+        ("auto_time_enabled", "check", "Pause After A Time", {}, "auto_enabled"),
+        ("auto_time_minutes", "slider", "Minutes Until Pause:", {"range": (1, 240), "suffix": " min"}, "auto_time"),
+        ("auto_idle_enabled", "check", "Pause When Idle", {}, "auto_enabled"),
+        ("auto_idle_minutes", "slider", "Idle Minutes:", {"range": (1, 120), "suffix": " min"}, "auto_idle"),
+        ("auto_display_enabled", "check", "Pause When A Display Disconnects", {}, "auto_enabled"),
+        ("border_enabled", "check", "Show Paused Border", {}, None),
+        ("border_scale_with_resolution", "check", "Scale Border With Resolution", {}, "border_enabled"),
+        ("border_thickness", "slider", "Border Thickness:", {"range": (1, 24), "suffix": " px"}, "border_fixed"),
+        ("border_color", "color", "Border Colour:", {}, "border_enabled"),
+        ("border_opacity", "slider", "Border Opacity:", {"range": (0, 100), "suffix": "%"}, "border_enabled"),
+        ("border_radius", "slider", "Border Roundness:", {"range": (0, 50), "suffix": "%"}, "border_enabled"),
+        ("font_family", "font", "Paused Font:", {}, None),
+        ("font_size", "slider", "Paused Font Size:", {"range": (24, 240), "suffix": " px"}, None),
+        ("text_color", "color", "Paused Text Colour:", {}, None),
+        ("text_opacity", "slider", "Paused Text Opacity:", {"range": (10, 100), "suffix": "%"}, None),
+        ("opacity", "slider", "Paused Opacity:", {"range": (10, 100), "suffix": "%"}, None),
+        ("resume_glow_enabled", "check", "Resume Glow", {}, None),
+        ("resume_glow_strength", "slider", "Glow Strength:", {"range": (5, 100), "suffix": "%"}, "glow"),
+    )
+
+    def _pause_key(self, leaf: str) -> str:
+        return f"accessibility.pause.{leaf}"
+
+    _PAUSE_TIPS = {
+        "auto_enabled": "Lets the saver pause itself on the triggers below. Off by default; nothing is checked while off.",
+        "auto_time_enabled": "Pauses once, this long after the saver started. Space resumes it, and it stays resumed for the run.",
+        "auto_time_minutes": "Minutes after the saver starts. Checked on the picture rotation, so it can be late by one interval.",
+        "auto_idle_enabled": "Pauses after a period with no mouse movement; moving the mouse resumes it. Time spent in Settings does not count.",
+        "auto_idle_minutes": "Minutes without mouse movement. Checked on the picture rotation, so it can be late by one interval.",
+        "auto_display_enabled": "Pauses when a monitor disconnects, so nothing runs on a changed layout. Space resumes it.",
+        "border_enabled": "Draws a rounded border around the PAUSED label.",
+        "border_scale_with_resolution": "Keeps the border the same apparent thickness on every display: 6 px at 1080, 8 at 1440, 12 at 2160.",
+        "border_thickness": "Border thickness in pixels when it does not scale with the resolution.",
+        "border_color": "Colour of the PAUSED border. A Widget Theme may set it until you change it here.",
+        "border_opacity": "How solid the PAUSED border is.",
+        "border_radius": "How round the border corners are; 50% is a pill.",
+        "font_family": "Font of the PAUSED label.",
+        "font_size": "Size of the PAUSED label at 1080 high; it grows with the display.",
+        "text_color": "Colour of the PAUSED label. A Widget Theme may set it until you change it here.",
+        "text_opacity": "How solid the PAUSED label is.",
+        "opacity": "Overall opacity of the whole PAUSED indicator (label and border).",
+        "resume_glow_enabled": "A subtle glow around the PAUSED label and border as the pause ends, fading out with it.",
+        "resume_glow_strength": "How strong the resume glow is. 50% is subtle; 100% is the strongest.",
+    }
+    _PAUSE_AUTO_LEAVES = frozenset({
+        "auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
+        "auto_display_enabled",
+    })
+
+    def _create_pause_group(self) -> QGroupBox:
+        """Create the Pause group: one sentence, then two closed buckets, Auto-Pause and Indicator (the Steam page's
+        bucket UX; the buckets are one accordion and open closed every time Settings opens)."""
+        from ui.tabs.shared_styles import build_bucket_toggle
+
+        group = QGroupBox("Pause")
+        layout = self._section_layout(group)
+        intro = QLabel("Choose when the saver pauses itself and how the PAUSED indicator looks.")
+        intro.setWordWrap(True)
+        shared_styles.apply_shared_label_style(intro, "ACCESSIBILITY_SECTION_DESC_STYLE")
+        layout.addWidget(intro)
+        self._pause_controls: dict[str, QWidget] = {}
+        self._pause_rows: dict[str, QWidget] = {}
+        self._pause_value_labels: dict[str, QLabel] = {}
+        self._pause_buckets = {}
+        auto_toggle, _auto_body, auto_layout = build_bucket_toggle(
+            layout, "Auto-Pause", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
+        look_toggle, _look_body, look_layout = build_bucket_toggle(
+            layout, "Indicator", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
+        self._pause_buckets = {"auto": auto_toggle, "indicator": look_toggle}
+        for leaf, kind, label, options, shown_when in self._PAUSE_ROWS:
+            key = self._pause_key(leaf)
+            layout = auto_layout if leaf in self._PAUSE_AUTO_LEAVES else look_layout
+            if kind == "check":
+                row = QCheckBox(label)
+                row.setProperty("circleIndicator", True)
+                row.toggled.connect(lambda checked, k=key: self._on_pause_changed(k, bool(checked)))
+                layout.addWidget(row)
+                control = row
+            else:
+                row, content = self._aligned_row_widget(layout, label)
+                if kind == "slider":
+                    low, high = options["range"]
+                    suffix = options["suffix"]
+                    control = NoWheelSlider(Qt.Orientation.Horizontal)
+                    control.setRange(low, high)
+                    control.setValue(int(self._canonical_default(key)))
+                    control.valueChanged.connect(lambda v, k=leaf, sfx=suffix: self._pause_value_labels[k].setText(f"{v}{sfx}"))
+                    control.valueCommitted.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
+                    content.addWidget(control, 1)
+                    self._pause_value_labels[leaf] = self._add_value_label(content, f"{control.value()}{suffix}")
+                elif kind == "color":
+                    control = ColorSwatchButton(QColor(*self._canonical_default(key)), title=label.rstrip(":"))
+                    control.color_changed.connect(lambda c, k=key: self._on_pause_changed(k, list(c.getRgb())))
+                    content.addWidget(control)
+                    content.addStretch()
+                else:
+                    control = StyledFontComboBox(size_variant="hero")
+                    control.setCurrentFont(QFont(str(self._canonical_default(key))))
+                    control.currentFontChanged.connect(lambda f, k=key: self._on_pause_changed(k, f.family()))
+                    content.addWidget(control)
+                    content.addStretch()
+            tip = self._PAUSE_TIPS[leaf]
+            row.setToolTip(tip)
+            control.setToolTip(tip)
+            self._pause_controls[leaf] = control
+            self._pause_rows[leaf] = row
+        return group
+
+    def _pause_flag(self, leaf: str) -> bool:
+        control = self._pause_controls.get(leaf)
+        return bool(control.isChecked()) if isinstance(control, QCheckBox) else False
+
+    def _on_pause_changed(self, key: str, value) -> None:
+        self._update_pause_row_visibility()
+        self._commit_setting(key, value)
+
+    def _update_pause_row_visibility(self) -> None:
+        """Rows are hidden by their condition: a trigger's minutes only under its switch, the triggers only under the
+        master, the border rows only with the border, the fixed thickness only when the scaling is off."""
+        if not getattr(self, "_pause_rows", None):
+            return
+        master = self._pause_flag("auto_enabled")
+        border = self._pause_flag("border_enabled")
+        visible = {
+            None: True,
+            "auto_enabled": master,
+            "auto_time": master and self._pause_flag("auto_time_enabled"),
+            "auto_idle": master and self._pause_flag("auto_idle_enabled"),
+            "border_enabled": border,
+            "border_fixed": border and not self._pause_flag("border_scale_with_resolution"),
+            "glow": self._pause_flag("resume_glow_enabled"),
+        }
+        for leaf, _kind, _label, _options, shown_when in self._PAUSE_ROWS:
+            self._pause_rows[leaf].setVisible(bool(visible[shown_when]))
+
+    def _load_pause_settings(self) -> None:
+        for leaf, kind, _label, options, _shown in self._PAUSE_ROWS:
+            key, control = self._pause_key(leaf), self._pause_controls[leaf]
+            value = self._settings.get(key)
+            if value is None:
+                value = self._canonical_default(key)
+            if kind == "check":
+                control.setChecked(bool(value))
+            elif kind == "slider":
+                low, high = options["range"]
+                try:
+                    number = max(low, min(high, int(value)))
+                except (TypeError, ValueError):
+                    number = int(self._canonical_default(key))
+                control.setValue(number)
+                self._pause_value_labels[leaf].setText(f"{number}{options['suffix']}")
+            elif kind == "color":
+                try:
+                    control.set_color(QColor(*[int(part) for part in value]))
+                except (TypeError, ValueError):
+                    control.set_color(QColor(*self._canonical_default(key)))
+            else:
+                control.setCurrentFont(QFont(str(value)))
+        self._update_pause_row_visibility()
+
     def _load_settings(self) -> None:
         """Load settings from settings manager."""
         try:
@@ -252,6 +424,7 @@ class AccessibilityTab(QWidget):
             # Update enabled states
             self._update_dimming_controls_state()
             self._update_pixel_shift_controls_state()
+            self._load_pause_settings()
             
             logger.debug("Accessibility settings loaded")
         except Exception as e:

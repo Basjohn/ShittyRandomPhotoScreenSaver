@@ -288,6 +288,10 @@ class ScreensaverEngine(QObject):
         from engine.pause_owner import PauseOwner
 
         self.pause_owner = PauseOwner()
+        # AUTO-PAUSE (13.6): its three triggers enter through the owner; the settings manager is read when evaluated.
+        from engine.auto_pause import AutoPause
+
+        self.auto_pause = AutoPause(self.pause_owner, lambda key: self.settings_manager.get(key))
         # The application-service tier (core.application_services): created in
         # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,
         # monitor topology), retired only by terminal shutdown. Generations
@@ -666,6 +670,7 @@ class ScreensaverEngine(QObject):
             # Bridge SettingsManager Qt Signal to EventSystem
             # This allows the engine to receive settings changes via EventSystem
             def _on_settings_signal(key: str, value: object) -> None:
+                self.auto_pause.on_setting_changed(key, value)
                 if self.event_system:
                     self.event_system.publish('settings.changed', {'key': key, 'value': value})
             
@@ -1183,6 +1188,8 @@ class ScreensaverEngine(QObject):
                 self._on_jedi_mode_requested,
             )
             _connect_runtime_signal("monitors_changed", self._on_monitors_changed)
+            _connect_runtime_signal("pointer_moved", self.auto_pause.note_move)
+            _connect_runtime_signal("display_lost", self.auto_pause.on_display_lost)
             runtime_generation = int(getattr(self, "_runtime_generation", 0))
             _connect_runtime_signal(
                 "displays_ready",
@@ -1992,6 +1999,7 @@ class ScreensaverEngine(QObject):
     def _on_rotation_timer(self) -> None:
         """Handle rotation timer timeout."""
         logger.debug("Rotation timer triggered")
+        self.auto_pause.on_rotation_tick()
         if self._has_active_image_change_work():
             logger.info(
                 "[TRANSITION][ROTATION] expiry_coalesced reason=active_image_change"

@@ -281,10 +281,10 @@ def test_the_open_session_dims_the_display_behind_a_centred_paused(composed_scen
     dimmed = _luma(opened)[outside].mean()
     assert dimmed < _luma(before)[outside].mean() * 0.7, "the display is not dimmed while Settings is open"
     assert (_luma(opened)[y0:y1, x0:x1] > dimmed + 80).mean() > 0.05, "no bright PAUSED strokes in the label"
-    # The label at 90 % (operator, 7 Dec): its strokes are 0.9 white over the dimmed scene (at most 0.55 of 255
-    # behind them), so under 244, never full white; at 100 % the stroke centres were 255.
+    # The label at 80 % (decision 5, 13.6; it was 90 % from the operator's 7 Dec): its strokes are 0.8 white over the dimmed
+    # scene (at most 0.55 of 255 behind them), so under 224, never full white; at 100 % the stroke centres were 255.
     brightest = float(opened[y0:y1, x0:x1, :3].max())
-    assert 0.9 * 255 - 4 <= brightest <= 0.9 * 255 + 0.1 * 0.55 * 255 + 1, brightest
+    assert 0.8 * 255 - 4 <= brightest <= 0.8 * 255 + 0.2 * 0.55 * 255 + 1, brightest
     _close(sc.rig)
     assert sc.rig.stops == []
 
@@ -397,3 +397,57 @@ def test_an_edit_while_paused_still_shows_through_the_dim_and_only_on_its_widget
     assert not _outside_differs(paused, edited, sc.display, ["clock"])
     _close(sc.rig)
     assert sc.rig.stops == []
+
+
+def test_the_exit_reveal_does_not_lift_paused_while_another_reason_holds(frig):
+    """Settings closing during a user pause: the session's exit reveal lifts PAUSED only when nothing else pauses the
+    saver (plan 13.6, the pause audit of 12 Dec). The negative control is the same close with no other reason (above:
+    ``test_settings_open_brings_paused_in_on_every_display_and_the_exit_reveal_lifts_it``)."""
+    m = frig
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(PAUSE_USER, True)
+    assert _overlay(m) == {1.0}
+    m.rig.open()
+    assert _overlay(m) == {1.0}
+    _close(m.rig)
+    assert pause.reasons == frozenset({PAUSE_USER})
+    assert _overlay(m) == {1.0}                                         # held by the user's pause
+    pause.set_reason(PAUSE_USER, False)
+    assert _overlay(m) == {0.0}                                         # and lifts when that clears
+
+
+def test_a_reason_clearing_during_the_exit_lift_lets_the_lift_carry_it_down_without_a_jump(frig):
+    """Settings closes during a user pause (the lift holds PAUSED at full); the user resumes mid-lift: the lift's end
+    follows the state, rebased from where the overlay stands, so PAUSED falls to 0 at the lift's end, never jumping up."""
+    m = frig
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(PAUSE_USER, True)
+    assert _overlay(m) == {1.0}
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
+    m.manager._start_settings_exit_paused_lift(delay_ms=0)
+    lift = m.manager._settings_exit_reveal
+    lift._timeline.pause()
+    lift._timeline.setCurrentTime(400)
+    assert _overlay(m) == {1.0}                                          # held by the user's pause while it runs
+    pause.set_reason(PAUSE_USER, False)                                  # the user resumes mid-lift
+    assert m.manager._settings_exit_reveal is lift                       # the lift carries it; no fade of its own starts
+    seen = []
+    for time_ms in (550, 700, 850, 1000):
+        lift._timeline.setCurrentTime(time_ms)
+        seen.append(min(_overlay(m)))
+    assert seen == sorted(seen, reverse=True) and seen[0] <= 1.0         # monotone: never a jump up
+    assert seen[-1] == 0.0
+
+
+def test_negative_control_a_reason_arriving_during_the_lift_holds_it_at_full(frig):
+    m = frig
+    m.manager._project_settings_paused_opacity(1.0)
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
+    m.manager._start_settings_exit_paused_lift(delay_ms=0)
+    lift = m.manager._settings_exit_reveal
+    lift._timeline.pause()
+    lift._timeline.setCurrentTime(300)
+    assert 0.0 < min(_overlay(m)) < 1.0                                  # lifting, nothing holds
+    m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)                # a reason arrives mid-lift
+    lift._timeline.setCurrentTime(1000)
+    assert _overlay(m) == {1.0}                                          # rebased to rise back and stay held

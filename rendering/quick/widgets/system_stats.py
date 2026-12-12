@@ -380,6 +380,10 @@ class SystemStatsPresentationModel(QObject):
             raise RuntimeError("System Stats already has a runtime service")
         self._runtime_service = service
 
+    def _admission_settled(self) -> bool:
+        """Whether the model shows a loaded state (content, empty or error), not its initial loading one: the admission stops the provider at the first such state (``ProviderWorkSuspension.admitted``)."""
+        return self._sample.ram_status != "warming"
+
     def set_presentation_covered(self, covered: bool) -> bool:
         """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
         provider's cadence stops while suspended and refreshes once at resume if one fell due
@@ -404,6 +408,10 @@ class SystemStatsPresentationModel(QObject):
             service.detach_consumer(self)
             self._runtime_attached = False
             raise RuntimeError("System Stats shared service failed to start")
+        self._work_suspension.admitted(
+            self._runtime_service, self.sampleChanged, active=lambda: self._active and not self._retired,
+            settled=self._admission_settled,
+        )
         return True
 
     def apply_config(self, config: SystemStatsPresentationConfig) -> bool:
@@ -507,6 +515,7 @@ class SystemStatsPresentationModel(QObject):
         if self._retired:
             return
         self._retired = True
+        self._work_suspension.retire()          # no admission wait or queued stop outlives the model
         self._active = False
         if self._runtime_service is not None and self._runtime_attached:
             self._runtime_service.stop()

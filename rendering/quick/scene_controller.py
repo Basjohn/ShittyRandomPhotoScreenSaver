@@ -466,6 +466,7 @@ class QuickSceneController(QObject):
         # The pause owner's paused state on this display's widget work (``set_ordinary_widgets_paused``); kept here so a
         # host created after the edge starts paused.
         self._ordinary_widgets_paused = False
+        self._paused_leave_from: float | None = None     # the PAUSED overlay's opacity where its leave began (resume glow)
         self._custom_layout_overlay: RetainedCustomLayoutOverlay | None = None
         self._custom_layout_guide_underlay: QQuickItem | None = None
         self._custom_layout_session: CustomLayoutSession | None = None
@@ -2935,10 +2936,54 @@ class QuickSceneController(QObject):
         if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
             return False
         clamped = max(0.0, min(1.0, float(opacity)))
-        if float(root.property("settingsPausedOpacity") or 0.0) == clamped:
+        prior = float(root.property("settingsPausedOpacity") or 0.0)
+        if prior == clamped:
             return False
+        # The resume glow (decision 13) is derived here, at the one edge every route's leave passes: the overlay's own
+        # opacity falling. It is a function of the same frame-by-frame value (a swell that peaks mid-leave and ends with
+        # PAUSED), so nothing animates while held paused or unpaused and no second animation or timer exists.
+        if clamped < prior:
+            if self._paused_leave_from is None:
+                self._paused_leave_from = prior
+            progress = 1.0 - clamped / self._paused_leave_from
+            glow = math.sin(math.pi * progress) if clamped > 0.0 else 0.0
+        else:
+            self._paused_leave_from = None
+            glow = 0.0
+        if clamped == 0.0:
+            self._paused_leave_from = None
+        root.setProperty("pausedGlowFactor", glow)
         root.setProperty("settingsPausedOpacity", clamped)
         return True
+
+    def set_paused_look(self, look: object) -> bool:
+        """The PAUSED indicator's look (``rendering.quick.paused_look.PausedLook``) on this display. Re-callable: only a
+        changed property is written. Returns whether anything changed; a retired or closing scene changes nothing."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        from PySide6.QtGui import QColor
+
+        def color(rgba) -> QColor:
+            return QColor(int(rgba[0]), int(rgba[1]), int(rgba[2]), int(rgba[3]))
+
+        values = {
+            "pausedTextColor": color(look.text_color), "pausedTextOpacity": float(look.text_opacity),
+            "pausedFontFamily": str(look.font_family), "pausedFontSize": int(look.font_size),
+            "pausedBorderEnabled": bool(look.border_enabled),
+            "pausedBorderScale": bool(look.border_scale_with_resolution),
+            "pausedBorderFixedPx": int(look.border_thickness), "pausedBorderColor": color(look.border_color),
+            "pausedBorderOpacity": float(look.border_opacity),
+            "pausedBorderRadiusPercent": float(look.border_radius), "pausedOverallOpacity": float(look.opacity),
+            "pausedGlowStrength": float(look.resume_glow),
+        }
+        changed = False
+        for name, value in values.items():
+            if root.property(name) != value:
+                root.setProperty(name, value)
+                changed = True
+        return changed
 
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
 

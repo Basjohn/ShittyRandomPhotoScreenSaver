@@ -278,6 +278,7 @@ class GamesYouFollowPresentationModel(QObject):
         self._retired = False
         self._work_suspension = ProviderWorkSuspension("Games You Follow")
         self._snapshot = FollowedNewsSnapshot("unavailable")
+        self._snapshot_accepted = False
         self._article_action: Callable[[str, str], bool] | None = None
 
     @property
@@ -503,6 +504,10 @@ class GamesYouFollowPresentationModel(QObject):
     def is_games_followed_consumer_alive(self) -> bool:
         return self._active and not self._retired
 
+    def _admission_settled(self) -> bool:
+        """Whether the model shows a loaded state (content, empty or error), not its initial loading one: the admission stops the provider at the first such state (``ProviderWorkSuspension.admitted``)."""
+        return self._snapshot_accepted
+
     def set_presentation_covered(self, covered: bool) -> bool:
         """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
         provider's cadence stops while suspended and refreshes once at resume if one fell due
@@ -524,6 +529,11 @@ class GamesYouFollowPresentationModel(QObject):
             raise
         if not accepted:
             self._active = False
+        else:
+            self._work_suspension.admitted(
+                self._runtime_service, self.displayChanged, active=lambda: self._active and not self._retired,
+                settled=self._admission_settled,
+            )
         return accepted
 
     def on_games_followed_runtime_snapshot(self, snapshot: FollowedNewsSnapshot) -> bool:
@@ -565,6 +575,8 @@ class GamesYouFollowPresentationModel(QObject):
         )
         prior_omitted = self.omittedBySetting
         self._snapshot = snapshot
+        self._snapshot_accepted = True
+        self._work_suspension.check()       # the acceptance itself settles it: an unchanged display emits nothing
         if projected == self._display and self.omittedBySetting == prior_omitted:
             return False
         prior_artwork = self.anyStoryArtwork
@@ -654,6 +666,7 @@ class GamesYouFollowPresentationModel(QObject):
         if self._retired:
             return
         self._retired = True
+        self._work_suspension.retire()          # no admission wait or queued stop outlives the model
         self._active = False
         if self._refreshing:
             self._refreshing = False

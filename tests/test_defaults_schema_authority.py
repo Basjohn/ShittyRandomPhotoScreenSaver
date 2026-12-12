@@ -37,7 +37,7 @@ def test_canonical_defaults_have_one_shape_for_previously_duplicated_roots() -> 
     # Structural/schema contract only. Mutable values inside these roots are
     # product policy and must not become a second authority in this test.
     accessibility = defaults["accessibility"]
-    assert set(accessibility) == {"dimming", "pixel_shift"}
+    assert set(accessibility) == {"dimming", "pause", "pixel_shift"}
     assert set(accessibility["dimming"]) == {"enabled", "opacity"}
     assert set(accessibility["pixel_shift"]) == {"enabled", "rate"}
     assert isinstance(accessibility["dimming"]["enabled"], bool)
