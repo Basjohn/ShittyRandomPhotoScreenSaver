@@ -715,9 +715,12 @@ Checklist
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, midday; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (Sonnet, mechanical only):
-  - step 9's Waveform stream (the Opus helper, worktree; to the lead's design in its box, with the rules check folded
-    in: whole songs back to back, the fall-onset lag reported, no pinned values; the music-response tool's silent PCM
-    skip fixed first). Then a Sonnet High audit, the lead's WebP judgement, the clerk's merge.
+  - step 9's Waveform stream (the Opus helper, branch `worktree-agent-a777d9c7e514d5098`): built and proven
+    byte-identical with equal ends (ceiling 3.0, the history ring's limit; the follower on `power` spread over .05-.65).
+    The lead's A/B against main failed the look: a varying speed stretched the laid waveform (crowded crests when slow,
+    arcs past the frame when fast), since the head's phase runs in time. Being fixed: the head's phase rate scales with
+    speed / low, so crest spacing holds and the ribbon travels faster; heights proven within main's. Then a Sonnet High
+    audit and the clerk's merge.
 
   After each merge, retire the builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
