@@ -862,9 +862,12 @@ structure, never authored values:
 - `tests/test_waveform_dynamic_zoom.py` — Auto-Zoom: the Choice admits the former toggle, Follow Loudness's
   excursion scales with Zoom Amount, Follow Pulse reframes toward the lit pulse (mirrored with Left To Right), the
   renderer draws the dynamics' own truck on a turned camera, the drawn truck keeps the content's volume inside the
-  authored frame at every turn and tilt (negative controls: no render bound, the axis-only bound), both hold while the
-  camera is operated (turning it mid-hold never steps the truck), switching options never jumps and leaving the
-  Waveform resets both;
+  authored frame at every turn and tilt, checked at the shown solid's own vertices (negative controls: a truck past
+  its bound, the axis-only bound), the content volume follows every reach term from its one owner (negative control:
+  a soft bound the dynamics grew alone), the eye never enters the volume (an eye inside gets no room), Group Wave's
+  meaningful section leaves the window's middle and is followed on a turned camera while Whole Swell holds the
+  centre, both hold while the camera is operated (turning it mid-hold never steps the truck), switching options
+  never jumps and leaving the Waveform resets both;
 - `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
 
 These establish mechanisms only; musical feel and visual acceptance stay in `Current_Plan.md` §7.1.

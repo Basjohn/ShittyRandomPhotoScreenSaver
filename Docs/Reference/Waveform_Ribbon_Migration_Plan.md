@@ -595,16 +595,20 @@ Studio pass to `advance(auto_zoom=)`.
   the passage (2.5 s up / 4 s down) places the target between 1 - Amount (soft or idle) and 1 + Amount (heavy
   sustained passages) on a smoothstep, and the zoom follows it (1.2 s out / 7 s in), so single hits never pump the
   camera.
-- **Follow Pulse** frames the lit pulse inside the card's frame (`WaveformDynamics.lit_section`). With discrete bands
-  (Travelling Pulse, Frozen Past) it is the newest band in view (a Centre Out pair together), its Pulse Width core:
-  every band is lit alike (their light saturates: in-view peak p5-p99 .61-.74 on the nine songs, so a field threshold
-  spanned every band and the reach sat at the frame's edge), so the newest is the one arriving, and it hands over when
-  the next enters. Otherwise (Group Wave, Whole Swell) it is where the published appearance field (`pulse_at`) holds
-  about half its in-view peak (smoothstep .25-.75, so it grows and shrinks continuously; Whole Swell's uniform field
-  reaches the edge, so it does not zoom). Travel Direction's mirror applies (world x = the published direction x the
-  history's x). Its **reach** is the zoom at which the untrucked frame's edge reaches its farther end (1 at the
-  frame's edge), its **lit** share its light over `ZOOM_LIT_LEVEL` (it fades with Pulse Fade). The view narrows toward
-  it and centres on it:
+- **Follow Pulse** frames the lit pulse inside the card's frame (`WaveformDynamics.pulse_framing`, the one owner of its
+  maths). With discrete bands (Travelling Pulse, Frozen Past) it is the newest band in view (a Centre Out pair
+  together), its Pulse Width core: every band is lit alike (their light saturates: in-view peak p5-p99 .61-.74 on the
+  nine songs, so a field threshold spanned every band and the reach sat at the frame's edge), so the newest is the one
+  arriving, and it hands over when the next enters. Otherwise (Group Wave, Whole Swell) it is where the published
+  appearance field (`pulse_at`) holds about half its in-view peak (smoothstep .25-.75): the section runs between the
+  outermost places that weight crosses one half, interpolated between grid cells so it moves continuously, its middle
+  the field's weighted mass. The first form took the whole extent where the weight was above zero, which always held the
+  window's middle (the weights fall to zero only at its ends), so Group Wave framed the centre; now its section leaves
+  the middle and the truck follows it (tested on a turned camera). Whole Swell lights the whole ribbon at once: its
+  section spans the view, so it narrows only by the light and keeps the frame where it is (tested). Travel Direction's
+  mirror applies (world x = the published direction x the history's x). Its **reach** is the zoom at which the untrucked
+  frame's edge reaches its farther end (1 at the frame's edge), its **lit** share its light over `ZOOM_LIT_LEVEL` (it
+  fades with Pulse Fade). The view narrows toward it and centres on it:
   - **The frame's own geometry** (`core/waveform_ribbon_view.py`, which owns it for the dynamics and the renderer
     alike): the capture's view span carries the authored camera's projection x view (`card_span`'s (low, high, top,
     mvp)). On the scene axis, the frame zoomed to z shows `axis_window(axis_line(mvp), z)` (the axis leaves a turned
@@ -623,16 +627,33 @@ Studio pass to `advance(auto_zoom=)`.
     half width on 7-9 % of the ticks it is in the authored frame, its middle never; at Amount 50 %, Focus 100 % by
     about 1.5 core half widths, the middle on 10-12 % (a recorded property of the two .45 s stages, not a bound).
   - **The bound** (`truck_room`, applied by the dynamics every tick and by `physical_view` to whatever it is given, one
-    function on the same camera, so the drawn truck is the dynamics' to the last bit): everything the zoomed frame
-    shows of the content's volume (`CONTENT_REACH` = 11.5 world units about the axis in height and depth: the
-    packet's soft bounds on a sheet's centre, its half width and the floor lift's cap) stays inside the authored
-    frame. Each authored side/top/bottom plane is linear in the truck, so it holds over the volume's corners in the
-    zoomed frame (the volume's edge lines across the frame's planes, the frame's edge rays across the volume's faces);
-    the nearest content depth binds. None at a zoom of 1 or wider. Bounding on the scene axis alone (the first form)
-    let content off the axis show past the authored frame: up to 101 px at 4K at Amount 50 % on an unturned camera
-    (25 px at 20 %; the camera is 80 units away, the content up to 4 units nearer), and up to 4 144 px at Turn -1,
-    Tilt .5, FOV 5; with the volume bound 0 px everywhere over Turn -1 to 1, Tilt -.5 to .5, FOV 2-35, Amount 20 % and
-    50 %. The room it costs at the default camera: 1.06 world units each way at 20 % where the axis alone gave 1.24.
+    function on the same camera, so the drawn truck is the dynamics' to the last bit): everything the zoomed frame shows
+    of the content's volume (`content_volume`) stays inside the authored frame. The volume is derived in one leaf,
+    `core/waveform_ribbon_reach.py`, which owns every term (the dynamics and the spec's sliders import theirs from it; a
+    test fails if one grows without it): the packet's soft bounds on a sheet's centre (5) and half width (3.5), Sheet
+    Camber's bow (to 1 half width across, so 3.5 x sqrt 2), a Free Strand's Reach (to 4) with its sideways sway (a
+    quarter more), then above the axis Vertical Lift (to 2), the floor lift (to 3) and Tilt Shift's lead (.6), below it
+    Vertical Lift (to -.8) and the lead: 22.55 world units above, 16.35 below, 14.95 either side in depth. The sparks
+    (thrown clear of the sheets, they fly out of any frame) and the floor with its reflection (the environment, past
+    every frame edge) are not counted. The first box (11.5 each way: the centre, the half width and the floor lift)
+    missed Vertical Lift, Tilt Shift's lead, the camber and the strands: its bound let the real volume show up to 154 px
+    past the authored frame at 4K (Turn -1, Tilt .5, FOV 35, Amount 50 %). Each authored side/top/bottom plane is linear
+    in the truck, so it holds over the volume's corners in the zoomed frame (the volume's edge lines across the frame's
+    planes, the frame's edge rays across the volume's faces); the nearest content depth binds. None at a zoom of 1 or
+    wider, and None with the eye inside the volume (no authorable camera puts it there: the grounded orbit keeps the eye
+    37 world units or more in front of it, so the eye is never a corner). The near and far planes are left out of the
+    solid, which only enlarges it, so the bound stays safe: the near plane never cuts the volume, and the far plane only
+    at the widest authorable frames (yaw at its 35 degree cap, the widest lens, a wide card, the eye flown out; corners
+    to 1.0014 of the far depth), where the bound is a little tighter than needed. Yaw past the cap would let a frame
+    edge run along the axis, and the corners would run away. Cached on its inputs (zoom, camera), so the renderer's call
+    reuses the dynamics' (Follow Pulse over Off on a turned camera: 126 to 90 microseconds a tick, at Amount 50 % 137 to
+    102). Bounding on the scene axis alone (the first form) let content off the axis show past the authored frame: up to
+    101 px at 4K at Amount 50 % on an unturned camera (25 px at 20 %; the camera is 80 units away, the content up to 4
+    units nearer), and up to 4 144 px at Turn -1, Tilt .5, FOV 5. With the volume bound, content inside the volume shows
+    0 px past the authored frame (under a millionth of a pixel) over Turn -1 to 1, Tilt -.5 to .5, FOV 2-35, Amount 20 %
+    and 50 %, at the solid's vertices and on a grid across it; what holds is that bound over that volume, so the sparks
+    and the floor's reflection may still pass the frame edge as they always could. The room it costs at the default
+    camera: 1.01 world units each way at 20 % where the axis alone gave 1.24.
   - Two cascaded followers each (`ZOOM_PULSE_EASE`, both ways) make both speeds continuous; a handover to the next
     band glides. Nothing lit returns both home (zoom 1, truck exactly 0). Follow Pulse never widens past the authored
     framing (the zoom stays in [1 - Amount, 1]).
