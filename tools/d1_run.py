@@ -1673,7 +1673,9 @@ def parse_args(argv=None):
         except ValueError as exc:
             parser.error(f"--salt-packs: {exc}")
     if not args.updates and not args.runner:
-        args.diag.append("--noupdates")          # no live network unless asked: feeds, mail and weather stay cached
+        # No automatic Gmail, Reddit or Weather retrieval unless asked (main.py's documented scope). News feeds still
+        # fetch live under --noupdates: a run that must be offline turns its Feeds widgets off by --setting.
+        args.diag.append("--noupdates")
     args.diag = list(dict.fromkeys(args.diag))
     args.crop = list(dict.fromkeys(args.crop))
     args.step = sorted(args.step, key=lambda step: step.at)
