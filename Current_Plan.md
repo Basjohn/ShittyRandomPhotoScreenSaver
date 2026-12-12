@@ -270,20 +270,6 @@ Checklist
   each path drew and the worker identity bound. A drawn revision i-1 at input i puts the fix in the owner's
   `sync_present` (`quick_display_visualizer_owner.py:1969-1980`). Otherwise it is the native route's read, which then
   waits on its draw-complete signal.
-  - [ ] Its sibling in that report, `test_studio_shape_instrument`'s press under load: the test-side fix (`3bf3c135c`:
-    a geometry read waits for the expected handle count and every lane marker, holding for two pumps) does not hold.
-    On 12 Dec, under the wide gate and four helpers, Shockwave Grid's strength diamond under a node took no press
-    (`dragPart ''`, `test_studio_shape_instrument.py:97`), both in a relevant set and with the file run alone. The
-    single test passes alone with and without the tile change. Find what the press races under load (not a wait
-    loosened).
-  - [ ] A third (13.5's audit, 12 Dec): `test_feeds_artwork_stays_inside_its_frame[grid]` and `[list]` fail on main
-    under load (1 pass in 4 runs of the same command). Same fixer, same rule: find the race, never loosen a bound.
-  - [ ] A fourth (the wide gate, 12 Dec): `test_without_the_job_tree_a_suspended_child_is_orphaned_negative_control`
-    read the CREATE_SUSPENDED child's state as 'running' (`test_studio_worker_lifetime.py:145`); it passes alone.
-  - [ ] A fifth (13.6's build, 12 Dec): `test_settings_paused_overlay.py::test_the_exit_reveal_brightens_gradually_and_
-    ends_on_the_frame_before_the_session` failed under load with and without 13.6's change; it passes alone.
-  - The four flakes above go to one fixer (render parity has its own helper). A product defect found on the way is
-    reported at file:line and fixed at its owner as its own box, never patched in the test.
 - [ ] The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)

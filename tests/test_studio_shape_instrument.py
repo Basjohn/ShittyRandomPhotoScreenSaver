@@ -689,8 +689,9 @@ def _open_popups(surface) -> list:
 
 def _settle_popups(surface, what: str, deadline: float = 30.0) -> None:
     """Pump until no popup shows in the overlay. A popup that closes on a press outside takes that press itself, so a
-    press sent while one shows never reaches the item under the pointer (a slider's tooltip, opened by the hover the
-    scene synthesises where the last pointer position ended up, does this)."""
+    press sent while one shows never reaches the item under the pointer. The popup's cause is unconfirmed (a slider's
+    tooltip, opened by a hover the scene synthesises where the last pointer ended, is the suspect); the hover first
+    makes the press independent of hover history either way."""
     import time
     end = time.perf_counter() + deadline
     while _open_popups(surface):
