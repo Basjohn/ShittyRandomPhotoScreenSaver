@@ -106,24 +106,34 @@ def test_a_child_process_is_reported_by_thread_over_the_window():
     assert rows[0]["total_cpu_pct"] == 50.0                          # a thread born inside the window is left out
 
 
-def test_a_live_childs_threads_are_measured_from_the_parent():
-    """The worker's threads are read from the saver process. Python 3.14 does not name OS threads on Windows, so the
-    names come only from threads that set a native description (Qt's, the drivers'); the CPU split is complete."""
+def test_a_live_childs_python_threads_are_measured_and_named_from_the_parent():
+    """The worker's threads are read from the saver process, named by Python 3.14's native thread names. On Windows a
+    venv's python.exe is a launcher whose interpreter is its own child, so the whole tree is read (``child_cpu``)."""
     import subprocess
     import sys
+    import time
 
-    from tools.cpu_attribution import child_cpu
+    import psutil
+
+    from tools.cpu_attribution import _native_names, child_cpu
 
     code = ("import threading, time\n"
-            "threading.Thread(target=time.sleep, args=(30,), daemon=True).start()\n"
+            "threading.Thread(target=time.sleep, args=(30,), name='probe-named-thread', daemon=True).start()\n"
             "print('ready', flush=True); time.sleep(30)\n")
     child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         assert child.stdout.readline().strip() == "ready"
+        tree = {child.pid} | {proc.pid for proc in psutil.Process(child.pid).children(recursive=True)}
         found = child_cpu()
-        assert child.pid in found
-        assert len(found[child.pid][1]) >= 2                          # the main thread and the started one
+        assert tree & set(found)
+        names: set[str] = set()
+        deadline = time.monotonic() + 5.0
+        while "probe-named-thread" not in names and time.monotonic() < deadline:
+            names = {name for pid in tree for name in _native_names(psutil.Process(pid)).values()}
+        assert "probe-named-thread" in names
     finally:
+        for proc in psutil.Process(child.pid).children(recursive=True):
+            proc.kill()
         child.kill()
         child.wait(timeout=10)
