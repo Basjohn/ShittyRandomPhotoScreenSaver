@@ -404,6 +404,7 @@ class SystemStatsPresentationModel(QObject):
             service.detach_consumer(self)
             self._runtime_attached = False
             raise RuntimeError("System Stats shared service failed to start")
+        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
         return True
 
     def apply_config(self, config: SystemStatsPresentationConfig) -> bool:

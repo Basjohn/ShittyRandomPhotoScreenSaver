@@ -662,6 +662,8 @@ class FeedPresentationModel(QObject):
             self._view_state = "error"
             self._status_text = "FEED UNAVAILABLE"
             self.stateChanged.emit()
+            return
+        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
 
     def apply_config(self, config: FeedPresentationConfig) -> bool:
         """Live appearance entry (the family binder limits which fields may move: never the feed source)."""

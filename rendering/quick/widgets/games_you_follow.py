@@ -524,6 +524,8 @@ class GamesYouFollowPresentationModel(QObject):
             raise
         if not accepted:
             self._active = False
+        else:
+            self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
         return accepted
 
     def on_games_followed_runtime_snapshot(self, snapshot: FollowedNewsSnapshot) -> bool:

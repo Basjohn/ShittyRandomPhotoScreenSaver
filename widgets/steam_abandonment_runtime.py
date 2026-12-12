@@ -8,7 +8,13 @@ Abandonment Issues card:
 - cache-backed rotation cadence and rotation work;
 - request/generation admission and stale-result fencing;
 - prepared semantic model + decoded dynamic-image state;
-- idempotent stop/retirement independent of QWidget lifetime.
+- idempotent stop/retirement independent of QWidget lifetime;
+- the resume after a stop (Current_Plan 13.5, the work suspension edge): ``start()`` without the activation fade
+  re-arms the cadence itself, because ``on_presentation_fade_complete`` is the only other thing that does.  It starts
+  the rotation timer with the remainder of the interval that was running at the stop, and runs the activation
+  refresh rule once with the cache's age advanced by the time spent stopped (a fresh cache fetches nothing).  A cache
+  load the stop dropped runs again and its content arrives as a content transition (never a bare swap); an
+  activation fade the stop pre-empted is still owed and is requested at the resume.
 
 The existing ``core.steam`` cache/backend/credential/request-policy helpers
 remain the source and persistence authorities.  This module does not introduce
@@ -29,6 +35,7 @@ pixels and item lifetime.
 """
 from __future__ import annotations
 
+import time
 import weakref
 from typing import Any, Optional
 
@@ -45,6 +52,9 @@ from widgets.steam_abandonment_preparation import (
 
 
 logger = get_logger(__name__)
+
+#: The clock the cadence's remainders are measured on (a test replaces it).
+_monotonic = time.monotonic
 
 
 class AbandonmentRuntimeService:
@@ -69,6 +79,15 @@ class AbandonmentRuntimeService:
         self._activation_rotation_due_seconds: Optional[float] = None
         self._activation_refresh_scheduled = False
         self._start_fade_after_cache_load = False
+        # Resume bookkeeping (the work suspension edge): the activation fade is owed until it has been requested; the
+        # cache's age is the age at ``_cache_age_stamp`` and keeps growing; the rotation timer's remainder is kept at
+        # a stop; a resume that has to load the cache arms its cadence (and animates its content) once the load lands.
+        self._fade_owed = False
+        self._cache_age_stamp: Optional[float] = None
+        self._rotation_mark: Optional[float] = None
+        self._rotation_span = 0.0
+        self._rotation_remainder: Optional[float] = None
+        self._arm_after_cache_load = False
 
         self._cache_load_started = False
         self._refresh_in_progress = False
@@ -195,6 +214,7 @@ class AbandonmentRuntimeService:
             logger.debug("[STEAM] Abandonment presentation delivery failed", exc_info=True)
 
     def _request_consumer_fade(self) -> None:
+        self._fade_owed = False
         consumer = self._consumer()
         if consumer is None or not self._consumer_alive():
             return
@@ -278,6 +298,9 @@ class AbandonmentRuntimeService:
             )
             return False
         self._running = True
+        resumed = not start_fade_after_load
+        self._fade_owed = self._fade_owed or bool(start_fade_after_load)
+        start_fade_after_load = self._fade_owed
 
         if self._current_presentation is not None:
             self._deliver_presentation(self._current_presentation, animate=False)
@@ -285,6 +308,8 @@ class AbandonmentRuntimeService:
             self._cache_load_started = True
             if start_fade_after_load:
                 self._request_consumer_fade()
+            elif resumed:
+                self._arm_cadence()
             return True
 
         if self._cache_load_started:
@@ -293,25 +318,49 @@ class AbandonmentRuntimeService:
                     self._request_consumer_fade()
                 else:
                     self._start_fade_after_cache_load = True
+            elif resumed:
+                if self._activation_cache_preloaded:
+                    self._arm_cadence()
+                else:
+                    self._arm_after_cache_load = True
             return True
 
+        self._arm_after_cache_load = resumed and not start_fade_after_load
         started = self._begin_cache_load(start_fade_after_load=start_fade_after_load)
         if not started:
             self._running = False
+            self._arm_after_cache_load = False
         return started
 
     def on_presentation_fade_complete(self) -> None:
+        self._arm_cadence()
+
+    def _arm_cadence(self) -> None:
+        """The cadence the activation fade's completion arms, and a resume arms without the fade: the rotation timer
+        (the remainder kept at a stop, else the activation's own rule) and the activation refresh, once."""
         if not self.is_running() or not self._activation_has_metadata:
             return
-        self.start_rotation_timer()
+        remainder, self._rotation_remainder = self._rotation_remainder, None
+        self.start_rotation_timer(delay_seconds=remainder)
         if self._activation_refresh_scheduled:
             return
         self._activation_refresh_scheduled = True
         self.refresh(
-            cache_age_seconds=self._activation_cache_age_seconds,
+            cache_age_seconds=self._cache_age_now(),
             force=False,
             force_rotation=False,
         )
+
+    def _note_cache_age(self, age_seconds: Optional[float]) -> None:
+        self._activation_cache_age_seconds = age_seconds
+        self._cache_age_stamp = _monotonic()
+
+    def _cache_age_now(self) -> Optional[float]:
+        """The accepted cache's age now: its age when it was noted plus the time since (stopped time counts)."""
+        age = self._activation_cache_age_seconds
+        if age is None or self._cache_age_stamp is None:
+            return age
+        return age + max(0.0, _monotonic() - self._cache_age_stamp)
 
     def _begin_cache_load(self, *, start_fade_after_load: bool) -> bool:
         if not self.is_running() or self._thread_manager is None:
@@ -409,6 +458,7 @@ class AbandonmentRuntimeService:
             return
         metadata, snapshot, presentation = payload
         cache_age_seconds = None
+        arm, self._arm_after_cache_load = self._arm_after_cache_load, False
         if (
             state_request_id == self._state_request_id
             and snapshot is not None
@@ -417,13 +467,16 @@ class AbandonmentRuntimeService:
             cache_age_seconds = snapshot.cache_age_seconds
             self._activation_rotation_due_seconds = snapshot.rotation_due_seconds
             self._current_presentation = presentation
-            self._deliver_presentation(presentation, animate=False)
+            # A load that only resumes a stopped runtime lands on a widget that is already showing: a transition.
+            self._deliver_presentation(presentation, animate=arm)
         self._activation_cache_preloaded = True
         self._activation_has_metadata = metadata is not None
-        self._activation_cache_age_seconds = cache_age_seconds
+        self._note_cache_age(cache_age_seconds)
         if self._start_fade_after_cache_load:
             self._start_fade_after_cache_load = False
             self._request_consumer_fade()
+        elif arm:
+            self._arm_cadence()
 
     # ------------------------------------------------------------------
     # Source refresh / explicit manual refresh
@@ -594,6 +647,7 @@ class AbandonmentRuntimeService:
             return
         _outcome, presentation = result
         self._current_presentation = presentation
+        self._note_cache_age(0.0)
         self._deliver_presentation(presentation, animate=True)
         if force_rotation:
             self.restart_rotation_timer_full_interval()
@@ -755,6 +809,8 @@ class AbandonmentRuntimeService:
             min(full_interval_ms, int(round(float(delay_seconds) * 1_000))),
         )
         self._rotation_initial_delay = interval_ms < full_interval_ms
+        self._rotation_mark = _monotonic()
+        self._rotation_span = interval_ms / 1_000.0
         try:
             self._rotation_timer = create_overlay_timer(
                 self,
@@ -781,6 +837,8 @@ class AbandonmentRuntimeService:
             self.start_rotation_timer(
                 delay_seconds=float(self._config.refresh_minutes * 60)
             )
+        else:
+            self._rotation_mark = _monotonic()
         return self._request_consumer_rotation()
 
     def restart_rotation_timer_full_interval(self) -> None:
@@ -807,15 +865,24 @@ class AbandonmentRuntimeService:
             return
         self._running = False
         self._invalidate_async_results()
+        self._rotation_remainder = self._rotation_remainder_now()
         self.stop_rotation_timer()
         self._refresh_in_progress = False
         self._rotation_in_progress = False
         self._start_fade_after_cache_load = False
+        self._arm_after_cache_load = False
         self._activation_refresh_scheduled = False
         # A current prepared model may be replayed after presentation recreation.
         # If no accepted model exists, a later start must submit a fresh cache load.
         self._cache_load_started = self._current_presentation is not None
         self._activation_cache_preloaded = self._current_presentation is not None
+
+    def _rotation_remainder_now(self) -> Optional[float]:
+        """What is left of the interval the running rotation timer is in (None when no timer is running)."""
+        handle = self._rotation_timer
+        if handle is None or self._rotation_mark is None or not handle.is_active():
+            return None
+        return max(0.0, self._rotation_span - (_monotonic() - self._rotation_mark))
 
     def retire(self) -> None:
         if self._retired:

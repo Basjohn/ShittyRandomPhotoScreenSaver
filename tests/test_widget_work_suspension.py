@@ -24,7 +24,10 @@ from widgets.feed_runtime import FeedRuntimeConfig, FeedRuntimeLease
 
 ROOT = Path(__file__).resolve().parents[1]
 #: The provider-backed families whose service stop and start are reusable dormancy edges.
-SUSPENDED_FAMILIES = ("weather", "gmail", "feeds", "reddit", "games_you_follow", "friend_pulse", "system_stats")
+SUSPENDED_FAMILIES = ("weather", "gmail", "feeds", "reddit", "games_you_follow", "friend_pulse", "system_stats",
+                      "abandonment_issues", "achievement_pulse")
+#: The attribute holding a model's runtime service, where it is not ``_runtime_service``.
+_SERVICE_ATTR = {"achievement_pulse": "_achievement_runtime_service"}
 
 
 class _Service:

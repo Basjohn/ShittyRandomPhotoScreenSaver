@@ -14,12 +14,13 @@ provider runtime binds ``ProviderWorkSuspension.apply`` through its model:
   never a replay of every missed cadence.
 
 Nothing is retired and no lease is released (operator, 7 Nov: the widgets underneath stay). Live Settings edits keep
-applying: appearance reprojects the accepted content locally, and a family admitted while suspended starts its
-provider as its admission (it renders), the suspension taking effect at the display's next edge. Qt-free.
+applying: appearance reprojects the accepted content locally. A family admitted while suspended starts its provider
+(it renders) and ``admitted`` stops it again at the model's first state change after that start, its first accepted
+content, so its cadence does not run until the display's next edge (step 13.5). Qt-free.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from core.logging.logger import get_logger
 
@@ -29,12 +30,13 @@ logger = get_logger(__name__)
 class ProviderWorkSuspension:
     """One model's suspension state; the edge stops and restarts its runtime service."""
 
-    __slots__ = ("_family", "_released", "_suspended")
+    __slots__ = ("_admit_connection", "_family", "_released", "_suspended")
 
     def __init__(self, family: str) -> None:
         self._family = str(family)
         self._suspended = False
         self._released = False      # this edge stopped the service, so lifting it starts the service again
+        self._admit_connection: tuple[Any, Callable[[], None]] | None = None
 
     @property
     def suspended(self) -> bool:
@@ -47,6 +49,7 @@ class ProviderWorkSuspension:
         suspended = bool(suspended)
         if suspended == self._suspended:
             return False
+        self._drop_admission_wait()
         self._suspended = suspended
         if suspended:
             if active and service is not None:
@@ -58,6 +61,34 @@ class ProviderWorkSuspension:
             if not bool(service.start()):
                 logger.warning("[WIDGET_WORK] %s provider did not restart at resume", self._family)
         return True
+
+    def admitted(self, service: Any, state_changed: Any, *, active: Callable[[], bool]) -> bool:
+        """The model just started ``service`` as its admission. On a suspended display the provider has no business
+        keeping its cadence until the next edge, but the family renders: the service is stopped at the model's first
+        state change after this call (``state_changed``, the model's change signal; ``active`` says whether the model
+        is still active then). Returns whether the stop is awaited."""
+
+        self._drop_admission_wait()
+        if not self._suspended or service is None or state_changed is None:
+            return False
+
+        def _first_content() -> None:
+            self._drop_admission_wait()
+            if self._suspended and not self._released and active():
+                service.stop()
+                self._released = True
+
+        state_changed.connect(_first_content)
+        self._admit_connection = (state_changed, _first_content)
+        return True
+
+    def _drop_admission_wait(self) -> None:
+        connection, self._admit_connection = self._admit_connection, None
+        if connection is not None:
+            try:
+                connection[0].disconnect(connection[1])
+            except (RuntimeError, TypeError):
+                pass
 
 
 __all__ = ["ProviderWorkSuspension"]

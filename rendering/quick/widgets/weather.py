@@ -485,6 +485,8 @@ class WeatherPresentationModel(QObject):
             self._replace_snapshot(_initial_snapshot(self.config, self.style))
         if not service.start(immediate_refresh_on_miss=False):
             self.on_weather_error("Weather runtime service failed to start")
+            return
+        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
 
     def retire(self) -> None:
         if self._retired:

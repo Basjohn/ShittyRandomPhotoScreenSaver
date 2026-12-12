@@ -225,16 +225,24 @@ read of 11 Dec (file:line); recheck each before you build on it.
     `PauseState.crossfade_screens`, read once at batch open).
 - **Families on the suspension edge.**
   - The Clock's tick stops, as under the cover.
-  - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse and System Stats stop their provider through
-    its reusable `stop()`/`start()` (`rendering/quick/widgets/work_suspension.ProviderWorkSuspension`).
+  - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse, System Stats, Abandonment Issues and
+    Achievement Pulse stop their provider through its reusable `stop()`/`start()`
+    (`rendering/quick/widgets/work_suspension.ProviderWorkSuspension`).
   - A shared provider keeps its cadence for an unsuspended consumer. At resume its own activation rule refreshes once
     when a refresh fell due, never a replay.
-- **Not on the edge yet** (13.5 candidates):
-  - Abandonment Issues and Achievement Pulse: their `start()` after `stop()` re-arms rotation and artwork only through
-    the activation fade.
+  - Abandonment Issues and Achievement Pulse (step 13.5): their `start()` without the activation fade is the resume.
+    The runtime keeps the accepted presentation, and at resume it re-arms its own cadence without the fade: the
+    rotation timer (Abandonment only) with the remainder of the interval that was running when it stopped, and one
+    activation-rule refresh with the cache's age advanced by the time spent stopped (none when still fresh). A cache
+    load the stop dropped runs again and its content arrives as a content transition, never a bare swap; an
+    activation fade the stop pre-empted is still owed and runs at resume.
+  - **Admitted while suspended** (step 13.5): a model activated on a suspended display starts its provider, because
+    it renders, and the provider stops at the model's first state change after that start (its first accepted
+    content), so it does not keep its cadence until the display's next edge. The next lift starts it again like any
+    other stopped provider. A lift or a repeated suspension before that content leaves it running or stops it by the
+    ordinary edge.
+- **Not on the edge** (13.5 candidates):
   - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose.
-  - A family admitted while its display is suspended starts its provider as its admission (it renders) and suspends
-    at the display's next edge.
 - **Measured** (`.artifacts/evidence/pause_owner/`; hidden D1 harness, Display 1 at 4K, `--noupdates`, main process,
   before = `dca70a935`):
   - Paused by the Settings session, 20-60 s: CPU 13.07 % to 0.61 %, context switches 407.5/s to 180.5/s, Quick
@@ -242,4 +250,6 @@ read of 11 Dec (file:line); recheck each before you build on it.
   - Covered by the fullscreen Visualizer, 15-55 s: CPU 75.1 % to 77.1 % (the Visualizer's own cadence, untouched),
     context switches 2306/s to 1935/s.
   - Provider fetch counts are proved by `tests/test_widget_work_suspension.py` with an injected clock: none while
-    every consumer is suspended, one at resume when one fell due.
+    every consumer is suspended, one at resume when one fell due. `tests/test_widget_work_suspension_families.py`
+    does the same for each of the other families through its real runtime service (fetches or ticks counted while
+    suspended and at resume), with a negative control each.

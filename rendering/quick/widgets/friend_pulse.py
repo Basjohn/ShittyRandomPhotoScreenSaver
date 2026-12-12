@@ -614,6 +614,7 @@ class FriendPulsePresentationModel(QObject):
             service.detach_consumer(self)
             self._runtime_attached = False
             raise RuntimeError("Friend Pulse shared service failed to start")
+        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
         visible_range = getattr(service, "update_visible_range", None)
         if callable(visible_range):
             visible_range(0, self.config.capacity - 1)

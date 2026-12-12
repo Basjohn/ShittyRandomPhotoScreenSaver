@@ -585,6 +585,7 @@ class GmailPresentationModel(QObject):
             self._runtime_attached = False
             self._runtime_service = None
             raise RuntimeError("Gmail runtime service failed to start")
+        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
         return True
 
     def apply_config(self, config: GmailPresentationConfig) -> bool:

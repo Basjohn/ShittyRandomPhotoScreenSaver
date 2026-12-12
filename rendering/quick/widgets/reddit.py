@@ -572,6 +572,7 @@ class RedditPresentationModel(QObject):
             self._active = False
             service.detach_consumer(self)
             raise RuntimeError("Reddit runtime service failed to start")
+        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
 
     def retire(self) -> None:
         if self._retired:

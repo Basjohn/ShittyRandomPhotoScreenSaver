@@ -48,6 +48,7 @@ from .achievement_pulse_layout import (
     normalize_achievement_square_artwork_size,
 )
 
+from .work_suspension import ProviderWorkSuspension
 from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
@@ -615,6 +616,7 @@ class AchievementPulsePresentationModel(QObject):
         self._custom_achievement_list_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
         self._custom_achievement_list_alignment = "left"
         self._custom_field_group_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
+        self._work_suspension = ProviderWorkSuspension("Achievement Pulse")
         descriptor = get_widget_runtime_descriptor("achievement_pulse")
         if descriptor is None or not descriptor.custom_child_roles:
             raise RuntimeError("Achievement Pulse CUSTOM child-role descriptor is missing")
@@ -660,6 +662,12 @@ class AchievementPulsePresentationModel(QObject):
             )
         self._achievement_runtime_service = service
 
+    def set_presentation_covered(self, covered: bool) -> bool:
+        """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
+        provider's cadence stops while suspended and resumes with the runtime's own cadence at the lift
+        (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
+        return self._work_suspension.apply(covered, self._achievement_runtime_service, active=self._active and not self._retired)
+
     def activate(self, thread_manager: Any | None = None) -> bool:
         if self._retired:
             raise RuntimeError("cannot activate a retired Achievement Pulse model")
@@ -682,6 +690,7 @@ class AchievementPulsePresentationModel(QObject):
             self._runtime_attached = False
             self._achievement_runtime_service = None
             raise RuntimeError("Achievement Pulse runtime service failed to start")
+        self._work_suspension.admitted(self._achievement_runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
         return True
 
     @staticmethod
@@ -1407,6 +1416,8 @@ class RetainedAchievementPulsePresentation:
             card_style=model.style.card_style,
         )
         self._retained.add_retirement_callback(model.retire)
+        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
+        self._retained.set_cover_handler(model.set_presentation_covered)
         self._retained.set_custom_layout_size_payload_handler(
             self._apply_custom_layout_size_payload
         )

@@ -8,10 +8,17 @@ coalescing, backoff, credentials, backend and asset helpers remain authoritative
 Retained Quick consumers own only presentation geometry/pixels/fade and
 transition deferral, hit routing, styles/logo and DPR-specific scaled-image
 caches. No recurring cadence is introduced for Achievement Pulse.
+
+The resume after a stop (Current_Plan 13.5, the work suspension edge): ``start()`` without the activation fade
+re-arms what the fade's completion arms, the one activation refresh, with the cache's age advanced by the time spent
+stopped (a fresh cache fetches nothing).  A cache load the stop dropped runs again and its content arrives as a
+content transition (never a bare swap); an activation fade the stop pre-empted is still owed and is requested at the
+resume.
 """
 from __future__ import annotations
 
 import hashlib
+import time
 import weakref
 from dataclasses import replace
 from typing import Any, Optional
@@ -31,6 +38,9 @@ from widgets.steam_achievement_preparation import (
 
 
 logger = get_logger(__name__)
+
+#: The clock the cache's age advances on (a test replaces it).
+_monotonic = time.monotonic
 
 
 class AchievementPulseRuntimeService:
@@ -59,6 +69,12 @@ class AchievementPulseRuntimeService:
         self._activation_cache_age_seconds: Optional[float] = None
         self._activation_refresh_scheduled = False
         self._start_fade_after_cache_load = False
+        # Resume bookkeeping: the activation fade is owed until requested; the cache's age is the age at
+        # ``_cache_age_stamp`` and keeps growing; a resume that loads the cache arms its refresh (and animates its
+        # content) once the load lands.
+        self._fade_owed = False
+        self._cache_age_stamp: Optional[float] = None
+        self._arm_after_cache_load = False
 
         self._cache_load_started = False
         self._refresh_in_progress = False
@@ -177,6 +193,7 @@ class AchievementPulseRuntimeService:
             )
 
     def _request_consumer_fade(self) -> None:
+        self._fade_owed = False
         consumer = self._consumer()
         if consumer is None or not self._consumer_alive():
             return
@@ -253,18 +270,24 @@ class AchievementPulseRuntimeService:
             )
             return False
         self._running = True
+        resumed = not start_fade_after_load
+        self._fade_owed = self._fade_owed or bool(start_fade_after_load)
+        start_fade_after_load = self._fade_owed
 
         if self._current_presentation is not None:
             self._deliver_presentation(self._current_presentation, animate=False)
             self._activation_cache_preloaded = True
             self._activation_has_metadata = bool(self._current_profile_key)
-            self._activation_cache_age_seconds = (
-                self._current_presentation.model.cache_age_seconds
-            )
+            if self._cache_age_stamp is None:
+                self._note_cache_age(
+                    self._current_presentation.model.cache_age_seconds
+                )
             self._cache_load_started = True
             self._schedule_current_artwork()
             if start_fade_after_load:
                 self._request_consumer_fade()
+            elif resumed:
+                self._arm_cadence()
             return True
 
         if self._cache_load_started:
@@ -273,25 +296,48 @@ class AchievementPulseRuntimeService:
                     self._request_consumer_fade()
                 else:
                     self._start_fade_after_cache_load = True
+            elif resumed:
+                if self._activation_cache_preloaded:
+                    self._arm_cadence()
+                else:
+                    self._arm_after_cache_load = True
             return True
 
+        self._arm_after_cache_load = resumed and not start_fade_after_load
         started = self._begin_cache_load(
             start_fade_after_load=start_fade_after_load
         )
         if not started:
             self._running = False
+            self._arm_after_cache_load = False
         return started
 
     def on_presentation_fade_complete(self) -> None:
+        self._arm_cadence()
+
+    def _arm_cadence(self) -> None:
+        """What the activation fade's completion arms and a resume arms without the fade: the activation refresh,
+        once."""
         if not self.is_running() or not self._activation_has_metadata:
             return
         if self._activation_refresh_scheduled:
             return
         self._activation_refresh_scheduled = True
         self.refresh(
-            cache_age_seconds=self._activation_cache_age_seconds,
+            cache_age_seconds=self._cache_age_now(),
             force=False,
         )
+
+    def _note_cache_age(self, age_seconds: Optional[float]) -> None:
+        self._activation_cache_age_seconds = age_seconds
+        self._cache_age_stamp = _monotonic()
+
+    def _cache_age_now(self) -> Optional[float]:
+        """The accepted cache's age now: its age when it was noted plus the time since (stopped time counts)."""
+        age = self._activation_cache_age_seconds
+        if age is None or self._cache_age_stamp is None:
+            return age
+        return age + max(0.0, _monotonic() - self._cache_age_stamp)
 
     def _begin_cache_load(self, *, start_fade_after_load: bool) -> bool:
         if not self.is_running() or self._thread_manager is None:
@@ -387,6 +433,7 @@ class AchievementPulseRuntimeService:
             return
         metadata, snapshot, model = payload
         cache_age_seconds = None
+        arm, self._arm_after_cache_load = self._arm_after_cache_load, False
         if (
             state_request_id == self._state_request_id
             and metadata is not None
@@ -394,17 +441,20 @@ class AchievementPulseRuntimeService:
             and model is not None
         ):
             cache_age_seconds = snapshot.cache_age_seconds
+            # A load that only resumes a stopped runtime lands on a widget that is already showing: a transition.
             self._accept_model(
                 model,
                 profile_key=metadata.profile_cache_key,
-                animate=False,
+                animate=arm,
             )
         self._activation_cache_preloaded = True
         self._activation_has_metadata = metadata is not None
-        self._activation_cache_age_seconds = cache_age_seconds
+        self._note_cache_age(cache_age_seconds)
         if self._start_fade_after_cache_load:
             self._start_fade_after_cache_load = False
             self._request_consumer_fade()
+        elif arm:
+            self._arm_cadence()
 
     # ------------------------------------------------------------------
     # Source refresh / explicit manual refresh
@@ -559,6 +609,7 @@ class AchievementPulseRuntimeService:
         if result is None:
             return
         profile_key, _outcome, model = result
+        self._note_cache_age(0.0)
         self._accept_model(model, profile_key=profile_key, animate=True)
 
     # ------------------------------------------------------------------
@@ -829,6 +880,7 @@ class AchievementPulseRuntimeService:
         self._artwork_inflight_key = ""
         self._latest_artwork_inflight_key = ""
         self._start_fade_after_cache_load = False
+        self._arm_after_cache_load = False
         self._activation_refresh_scheduled = False
         self._cache_load_started = self._current_presentation is not None
         self._activation_cache_preloaded = self._current_presentation is not None

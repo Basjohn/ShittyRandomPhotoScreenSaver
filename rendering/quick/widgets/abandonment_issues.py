@@ -39,6 +39,7 @@ from widgets.steam_card_models import (
     build_steam_connect_required_view_model,
 )
 
+from .work_suspension import ProviderWorkSuspension
 from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
@@ -488,6 +489,7 @@ class AbandonmentIssuesPresentationModel(QObject):
         self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
         self._pending_manual_refresh = False
         self._pending_rotation = False
+        self._work_suspension = ProviderWorkSuspension("Abandonment Issues")
 
     @property
     def config(self) -> AbandonmentIssuesPresentationConfig:
@@ -529,6 +531,12 @@ class AbandonmentIssuesPresentationModel(QObject):
             )
         self._runtime_service = service
 
+    def set_presentation_covered(self, covered: bool) -> bool:
+        """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
+        provider's cadence stops while suspended and resumes with the runtime's own cadence at the lift
+        (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
+        return self._work_suspension.apply(covered, self._runtime_service, active=self._active and not self._retired)
+
     def activate(self, thread_manager: Any | None = None) -> bool:
         if self._retired:
             raise RuntimeError("cannot activate a retired Abandonment model")
@@ -549,6 +557,7 @@ class AbandonmentIssuesPresentationModel(QObject):
             self._runtime_attached = False
             self._runtime_service = None
             raise RuntimeError("Abandonment runtime service failed to start")
+        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
         return True
 
     def on_abandonment_presentation(
@@ -1204,6 +1213,8 @@ class RetainedAbandonmentIssuesPresentation:
             card_style=model.style.card_style,
         )
         self._retained.add_retirement_callback(model.retire)
+        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
+        self._retained.set_cover_handler(model.set_presentation_covered)
         self._retained.set_custom_layout_size_payload_handler(
             self._apply_custom_layout_size_payload
         )
