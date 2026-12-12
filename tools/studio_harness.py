@@ -655,7 +655,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--hidden", action="store_true", help="agents: every window invisible (empty region)")
     parser.add_argument("--mode", default="spectrum", help="the Studio opened first (default spectrum)")
     parser.add_argument("--switch-to", default="sphere", help="the mode the Studio switches to (default sphere)")
-    parser.add_argument("--profile", type=Path, help="a profile folder (copied, never edited; default %%APPDATA%%)")
+    parser.add_argument("--profile", type=Path, help="a profile folder (copied, never edited; default d1_run's frozen set, tests/fixtures/"
+                             "saver_frozen_profile; %%APPDATA%% only to reproduce the operator's own setup)")
     parser.add_argument("--clip", default="none", help="recorded-music JSONL, or none (default)")
     parser.add_argument("--settings-at", type=float, default=8.0, help="seconds after the saver's reveal (default 8)")
     parser.add_argument("--dwell", type=float, default=0.8, help="seconds kept after each stage's edge (default 0.8)")

@@ -1625,9 +1625,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="dashboard (main_dashboard.py, interaction mode; default) or main (main.py: input exits the saver)")
     parser.add_argument("--profile", type=Path,
                         help="a folder holding SRPSS and SRPSS_Dashboard (as %%APPDATA%% does); copied, never edited "
-                             "(default: %%APPDATA%% itself, copied)")
+                             "(default: the one frozen set, tests/fixtures/saver_frozen_profile; %%APPDATA%% only to "
+                             "reproduce the operator's own setup)")
     parser.add_argument("--mode", help="Visualizer mode id written into the copy (e.g. devcurve = Spline Curve)")
-    parser.add_argument("--preset", type=int, help="curated preset, 1-based (default: the profile's own)")
+    parser.add_argument("--preset", type=int, help="curated preset, 1-based (default: the frozen set's settings for the mode; with a named "
+                             "profile, that profile's own)")
     parser.add_argument("--viz-set", action="append", default=[], type=parse_key_value, metavar="KEY=JSON",
                         help="a Visualizer mode setting (needs --mode; the copy's preset becomes its Custom)")
     parser.add_argument("--setting", action="append", default=[], type=parse_key_value, metavar="DOTTED.KEY=JSON",

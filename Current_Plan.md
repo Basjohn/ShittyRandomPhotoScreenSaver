@@ -274,21 +274,19 @@ Checklist
     (their pipelines: 19 created in 9.2 ms and 48 in 11.3 ms, so not pipeline creates); attribute it inside the core's
     program change (target allocation, texture and mesh uploads, first records) before any fix.
   Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`. (c) its draw rate, calm and under a game's
-  load. Measured 12 Dec on D1, hidden, 4K, the same recording,
-  `visualizers/waveform_ribbon/live_check/20261212_{calm,game60}_timer_kept_d1` (frame split by the trace's Quick
-  phases):
-  - Calm: 70.4 draws a second, not 7 Dec's 86.6; 0.2 % late. The GPU is 27 % busy at 1635 MHz (3.8 ms a frame), so
-    the loop is latency-bound, not GPU-bound: the render thread's own work ~0.3 ms, `beginFrame`'s wait for the
-    previous frame's fence 1.5 ms, ~7 ms blocked in the present, plus Qt Quick's own 5 ms update-request delay.
-  - Under game60 (formed: 90 fps, 6.7 ms GPU frames, 22 CPU workers at duty 0.61; all 3D engines 65 %): 49.7 a
-    second, 17.5 % late, median gap 20 ms. The fence wait rises to 2.5 ms and the post-render wait to 16 ms while the
-    app's own CPU work stays small: the saver's frames queue behind the game's on the GPU.
-  - [ ] Attribute 70.4 against 86.6 first: rerun 7 Dec's recipe on today's code (the operator's settings are mutable,
-    so compare the run's `run_settings_v3.visualizer.json`), then code or settings.
-  - [ ] Then cut the frame's latency at its owners: the GPU work per frame (a), the fence and present waits. Never the
-    publication rate, swap interval, pacer or Qt's update request (presentation is off limits). Raising the saver's
-    GPU priority over a game takes the game's frames: the operator's decision, not a fix to make. Fidelity by stored
-    digests, reactivity by the store compare.
+  load. Measured 12 Dec on D1, hidden, 4K, the same recording; frame split by the trace's Quick phases. No code
+  regression: on preset 1, expanded, Waveform draws 86.8 a second calm (0.0 % late; 7 Dec 86.6; `d1_run` on 7 Dec's
+  recipe 87.3). The 70.4 first measured was the operator's Custom Waveform in the copied profile, which is why saver
+  runs now use one frozen settings set (Harness_Index, the live check).
+  - Under game60 (formed: 90 fps, 6.7 ms GPU frames, 22 CPU workers; all 3D engines 72 %): 53.2 a second, 8.0 % late,
+    median gap 18.6 ms (`waveform_ribbon/live_check/20261212_p1_expanded_{calm,game60}_d1`). The render thread's own
+    work stays ~3 ms; the wait after rendering grows 9.5 -> 15.2 ms: the saver's frames queue behind the game's on
+    the GPU. Calm, the loop is latency-bound, not GPU-bound (GPU 34 % at 1373 MHz, 3.9 ms a frame).
+  - [ ] Cut the frame's latency under load at its owners: the GPU work per frame (a), the fence and present waits.
+    Never the publication rate, swap interval, pacer or Qt's update request (presentation is off limits). Raising the
+    saver's GPU priority over a game takes the game's frames: the operator's decision, not a fix to make. Measure on
+    the frozen set (its Waveform is the proofs' frozen preset, not preset 1: take its own calm figure first).
+    Fidelity by stored digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
@@ -1069,9 +1067,9 @@ Checklist
 **Context**
 
 - Reference: the backend setting is Settings -> Display -> Quality, "Graphics Backend" (Vulkan by default, OpenGL the
-  fallback; pre-row profiles moved to Vulkan once). Tools that copy the operator's profile (`d1_run`, the live check)
-  run Vulkan with no flag; pass `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins OpenGL
-  where a row names none). A frozen build and live run only when the operator calls one.
+  fallback; pre-row profiles moved to Vulkan once). Saver runs (`d1_run`, the live check; the frozen settings set since
+  12 Dec) run Vulkan with no flag; pass `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins
+  OpenGL where a row names none). A frozen build and live run only when the operator calls one.
 
 **Open work**
 

@@ -2166,6 +2166,9 @@ An old reference description such as *current authored preset zero* does not ove
 `frozen_visualizer_settings` injection or license resetting an operator-editable curated preset. Normal Godzips may omit
 the fixture/golden payloads; missing artifacts prevent independent recalibration from that handoff, not the operator's
 installed-tree test run.
+Saver runs (`tools/visualizer_live_check.py`, `tools/d1_run.py`) use the same set on one frozen profile,
+`tests/fixtures/saver_frozen_profile/` (`tools/freeze_saver_profile.py`); the run rule is the live check's entry
+in `Docs/Reference/Harness_Index.md`.
 
 When a current Windows replay test is RED, report the exact measured mode output, floor and case, then inspect the
 actual fixture, frozen input, reference provenance and current mode-owned consumer before classifying it as a stale

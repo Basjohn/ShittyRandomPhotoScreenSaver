@@ -99,7 +99,7 @@ def _run_live_check(monkeypatch, tmp_path, returncode, report=None):
     import tools.visualizer_live_check as live_check
     from tools import artifact_paths
 
-    monkeypatch.setenv("APPDATA", str(_fake_appdata(tmp_path)))
+    source = _fake_appdata(tmp_path)  # named explicitly: a run with no profile root uses the frozen set
     monkeypatch.setattr(live_check.live_check_display_guard, "guard_visible_run", lambda *a, **k: None)  # its own tests
     monkeypatch.setattr(live_check.subprocess, "Popen", lambda *a, **k: _FakeRunner(returncode))
     if report is not None:
@@ -108,7 +108,7 @@ def _run_live_check(monkeypatch, tmp_path, returncode, report=None):
         out = artifact_paths.evidence_dir("visualizers/bubble", "live_check", "unit")
         try:
             code = live_check.main(["--mode", "bubble", "--preset", "1", "--load", "none", "--visible",
-                                    "--clip", "none", "--out", str(out)])
+                                    "--clip", "none", "--profile-source", str(source), "--out", str(out)])
         except RuntimeError as exc:
             return exc, out
     return code, out
@@ -202,7 +202,7 @@ def _run_with_runner(monkeypatch, tmp_path, ends_at):
         killed.append(pid)
         runner.returncode = 1
 
-    monkeypatch.setenv("APPDATA", str(_fake_appdata(tmp_path)))
+    source = _fake_appdata(tmp_path)  # named explicitly: a run with no profile root uses the frozen set
     monkeypatch.setattr(live_check.live_check_display_guard, "guard_visible_run", lambda *a, **k: None)  # its own tests
     monkeypatch.setattr(live_check, "time", clock)
     monkeypatch.setattr(live_check.subprocess, "Popen", lambda *a, **k: runner)
@@ -214,7 +214,7 @@ def _run_with_runner(monkeypatch, tmp_path, ends_at):
     with artifact_paths.use_root(tmp_path / ".artifacts"):
         out = artifact_paths.evidence_dir("visualizers/bubble", "live_check", "unit")
         code = live_check.main(["--mode", "bubble", "--preset", "1", "--load", "none", "--visible", "--clip", "none",
-                                "--seconds", "40", "--out", str(out)])
+                                "--seconds", "40", "--profile-source", str(source), "--out", str(out)])
     return code, out, killed, clock, runner
 
 

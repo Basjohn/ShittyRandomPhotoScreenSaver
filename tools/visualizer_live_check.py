@@ -15,7 +15,11 @@ meets it before the operator does.
   primary one, the primary asked of Qt; a run on Qt's offscreen platform shows nothing and is allowed. Every display
   generation, rebuilt ones included, is confined to N by the saver's ``--only-display``; the Settings dialog is placed
   on N before its first show (``tools/live_check_settings_session.py``).
-* **Display safety:** the saver runs from a COPY of ``%APPDATA%\\SRPSS`` (mode, preset and ``--set`` overrides are
+* **Settings:** one frozen set, never the operator's profile (operator, 12 Dec): a COPY of
+  ``tests/fixtures/saver_frozen_profile`` (``tools/freeze_saver_profile.py``) with the mode's Visualizer from the
+  reactivity proofs' frozen set as its Custom snapshot; ``--preset N`` takes that curated preset instead, and
+  ``--profile-source`` another profile root (``%APPDATA%`` only to reproduce the operator's own setup).
+* **Display safety:** the saver runs from that COPY (mode, preset and ``--set`` overrides are
   written into the copy only) with its display windows given an empty window region (no pixel and no click, yet presented as an ordinary window: opacity 0 or click-through would make it layered), never topmost and never focused. A guard
   checks every visible window of the run once a second and kills the run if any is not; ``--visible`` opts out (an
   ordinary Dashboard run, one display).
@@ -988,14 +992,36 @@ def _kill_tree(pid: int) -> None:
     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
 
 
+def frozen_profile_overrides(mode: str) -> dict:
+    """The mode's Visualizer settings from the reactivity proofs' frozen set (a key the spec gained later resolves to
+    its canonical default): the values a frozen run writes as the mode's Custom snapshot."""
+    from core.settings.visualizer_presets import build_normalized_custom_snapshot
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+
+    snapshot = build_normalized_custom_snapshot(mode, dict(frozen_visualizer_settings(mode)))
+    snapshot.pop("mode", None)
+    return snapshot
+
+
 def _prepare_profile(out: Path, mode: str | None, preset: int | None, overrides: dict, *, appdata_root=None,
                      settings_folder: str = "SRPSS_Dashboard") -> Path:
     """Copy Dashboard's settings profile (``SRPSS_Dashboard``) and the shared data root (``SRPSS``); edit only the copy.
 
+    The source is the one frozen set (``tests/fixtures/saver_frozen_profile``) unless ``appdata_root`` names another
+    root; on the frozen set a mode with no ``preset`` runs its frozen Visualizer settings as the Custom snapshot, with
+    ``overrides`` on top. An explicit root keeps its own Visualizer, as before.
+
     ``settings_folder`` is the profile whose Visualizer is set (``SRPSS`` for the ordinary saver, ``tools/d1_run.py``
     ``--entry main``); ``mode=None`` copies without touching the Visualizer.
     """
-    appdata = Path(os.environ["APPDATA"]) if appdata_root is None else Path(appdata_root)
+    frozen = appdata_root is None
+    appdata = FROZEN_PROFILE if frozen else Path(appdata_root)
+    if frozen:
+        from tools.freeze_saver_profile import WALLPAPER_FOLDER
+        if not Path(WALLPAPER_FOLDER).is_dir():
+            raise FileNotFoundError(f"the frozen set's wallpaper folder is missing: {WALLPAPER_FOLDER}")
+        if mode is not None and preset is None:
+            overrides = {**frozen_profile_overrides(mode), **overrides}
     profile = out / "profile"
     shutil.copytree(appdata / "SRPSS", profile / "SRPSS")
     for name in ("SRPSS_MC", "SRPSS_Dashboard"):
@@ -1044,6 +1070,9 @@ def _prepare_profile(out: Path, mode: str | None, preset: int | None, overrides:
         raise RuntimeError("the copied profile's settings did not reach disk")
     return out / "profile"
 
+
+#: The one frozen settings set every saver run uses unless a profile root is named (``tools/freeze_saver_profile.py``).
+FROZEN_PROFILE = ROOT / "tests" / "fixtures" / "saver_frozen_profile"
 
 # The profile folders' settings, kept beside the results once the copy is deleted.
 #: Per profile folder, the tag its kept files carry; each profile file found (the v3 owner files, or a one-file
@@ -1126,14 +1155,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-updates", action="store_true",
                         help="the saver's --noupdates: cached feeds, mail and weather, no live network")
     parser.add_argument("--profile-source", type=Path, metavar="APPDATA_ROOT",
-                        help="copy profiles from this explicit root instead of the operator's AppData; "
-                             "use a test-owned root for synthetic lifecycle checks (no fallback if missing)")
+                        help="copy profiles from this explicit root instead of the frozen set (tests/fixtures/"
+                             "saver_frozen_profile): a test-owned root for synthetic lifecycle checks, or %%APPDATA%% "
+                             "only to reproduce the operator's own setup (no fallback if missing)")
     parser.add_argument("--no-perf-hud-text", action="store_true",
                         help="suppress PERF HUD text writes for a timing control while retaining PERF sampling")
     parser.add_argument("--process-samples", action="store_true",
                         help="sample the saver tree once a second (CPU of a core, GPU engine utilisation, RSS and "
                              "private memory) and report the steady window as summary['process']")
-    parser.add_argument("--preset", type=int, help="curated preset, 1-based (default: the profile's own)")
+    parser.add_argument("--preset", type=int, help="curated preset, 1-based (default: the frozen set's settings for the mode; with a named "
+                             "profile, that profile's own)")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=JSON",
                         help="visualizer setting override, written into the copied profile only")
     parser.add_argument("--seconds", type=float, default=120.0)
