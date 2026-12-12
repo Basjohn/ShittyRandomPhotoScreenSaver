@@ -511,7 +511,11 @@ Checklist
   - The worker process's steady 18-19 % of a core in both cases (its logical tick, compute lanes and loopback) is the
     largest single Visualizer cost now. Split it by thread in the worker process before any cut:
     `tools/cpu_attribution.py` now reports every child process of the saver by thread (12 Dec), named by Python 3.14's
-    native thread names. Next: one hidden take with `--cpu-attribution` reads the worker's split.
+    native thread names. The split (hidden covered take, 1440p, `anything_mixed2`,
+    `display/d1_run/20261212_8c_worker_split`): the worker at 19.7 % of a core is `srpss-visualizer-logical` 10.6 %
+    (about 1.1 ms a publication at 93 a second) and `compute_lane_0` 8.9 % (about 1.0 ms), the rest under 0.2 %. Next:
+    which functions those two spend it in, which needs the stack sampler inside the worker process (its own
+    `--cpu-attribution` handed down by the saver at the worker's start, no environment flag).
   - 8.V's GUI-thread frame cost is Qt's own (see 8.V).
 
   Cadence untouched.
