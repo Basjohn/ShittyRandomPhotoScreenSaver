@@ -719,7 +719,7 @@ Checklist
 - In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
   `agent_handover.py --retire`:
-    - step 9's Sensitivity: measured and decided (its box), being built on its branch: the spec control, docs first,
+  - step 9's Sensitivity: measured and decided (its box), being built on its branch: the spec control, docs first,
     default 1.0 byte-identical, a relation test that fails for a plain gain, the response rerun at 0.5 / 1.0 / 2.0, and
     quiet-passage WebPs at each.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
