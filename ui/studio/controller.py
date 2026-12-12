@@ -1220,7 +1220,7 @@ class StudioBridge(QObject):
         loaded = {f.id for f in self._c.evaluator.fixtures()}
         entries = [{"id": f.id, "label": f.label, "kind": f.kind, "description": f.description,
                     "status": "ready"} for f in self._c.evaluator.fixtures() if f.kind != RECORDED]
-        for clip in self._c.adapter.recorded_clips():
+        for clip in self._c.recorded_clips():
             status = "ready" if clip.id in loaded else self._c.clip_status(clip.id)
             entries.append({"id": clip.id, "label": clip.label, "kind": clip.kind,
                             "description": "Recorded music, production analysis replay", "status": status})
@@ -1645,6 +1645,7 @@ class StudioController(QObject):
         self.content_rotation_quarters = 0
         self._unsubscribe = None
         self._clip_jobs: dict[str, Any] = {}
+        self._clip_collection: tuple | None = None
         self._clip_analysis: dict[str, str] = {}   # clip id -> the analysis values its loaded inputs were made under
         self._clip_errors: dict[str, str] = {}
         self.evaluations = 0
@@ -1681,6 +1682,7 @@ class StudioController(QObject):
             return False
         StudioController._active = self
         self.state = "opening"
+        self._clip_collection = None             # a new mode session discovers its sources afresh
         self.revealed = False
         self._shown_in_full = False
         self._content_drawn = False
@@ -2479,13 +2481,20 @@ class StudioController(QObject):
         self._invalidate()
         self.refresh_preset_previews()            # rendered cards use the live framing
 
+    def recorded_clips(self) -> tuple:
+        """The opened mode session's discovered sources. Bindings reuse the collection; a new session rescans.
+        Analysis/loading status belongs to the evaluator/jobs and remains live."""
+        if self._clip_collection is None:
+            self._clip_collection = tuple(self.adapter.recorded_clips())
+        return self._clip_collection
+
     def _choose_default_source(self) -> None:
         """Recorded music when the mode has a clip (analysed in the background), else its default input."""
         default = self.adapter.default_fixture(self.evaluator)
         if default:
             self.evaluator.select(default)
             self.transport.set_duration(self.evaluator.fixture.duration)
-        clips = self.adapter.recorded_clips()
+        clips = self.recorded_clips()
         if clips:
             self._auto_clip = self._wanted_source = clips[0].id
             self._load_clip(clips[0].id)
@@ -2508,6 +2517,11 @@ class StudioController(QObject):
         self._invalidate()
 
     def select_fixture(self, fixture_id: str, *, user: bool = True) -> None:
+        if fixture_id.startswith("clip:") and not any(clip.id == fixture_id for clip in self.recorded_clips()):
+            logger.info("[STUDIO] source select %s rejected: absent from the current recorded collection", fixture_id)
+            if self.bridge is not None:
+                self.bridge.notify("Recorded clip is no longer available")
+            return
         if user:
             self._auto_clip = None          # the user's choice wins over the background default
             # The notice naming the automatic source would now name the wrong one: withdraw it (only that notice).
@@ -2540,7 +2554,7 @@ class StudioController(QObject):
         wanted = self._wanted_source
         if not wanted or wanted not in self._clip_jobs or self.evaluator is None or self.evaluator.fixture.id == wanted:
             return ""
-        clip = next((c for c in self.adapter.recorded_clips() if c.id == wanted), None)
+        clip = next((c for c in self.recorded_clips() if c.id == wanted), None)
         return clip.label if clip is not None else ""
 
     def preview_busy(self) -> str:
@@ -2612,7 +2626,7 @@ class StudioController(QObject):
         if clip_id in self._clip_jobs:
             logger.info("[STUDIO] clip analysis %s already running (kept)", clip_id)
             return
-        clip = next((c for c in self.adapter.recorded_clips() if c.id == clip_id), None)
+        clip = next((c for c in self.recorded_clips() if c.id == clip_id), None)
         loader = getattr(self.adapter, "start_clip_load", None)
         if clip is None or not callable(loader):
             logger.info("[STUDIO] source select %s rejected: recorded clips are not available for mode=%s",

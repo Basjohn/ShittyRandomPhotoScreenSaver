@@ -37,9 +37,12 @@ class ClipAdapter(ToyAdapter):
 
     def __init__(self):
         self.jobs: dict[str, Job] = {}
+        self.discoveries = 0
+        self.clips = CLIPS
 
     def recorded_clips(self):
-        return CLIPS
+        self.discoveries += 1
+        return self.clips
 
     def create_evaluator(self):
         return ClipEvaluator()
@@ -76,6 +79,86 @@ def test_the_default_clip_selects_itself_when_the_user_chose_nothing(clip_studio
     assert set(adapter.jobs) == {"clip:first"}               # the default recorded clip, analysing
     adapter.land("clip:first")
     assert controller.bridge.fixtureId == "clip:first"
+
+
+def test_transport_bindings_share_discovery_while_source_status_stays_live(clip_studio):
+    controller, adapter = clip_studio
+    assert adapter.discoveries == 1
+    for _ in range(10):
+        controller.bridge.transportChanged.emit()
+        assert controller.pending_source_label() == "First"
+        first = next(f for f in controller.bridge.fixtures if f["id"] == "clip:first")
+        assert first["status"] == "loading"
+    assert adapter.discoveries == 1
+    adapter.land("clip:first")
+    first = next(f for f in controller.bridge.fixtures if f["id"] == "clip:first")
+    assert first["status"] == "ready" and adapter.discoveries == 1
+
+
+def test_transport_reads_do_not_repeat_recording_scans_or_native_header_reads(clip_studio, tmp_path, monkeypatch):
+    from pathlib import Path
+    import ui.studio.waveform_adapter as waveform
+    import ui.studio.waveform_recorded_inputs as inputs
+    controller, adapter = clip_studio
+    recording = tmp_path / "native_take.jsonl"
+    recording.write_text('{"capture_history":{"capture_serial":1}}\n', encoding="utf-8")
+    counts = {"scans": 0, "headers": 0}
+    glob, native = Path.glob, inputs.has_native_history
+    def scanned(path, pattern, *args, **kwargs):
+        if path == tmp_path:
+            counts["scans"] += 1
+        return glob(path, pattern, *args, **kwargs)
+    def header(path):
+        counts["headers"] += 1
+        return native(path)
+    monkeypatch.setattr(waveform, "recordings_directory", lambda: tmp_path)
+    monkeypatch.setattr(Path, "glob", scanned)
+    monkeypatch.setattr(inputs, "has_native_history", header)
+    monkeypatch.setattr(adapter, "recorded_clips", waveform.WaveformStudioAdapter().recorded_clips)
+    controller._clip_collection = None       # start this test-owned collection at the real discovery boundary
+    controller.recorded_clips()
+    for _ in range(10):
+        assert any(f["id"] == "clip:native_take" for f in controller.bridge.fixtures)
+        controller.pending_source_label()
+    assert counts == {"scans": 1, "headers": 1}
+    adapter.recorded_clips()                 # an explicit adapter discovery still scans
+    assert counts == {"scans": 2, "headers": 2}
+    monkeypatch.setattr(inputs, "frozen_build", lambda: True)
+    assert not any(clip.id == "clip:native_take" for clip in adapter.recorded_clips())
+    assert counts == {"scans": 2, "headers": 2}         # frozen builds never scan checkout recordings
+
+
+def test_a_stale_ready_clip_from_another_collection_cannot_take_the_selection(clip_studio):
+    controller, adapter = clip_studio
+    adapter.land("clip:first")
+    adapter.clips = (CLIPS[1],)
+    controller._mode_switcher = lambda mode: (adapter, ToyStore())
+    controller.request_mode_switch("another-mode")
+    pending = adapter.jobs["clip:second"]
+    controller.evaluator.add_recorded(CLIPS[0])          # loaded data alone does not make an old source available
+    controller.select_fixture("clip:first")
+    assert controller._wanted_source == "clip:second" and not pending.cancelled
+    assert {f["id"] for f in controller.bridge.fixtures if f["kind"] == RECORDED} == {"clip:second"}
+    adapter.land("clip:second")
+    assert controller.bridge.fixtureId == "clip:second"
+
+
+def test_new_sessions_and_mode_switches_discover_again_even_with_the_same_adapter(clip_studio):
+    from ui.studio.controller import StudioController
+    controller, adapter = clip_studio
+    controller._mode_switcher = lambda mode: (adapter, ToyStore())
+    controller.request_mode_switch("another-mode")
+    assert adapter.discoveries == 2
+    adapter.clips = (CLIPS[1],)
+    controller.close()
+    next_session = StudioController(adapter, ToyStore(), Presence(), controller._surface_factory)
+    try:
+        assert next_session.open()
+        assert adapter.discoveries == 3
+        assert next_session.recorded_clips() == (CLIPS[1],)
+        assert next_session._wanted_source == "clip:second"
+    finally:
+        next_session.close()
 
 
 def test_a_late_default_clip_never_overrides_the_users_choice(clip_studio):

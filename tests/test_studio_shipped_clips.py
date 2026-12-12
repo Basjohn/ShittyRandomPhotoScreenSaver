@@ -164,6 +164,8 @@ def test_the_shipped_clip_is_the_studios_default_recorded_source(qt_app, tmp_pat
     loads = []
 
     class Probe:
+        recorded_clips = StudioController.recorded_clips
+        _clip_collection = None
         adapter = waveform_adapter.WaveformStudioAdapter()
         evaluator = waveform_adapter.WaveformStudioEvaluator()
         transport = type("T", (), {"set_duration": lambda self, value: None})()

@@ -275,6 +275,11 @@ when both toolbar groups cannot fit side by side.
   elsewhere a cancel still ends it but a parent crash does not. Every worker exits non-zero at once on a missing or
   unreadable clip. The worker's temporary folder (`worker_tag`) names the starting process, so a leak is traceable. Every
   Studio lists the shipped clips (`assets/production/studio_clips`) first, then a checkout's own recordings.
+  The controller discovers that collection once per opened mode session. Transport bindings, pending-source labels,
+  default selection and clip loads share it; loaded/error status remains live. New sessions and mode switches
+  discover again; direct adapter discovery remains available to explicit callers outside the session bindings.
+  Frozen builds retain the adapter's shipped-only policy. A stale selection absent from the current collection
+  cannot replace the current source or cancel its analysis.
   **The GUI thread never parses a worker's output:** `ClipLoadJob._on_finished` hands the JSON read and the mode's
   `convert` to an IO task on the app-shared ThreadManager and the inputs come back through `run_on_ui_thread`, dropped
   if the job was cancelled meanwhile (an Extruded Bubble clip is about 12 ms of parse; a tool with no app-shared

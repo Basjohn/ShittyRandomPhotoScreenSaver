@@ -6,14 +6,13 @@
   `.artifacts/evidence/studio/harness/20261212_s132t_calm_*`. Measure open to visible (1.8 s), first frame (0.75 s),
   worst preview gap (0.8 s), and stalls (10–12). Preserve frame-budgeted replay and background warm-up.
   Follow [Studio preview rules](../Reference/Visualizer_Studio.md) and `tests/test_studio_preview_pacing.py`.
-  - [ ] Stop repeated recording discovery from the Studio transport binding. The hidden D1 session
-    `.artifacts/evidence/studio/harness/20261212_material_replay_2/logs/gui_stall_stacks_settings_session.log`
-    at 17:05:23 sampled `transportChanged → _fixtures → recorded_clips → has_native_history` during a 151 ms
-    stall. Count directory scans and header reads across transport updates. Preserve discovery on new sessions,
-    valid clip selection and the frozen build’s shipped-only list.
-  - [ ] Separate dynamic replay from changes arriving mid-replay. In the same session Pulse Speed (12 to 8)
-    had a 1,444 ms preview gap and the next Satin label covered 1,225 ms. Crystal and repeat Satin then took one
-    evaluation frame each. Trace clip readiness, commit, replay and first fresh frame separately under load.
+  - [ ] Profile exact Waveform dynamic replay. In `.artifacts/evidence/studio/harness/20261212_material_replay_3`
+    (hidden D1, 4K, 150%, dwell 4.5 s, existing load, sampled GPU 67–75% at 1275–1290 MHz during the run),
+    Pulse Speed 12 → 8 took 47 evaluation frames (1,896 ms) with a 1,826 ms preview gap. Time the pre-roll,
+    checkpoint capture and production step separately. Compare first visible feedback and final exact convergence.
+    Use `20261212_material_replay_2` (2.5 s dwell) for overlapping edits. Keep the same logical answers.
+  - [ ] Trace the two non-replay gaps (1,695 and 1,735 ms in the longer-dwell run) at Studio open and clip
+    readiness against the GUI stall stacks. Separate initial render, clip arrival and pending Settings work.
   - [ ] Settings' open is unchanged at 1.8 s to full visibility despite the warm-up's idle reads (the theme catalog
     was 0.41 s in the dialog's constructor, `ui/settings_theme_catalog.py:203`; the Visualizers tab's build 0.37 s,
     `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
