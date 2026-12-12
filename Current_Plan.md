@@ -316,8 +316,20 @@ Checklist
     - Merge `--no-ff` after the P re-capture.
   - [ ] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` and `test_studio_shape_instrument`
     are flaky. A different member fails on each run (oscilloscope; bubble and sphere; then waveform_ribbon;
-    shockwave_grid), on main as well, under the machine's load (two suites and a capture at once). Find which
-    tolerance or timing they share and fix it at the owner. Never loosen a threshold to make them pass.
+    shockwave_grid), on main as well, under the machine's load (two suites and a capture at once). Never loosen a
+    threshold to make them pass. A read-only investigation (12 Dec) separated them:
+    - Shape instrument, test-side: `test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`
+      presses after `settle(surface, 0.3)`, a wall-time pump (`tools/studio_shape_capture.py:116-122`). Under load
+      the marker and node geometry are not laid out yet, so the press hits nothing (`dragPart ''`,
+      `tests/test_studio_shape_instrument.py:688`). Fix: before a geometry read, pump until the geometry holds its
+      settled value on two pumps (a real exit condition, no timer). The file's other `settle` calls before geometry
+      reads get the same.
+    - Render parity, undetermined: one early frame's pixels differ (index 1, 3 or 4) with every logical digest equal
+      (`test_visualizer_owner_render_parity.py:74`), a first-frame ordering race on the worker path. Diagnostic
+      first: at the first differing frame, `owner_render_parity.py` records the publication revision each path drew
+      and the worker identity bound. A drawn revision i-1 at input i puts the fix in the owner's `sync_present`
+      (`quick_display_visualizer_owner.py:1969-1980`). Otherwise it is the native route's read, which then waits on
+      its draw-complete signal.
 - [ ] 13.4 Widget work under the fullscreen Visualizer (operator, 11 Dec, the second report after 8 Nov's), design
   decision 3.
   - The same cover edge, with a cover handler on every ticking or animating family. The candidate covers seven
