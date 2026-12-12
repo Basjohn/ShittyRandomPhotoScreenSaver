@@ -721,8 +721,6 @@ Checklist
     same ribbon as equal ends 1.6, travelling faster (`visualizers/waveform_ribbon/stream/20261212_ab_head_rate`).
     The earlier main reference ran at the Dashboard profile's own 2.27, so it was never like for like. In audit, then
     the clerk's merge.
-  - the eight reds left on main by 13.6's merge (two test doubles lack the new `pointer_moved` signal; one source-text
-    check went stale): being fixed on their own branch, tests only.
 
   After each merge, retire the builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
