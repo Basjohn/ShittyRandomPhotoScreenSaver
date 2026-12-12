@@ -118,7 +118,7 @@ def test_a_sample_holds_none_of_the_gui_threads_locals_while_it_formats(tmp_path
     assert freed_at_scope_end, "a sample kept the GUI thread's locals alive past their scope"
     text = (tmp_path / "stalls.log").read_text(encoding="utf-8")
     assert "--- thread GUI" in text and "_stall_until" in text
-    assert not (tmp_path / "stalls.log.dump").exists()
+    assert not list(tmp_path.glob("stalls.log*.dump"))
 
 
 def test_a_watching_sampler_is_not_signalled_by_every_wake(tmp_path):

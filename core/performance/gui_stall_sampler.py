@@ -144,7 +144,8 @@ class GuiStallSampler:
         resample_s: float | None = None,
     ) -> None:
         self._path = Path(path)
-        self._dump_path = self._path.with_name(self._path.name + ".dump")
+        # Per process: two processes sharing a log folder never write into one scratch file.
+        self._dump_path = self._path.with_name(f"{self._path.name}.{os.getpid()}.dump")
         self._dump: _StackDump | None = None        # the observer's scratch file, opened at its first sample
         self._threshold_s = float(threshold_s)
         self._idle_s = float(idle_s)
