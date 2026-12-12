@@ -503,7 +503,10 @@ Checklist
   - Card: the app at 49-58 %, the main process at 30-39 % and the worker process at 18-19 %. The photo scene renders
     beneath the card (Qt's render thread at 13.1 % against 5.7 %), and the IO pool loads images (4.6 %).
 
-  Covering a display costs less than the card, so the Expanded Visualizer adds no cost of its own. What is left:
+  At 1440p, covering a display costs less than the card. That is not the 4K case 8.C is about: 13.4's 75-77 % was
+  taken on Display 1 at 4K, and covered_b's 22-23 % main process (4K, before the worker fix) has no 4K card or
+  worker figure beside it. What is left:
+  - Retake covered against card at 4K on Display 1 (hidden) once it is back, same shape, with the worker's CPU.
   - The worker process's steady 18-19 % of a core in both cases (its logical tick, compute lanes and loopback) is the
     largest single Visualizer cost now. Split it by thread in the worker process (`tools/cpu_attribution.py` samples
     only the saver process today) before any cut.
