@@ -278,6 +278,10 @@ Checklist
     under load (1 pass in 4 runs of the same command). Same fixer, same rule: find the race, never loosen a bound.
   - [ ] A fourth (the wide gate, 12 Dec): `test_without_the_job_tree_a_suspended_child_is_orphaned_negative_control`
     read the CREATE_SUSPENDED child's state as 'running' (`test_studio_worker_lifetime.py:145`); it passes alone.
+  - [ ] A fifth (13.6's build, 12 Dec): `test_settings_paused_overlay.py::test_the_exit_reveal_brightens_gradually_and_
+    ends_on_the_frame_before_the_session` failed under load with and without 13.6's change; it passes alone.
+  - The four flakes above go to one fixer (render parity has its own helper). A product defect found on the way is
+    reported at file:line and fixed at its owner as its own box, never patched in the test.
 - [ ] 13.5 What 13.3 and 13.4 left (`engine/pause_owner.py` and the cover edge; paused main CPU 13.07 % to 0.61 %,
   `.artifacts/evidence/pause_owner/`; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5):
   - Abandonment Issues and Achievement Pulse go on the suspension edge.
@@ -681,7 +685,7 @@ Checklist
       (`test_qtquick_artwork_frame_containment.py`), and the worker lifetime negative control
       (`test_studio_worker_lifetime.py:145`, state read 'running' for a child created suspended).
 
-    The three flakes go to one Sonnet fixer with this list.
+    The load flakes go to one Sonnet fixer (step 13's flake boxes).
   - Helper branches, each audited independently before its `--no-ff` merge:
     - 13.2t's Settings and Studio open path (the Opus helper);
     - 13.2t's shader pack and floor images;
