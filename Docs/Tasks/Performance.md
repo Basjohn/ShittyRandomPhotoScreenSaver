@@ -34,18 +34,22 @@ Checklist
 
 ## 8.W Waveform
 
-- [ ] Separate steady floor shading from the reflection prepass and ribbon resolve under comparable
-  clocks. Replay `human_heavy1` twice with the same camera and yield controls as each comparison.
+- [ ] Investigate live frame delivery separately from the isolated renderer. The 12 Dec Dashboard
+  replay (native_core/w8_waveform_cost/20261212_api_1 through api_4, 240 whole frames each)
+  measured Vulkan 2.00–2.02 ms vs OpenGL 2.32–2.33 ms median. Check where time goes between
+  GUI snapshot and native swap using 8.V. Use existing load or game60 when needed.
+
+- [ ] Separate steady floor shading from the reflection prepass and ribbon resolve under current load. Replay `human_heavy1` twice with the same camera and yield controls as each comparison.
   The 12 Dec moving take (`native_core/w8_waveform_cost/20261212_base1`) spent 6.55, 1.91 and
   1.62 ms respectively. Load moved substantially between runs. Repeat paired trials before attribution.
   The disabled cache mesh now clips before shading. Measure its remaining allocation/clear separately
   on first entry and resize. The active scene still needs the exact same grid and derivatives.
-  - [ ] Reproduce the D1 clock range in the isolated harness before attributing the swap gap.
+  - [ ] Trace the D1 swap gap across the native surface and shared presentation path.
     With the Dashboard snapshot, `anything_mixed2` and DPR 1.5, three 4K isolates
     (`native_core/w8_waveform_cost/20261212_d1cost1` through `d1cost3`) gave median whole
     4.64–4.73 ms, floor 1.42–1.45, reflection prepass 0.47 and ribbon resolve 0.31. Cache
     enabled on all 480 timed inputs. Median sampled clocks of 2,055–2,460 MHz differ from
-    D1's 1,485 MHz. Compare like clock intervals and separate the shared cost using 8.V.
+    D1's 1,485 MHz. Use 8.V to separate the shared cost.
   - [ ] For a new candidate, pair the moving take with the private held-camera control (Dynamic Zoom
     off, Floor Give zero). Reusing the last depth sample and narrowing the anisotropic loop showed
     no dependable improvement (`20261212_a*` and `20261212_h*`). Keep existing tap order and coverage.
@@ -116,7 +120,7 @@ Checklist
     waiting, per frame, about 3 % of a core at 90 a second. That is the window's update request, so it is
     presentation and wake timing: off limits, and not cut here. The Python around it costs about 0.01 ms.
     - [ ] Split Waveform surface cost from the shared 8.0 path under load. Repeat with isolated
-      pass timings, then compare matched D1 frames. Leave Qt update, polish, wake and cadence intact.
+      pass timings and inspect D1 frame events under available load. Leave Qt update, polish, wake and cadence intact.
       Hidden expanded 4K D1 `display/d1_run/20261212_8v_direct_waveform_ribbon` received 1,350
       GUI snapshots but delivered 855 native swaps in seconds 5–20 after first swap (median interval
       17.72 ms). The separate `8v_timed_waveform_ribbon` run delivered 862. At median 1,485 MHz

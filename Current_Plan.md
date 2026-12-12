@@ -95,7 +95,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 Use the sequence below. Independent checks may run alongside their parent step. Prioritise proven faults.
 Keep visible sessions and frozen builds under their existing holds. Measure under available load and record
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
-Match conditions for comparisons and disclose missing counters.
+Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **13 — Studio essentials only.** Measure the live edit path alongside step 9. Keep the remaining
   investigations in [Studio latency](Docs/Tasks/StudioLatency.md). Standalone Settings cadence is on hold.
@@ -104,7 +104,7 @@ Match conditions for comparisons and disclose missing counters.
   In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first.
 - [ ] **8 — Optimisation.** [Attribute Vulkan frame cost and remove redundant work](Docs/Tasks/Performance.md).
   Prioritise shared Vulkan work (8.V and 8.0) alongside controls.
-  - [ ] Compare 4K Waveform surface passes with the loaded D1 swap gap under matched clocks.
+  - [ ] Compare 4K Waveform surface passes with the loaded D1 swap gap under current load.
     Start with the Dashboard replay in 8.W. Separate held and moving camera results. Follow 8.W with Extruded Bubble
     (8.4), then Neon Lake (8.3) for mode-specific work and the remaining settings and GPU gates.
     Use the [native checks](Docs/Tasks/NativeChecks.md) as applicable.
