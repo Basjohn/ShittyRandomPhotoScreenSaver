@@ -720,21 +720,24 @@ Checklist
   pause settings and AUTO-PAUSE), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- In flight (12 Dec, morning; `tools/agent_handover.py` lists the worktrees):
-  - The milestone wide gate (main at `ca8afe305`, `.artifacts/gate_20261212.log`): 29 of 32 batches. Reds:
-    - the threading policy against 13.2u's parent watch, fixed (an exemption with its reason, R-284);
-    - three load flakes, each passing alone: the shape-instrument press, the Feeds artwork frame
-      (`test_qtquick_artwork_frame_containment.py`), and the worker lifetime negative control
-      (`test_studio_worker_lifetime.py:145`, state read 'running' for a child created suspended).
+- In flight (12 Dec, late morning; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent
+  audit, then a `--no-ff` merge:
+  - 13.5's audit fixes with 13.6 (built, 7 of 8 batches, the red being the exit-reveal flake): its audit runs;
+  - 13.2t's shader pack and floor maps (built, canonical L identical): its audit runs;
+  - 13.2t's Settings and Studio open path (the Opus helper): building;
+  - the render-parity flake: its own helper;
+  - the four other load flakes: one fixer;
+  - the worker's first configure (presets built on first use, a late configure logged stale; step 8's side defect):
+    building.
 
-    The load flakes go to one Sonnet fixer (step 13's flake boxes).
-  - Helper branches, each audited independently before its `--no-ff` merge:
-    - 13.2t's Settings and Studio open path (the Opus helper);
-    - 13.2t's shader pack and floor images;
-    - the render-parity flake;
-    - 13.5, built (8 of 8 batches); its audit runs; 13.6 is being built on the same branch.
-  - Then the lead re-measures 13.2t on a calm machine (Waveform ×3, Sphere ×2, `--gui-stall-stacks`, the
-    `20261212_*_s132t_attr_*` runs as the before) and takes 8.V with 8.C.
+  After each merge, retire the builder's tree and its audit tree with `agent_handover.py --retire` (the 13.5 audit's
+  detached tree takes `--nothing-to-merge` once 13.5 is in main).
+- The lead, next, in order:
+  1. After the worker fix lands, retake 8.C's card against covered.
+  2. 8.V: split `_request_present`'s 0.61 ms by function (WPR with native stacks is available: the machine has
+     elevation) and cut what repeats with unchanged inputs.
+  3. Re-measure 13.2t on a calm machine once its parts land.
+  4. Then step 9's controls, with step 8's 8.W beside them.
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
