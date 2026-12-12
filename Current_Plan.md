@@ -718,12 +718,15 @@ Checklist
 - In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
   `agent_handover.py --retire`:
-  - step 9's Auto-Zoom (on its own branch): Off and Follow Loudness byte-identical to today's off and on, the bool
-    admitted at the spec's one point, the hold. Follow Pulse now narrows and trucks the camera's eye and look-at
-    toward the followed band inside the unzoomed frame (no lens or native change); the lead's look passes: it visibly
-    reframes toward the pulse, modestly at the box's 20 % default (35-50 % reads clearly; the default stays). Its
-    audit: merge after fixes (the cache gate's truck test, the turned camera's window in the dynamics, the off-axis
-    bound quantified, mirror, hold and clamp tests); being fixed on its branch, then the merge.
+  - step 9's Auto-Zoom (its worktree is listed by `tools/agent_handover.py`): built, the look passed (Follow Pulse
+    trucks toward the followed band, modestly at the box's 20 %), the full audit's fixes in (9cb959a4c docs, 97a5cc4ca
+    code: the truck bounded over the whole content volume, `truck_room` in `core/waveform_ribbon_view.py`, 0 px past
+    the unzoomed frame at every turn, tilt and FOV where the axis-only bound reached 25 px at 20 %; the dynamics and
+    renderer clamp alike; mirror, hold, clamp, cache-gate and mode-switch tests with negative controls; Off and Follow
+    Loudness still byte-identical; 73 related files green). Documented, unchanged: the eased frame trails a fast band
+    (its core edge past the zoomed frame on 7-9 % of ticks at the defaults, its centre never). Next: a delta audit of
+    `3b39287a6..97a5cc4ca` (about 350 lines of new view geometry; its own Haiku rules check first), then the merge,
+    with 8.W's floor-cache lines updated to say the cache needs zoom 1 and truck 0, then retire the worktree.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
