@@ -81,19 +81,52 @@ def _gl_loading(trees: dict[str, tuple[ast.Module, bool]]) -> set[str]:
     return loading
 
 
+def _native_path(trees: dict[str, tuple[ast.Module, bool]], loading: set[str]) -> set[str]:
+    """The native path: the roots' modules and every GL-free module they reach through any import, function-local
+    ones included (12 Dec: ``scene3d.waveform_plan``, outside the roots, imported ``scene3d.ribbon`` inside
+    ``frame_geometry``, loading PyOpenGL on the GUI thread at Waveform's first frame, 315 ms). A module that loads
+    PyOpenGL is not walked into: reaching it is the offence reported at its importer."""
+    path = {name for name in trees if name not in NOT_NATIVE and (
+        name.startswith(tuple(r.replace("/", ".") for r in NATIVE_ROOTS)) or name in NATIVE_MODULES)}
+    frontier = list(path)
+    while frontier:
+        name = frontier.pop()
+        tree, package = trees[name]
+        for found in _imports(tree, name, package, load_time_only=False):
+            if found in trees and found not in path and found not in loading and found not in NOT_NATIVE:
+                path.add(found)
+                frontier.append(found)
+    return path
+
+
+def _offenders(trees: dict[str, tuple[ast.Module, bool]], loading: set[str]) -> dict[str, list[str]]:
+    offenders = {}
+    for name in sorted(_native_path(trees, loading)):
+        tree, package = trees[name]
+        bad = sorted(_imports(tree, name, package, load_time_only=False) & loading)
+        if bad:
+            offenders[name] = bad
+    return offenders
+
+
 def test_the_native_path_imports_no_module_that_loads_pyopengl():
     trees = _sources()
     loading = _gl_loading(trees)
     assert "rendering.quick.scene3d.waveform" in loading      # control: the Python renderer's scene is found
-    offenders = {}
-    for name, (tree, package) in trees.items():
-        native = name.startswith(tuple(r.replace("/", ".") for r in NATIVE_ROOTS)) or name in NATIVE_MODULES
-        if not native or name in NOT_NATIVE:
-            continue
-        bad = sorted(_imports(tree, name, package, load_time_only=False) & loading)
-        if bad:
-            offenders[name] = bad
-    assert offenders == {}, offenders
+    assert "rendering.quick.scene3d.waveform_plan" in _native_path(trees, loading)   # reached, outside the roots
+    assert _offenders(trees, loading) == {}
+
+
+def test_a_gl_import_in_a_reached_module_outside_the_roots_is_an_offence():
+    """Negative control (12 Dec): ``waveform_plan``'s function-local import of ``scene3d.ribbon`` restored."""
+    trees = _sources()
+    loading = _gl_loading(trees)
+    tree, package = trees["rendering.quick.scene3d.waveform_plan"]
+    lazy = ast.parse("def frame_geometry():\n    from rendering.quick.scene3d.ribbon import ribbon_grade\n")
+    trees["rendering.quick.scene3d.waveform_plan"] = (ast.Module(body=tree.body + lazy.body, type_ignores=[]),
+                                                       package)
+    assert _offenders(trees, loading) == {
+        "rendering.quick.scene3d.waveform_plan": ["rendering.quick.scene3d.ribbon"]}
 
 
 def test_the_scan_sees_package_relative_parent_and_conditional_imports():

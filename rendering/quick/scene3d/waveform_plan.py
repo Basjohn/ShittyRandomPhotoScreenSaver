@@ -26,6 +26,7 @@ from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.scene3d import scene_samples
 from rendering.gl_programs.reflection import mirror_view
 from rendering.quick.scene3d import waveform_prefetch
+from rendering.quick.scene3d.ribbon_values import ribbon_grade   # GL-free (scene3d.ribbon loads PyOpenGL)
 
 # Travel Direction's x mirror from the history axis into the world: one read-only constant, not rebuilt every frame.
 HISTORY_X_MIRROR = np.diag((-1., 1., 1., 1.))
@@ -174,8 +175,6 @@ def frame_geometry(packet, *, capacity, now, travel, recipe, size, view, project
     Travel Direction mirror, the ribbons' and the mirrored camera's views and clip matrices, the culled span and the
     ribbons' draw inputs (``draw``: ``RibbonPrimitive.draw``'s keywords in their values form: ``pulse_rim`` = (rim,
     shape) or None, ``floor_give`` = (uFloorGive[, side]) or None). ``grade``: ``colour_grade`` of the frame."""
-    from rendering.quick.scene3d.ribbon import ribbon_grade
-
     width, height = size
     environment, flow = recipe.environment, recipe.flow
     scroll = np.identity(4)
@@ -211,8 +210,6 @@ def frame_geometry(packet, *, capacity, now, travel, recipe, size, view, project
 
 def field_receiver_values(recipe, *, origin, count, mirror, grade) -> dict:
     """The world body field's receiver members (``WORLD_FIELD_GLSL``: the floor and the fog medium read the field)."""
-    from rendering.quick.scene3d.ribbon import ribbon_grade
-
     fog = recipe.fog
     first, last, samples = fog.field_span
     step = (last-first)/(samples-1)
