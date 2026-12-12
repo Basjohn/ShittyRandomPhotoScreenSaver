@@ -17,16 +17,14 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable, Mapping
 
-from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slider, Toggle, require_mode_settings
+from core.settings.visualizer_mode_settings import Custom, require_mode_settings
 from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import PassRestart
 from ui.studio.registry import studio_title
-from ui.studio.adapter import (
-    REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter, control_condition,
-)
+from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.replay_engine import EngineTick, fixture_engine_type, offline_controller
 from ui.studio.schema import (
-    CHOICE, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn,
+    SCALAR, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties,
 )
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
@@ -60,22 +58,6 @@ _PRIORITY = {PREFIX + key: rank for rank, key in enumerate((
 _ROW_ICONS = {"finish": "material", "fill_color": "colour", "edge_color": "colour", "fragment_strength": "bolt",
               "size_response": "height", "particle_amount": "dots", "spin_direction": "roll",
               "base_rotation_speed": "roll", "light_direction": "sun", "shadow_enabled": "floor"}
-
-
-def _label(text: str) -> str:
-    return str(text).rstrip(":").strip()
-
-
-def _norm(name: str) -> str:
-    return name.replace("colour", "color")
-
-
-def _custom_controls(spec) -> dict[str, str]:
-    """Controls with no bucket of their own, edited in Settings by the bucket's Custom row of the same name
-    (``fill_colour`` -> ``sphere_fill_color``, ``finish`` -> ``sphere_finish``): key -> that row's bucket."""
-    rows = {_norm(entry.name): entry.bucket for entry in spec.entries if isinstance(entry, Custom) and entry.bucket}
-    return {c.key: rows[_norm(c.key[len(PREFIX):])] for c in spec.controls
-            if not c.bucket and _norm(c.key[len(PREFIX):]) in rows}
 
 
 # The Finish bundles: (Gloss, Specular) each finish writes. The finish name is never sent to the renderer.
@@ -135,62 +117,26 @@ def require_canonical_notches():
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props: list[StudioProperty] = []
-    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    customs = _custom_controls(spec)
-    tracer_on = ((PREFIX + "light_tracer_enabled", (True,)),)
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    view_keys = frozenset(get_visualizer_mode_descriptor(MODE).view_orbit_settings)
+    view_keys = get_visualizer_mode_descriptor(MODE).view_orbit_settings
+    # The live view pose, as in every Studio: a preview view, saved only through the store's camera policy (Save
+    # Camera). A plain committed row was read back by the canonical save, which leaves view keys to the camera owner,
+    # and snapped back.
+    view = {key: {"label": "View " + key[len(PREFIX):].title(), "view_pose": True,
+                  "tooltip": "Preview view. Drag the viewport to orbit. The live orbit is a view, not artwork: Save "
+                             "Camera keeps it."} for key in view_keys}
+    props = spec_properties(
+        spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY, icons=_ROW_ICONS,
+        places={key: ("motion", VIEW_GROUP) for key in view_keys},       # the saved view the live orbit writes
+        conditions={PREFIX + "tracer_color": {"when": ((PREFIX + "light_tracer_enabled", (True,)),)}},
+        overrides={PREFIX + "finish": {"label": "Finish Preset"}, **view})
+    placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
+    place_groups(placed, props)
 
     def place(workspace, group):
         if group not in placed[workspace]:
             placed[workspace].append(group)
 
-    for control in spec.body_controls:
-        bucket = control.bucket or customs.get(control.key, "")
-        if bucket:
-            workspace, group = _BUCKET_WORKSPACE.get(bucket, "look"), titles.get(bucket, bucket)
-        elif control.key in view_keys:
-            workspace, group = "motion", VIEW_GROUP           # the saved view the live orbit writes
-        else:
-            continue
-        place(workspace, group)
-        label = _label(control.label) or _label(getattr(control, "text", "")) or control.key
-        if control.key == PREFIX + "finish":
-            label = "Finish Preset"
-        elif control.key in view_keys:
-            label = "View " + control.key[len(PREFIX):].title()
-        when = control_condition(control) or (tracer_on if control.key == PREFIX + "tracer_color" else ())
-        common = dict(workspace=workspace, group=group, tooltip=getattr(control, "tooltip", ""), when=when,
-                      priority=_PRIORITY.get(control.key, 100), icon=_ROW_ICONS.get(control.key[len(PREFIX):], ""))
-        if control.key in view_keys:
-            # The live view pose, as in every Studio: a preview view, saved only through the store's camera policy
-            # (Save Camera). A plain committed row was read back by the canonical save, which leaves view keys to
-            # the camera owner, and snapped back.
-            common.update(view_pose=True, tooltip="Preview view. Drag the viewport to orbit. The live orbit is a "
-                                                  "view, not artwork: Save Camera keeps it.")
-        if isinstance(control, Slider):
-            extra = max(0, int(round(math.log10(control.display_multiplier)))) if control.display_multiplier > 1 else 0
-            decimals = 0 if control.integer else max(control.decimals + extra, 2 if control.percent else 0)
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=SCALAR,
-                                        minimum=control.low, maximum=control.high, decimals=max(decimals, 2)
-                                        if not control.integer else 0, units="" if control.percent else control.suffix,
-                                        integer=control.integer, **common))
-        elif isinstance(control, Toggle):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=SWITCH, **common))
-        elif isinstance(control, Choice):
-            shown = tuple(control.labels or control.choices)
-            stored = tuple(control.choices) if control.labels else (
-                tuple(range(len(control.choices))) if control.indexed else ())
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=CHOICE,
-                                        choices=shown, choice_values=stored, **common))
-        elif isinstance(control, Colour):
-            props.append(StudioProperty(id=control.key, path=(control.key,), label=label, instrument=COLOUR, **common))
-            if control.alpha:
-                props.append(StudioProperty(id=f"{control.key}.3", path=(control.key, 3),
-                                            label=f"{label} Opacity", instrument=SCALAR, minimum=0.0, maximum=255.0,
-                                            decimals=0, integer=True,
-                                            **{**common, "priority": common["priority"] + 1, "icon": ""}))
     # Frequency zones (Settings' Custom analysis row): the two interior boundaries of the shared analysis bands.
     analysis = next((e for e in spec.entries if isinstance(e, Custom) and NOTCH_KEY in e.keys), None)
     if analysis is not None:

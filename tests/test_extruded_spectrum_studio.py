@@ -24,10 +24,11 @@ from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slide
 from ui.studio import engine_answers
 from ui.studio.engine_answers import source_of
 from ui.studio.extruded_spectrum_adapter import (
-    SHAPE, VIEW_GROUP, ExtrudedSpectrumStudioAdapter, ExtrudedSpectrumStudioEvaluator, build_schema,
-    control_available, engine_key, engine_values, owned_keys,
+    SHAPE, VIEW_GROUP, ExtrudedSpectrumStudioAdapter, ExtrudedSpectrumStudioEvaluator, build_schema, engine_key,
+    engine_values, owned_keys,
 )
 from ui.studio.extruded_spectrum_recorded_inputs import extract, frame_digest, to_inputs
+from ui.studio.schema import control_available
 from tests._extruded_spectrum_repeatability import repeat_tolerance, same_render
 
 pytestmark = pytest.mark.usefixtures("native_core")
@@ -235,7 +236,7 @@ def test_unavailable_controls_follow_settings_availability(monkeypatch):
 
 
 def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
-    from ui.studio.adapter import control_condition
+    from ui.studio.schema import control_condition
     schema = build_schema()
     for control in spec().body_controls:
         if control.key in unavailable_keys():

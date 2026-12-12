@@ -110,9 +110,9 @@ high-potential GPU primitives on the parallel track does not block NF.
 | Module | Owns |
 | --- | --- |
 | `ui/studio/registry.py` | `mode_id -> "module:Factory"` registrations; `has_studio`, `studio_modes`, `create_adapter`. Adapters import lazily, so an unopened Studio loads no mode code. The registry is the membership authority: docs and tests say "every registered Studio adapter", never a count. |
-| `ui/studio/adapter.py` | The adapter contract: `StudioModeAdapter`, `StudioEvaluator` protocol, `StudioCapabilities`, `StudioFixture` (kinds `REFERENCE`, `SYNTHETIC`, `RECORDED`), `StudioFraming` + `fill_extent`, `StudioNavigation` / `NavAxis`, `StudioPreview`, and `control_condition` (a registry control's `when` as Studio terms). |
+| `ui/studio/adapter.py` | The adapter contract: `StudioModeAdapter`, `StudioEvaluator` protocol, `StudioCapabilities`, `StudioFixture` (kinds `REFERENCE`, `SYNTHETIC`, `RECORDED`), `StudioFraming` + `fill_extent`, `StudioNavigation` / `NavAxis`, `StudioPreview`. |
 | `ui/studio/technical.py` | A mode's technical (audio-analysis) controls as Studio properties with Settings' own keys, ranges, choices, labels and coercion; adapters call it instead of copying them. |
-| `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `QUIET_PEAK`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. |
+| `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `QUIET_PEAK`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. Also the one spec-to-Studio translator, `spec_properties` (§3 "Spec controls"), with its rule helpers (`control_condition`: a registry control's `when` as Studio terms; `control_available`, `control_label`, `control_tooltip`, `slider_decimals`, `choice_entries`, `control_bucket`) and `place_groups`. |
 | `ui/studio/session.py` | `StudioEditSession`: hydrate from the canonical store, preview vs committed values, one commit per gesture, undo/redo/dirty. The store answers each commit with its canonical post-save snapshot. No Qt, no mode knowledge. |
 | `ui/studio/controller.py` | `StudioController` (single active instance, open → present → retire lifecycle) and `StudioBridge`, the only object QML sees. Bridge slots are plain methods (no `result=`), per the QML signal → result-slot crash rule. The bridge's `values` is a `StudioValueMap` (`QQmlPropertyMap`): each property id notifies on its own, so a changed value re-evaluates only the bindings that read it. |
 | `ui/studio/native_viewport.py` | `NativeStudioViewport`, the Studio's one viewport: each Studio frame is wrapped as the render snapshot the saver's scene hands its route and drawn by the native core through a `StudioVisualizerRoute` (the saver's `NativeVisualizerRoute`; every Studio frame is shown as one instant, a first frame before the framebuffer is shown at once, a reflecting mode's wallpaper is introduced settled). Under the viewport it paints `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the slot composites into a mode's transparent background or translucent edges. Snapshots (tiles, rendered cards, Copy Frame) are drawn by a second route in the process's hidden native host (`NativeFrameCapture`), at most one per frame and only on request. The viewport needs a window the core hosts; a degraded display opens no Studio. |
@@ -213,6 +213,36 @@ Changing orientation re-enters bounded preparation on the existing live/snapshot
 draw. Handle labels stay upright while gizmo axes and hit mapping turn; view controls move below input controls
 when both toolbar groups cannot fit side by side.
 
+- **Spec controls: one translator (12 Dec).** Every adapter's `build_schema` turns the mode's Settings body controls
+  (`ModeSettings.body_controls`) into rows through `ui/studio/schema.spec_properties`; no adapter loops over them.
+  The adapter passes only its bucket map (bucket -> workspace, the group being the bucket's title, or -> (workspace,
+  group)), its fallback workspace, priorities, icons and what is its own: `own` (rows it builds itself: the view
+  pose, visual editors, Waveform's camera position), `owners` (the Custom row editing a bucketless control when its
+  name differs; by default the row of its name, colour/color alike), `places` (a key's (workspace, group)),
+  `conditions` (Settings' hand-written `when` / `when_any` terms, added to the registry's), `overrides` (fields of a
+  control's whole-value row: Sphere's Finish Preset label and view-pose rows, Spectrum's Render Mode words,
+  Waveform's choice notes and its Count instrument) and `expand` (the rows of a control type the mode owns: Extruded
+  Bubble's paths, camera position and blend triangle, Neon Lake's camera position). Then come its extra rows (Custom
+  records, inspectors, the technical analysis, shared families). The rules, one for every Studio:
+  - *Nothing vanishes.* A control with no Settings owner (no bucket, no Custom row, not placed, not the mode's own)
+    or of a type no row builds raises when the schema is built. A bucket the map does not name lands in the fallback
+    workspace under its own title. A control whose availability flag is off is not offered (Settings shows it
+    disabled), as before only in Extruded Spectrum.
+  - *Label*: Settings' row label (colon dropped), else a checkbox's own words, else the key's words in Title Case.
+  - *Tooltip*: the control's own; a checkbox without one shows its own words unless they already are the label.
+  - *Slider and range*: Settings' decimals in stored units, plus the places a display multiplier shifts (sizes shown
+    x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. Range is a
+    `QUIET_PEAK`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row (0..255) after its swatch.
+  - *Choice*: shows Settings' labels (else the choices) and always names the stored values (an indexed choice's
+    position), so the bridge refuses a value that is no choice.
+
+  Before 12 Dec each adapter carried its own copy of the loop and they had drifted (Oscilloscope raised on an unplaced
+  control, the others skipped it or defaulted its workspace; three label fallbacks, two tooltip rules, four decimals
+  rules, three choice encodings). The translation kept every row; it changed exactly: Bubble's Collision Filter gains
+  its checkbox words as tooltip; Neon Lake's Horizon Thickness shows one decimal (Settings' own, its stored step)
+  instead of two; thirteen plain choice rows (Extruded Bubble 5, Sphere 3, Waveform 5) name stored values equal to
+  their labels. Evidence: `.artifacts/evidence/studio/translator/` (`before/`, `after/`, `diff_report.md`, the
+  dump and diff scripts); `tests/test_studio_spec_translator.py`.
 - **Truthful evaluator.** `evaluate(time, values, exact=...)` returns an immutable frame from the mode's production
   logical owner (its own instance; never the desktop visualizer's runtime, history, engine or GL objects).
   Identical fixture, values and time give an identical frame; `exact=False` may approximate during a live gesture,
@@ -853,6 +883,8 @@ it).
    (`core/settings/visualizer_mode_settings.py`) stays the value and range authority.
 2. Implement the adapter in `ui/studio/<mode>_adapter.py` on the mode's production logical owner;
    framed 3D modes reuse `ui/studio/framed.py` and the shared framed camera (`core/settings/framed_camera.py`).
+   Its schema is the shared translator (`spec_properties`, §3 "Spec controls") with the mode's bucket map, priorities,
+   icons and own rows, plus its extra rows; never a copy of the control loop.
 3. Register one line in `ui/studio/registry.py`.
 4. Add the coverage, parity and Settings round-trip tests; render evidence with the capture tool.
 5. The mode's builder is `build_studio_owned_mode_ui` with one plain sentence; `tests/test_visualizer_studio_parity.py`

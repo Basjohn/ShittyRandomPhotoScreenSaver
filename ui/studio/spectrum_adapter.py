@@ -23,19 +23,18 @@ rules and its instrument) ``ui.studio.spectrum_shape``; this module supplies Spe
 """
 from __future__ import annotations
 
-import math
 from functools import cache
 from typing import Any, Callable, Mapping
 
-from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slider, Toggle, require_mode_settings
+from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
-from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter, control_condition
+from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import (  # noqa: F401  (re-exported: Spectrum's evaluator inputs)
     EngineAnswerEvaluator, EngineAnswerMode, RecordedInputs, RestInputs, ServedTick, source_of, synthetic_fixtures,
 )
 from ui.studio.schema import (
-    CHOICE, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn,
+    COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties,
 )
 from ui.studio.spectrum_shape import (  # noqa: F401  (re-exported: Spectrum's structural action ids)
     ADD_NODE, LANE_NEXT, LANE_PREVIOUS, REMOVE_NODE, ShapeKeys, added_node,
@@ -85,26 +84,13 @@ _ROW_ICONS = {"render_mode": "bars", "bar_fill_color": "colour", "bar_border_col
               "ghost_color": "colour", "ghost_tip_color": "colour", "pattern": "grid", "pattern_color": "colour",
               "fill_tip_color": "colour", "fill_gradient": "gradient", "peak_cap_color": "colour",
               "peak_caps": "height", "gloss": "sun"}
+# Render Mode's words (Settings' Custom render row shows them; the stored choices are lower case).
 _RENDER_LABELS = {"segment": "Segments", "bars": "Bars"}
-
-
-def _label(text: str) -> str:
-    return str(text).rstrip(":").strip()
 
 
 def _family_keys(family: str) -> dict[str, str]:
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
     return get_owned_mode_setting_keys(MODE, family)
-
-
-def _custom_keys(spec) -> dict[str, tuple[str, ...]]:
-    """Each Custom row's own keys (the shape editor's six, the smoothing pair); a bucketless spec control is edited
-    by the Custom row of its name (``render_mode`` writes ``spectrum_render_mode``)."""
-    out = {entry.name: tuple(entry.keys) for entry in spec.entries if isinstance(entry, Custom) and entry.bucket}
-    for control in spec.controls:
-        if not control.bucket and control.key[len(PREFIX):] in out:
-            out[control.key[len(PREFIX):]] += (control.key,)
-    return out
 
 
 @cache
@@ -135,53 +121,18 @@ def structure_edit(action_id: str, values: Mapping[str, Any]):
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props: list[StudioProperty] = []
+    render_mode = spec.control(PREFIX + "render_mode")
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="colour", priority=_PRIORITY,
+                            icons=_ROW_ICONS, overrides={render_mode.key: {
+                                "choices": tuple(_RENDER_LABELS[choice] for choice in render_mode.choices)}})
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-    customs = _custom_keys(spec)
-    custom_bucket = {key: entry.bucket for entry in spec.entries if isinstance(entry, Custom) and entry.bucket
-                     for key in customs.get(entry.name, ())}
-
-    def place(workspace: str, group: str) -> None:
-        if group not in placed[workspace]:
-            placed[workspace].append(group)
 
     def add(key_id: str, path: tuple, label: str, workspace: str, group: str, instrument: str, **extra) -> None:
-        place(workspace, group)
         root = path[0]
         extra.setdefault("priority", _PRIORITY.get(root, 100))
         extra.setdefault("icon", _ROW_ICONS.get(root[len(PREFIX):], "") if len(path) == 1 else "")
         props.append(StudioProperty(id=key_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
-
-    for control in spec.body_controls:
-        bucket = control.bucket or custom_bucket.get(control.key, "")
-        if not bucket:
-            continue
-        workspace, group = _BUCKET_WORKSPACE.get(bucket, "colour"), titles.get(bucket, bucket)
-        text = getattr(control, "text", "") if isinstance(control, Toggle) else ""
-        label = _label(control.label) or _label(text) or control.key
-        if control.key == PREFIX + "render_mode":
-            label = "Render Mode"
-        common = dict(tooltip=getattr(control, "tooltip", ""), when=control_condition(control))
-        if isinstance(control, Slider):
-            extra = max(0, int(round(math.log10(control.display_multiplier)))) if control.display_multiplier > 1 else 0
-            decimals = 0 if control.integer else max(control.decimals + extra, 2 if control.percent else 0)
-            add(control.key, (control.key,), label, workspace, group, SCALAR, minimum=control.low,
-                maximum=control.high, decimals=decimals, units="" if control.percent else control.suffix,
-                integer=control.integer, **common)
-        elif isinstance(control, Toggle):
-            add(control.key, (control.key,), label, workspace, group, SWITCH, **common)
-        elif isinstance(control, Choice):
-            stored = tuple(control.choices)
-            shown = tuple(control.labels) if control.labels else tuple(_RENDER_LABELS.get(c, str(c)) for c in stored)
-            add(control.key, (control.key,), label, workspace, group, CHOICE, choices=shown, choice_values=stored,
-                **common)
-        elif isinstance(control, Colour):
-            add(control.key, (control.key,), label, workspace, group, COLOUR, **common)
-            if control.alpha:
-                add(f"{control.key}.3", (control.key, 3), f"{label} Opacity", workspace, group, SCALAR,
-                    minimum=0.0, maximum=255.0, decimals=0, integer=True, icon="",
-                    priority=_PRIORITY.get(control.key, 100) + 1, **common)
 
     # The visual smoothing row (Custom): Spectrum-owned shared adaptive display filter.
     render = titles["render"]
@@ -214,6 +165,7 @@ def build_schema() -> StudioSchema:
     # The shape (Custom): the layout switch and the shape instrument (curve nodes, frequency lanes and strengths).
     shape = titles["shape"]
     shape_spec = spectrum_shape.shape_properties(SHAPE, add, "shape", shape)
+    place_groups(placed, props)
 
     technical = technical_properties(MODE, workspace="shape")
     props.extend(prop for prop, _defn in technical.values())

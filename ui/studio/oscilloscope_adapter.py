@@ -20,17 +20,16 @@ Truthfulness: the Studio changes no Oscilloscope trace, timing, engine or render
 """
 from __future__ import annotations
 
-import math
 from functools import cache
 from typing import Any, Callable, Mapping
 
-from core.settings.visualizer_mode_settings import Choice, Colour, Slider, Toggle, require_mode_settings
+from core.settings.visualizer_mode_settings import require_mode_settings
 from ui.studio import engine_answers, framed
 from ui.studio.registry import studio_title
-from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter, control_condition
+from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator
 from ui.studio.oscilloscope_recorded_inputs import OSCILLOSCOPE
-from ui.studio.schema import CHOICE, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn
+from ui.studio.schema import StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
 
 MODE = "oscilloscope"
@@ -57,10 +56,6 @@ _ROW_ICONS = {"display": "wave", "span": "flow", "gain": "height", "beam_color":
               "pulse": "sun", "spectral": "gradient", "graticule": "grid", "graticule_color": "colour"}
 
 
-def _label(text: str) -> str:
-    return str(text).rstrip(":").strip()
-
-
 @cache
 def owned_keys() -> frozenset[str]:
     """Settings Oscilloscope's own step, capture or renderer reads (``EngineAnswerMode.owned_keys``)."""
@@ -80,49 +75,10 @@ def engine_key(values: Mapping[str, Any]) -> str:
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    props: list[StudioProperty] = []
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="beam", priority=_PRIORITY,
+                            icons=_ROW_ICONS)
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
-
-    def place(workspace: str, group: str) -> None:
-        if group not in placed[workspace]:
-            placed[workspace].append(group)
-
-    def add(key_id: str, path: tuple, label: str, workspace: str, group: str, instrument: str, **extra) -> None:
-        place(workspace, group)
-        root = path[0]
-        extra.setdefault("priority", _PRIORITY.get(root, 100))
-        extra.setdefault("icon", _ROW_ICONS.get(root[len(PREFIX):], "") if len(path) == 1 else "")
-        props.append(StudioProperty(id=key_id, path=path, label=label, workspace=workspace, group=group,
-                                    instrument=instrument, **extra))
-
-    for control in spec.body_controls:
-        bucket = control.bucket
-        if not bucket:
-            raise KeyError(f"{control.key} has no Settings owner the Studio knows")
-        workspace, group = _BUCKET_WORKSPACE[bucket], titles.get(bucket, bucket)
-        text = getattr(control, "text", "") if isinstance(control, Toggle) else ""
-        label = _label(control.label) or _label(text) or control.key[len(PREFIX):].replace("_", " ").title()
-        common = dict(tooltip=getattr(control, "tooltip", "") or text, when=control_condition(control))
-        if isinstance(control, Slider):
-            extra = max(0, int(round(math.log10(control.display_multiplier)))) if control.display_multiplier > 1 else 0
-            decimals = 0 if control.integer else max(control.decimals + extra, 2 if control.percent else 0)
-            add(control.key, (control.key,), label, workspace, group, SCALAR, minimum=control.low,
-                maximum=control.high, decimals=decimals, units="" if control.percent else control.suffix,
-                integer=control.integer, **common)
-        elif isinstance(control, Toggle):
-            add(control.key, (control.key,), label, workspace, group, SWITCH, **common)
-        elif isinstance(control, Choice):
-            stored = tuple(control.choices)
-            add(control.key, (control.key,), label, workspace, group, CHOICE,
-                choices=tuple(control.labels) if control.labels else tuple(str(c) for c in stored),
-                choice_values=stored, **common)
-        elif isinstance(control, Colour):
-            add(control.key, (control.key,), label, workspace, group, COLOUR, **common)
-            if control.alpha:
-                add(f"{control.key}.3", (control.key, 3), f"{label} Opacity", workspace, group, SCALAR,
-                    minimum=0.0, maximum=255.0, decimals=0, integer=True, icon="",
-                    priority=_PRIORITY.get(control.key, 100) + 1, **common)
-        # Any other control type is deliberately not guessed at: the full-coverage test names it.
+    place_groups(placed, props)
 
     technical = technical_properties(MODE, workspace="reaction")
     props.extend(prop for prop, _defn in technical.values())

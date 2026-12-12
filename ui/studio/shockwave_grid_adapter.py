@@ -34,17 +34,15 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Any, Callable, Mapping
 
-from core.settings.visualizer_mode_settings import (
-    Choice, Colour, Custom, SceneCameraPosition, Slider, Toggle, require_mode_settings,
-)
+from core.settings.visualizer_mode_settings import Custom, SceneCameraPosition, require_mode_settings
 from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
-from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter, control_condition
+from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator
 from ui.studio.shockwave_grid_recorded_inputs import NEON_LAKE
 from ui.studio.schema import (
-    CHOICE, COLOUR, SCALAR, SHAPE_BANDS, SWITCH, ShapeLayout, ShapeSpec, StudioAction, StudioProperty,
-    StudioSchema, Workspace, WorkspaceColumn,
+    SCALAR, SHAPE_BANDS, SWITCH, ShapeLayout, ShapeSpec, StudioAction, StudioProperty, StudioSchema, Workspace,
+    WorkspaceColumn, place_groups, spec_properties,
 )
 from ui.studio.schema import SHAPE as SHAPE_INSTRUMENT       # ``SHAPE`` here names the Frequency Response keys
 from ui.studio.spectrum_shape import ShapeKeys
@@ -105,10 +103,6 @@ SHAPER_NEXT = "terrain_shaper.lane_next."
 SHAPER_NODES = (2, 5)                                  # ``normalize_terrain_shaper``'s node count
 TERRAIN_RESET = "terrain.reset"
 TERRAIN_EXTEND = "terrain.extend"
-
-
-def _label(text: str) -> str:
-    return str(text).rstrip(":").strip()
 
 
 def canonical(key: str):
@@ -263,6 +257,16 @@ def camera_position_bounds() -> tuple[tuple[float, float], ...]:
     return tuple((-2.0 * h / s, 2.0 * h / s) for h, s in zip(spec.eye_half, spec.offset_scale))
 
 
+def _camera_position_rows(control, _label: str, common: dict) -> list[StudioProperty]:
+    """Camera Position as one row per axis, over the framed camera's reach (``camera_position_bounds``)."""
+    tooltip = common["tooltip"] or ("Camera Position: the eye's offset from its orbit pose; the framed camera keeps "
+                                    "it above the land.")
+    return [StudioProperty(id=f"{control.key}.{index}", path=(control.key, index), label=f"Camera {axis}",
+                           instrument=SCALAR, minimum=low, maximum=high, decimals=3,
+                           **{**common, "tooltip": tooltip, "priority": common["priority"] + index, "icon": ""})
+            for index, ((low, high), axis) in enumerate(zip(camera_position_bounds(), _AXES))]
+
+
 # ---------------------------------------------------------------------------------- schema
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
@@ -271,57 +275,16 @@ def build_schema() -> StudioSchema:
     navigation = framed.camera_navigation(MODE, PREFIX)
     view_axes = (navigation.orbit_h, navigation.orbit_v, navigation.dolly, navigation.pan_x, navigation.pan_y)
     view_keys = {axis.key for axis in view_axes}
-    props: list[StudioProperty] = []
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="land", priority=_PRIORITY,
+                            icons=_ROW_ICONS, own=view_keys, expand={SceneCameraPosition: _camera_position_rows})
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
 
-    def place(workspace: str, group: str) -> None:
-        if group not in placed[workspace]:
-            placed[workspace].append(group)
-
     def add(key_id: str, path: tuple, label: str, workspace: str, group: str, instrument: str, **extra) -> None:
-        place(workspace, group)
         root = path[0]
         extra.setdefault("priority", _PRIORITY.get(root, 100))
         extra.setdefault("icon", _ROW_ICONS.get(root[len(PREFIX):], "") if len(path) == 1 else "")
         props.append(StudioProperty(id=key_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
-
-    for control in spec.body_controls:
-        if control.key in view_keys:
-            continue                                    # the live view below
-        bucket = control.bucket
-        if not bucket:
-            raise KeyError(f"{control.key} has no Settings owner the Studio knows")
-        workspace, group = _BUCKET_WORKSPACE.get(bucket, "land"), titles.get(bucket, bucket)
-        text = getattr(control, "text", "") if isinstance(control, Toggle) else ""
-        label = _label(control.label) or _label(text) or control.key[len(PREFIX):].replace("_", " ").title()
-        common = dict(tooltip=getattr(control, "tooltip", "") or text, when=control_condition(control))
-        if isinstance(control, SceneCameraPosition):
-            for index, ((low, high), axis) in enumerate(zip(camera_position_bounds(), _AXES)):
-                add(f"{control.key}.{index}", (control.key, index), f"Camera {axis}", workspace, group, SCALAR,
-                    minimum=low, maximum=high, decimals=3, priority=_PRIORITY.get(control.key, 100) + index,
-                    **{**common, "tooltip": common["tooltip"] or "Camera Position: the eye's offset from its orbit "
-                                                                   "pose; the framed camera keeps it above the land."})
-        elif isinstance(control, Slider):
-            extra = max(0, int(round(math.log10(control.display_multiplier)))) if control.display_multiplier > 1 else 0
-            decimals = 0 if control.integer else max(control.decimals + extra, 2)
-            add(control.key, (control.key,), label, workspace, group, SCALAR, minimum=control.low,
-                maximum=control.high, decimals=decimals, units="" if control.percent else control.suffix,
-                integer=control.integer, **common)
-        elif isinstance(control, Toggle):
-            add(control.key, (control.key,), label, workspace, group, SWITCH, **common)
-        elif isinstance(control, Choice):
-            stored = tuple(control.choices)
-            add(control.key, (control.key,), label, workspace, group, CHOICE,
-                choices=tuple(control.labels) if control.labels else tuple(str(c) for c in stored),
-                choice_values=stored, **common)
-        elif isinstance(control, Colour):
-            add(control.key, (control.key,), label, workspace, group, COLOUR, **common)
-            if control.alpha:
-                add(f"{control.key}.3", (control.key, 3), f"{label} Opacity", workspace, group, SCALAR,
-                    minimum=0.0, maximum=255.0, decimals=0, integer=True, icon="",
-                    priority=_PRIORITY.get(control.key, 100) + 1, **common)
-        # Any other control type is deliberately not guessed at: the full-coverage test names it.
 
     # The live view (the framed camera's orbit, dolly and pan): a preview pose, saved only by the camera policy.
     for axis, label in zip(view_axes, ("Orbit Turn", "Orbit Tilt", "Zoom", "Pan X", "Pan Y")):
@@ -355,6 +318,7 @@ def build_schema() -> StudioSchema:
         add(key, (key,), label, response_workspace, response, instrument, tooltip=tooltip, **extra)
     response_spec = spectrum_shape.shape_properties(SHAPE, add, response_workspace, response,
                                                     label="Response Shape")
+    place_groups(placed, props)
 
     technical = technical_properties(MODE, workspace=response_workspace)
     props.extend(prop for prop, _defn in technical.values())

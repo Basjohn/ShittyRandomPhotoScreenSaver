@@ -22,17 +22,16 @@ none of it.
 """
 from __future__ import annotations
 
-import math
 from functools import cache
 from typing import Any, Callable, Mapping
 
-from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slider, Toggle, require_mode_settings
+from core.settings.visualizer_mode_settings import Custom, require_mode_settings
 from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
-from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter, control_condition
+from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode
 from ui.studio.schema import (
-    CHOICE, COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn,
+    COLOUR, SCALAR, SWITCH, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups, spec_properties,
 )
 from ui.studio.spectrum_shape import ShapeKeys
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
@@ -77,23 +76,9 @@ _SMOOTHING = (
 )
 
 
-def _label(text: str) -> str:
-    return str(text).rstrip(":").strip()
-
-
 def _family_keys(family: str) -> dict[str, str]:
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
     return get_owned_mode_setting_keys(MODE, family)
-
-
-def control_available(control) -> bool:
-    """The spec's availability rule (a control's ``availability`` flag, ``core/settings/visualizer_mode_settings.py``,
-    resolved by ``spec_mode_builder.resolve_spec_reference``): a control whose capability flag is off is not
-    editable, so the Studio does not offer it."""
-    if not getattr(control, "availability", ()):
-        return True
-    from ui.tabs.media.spec_mode_builder import resolve_spec_reference
-    return bool(resolve_spec_reference(control.availability[0]))
 
 
 @cache
@@ -122,48 +107,16 @@ def build_schema() -> StudioSchema:
     titles = {bucket.key: bucket.title for bucket in spec.buckets}
     customs = {entry.name: entry for entry in spec.entries if isinstance(entry, Custom) and entry.bucket}
     view_keys = tuple(get_visualizer_mode_descriptor(MODE).view_orbit_settings)
-    props: list[StudioProperty] = []
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="effects", priority=_PRIORITY,
+                            icons=_ROW_ICONS, own=view_keys, owners=_CUSTOM_OWNER)
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
 
-    def place(workspace: str, group: str) -> None:
-        if group not in placed[workspace]:
-            placed[workspace].append(group)
-
     def add(key_id: str, path: tuple, label: str, workspace: str, group: str, instrument: str, **extra) -> None:
-        place(workspace, group)
         root = path[0]
         extra.setdefault("priority", _PRIORITY.get(root, 100))
         extra.setdefault("icon", _ROW_ICONS.get(root[len(PREFIX):], "") if len(path) == 1 else "")
         props.append(StudioProperty(id=key_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
-
-    for control in spec.body_controls:
-        if control.key in view_keys or not control_available(control):
-            continue                                    # the live view below; unavailable as in Settings
-        owner = customs.get(_CUSTOM_OWNER.get(control.key, ""))
-        bucket = control.bucket or (owner.bucket if owner is not None else "")
-        if not bucket:
-            raise KeyError(f"{control.key} has no Settings owner the Studio knows")
-        workspace, group = _BUCKET_WORKSPACE.get(bucket, "effects"), titles.get(bucket, bucket)
-        text = getattr(control, "text", "") if isinstance(control, Toggle) else ""
-        label = _label(control.label) or _label(text) or control.key[len(PREFIX):].replace("_", " ").title()
-        common = dict(tooltip=getattr(control, "tooltip", "") or text, when=control_condition(control))
-        if isinstance(control, Slider):
-            extra = max(0, int(round(math.log10(control.display_multiplier)))) if control.display_multiplier > 1 else 0
-            decimals = 0 if control.integer else max(control.decimals + extra, 2)
-            add(control.key, (control.key,), label, workspace, group, SCALAR, minimum=control.low,
-                maximum=control.high, decimals=decimals, units="" if control.percent else control.suffix,
-                integer=control.integer, **common)
-        elif isinstance(control, Toggle):
-            add(control.key, (control.key,), label, workspace, group, SWITCH, **common)
-        elif isinstance(control, Choice):
-            stored = tuple(control.choices)
-            add(control.key, (control.key,), label, workspace, group, CHOICE,
-                choices=tuple(control.labels) if control.labels else tuple(str(c) for c in stored),
-                choice_values=stored, **common)
-        elif isinstance(control, Colour):
-            add(control.key, (control.key,), label, workspace, group, COLOUR, **common)
-        # Any other control type is deliberately not guessed at: the full-coverage test names it.
 
     # The live view pose (turn / tilt): a preview view, saved only through the store's camera policy.
     for key in view_keys:
@@ -199,6 +152,7 @@ def build_schema() -> StudioSchema:
     # The shape (Custom): the layout switch and the shape instrument (curve nodes, frequency lanes and strengths).
     shape = titles["shape"]
     shape_spec = spectrum_shape.shape_properties(SHAPE, add, "shape", shape)
+    place_groups(placed, props)
 
     technical = technical_properties(MODE, workspace="shape")
     props.extend(prop for prop, _defn in technical.values())
@@ -309,5 +263,5 @@ class ExtrudedSpectrumStudioAdapter(StudioModeAdapter):
 
 __all__ = [
     "EXTRUDED_SPECTRUM", "ExtrudedSpectrumStudioAdapter", "ExtrudedSpectrumStudioEvaluator",
-    "build_schema", "control_available", "engine_key", "engine_values", "owned_keys", "structure_edit",
+    "build_schema", "engine_key", "engine_values", "owned_keys", "structure_edit",
 ]

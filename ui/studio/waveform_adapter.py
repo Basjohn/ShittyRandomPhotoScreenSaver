@@ -13,21 +13,19 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
-from types import SimpleNamespace
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Iterable, Mapping
 
-from core.settings.visualizer_mode_settings import (
-    Choice, Colour, Range, Slider, Toggle, VisualEditor, require_mode_settings,
-)
+from core.settings.visualizer_mode_settings import VisualEditor, require_mode_settings
 from ui.studio.registry import studio_title
 from ui.studio.adapter import (
-    RECORDED, REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter,
+    REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter,
 )
 from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import ExactReplay
 from ui.studio.schema import (
-    CHOICE, COLOUR, COUNT, GRADIENT, QUIET_PEAK, SCALAR, SWITCH, CardSpec, LifecycleSpec, SceneObject,
-    RESPONSE_PANEL, StudioPreset, StudioProperty, StudioSchema, Workspace, WorkspaceColumn,
+    CHOICE, COLOUR, COUNT, GRADIENT, QUIET_PEAK, SCALAR, CardSpec, LifecycleSpec, SceneObject,
+    RESPONSE_PANEL, StudioPreset, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, settings_label,
+    spec_properties,
 )
 
 MODE = "waveform_ribbon"
@@ -140,10 +138,6 @@ _CHOICE_NOTES = {PREFIX + "reaction_mode": {
 _RETIRED_TARGETS = frozenset({"stretch"})
 
 
-def _label(text: str) -> str:
-    return text.rstrip(":").strip()
-
-
 def _card_limits() -> dict[str, tuple[float, float]]:
     """Ribbon card numeric bounds, read back from the canonical admission itself."""
     from core.settings.default_contract import require_canonical_default
@@ -183,58 +177,25 @@ def _technical_properties() -> dict:
     return technical_properties(MODE, workspace="reactivity")
 
 
-def _condition(control) -> tuple:
-    from ui.studio.adapter import control_condition
-    return control_condition(control)
-
-
 def build_schema() -> StudioSchema:
     spec = require_mode_settings(MODE)
     from core.waveform_ribbon_authoring import RIBBON_CAPACITY, SOURCES
-    props: list[StudioProperty] = []
-    # A bucket the Studio has not placed yet still appears (World, under its own title): new
-    # canonical controls are never silently missing from the Studio.
-    titles = {bucket.key: bucket.title for bucket in spec.buckets}
-    extra_groups: list[str] = []
-    for control in spec.body_controls:
-        bucket = control.bucket
-        if not bucket or isinstance(control, VisualEditor):
-            continue  # routing / palette / ribbon cards get dedicated instruments below or in Stage C/D
-        if bucket in _BUCKET_PLACEMENT:
-            workspace, group = _BUCKET_PLACEMENT[bucket]
-        else:
-            workspace, group = "world", titles.get(bucket, bucket)
-            if group not in extra_groups:
-                extra_groups.append(group)
-        if control.key in _ROLL_KEYS:
-            workspace, group = "reactivity", "Roll & Twist"
-        if control.key in {PREFIX + t for t in _RETIRED_TARGETS}:
-            workspace, group = "reactivity", "Advanced (Retired)"
-        label = _label(control.label) or _label(getattr(control, "text", "")) or control.key
-        tooltip = getattr(control, "tooltip", "")
-        common = dict(id=control.key, path=(control.key,), label=label, workspace=workspace, group=group,
-                      tooltip=tooltip, priority=_PRIORITY.get(control.key, 100), when=_condition(control))
-        if isinstance(control, Range):
-            props.append(StudioProperty(instrument=QUIET_PEAK, minimum=control.low, maximum=control.high,
-                                        decimals=0 if control.integer else control.decimals,
-                                        units=control.suffix, integer=control.integer, **common))
-        elif isinstance(control, Slider):
-            props.append(StudioProperty(instrument=COUNT if control.key == PREFIX + "count" else SCALAR,
-                                        minimum=control.low, maximum=control.high,
-                                        decimals=0 if control.integer else control.decimals,
-                                        units=control.suffix, integer=control.integer, **common))
-        elif isinstance(control, Toggle):
-            props.append(StudioProperty(instrument=SWITCH, **common))
-        elif isinstance(control, Choice):
-            notes = _CHOICE_NOTES.get(control.key, {})
-            props.append(StudioProperty(instrument=CHOICE, choices=tuple(control.choices),
-                                        choice_notes=tuple(notes.get(choice, "") for choice in control.choices)
-                                        if notes else (), **common))
-        elif isinstance(control, Colour):
-            props.append(StudioProperty(instrument=COLOUR, **common))
+    # The routing, palette and ribbon cards (visual editors), the camera position and the view pose get dedicated
+    # instruments below; a bucket the Studio has not placed yet still appears (World, under its own title).
+    position = spec.control(PREFIX + "camera_position")
+    own = {control.key for control in spec.body_controls if isinstance(control, VisualEditor)}
+    own |= {position.key, *(PREFIX + field for field in _CAMERA_FIELDS)}
+    places = {key: ("reactivity", "Roll & Twist") for key in _ROLL_KEYS}
+    places.update({PREFIX + target: ("reactivity", "Advanced (Retired)") for target in _RETIRED_TARGETS})
+    overrides = {key: {"choice_notes": tuple(notes.get(choice, "") for choice in spec.control(key).choices)}
+                 for key, notes in _CHOICE_NOTES.items() if key in spec.keys()}
+    overrides[PREFIX + "count"] = {"instrument": COUNT}
+    props = spec_properties(spec, PREFIX, buckets=_BUCKET_PLACEMENT, fallback="world", priority=_PRIORITY,
+                            icons=_ROW_ICONS, own=own, places=places, overrides=overrides)
+    declared = {group for workspace in _WORKSPACES for group in workspace.groups}
+    extra_groups = list(dict.fromkeys(prop.group for prop in props if prop.group not in declared))
     # Camera position: the normalized offsets the shared framed camera lets the eye move along (its grounded orbit
     # keeps the eye's height, so there is no Camera Y).
-    position = spec.control(PREFIX + "camera_position")
     for index, low, high in framed.camera_position_axes(MODE):
         props.append(StudioProperty(id=f"{position.key}.{index}", path=(position.key, index),
                                     label=f"Camera {'XYZ'[index]}", workspace="world", group="Camera",
@@ -394,7 +355,7 @@ def _response_model(spec, props: list):
     from ui.studio.schema import ResponseCell, ResponseSource, ResponseTarget, StudioResponse
     gain_bounds, power_bounds = _routing_bounds()
     key = PREFIX + "routing"
-    labels = {control.key: _label(control.label) for control in spec.controls}
+    labels = {control.key: settings_label(control.label) for control in spec.controls}
     sources = tuple(ResponseSource(f"s{index}", name) for index, name in enumerate(SOURCES))
     targets = []
     for target in TARGETS:

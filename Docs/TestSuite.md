@@ -870,6 +870,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_waveform_studio_evaluator.py` — same inputs and times give byte-identical packets to the production path;
 - `tests/test_waveform_studio_lifecycle.py` — Studio ↔ Settings on a real VisualizersTab: conceal after first frame,
   canonical save, reveal of the same window on every exit path;
+- `tests/test_studio_spec_translator.py` — the one spec-to-Studio translator (`ui/studio/schema.spec_properties`):
+  every registered Studio's spec-control rows follow its rules (tooltip, decimals, choice values, Opacity rows; no
+  available control missing), and on synthetic specs an ownerless control or an unbuilt type raises, an unmapped
+  bucket lands in the fallback workspace, a bucketless control follows its Custom row, labels fall back to the
+  checkbox words then the key in Title Case, overrides and conditions reach the row;
 - `tests/test_visualizer_studio_parity.py` — every mode's Studio has parity+ with the Settings body it replaced
   (membership from the mode registry, controls from the canonical registries): spec entries, Custom-row keys,
   technical controls and the shared families, with their ranges, choices and conditions; preset-row actions; plain
