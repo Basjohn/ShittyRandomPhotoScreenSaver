@@ -1199,6 +1199,30 @@ re-acquired behind the fresh-frame fence, every logical last-step clock is rebas
 runtime resumes on a fresh deadline sequence and rotation restarts from a full interval. Detail:
 `Docs/Architecture/Compositor_Architecture.md` → Display power.
 
+**Worker processes die with their parent (R-91, R-284).** `daemon=True` reaps a multiprocessing child only on the
+parent's normal exit; after a crash or a kill every worker must notice by itself. The one watch is
+`core/process/parent_watch.py`, on the handle multiprocessing already gives each child,
+`multiprocessing.parent_process().sentinel` (Windows: the parent's process handle; POSIX: a pipe only the parent
+writes, EOF at its death), so both platforms and every start method behave alike.
+- A loop we own (`BaseWorker`: IMAGE, IMAGE_PREFETCH, VISUALIZER) blocks on its request pipe and the sentinel together
+  (`ParentWatch.wait_for`, `multiprocessing.connection.wait`, no timeout: an idle worker never wakes). On the
+  sentinel it cancels its response queue's feeder join (nobody reads that pipe any more), runs its cleanup and exits.
+- A loop we do not own (the FEEDS parser's `ProcessPoolExecutor` child, blocked in the stdlib call queue) gets
+  `exit_with_parent` as its pool `initializer`: one daemon thread blocks on the sentinel and ends the process with
+  `os._exit(0)` (it holds no file, shared memory or state of its own).
+- Every new multiprocessing child uses one of these two. Never a polling timer, a zero-timeout `is_alive()` loop, a
+  heartbeat-from-parent deadline or a copy of the watch. (The diagnostics handle-attribution sidecar already waits on
+  its target's process handle and needs neither; Studio clip workers are `QProcess` children with their own
+  `ui/studio/worker_lifetime.py`.)
+- Decided (lead's helper, 12 Dec): no Windows Job object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) for supervisor or
+  parser children, because every observed orphan was idle in a queue wait (not native code), the sentinel covers both
+  platforms where a Job object would be a Windows-only second mechanism, worker native work (decode, prescale, capture
+  reads) returns in bounded time and then reaches the watch, and the one unbounded exit wait we can name (the response
+  feeder flushing into a pipe nobody reads) is cancelled. Reopen only on a worker seen alive after its parent with a
+  native stack; then move `ui/studio/worker_lifetime.WorkerTree` into `core/process` and share it, never copy it.
+- Bars: `tests/test_worker_parent_death.py` (a real supervised parent hard-killed, every child gone within 5 s; the
+  negative control with the watch disabled in its children only outlives the bound).
+
 **Application services.** Anything that must outlive display generations (SMP's library repository, playback
 service and queue) is an application service in the engine's one `core.application_services.ApplicationServices`
 registry, modelled on the display-power authority; it is no module global and no second lifecycle tier.

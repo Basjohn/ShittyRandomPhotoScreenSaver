@@ -258,12 +258,6 @@ Checklist
   - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
     attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
     the deliberate maximum the product captures, or remake it at idle.
-- [ ] 13.2u Side defect (R-283's crashed runs, 12 Dec): a saver that dies (crash, kill) leaves its multiprocessing
-  workers running for good. Two (15 and 31 MB, idle) were still alive 32 and 78 minutes after their savers'
-  access violations; `core/process/supervisor.py` has no parent-death watch. Owner fix, both platforms: each worker's
-  loop also waits on `multiprocessing.parent_process().sentinel` and exits when it signals. On Windows, the supervisor
-  could add a Job object with KILL_ON_JOB_CLOSE. Proof: a test kills a supervised parent and asserts its workers end
-  within a bound.
 - [ ] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` is flaky, on main as well, under the
   machine's load: one early frame's pixels differ (index 1, 3 or 4) with every logical digest equal
   (`test_visualizer_owner_render_parity.py:74`), a first-frame ordering race on the worker path. Never loosen a
@@ -660,7 +654,7 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's attribution, 13.2u, 13.2s, 13.5), then step
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s, then 13.5), then step
   9's controls, then step 8's 8.W and 8.V with step 6 beside them. The lead owns checkpoints and dispatch (roster and
   audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and

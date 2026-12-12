@@ -10,12 +10,12 @@ Provides common functionality for all workers:
 from __future__ import annotations
 
 import logging
-import multiprocessing
 import os
 import time
 from multiprocessing import Queue
 from typing import Optional
 
+from core.process.parent_watch import ParentWatch
 from core.process.types import (
     MessageType,
     WorkerMessage,
@@ -91,7 +91,7 @@ class BaseWorker:
     - handle_message(msg): Process a message and return response
     """
     
-    POLL_TIMEOUT_S = 0.1  # 100ms poll timeout
+    POLL_TIMEOUT_S = 0.1  # back-off after an unexpected loop error only; the idle loop never wakes
     HEARTBEAT_RESPONSE_TIMEOUT_S = 0.5  # Max time to prepare heartbeat response
     
     def __init__(
@@ -159,25 +159,27 @@ class BaseWorker:
         
         # ``daemon=True`` reaps workers only when the UI process exits normally.
         # After a native crash or forced termination nothing sends SHUTDOWN, so
-        # watch the parent directly (a zero-timeout wait on its process handle).
-        parent = multiprocessing.parent_process()
+        # the loop blocks on its request pipe and the parent's sentinel together
+        # (core/process/parent_watch.py): no timeout, no idle wake-ups.
+        watch = ParentWatch()
 
         try:
             while not self._shutdown:
                 try:
-                    # Use blocking get with timeout instead of polling loop
-                    # This avoids race condition between empty() check and get_nowait()
+                    if not watch.wait_for(self._request_queue._reader):
+                        self._logger.warning(
+                            "Parent process %s exited without shutdown; worker exiting",
+                            watch.parent_pid,
+                        )
+                        # Nobody reads the response pipe any more (this process
+                        # holds its read end too, so it never breaks): do not let
+                        # exit wait on the feeder thread flushing into it.
+                        self._response_queue.cancel_join_thread()
+                        self._shutdown = True
+                        break
                     try:
-                        msg_data = self._request_queue.get(timeout=self.POLL_TIMEOUT_S)
+                        msg_data = self._request_queue.get_nowait()
                     except QueueEmpty:
-                        if parent is not None and not parent.is_alive():
-                            self._logger.warning(
-                                "Parent process %s exited without shutdown; worker exiting",
-                                parent.pid,
-                            )
-                            self._shutdown = True
-                            break
-                        # Normal - no messages, continue polling
                         continue
                     
                     # Parse message
