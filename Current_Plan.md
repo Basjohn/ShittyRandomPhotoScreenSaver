@@ -223,10 +223,17 @@ Checklist
     only with the border on, so check it sits beside the text's. Retire the key through the settings migration owner,
     folding a stored overall value into the two so no profile's look jumps, and remove it from the overlay's binding
     and the design doc.
-  - [ ] The resume glow is not noticeable even at 100 % (operator: "The glow is not noticable whatsoever even at
-    100%"). Measure what it adds in device pixels at 4K on D1 (hidden, the leaving edge captured frame by frame,
-    frozen settings), then make 100 % plainly visible and the default (50) subtle but seen. Prove it with a 3x contact
-    sheet of the leave at 0, 50 and 100 % on dark and bright wallpapers.
+  - [ ] The glow: a gentle pulse when the pause starts and when it ends (operator, 12 Dec: "the glow should be a
+    gentle pulse on pause state start and pause state end"), and today it is not noticeable even at 100 % ("The
+    glow is not noticable whatsoever even at 100%"). Wiring found, not changed: the glow is derived only while the
+    overlay's opacity falls (`rendering/quick/scene_controller.py` `set_settings_paused_opacity`, the leave); while it
+    rises the factor is held at 0, so the start has no pulse. Leads for the invisibility, unverified: the blurred
+    same-colour copies sit behind the label and border inside the fading indicator
+    (`rendering/quick/qml/DisplayScene.qml`, `pausedBorderGlow` and `pausedLabelGlow`), so at the mid-leave peak they
+    are at about half opacity, mostly under the solid strokes. Derive the start pulse at the same one edge (the
+    opacity rising), with no new timer or animation. Measure what it adds in device pixels at 4K on D1 (hidden, both
+    edges captured frame by frame, frozen settings), then make 100 % plainly visible and the default (50) gentle but
+    seen. Prove it with a 3x contact sheet of both edges at 0, 50 and 100 % on dark and bright wallpapers.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 

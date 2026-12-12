@@ -207,8 +207,10 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - `auto_display` holds until a manual resume; a display coming back does not clear it.
 
 13. **The resume glow (operator, 12 Dec).**
-    - When: as PAUSED starts to leave, by any route: the Settings exit, Space, a cleared auto reason, the display's
-      return and, later, the context menu and the glyph.
+    - When: a gentle pulse as PAUSED arrives and as it starts to leave, by any route: the Settings exit, Space, a
+      cleared auto reason, the display's return and, later, the context menu and the glyph (operator, 12 Dec: "the
+      glow should be a gentle pulse on pause state start and pause state end"; the start pulse is not built yet,
+      `Current_Plan.md` 13.7).
     - What: the PAUSED text, and its border when the border is on, give one subtle glow in their own colour that
       acknowledges the resume, then fade out with PAUSED; it never vanishes abruptly.
     - Settings: optional, ON by default (Accessibility, Pause, Indicator: Resume Glow, Glow Strength shown only while
