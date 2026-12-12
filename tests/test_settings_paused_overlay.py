@@ -289,6 +289,58 @@ def test_the_open_session_dims_the_display_behind_a_centred_paused(composed_scen
     assert sc.rig.stops == []
 
 
+EXIT_STEP_MS = 100
+
+
+def _exit_coordinator(m):
+    return m.manager._settings_exit_fade_out or m.manager._settings_exit_reveal
+
+
+def _exit_running(m):
+    return (_exit_coordinator(m) is not None or m.manager._settings_exit_reveal_pending)
+
+
+def _play_exit_in_steps(sc, sample):
+    """Play the exit's fade-out, hold, reveal and PAUSED lift on the real coordinators and their real lengths, but
+    step each one's own timeline (``EXIT_STEP_MS`` at a time) instead of letting wall time carry it: under machine load
+    a wall-clock sampler sees the 1.5 s lift in a handful of frames or none, and a flake says nothing about the
+    product. Returns ``sample()`` after every step. The only waits are on the product's own signal: the next
+    coordinator exists (the renewal admits behind the closed gates between two of them)."""
+    levels, held, guard = [], set(), time.monotonic() + 60.0
+    while _exit_running(sc) and time.monotonic() < guard:
+        coordinator = _exit_coordinator(sc)
+        if coordinator is None:                           # the renewal is still admitting: wait for its coordinator
+            _wait(sc.app, 0.02)
+            continue
+        timeline = coordinator._timeline
+        if id(coordinator) not in held:
+            held.add(id(coordinator))
+            timeline.pause()                              # from here the step, not the clock, moves it
+        timeline.setCurrentTime(min(timeline.totalDuration(), timeline.currentTime() + EXIT_STEP_MS))
+        _settle(sc.app)
+        levels.append(sample())
+    assert not _exit_running(sc), "the exit's fade-out and reveal never ended"
+    return levels
+
+
+def _gradual_frames(levels, paused_level, revealed_level):
+    return [level for level in levels if paused_level + 2.0 < level < revealed_level - 2.0]
+
+
+def test_a_lift_that_snaps_has_no_gradual_frames_negative_control(composed_scene, monkeypatch):
+    """The gradual-frames count below really fails on a PAUSED lift that snaps (1 ms), stepped the same way."""
+    sc = composed_scene
+    display = sc.display
+    before = display.grab()
+    outside = _outside_label(display, before.shape) & ~display.widgets_mask(before.shape)
+    _paused_in(sc)
+    paused_level = _luma(display.grab())[outside].mean()
+    monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1)
+    _close(sc.rig)
+    levels = _play_exit_in_steps(sc, lambda: _luma(display.grab())[outside].mean())
+    assert len(_gradual_frames(levels, paused_level, _luma(before)[outside].mean())) < 3, levels
+
+
 def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_session(composed_scene):
     """The real hold and lengths, read on the wallpaper alone (outside the label and every widget: the renewed widgets are
     hidden through the hold and fade in, darkening their own areas): a frame inside the hold is still paused, the bare
@@ -304,18 +356,9 @@ def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_se
     _close(sc.rig)
     # The old layer fades out behind the held dim first, then the renewal and the exit's reveal.
     assert sc.rig.stops == [] and sc.manager._settings_exit_fade_out is not None
-    started = time.monotonic()
     levels = [_luma(display.grab())[outside].mean()]
     assert levels[0] <= paused_level + 1.0, "the exit did not hold behind PAUSED"
-    total_s = (dm.SETTINGS_EXIT_FADE_OUT_MS + dm.SETTINGS_EXIT_REVEAL_DELAY_MS + dm.SETTINGS_EXIT_REVEAL_DURATION_MS
-               + dm.SETTINGS_EXIT_PAUSED_LIFT_MS) / 1000.0
-
-    def running():
-        return sc.manager._settings_exit_fade_out is not None or sc.manager._settings_exit_reveal is not None
-    while running() and time.monotonic() - started < total_s + 3.0:
-        _wait(sc.app, 0.1)          # the wallpaper brightens only in the PAUSED lift: sample it finely
-        levels.append(_luma(display.grab())[outside].mean())
-    assert not running(), "the exit's fade-out and reveal never ended"
+    levels += _play_exit_in_steps(sc, lambda: _luma(display.grab())[outside].mean())
     _wait(sc.app, 0.3)
     after = display.grab()
     # Every pixel but a sliver: the renewal re-creates each card's images, and a re-created texture can land elsewhere in
@@ -326,7 +369,7 @@ def test_the_exit_reveal_brightens_gradually_and_ends_on_the_frame_before_the_se
         f"{ {w: display.rect(w) for w in display.unit.presenter.bound_widget_ids} }")
     rising = [b - a for a, b in zip(levels, levels[1:])]
     assert min(rising) > -1.0, f"the reveal darkened on the way: {levels}"
-    inside = [level for level in levels if paused_level + 2.0 < level < _luma(before)[outside].mean() - 2.0]
+    inside = _gradual_frames(levels, paused_level, _luma(before)[outside].mean())
     assert len(inside) >= 3, f"no gradual frames between paused and revealed: {levels}"
 
 
