@@ -707,7 +707,6 @@ Checklist
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, late morning; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent
   audit, then a `--no-ff` merge:
-  - 13.5's audit fixes with 13.6 (built, 7 of 8 batches, the red being the exit-reveal flake): its audit runs;
   - 13.2t's shader pack and floor maps (built, canonical L identical): its audit runs;
   - 13.2t's Settings and Studio open path (the Opus helper): building;
   - the render-parity flake: its own helper;
@@ -715,8 +714,7 @@ Checklist
   - the worker's first configure (presets built on first use, a late configure logged stale; step 8's side defect):
     building.
 
-  After each merge, retire the builder's tree and its audit tree with `agent_handover.py --retire` (the 13.5 audit's
-  detached tree takes `--nothing-to-merge` once 13.5 is in main).
+  After each merge, retire the builder's tree and its audit tree with `agent_handover.py --retire`.
 - The lead, next, in order:
   1. After the worker fix lands, retake 8.C's card against covered.
   2. 8.V: split `_request_present`'s 0.61 ms by function (WPR with native stacks is available: the machine has
