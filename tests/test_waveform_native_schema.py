@@ -147,8 +147,9 @@ def test_a_frame_without_its_framed_view_is_refused():
 
 def test_the_floor_cache_key_is_a_pure_function_of_its_inputs():
     """8.W: the floor cache's key (ABI 60) holds across frames of a still camera and changes with the camera, the
-    floor's tile and its maps (its pass then draws again); it is the record's own field. Off (Dynamic Zoom moving the
-    projection, or the yielding floor moving the hit) the key holds at 0 and the floor does not read the cache."""
+    floor's tile and its maps (its pass then draws again); it is the record's own field. Off (Auto-Zoom's zoom moving
+    the projection, Follow Pulse's truck moving the eye, or the yielding floor moving the hit) the key holds at 0 and
+    the floor does not read the cache."""
     from core.visualizer_engine import waveform_native_schema as schema
     from rendering.gl_programs.waveform_shader_files import member_name
 
@@ -162,6 +163,9 @@ def test_the_floor_cache_key_is_a_pure_function_of_its_inputs():
     assert key != 0 and decoded[switch] == 1
     zoomed = schema.project(_logical(replace(state, zoom=1.02)))
     assert zoomed["floor_cache_key"] == 0 == zoomed[switch]
+    # The truck alone (the zoom exactly 1) turns it off too: the gate reads the truck, not only the zoom.
+    trucked = schema.project(_logical(replace(state, zoom=1.0, truck=.5)))
+    assert trucked["floor_cache_key"] == 0 == trucked[switch]
     assert key == schema.project(_logical(replace(state, time=state.time + .5)))["floor_cache_key"]
     floor = state.scene.floor
     for changed in (replace(state, framed_view=(1.2, 1.0, 1.0)),

@@ -174,7 +174,6 @@ Steps
      `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measured (13.3 to 13.5, landed).
 9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). Every new control
    lands once, in its mode's bucket map (`ui/studio/schema.py`, `spec_properties`). The controls:
-   - Waveform's Auto-Zoom (section 9, "Waveform configuration"; its stream and Sensitivity landed 12 Dec).
    - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
    - Bubble's brightness headroom (item 8b's Bubble box) and outline thickness (QoL list).
    - The Keep View / Save Camera ruling and Oscilloscope legibility (item 9).
@@ -346,33 +345,33 @@ Checklist
   `scene3d/waveform.py` or `waveform_plan.py`; confirm in the native route: a camera that moves every frame makes it a
   no-op). The yielding floor (`waveform_ribbon_floor_give`, off by default) moves the hit point with the music: with it
   on, the cache holds only where no dent reaches, or stays off. The camera (8 Dec): `waveform_camera` is the settings,
-  the card's framed view and the zoom only, so it holds between frames in the saver unless Dynamic Zoom is on (the zoom
-  moves the projection every frame; the cache is then off, below). The core work it needs: a single-sampled target of
-  four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across frames, and its pass drawn
-  only when its key changes (camera, item size, the floor's recipe values) without the target being cleared on the
-  frames it is skipped. Read 8 Dec (`mode_content.cpp`, the record loop): a scene target's first run of every record
-  begins and clears it even when its passes' `when` skips their draws, so today no target keeps content across records.
-  Landed 8 Dec: ABI 60 (`Native_Port_Playbook.md` owns the rule): a target declaring `"persistent": "<record u32 key>"`
-  (single-sampled, no mips, no `previous_frame`, not a cube, its passes one run of draw passes without `when`) has that
-  run kept whole (no begin, no clear) while it holds its last drawn run (the same build, allocation generation and
-  content size) and the key equals the value it was drawn at, and drawn whole otherwise; a run with a missed draw holds
-  nothing. Keyed by value: the first form (c8c953ca, a `when` flag) passed its round
-  (`native_core/n5_6/20261208_w8_persistent`) but lost a change when a newer record replaced the flagged one before a
-  draw (found designing the cache pass; its audit agreed). The keyed module 97fc53f1 passes the focused tests (62) and
-  `eb_core_check.py --rounds persistent skip` on OpenGL and Vulkan, validation clean
+  the card's framed view and the zoom only, so it holds between frames in the saver unless Auto-Zoom is on (its zoom,
+  and Follow Pulse's truck, move the view every frame; the cache is then off, below). The core work it needs: a
+  single-sampled target of four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across
+  frames, and its pass drawn only when its key changes (camera, item size, the floor's recipe values) without the target
+  being cleared on the frames it is skipped. Read 8 Dec (`mode_content.cpp`, the record loop): a scene target's first
+  run of every record begins and clears it even when its passes' `when` skips their draws, so today no target keeps
+  content across records. Landed 8 Dec: ABI 60 (`Native_Port_Playbook.md` owns the rule): a target declaring
+  `"persistent": "<record u32 key>"` (single-sampled, no mips, no `previous_frame`, not a cube, its passes one run of
+  draw passes without `when`) has that run kept whole (no begin, no clear) while it holds its last drawn run (the same
+  build, allocation generation and content size) and the key equals the value it was drawn at, and drawn whole
+  otherwise; a run with a missed draw holds nothing. Keyed by value: the first form (c8c953ca, a `when` flag) passed its
+  round (`native_core/n5_6/20261208_w8_persistent`) but lost a change when a newer record replaced the flagged one
+  before a draw (found designing the cache pass; its audit agreed). The keyed module 97fc53f1 passes the focused tests
+  (62) and `eb_core_check.py --rounds persistent skip` on OpenGL and Vulkan, validation clean
   (`native_core/n5_6/20261208_w8_persistent_keyed`). The floor cache landed 8 Dec on it: `FLOOR_FRAGMENT` writes the
   grain (rgb) and rise into four r32f attachments of `floor_cache` (`SRPSS_FLOOR_CACHE`, pass files
   `waveform_floor_cache.vert`/`.frag`, the floor's block shared whole) and the floor reads them by `texelFetch` at
   `gl_FragCoord` (`uFloorCache`, samplers 9-12; the Python renderer leaves it 0). The switch and the key are the
   record's (`waveform_native_schema.project`, `floor_cache_key`: a crc32 of the values the pass reads): on only while
-  the camera holds (zoom exactly 1: Dynamic Zoom moves the projection every frame, where a cache is redrawn every frame,
-  +1.2 ms at 4K) and the yielding floor is off; off, the key is 0 (one draw, never read). Six of seven shipped presets
-  and the defaults have both off; the acceptance fixture has both on. VRAM 16 bytes a pixel (~130 MB at 4K). Still
-  camera at 4K: the floor 1.008 -> 0.591 ms median (-41 %), the cache kept; fidelity: the moving camera identical to
-  native-before at 4K and 1080, the still camera speckle only (1-2 pixels a frame, 1 LSB, in 8 and 6 of 60 frames: the
-  two variants' float rounding; the same delivery with the cache off is identical), OpenGL against Vulkan PASS both ways
-  (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Audited 8 Dec (e47764e1f): the key gains
-  `uFlat` (the pass returns before writing on a flat floor), and
+  the camera holds (zoom exactly 1 and truck exactly 0: Auto-Zoom moves the view every frame, where a cache is redrawn
+  every frame, +1.2 ms at 4K) and the yielding floor is off; off, the key is 0 (one draw, never read). Six of seven
+  shipped presets and the defaults have both off; the acceptance fixture has both on. VRAM 16 bytes a pixel (~130 MB at
+  4K). Still camera at 4K: the floor 1.008 -> 0.591 ms median (-41 %), the cache kept; fidelity: the moving camera
+  identical to native-before at 4K and 1080, the still camera speckle only (1-2 pixels a frame, 1 LSB, in 8 and 6 of 60
+  frames: the two variants' float rounding; the same delivery with the cache off is identical), OpenGL against Vulkan
+  PASS both ways (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Audited 8 Dec (e47764e1f): the
+  key gains `uFlat` (the pass returns before writing on a flat floor), and
   `test_the_floor_cache_key_covers_every_value_its_pass_reads` traces the pass's code against `FLOOR_CACHE_INPUTS`, each
   exemption named. Limit (`floor_cache_key`'s docstring): the maps enter by path only and the core holds a kept run
   across a texture upload, harmless while they are fixed assets; a map that becomes a setting needs the held run to
@@ -718,21 +717,12 @@ Checklist
 - In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
   `agent_handover.py --retire`:
-  - step 9's Auto-Zoom (its worktree is listed by `tools/agent_handover.py`): built, the look passed (Follow Pulse
-    trucks toward the followed band, modestly at the box's 20 %), the full audit's fixes in (9cb959a4c docs, 97a5cc4ca
-    code: the truck bounded over the whole content volume, `truck_room` in `core/waveform_ribbon_view.py`, 0 px past
-    the unzoomed frame at every turn, tilt and FOV where the axis-only bound reached 25 px at 20 %; the dynamics and
-    renderer clamp alike; mirror, hold, clamp, cache-gate and mode-switch tests with negative controls; Off and Follow
-    Loudness still byte-identical; 73 related files green). Documented, unchanged: the eased frame trails a fast band
-    (its core edge past the zoomed frame on 7-9 % of ticks at the defaults, its centre never). Its delta audit: merge
-    after fixes (the content volume misses Vertical Lift and the tilt lead, 14.1 against 11.5, so the 0 px claim
-    fails; the eye inside the volume; `truck_room` uncached per tick; an analytic volume test; field modes always hold
-    the centre; `lit_section` a duplicate); being fixed on its branch, then the merge, with 8.W's floor-cache lines
-    updated to say the cache needs zoom 1 and truck 0, then retire the worktree.
+  - none.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
-  1. Step 9's Auto-Zoom (the stream and Sensitivity landed 12 Dec); 8.W beside it. 8.V's present request is Qt's own
+  1. Step 9's next control: Extruded Bubble's stream and particle range sliders and Motion section (1B.10a); 8.W
+     beside it. 8.V's present request is Qt's own
      (off limits).
   2. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
      x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and 8.C's 4K
@@ -3453,23 +3443,6 @@ Other lead runs:
 - [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware: visible window,
   native Settings hide/restore, exit timing via `[STUDIO] retire` logs, per-monitor DPI), then extract any remaining
   Waveform-shaped assumptions.
-- [ ] **Waveform configuration (operator, 11 Dec; section 1 step 9).** The goal matters (operator): the
-  waveform visibly travels in a chosen direction at a chosen speed, quickens with the music and eases off gently, and
-  every control for that is findable and says what it does. Travel and pulse are different things and are never
-  conflated: travel is the whole ribbon moving across the screen, the Waveform's stream (direction: Travel Direction
-  `travel_direction`); a pulse is a swell running along the waveform (Pulse Speed `pulse_speed`, Pulse Direction
-  `pulse_direction`). The stream (Stream Speed, Stream Attack, Stream Decay) and Sensitivity
-  landed 12 Dec; `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` owns them.
-  - [ ] **Auto-Zoom** (operator, 11 Dec: both options, mutually exclusive, tooltipped). One Choice:
-    - Off.
-    - Follow Loudness: today's Dynamic Zoom, up to 20 % wider on a sustained-level follower
-      (`core/waveform_ribbon_dynamics.py:44-49`, `:1508-1517`).
-    - Follow Pulse: new; the view zooms toward the lit pulse section. In `_advance_zoom`, the target is swapped from
-      the sustain to the pulse's position.
-    A Zoom Amount slider (default today's 20 %) shows for both options, and Follow Pulse adds a Focus slider (how
-    tightly it frames the lit section). The toggle `waveform_ribbon_dynamic_zoom` migrates (on becomes Follow
-    Loudness). The default stays Off. The zoom is held while the camera is operated, as now. Today it is a toggle in
-    the Camera bucket that never looks at the pulse and has no amount.
 - [ ] Adapters in order of authoring pain (Extruded Bubble, Bubble, Spectrum/Rainbow Ghost, Extruded Spectrum and Neon
   Lake (`shockwave_grid`) built, Spline Curve (`devcurve`) and Oscilloscope built below):
   - [ ] Neon Lake awaits the lead's acceptance review on its rendered Studio frames (evidence

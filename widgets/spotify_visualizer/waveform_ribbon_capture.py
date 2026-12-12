@@ -6,6 +6,7 @@ from widgets.spotify_visualizer.logical_frame_capture import (
 from widgets.spotify_visualizer.render_state import WaveformRibbonFrame
 from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion, view_camera_operated
 from core.waveform_ribbon_view import card_span
+from core.settings.waveform_ribbon_camera import auto_zoom
 
 MODE='waveform_ribbon'
 _CAMERA_KEYS=frozenset(control.key for control in require_mode_settings(MODE).body_controls
@@ -56,14 +57,14 @@ def capture_waveform_ribbon(widget,engine,context):
         identity=(context.runtime_generation,context.engine_generation,context.activation_id),
         source_identity=(context.source_generation,context.source_activation_id),controls=configuration.controls,
         body_bands=bands,intensity=intensity,loudness=loudness,presence=presence,
-        dynamic_zoom=bool(values.get('waveform_ribbon_dynamic_zoom',False)),zoom_hold=view_camera_operated(pres,MODE),
+        auto_zoom=auto_zoom(values),zoom_hold=view_camera_operated(pres,MODE),
         view_span=view_span)
     if snapshot is None or controller.peek_logical_mode_state(MODE) is not runtime:return None
     frame=WaveformRibbonFrame(snapshot.packet,configuration.scene(snapshot),snapshot.time,snapshot.travel,
         snapshot.rotation_angle,snapshot.rotation_speed,snapshot.drives,snapshot.realized,
         ready=snapshot.ready,particles=snapshot.particles,particle_origin=snapshot.particle_origin,
         particle_serial=snapshot.particle_serial,passage=snapshot.passage,parameters=runtime.parameter_fields.freeze(camera),
-        strands=snapshot.strands,strand_origin=snapshot.strand_origin,zoom=snapshot.zoom,pulse=snapshot.pulse,
+        strands=snapshot.strands,strand_origin=snapshot.strand_origin,zoom=snapshot.zoom,truck=snapshot.truck,pulse=snapshot.pulse,
         framed_view=() if controller.framed_view is None else tuple(controller.framed_view))
     extra=_base_extras(widget,MODE,engine)
     extra['_quick_mode_changed']=True

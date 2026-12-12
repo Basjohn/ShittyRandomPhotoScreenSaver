@@ -9,6 +9,7 @@ retains positive clips; the infinite ground has its own world-plane intersection
 """
 from __future__ import annotations
 import math
+from dataclasses import dataclass
 from core.settings.framed_camera import GroundedOrbitSpec
 
 FLOOR_Y = 0.0
@@ -28,3 +29,51 @@ def floor_height(x: float, z: float) -> float:
 def floor(values):
     """The fixed world floor, independent of viewport, camera and audio."""
     return floor_height
+
+
+# Auto-Zoom (step 9, operator 11 Dec; Waveform_Ribbon_Migration_Plan.md § Auto-Zoom): one Choice under the former
+# Dynamic Zoom toggle's key, with Zoom Amount (both options) and Focus (Follow Pulse).
+AUTO_ZOOM_MODES = ('Off', 'Follow Loudness', 'Follow Pulse')
+AUTO_ZOOM_KEY, ZOOM_AMOUNT_KEY, ZOOM_FOCUS_KEY = ('waveform_ribbon_dynamic_zoom', 'waveform_ribbon_zoom_amount',
+                                                  'waveform_ribbon_zoom_focus')
+ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE = (.05, .5), (.1, 1.)
+
+
+def auto_zoom_mode(value):
+    """The Auto-Zoom Choice's admission (its spec normalizer): a stored bool is the former Dynamic Zoom toggle, on
+    becoming Follow Loudness and off becoming Off, so stored profiles and presets keep their look unrewritten."""
+    if isinstance(value, bool):
+        return AUTO_ZOOM_MODES[1] if value else AUTO_ZOOM_MODES[0]
+    return value
+
+
+@dataclass(frozen=True)
+class AutoZoom:
+    """What ``WaveformDynamics.advance(auto_zoom=)`` reads: the option, the Zoom Amount and the Focus (admitted)."""
+
+    mode: str
+    amount: float
+    focus: float
+
+    def __post_init__(self):
+        mode = auto_zoom_mode(self.mode)
+        if mode not in AUTO_ZOOM_MODES:
+            raise ValueError(f'unknown Auto-Zoom option {self.mode!r}')
+        amount, focus = float(self.amount), float(self.focus)
+        if not (ZOOM_AMOUNT_RANGE[0] <= amount <= ZOOM_AMOUNT_RANGE[1]
+                and ZOOM_FOCUS_RANGE[0] <= focus <= ZOOM_FOCUS_RANGE[1]):
+            raise ValueError('Auto-Zoom amount or focus is outside its admitted range')
+        object.__setattr__(self, 'mode', mode)
+        object.__setattr__(self, 'amount', amount)
+        object.__setattr__(self, 'focus', focus)
+
+
+AUTO_ZOOM_OFF = AutoZoom('Off', ZOOM_AMOUNT_RANGE[0], ZOOM_FOCUS_RANGE[1])   # Off reads neither
+
+
+def auto_zoom(values):
+    """The ``AutoZoom`` of a Waveform settings mapping (its admitted values; no Auto-Zoom key reads as Off)."""
+    mode = auto_zoom_mode(values.get(AUTO_ZOOM_KEY, AUTO_ZOOM_MODES[0]))
+    if mode == AUTO_ZOOM_MODES[0]:
+        return AUTO_ZOOM_OFF
+    return AutoZoom(mode, values[ZOOM_AMOUNT_KEY], values[ZOOM_FOCUS_KEY])

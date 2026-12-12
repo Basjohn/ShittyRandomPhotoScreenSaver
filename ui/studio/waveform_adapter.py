@@ -571,8 +571,9 @@ def advance_options(runtime, values: Mapping[str, Any], extent=None) -> dict[str
     import inspect
     accepted = inspect.signature(runtime.advance).parameters
     options = {}
-    if "dynamic_zoom" in accepted:
-        options["dynamic_zoom"] = bool(values.get(PREFIX + "dynamic_zoom", False))
+    if "auto_zoom" in accepted:
+        from core.settings.waveform_ribbon_camera import auto_zoom
+        options["auto_zoom"] = auto_zoom(values)
     if "zoom_hold" in accepted:
         options["zoom_hold"] = False     # the Studio's preview orbit is not a live camera operation
     if "view_span" in accepted:
@@ -830,7 +831,8 @@ def frame_camera(frame, size, extent, style):
     aperture = framed_aperture_scale(studio_presentation(size, extent, style), content=True)
     parameters = frame.parameters
     view, projection, _eye, _lens = physical_view(parameters, width / height, aperture,
-                                                  zoom=float(getattr(frame, "zoom", 1.0)))
+                                                  zoom=float(getattr(frame, "zoom", 1.0)),
+                                                  truck=float(getattr(frame, "truck", 0.0)))
     return np.asarray(projection) @ np.asarray(view), aperture
 
 

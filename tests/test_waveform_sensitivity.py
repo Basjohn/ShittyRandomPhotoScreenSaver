@@ -45,7 +45,11 @@ def test_spec_owns_sensitivity_in_the_reaction_bucket_with_a_neutral_default():
     control = _control()
     assert isinstance(control, Slider) and control.label == 'Sensitivity:' and control.bucket == 'pulse'
     assert control.low < 1. < control.high and control.tooltip
-    assert require_canonical_default('widgets.spotify_visualizer.' + KEY) == 1.0
+    # Neutral: the canonical default reshapes nothing (its compiled routing is the authored matrix).
+    default = require_canonical_default('widgets.spotify_visualizer.' + KEY)
+    routing = _compiled(reaction_sensitivity=default).controls.routing
+    assert {key: [list(cell) for cell in row] for key, row in routing.items()} == \
+        admit_routing(frozen_visualizer_settings('waveform_ribbon')[P + 'routing'])
 
 
 def test_the_key_survives_settings_normalisation():

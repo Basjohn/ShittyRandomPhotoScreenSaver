@@ -65,7 +65,7 @@ def waveform_camera(state):
     if not state.framed_view:return None
     from core.framed_view import FramedView
     from widgets.spotify_visualizer.framed_view_camera import waveform_ribbon_camera
-    return waveform_ribbon_camera(state.parameters,FramedView(*state.framed_view),zoom=state.zoom)
+    return waveform_ribbon_camera(state.parameters,FramedView(*state.framed_view),zoom=state.zoom,truck=state.truck)
 
 
 def waveform_pass_values(state,size,*,camera=None,values=None):

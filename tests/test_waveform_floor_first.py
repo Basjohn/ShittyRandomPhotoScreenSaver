@@ -13,7 +13,7 @@ the former top-edge-first lift (the top's room alone), and the same lowering dri
 import numpy as np
 import core.waveform_ribbon_dynamics as dyn
 from core.waveform_ribbon_scene import SPEC
-from core.waveform_ribbon_view import card_span, physical_view, visible_top
+from core.waveform_ribbon_view import card_span, physical_view, visible_mvp, visible_top
 from tests.test_waveform_ribbon_camera import camera
 from dataclasses import replace
 from tests.test_waveform_view_sized_rim_and_floor import model_for
@@ -45,7 +45,7 @@ def test_card_span_supplies_the_cards_top_edge_and_a_larger_card_shows_more_abov
     # Two drawn cards' framed views (pixel aspect, aperture): test-owned numbers, a taller card the larger aperture.
     small = card_span(values, FramedView(640./560., 2., 2.))
     large = card_span(values, FramedView(1282./1005., 1005./280., 1005./280.))
-    assert len(small) == len(large) == 3
+    assert len(small) == len(large) == 4 and small[3] == visible_mvp(values, 640./560., 2.)
     assert large[2] > small[2] > SPEC.pivot[1]
     assert small[2] == visible_top(values, 640./560., 2.)
     # The top is where the pivot's vertical line leaves the frustum: it projects onto the top clip plane.

@@ -3367,8 +3367,8 @@ because a Python call there puts the GIL back on it (D5.4).
    (`core/framed_view.py`, `VIS_SET_VIEW` version 2), resolved by the GUI-side functions the renderer calls now and
    sent at the edges where they change (resize, CUSTOM edge resize, DPI), never per frame. It is an internal
    message, not a persisted shape: no bridge; the message's version is raised.
-4. Per-frame inputs that change with the music (Waveform's `state.zoom`, Dynamic Zoom) are inputs to the worker's
-   build, not to the core.
+4. Per-frame inputs that change with the music (Waveform's `state.zoom` and `state.truck`, Auto-Zoom) are inputs to the
+   worker's build, not to the core.
 5. **A framed mode's pixels are a function of the packet alone:** same packet, same camera. Neon Lake's camera axes
    (built inside program builders today) move into the packet at its port (N5.5), not in N0.
 

@@ -44,6 +44,8 @@
         "waveform_ribbon_count": 4,
         "waveform_ribbon_damping": 0.6,
         "waveform_ribbon_dynamic_zoom": false,
+        "waveform_ribbon_zoom_amount": 0.2,
+        "waveform_ribbon_zoom_focus": 0.7,
         "waveform_ribbon_pulse_colour": 0.7,
         "waveform_ribbon_pulse_direction": "Head To Tail",
         "waveform_ribbon_travel_direction": "Right To Left",

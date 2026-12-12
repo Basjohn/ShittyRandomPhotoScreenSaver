@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 import core.ribbon_bursts as bursts
+from core.settings.waveform_ribbon_camera import AutoZoom
 from core.ribbon_packet import KNOT_ROWS
 from core.ribbon_style import RibbonMaterial, _MATERIAL_FIELDS
 import core.waveform_ribbon_dynamics as dyn
@@ -67,7 +68,7 @@ def _published(case):
                                  presence=0. if 200 <= tick < 260 else 1., hit=rng.uniform(.3, 1.) if beat else 0.,
                                  hit_components=(rng.random(), rng.random(), rng.random()) if beat else None,
                                  accent=rng.uniform(.1, .6) if beat else 0., controls=compiled.controls,
-                                 dynamic_zoom=True, view_span=(-16., 16., 7.5))
+                                 auto_zoom=AutoZoom('Follow Loudness', .2, .5), view_span=(-16., 16., 7.5))
         digest = hashlib.sha256()
         for part in (snapshot.packet.payload, snapshot.particles, snapshot.strands, snapshot.pulse):
             digest.update(part)
