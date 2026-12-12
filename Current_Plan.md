@@ -100,9 +100,10 @@ Live, ordered work only.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
-- **Load runs:** game60 at most 10 minutes in total, started by the lead only after the operator's yes on a question
-  card; agents never start load (invisible checks without load, at most 3 min); the operator's own running load is not a
-  load run and is measured under (`Agent_Worktree_Rules.md`).
+- **Load runs:** game60 at most 10 minutes in total, started by the lead only; agents never start load (invisible
+  checks without load, at most 3 min); the operator's own running load is not a load run and is measured under
+  (`Agent_Worktree_Rules.md`). Operator, 12 Dec: "if you need load when we don't have any remember we have --game60":
+  a take that needs load while none runs uses game60 without a question card.
 
 #### State (29 Nov)
 
@@ -274,8 +275,6 @@ Checklist
   - A family enabled while its display is suspended runs until the next edge: it is admitted suspended.
   - Proof breadth: only Feeds' fetches are counted in a test; the other six families are checked bound (by AST), and
     Weather's refresh at resume (its startup-refresh timer) has no test.
-  - Waste measured but not removed goes to step 8 as a box with its figures: with the Expanded Visualizer covering a
-    display, main-process CPU did not fall (75.1 % to 77.1 %); context switches fell from 2306/s to 1935/s.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -473,6 +472,10 @@ Checklist
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
   per-frame cost outside the mode's passes.
+- [ ] 8.C The Expanded Visualizer covering a display (13.4's measurement, 12 Dec,
+  `.artifacts/evidence/pause_owner/{before,after}_covered`). With every covered widget stopped, the main process's CPU
+  did not fall (75.1 % to 77.1 %); context switches fell from 2306/s to 1935/s. What is left is the Visualizer's own
+  frame path on the main process, the same cost as 8.V: attribute it with 8.V's tools before any cut. Cadence untouched.
 - [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on Vulkan,
   D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 % (median ~26
@@ -588,21 +591,6 @@ Checklist
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
-  - [ ] Side defect follow-up (8 Dec): Neon Lake's horizon band and colour fringe were frame accumulation in the
-    hidden host's Qt Quick target (harness stills only; the product never showed it), fixed at the owner in ABI 62
-    (e27a94ff6: the target clears every frame as a window's does) and confirmed on Neon Lake's input 600 (alpha graded
-    again, no saturated alpha-0 pixel, no band; evidence `visualizers/msaa_2x_vs_4x/20261208/fringe/abi62_confirm_results.txt`
-    and its contact sheets). Left: the P re-proof, P only, by the method in `Docs/Guides/Fast_Reactivity_Baselines.md`
-    section 9.1. L cannot move: it does not render. That is a measurement correction, not a reactivity re-baseline.
-    Every P reference predates 62 and was taken through a target that never cleared, with no card fill under the item.
-    The compare ran on 11 Dec (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_compare/`): every stored mode
-    fails, each with the accumulation's fingerprint (guide section 9.1, step 2). The operator ruled the failures not
-    true ones and the modes properly reactive, so every P store is re-captured on 62 after its L compare passes
-    (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_recapture/`, 12 Dec): every L compare passed, every
-    P store was captured on 62, and each mode's canonical run matches its new store (Neon Lake's, at 10.6 min, past the
-    10 min budget, ran with `--full`). The stores are committed. No ABI 61 module is built.
-  - [ ] Then the 8 Dec 2x-against-4x MSAA stills for Neon Lake and Extruded Spectrum are re-taken on 62 before 2x
-    stands for them.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
