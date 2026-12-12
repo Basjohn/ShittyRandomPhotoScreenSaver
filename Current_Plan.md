@@ -282,16 +282,7 @@ Checklist
     ends_on_the_frame_before_the_session` failed under load with and without 13.6's change; it passes alone.
   - The four flakes above go to one fixer (render parity has its own helper). A product defect found on the way is
     reported at file:line and fixed at its owner as its own box, never patched in the test.
-- [ ] 13.6's follow-ups (the delta audit and the lead's review, 12 Dec; the same builder, on its branch):
-  - The settings store's change connection to AUTO-PAUSE (`engine/screensaver_engine.py`) is disconnected at teardown,
-    with one test through the real signal.
-  - The idle clock restarts when Settings' pause clears, not at the next rotation tick (a session shorter than the
-    interval leaves a stale stamp).
-  - `auto_time` waits while Settings holds its pause and fires at the first check after it.
-  - `_apply_quick_paused_look` (`engine/display_manager.py`) returns its real result, not always true.
-  - If the rotation interval can exceed a minute, the AUTO-PAUSE checks ride an existing tick of at most a minute.
-  - The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes (the Context
-    Menu pill box, step 11).
+- [ ] The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 

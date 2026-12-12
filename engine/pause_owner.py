@@ -136,8 +136,16 @@ class PauseOwner:
         logger.info("[PAUSE] %s %s reasons=%s", reason, "added" if active else "cleared",
                     ",".join(sorted(reasons)) or "-")
         for callback in tuple(self._observers):
-            callback(reason, bool(active))
+            self._notify(callback, reason, bool(active))
         return self._apply()
+
+    @staticmethod
+    def _notify(callback, reason: str, active: bool) -> None:
+        """One observer's failure never stops the others or the state's application (``_apply`` always runs)."""
+        try:
+            callback(reason, active)
+        except Exception:
+            logger.exception("[PAUSE] observer failed for %s", reason)
 
     @property
     def manually_resumable(self) -> bool:
@@ -167,7 +175,7 @@ class PauseOwner:
         self._state = state
         if changed_power:
             for callback in tuple(self._observers):
-                callback("display_power", bool(on))
+                self._notify(callback, "display_power", bool(on))
         return self._apply()
 
     def _apply(self) -> bool:

@@ -1672,9 +1672,10 @@ class DisplayManager(QObject):
         self._apply_quick_card_chrome(unit)
 
     def _apply_quick_hud_presentation(self, unit: QuickDisplayUnit) -> list[bool]:
-        """Dimming, pixel shift, halo shape and widget glow from the store (one display), in the fresh bind's order.
+        """Dimming, pixel shift, halo shape, widget glow and the PAUSED look from the store (one display), in the fresh bind's order.
         Re-callable: the controllers' setters compare before they publish, and an identical pixel-shift configuration
-        neither stops nor restarts its timer. Returns each setter's answer (False: a closed admission, not applied)."""
+        neither stops nor restarts its timer. Returns each setter's answer, the PAUSED look's included (False: a closed
+        admission, not applied)."""
 
         return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
                 + self._apply_quick_halo_and_glow(unit) + self._apply_quick_paused_look(unit))

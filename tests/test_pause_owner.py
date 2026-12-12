@@ -130,3 +130,17 @@ def test_paused_crossfades_every_selected_screen_and_otherwise_only_the_covered_
     assert unpaused.crossfade_screens((0, 1, 2), covered=(1, 7)) == frozenset({1})
     assert paused.crossfade_screens((0, 1, 2)) == frozenset({0, 1, 2})
     assert paused.crossfade_screens((), covered=(1,)) == frozenset()
+
+
+def test_an_observer_that_raises_still_leaves_the_state_applied():
+    owner, sink = _bound()
+    heard: list[tuple[str, bool]] = []
+
+    def _broken(reason: str, active: bool) -> None:
+        raise RuntimeError("observer failure")
+
+    owner.observe(_broken)
+    owner.observe(lambda reason, active: heard.append((reason, active)))
+    assert owner.set_reason(PAUSE_USER, True) is True
+    assert owner.paused and sink.paused == [True]
+    assert heard == [(PAUSE_USER, True)]                           # the next observer still hears it

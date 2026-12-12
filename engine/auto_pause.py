@@ -35,6 +35,8 @@ def _truthy(value: Any) -> bool:
 
 logger = get_logger(__name__)
 
+_MAX_DELAY_SECONDS = 2147483647 / 1000.0  # 2**31 - 1 ms, the longest interval a Qt single-shot accepts
+
 _PREFIX = "accessibility.pause."
 
 
@@ -105,7 +107,9 @@ class AutoPause:
         deadline = self._deadline()
         if deadline is None:
             return
-        self._handle = self._schedule(max(0.0, deadline - self._clock()), self._on_deadline)
+        # Qt's single-shot interval is a signed 32-bit millisecond count: clamp the delay below its ceiling.
+        delay = min(max(0.0, deadline - self._clock()), _MAX_DELAY_SECONDS)
+        self._handle = self._schedule(delay, self._on_deadline)
 
     def begin_run(self) -> None:
         """The engine's run starts (first call only fixes the start time): arm for the current state."""

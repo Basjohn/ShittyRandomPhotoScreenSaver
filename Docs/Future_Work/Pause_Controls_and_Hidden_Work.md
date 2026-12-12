@@ -270,16 +270,19 @@ read of 11 Dec (file:line); recheck each before you build on it.
   enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last input movement, both
   on one single-shot deadline (below); `auto_display`: a display disconnecting, on
   `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float per
-  move (`pointer_moved`, from the runtime input's move handler). With the master switch off nothing is armed and nothing is evaluated. The settings are read when evaluated (a live edit applies at once, group
+  move (`pointer_moved`, from the runtime input's move handler). With the master switch off nothing is armed and
+  nothing is evaluated. The settings are read when evaluated (a live edit applies at once, group
   `AUTO_PAUSE_READ`). The time trigger fires once per run; the idle trigger is cleared by the next input move and re-arms
   (decision 12); neither re-pauses after a manual resume. What ends each reason: `auto_idle` movement,
   `auto_time` and `auto_display` only a manual resume (decisions 11 and 12). The pause reads its keys from the store
   directly, as the other Accessibility readers do (`_apply_quick_dimming`, `_apply_quick_pixel_shift`): the
   `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's resumers, this box wires Space; the
-  context menu's Pause row and the overlay glyph are their own boxes. The two time triggers run on one single-shot deadline (decision 9). The rotation timer keeps running while
+  context menu's Pause row and the overlay glyph are their own boxes. The two time triggers run on one single-shot
+  deadline (decision 9). The rotation timer keeps running while
   paused (decision 2) and stops only with the displays' power; the deadline is disarmed with them. While Settings holds
   its pause neither time trigger runs: the idle clock restarts at the exit edge (`PauseOwner.observe`), the deadline
-  re-arms there and `auto_time` fires at the first check after it. Boolean switches are read through `SettingsManager.to_bool` (a stored string "false" is
+  re-arms there and `auto_time` fires at the first check after it. Boolean switches are read through
+  `SettingsManager.to_bool` (a stored string "false" is
   off); the store's change connection is kept and dropped at cleanup.
 - **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`):
   text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous path, no seams), over
