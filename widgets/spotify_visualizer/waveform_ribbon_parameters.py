@@ -38,10 +38,10 @@ class CompiledWaveformSettings:
         palette=detached(admit_palette(read('palette')))
         # Unexposed values are primitive/world policy, not guessed missing product settings.
         # Stream Speed (quiet -> loud) through its own spec admission: a stored single speed is equal ends. The
-        # scene's flow speed is the loud end, the stream's fastest (the history's carrier wavelength cap reads it);
-        # the dynamics place the current speed between the ends.
+        # scene's flow speed is the quiet end, the one that sets the laid wave's spacing at every speed; the dynamics
+        # place the current speed between the ends (HybridControls.stream_speed).
         stream=tuple(float(v) for v in _stream_speed_control().admit(read('flow_speed'),read('flow_speed')))
-        flow=Flow(speed=stream[1],head_hz=float(read('wave_rate')),
+        flow=Flow(speed=stream[0],head_hz=float(read('wave_rate')),
                   phase_swell=float(read('wave_swell')),amplitude_swell=float(read('height_swell')),
                   fade_in=.1,fade_out=.5,direction=-1. if read('travel_direction')=='Left To Right' else 1.)
         self.base=detached(Recipe(flow=flow,palette=palette,

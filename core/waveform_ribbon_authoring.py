@@ -8,6 +8,9 @@ SOURCES = ('Bass', 'Mids', 'Highs', 'Loudness', 'Onsets', 'Head Wave')
 TARGETS = ('height', 'width', 'bend', 'torsion', 'twist', 'stretch', 'lift', 'spread', 'depth',
            'rotation', 'light', 'sparkle', 'colour', 'highlights')
 RIBBON_CAPACITY = 4
+# A ribbon card's numeric fields and their admitted (low, high); the one owner of these bounds.
+CARD_LIMITS = {'height': (.1, 2.), 'width': (.1, 2.), 'rate': (.25, 2.), 'phase': (-math.pi*2, math.pi*2),
+               'light': (0., 4.)}
 
 
 def number(value, low, high):
@@ -65,8 +68,7 @@ def admit_ribbons(value):
         if card['band'] not in ('All','Bass','Mids','Highs'):
             raise ValueError('Unknown ribbon band')
         out = {'band': card['band']}
-        for key, limits in (('height',(.1,2.)),('width',(.1,2.)),('rate',(.25,2.)),
-                            ('phase',(-math.pi*2,math.pi*2)),('light',(0.,4.))):
+        for key, limits in CARD_LIMITS.items():
             out[key] = number(card[key], *limits)
         for key in ('quiet','peak'):
             if len(card[key]) != 2 or any(len(c) != 3 for c in card[key]):

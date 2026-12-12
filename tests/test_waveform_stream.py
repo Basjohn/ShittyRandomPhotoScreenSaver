@@ -10,6 +10,7 @@ copy plus test-owned overrides; ends and bounds are read from the spec and canon
 from __future__ import annotations
 
 import hashlib
+import math
 import random
 from unittest.mock import patch
 
@@ -178,10 +179,64 @@ def test_the_loud_end_tops_out_at_the_fastest_stream_the_history_ring_holds():
         _sustained(ceiling + .2, history + 5.)
 
 
-def test_the_wavelength_cap_reads_the_loud_end():
+def test_the_wavelength_cap_reads_the_quiet_end():
     low, high = _ends()
     assert carrier_wavelength(_compiled(flow_speed=[low, high]).controls) == \
-        carrier_wavelength(_compiled(flow_speed=[high, high]).controls)
+        carrier_wavelength(_compiled(flow_speed=[low, low]).controls)
+
+
+def _laid_phase_per_distance():
+    """(min, max) of the laid head wave's phase advance per unit of travel, tick by tick, over the seeded music."""
+    low, high = _ends()
+    compiled = _compiled(flow_speed=[low, high])
+    model = WaveformDynamics(compiled.controls)
+    ratios, speeds = [], []
+    for step in _inputs():
+        dt = step.pop('dt')
+        phase, travel = model.phase, model.travel
+        model.advance(dt, **step, controls=compiled.controls)
+        if model.ready and model.travel > travel:
+            ratios.append((model.phase - phase) / (model.travel - travel))
+            speeds.append(model.speed)
+    assert max(speeds) - min(speeds) > .25 * (high - low)        # the stream really changed speed
+    return min(ratios), max(ratios), 2 * math.pi * compiled.controls.scene.flow.head_hz / low
+
+
+def test_the_laid_wave_keeps_the_quiet_ends_spacing_at_every_speed():
+    """The same ribbon travelling faster: the head wave is laid at a fixed phase per unit of travel (the quiet end's),
+    so a varying speed never stretches or crowds the crests."""
+    lowest, highest, expected = _laid_phase_per_distance()
+    assert lowest == pytest.approx(expected, rel=1e-9) and highest == pytest.approx(expected, rel=1e-9)
+
+
+def test_the_spacing_check_sees_a_head_wave_on_time_negative_control():
+    with patch.object(dyn, 'head_rate', lambda speed, low, limit=math.inf: 1.):
+        lowest, highest, expected = _laid_phase_per_distance()
+    assert highest / lowest > 1.25
+
+
+def test_knots_sample_every_crest_at_the_authorable_corner():
+    """Knots stay music-timed, so the faster laid head wave is bounded: at Wave Rate's top, a card at the authoring
+    maximum rate and Stream Speed's widest ends, the fastest carrier advances at most HEAD_PHASE_PER_KNOT a knot
+    (the most a constant speed lays), and the bound never binds at the quiet end."""
+    dyn.head_phase_per_knot.cache_clear()
+    from dataclasses import replace
+    from core.waveform_ribbon_authoring import CARD_LIMITS
+    speed = _spec().control(SPEED)
+    wave = _spec().control(P + 'wave_rate')
+    compiled = _compiled(flow_speed=[speed.low, speed.high], wave_rate=wave.high)
+    controls = compiled.controls
+    cards = type(controls.cards)({**card, 'rate': CARD_LIMITS['rate'][1]} for card in controls.cards)
+    controls = replace(controls, cards=cards)
+    limit = dyn.head_rate_limit(controls)
+    assert limit < speed.high / speed.low                                  # the corner really binds
+    flow = controls.scene.flow
+    per_knot = .7 * CARD_LIMITS['rate'][1] * 2 * math.pi * flow.head_hz * dyn.head_rate(speed.high, speed.low, limit) \
+        / flow.knot_hz
+    assert per_knot == pytest.approx(dyn.head_phase_per_knot())
+    assert dyn.head_rate(speed.low, speed.low, limit) == 1.
+    typical = _compiled(flow_speed=list(_ends())).controls
+    assert dyn.head_rate_limit(typical) > _ends()[1] / _ends()[0]           # never binds at the canonical cards
 
 
 def test_stream_controls_are_declared_once_in_the_spec():

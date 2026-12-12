@@ -420,15 +420,45 @@ def stream_speed(low, high, share):
     return low+(high-low)*share
 
 
+@functools.cache
+def head_phase_per_knot():
+    """Knots stay music-timed (one music sample every 1/knot_hz s), so a head wave advancing faster against time is
+    sampled by fewer knots a crest. The fastest card's carrier may advance at most this much phase a knot: the most any
+    constant speed already lays (y = sin(.7p) at Wave Rate's top and a card's top rate, at the default knot rate; about
+    7 knots a crest). It binds only where a high Wave Rate, a fast card and wide Stream Speed ends meet; there the
+    crests stretch a little at the loud end instead of aliasing between knots."""
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from core.waveform_ribbon_authoring import CARD_LIMITS
+    from core.waveform_ribbon_scene import Flow
+    wave_rate = require_mode_settings('waveform_ribbon').control('waveform_ribbon_wave_rate').high
+    return .7*CARD_LIMITS['rate'][1]*2.*math.pi*wave_rate/Flow.knot_hz
+
+
+def head_rate_limit(controls):
+    """The largest head rate ``head_rate`` may return for these controls (>= 1: the quiet end itself never binds)."""
+    flow = controls.scene.flow
+    fastest = max(abs(float(card['rate'])) for card in controls.cards[:max(1,controls.count)])
+    per_knot = .7*fastest*2.*math.pi*flow.head_hz/flow.knot_hz
+    return max(1.,head_phase_per_knot()/per_knot) if per_knot > 0. else math.inf
+
+
+def head_rate(speed, low, limit=math.inf):
+    """How fast the laid head wave advances against time at ``speed``: speed / quiet end, so its spatial wavelength
+    (speed / head rate) stays the quiet end's and the ribbon keeps its shape at any speed, up to ``limit``
+    (``head_rate_limit``). Exactly 1 at the quiet end, so equal ends are the former time-driven phase."""
+    return min(speed/low,limit) if low > 0. else 1.
+
+
 def carrier_wavelength(controls):
     """Longest local carrier wavelength (world units) of the active cards: y = sin(.7p), p advancing at
-    rate*2pi*head_hz (slowed by up to .31*phase_swell), carried by the history at the stream's loud (fastest) end."""
+    rate*2pi*head_hz (slowed by up to .31*phase_swell), laid at the stream's quiet end's spacing (the laid head wave
+    advances at speed / quiet end, so its spatial wavelength is the quiet end's at every speed; ``head_rate``)."""
     flow = controls.scene.flow
     rates = [abs(float(card['rate'])) for card in controls.cards[:max(1,controls.count)]]
     slowest = min(rates)*.7*flow.head_hz*(1.-.31*min(1.,abs(flow.phase_swell)))
     if slowest <= 0.:
         return GEOM_MAX_WAVELENGTH
-    return min(GEOM_MAX_WAVELENGTH,stream_ends(controls)[1]/slowest)
+    return min(GEOM_MAX_WAVELENGTH,stream_ends(controls)[0]/slowest)
 
 
 def row_gradient(f,xs):
@@ -656,7 +686,11 @@ class WaveformDynamics:
         self._kick_impulse = self._kick_stage = self.kick_sense = 0.   # Kick Accent: held share, eased stages
         self._pulse_lack = 0.     # how far a kick is beyond what the pulses can show (Kick Accent; 0 while one can launch)
         self._kick_twist = 0.     # Kick Accent's eased twist nudge (radians per second)
-        self.phase = controls.scene.flow.phase
+        # Two head-wave phases (step 9, 12 Dec): ``phase`` is the one laid into the history, advanced at the stream's
+        # speed over its quiet end so the laid crest spacing stays the quiet end's whatever the speed (the same ribbon,
+        # travelling faster); ``source_phase`` is the Head Wave routing source, on time as before (its reactivity is
+        # not the stream's). Equal ends: the factor is exactly 1 and both are the former single phase.
+        self.phase = self.source_phase = controls.scene.flow.phase
         self.bands, self.power = (0.,0.,0.),0.
         # The stream (Stream Speed): a follower of the calibrated level ``power`` (Stream Attack / Stream Decay) and
         # the speed it places between the ends, read by every travel computation of the tick.
@@ -786,10 +820,12 @@ class WaveformDynamics:
             # A bounded activation preparation step, not replayed/catch-up audio. Remain at the initial state until
             # the idle history is complete; prepared reveal cannot expose provisional head/tail segments.
             stop = min(self.ring.capacity,self._primed+PRIME_KNOTS_PER_STEP)
-            self.speed = stream_speed(*stream_ends(c),self.stream)   # the idle history travels at the current speed
+            low,high = stream_ends(c)
+            self.speed = stream_speed(low,high,self.stream)   # the idle history travels at the current speed
+            rate = head_rate(self.speed,low,head_rate_limit(c))
             for index in range(self._primed,stop):
                 when = (index-(self.ring.capacity-1))/c.scene.flow.knot_hz
-                self._append(when,self.speed*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when,
+                self._append(when,self.speed*when,c.scene.flow.phase+2*math.pi*c.scene.flow.head_hz*when*rate,
                              (0.,0.,0.),0.,0.)
             self._primed = stop
             self._snapshot = None
@@ -824,10 +860,13 @@ class WaveformDynamics:
         self.time += dt
         # The stream: equal ends are the constant speed exactly (low + 0 x follower); the follower runs either way.
         self.stream = follower(self.stream,span(power,*STREAM_SPAN),dt,c.stream_attack,c.stream_decay)
-        self.speed = stream_speed(*stream_ends(c),self.stream)
+        low,high = stream_ends(c)
+        self.speed = stream_speed(low,high,self.stream)
+        rate = head_rate(self.speed,low,head_rate_limit(c))
         self.travel += self.speed*dt
-        self.phase += 2*math.pi*c.scene.flow.head_hz*dt
-        sources = (*bands,power,self._hit,.5+.5*math.sin(self.phase))
+        self.phase += 2*math.pi*c.scene.flow.head_hz*dt*rate
+        self.source_phase += 2*math.pi*c.scene.flow.head_hz*dt
+        sources = (*bands,power,self._hit,.5+.5*math.sin(self.source_phase))
         # Fast bands articulate inside the level; a quiet passage still shows its beats, only smaller.
         gate = .35+.65*self.passage
         energy_shaped = sum(weight*value for weight,value in zip(ENERGY_WEIGHTS,bands))
@@ -900,7 +939,8 @@ class WaveformDynamics:
                 when = self._next_knot
                 lag = self.time-when
                 self._append(when,self.travel-self.speed*lag,
-                             self.phase-2*math.pi*c.scene.flow.head_hz*lag,bands,power,self._hit,self._shape_input[1])
+                             self.phase-2*math.pi*c.scene.flow.head_hz*lag*rate,bands,power,self._hit,
+                             self._shape_input[1])
                 self._next_knot += 1./c.scene.flow.knot_hz
         self._snapshot = None
         snapshot=self.snapshot()

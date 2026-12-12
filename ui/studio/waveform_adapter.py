@@ -792,7 +792,7 @@ class WaveformStudioEvaluator(ExactReplay):
             return {"sources": {}, "targets": {}, "signals": {}}
         from core.waveform_ribbon_dynamics import ENERGY_WEIGHTS
         bands = tuple(float(v) for v in model.bands)
-        sources = (*bands, float(model.power), float(getattr(model, "_hit", 0.)), .5 + .5 * math.sin(model.phase))
+        sources = (*bands, float(model.power), float(getattr(model, "_hit", 0.)), .5 + .5 * math.sin(model.source_phase))
         drives = {key: float(value) for key, value in model.drive.items()}
         signals = {"Input Energy": sum(w * v for w, v in zip(ENERGY_WEIGHTS, bands)),
                    "Passage": float(model.passage), "Height": drives.get("height", 0.),
