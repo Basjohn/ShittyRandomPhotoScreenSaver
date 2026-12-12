@@ -179,15 +179,15 @@ def _make_lead_tree(tmp_path: Path, own_commit: bool):
     return repo, worktree
 
 
-def test_retire_lead_tree_removes_a_gate_tree_cut_at_main(tmp_path, monkeypatch):
+def test_retire_nothing_to_merge_removes_a_gate_tree_cut_at_main(tmp_path, monkeypatch):
     repo, worktree = _make_lead_tree(tmp_path, own_commit=False)
     monkeypatch.setattr(agent_handover, "ROOT", repo)
     monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
-    assert agent_handover.retire(worktree, lead_tree=True) == 0
+    assert agent_handover.retire(worktree, nothing_to_merge=True) == 0
     assert not os.path.lexists(str(worktree))
 
 
-def test_control_retire_without_lead_tree_refuses_the_same_gate_tree(tmp_path, monkeypatch, capsys):
+def test_control_retire_without_nothing_to_merge_refuses_the_same_gate_tree(tmp_path, monkeypatch, capsys):
     repo, worktree = _make_lead_tree(tmp_path, own_commit=False)
     monkeypatch.setattr(agent_handover, "ROOT", repo)
     monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
@@ -196,10 +196,10 @@ def test_control_retire_without_lead_tree_refuses_the_same_gate_tree(tmp_path, m
     assert worktree.exists()
 
 
-def test_retire_lead_tree_refuses_a_branch_holding_commits_main_lacks(tmp_path, monkeypatch, capsys):
+def test_retire_nothing_to_merge_refuses_a_branch_holding_commits_main_lacks(tmp_path, monkeypatch, capsys):
     repo, worktree = _make_lead_tree(tmp_path, own_commit=True)
     monkeypatch.setattr(agent_handover, "ROOT", repo)
     monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
-    assert agent_handover.retire(worktree, lead_tree=True) == 1
+    assert agent_handover.retire(worktree, nothing_to_merge=True) == 1
     assert "commits that are not in main" in capsys.readouterr().out
     assert worktree.exists()

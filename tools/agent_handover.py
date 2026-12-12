@@ -272,11 +272,12 @@ def drive_targets(worktree: Path, drive_root: Path | None = None) -> list[str]:
     return found
 
 
-def retire(worktree: Path, keep: list[str] | None = None, lead_tree: bool = False) -> int:
+def retire(worktree: Path, keep: list[str] | None = None, nothing_to_merge: bool = False) -> int:
     """Copy a merged agent's evidence into this checkout, then remove its worktree and branch.
 
-    ``lead_tree``: the lead's own tree (a wide gate run from a branch cut at main), which has no commits to merge. Its
-    tip must already be in main; every other check stays."""
+    ``nothing_to_merge``: a tree whose branch holds nothing main lacks, so there is no merge commit to find: the lead's
+    wide-gate tree cut at main, or a stopped helper whose work is already in main. Its tip must be in main; every other
+    check stays. Passed by name only: a helper that has just started has the same shape."""
     if not (worktree / ".git").exists():
         print(f"{worktree.name}: not a worktree")
         return 1
@@ -286,7 +287,7 @@ def retire(worktree: Path, keep: list[str] | None = None, lead_tree: bool = Fals
     tip = git(worktree, "rev-parse", "HEAD")
     merged_in = {parent for line in git(ROOT, "log", "main", "--merges", "-n", "2000", "--format=%P").splitlines()
                  for parent in line.split()[1:]}
-    if lead_tree:
+    if nothing_to_merge:
         in_main = subprocess.run(["git", "merge-base", "--is-ancestor", tip, "main"], cwd=ROOT,
                                  capture_output=True).returncode == 0
         if not in_main:
@@ -359,12 +360,12 @@ def main() -> int:
     parser.add_argument("--keep", metavar="PATHS_FILE", type=Path,
                         help="with --retire: copy only the evidence paths listed in this file (one per line, relative "
                              "to the worktree's .artifacts); a listed path that is missing refuses the retire")
-    parser.add_argument("--lead-tree", action="store_true",
-                        help="with --retire: the lead's own tree (a wide gate), cut at main with no commits of its "
-                             "own; refused if its branch holds anything main does not")
+    parser.add_argument("--nothing-to-merge", action="store_true",
+                        help="with --retire: the branch holds nothing main lacks (the lead's wide-gate tree, or a "
+                             "stopped helper whose work is in main); refused if it holds a commit main lacks")
     args = parser.parse_args()
-    if args.lead_tree and not args.retire:
-        parser.error("--lead-tree is only for --retire")
+    if args.nothing_to_merge and not args.retire:
+        parser.error("--nothing-to-merge is only for --retire")
     if args.keep and not args.retire:
         parser.error("--keep is only for --retire")
     if args.retire:
@@ -376,7 +377,7 @@ def main() -> int:
                 keep = read_keep_list(args.keep)
             except (OSError, ValueError) as exc:
                 parser.error(f"--keep: {exc}")
-        return max(retire(WORKTREES / name, keep, args.lead_tree) for name in args.worktrees)
+        return max(retire(WORKTREES / name, keep, args.nothing_to_merge) for name in args.worktrees)
     if not WORKTREES.is_dir():
         print("no agent worktrees")
         return 0
