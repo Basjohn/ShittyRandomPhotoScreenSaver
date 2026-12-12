@@ -56,3 +56,9 @@ None. Every rule, decision and figure open work needs stayed in the plan, conden
 - Removed "Dispatch guard" (section 3) is assumed to be covered by `Docs/Guides/Orchestrator_Handbook.md`; not verified there.
 - Removed "Waveform's Vulkan frame at input 1406" relies on `Fast_Reactivity_Baselines.md` section 9 owning the accepted-speckle rule (the removed text cited it); not reread.
 - The plan is 3,639 -> 3,369 lines: most of what remains is open work (specs of open boxes, side defects, Watchlist), which the brief says to keep.
+
+## Pass 2 (design moved to owner docs, boxes condensed)
+
+| Start anchor | Reason | Facts now live |
+|---|---|---|
+| `#### N4 / N6 approved primitive demonstration integrations` (context, common admission contract, boxes 1-7 art direction) | design detail | moved to `Docs/Reference/Primitives.md` section 5, "Approved demonstrations: admission contract and art direction"; the plan keeps seven one-line boxes |
