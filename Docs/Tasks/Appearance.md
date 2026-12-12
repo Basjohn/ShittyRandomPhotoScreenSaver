@@ -99,12 +99,6 @@
 
 #### Theme Studio
 
-- [ ] **Theme Studio (operator, 21 and 23 Nov):** open from the application’s theme section via **OPEN STUDIO**. Support independent current-product theme authoring,
-  after the native core work, the flip (NF), its follow-ups and M4. One
-  visual editor for the
-  unified Appearance Theme at the quality of the Visualizer Studios: live rendered previews of real Settings, ordinary
-  widgets, Media, the Context Menu and fullscreen overlays on light and dark backdrops at real DPR; edits of every
-  semantic role and sub-semantic (colours, materials, face and border transparency bias, border thickness, curvature,
-  typography, legibility guard) with an inheritance inspector, one-click revert, undo and redo, Save and Cancel, and
-  export and import through the production theme loader. It renders through the production theme renderer (no second
-  renderer, no per-frame theme parsing) and edits current-product appearance only.
+- [ ] Once [M4 implementation and migration](Design/M4_Appearance.md) meet the requirements above,
+  deliver [Theme Studio](Design/Theme_Studio.md) from **Settings → Themes → OPEN STUDIO**.
+  Close only after hosted preview parity, reversible editing, exchange and safe return to Settings.

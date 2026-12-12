@@ -1,0 +1,17 @@
+# N4.c · Compacted sprites and streaks
+
+**The indirect path ships.** `rendering/quick/transitions/native_scene.py::NativeScenePopulation` binds
+Disintegrate and Volumetric Dissolve. `native/core/src/mesh_buffers.cpp` supplies the device facts and
+`mode_content.cpp` refuses an unavailable indirect draw. Keep that refusal. The historical cull comparison
+belongs in the harness, without introducing a production fallback.
+
+- [ ] Run `compute_pass_check.py --rounds indirect` on both APIs, recording DrawIndirect and DrawIndirectMulti.
+  Hide support, require a specific refusal and no indirect pixels, then restore it. Confirm command count
+  and order against a CPU reference at zero, sparse, full and non-workgroup-aligned populations.
+- [ ] Check for existing same-count cost evidence. If missing, compare compacted indirect to maximum draw
+  with vertex culling at one fixed population (playbook E11's million sprites). Use the same seed and visible
+  set. Require equal pixels and record scan, scatter, draw and total cost. Do not infer this from direct equality alone.
+- [ ] For Rainfall Echo or optional lanterns, expose the count/scan/scatter recipe only where pool size pays
+  for it. Bound emission, age, recycling, command and storage sizes. Test an expired pool, burst overflow and
+  two simultaneous emitters for stale members or out-of-range writes. Check both transitions with
+  `transition_route_check.py` if shared data changes. Apply [shared proof](README.md#shared-proof-for-primitive-sheets).

@@ -1,0 +1,62 @@
+# Theme Studio · Current-product appearance authoring
+
+**Step 14, after [M4](M4_Appearance.md).** Enter from **Settings → Themes → OPEN STUDIO** beside the
+unified selector. Use one Qt Quick editor with the interaction quality of Visualizer Studio. The M4 loader,
+resolver and two production projections remain authoritative. Keep future player skins outside this work.
+
+## 1. Launch and return through the existing session
+
+- [ ] In `ui/tabs/themes_tab.py`, follow the launcher treatment in `ui/tabs/media/spec_mode_builder.py`.
+  Reuse the Settings-owned Studio opening and retirement path, `ui/studio/presence.py::WindowPresence`
+  and the nested-session boundary in `engine/settings_session.py`. Separate reusable editor chrome and
+  lifecycle from Visualizer-specific audio, camera, worker and preset machinery in `ui/studio/controller.py`.
+- [ ] First prove a minimal editor with the selected theme in a real hosted preview. Guard re-entry. Keep
+  Settings visible until the first presented Studio frame, then concealed and non-interactive. Return once to
+  the same QWidget, selected pill, scroll and focus. Handle failure before first frame, surface loss, repeated
+  close, quit and Settings destruction. Verify no stale callbacks, hidden animation, duplicate sessions or
+  focus bounce using [A2/A3](../../Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md).
+
+## 2. Author a reversible draft
+
+- [ ] Begin from the selected **authored** M4 document. Keep a private immutable baseline, editable draft
+  and separate resolved preview. Validate through the production schema. Never bake a personal Style Override
+  into a theme by reading back the effective colour. Ensure opening or browsing performs no writes.
+- [ ] Derive the role browser and typed editors from M4 descriptors. Cover both scopes, all roles and admitted
+  sub-semantics, including material, face/border colour and bias, width, four radii, presentation preference,
+  typography, contrast and guards. Let the operator locate the affected component from the role and vice versa.
+- [ ] Show inherited source, authored override and final effective value, including any masking user override.
+  Provide one-click revert to inheritance or the original value as appropriate. Test an inherited role, explicit
+  zero, a masked child and a parent edit with two differently overridden children. Revert must remain undoable.
+- [ ] Coalesce one continuous gesture into one undo step. Exercise undo/redo, redo invalidation on branching,
+  dirty state, invalid input and scope changes. Check that edits invalidate only the affected views and that
+  an unchanged draft performs no repeated parsing, catalogue scans or frame work.
+
+## 3. Prove production previews
+
+- [ ] Route resolved drafts to the real Settings surface/QSS and native material projection, plus actual
+  Quick ordinary widgets, Media with controls and volume, Context Menu and fullscreen overlays. Use test-owned
+  content and preview-scoped state. Keep the concealed Settings editor isolated. Establish a supported native
+  preview host for the HWND material first. A recreated QML imitation or static swatch cannot verify it.
+- [ ] Compare each preview with its corresponding product surface under the same geometry, DPI, backdrop and
+  resolved theme. Use real light/dark backgrounds at 100% and 150%, move between DPRs and resize. Check material
+  edges, opacity, corner rings, text, contrast, control states and guard inheritance. Deliberately stale one
+  projection in a test to prove the comparison detects it.
+- [ ] Trace input to first changed preview pixels, CPU/GPU p50 and p90, allocations, underlay captures and idle
+  activity. Rapidly drag, switch targets, undo and close. Fence queued preview work by draft/session revision.
+  Check that hidden targets retire and that repeated entry does not grow resources.
+
+## 4. Save, cancel and exchange
+
+- [ ] Validate and serialize through the same M4 IO used at startup. Protect built-ins and personal files.
+  Stage an editable user result through the existing Settings transaction. Define file publication, selection
+  and rollback together so failed Save leaves the draft recoverable and outer Settings revert restores the
+  prior effective selection. Exercise successful Save, reopen, restart and outer undo/revert.
+- [ ] Cancel and discard must remove preview effects and preserve unrelated Settings edits. Test close while
+  dirty, save failure, lost preview, cancelled chooser and duplicate close events. Keep the original files and
+  active theme unchanged on refusal.
+- [ ] Export a validated draft and import into a draft through the production loader. Test round-trip,
+  malformed and future versions, ID collisions and denied writes with private fixtures. Report precise errors.
+  Verify importing cannot silently select a theme, overwrite a file or bypass validation.
+- [ ] Extend the real Settings session Studio round-trip and theme transaction tests. Run the relevant cases
+  in `tools/live_check_settings_session.py` for first-present, paint, focus and retirement. Independently
+  inspect usability at both DPRs and parity of every preview family before retiring this checklist.

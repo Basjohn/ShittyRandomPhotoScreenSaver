@@ -1,0 +1,19 @@
+# N4.f2 · Reduced volumes and mixed-resolution soft layers
+
+After [N4.f1](N4_f1_Fog.md), before [Smoke Signals](N6_3_Smoke.md) and Expanded Visualizer M6.
+`rendering/quick/scene3d/fog_volume.py::FogMarch` and `rendering/gl_programs/fog_volume.py` supply the
+reference. Inspect existing level handling in `native/core/src/post_stages.cpp` and depth in `scene_targets.cpp`.
+
+- [ ] In a harness isolate depth limits and content/allocation mapping. Specify nearest-surface handling at
+  multisampled silhouettes and valid texel centres for odd sizes and padded edges. Resolve before sampling.
+  Compare a depth step with deliberately naive bilinear enlargement to expose foreground leakage.
+- [ ] Port the detail march to a bounded reduced target. Reuse the coarse medium and steady share, integrate
+  to the depth limit, reconstruct depth-aware in-scatter and transmittance and composite once. Verify clear
+  air is identity, opaque foreground stays clean and a thin moving strip does not halo or blink.
+- [ ] Apply the same coordinate and depth rules to reduced bloom, reflection blur and wide glows where
+  touched. Check each layer independently. Preserve full-resolution lines, dots, rims, particles and UI.
+  Do not replace an existing cheaper level chain without measuring it.
+- [ ] In `post_stage_check.py` and the consumer harness compare reference and reduced detail at motion edges,
+  grazing floors, bright emitters and changing resolutions. Record per-stage time, total bandwidth estimate,
+  target bytes and end-to-end [cost and visual gates](README.md#shared-proof-for-primitive-sheets). Reject a
+  saving that moves work to composition or erodes steady fog.

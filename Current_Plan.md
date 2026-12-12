@@ -106,15 +106,15 @@ Match conditions for comparisons and disclose missing counters.
   and the remaining settings and GPU gates. Use the [native checks](Docs/Tasks/NativeChecks.md) as applicable.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
-- [ ] **10 — Existing-mode primitives.** [Verify N4 consumers and remaining shared primitives](Docs/Tasks/Primitives.md).
-  [Build N6 primitives and admit demonstrations](Docs/Tasks/Integrations.md). Require host parity and Studio acceptance before integration.
+- [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md).
+  Require host parity and Studio acceptance before integration.
   Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for step 12.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
 - [ ] **14 — Appearance.** [Verify material density, borders and corners](Docs/Tasks/Materials.md), then
   [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move Style Overrides, include Guided Setup and integrate overlay roles.
-  Launch Theme Studio from the theme section with **OPEN STUDIO**.
-- [ ] **12 — New modes.** Prove [N6.7](Docs/Tasks/Integrations.md) first, then
+  Launch [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
+- [ ] **12 — New modes.** Prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md) first, then
   [Develop Melt Pool and Concrete Rain](Docs/Tasks/NewModes.md) in that order.
 
 ### Step 13
