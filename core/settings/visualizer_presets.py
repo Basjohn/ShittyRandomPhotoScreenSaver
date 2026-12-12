@@ -19,6 +19,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass, field
 import builtins
+import contextlib
 import json
 import re
 from pathlib import Path
@@ -418,7 +419,8 @@ def _presets_root() -> Path:
         raise FileNotFoundError(f"Packaged visualizer preset tree is missing: {bundled_root}")
     try:
         # A startup bootstrap: never prunes rollback recovery folders (only a later explicit replacement does).
-        replace_curated_visualizer_preset_tree(bundled_root, shared_root, prune_recovery=False)
+        with _catalogue_build():      # it parses every shipped preset: as the import-time build did, reads no catalogue
+            replace_curated_visualizer_preset_tree(bundled_root, shared_root, prune_recovery=False)
     except Exception:
         logger.error("[VIS_PRESETS] Failed to bootstrap shared preset tree", exc_info=True)
         raise
@@ -995,14 +997,22 @@ def _rebuild_mode(mode: str) -> None:
 _CATALOGUE_BUILDS = 0       # > 0 while a mode's catalogue is being read (the lender bridge stands aside)
 
 
-def _build_presets_for_mode(mode: str) -> List[VisualizerPreset]:
+@contextlib.contextmanager
+def _catalogue_build():
+    """Preset payloads are being read (a mode's catalogue, or the shared tree's first bootstrap, which parses every
+    shipped preset): no read inside it consults or builds another mode's catalogue."""
     global _CATALOGUE_BUILDS
     _CATALOGUE_BUILDS += 1
     try:
-        curated = _load_mode_presets_from_disk(mode)
-        snapshot_overrides = _load_snapshot_presets(mode)
+        yield
     finally:
         _CATALOGUE_BUILDS -= 1
+
+
+def _build_presets_for_mode(mode: str) -> List[VisualizerPreset]:
+    with _catalogue_build():
+        curated = _load_mode_presets_from_disk(mode)
+        snapshot_overrides = _load_snapshot_presets(mode)
     logger.info(
         "[VIS_PRESETS] Build mode=%s curated_root=%s snapshot_root=%s curated_slots=%d snapshot_overrides=%d",
         mode,

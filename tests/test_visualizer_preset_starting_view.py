@@ -33,6 +33,8 @@ def catalog(tmp_path,monkeypatch):
         payload=_payload(home)
         payload['preset_index']=index
         (folder/f'preset_{index+1}_landscape.json').write_text(json.dumps(payload),encoding='utf-8')
+    for other in vp.MODES:
+        vp.get_presets(other)   # catalogues are read on first use: every other mode is read before the root moves
     for name in ('_PRESETS','_PRESET_SOURCE_PATHS','_PRESET_SOURCE_SLOTS','_LOADED_SOURCE_PATHS'):
         monkeypatch.setattr(vp,name,dict(getattr(vp,name)))
     monkeypatch.setattr(vp,'_presets_root',lambda:root)
@@ -91,6 +93,8 @@ def test_free_orbit_starting_view_seeds_only_explicit_activation(tmp_path, monke
     (folder / "preset_1_test.json").write_text(json.dumps({
         "mode": mode, "name": "Camera", "preset_index": 0,
         "settings": {"mode": mode}, "starting_view": home}), encoding="utf8")
+    for other in vp.MODES:
+        vp.get_presets(other)   # catalogues are read on first use: every other mode is read before the root moves
     for name in ('_PRESETS','_PRESET_SOURCE_PATHS','_PRESET_SOURCE_SLOTS','_LOADED_SOURCE_PATHS'):
         monkeypatch.setattr(vp, name, dict(getattr(vp, name)))
     monkeypatch.setattr(vp, "_presets_root", lambda: tmp_path)
