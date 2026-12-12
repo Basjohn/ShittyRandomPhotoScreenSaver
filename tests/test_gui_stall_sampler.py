@@ -241,3 +241,108 @@ def test_main_filters_stack_sampler_flag_from_screensaver_mode_parsing(monkeypat
 
     assert mode is app_main.ScreensaverMode.RUN
     assert preview_hwnd is None
+
+
+@pytest.mark.parametrize("resample_s", [None, 0.05])
+def test_an_open_stall_is_resampled_on_the_gui_thread_alone_only_when_asked(tmp_path, resample_s):
+    """13.2t: a long stall shows what it is made of (the GUI thread's stack every ``resample_s``), not only its
+    first moment; without ``resample_s`` the log is as before."""
+    sampler = GuiStallSampler(tmp_path / "stalls.log", threshold_s=0.08, suppress_predicate=lambda: False,
+                              resample_s=resample_s)
+    try:
+        sampler.note_wake()
+        # The busy GUI thread holds the GIL, so the observer's first all-thread report itself takes a few hundred ms
+        # here: the stall is long enough for samples after it.
+        _stalling_gui_work(1.2)
+        sampler.note_wake()
+        time.sleep(0.05)
+    finally:
+        sampler.close()
+    text = (tmp_path / "stalls.log").read_text(encoding="utf-8")
+    assert sampler.stalls == 1 and text.count("=== gui_stall") == 1
+    samples = text.split("--- sample since_wake_ms=")[1:]
+    if resample_s is None:
+        assert samples == []
+    else:
+        assert len(samples) >= 2, text
+        assert all(sample.split("\n", 1)[0].endswith(" GUI") and "_stalling_gui_work" in sample
+                   and "--- thread" not in sample for sample in samples)
+
+
+def _pump(seconds: float) -> None:
+    from PySide6.QtCore import QCoreApplication
+
+    deadline = time.perf_counter() + seconds
+    while time.perf_counter() < deadline:
+        QCoreApplication.processEvents()
+        time.sleep(0.002)
+
+
+def test_a_heartbeat_needs_the_samplers_admission_and_ends_with_its_stretch(qt_app, tmp_path):
+    """A stretch without Visualizer wakes (a Settings session) is sampled through its own GUI-thread heartbeat,
+    only when the stall sampler is admitted; it writes its own log and ends at the first beat after ``alive()``
+    turns false, closing its sampler."""
+    from core.performance.gui_stall_sampler import start_gui_heartbeat
+
+    assert start_gui_heartbeat("unadmitted", lambda: True) is None
+    sink = frame_trace.start_frame_trace(tmp_path, ["app", "--frame-trace", "--gui-stall-stacks"])
+    held = [True]
+    try:
+        assert sink is not None
+        beat = start_gui_heartbeat("stretch", lambda: held[0])
+        assert beat is not None and beat.running
+        _pump(0.25)
+        _stalling_gui_work(0.4)
+        _pump(0.25)
+        held[0] = False
+        _pump(0.2)
+        assert not beat.running and beat.sampler.worker_running is False
+    finally:
+        frame_trace.close_frame_trace()
+    text = (tmp_path / "gui_stall_stacks_stretch.log").read_text(encoding="utf-8")
+    assert text.startswith("=== heartbeat stretch start")
+    assert beat.sampler.stalls == 1 and text.count("=== gui_stall") == 1
+    assert "--- sample since_wake_ms=" in text and "stall_end total_ms=" in text
+    assert "=== heartbeat stretch end" in text and "stalls=1" in text
+    main_log = tmp_path / "gui_stall_stacks.log"
+    assert not main_log.exists() or "=== gui_stall" not in main_log.read_text(encoding="utf-8")
+
+
+def test_the_trace_closing_stops_a_running_heartbeat(qt_app, tmp_path):
+    from core.performance.gui_stall_sampler import start_gui_heartbeat
+
+    frame_trace.start_frame_trace(tmp_path, ["app", "--frame-trace", "--gui-stall-stacks"])
+    try:
+        beat = start_gui_heartbeat("session", lambda: True)
+        _pump(0.1)
+        assert beat.running
+    finally:
+        frame_trace.close_frame_trace()
+    assert not beat.running and beat.sampler.worker_running is False
+
+
+def test_a_settings_sessions_heartbeat_is_admitted_only_with_the_sampler_and_holds_no_owner(qt_app, tmp_path):
+    from engine.settings_session import _stall_heartbeat
+
+    class _Engine:
+        _settings_session = None
+
+    class _Session:
+        stall_heartbeat = None
+
+    engine, session = _Engine(), _Session()
+    engine._settings_session = session
+    assert _stall_heartbeat(engine, session) is None
+    frame_trace.start_frame_trace(tmp_path, ["app", "--frame-trace", "--gui-stall-stacks"])
+    try:
+        beat = _stall_heartbeat(engine, session)
+        assert beat is not None and beat.running
+        engine_ref, session_ref = weakref.ref(engine), weakref.ref(session)
+        engine._settings_session = None                  # any close path: the session is no longer the engine's
+        _pump(0.15)
+        assert not beat.running
+        del engine, session
+        gc.collect()
+        assert engine_ref() is None and session_ref() is None
+    finally:
+        frame_trace.close_frame_trace()

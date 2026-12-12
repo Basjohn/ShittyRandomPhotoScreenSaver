@@ -90,6 +90,7 @@ class SettingsSession:
         self.manager_identity = manager_identity
         self.runtime_generation = runtime_generation
         self.state = OPENING
+        self.stall_heartbeat = None     # attribution runs only (``_stall_heartbeat``)
         self.dialog = None
         self.animations = None
         self.barrier = None
@@ -427,6 +428,26 @@ def _display_owner_window(manager):
     return windows[0]
 
 
+def _stall_heartbeat(engine: ScreensaverEngine, session: SettingsSession):
+    """Attribution runs only (``--frame-trace --gui-stall-stacks``, Current_Plan 13.2t): a GUI-thread heartbeat for
+    this session, which parks the Visualizer whose wakes feed the stall sampler. It ends itself at the first beat
+    after the session is no longer the engine's (every close path), never kept alive by either."""
+    import weakref
+
+    try:
+        from core.performance.gui_stall_sampler import start_gui_heartbeat
+        engine_ref, session_ref = weakref.ref(engine), weakref.ref(session)
+
+        def alive() -> bool:
+            held = engine_ref()
+            current = session_ref()
+            return held is not None and current is not None and getattr(held, "_settings_session", None) is current
+        return start_gui_heartbeat("settings_session", alive)
+    except Exception:
+        logger.debug("[SETTINGS_SESSION] stall heartbeat not started", exc_info=True)
+        return None
+
+
 def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
     """Open Settings over the running display generation through ``on_settings_requested``'s session route."""
     from engine import engine_handlers as h
@@ -452,6 +473,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
     # L3-c audit M2: a source change already pending when the session opens is not this session's to settle.
     session.sources_deferred_at_open = bool(getattr(engine, "_sources_changed_during_settings", False))
     engine._settings_session = session
+    session.stall_heartbeat = _stall_heartbeat(engine, session)
     engine._settings_dialog_active = True       # the existing admission gate: duplicate requests, source deferral, CUSTOM reload
     logger.info("[SETTINGS_SESSION] open serial=%s generation=%s target=%s", session.serial, dialog_generation,
                 session.target or "<generic>")

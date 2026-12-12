@@ -360,7 +360,11 @@ receipts against their exact retained segment bytes; absent receipts stay unknow
 sink health does not prove source event emission or native freshness acceptance. Missing or ambiguous joins
 refuse revision metrics. `Fast_Reactivity_Baselines.md` section 12 owns the identity contract and validation status. Plain
 `--frame-trace` remains the low-observer binary trace. Add `--gui-stall-stacks` only when all-thread Python stacks are
-needed for a steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows. Its
+needed for a steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows.
+Its wakes are the Visualizer's, which a Settings session parks, so with the same admission each Settings session runs a
+GUI-thread heartbeat (50 ms) feeding a sampler of its own: `gui_stall_stacks_settings_session.log`, the GUI thread's
+stack at 150 ms of silence and again every 100 ms while the stall lasts, then its length (`start_gui_heartbeat`;
+`Current_Plan.md` 13.2t). It never warns or counts outside that log, and ends with its session. Its
 dedicated observer thread is created/retired through the central affinity-lane threading infrastructure so the sampler remains
 independent of product work queues without owning a raw ad-hoc thread or a second product cadence.
 
@@ -452,7 +456,9 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
   point (e.g. `'Sheet & Highlights=satin'`), both in command-line order with the commits. Every 50 ms tick records a
   `native_in_flight` event in `studio_harness.json` whenever the core's in-flight counts change (the kinds a
   destruction barrier waits for, `job_images_retiring` among them), so the timeline shows which step leaves native work
-  in flight. The operator's 9 Dec path (R-282), with Waveform fullscreen on the display and its Custom slot selected:
+  in flight. `--gui-stall-stacks` passes the saver's stall sampler through (`--diag gui-stall-stacks`), Settings
+  session heartbeat included, for attributing a GUI stall in Settings or the Studio by stack (plan 13.2t). The
+  operator's 9 Dec path (R-282), with Waveform fullscreen on the display and its Custom slot selected:
 
 ```powershell
 .venv\Scripts\python.exe tools\studio_harness.py --hidden --mode waveform_ribbon --switch-to none --workspace appearance --commit waveform_ribbon_pulse_speed=12 --apply-preset 'Sheet & Highlights=satin' --apply-preset 'Sheet & Highlights=crystal' --apply-preset 'Sheet & Highlights=satin' --dwell 2.5 --setting widgets.spotify_visualizer.expanded_display_requested=true --setting widgets.spotify_visualizer.preset_waveform_ribbon=7 --label operator_path

@@ -782,6 +782,9 @@ def close_frame_trace() -> dict[str, object] | None:
         while _gc_trace_callback in gc.callbacks:
             gc.callbacks.remove(_gc_trace_callback)
     if sampler is not None:
+        from core.performance.gui_stall_sampler import close_gui_heartbeats
+
+        close_gui_heartbeats()
         sampler.close()
     if sink is None:
         return None

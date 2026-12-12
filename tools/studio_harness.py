@@ -671,6 +671,9 @@ def build_parser() -> argparse.ArgumentParser:
                         metavar="ID", help="switch the Studio's workspace, e.g. appearance (in order with the edits)")
     parser.add_argument("--save", action="store_true",
                         help="Save after the commits; refused unless the mode's selected slot is Custom")
+    parser.add_argument("--gui-stall-stacks", action="store_true",
+                        help="the saver's GUI stall stacks, a Settings session's heartbeat included "
+                             "(gui_stall_stacks_settings_session.log; Current_Plan 13.2t)")
     parser.add_argument("--setting", action="append", default=[], metavar="DOTTED.KEY=JSON",
                         help="passed to d1_run (repeatable), e.g. widgets.spotify_visualizer.expanded_display_requested=true")
     return parser
@@ -685,6 +688,8 @@ def d1_arguments(args, out: Path) -> list[str]:
             "--setting", "widgets.spotify_visualizer.mode_activation=" + json.dumps(_activation(args))]
     if args.hidden:
         argv.append("--hidden")
+    if args.gui_stall_stacks:
+        argv += ["--diag", "gui-stall-stacks"]
     if args.profile is not None:
         argv += ["--profile", str(args.profile)]
     for setting in args.setting:

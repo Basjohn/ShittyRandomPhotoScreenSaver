@@ -24,6 +24,15 @@ is open): while watching it times its own wait from the last wake, so a wake
 per frame never hands the GIL to the observer each frame. ``note_rest()`` is
 for a caller whose wakes stop on purpose (a transition run's end): the
 observer disarms instead of reading the quiet that follows as a stall.
+
+A Settings session parks the Visualizer, so its wakes stop and this sampler
+hears nothing there. ``start_gui_heartbeat`` (Current_Plan 13.2t) is the
+attribution route for such a stretch: with the same admission, a GUI-thread
+timer feeds a sampler of its own (its own log, no lifecycle suppression: the
+lifecycle window is a display runtime's startup and teardown, which it never
+spans), and an open stall is re-sampled on the GUI thread alone every
+``resample_s``, so a long stall shows what it is made of, not only its first
+moment. It never warns and never counts anywhere but its log.
 """
 from __future__ import annotations
 
@@ -46,10 +55,12 @@ class GuiStallSampler:
         idle_s: float = 2.0,
         gui_thread_ident: int | None = None,
         suppress_predicate: Callable[[], bool] | None = None,
+        resample_s: float | None = None,
     ) -> None:
         self._path = Path(path)
         self._threshold_s = float(threshold_s)
         self._idle_s = float(idle_s)
+        self._resample_s = float(resample_s) if resample_s else None
         self._gui_ident = gui_thread_ident if gui_thread_ident is not None else threading.main_thread().ident
         if suppress_predicate is None:
             from core.diagnostics.lifecycle_window import is_open as lifecycle_window_is_open
@@ -143,7 +154,7 @@ class GuiStallSampler:
             if not active:
                 timeout = None
             elif reported_at is not None:
-                timeout = self._threshold_s
+                timeout = self._resample_s or self._threshold_s
             else:
                 # Watching without per-wake signals: wake when the last wake
                 # would become a stall, never sooner than 1 ms.
@@ -191,6 +202,8 @@ class GuiStallSampler:
                 self._stall_open = True
                 self._stalls += 1
                 self._write(self._describe(silence, late_ms))
+            elif reported_at is not None and self._resample_s:
+                self._write(self._sample_gui(silence))
 
     def _describe(self, silence: float, late_ms: float) -> str:
         names = {thread.ident: thread.name for thread in threading.enumerate()}
@@ -207,6 +220,15 @@ class GuiStallSampler:
             lines.extend(traceback.format_stack(frame, limit=24))
         return "".join(lines)
 
+    def _sample_gui(self, silence: float) -> str:
+        """The GUI thread's stack alone, inside an open stall (the map is never bound: no frame cycle)."""
+        frame = sys._current_frames().get(self._gui_ident)
+        lines = [f"--- sample since_wake_ms={silence * 1000.0:.1f} GUI\n"]
+        if frame is not None:
+            lines.extend(traceback.format_stack(frame, limit=24))
+        del frame
+        return "".join(lines)
+
     def _write(self, text: str) -> None:
         try:
             with self._path.open("a", encoding="utf-8") as handle:
@@ -215,4 +237,83 @@ class GuiStallSampler:
             pass
 
 
-__all__ = ["GuiStallSampler"]
+class GuiHeartbeat:
+    """A GUI-thread timer feeding its own ``GuiStallSampler`` while ``alive()`` holds (attribution runs only).
+
+    It stops itself on the first beat that finds ``alive()`` false, at ``stop()``, or when the trace closes
+    (``close_gui_heartbeats``), and closes its sampler then. Made and stopped on the GUI thread."""
+
+    def __init__(self, name: str, path: Path, alive: Callable[[], bool], *, interval_ms: int,
+                 threshold_s: float, resample_s: float) -> None:
+        from PySide6.QtCore import QTimer, Qt
+
+        self.name = name
+        self._alive = alive
+        self.sampler = GuiStallSampler(path, threshold_s=threshold_s, idle_s=3600.0,
+                                       suppress_predicate=lambda: False, resample_s=resample_s)
+        self.sampler._write(f"=== heartbeat {name} start wall={time.strftime('%Y-%m-%d %H:%M:%S')} "
+                            f"interval_ms={int(interval_ms)} threshold_ms={threshold_s * 1000.0:.0f} "
+                            f"resample_ms={resample_s * 1000.0:.0f}\n")
+        self._timer = QTimer()
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._timer.setInterval(int(interval_ms))
+        self._timer.timeout.connect(self._beat)
+        self._timer.start()
+        self.sampler.note_wake()
+
+    @property
+    def running(self) -> bool:
+        return self._timer is not None
+
+    def _beat(self) -> None:
+        try:
+            alive = bool(self._alive())
+        except Exception:
+            alive = False
+        if alive:
+            self.sampler.note_wake()
+        else:
+            self.stop()
+
+    def stop(self) -> None:
+        timer, self._timer = self._timer, None
+        if timer is None:
+            return
+        _heartbeats.discard(self)
+        timer.stop()
+        try:
+            timer.timeout.disconnect(self._beat)
+        except (RuntimeError, TypeError):
+            pass
+        self.sampler.note_rest()
+        self.sampler._write(f"=== heartbeat {self.name} end wall={time.strftime('%Y-%m-%d %H:%M:%S')} "
+                            f"stalls={self.sampler.stalls}\n\n")
+        self.sampler.close()
+
+
+_heartbeats: "set[GuiHeartbeat]" = set()
+
+
+def start_gui_heartbeat(name: str, alive: Callable[[], bool], *, interval_ms: int = 50,
+                        threshold_s: float = 0.150, resample_s: float = 0.100) -> GuiHeartbeat | None:
+    """A heartbeat for a stretch with no Visualizer wakes (a Settings session), admitted with the stall sampler
+    (``--frame-trace --gui-stall-stacks``); ``None`` otherwise. Its log is ``gui_stall_stacks_<name>.log`` beside the
+    sampler's."""
+    from core.performance.frame_trace import current_gui_stall_sampler
+
+    admitted = current_gui_stall_sampler()
+    if admitted is None:
+        return None
+    beat = GuiHeartbeat(name, admitted.path.with_name(f"gui_stall_stacks_{name}.log"), alive,
+                        interval_ms=interval_ms, threshold_s=threshold_s, resample_s=resample_s)
+    _heartbeats.add(beat)
+    return beat
+
+
+def close_gui_heartbeats() -> None:
+    """The trace closes: every heartbeat still running stops and closes its sampler."""
+    for beat in list(_heartbeats):
+        beat.stop()
+
+
+__all__ = ["GuiHeartbeat", "GuiStallSampler", "close_gui_heartbeats", "start_gui_heartbeat"]
