@@ -1193,7 +1193,8 @@ class SettingsDialog(QDialog):
 
         self._refresh_visualizers_tab_eligibility()
         self._initial_tab_index = self._admit_top_level_tab_index(self._initial_tab_index)
-        self._ensure_tab_built(self._initial_tab_index)
+        # Opening on the tab is its visit, which restores the page below.
+        self._ensure_tab_built(self._initial_tab_index, visit=True)
         self._hydrate_remaining_tabs_async()
 
         content_layout.addWidget(sidebar)
@@ -1239,10 +1240,11 @@ class SettingsDialog(QDialog):
         
         self.tab_buttons[self._initial_tab_index].setChecked(True)
         self.content_stack.setCurrentIndex(self._initial_tab_index)
-        # Opening on a tab is a visit: its entry rule picks the page (the build restored the remembered one).
+        # Opening on a tab is a visit: its entry rule picks the page, else the remembered one (once; the build
+        # restored nothing).
         initial_widget = self.content_stack.widget(self._initial_tab_index)
-        if callable(getattr(initial_widget, "entry_view_state", None)):
-            self._restore_tab_view_state(self._initial_tab_index, initial_widget, entering=True)
+        self._restore_tab_view_state(self._initial_tab_index, initial_widget, entering=True)
+        self._reset_scroll_for_tab(self._initial_tab_index, initial_widget)
 
         # The initial tab was constructed before the finished dialog hierarchy
         # existed, so its tab-scoped pass cannot reliably reach shell siblings.
@@ -1398,7 +1400,10 @@ class SettingsDialog(QDialog):
         except ValueError:
             return -1
 
-    def _ensure_tab_built(self, index: int) -> None:
+    def _ensure_tab_built(self, index: int, *, visit: bool = False) -> None:
+        """Build a tab once. ``visit``: the caller is opening the tab, and its visit restores the page (once,
+        ``entering``) right after; the build then restores nothing itself (plan 13.2t: restoring at the build and
+        again at the visit hydrated the Visualizers page twice, and could build a body the visit then left)."""
         if index in self._built_tab_indices:
             return
         if index < 0 or index >= len(self._tab_keys):
@@ -1408,11 +1413,11 @@ class SettingsDialog(QDialog):
             available, _tooltip = self._visualizers_tab_eligibility()
             if not available:
                 return
-        widget = self._build_tab_by_key(key, index)
+        widget = self._build_tab_by_key(key, index, restore_view=not visit)
         self._built_tab_indices.add(index)
         self._style_tab_widget(widget)
 
-    def _build_tab_by_key(self, key: str, index: int) -> QWidget:
+    def _build_tab_by_key(self, key: str, index: int, *, restore_view: bool = True) -> QWidget:
         builder = self._tab_builders.get(key)
         if builder is None:
             return self._tab_widgets.get(key)
@@ -1439,9 +1444,11 @@ class SettingsDialog(QDialog):
         for scroll in widget.findChildren(QScrollArea):
             scroll.viewport().setAutoFillBackground(False)
 
-        # Restore semantic view state as soon as the tab exists, then anchor the
-        # selected section at its top. Pixel scroll offsets are never restored.
-        self._restore_tab_view_state(index, widget)
+        # Restore semantic view state as soon as the tab exists (unless a visit
+        # restores it right after), then anchor the selected section at its top.
+        # Pixel scroll offsets are never restored.
+        if restore_view:
+            self._restore_tab_view_state(index, widget)
         self._reset_scroll_for_tab(index, widget)
 
         if is_perf_metrics_enabled():
@@ -1596,7 +1603,8 @@ class SettingsDialog(QDialog):
             return
         # Build the admitted target before mutating the current editing context:
         # a failed lazy builder must not discard the user's remembered bucket.
-        self._ensure_tab_built(index)
+        # The switch restores the page itself (``_after_switch``).
+        self._ensure_tab_built(index, visit=True)
         previous_index = self.content_stack.currentIndex()
         if previous_index >= 0:
             self._capture_tab_view_state(previous_index)
