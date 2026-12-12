@@ -174,8 +174,8 @@ Steps
      `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measured (13.3 to 13.5, landed).
 9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). Every new control
    lands once, in its mode's bucket map (`ui/studio/schema.py`, `spec_properties`). The controls:
-   - Waveform's Sensitivity, its stream (the whole ribbon's travel: speed and acceleration, like Bubble's and Extruded
-     Bubble's stream) and Auto-Zoom (section 9, "Waveform configuration").
+   - Waveform's Sensitivity and Auto-Zoom (section 9, "Waveform configuration"; its stream, the whole ribbon's travel,
+     landed 12 Dec).
    - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
    - Bubble's brightness headroom (item 8b's Bubble box) and outline thickness (QoL list).
    - The Keep View / Save Camera ruling and Oscilloscope legibility (item 9).
