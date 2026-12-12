@@ -714,20 +714,22 @@ Checklist
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, midday; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
-  then a `--no-ff` merge by the lead's clerk (Sonnet, mechanical only):
-  - step 9's Waveform stream (the Opus helper, branch `worktree-agent-a777d9c7e514d5098`): built and proven
-    byte-identical with equal ends (ceiling 3.0, the history ring's limit; the follower on `power` spread over .05-.65).
-    The lead's A/B against main failed the look: a varying speed stretched the laid waveform (crowded crests when slow,
-    arcs past the frame when fast), since the head's phase runs in time. Being fixed: the head's phase rate scales with
-    speed / low, so crest spacing holds and the ribbon travels faster; heights proven within main's. Then a Sonnet High
-    audit and the clerk's merge.
+  then a `--no-ff` merge by the lead's clerk (mechanical only):
+  - step 9's Waveform stream (its worktree is listed by `tools/agent_handover.py`): built to its box's design with the
+    head-rate fix (the laid head wave advances at speed / quiet end, so crests keep the quiet end's spacing; equal ends
+    byte-identical; ends 0.4-3.0, 3.0 being the history ring's ceiling). The lead's look passes: 1.6 -> 3.0 reads as the
+    same ribbon as equal ends 1.6, travelling faster (`visualizers/waveform_ribbon/stream/20261212_ab_head_rate`).
+    The earlier main reference ran at the Dashboard profile's own 2.27, so it was never like for like. In audit, then
+    the clerk's merge.
+  - the eight reds left on main by 13.6's merge (two test doubles lack the new `pointer_moved` signal; one source-text
+    check went stale): being fixed on their own branch, tests only.
 
   After each merge, retire the builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
-- The lead, next, in order (5-hour window at 75 % at midday: one working helper at a time until it resets):
-  1. Step 9's Waveform stream, built to the lead's design in its box (one helper, Opus, after the clerk; the lead
-     reviews the diff and judges the WebPs), then Sensitivity and Auto-Zoom; 8.W beside them. 8.V's present request
+- The lead, next, in order:
+  1. Step 9's Waveform stream: its audit's findings, then the merge; then Sensitivity and Auto-Zoom (the same
+     Waveform files, after the merge); 8.W beside them. 8.V's present request
      is Qt's own (off limits).
   2. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
      x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and 8.C's 4K
@@ -3144,6 +3146,12 @@ Other lead runs:
   `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` (recorded measurements: its section 8); motion targets and recorded
   bake-off `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` section 5.1.
 - Keep C-primary elastic response and A's accumulated twisting.
+- [ ] **Slow streams throw tall arcs past the frame's top (side defect, 12 Dec).** At a constant 0.8 (equal ends, the
+  former code path) the ribbon reaches the frame's top row at 4K; at 1.6 it stays more than 600 px below it
+  (`display/d1_run/20261212_wf_stream_eq08` against `20261212_wf_stream_eq16`, recorded music). Stream Speed's quiet end
+  goes down to 0.4, so the Studio reaches it. First find why a slower history throws taller arcs (denser knots under
+  the same swell, or the framed camera's vertical fit), then fix it at that owner, with a negative control at 0.4 and
+  0.8 on recorded music.
 
 #### Operator-selected recovery baseline (3 Nov)
 
