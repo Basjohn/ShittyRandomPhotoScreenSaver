@@ -269,15 +269,16 @@ Checklist
       record of GUI-thread costs each called fixed (R-104, R-262, R-267; operator, 12 Dec: "every time it has
       supposedly been fixed"). Equal holds in Sphere and Neon Lake without a gap do not clear it: a hold is not GUI
       time.
-  - Not sampled, by design. The operator's rule (29 Sep, `046862cf3`): startup and teardown are lifecycle windows, not
-    stall points.
-    - Since L1 (5 Dec), the window spans the whole Settings session: it opens at the start
-      (`engine/settings_session.py:1215`) and closes at the replacement's reveal.
-    - Inside it the stall sampler (`core/performance/gui_stall_sampler.py`) stays silent. That keeps teardown spikes
-      and the parked Visualizer's stopped wakes out of the warnings. The rule and its suppression stay.
-    - Its cost: no GUI stall during a Settings or Studio session has been sampled, so a Feeds stall there could not
-      show after any of its fixes.
-  - Attribute before any fix, without touching the rule:
+  - Why no stall stack exists (read from source, 12 Dec, corrected the same day):
+    - The opt-in stall sampler (`core/performance/gui_stall_sampler.py`, `--gui-stall-stacks`) is fed only by
+      Visualizer GUI wakes. A Settings session parks the Visualizer, so the sampler hears nothing and goes idle after
+      2 s. No GUI stall during a Settings or Studio session has been sampled, so a Feeds stall there could not show
+      after any of its fixes.
+    - The lifecycle window is not involved. The operator's rule (29 Sep, `046862cf3`: startup and teardown are not
+      stall points) opens it only on the legacy Settings route (Diagnostic builds, `engine/engine_handlers.py:341`)
+      and when a session's close rebuilds the displays (`engine/settings_session.py:1215`). The session route opens
+      none. The rule and its suppression stay as they are.
+  - Attribute before any fix, without touching that rule:
     - The sampler's owner gains an opt-in heartbeat for attribution runs only: the GUI thread's stack when it misses
       its heartbeat by over 150 ms, and the stall's length. It writes its own log and never warns or counts.
     - Then, on the hidden harness: Waveform three times with Feeds on and three times with every Feeds widget off;
