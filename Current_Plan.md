@@ -191,13 +191,11 @@ Steps
     mocks are the bar and this check is particularly harsh when it comes to fidelity"). Every part of the mock at its
     fidelity or better; a part short of the bar stays open with the lead's record of what was built and tried, and only
     the operator closes it below the bar.
-11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, and the pause UI of 11 Dec (the
-    overlay control glyphs with their theme roles, the PAUSED indicator's look, Accessibility PAUSE with AUTO-PAUSE;
-    boxes in the QoL round, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`). Operator, 29 Nov: as much as
-    possible lands before the new modes, because each new mode holds whole cycles on its own. Before its first new
-    pause reason, the Settings exit-reveal lift (`engine/display_manager.py`) stops fading PAUSED out at Settings close
-    while another reason holds (the pause audit, 12 Dec; latent until then). 8.19 Decay wobble
-    (operator-gated) lands after it and before step 12.
+11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, and the overlay control glyphs of 11 Dec
+    with their theme roles (box in the QoL round, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`; the
+    pause settings and AUTO-PAUSE moved to 13.6, operator 12 Dec). Operator, 29 Nov: as much as possible lands before
+    the new modes, because each new mode holds whole cycles on its own. 8.19 Decay wobble (operator-gated) lands after
+    it and before step 12.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is a
     large task. N6.7's harness (item 8b) comes first, as Melt Pool's own primitive.
 13. **Studio return exit, hidden work and the one pause owner** (operator, 11 Dec; first in the run order): the
@@ -275,6 +273,21 @@ Checklist
   - A family enabled while its display is suspended runs until the next edge: it is admitted suspended.
   - Proof breadth: only Feeds' fetches are counted in a test; the other six families are checked bound (by AST), and
     Weather's refresh at resume (its startup-refresh timer) has no test.
+- [ ] 13.6 The pause settings and AUTO-PAUSE (operator, 12 Dec: "auto-pause and pause settings is best brought
+  forward"; from the QoL round; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 5, 9, 10).
+  After 13.5, by the same helper. The overlay control glyphs stay in step 11.
+  - [ ] First, before the first new pause reason: the Settings exit-reveal lift (`engine/display_manager.py`) stops
+    fading PAUSED out at Settings close while another reason holds (the pause audit, 12 Dec; latent until then).
+  - [ ] **The PAUSED indicator's look** (decision 5): text at 80 %, a rounded white border at 80 %, its thickness by
+    resolution (6 px at 1080, 8 at 1440, 12 at 2160; one binding on the display's height, so no static fallback is
+    needed). The look comes from the role `overlay.paused`, defaulting to it.
+  - [ ] **Accessibility: a PAUSE section** (decision 10): the indicator's border (on/off, thickness with Scale With
+    Resolution or a fixed size, colour, opacity, radius), font, font size, colour and Paused Opacity. Defaults are the
+    look above; rows hide by condition. The user's values beat the theme role.
+  - [ ] **AUTO-PAUSE, default OFF** (decision 9): after N minutes; after N minutes without input movement; on a display
+    disconnecting. Each trigger's minutes show only when it is on. The time checks ride the existing rotation tick, the
+    idle stamp is taken per move, and the disconnection uses the reconcile's `screenRemoved` and topology-loss edges, so
+    no new timer and Linux works. Every trigger goes through the one pause owner.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -642,9 +655,10 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s, then 13.5), then step
-  9's controls, then step 8's 8.W and 8.V with step 6 beside them. The lead owns checkpoints and dispatch (roster and
-  audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s, 13.5, then 13.6's
+  pause settings and AUTO-PAUSE), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
+  takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
+  checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
@@ -1816,16 +1830,6 @@ Checklist
     defaulting to today's look.
   - Background-aware colour last and optional (once per image on the decode path; omitted if it costs anything
     recurring).
-- [ ] **The PAUSED indicator's look** (decision 5): text at 80 %, a rounded white border at 80 %, its thickness by
-  resolution (6 px at 1080, 8 at 1440, 12 at 2160; one binding on the display's height, so no static fallback is
-  needed). The look comes from the role `overlay.paused`, defaulting to it.
-- [ ] **Accessibility: a PAUSE section** (decision 10): the indicator's border (on/off, thickness with Scale With
-  Resolution or a fixed size, colour, opacity, radius), font, font size, colour and Paused Opacity. Defaults are the
-  look above; rows hide by condition. The user's values beat the theme role.
-- [ ] **AUTO-PAUSE, default OFF** (decision 9): after N minutes; after N minutes without input movement; on a display
-  disconnecting. Each trigger's minutes show only when it is on. The time checks ride the existing rotation tick, the
-  idle stamp is taken per move, and the disconnection uses the reconcile's `screenRemoved` and topology-loss edges, so
-  no new timer and Linux works. Every trigger goes through the one pause owner.
 
 - [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
   must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
