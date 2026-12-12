@@ -32,7 +32,7 @@ from core.settings.visualizer_mode_settings import (
 )
 from core.settings.visualizer_presets import get_custom_preset_index, get_preset_names
 from ui.studio.registry import create_adapter, has_studio
-from ui.studio.schema import CHOICE, QUIET_PEAK, SCALAR, SWITCH, condition_hidden
+from ui.studio.schema import CHOICE, RANGE, SCALAR, SWITCH, condition_hidden
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
@@ -129,7 +129,7 @@ def test_every_spec_control_keeps_its_instrument_range_choices_and_condition(mod
         whole = [p for p in props if len(p.path) == 1]
         if isinstance(control, (Slider, Range, Toggle, Choice)):
             (prop,) = whole
-            expected = {Range: QUIET_PEAK, Toggle: SWITCH, Choice: CHOICE}
+            expected = {Range: RANGE, Toggle: SWITCH, Choice: CHOICE}
             kind = next((k for k in expected if isinstance(control, k)), None)
             if kind is not None:
                 assert prop.instrument == expected[kind], control.key

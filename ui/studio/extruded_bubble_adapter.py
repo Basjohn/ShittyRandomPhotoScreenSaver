@@ -29,7 +29,7 @@ from ui.studio.exact_replay import PassRestart
 from ui.studio.registry import studio_title
 from ui.studio.adapter import REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.schema import (
-    QUIET_PEAK, SCALAR, CardSpec, SceneObject, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
+    RANGE, SCALAR, CardSpec, SceneObject, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, place_groups,
     settings_label, spec_properties,
 )
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
@@ -80,9 +80,6 @@ _ROW_ICONS = {"light_type": "sun", "light_strength": "sun", "light_colour": "col
               "breathing": "height", "haze": "cloud", "water_colour": "drop", "clarity": "material",
               "camera_fov": "lens", "exposure": "sun", "focus": "lens"}
 _GROUP_ICONS = {PATH_GROUP: "move", "View": "view"}
-# Ranges the operator asked to author as one two-handle range slider (22 Nov / 1B.10a), not a Quiet|Peak pair.
-_RANGE_HANDLES = {PREFIX + key: {"range_handles": True}
-                  for key in ("stream_speed", "particle_reactivity", "microbubble_reactivity")}
 _AXES = ("X", "Y", "Z")
 
 
@@ -177,7 +174,7 @@ def build_schema() -> StudioSchema:
     camera_nav = framed.camera_navigation(MODE, PREFIX)
     view_axes = (camera_nav.orbit_h, camera_nav.orbit_v, camera_nav.dolly, camera_nav.pan_x, camera_nav.pan_y)
     props = spec_properties(spec, PREFIX, buckets=_BUCKET_WORKSPACE, fallback="look", priority=_PRIORITY,
-                            icons=_ROW_ICONS, own={axis.key for axis in view_axes}, overrides=_RANGE_HANDLES,
+                            icons=_ROW_ICONS, own={axis.key for axis in view_axes},
                             expand={ScenePath: _path_rows, SceneCameraPosition: _camera_position_rows,
                                     Triangle: _triangle_rows})
     placed: dict[str, list[str]] = {w[0]: [] for w in _WORKSPACES}
@@ -782,7 +779,7 @@ class ExtrudedBubbleStudioAdapter(StudioModeAdapter):
         side = 1 if int(endpoint) else 0
         for _role, prop_id in card.roles:
             prop = self.schema().find(prop_id)
-            if prop.instrument == QUIET_PEAK and prop.path[0] in view:
+            if prop.instrument == RANGE and prop.path[0] in view:
                 pair = list(view[prop.path[0]])
                 view[prop.path[0]] = [pair[side], pair[side]]
         frame = evaluator.restyle(view)

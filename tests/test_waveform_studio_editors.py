@@ -404,7 +404,7 @@ def test_preset_tiles_render_once_per_starting_point_and_stay_idle(studio, monke
     surface.pump(10)
     assert len(requests) == len(presets)
     # A live drag renders no tiles; its commit re-renders each tile once.
-    prop = next(p for p in controller.session.schema.properties if p.group == group and p.instrument == "quiet_peak")
+    prop = next(p for p in controller.session.schema.properties if p.group == group and p.instrument == "range")
     controller.bridge.beginEdit(prop.id, prop.label)
     controller.bridge.previewValue(prop.id, 1, prop.maximum)
     surface.pump(5)
@@ -589,7 +589,7 @@ def test_world_cards_render_per_commit_follow_the_edited_lane_and_rest_idle(stud
     surface.pump(10)                                        # at rest: nothing new
     assert len(requests) == len(rendered)
     # Editing the Quiet lane of a Mist value moves the Mist card to that lane; the commit re-renders once.
-    density = next(p for p in schema.properties if p.group == "Mist" and p.instrument == "quiet_peak")
+    density = next(p for p in schema.properties if p.group == "Mist" and p.instrument == "range")
     bridge.beginEdit(density.id, density.label)
     bridge.previewValue(density.id, 0, density.maximum)
     surface.pump(4)

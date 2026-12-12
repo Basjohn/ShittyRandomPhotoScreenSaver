@@ -186,29 +186,19 @@ def test_uniforms_read_each_layer_travel():
 
 
 # ---------------------------------------------------------------------------------------------------- Studio
-def test_studio_draws_the_three_motion_ranges_as_range_sliders_only():
+def test_studio_motion_section_holds_the_speed_ranges_and_drift_as_range_rows():
     from core.settings.visualizer_mode_settings import Range
     from ui.studio.extruded_bubble_adapter import build_schema
-    from ui.studio.schema import QUIET_PEAK
+    from ui.studio.schema import RANGE
     schema = build_schema()
     motion = {bucket.key: bucket.title for bucket in _spec().buckets}["motion"]
-    handles = {p.id for p in schema.properties if p.range_handles}
-    assert handles == {PREFIX + "stream_speed", *LAYERS}
-    for prop in schema.properties:
-        if prop.id in handles:
-            assert prop.instrument == QUIET_PEAK and prop.group == motion
+    wanted = {PREFIX + "stream_speed", *LAYERS, PREFIX + "drift"}
+    rows = {p.id: p for p in schema.properties if p.group == motion}
+    assert wanted <= set(rows)
+    assert all(rows[key].instrument == RANGE for key in wanted)
+    # Every spec Range is a range row, one instrument in every section (no Quiet/Peak selector left beside it).
     ranges = {c.key for c in _spec().controls if isinstance(c, Range)}
-    assert ranges - handles                                   # the other Ranges keep the Quiet/Peak selector
-    assert {p.id for p in schema.properties if p.group == motion} >= handles | {PREFIX + "drift"}
-
-
-def test_range_handles_belong_to_quiet_peak_pairs_only():
-    from ui.studio.schema import QUIET_PEAK, SCALAR, StudioProperty
-    StudioProperty(id="a", path=("a",), label="A", workspace="w", group="g", instrument=QUIET_PEAK,
-                   range_handles=True)
-    with pytest.raises(ValueError):
-        StudioProperty(id="a", path=("a",), label="A", workspace="w", group="g", instrument=SCALAR,
-                       range_handles=True)
+    assert all(p.instrument == RANGE for p in schema.properties if p.id in ranges)
 
 
 # ------------------------------------------------------------------------------------ the Studio's range slider
@@ -281,3 +271,63 @@ def test_dragging_the_quiet_handle_past_the_loud_one_stops_at_it_in_one_edit(eb_
     # The quiet end stopped at the loud one; the loud end did not move (unclamped, the stored pair is re-sorted and
     # the loud end takes the dragged value: the negative control of the clamp).
     assert after_high == pytest.approx(high) and after_low == pytest.approx(high)
+
+
+def _fields(surface, key):
+    from tests.test_studio_drag_coalescing import _named, _visible
+    fields = {int(f.property("endpoint")): f for f in _named(surface.host.root, "sliderValueField")
+              if _visible(f) and f.property("propId") == key}
+    assert set(fields) == {0, 1}, key
+    return fields
+
+
+@pytest.mark.parametrize("direction", (-1, 1), ids=("left_takes_quiet", "right_takes_loud"))
+def test_stacked_handles_are_both_reachable_and_the_fields_follow(eb_studio, direction):
+    """Particle Reactivity's handles share one point at its default; a drag's direction picks the handle. With the
+    tie broken by nearness alone (the high handle always wins), the leftward drag moves the loud end and stops at the
+    quiet one, so the left case fails: its negative control."""
+    from tests.test_studio_drag_coalescing import _Mouse
+    controller, surface, store = eb_studio
+    key = LAYERS[0]
+    low, high = (float(v) for v in store.values[key])
+    assert low == high                                       # the default stacks the handles
+    slider = _range_slider(controller, surface, key)
+    lo, hi, width = float(slider.property("from")), float(slider.property("to")), float(slider.width())
+    start = (7 + (width - 14) * (low - lo) / (hi - lo)) / width
+    target = start + direction * 0.25
+    fields = _fields(surface, key)
+    mouse = _Mouse(surface, slider)
+    mouse.press(start)
+    for step in range(1, 7):
+        mouse.move(start + (target - start) * step / 6)
+        surface.pump()
+    moved = 0 if direction < 0 else 1
+    dragged = float(slider.property("dragValue"))
+    assert int(slider.property("active")) == moved
+    assert fields[moved].property("display") == f"{dragged:.2f}"         # the field follows the handle at once
+    assert fields[1 - moved].property("display") == f"{(low, high)[1 - moved]:.2f}"
+    mouse.release(target)
+    surface.pump(3)
+    after = [float(v) for v in store.values[key]]
+    assert after[1 - moved] == pytest.approx((low, high)[1 - moved])  # the other end stayed
+    assert (after[moved] - (low, high)[moved]) * direction > 0.1        # the picked end went the drag's way
+    fields = _fields(surface, key)
+    assert [fields[i].property("display") for i in (0, 1)] == [f"{v:.2f}" for v in after]
+
+
+def test_no_row_label_in_any_extruded_bubble_section_is_cut(eb_studio):
+    """Every inspector row of every workspace, opened in turn: no label elides (a long one wraps inside the label
+    column). With the wrap removed (one line, elided), Microbubble Reactivity is cut: the negative control."""
+    from tests.test_studio_drag_coalescing import _named, _visible
+    controller, surface, _store = eb_studio
+    seen, cut = set(), set()
+    for prop in controller.session.schema.properties:
+        controller.bridge.revealProperty(prop.id, 0)
+        surface.pump(2)
+        for label in _named(surface.host.root, "rowLabel"):
+            if _visible(label) and label.property("text"):
+                seen.add(label.property("text"))
+                if label.property("truncated"):
+                    cut.add(label.property("text"))
+    assert "Microbubble Reactivity" in seen
+    assert not cut, sorted(cut)

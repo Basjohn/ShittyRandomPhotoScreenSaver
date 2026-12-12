@@ -20,11 +20,11 @@ SCALAR = "scalar"            # one bounded number: compact slider + exact entry
 COUNT = "count"              # small integer count: segmented 1..N
 SWITCH = "switch"            # boolean
 CHOICE = "choice"            # categorical: chips
-QUIET_PEAK = "quiet_peak"    # two response endpoints of ONE quantity: Quiet|Peak A/B selector + one slider
+RANGE = "range"              # two response endpoints of ONE quantity, low <= high: one two-handle range slider
 COLOUR = "colour"            # display swatch + exact hex entry
 GRADIENT = "gradient"        # ordered colour nodes [[position, rgb], ...]: draggable strip + picker
 SHAPE = "shape"              # a node curve with its frequency lanes on one canvas (``ShapeSpec``)
-INSTRUMENTS = frozenset({SCALAR, COUNT, SWITCH, CHOICE, QUIET_PEAK, COLOUR, GRADIENT, SHAPE})
+INSTRUMENTS = frozenset({SCALAR, COUNT, SWITCH, CHOICE, RANGE, COLOUR, GRADIENT, SHAPE})
 
 Path = tuple  # (settings_key, *index)
 
@@ -45,12 +45,6 @@ class StudioProperty:
     units: str = ""
     choices: tuple[str, ...] = ()
     tooltip: str = ""
-    # QUIET_PEAK only: what the two endpoints mean, in plain words.
-    quiet_meaning: str = "Quiet music"
-    peak_meaning: str = "Loud music"
-    # QUIET_PEAK only: drawn as one two-handle range slider (Settings' RangeSlider UX) instead of the Quiet|Peak
-    # selector. Opt-in per control by the adapter; the value, endpoints and admission stay the QUIET_PEAK's.
-    range_handles: bool = False
     # Scene object ids (from the adapter) this property affects; empty = global.
     targets: tuple[str, ...] = ()
     # Shown only when the scene object with this id is selected (per-object inspector).
@@ -86,12 +80,10 @@ class StudioProperty:
             raise ValueError(f"Unknown Studio instrument {self.instrument!r} for {self.id}")
         if not self.path or not isinstance(self.path[0], str):
             raise ValueError(f"Studio property {self.id} needs a settings-key path")
-        if self.instrument in (SCALAR, QUIET_PEAK, COUNT) and not self.minimum <= self.maximum:
+        if self.instrument in (SCALAR, RANGE, COUNT) and not self.minimum <= self.maximum:
             raise ValueError(f"Studio property {self.id} has inverted bounds")
         if self.instrument == CHOICE and not self.choices:
             raise ValueError(f"Studio choice {self.id} declares no choices")
-        if self.range_handles and self.instrument != QUIET_PEAK:
-            raise ValueError(f"Studio property {self.id} draws range handles but is no Quiet/Peak pair")
 
 
 @dataclass(frozen=True)
@@ -535,7 +527,7 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
                                             **{**common, "priority": common["priority"] + index, "icon": ""}))
             continue
         if isinstance(control, (Range, Slider)):
-            row = dict(instrument=QUIET_PEAK if isinstance(control, Range) else SCALAR, minimum=control.low,
+            row = dict(instrument=RANGE if isinstance(control, Range) else SCALAR, minimum=control.low,
                        maximum=control.high, decimals=slider_decimals(control),
                        units="" if control.percent else control.suffix, integer=control.integer)
         elif isinstance(control, Toggle):
@@ -568,7 +560,7 @@ __all__ = [
     "RESPONSE_PANEL", "WorkspaceColumn",
     "CardSpec", "GRADIENT", "LifecycleSpec", "StudioPreset",
     "ResponseCell", "ResponseSource", "ResponseTarget", "StudioResponse",
-    "CHOICE", "COLOUR", "COUNT", "INSTRUMENTS", "QUIET_PEAK", "SCALAR", "SHAPE", "SHAPE_BANDS", "SHAPE_BLEND",
+    "CHOICE", "COLOUR", "COUNT", "INSTRUMENTS", "RANGE", "SCALAR", "SHAPE", "SHAPE_BANDS", "SHAPE_BLEND",
     "SWITCH", "SceneObject", "ShapeLayout", "ShapeSpec", "StudioAction", "StudioProperty", "StudioSchema",
     "Workspace", "choice_entries", "condition_hidden", "control_available", "control_bucket", "control_condition",
     "control_label", "control_tooltip", "place_groups", "settings_label", "slider_decimals", "spec_properties",

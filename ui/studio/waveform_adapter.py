@@ -23,7 +23,7 @@ from ui.studio.adapter import (
 from ui.studio import clip_loop, framed
 from ui.studio.exact_replay import ExactReplay
 from ui.studio.schema import (
-    CHOICE, COLOUR, COUNT, GRADIENT, QUIET_PEAK, SCALAR, CardSpec, LifecycleSpec, SceneObject,
+    CHOICE, COLOUR, COUNT, GRADIENT, RANGE, SCALAR, CardSpec, LifecycleSpec, SceneObject,
     RESPONSE_PANEL, StudioPreset, StudioProperty, StudioSchema, Workspace, WorkspaceColumn, settings_label,
     spec_properties,
 )
@@ -1087,7 +1087,7 @@ class WaveformStudioAdapter(StudioModeAdapter):
         view = dict(values)
         endpoint = 1 if int(endpoint) else 0
         for prop in self.schema().properties:
-            if prop.group == group and prop.instrument == QUIET_PEAK and len(prop.path) == 1 and prop.path[0] in view:
+            if prop.group == group and prop.instrument == RANGE and len(prop.path) == 1 and prop.path[0] in view:
                 pair = list(view[prop.path[0]])
                 view[prop.path[0]] = [pair[endpoint], pair[endpoint]]
         for key in ("sparks_enabled", "strands_enabled"):       # the card is about the world, not the emitters

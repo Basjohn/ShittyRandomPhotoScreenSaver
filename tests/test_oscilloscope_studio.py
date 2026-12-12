@@ -179,7 +179,7 @@ def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
     carry the registry's stored values, colours have an opacity row exactly where the registry stores alpha, and
     every row keeps the registry's condition (Phase Delay only for Phase, the graticule colour only with a scale)."""
     from ui.studio.schema import control_condition
-    from ui.studio.schema import QUIET_PEAK
+    from ui.studio.schema import RANGE
     schema = build_schema()
     for control in spec().body_controls:
         prop = schema.find(control.key)
@@ -194,7 +194,7 @@ def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
             assert prop.instrument == "colour"
             assert any(p.path == (control.key, 3) for p in schema.properties) == bool(control.alpha)
         assert prop.when == control_condition(control), control.key
-    assert not any(p.instrument == QUIET_PEAK for p in schema.properties)
+    assert not any(p.instrument == RANGE for p in schema.properties)
     assert not OscilloscopeStudioAdapter().capabilities().as_map()["camera"]
     with pytest.raises(KeyError):
         schema.admit("not_an_oscilloscope_key", 1, 0)

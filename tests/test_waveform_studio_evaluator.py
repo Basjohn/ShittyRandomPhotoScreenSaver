@@ -159,7 +159,7 @@ def test_adapter_schema_is_derived_from_the_canonical_registry():
     ranges = {c.key for c in spec.controls if isinstance(c, Range)}
     by_id = {p.id: p for p in schema.properties}
     assert ranges <= set(by_id)
-    assert all(by_id[key].instrument == "quiet_peak" for key in ranges)     # A/B endpoints, not range sliders
+    assert all(by_id[key].instrument == "range" for key in ranges)     # two ends of one quantity: one range row each
     assert {w.id for w in schema.workspaces} == {"composition", "reactivity", "appearance", "world"}
     assert not [p.id for p in schema.properties if p.instrument == "scalar" and p.path[0] in ranges]
 
@@ -213,7 +213,7 @@ def test_world_and_reaction_headline_controls_lead_open_groups():
     from ui.studio.waveform_adapter import HEADLINE_FLOOR
     headline = [f"waveform_ribbon_{key}" for key in HEADLINE_FLOOR if f"waveform_ribbon_{key}" in by_id]
     assert len(headline) >= 4 and first_rows("Floor", len(headline)) == headline
-    assert by_id["waveform_ribbon_fog_density"].instrument == "quiet_peak"
+    assert by_id["waveform_ribbon_fog_density"].instrument == "range"
     mode = by_id.get("waveform_ribbon_reaction_mode")
     if mode is None:
         pytest.skip("reaction mode not in this registry revision")

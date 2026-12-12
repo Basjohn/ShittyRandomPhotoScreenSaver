@@ -11,9 +11,9 @@ entire historical EB recovery or permission to retune accepted materials, popula
 
 ## Evidence and its limits
 
-Source baseline: `fa36022ccc8fe1c766cbbcf16f0cb46314f5f187`. No product code, settings or presets changed during assessment.
-One Sol High read-only audit independently traced free-chain visibility and ray response. Findings below distinguish
-source-established behavior, measured replay and hypotheses requiring further reproduction.
+Source baseline: `fa36022ccc8fe1c766cbbcf16f0cb46314f5f187`. No product code, settings or presets changed during
+assessment. One Sol High read-only audit independently traced free-chain visibility and ray response. Findings below
+distinguish source-established behavior, measured replay and hypotheses requiring further reproduction.
 
 Recorded baseline: `logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl`, SHA256
 `92408f4f995713eb23ce426b94b614b27eedbe89326056636047805e5337fc01`.
@@ -30,8 +30,8 @@ Evidence under `tmp/eb_assessment_20261028/`:
   fully visible, ordinary stable IDs exclude cluster members, leaving/popping identities and discontinuous births.
   Forming cohorts are reported separately. Samples are consecutive ID/time observations, not independent actors.
 - `projection_summary.json`: current production camera calculations across five aspect ratios.
-- `p8_pixels/`: 12 production-host offscreen frames at 960×540 over 3–5 seconds, contact sheet and silent GIF.
-  This establishes current captured pixels; 6 fps is **not** a gentle-fade, native cadence or performance acceptance gate.
+- `p8_pixels/`: 12 production-host offscreen frames at 960×540 over 3–5 seconds, contact sheet and silent GIF. This
+  establishes current captured pixels; 6 fps is **not** a gentle-fade, native cadence or performance acceptance gate.
 
 Replay used existing recorded post-DSP features. It is not a new live capture or PCM sensitivity reanalysis.
 The three-second motion sample cannot establish response over all songs, pause/resume or extended held passages.
@@ -238,13 +238,12 @@ and solver) and `cloud_travel` / `cloud_speed` with `cloud_travel_high` / `cloud
 `STEP_FLOATS` is 32. A family's zero-gain lifetime is counted in its own layer's travel.
 
 **Migration.** Stream Speed admits a stored `[quiet, peak]` unchanged (sorted and clamped to 0..1 as before) and a
-stored single number as equal ends (`scalar`). The Studio's old Quiet / Peak rows edited the same stored pair endpoint
-by endpoint, so no stored key moves. The two new keys are filled in presets only by
+stored single number as equal ends (`scalar`). The Studio's range slider edits the same stored pair endpoint by
+endpoint, so no stored key moves. The two new keys are filled in presets only by
 `tools/visualizer_preset_repair.py --repair-all`.
 
-**Studio.** Stream Speed, Particle Reactivity and Microbubble Reactivity are one two-handle range slider each
-(`StudioProperty.range_handles`, `Docs/Reference/Visualizer_Studio.md`); Extruded Bubble's other Ranges keep the
-Quiet / Peak selector. Motion is a column of the Bubbles workspace.
+**Studio.** Every Range, Drift and the three speed ranges included, is one two-handle range slider (the Studio's
+`RANGE` instrument, `Docs/Reference/Visualizer_Studio.md`). Motion is a column of the Bubbles workspace.
 
 ## 1.3 Framed viewport behavior
 

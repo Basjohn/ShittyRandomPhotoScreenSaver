@@ -213,7 +213,7 @@ def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
     """Every slider is one bounded scalar (Neon Lake has no quiet/peak interval: no ``Range`` control), switches,
     choices with the registry's stored values, colours with an opacity row where the registry stores alpha."""
     from ui.studio.schema import control_condition
-    from ui.studio.schema import QUIET_PEAK
+    from ui.studio.schema import RANGE
     schema = build_schema()
     view = {a.key for a in (lambda n: (n.orbit_h, n.orbit_v, n.dolly, n.pan_x, n.pan_y))(
         NeonLakeStudioAdapter().navigation())}
@@ -233,7 +233,7 @@ def test_instruments_bounds_choices_and_conditions_come_from_the_registry():
             assert any(p.path == (control.key, 3) for p in schema.properties) == bool(control.alpha)
         if control.key not in view:
             assert prop.when == control_condition(control), control.key
-    assert not any(p.instrument == QUIET_PEAK for p in schema.properties)
+    assert not any(p.instrument == RANGE for p in schema.properties)
     # The live view (the framed camera's navigation keys) is preview-only, in its own group.
     in_view = [p for p in schema.properties if p.group == VIEW_GROUP]
     assert {p.id for p in in_view} == view and all(p.view_pose for p in in_view)

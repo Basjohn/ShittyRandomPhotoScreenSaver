@@ -292,11 +292,9 @@ Rectangle {
         objectName: "valueSlider"
         property string propId: ""
         property string label: ""
-        property int endpoint: 0
         property real from: 0
         property real to: 1
         property real value: 0
-        property real ghost: NaN          // the other endpoint of a quiet/peak pair, drawn as a marker
         property bool integer: false
         property int decimals: 2
         property real dragValue: 0
@@ -315,7 +313,7 @@ Rectangle {
             var s = integer ? 1 : (to - from) / (coarse ? 10 : 100)
             var next = Math.max(from, Math.min(to, value + sign * s))
             if (toolName !== "") studio.setBrushValue(toolName, next)
-            else studio.commitValue(propId, endpoint, next)
+            else studio.commitValue(propId, 0, next)
         }
         implicitHeight: 22
         activeFocusOnTab: true
@@ -333,12 +331,6 @@ Rectangle {
                     GradientStop { position: 1.0; color: shell.cAccent }
                 }
             }
-        }
-        Rectangle {                        // ghost of the other endpoint
-            visible: !isNaN(vs.ghost)
-            x: 7 + (vs.width - 14) * vs.frac(vs.ghost) - 1
-            anchors.verticalCenter: parent.verticalCenter
-            width: 2; height: 12; color: shell.cOutline
         }
         Rectangle {                        // knob halo while hovered / dragged
             x: 7 + (vs.width - 14) * vs.frac(vs.shown) - width / 2
@@ -376,13 +368,13 @@ Rectangle {
                 vs.dragValue = vs.valueAt(mouse.x)
                 if (vs.toolName !== "") { studio.setBrushValue(vs.toolName, vs.dragValue); return }
                 studio.beginEdit(vs.propId, vs.label)
-                studio.previewValue(vs.propId, vs.endpoint, vs.dragValue)
+                studio.previewValue(vs.propId, 0, vs.dragValue)
             }
             onPositionChanged: function(mouse) {
                 if (!pressed) return
                 vs.dragValue = vs.valueAt(mouse.x)
                 if (vs.toolName !== "") { studio.setBrushValue(vs.toolName, vs.dragValue); return }
-                studio.previewValue(vs.propId, vs.endpoint, vs.dragValue)
+                studio.previewValue(vs.propId, 0, vs.dragValue)
             }
             onReleased: if (vs.toolName === "") studio.endEdit()
             onCanceled: if (vs.toolName === "") studio.cancelEdit()
@@ -538,14 +530,21 @@ Rectangle {
         C.ToolTip.delay: 300
     }
 
+    // A row's label in the 118 px label column. A label longer than the column wraps onto a second line (at a word
+    // boundary where it can) rather than eliding: no label is cut while two lines hold it. A row sizes itself to
+    // its label with rowHeight(label, minimum), so the column and every slider stay aligned.
     component RowLabel: Text {
         id: rowLabel
         property string tip: ""
         property string icon: ""          // a canonical glyph before the label (mock), when the row has one
+        objectName: "rowLabel"
         leftPadding: icon !== "" ? 22 : 0
         color: shell.cDim
         font.pixelSize: shell.fontBase - 1
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
         elide: Text.ElideRight
+        lineHeight: 0.95
         width: 118
         verticalAlignment: Text.AlignVCenter
         StudioIcon { visible: rowLabel.icon !== ""; name: rowLabel.icon; width: 15; height: 15; stroke: 1.6
@@ -732,7 +731,8 @@ Rectangle {
         spacing: 6
         Row {
             spacing: 8
-            RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: 22; width: 118 }
+            RowLabel { id: gradientLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
+                       height: shell.rowHeight(gradientLabel, 22) }
             Text { anchors.verticalCenter: parent.verticalCenter; text: gr.shown.length + " / " + Math.round(row.max) + " nodes"
                    color: shell.cDim; font.pixelSize: shell.fontBase - 2 }
         }
@@ -2079,6 +2079,8 @@ Rectangle {
         Accessible.name: (spec.title || "") + " schematic"
     }
 
+    function rowHeight(label, minimum) { return Math.max(minimum, Math.ceil(label.implicitHeight) + 2) }
+
     // A dashboard panel's title bar (mock): accent icon, title, a dim subtitle after a dash.
     component PanelHeader: Item {
         property string icon: ""
@@ -2178,7 +2180,7 @@ Rectangle {
                     property var rowData: modelData
                     sourceComponent: {
                         switch (modelData.instrument) {
-                        case "quiet_peak": return modelData.rangeHandles ? rangeDelegate : quietPeakDelegate
+                        case "range": return rangeDelegate
                         case "switch": return switchDelegate
                         case "choice": return choiceDelegate
                         case "count": return countDelegate
@@ -2211,8 +2213,9 @@ Rectangle {
         property var row
         readonly property var rowActions: row.actions || []
         spacing: 8
-        height: 28
-        RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: parent.height }
+        height: shell.rowHeight(scalarLabel, 28)
+        RowLabel { id: scalarLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
+                   height: parent.height }
         ValueSlider {
             id: scalarSlider
             width: parent.width - 118 - 72 - 16 - shell.rowActionSlots * 30
@@ -2233,65 +2236,6 @@ Rectangle {
                                      + (modelData.tooltip !== "" ? "
 " + modelData.tooltip : "")
                                      onClicked: studio.runAction(modelData.id) }
-        }
-    }
-
-    // Two response endpoints of ONE quantity: pick Quiet or Peak, edit that one, see the other as a ghost.
-    component QuietPeakRow: Column {
-        id: qp
-        property var row
-        property int endpoint: 0
-        readonly property var pair: studio.values[row.id] || [row.min, row.min]
-        spacing: 2
-        Row {
-            spacing: 8
-            height: 28
-            RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip + (row.tooltip ? "\n" : "") + "Quiet: " + row.quietMeaning
-                       + " · Peak: " + row.peakMeaning; propId: row.id; height: parent.height }
-            Row {
-                spacing: 0
-                anchors.verticalCenter: parent.verticalCenter
-                Repeater {
-                    model: ["Quiet", "Peak"]
-                    delegate: Rectangle {
-                        width: 46; height: 22
-                        radius: 4
-                        color: qp.endpoint === index ? shell.cAccentSoft : "transparent"
-                        border.width: 1
-                        border.color: qp.endpoint === index ? shell.cAccent : shell.cOutlineSoft
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: modelData
-                        Text { anchors.centerIn: parent; text: modelData; color: shell.cText
-                               font.pixelSize: shell.fontBase - 2; font.bold: qp.endpoint === index }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                    onClicked: qp.endpoint = index }
-                        Keys.onSpacePressed: qp.endpoint = index
-                        FocusRing { visible: parent.activeFocus }
-                    }
-                }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: shell.fmt(qp.pair[0], row.decimals, "") + " → " + shell.fmt(qp.pair[1], row.decimals, row.units)
-                color: shell.cDim; font.pixelSize: shell.fontBase - 2
-            }
-        }
-        Row {
-            spacing: 8
-            height: 26
-            x: 126
-            ValueSlider {
-                id: qpSlider
-                width: qp.width - 126 - 72 - 8 - shell.rowActionSlots * 30; anchors.verticalCenter: parent.verticalCenter
-                propId: row.id; label: row.label + (qp.endpoint ? " (Peak)" : " (Quiet)")
-                endpoint: qp.endpoint; from: row.min; to: row.max; integer: row.integer
-                releaseOnly: row.releaseOnly === true
-                value: qp.pair[qp.endpoint]; ghost: qp.pair[1 - qp.endpoint]
-            }
-            NumberField { objectName: "sliderValueField"; propId: row.id; endpoint: qp.endpoint; anchors.verticalCenter: parent.verticalCenter
-                          display: shell.fmt(qpSlider.dragging ? qpSlider.dragValue : qp.pair[qp.endpoint],
-                                             row.decimals, "") }
         }
     }
 
@@ -2422,8 +2366,8 @@ Rectangle {
         Keys.onEscapePressed: if (dragging) studio.cancelEdit()
     }
 
-    // A Quiet/Peak pair drawn as one range slider (``range_handles``): the label and both ends, then the two-handle
-    // track with each end's exact entry.
+    // A range (two response endpoints of one quantity): the label and both ends, then the two-handle track with each
+    // end's exact entry.
     component RangeRow: Column {
         id: rr
         property var row
@@ -2431,8 +2375,9 @@ Rectangle {
         spacing: 2
         Row {
             spacing: 8
-            height: 28
-            RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: parent.height }
+            height: shell.rowHeight(rangeLabel, 28)
+            RowLabel { id: rangeLabel; text: row.label; icon: row.icon || ""; propId: row.id; height: parent.height
+                       tip: row.tooltip + (row.tooltip ? "\n" : "") + "Left handle: quiet music · right handle: loud music." }
             Text {
                 objectName: "rangeReadout"
                 anchors.verticalCenter: parent.verticalCenter
@@ -2532,8 +2477,9 @@ Rectangle {
     component CountRow: Row {
         property var row
         spacing: 8
-        height: 30
-        RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: parent.height }
+        height: shell.rowHeight(countLabel, 30)
+        RowLabel { id: countLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
+                   height: parent.height }
         Row {
             spacing: 6
             anchors.verticalCenter: parent.verticalCenter
@@ -2553,8 +2499,9 @@ Rectangle {
         spacing: 4
         Row {
             spacing: 8
-            height: 30
-            RowLabel { text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id; height: parent.height }
+            height: shell.rowHeight(colourLabel, 30)
+            RowLabel { id: colourLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
+                       height: parent.height }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 40; height: 22; radius: 4
@@ -4079,7 +4026,7 @@ Rectangle {
                             width: parent.width
                             active: studio.targetRange.id !== undefined
                             property var rowData: studio.targetRange
-                            sourceComponent: quietPeakDelegate
+                            sourceComponent: rangeDelegate
                         }
                         Text { text: studio.response.timingNote + " (Timing panel)"
                                color: shell.cDim; font.pixelSize: shell.fontBase - 3; width: parent.width; wrapMode: Text.Wrap }
@@ -4296,7 +4243,6 @@ Rectangle {
     }
 
     Component { id: scalarDelegate; ScalarRow { width: parent ? parent.width : 0; row: rowData } }
-    Component { id: quietPeakDelegate; QuietPeakRow { width: parent ? parent.width : 0; row: rowData } }
     Component { id: rangeDelegate; RangeRow { width: parent ? parent.width : 0; row: rowData } }
     Component { id: switchDelegate; SwitchRow { width: parent ? parent.width : 0; row: rowData } }
     Component { id: choiceDelegate; ChoiceRow { width: parent ? parent.width : 0; row: rowData } }

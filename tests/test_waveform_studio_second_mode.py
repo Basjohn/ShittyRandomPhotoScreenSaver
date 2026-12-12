@@ -15,7 +15,7 @@ import pytest
 
 from ui.studio.adapter import (NavAxis, REFERENCE, SYNTHETIC, StudioCapabilities, StudioFixture, StudioFraming,
                                StudioModeAdapter, StudioNavigation)
-from ui.studio.schema import (QUIET_PEAK, SCALAR, SWITCH, ResponseCell, ResponseSource, ResponseTarget,
+from ui.studio.schema import (RANGE, SCALAR, SWITCH, ResponseCell, ResponseSource, ResponseTarget,
                               SceneObject, StudioProperty, StudioResponse, StudioSchema, Workspace)
 
 pytestmark = pytest.mark.usefixtures("native_core")
@@ -92,7 +92,7 @@ class ToyAdapter(StudioModeAdapter):
                                   (0., 2.), (0., 2.))
         return StudioSchema(TOY_MODE, "Toy Studio", (Workspace("look", "Look", ("Glow",)),), (
             StudioProperty("toy_gain", ("toy_gain",), "Gain", "look", "Glow", SCALAR, 0., 2.),
-            StudioProperty("toy_glow", ("toy_glow",), "Glow", "look", "Glow", QUIET_PEAK, 0., 1.),
+            StudioProperty("toy_glow", ("toy_glow",), "Glow", "look", "Glow", RANGE, 0., 1.),
             StudioProperty("toy_on", ("toy_on",), "Enabled", "look", "Glow", SWITCH),
         ), admit, response=response, group_traces=(("Glow", ("Glow",)),))
 
