@@ -122,7 +122,6 @@ Match conditions for comparisons and disclose missing counters.
 Use the [13.2t reproduction and validation checklist](Docs/Tasks/StudioLatency.md).
 
 - [ ] Profile Pulse Speed’s exact replay under load. Separate first visible feedback from convergence.
-- [ ] Trace worker versus in-process first draws in parallel. Preserve frame-for-frame parity.
 - [ ] Attribute remaining edit latency, synchronous publication and Settings reveal stalls.
 - [ ] Measure standalone Settings preview cadence and prove capture after a larger display is attached.
 

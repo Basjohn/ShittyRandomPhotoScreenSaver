@@ -838,6 +838,11 @@ inputs in 114.25 s (`full_serialized55/cost.json`), down from 166.16 s. All L co
 This is the accepted current EB proof cost, superseding the <=1 min target for this mode; retain the profile for a
 future concrete need rather than holding all-mode packaging for another EB optimisation round.
 
+For owner pixel parity, `owner_render_parity.rendered_parity` applies diagnostic warm-all after each generic
+program installation on both routes and their controls. Require native draws on each route alongside the existing
+logical, region and exact pixel checks. Spectrum, unprimed and ordinary native-only runs retain product preparation.
+Use ordinary runs to measure first-draw timing. A paired replay is deliberately independent of warm-up duration.
+
 Pixel replay also needs deterministic diagnostic preparation. ABI 55 adds a default-off, per-mode warm-all policy:
 queued pipelines finish in the input's existing record, which can then draw, without another material frame or target
 readback. The idle path does not read the flag. Ordinary warming retains its budget and cadence. The explicit

@@ -27,12 +27,8 @@
   - [ ] The latent refusal: the kept host is sized to the screens at its first capture, so a larger screen attached
     later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to the
     deliberate maximum the product captures, or remake it at idle.
-- [~] Rendering parity under load. Keep exact pixel, logical digest, region and frame-count comparisons in
-  `test_visualizer_owner_render_parity`. Investigate native readiness in `tools/visualizer_replay/owner_render_parity.py`
-  on Waveform and Sphere. Both passed alone. See `logs/pytest_chunked/20261212_095309_f396ecee` batch 15.
-  - [ ] Sphere input 3 had matching revision 4 but zero versus one native draw. Trace warm records, prime state and
-    drawn bind around render and settle. Check whether timed pipeline creation consumes different inputs.
-  - [ ] Separate deterministic pixel comparison from product warm-up timing. With zero unfinished primes,
-    Sphere input 1 had 3 versus 4 warm units pending. Use the native diagnostic warm-all policy for paired
-    generic-mode pixel replay only. Retain ordinary preparation in timing and unprimed probes, separate Spectrum
-    behaviour and the exact frame assertions. Verify both paths with a negative control and retained traces.
+  - [ ] Test a fixed three-component cross product for `core/ribbon_ring.py` transport, preserving float64
+    operation order and every validation. In `.artifacts/evidence/studio/replay/20261212_pulse_profile/`,
+    the synthetic mid fixture at time zero ran 92 steps. Of 478 ms profiled, 447 ms was production advance,
+    179 ms ring append and 59 ms in 786 NumPy cross products. Time matched workloads without the profiler,
+    compare packet bytes and seek/undo, verify no reactivity change and reject a neutral or slower change.

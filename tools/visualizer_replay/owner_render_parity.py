@@ -69,6 +69,7 @@ import json
 import math
 import sys
 import time
+import weakref
 import zlib
 from pathlib import Path
 from typing import Any
@@ -385,6 +386,9 @@ class SceneMirror:
     def _settle_first_draw(self) -> None:
         """Before the frame is read: nothing to wait for on a mirror whose scene draws synchronously."""
 
+    def _trace_edge(self, edge: str) -> None:
+        """Optional diagnostic snapshot around the render and first-draw wait."""
+
     def _read(self, region: tuple[int, int, int, int]):
         """Top-down RGBA of ``region`` (left, top, width, height in device pixels) of the hidden texture."""
         import numpy
@@ -421,8 +425,11 @@ class SceneMirror:
             self.modes.append(None)
             return {"region": None, "hash": None, "skipped": True}
         host = self.host
+        self._trace_edge("before_render")
         host.render()
+        self._trace_edge("after_render")
         self._settle_first_draw()
+        self._trace_edge("after_wait")
         if self._region is None:
             raise RuntimeError("the owner committed no presentation record before its first frame")
         region = self._region
@@ -694,7 +701,6 @@ class _ParityRoute:
 
     @staticmethod
     def make(core, content_host, mirror):
-        del mirror
         from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
         class Route(NativeVisualizerRoute):
@@ -708,20 +714,35 @@ class _ParityRoute:
                 return super()._fail(inputs, exc, stage=stage)
 
         route = Route(core, content_host)
-        if NATIVE_SURFACE_FORMAT is not None:
-            route.surface_format = NATIVE_SURFACE_FORMAT      # the target-format measurement (round 5)
+        paired_pixels = mirror.paired_pixels and not NATIVE_UNPRIMED
+        if NATIVE_SURFACE_FORMAT is not None or paired_pixels:
+            if NATIVE_SURFACE_FORMAT is not None:
+                route.surface_format = NATIVE_SURFACE_FORMAT  # the target-format measurement (round 5)
 
-            def checking(make):                                # checked on each item the route creates
+            def checking(make, *, generic=False):  # checked on each item the route creates
                 def checked(parent):
                     item = make(parent)
-                    item.composite.set(surface_format=NATIVE_SURFACE_FORMAT)
-                    held = item.composite.state()["config"].get("surface_format", "rgba8")
-                    if held != NATIVE_SURFACE_FORMAT:
-                        raise RuntimeError(f"the module draws its surface as {held}: build round 5")
+                    if paired_pixels and generic:
+                        install = weakref.WeakMethod(item.program)
+                        target = weakref.ref(item)
+
+                        def program(*args, **kwargs):
+                            result = install()(*args, **kwargs)
+                            # The generic content exists only after its first program is installed. Reapply when
+                            # variants/modes reinstall a program, before their first material record is published.
+                            target().diagnostic_warm_all(True)
+                            return result
+
+                        item.program = program
+                    if NATIVE_SURFACE_FORMAT is not None:
+                        item.composite.set(surface_format=NATIVE_SURFACE_FORMAT)
+                        held = item.composite.state()["config"].get("surface_format", "rgba8")
+                        if held != NATIVE_SURFACE_FORMAT:
+                            raise RuntimeError(f"the module draws its surface as {held}: build round 5")
                     return item
                 return staticmethod(checked)
 
-            route._core = type("Core", (), {"spectrum": checking(core.spectrum), "mode": checking(core.mode)})()
+            route._core = type("Core", (), {"spectrum": checking(core.spectrum), "mode": checking(core.mode, generic=True)})()
         return route
 
 
@@ -743,7 +764,12 @@ def route_trace(route, owner) -> dict:
             "draws": None if status is None else int(status.draws),
             "activation": None if identity is None else int(getattr(identity, "activation_id", -1)),
             "worker_identity": getattr(owner, "_worker_identity", None) if owner is not None else None,
-            "published": int(getattr(route, "published", 0) or 0)}
+            "published": int(getattr(route, "published", 0) or 0),
+            "warm": None if status is None else {
+                key: getattr(status, key) for key in (
+                    "binds", "drawn_bind", "draws", "failing", "warm_build", "build_units", "warm_done",
+                    "warm_pending", "warm_records", "prime_unfinished", "prime_edges", "primed",
+                    "prime_waits", "prime_fallbacks")}}
 
 
 class NativeSceneMirror(SceneMirror):
@@ -752,11 +778,13 @@ class NativeSceneMirror(SceneMirror):
     window and the route attached to its Visualizer item, as ``QuickSceneController`` attaches the product's. The
     item's own update requests are the route's takes (``VisualizerRenderItem.update``)."""
 
-    def __init__(self, core, *, keep_frames: bool = True) -> None:
+    def __init__(self, core, *, keep_frames: bool = True, paired_pixels: bool = False) -> None:
         super().__init__()
         if not keep_frames:
             self.frames = _LastFrame()
         self.core = core
+        # Diagnostic pixel preparation only. Native-only and timing probes retain product warm-up scheduling.
+        self.paired_pixels = bool(paired_pixels)
         self.window_host = None
         self.route = None
         self.native_frames = 0
@@ -768,6 +796,20 @@ class NativeSceneMirror(SceneMirror):
         #: Per frame, what the route held and the owner had bound when it was drawn (``route_trace``): the diagnostic
         #: of a first differing frame (R-285), kept beside the records and never in them.
         self.trace: list[dict] = []
+        self._trace_edges: dict[str, dict] = {}
+        self._trace_warming = False
+
+    def _trace_edge(self, edge: str) -> None:
+        if not self.paired_pixels:
+            return
+        if edge == "before_render":
+            reading = route_trace(self.route, self.owner)
+            warm = reading["warm"]
+            self._trace_warming = warm is None or warm["binds"] <= 0 or warm["drawn_bind"] != warm["binds"]
+            if self._trace_warming:
+                self._trace_edges[edge] = reading
+        elif self._trace_warming:
+            self._trace_edges[edge] = route_trace(self.route, self.owner)
 
     @property
     def native_published(self) -> int:
@@ -828,10 +870,14 @@ class NativeSceneMirror(SceneMirror):
             loop.exec()
 
     def frame(self, index: int) -> dict:
+        self._trace_edges = {}
         if self.route is not None and self.route.identity is not None:
             self.native_frames += 1
         record = super().frame(index)
-        self.trace.append(route_trace(self.route, self.owner))
+        reading = dict(self._trace_edges.get("after_wait") or route_trace(self.route, self.owner))
+        if self._trace_edges:
+            reading["edges"] = dict(self._trace_edges)
+        self.trace.append(reading)
         refused = refused_setup(self.route)
         if refused is not None:
             raise NativeRouteRefused(f"input {index}: the native route's setup failed ({refused}); its item draws "
@@ -1190,16 +1236,17 @@ def default_core():
 
 
 def drawn_run(mode: str, script, *, worker: bool, supervisor: Any, namespace: int | None, settings: dict,
-              lit: bool = True, core=None) -> dict:
+              lit: bool = True, core=None, paired_pixels: bool = False) -> dict:
     """``owner_worker_gate.identity_run`` with the owner's scene drawn through the parity route
     (``NativeSceneMirror``; ``core`` default ``default_core()``): its report plus ``frames`` and ``lit`` (empty when
     ``lit`` is False: a run whose lit share nobody reads). The hidden scene's own item draws nothing without a route
     (the Python renderer is gone), so a plain ``SceneMirror`` would compare the card's chrome alone. An in-process run
     stands in for the worker's drift arena (``in_process_drift_arena``), as ``run_native`` does; the worker opens its
-    own."""
+    own. ``paired_pixels`` opts into generic diagnostic warm-all preparation for paired pixel comparisons only;
+    ordinary calls and native-only probes retain product preparation."""
     from tools.visualizer_replay import owner_worker_gate as gate
 
-    mirror = NativeSceneMirror(default_core() if core is None else core)
+    mirror = NativeSceneMirror(default_core() if core is None else core, paired_pixels=paired_pixels)
     mirror.measure_lit = bool(lit)
     with contextlib.ExitStack() as stack:
         if not worker:
@@ -1288,9 +1335,10 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
             # draw does not repeat byte for byte, so the in-process repeat itself differed (gate 2, 30 Nov).
             for drawn_mode in dict.fromkeys((mode, PARTNER.get(mode, "spectrum"))):
                 stack.enter_context(native_single_sampled(drawn_mode))
-        worker = drawn_run(mode, script, worker=True, supervisor=supervisor, namespace=None, settings=settings)
+        worker = drawn_run(mode, script, worker=True, supervisor=supervisor, namespace=None,
+                           settings=settings, paired_pixels=True)
         in_process = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
-                               settings=settings)
+                               settings=settings, paired_pixels=True)
         accepted = accepted_from(worker, in_process)        # NONREPEATING_MODES: reported from there, not judged
         paths = pair_difference(worker, in_process, accepted)
         if paths["first"] is not None:
@@ -1319,6 +1367,8 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
             "final_mode": [worker["final_mode"], in_process["final_mode"]],
             "series": hashlib.sha256("".join(record["hash"] for record in drawn).encode()).hexdigest(),
         }
+        verdict["native_drew"] = [any((row.get("draws") or 0) > 0 for row in run["trace"])
+                                  for run in (worker, in_process)]
         verdict["digests_identical"] = bool(worker["digests"] and digest_difference is None
                                             and len(worker["digests"]) == len(in_process["digests"]))
         verdict["meaningful"] = bool(distinct > len(drawn) // 4 and verdict["lit_share_max"] > 0.002)
@@ -1326,14 +1376,14 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
         pixels_ok = verdict["pixels_identical"]
         if controls or sampling == "product":
             repeat = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
-                               settings=settings)
+                               settings=settings, paired_pixels=True)
             verdict["repeat"] = pair_difference(in_process, repeat, accepted_from(in_process, repeat))
             verdict["reproducible"] = verdict["repeat"]["first"] is None
             del repeat
         if sampling == "single":
             if controls:
                 nudged = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
-                                   settings=section_settings(mode, variant, nudge=True))
+                                   settings=section_settings(mode, variant, nudge=True), paired_pixels=True)
                 verdict["nudged_frames_changed"] = pair_difference(in_process, nudged)["frames"]
                 del nudged
                 verdict["controls_ok"] = bool(verdict["reproducible"] and verdict["nudged_frames_changed"] > 0)
@@ -1344,7 +1394,7 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
             verdict["pixels_judged"] = False
             pixels_ok = bool(paths["regions_equal"] and verdict["frames_drawn"][0] == verdict["frames_drawn"][1])
         verdict["identical"] = bool(pixels_ok and verdict["digests_identical"] and verdict["stayed_on_worker"]
-                                    and verdict["meaningful"]
+                                    and verdict["meaningful"] and all(verdict["native_drew"])
                                     and verdict["final_mode"][0] == verdict["final_mode"][1]
                                     and verdict.get("controls_ok", True))
         if out is not None:

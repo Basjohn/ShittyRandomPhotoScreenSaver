@@ -69,6 +69,7 @@ def test_the_worker_path_draws_the_in_process_pixels_at_non_default_settings(qt_
     summary = {key: value for key, value in verdict.items() if key != "region"}
     assert verdict["stayed_on_worker"], summary
     assert verdict["digests_identical"], summary
+    assert verdict["native_drew"] == [True, True], summary
     assert verdict["meaningful"], summary                     # the frames changed over the run and lit the card
     assert verdict["frames_drawn"][0] == verdict["frames_drawn"][1] == verdict["inputs"] > 300, summary
     assert verdict["paths"]["first"] is None, summary         # every drawn frame, pixel for pixel
@@ -247,3 +248,140 @@ def test_parity_script_switches_near_the_end_of_a_long_clip_and_at_4_2_s_otherwi
     assert span > 10.0
     assert switch_s(parity.parity_script(long, "bubble")) > span - 2.0
     assert switch_s(gate.identity_script(long, "bubble")) < 5.0          # the gate's default stays 4.2 s
+
+
+@pytest.mark.parametrize("paired_pixels,unprimed,warmed", [(False, False, False), (True, False, True),
+                                                         (True, True, False)])
+def test_diagnostic_warm_all_is_only_for_paired_generic_pixel_items(monkeypatch, paired_pixels, unprimed, warmed):
+    """Exercise the route factory seam: Spectrum and ordinary/unprimed replay keep their own preparation."""
+    from types import SimpleNamespace
+    from tools.visualizer_replay import owner_render_parity as parity
+    from rendering.quick.visualizer import native_route
+
+    calls = []
+
+    class Route:
+        surface_format = "route-default"
+
+        def __init__(self, core, parent):
+            self._core = core
+
+    class Generic:
+        def program(self, *args, **kwargs):
+            calls.append("program")
+            return "installed"
+
+        def diagnostic_warm_all(self, enabled):
+            calls.append(enabled)
+
+    # Spectrum deliberately has no generic setter. Applying it indiscriminately must fail this test.
+    spectrum = object()
+    generic = Generic()
+    core = SimpleNamespace(spectrum=lambda parent: spectrum, mode=lambda parent: generic)
+    monkeypatch.setattr(native_route, "NativeVisualizerRoute", Route)
+    monkeypatch.setattr(parity, "NATIVE_UNPRIMED", unprimed)
+    monkeypatch.setattr(parity, "NATIVE_SURFACE_FORMAT", None)
+    mirror = parity.NativeSceneMirror(core, paired_pixels=paired_pixels)
+    route = parity._ParityRoute.make(core, None, mirror)
+    assert route._core.spectrum(None) is spectrum
+    assert route._core.mode(None) is generic
+    assert calls == []
+    assert generic.program("passes") == "installed"
+    assert calls == (["program", True] if warmed else ["program"])
+    assert generic.program("replacement") == "installed"
+    assert calls == (["program", True, "program", True] if warmed else ["program", "program"])
+    assert route.surface_format == "route-default"
+    assert parity.NativeSceneMirror(core).paired_pixels is False
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(sys.platform != "win32", reason="the hidden production scene needs the Windows QPA GL")
+def test_paired_pixel_oracle_rejects_one_changed_native_readback(qt_app, supervisor, no_device, monkeypatch):
+    """A one-level pixel fault on the in-process native readback must fail the exact paired oracle."""
+    import tools.expanded_visualizer_evidence as evidence
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    if qt_app.platformName().strip().lower() != "windows":
+        pytest.skip("the hidden production scene needs the Windows QPA GL")
+    original = parity.drawn_run
+    changed = []
+
+    def with_fault(*args, **kwargs):
+        if kwargs["worker"]:
+            return original(*args, **kwargs)
+        read = parity.NativeSceneMirror._read
+
+        def changed_read(self, region):
+            pixels = read(self, region)
+            if not changed:
+                pixels = pixels.copy()
+                pixels[0, 0, 0] ^= 1
+                changed.append(True)
+            return pixels
+
+        with monkeypatch.context() as patch:
+            patch.setattr(parity.NativeSceneMirror, "_read", changed_read)
+            return original(*args, **kwargs)
+
+    monkeypatch.setattr(parity, "drawn_run", with_fault)
+    verdict = parity.rendered_parity("sphere", "a", evidence.shipped_clip(5.5).frames, supervisor,
+                                     sampling="single", controls=False)
+    assert changed == [True]
+    assert verdict["digests_identical"] and verdict["stayed_on_worker"] and verdict["meaningful"]
+    assert verdict["frames_drawn"][0] == verdict["frames_drawn"][1] == verdict["inputs"] > 0
+    assert verdict["paths"]["first"] == 0 and verdict["paths"]["frames"] == 1
+    assert verdict["paths"]["max_pixels"] == 1 and verdict["paths"]["max_level"] == 1
+    assert verdict["pixels_identical"] is False and verdict["identical"] is False
+
+
+def test_nonpaired_native_probe_does_not_query_render_edge_status(monkeypatch):
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    def unexpected(*args):
+        raise AssertionError("timing/native-only probe queried diagnostic render edges")
+
+    monkeypatch.setattr(parity, "route_trace", unexpected)
+    mirror = parity.NativeSceneMirror(None)
+    for edge in ("before_render", "after_render", "after_wait"):
+        mirror._trace_edge(edge)
+    assert mirror._trace_edges == {}
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(sys.platform != "win32", reason="the hidden production scene needs the Windows QPA GL")
+@pytest.mark.parametrize("worker,paired,expected", [(True, True, True), (False, True, True), (False, False, False)])
+def test_native_paired_policy_state_and_actual_draw(qt_app, supervisor, no_device, monkeypatch, worker, paired, expected):
+    import json
+    import tools.expanded_visualizer_evidence as evidence
+    from rendering.native.mode import NativeMode
+    from tools.visualizer_replay import owner_render_parity as parity
+
+    if qt_app.platformName().strip().lower() != "windows":
+        pytest.skip("the hidden production scene needs the Windows QPA GL")
+    states = []
+    install, enable = NativeMode.program, NativeMode.diagnostic_warm_all
+
+    def program(self, *args, **kwargs):
+        result = install(self, *args, **kwargs)
+        states.append(bool(self.state()["diagnostic_warm_all"]))
+        return result
+
+    def diagnostic(self, enabled):
+        enable(self, enabled)
+        states.append(bool(self.state()["diagnostic_warm_all"]))
+
+    monkeypatch.setattr(NativeMode, "program", program)
+    monkeypatch.setattr(NativeMode, "diagnostic_warm_all", diagnostic)
+    frames = evidence.shipped_clip(0.5).frames
+    with parity.native_single_sampled("sphere"):
+        report = parity.drawn_run("sphere", [("input", frame) for frame in frames], worker=worker,
+                                  supervisor=supervisor if worker else None, namespace=None,
+                                  settings=parity.section_settings("sphere", "a"), paired_pixels=paired)
+    assert states and states[-1] is expected
+    if not paired:
+        assert not any(states)
+    draws = [row for row in report["trace"] if (row.get("draws") or 0) > 0]
+    assert draws, report["trace"]
+    assert any(row["warm"]["drawn_bind"] == row["warm"]["binds"] > 0 for row in draws)
+    print("[NATIVE_POLICY] " + json.dumps({"worker": worker, "paired": paired, "states": states,
+                                           "first_draw": draws[0], "last": report["trace"][-1]}))

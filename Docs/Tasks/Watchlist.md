@@ -4,6 +4,14 @@
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
 
+#### Native first-draw variance under load
+
+- Reopen if paired owner pixels diverge again or ordinary warm-up presents a wrong input. Compare activation,
+  logical revision, warm units, prime state and drawn bind at first divergence. In the 12 Dec Sphere failure
+  (`logs/pytest_chunked/20261212_095309_f396ecee` batch 15) identical revisions had 0 versus 1 draw.
+  Later traces showed different pending counts even with priming complete, but did not reproduce that mismatch.
+  Diagnostic paired replay alone cannot establish ordinary scheduling correctness.
+
 **Context**
 
 - **Debian diagnostic teardown SIGSEGV (3 Dec):** one source Vulkan take with a rejected per-frame queued
