@@ -800,11 +800,10 @@ Reject spatially disconnected reflections, sliding/teleporting
 puddles, uniform polished mirror and postprocessing pretending
 to be surface physics.
 
-**7. Bubble: Ice Chunks.** Add a primitive with varied chunk shapes and slight
-translucency. Give the chunks an optional subtle chill glow and let them break
-into visible fragments that shed particles. Integrate these controls into Bubble
-Studio and prove the effect in the native renderer with a genuinely ice-like Bubble
-preset that shows the shape variation, translucency, fragmentation, glow and particles.
+**7. Extruded Bubble · Ice Chunks (N6.8).** Only EB gets ice fragments. Use the existing ice goal
+below. Vary faceted shape and translucency, allow a subtle chill glow, and break moving chunks into
+visible fragments that shed particles. Integrate the controls into EB Studio. Demonstrate the full
+break-up sequence within the same whole-scene ice preset.
 
 ### N6 (primitives track, native only; `Current_Plan.md` item 8b, the N6 boxes)
 
@@ -838,7 +837,7 @@ orbitable and travelable direction it feels like a true scene without gaps, neve
 the default view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills
 from each.
 - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
-  `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
+  [Existing EB ice mock](../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png) (local, outside Git). Seen from
   under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
   rime and frost crystals grown over one side of the shell (the large foreground bubble heavily, small ones barely);
   flat faceted ice chunks drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust and

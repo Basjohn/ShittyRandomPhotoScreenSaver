@@ -2,8 +2,8 @@
 
 **Existing port.** The old N2.9 request is already represented in Bubble's pass. Binding 0 samples
 `u_ambient_texture` (RGBA8 coverage) and binding 1 samples `u_ambient_light` (RGBA16F radiance), both
-linearly. Use [playbook N4.a](../../Guides/Native_Port_Playbook.md) if [Ice Chunks](Bubble_Ice_Chunks.md)
-changes this path.
+linearly. Use [playbook N4.a](../../Guides/Native_Port_Playbook.md) when changing this sampling path.
+[Ice fragments](N6_8_Frost.md) belong exclusively to Extruded Bubble.
 
 - [ ] Trace `rendering/quick/visualizer/native_route.py::bubble_program` through `PassSampler` to
   `native/core/src/gl_sampler_state.cpp` and the Vulkan binding. Distinguish the ambient image from the

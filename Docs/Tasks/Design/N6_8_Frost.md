@@ -1,9 +1,10 @@
 # N6.8 · Extruded Bubble frost and ice
 
-**Step 10 exit review.** Compare to the local goal mock `references/EB Ice Primitives Goal Preset Mock.png`
-and [whole-scene target](../../Reference/Extruded_Bubble/Target.md). The local image lives outside Git.
-Review [Primitives](../../Reference/Primitives.md) for the operator's fidelity bar. [Bubble Ice Chunks](Bubble_Ice_Chunks.md)
-has a different host and a separate acceptance decision.
+**Step 10 exit review and demonstration 7.** Ice chunks, fragments and their wakes belong exclusively to
+**Extruded Bubble**. Use the operator's [existing EB ice mock](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
+(local, outside Git), the [whole-scene target](../../Reference/Extruded_Bubble/Target.md) and the
+[art direction](../../Reference/Primitives.md#n68-frost-and-ice-and-n67-dense-procedural-geometry-design-and-operator-wording).
+Keep ordinary Bubble's simulation, shaders, controls and presets untouched by this feature.
 
 ## Research and isolated proofs
 
@@ -17,9 +18,22 @@ has a different host and a separate acceptance decision.
 - [ ] **Ice sheet.** Build the broken underside and ice-to-water transition in world space. Align caustics,
   light openings and shafts through it. Probe moving light, grazing cuts, edge continuity and the view from
   above. Check camera travel reveals no hard plane boundary or unlit reverse side.
-- [ ] **Faceted chunks.** Use varied thin volumes with refracting facets. Bind stable identities to the same
-  diagonal flow as the bubbles and shed ice dust and microbubbles behind them. Reverse flow, overlap and
-  recycle chunks to expose detached wakes, sort errors and stale trails. Bound every particle population.
+## Demonstration 7 · Faceted chunks and fracture
+
+- [ ] Trace `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `extruded_bubble_frame_runtime.py`,
+  `extruded_bubble_drift.py` and `core/visualizer_engine/extruded_bubble_native_schema.py`. Bind thin volumes
+  to the same diagonal stream as the bubbles. Keep stable seeds, identity, bounded populations, one logical
+  step and a single fracture per parent. Preserve existing bubble, particle and wake behaviour.
+- [ ] Show irregular silhouettes, refracting facets, slight translucency and independently switchable subtle
+  chill glow over bright and dark backgrounds. Inspect real shape bounds, edges, shell occlusion and lighting
+  through the camera's orbit. Reject screen-aligned shards and incorrect depth ordering.
+- [ ] Break a moving chunk into visible fragments with inherited travel, separation and particle shedding.
+  Trail ice dust and microbubbles. Reverse the flow, overlap and recycle chunks. Track birth, decay and
+  retirement under varied presentation rates, repeated frames, silence, bursts, capacity, resize and replay.
+  Reject double fractures, detached wakes, abrupt replacement and stale dust.
+- [ ] Exercise EB Studio shape variation, transmission, glow, fragmentation and shedding with separate
+  drift and fracture response. Prove the entire break-up sequence in the same EB ice preset. Check off-state
+  costs, frame-to-frame motion and the existing temporal fidelity gates in the EB harnesses below.
 
 ## Integration and judgement
 
