@@ -74,6 +74,8 @@ class StudioProperty:
     when_any: tuple = ()
     # Structural edits offered on this row (e.g. remove this curve node): run by the adapter's ``structure_edit``.
     actions: tuple["StudioAction", ...] = ()
+    # Availability to author, independent of conditional visibility. Tooltip explains an unavailable control.
+    enabled: bool = True
 
     def __post_init__(self) -> None:
         if self.instrument not in INSTRUMENTS:
@@ -312,6 +314,9 @@ class StudioSchema:
     row_label: Callable[[StudioProperty, Any], str] | None = field(compare=False, repr=False, default=None)
     # The SHAPE instruments: one spec per SHAPE row (a SHAPE property without one only carries its value).
     shapes: tuple[ShapeSpec, ...] = ()
+    # Immutable availability projections: raw pointer samples need only a set lookup.
+    disabled_ids: frozenset[str] = field(init=False, compare=False, repr=False, default_factory=frozenset)
+    _disabled_paths: tuple[Path, ...] = field(init=False, compare=False, repr=False, default=())
 
     def __post_init__(self) -> None:
         ids = [prop.id for prop in self.properties]
@@ -335,6 +340,11 @@ class StudioSchema:
         rows = {prop.id for prop in self.properties if prop.instrument == SHAPE and not prop.instrument_only}
         if rows != {spec.property for spec in self.shapes}:
             raise ValueError("Every Studio SHAPE row needs its ShapeSpec")
+        disabled = tuple(tuple(prop.path) for prop in self.properties if not prop.enabled)
+        disabled += tuple(tuple(path) for spec in self.shapes if not by_id[spec.property].enabled
+                          for path in spec.paths)
+        object.__setattr__(self, "_disabled_paths", disabled)
+        object.__setattr__(self, "disabled_ids", frozenset(prop.id for prop in self.properties if not prop.enabled))
 
     def shape(self, property_id: str) -> ShapeSpec | None:
         """The SHAPE instrument's spec of ``property_id``, or None."""
@@ -344,9 +354,18 @@ class StudioSchema:
         """Whether ``path`` (a stored value or an element of one) is editable here: a property addresses it or an
         ancestor of it, or a SHAPE instrument edits it."""
         path = tuple(path)
+        if self.unavailable(path):
+            return False
         owners = [tuple(prop.path) for prop in self.properties]
         owners += [tuple(shape_path) for spec in self.shapes for shape_path in spec.paths]
         return any(path[:len(owner)] == owner for owner in owners)
+
+    def unavailable(self, path: Path) -> bool:
+        """A write overlaps an unavailable control, including a whole-value replacement of its element."""
+        if not self._disabled_paths:
+            return False
+        path = tuple(path)
+        return any(path[:len(owner)] == owner or owner[:len(path)] == path for owner in self._disabled_paths)
 
     def find(self, property_id: str) -> StudioProperty:
         for prop in self.properties:
@@ -402,8 +421,7 @@ def control_condition(control) -> tuple:
 
 def control_available(control) -> bool:
     """The spec's availability rule (a control's ``availability`` flag, resolved by
-    ``spec_mode_builder.resolve_spec_reference``): a control Settings shows disabled is not editable, so no Studio
-    offers it until its flag is on."""
+    ``spec_mode_builder.resolve_spec_reference``): unavailable controls remain visible but cannot be edited."""
     if not getattr(control, "availability", ()):
         return True
     from ui.tabs.media.spec_mode_builder import resolve_spec_reference
@@ -481,7 +499,7 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
     ``buckets`` maps a Settings bucket to its workspace (the group is the bucket's title) or to (workspace, group); a
     bucket it does not name lands in ``fallback`` under its own title, so a new bucket's controls still appear.
     ``priority`` (by key) and ``icons`` (by key suffix) order and mark the rows. ``own`` names the controls the mode
-    builds itself (its view pose, its visual editors); a control whose availability flag is off is not offered.
+    builds itself (its view pose, its visual editors); unavailable controls retain disabled rows with their reason.
     ``owners`` names the Custom row editing a bucketless control (default: the row of its name); ``places`` puts a
     control in (workspace, group) by key. ``conditions`` adds Settings' hand-written ``when`` / ``when_any`` terms to
     the registry's; ``overrides`` replaces fields of the control's whole-value row (``label`` also titles its
@@ -497,7 +515,7 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
     props: list[StudioProperty] = []
     for control in spec.body_controls:
         key = control.key
-        if key in own or not control_available(control):
+        if key in own:
             continue
         if key in places:
             workspace, group = places[key]
@@ -511,7 +529,11 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
         override = dict(overrides.get(key, {}))
         label = override.pop("label", None) or control_label(control, prefix)
         terms = conditions.get(key, {})
-        common = dict(workspace=workspace, group=group, tooltip=control_tooltip(control, label),
+        enabled = control_available(control)
+        if not enabled:
+            override.update(enabled=False, tooltip=control.availability[1])
+        common = dict(workspace=workspace, group=group, enabled=enabled,
+                      tooltip=control_tooltip(control, label) if enabled else control.availability[1],
                       when=control_condition(control) + tuple(terms.get("when", ())),
                       when_any=tuple(terms.get("when_any", ())), priority=priority.get(key, 100),
                       icon=icons.get(key[len(prefix):], ""))

@@ -127,6 +127,8 @@ class StudioEditSession:
 
     def set_many(self, changes: dict[Path, Any], label: str) -> bool:
         """Several values as ONE committed, undoable action (e.g. a material starting point)."""
+        for path in changes:
+            self._require_editable(path)
         self.begin_gesture(label)
         for path, value in changes.items():
             self.preview(path, value)
@@ -162,11 +164,10 @@ class StudioEditSession:
 
     def preview(self, path: Path, value: Any) -> Any:
         """Live value for the renderer; nothing is persisted. Returns the admitted value."""
+        self._require_editable(path)
         if self._gesture is None:
             self.begin_gesture("Edit")
         key = path[0]
-        if key not in self._schema.keys:
-            raise KeyError(f"{key} is not editable in this Studio")
         current = self.values[key]
         candidate = write_path(current, tuple(path[1:]), value)
         admitted = self._schema.admit(key, candidate, current)
@@ -176,7 +177,7 @@ class StudioEditSession:
         follow = getattr(self._schema, "follow", None)
         if follow is not None:
             for other, value in dict(follow(key, admitted, self.values) or {}).items():
-                if other == key or other not in self._schema.keys:
+                if other == key or other not in self._schema.keys or self._schema.unavailable((other,)):
                     continue
                 previous = self.values[other]
                 if other not in self._gesture_before:
@@ -211,6 +212,7 @@ class StudioEditSession:
 
     def set(self, path: Path, value: Any, label: str) -> bool:
         """A discrete edit (toggle, chip, keyboard step, typed value): one committed action."""
+        self._require_editable(path)
         self.begin_gesture(label)
         self.preview(path, value)
         return self.end_gesture()
@@ -262,6 +264,12 @@ class StudioEditSession:
         return self.set(path, read_path(self._baseline, path), label)
 
     # ------------------------------------------------------------ plumbing
+    def _require_editable(self, path: Path) -> None:
+        if path[0] not in self._schema.keys:
+            raise KeyError(f"{path[0]} is not editable in this Studio")
+        if self._schema.unavailable(path):
+            raise ValueError(f"{path[0]} is unavailable for editing")
+
     def _persist(self, changed: Mapping[str, Any]) -> None:
         merged = deepcopy(self._committed)
         merged.update(deepcopy(dict(changed)))

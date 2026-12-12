@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from core.settings.visualizer_mode_settings import (
-    Bucket, Choice, Colour, Custom, Direction, ModeSettings, Range, Slider, Toggle, require_mode_settings,
+    Bucket, Choice, Colour, Custom, Direction, Gradient, ModeSettings, Range, Slider, Toggle, require_mode_settings,
 )
 from ui.studio.registry import create_adapter, studio_modes
 from ui.studio.schema import (
@@ -43,7 +43,9 @@ def test_every_spec_control_row_follows_the_shared_rule(mode):
     checked = 0
     for control in spec.body_controls:
         if not control_available(control):
-            assert control.key not in schema.keys, control.key
+            assert control.key in schema.keys, control.key
+            rows = [prop for prop in schema.properties if prop.path[0] == control.key]
+            assert rows and all(not prop.enabled and prop.tooltip == control.availability[1] for prop in rows)
             continue
         assert control.key in schema.keys, f"{mode}: {control.key} vanished from the Studio"
         prop = by_id.get(control.key)
@@ -154,3 +156,18 @@ def test_overrides_and_conditions_reach_the_row():
                      conditions={PREFIX + "finish": {"when_any": ((PREFIX + "x", (True,)),)}})
     assert (prop.label, prop.choices, prop.choice_values) == ("Finish Preset", ("A", "B"), ("a", "b"))
     assert prop.when == ((PREFIX + "on", (True,)),) and prop.when_any == ((PREFIX + "x", (True,)),)
+
+
+def test_unavailable_controls_retain_derived_rows_conditions_and_the_canonical_reason(monkeypatch):
+    from core.settings import visualizer_mode_registry
+    monkeypatch.setattr(visualizer_mode_registry, "EXTRUDED_CAST_SHADOW_AVAILABLE", False)
+    availability = ("core.settings.visualizer_mode_registry:EXTRUDED_CAST_SHADOW_AVAILABLE", "Capability reason")
+    props = _build(_spec(
+        Colour(PREFIX + "tint", "Tint:", "Colour help", bucket="look", availability=availability),
+        Gradient(PREFIX + "gradient", "Gradient:", bucket="look", availability=availability),
+        Slider(PREFIX + "amount", "Amount:", 0., 1., bucket="look", availability=availability,
+               when=(PREFIX + "on", True))),
+        overrides={PREFIX + "amount": {"enabled": True, "tooltip": "Other help"}})
+    assert len(props) == 7 and len({prop.id for prop in props}) == 7
+    assert all(not prop.enabled and prop.tooltip == availability[1] for prop in props)
+    assert props[-1].when == ((PREFIX + "on", (True,)),)

@@ -226,8 +226,12 @@ when both toolbar groups cannot fit side by side.
   records, inspectors, the technical analysis, shared families). The rules, one for every Studio:
   - *Nothing vanishes.* A control with no Settings owner (no bucket, no Custom row, not placed, not the mode's own)
     or of a type no row builds raises when the schema is built. A bucket the map does not name lands in the fallback
-    workspace under its own title. A control whose availability flag is off is not offered (Settings shows it
-    disabled), as before only in Extruded Spectrum.
+    workspace under its own title. A control whose availability flag is off remains in its usual position,
+    dimmed and disabled with the spec's availability reason as its tooltip. `StudioProperty.enabled` carries this
+    state through the bridge; all instruments share the same row treatment. Disabled instruments cannot take
+    pointer, wheel, keyboard, exact-entry or reset edits; the session also rejects their paths for direct and
+    compound edits, including dependent changes. Existing visibility conditions and other disabled states still
+    apply. A disabled row's hover remains available to explain the reason without offering an edit.
   - *Label*: Settings' row label (colon dropped), else a checkbox's own words, else the key's words in Title Case.
     A label longer than the 118 px label column wraps onto a second line there (the row grows to it) and is
     never elided while two lines hold it (12 Dec: Microbubble Reactivity was cut).

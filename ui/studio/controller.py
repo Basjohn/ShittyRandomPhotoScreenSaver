@@ -701,6 +701,8 @@ class StudioBridge(QObject):
 
     def _apply_gradient(self, property_id: str, nodes: str) -> None:
         prop = self._schema.find(property_id)
+        if not prop.enabled:
+            raise ValueError(prop.tooltip or f"{prop.label} is unavailable for editing")
         if not self._c.session.gesture_active:
             self._c.session.begin_gesture(prop.label)
         previous = read_path(self._c.session.values, prop.path)
@@ -710,6 +712,8 @@ class StudioBridge(QObject):
     def _queue_preview(self, property_id: str, endpoint: int, kind: str, payload: Any) -> None:
         """A drag's newest value: kept until the next frame start, replacing any older one for the same target.
         However many moves arrive between two frames, one preview is applied per frame (latest wins)."""
+        if property_id in self._schema.disabled_ids:
+            return
         key = (str(property_id), int(endpoint))
         self._pending.pop(key, None)
         self._pending[key] = (kind, payload)
@@ -1022,6 +1026,8 @@ class StudioBridge(QObject):
     # ------------------------------------------------------------ edits
     def _prop_path(self, property_id: str, endpoint: int):
         prop = self._schema.find(property_id)
+        if not prop.enabled:
+            raise ValueError(prop.tooltip or f"{prop.label} is unavailable for editing")
         if not prop.view_pose:
             # An explicit edit of a value the viewport is previewing replaces that preview.
             self._c._pose.pop(prop.path[0], None)
@@ -1054,6 +1060,8 @@ class StudioBridge(QObject):
     @_attached
     def beginEdit(self, property_id: str, label: str) -> None:
         prop = self._schema.find(property_id)
+        if not prop.enabled:
+            return
         if prop.view_pose:
             self._pose_edit = True
             return
@@ -1090,6 +1098,8 @@ class StudioBridge(QObject):
 
     def _apply_colour(self, property_id: str, hex_text: str) -> None:
         prop = self._schema.find(property_id)
+        if not prop.enabled:
+            raise ValueError(prop.tooltip or f"{prop.label} is unavailable for editing")
         if not self._c.session.gesture_active:
             self._c.session.begin_gesture(f"Set {prop.label}")
         self._c.session.preview(prop.path, self._coerce(prop, hex_text))
@@ -1403,7 +1413,7 @@ class StudioBridge(QObject):
         return {"id": prop.id, "label": label, "instrument": prop.instrument,
                 "min": float(prop.minimum), "max": float(prop.maximum), "decimals": int(prop.decimals),
                 "units": prop.units, "choices": list(prop.choices), "tooltip": prop.tooltip,
-                "integer": bool(prop.integer),
+                "integer": bool(prop.integer), "enabled": bool(prop.enabled),
                 "notes": list(prop.choice_notes), "icon": prop.icon, "actions": self._actions(prop.actions),
                 "releaseOnly": prop.path[0] in self._c.release_only_keys}
 

@@ -24,12 +24,6 @@
   from noise), and how to slow what the eye sees without lagging the reaction. For example, temporal smoothing of the
   displayed trace shape against the reaction envelope, or persistence. Judge it with the music-response traces and
   live rendered motion, never twitch.
-- [ ] Side defect (the translator's audit, 12 Dec, pre-existing): the Studio drops an unavailable control where
-  Settings shows it disabled with its reason, which breaks "fade, never vanish". Today these are Extruded
-  Spectrum's three cast-shadow controls (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`); `spec_properties`
-  (`ui/studio/schema.py`) applies the same rule to every mode. Fix: `StudioProperty` gains an enabled state with its
-  tooltip reason, the row renders dimmed, and `tests/test_studio_spec_translator.py` asserts presence and disabled,
-  not absence.
 - [ ] Studio camera saving has two buttons (operator, 28 Nov, later work): "I think there is duplication in save
   camera. The save camera button works well but there is a second button that claims to be involved with saving a
   camera (And tick mark glyph I think?) which is either useless or poorly explained." The second is the toolbar's

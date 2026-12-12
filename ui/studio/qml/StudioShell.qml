@@ -2171,12 +2171,21 @@ Rectangle {
             Repeater {
                 model: group.groupData.rows || []
                 delegate: Loader {
+                    id: inspectorRow
                     objectName: "inspectorRow"
                     width: parent.width
                     // A row whose Settings condition does not hold is hidden, as in Settings.
                     visible: studio.conditionHidden[modelData.id] !== true
                     height: visible && item ? item.implicitHeight || item.height : 0
                     property var rowData: modelData
+                    opacity: rowData.enabled === false ? 0.45 : 1.0
+                    Binding {
+                        target: inspectorRow.item
+                        property: "enabled"
+                        value: false
+                        when: inspectorRow.item !== null && rowData.enabled === false
+                        restoreMode: Binding.RestoreBindingOrValue
+                    }
                     sourceComponent: {
                         switch (modelData.instrument) {
                         case "range": return rangeDelegate
@@ -2187,6 +2196,19 @@ Rectangle {
                         case "gradient": return gradientDelegate
                         case "shape": return shapeDelegate
                         default: return scalarDelegate
+                        }
+                    }
+                    Loader {
+                        anchors.fill: parent
+                        active: rowData.enabled === false
+                        property var rowData: parent.rowData
+                        sourceComponent: MouseArea {
+                            objectName: "unavailableControlHint"
+                            hoverEnabled: true
+                            acceptedButtons: Qt.AllButtons
+                            C.ToolTip.visible: containsMouse && rowData.tooltip !== ""
+                            C.ToolTip.text: rowData.tooltip
+                            C.ToolTip.delay: 600
                         }
                     }
                 }
