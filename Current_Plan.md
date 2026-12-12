@@ -272,7 +272,11 @@ Checklist
   `sphere` difference in the stream merge's 302-file chunked run (`..._at_non_default_settings[sphere]`: digests
   identical, pixels first differing at drawn frame 3; `logs/pytest_chunked/20261212_095309_f396ecee`, batch 15). Both
   pass alone and both are unexplained (the prime wait was satisfied). It recurs under load, so it is the next side
-  defect to chase.
+  defect to chase. History (merged from two 7-8 Dec boxes): one whole frame differed between the worker and in-process
+  paths at a varying index (1, 3, 7, 73) on a different mode each time (oscilloscope, bubble, extruded_spectrum, sphere,
+  shockwave_grid, waveform_ribbon), regions, frame counts and logical digests equal; it predates step 6 and draws on the
+  hidden OpenGL production scene. Find which path draws a frame from another input at the harness's frame edge
+  (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion.
 - [ ] The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
@@ -442,7 +446,7 @@ Checklist
     Lake's, Extruded Spectrum's and Waveform's native paths and `native_route` leaves `OpenGL.GL` unloaded; layer L
     identical to the store for six modes and EB's full set (`native_core/step6_gl_split/20261208_store_l_<mode>`;
     Waveform's store is the side defect below); EB's packs 38/38 current, the split byte-identical. The chunked suite
-    (8 Dec): every red attributed and fixed but the boxed render-parity race (Watchlist), among them step 6's own
+    (8 Dec): every red attributed and fixed but the boxed render-parity race (its own box), among them step 6's own
     prefetch thread, which `test_policy_compliance` refused as a raw `threading.Thread`: `prepare_mode` now runs on
     the app's ThreadManager IO pool (the owner keeps the manager `configure` gives it; none, nothing is prepared),
     and a request for another mode drops an untaken preparation (`MODE_DISCARD`: a superseded Waveform request held
@@ -780,15 +784,6 @@ Checklist
   path, the frame driver, the trace and sampler on that path) at its owner, through the scripts (step 8); evidence
   `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
 - The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
-- [ ] Intermittent render-parity race (8 Dec, the chunked suite; parked after one bounded look):
-  `test_visualizer_owner_render_parity.py::test_the_worker_path_draws_the_in_process_pixels_at_non_default_settings`
-  fails about half its runs alone, on a different mode each time (oscilloscope, bubble, extruded_spectrum, sphere,
-  waveform_ribbon): one whole frame differs between the worker and in-process paths at a varying index (1, 3, 73),
-  regions and frame counts equal. It draws on the hidden OpenGL production scene, so ABI 59's prime (Vulkan only) is
-  not the cause; it may predate it. Find which path draws a frame from another input at the harness's frame edge
-  (`tools/visualizer_replay/owner_render_parity.py`) and fix at that owner; never loosen the assertion. 8 Dec: it
-  predates step 6 (both 7 Dec suites fail it: bubble, oscilloscope, Extruded Spectrum, sphere); 2 of 10 alone.
-  8 Dec evening suite (3f40e9853): oscilloscope again, frame index 1; passed alone after.
 - [ ] Intermittent red (8 Dec evening suite at 3f40e9853, `logs/pytest_chunked/20261208_183227_dc8b8a42` batch 02;
   passed alone right after, then 0 of 20 under a parallel store capture):
   `test_studio_shape_instrument.py::test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`
@@ -882,12 +877,6 @@ Checklist
 
 - Log: `logs/pytest_chunked/20261207_064206_e4f7a86f/`. Every other red is fixed: stale tests, R-278, and the census
   type guard.
-- [ ] `test_visualizer_owner_render_parity` (bubble, extruded_spectrum, sphere, shockwave_grid, waveform_ribbon): the
-  first pixel differs at frame 1, 7 or 73 in a loaded run, while the logical digests are equal; each passes alone.
-  Recurred in the second 7 Dec run (`logs/pytest_chunked/20261207_151121_7d7c848b/` batch 9: oscilloscope, sphere and
-  extruded_spectrum, first difference at frame 1 or 3, digests equal), so it is due: attribute it on the native pixel
-  path. That run's other reds were a source edit landing mid-run (b73d44b64's `borderless_corner_radius`) and two guard
-  reds (fixed in 4e428eaba).
 
 #### Settings persistence: remaining defects and validation
 
