@@ -697,10 +697,8 @@ Checklist
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
-  1. Retake 8.C's card against covered on hidden runs (the worker fix is merged; Display 1 off, so both on the
-     primary, invisible).
-  2. Re-measure 13.2t on a calm machine once its parts land.
-  3. Then step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits); its
+  1. Re-measure 13.2t on a calm machine once its parts land.
+  2. Then step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits); its
      next candidates need WPR native stacks and are not urgent.
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
