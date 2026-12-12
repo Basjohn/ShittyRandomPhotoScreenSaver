@@ -15,7 +15,7 @@ from core.waveform_ribbon_scene import SPEC
 
 
 def physical_view(parameters,aspect,aperture_scale=1.,*,zoom=1.):
-    """``zoom`` scales the visible extent (Dynamic Zoom); the physical eye, pose and world never move.
+    """``zoom`` scales the visible extent (Auto-Zoom); the physical eye, pose and world never move.
 
     Perspective is the only projection (Orthographic retired 5 Nov 2026); ``lens`` is the tangent pair."""
     fov=float(parameters['waveform_ribbon_camera_fov'])

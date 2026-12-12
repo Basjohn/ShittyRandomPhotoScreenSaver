@@ -859,7 +859,10 @@ structure, never authored values:
   strands;
 - `tests/test_waveform_no_twitch.py` — velocity-continuous body motion on strong beats with the production constants;
 - `tests/test_waveform_trough_clearance.py` — the floor is never hit and the floor rule only lifts a ribbon as a whole;
-- `tests/test_waveform_dynamic_zoom.py`, `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
+- `tests/test_waveform_dynamic_zoom.py` — Auto-Zoom: the Choice admits the former toggle, Follow Loudness's
+  excursion scales with Zoom Amount, Follow Pulse's target follows the lit pulse and never frames it out, both hold
+  while the camera is operated and switching options never jumps;
+- `tests/test_waveform_ribbon_dynamics.py`, `tests/test_waveform_ribbon_ranges.py`.
 
 These establish mechanisms only; musical feel and visual acceptance stay in `Current_Plan.md` §7.1.
 

@@ -2072,7 +2072,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
 def _waveform_ribbon() -> ModeSettings:
     from core.waveform_ribbon_authoring import RIBBON_CAPACITY
     from core.ribbon_bursts import MAX_BURST
-    from core.settings.waveform_ribbon_camera import FOV_RANGE
+    from core.settings.waveform_ribbon_camera import AUTO_ZOOM_MODES, FOV_RANGE, ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE
     from core.waveform_ribbon_dynamics import stream_speed_ceiling
     prefix = 'waveform_ribbon_'
     buckets = tuple(Bucket(key,title,helper,advanced=advanced) for key,title,helper,advanced in (
@@ -2258,8 +2258,19 @@ def _waveform_ribbon() -> ModeSettings:
                     Slider(prefix+'camera_fov','Field of View:',*FOV_RANGE,bucket='camera',scale=1,integer=True,
                            suffix='°'),
                     Toggle(prefix+'auto_rotate','','Auto Orbit',bucket='camera'),
-                    Toggle(prefix+'dynamic_zoom','','Dynamic Zoom',bucket='camera',
-                           tooltip='Zoom out up to 20% in heavy sustained passages and back in slowly when soft or idle; paused while you move the camera.'),
+                    Choice(prefix+'dynamic_zoom','Auto-Zoom:',AUTO_ZOOM_MODES,bucket='camera',
+                           normalizer='core.settings.waveform_ribbon_camera:auto_zoom_mode',
+                           tooltip='Let the music move the zoom. Follow Loudness widens the view in heavy sustained '
+                                   'passages and narrows it slowly when soft or idle. Follow Pulse draws the view in '
+                                   'toward the lit pulse and lets it back out as the pulse travels to the edge. '
+                                   'Paused while you move the camera.'),
+                    Slider(prefix+'zoom_amount','Zoom Amount:',*ZOOM_AMOUNT_RANGE,bucket='camera',percent=True,
+                           enabled_when=(prefix+'dynamic_zoom',('Follow Loudness','Follow Pulse')),
+                           tooltip='How far Auto-Zoom may move the view from your framing, as a share of it.'),
+                    Slider(prefix+'zoom_focus','Focus:',*ZOOM_FOCUS_RANGE,bucket='camera',percent=True,
+                           enabled_when=(prefix+'dynamic_zoom','Follow Pulse'),
+                           tooltip='How tightly Follow Pulse frames the lit pulse: higher draws the view in closer '
+                                   'around it. The lit pulse always stays in view.'),
                     Slider(prefix+'auto_rotate_after','Orbit After:',0.,120.,bucket='camera',suffix=' s'),
                     Slider(prefix+'auto_rotate_speed','Orbit Speed:',0.,30.,bucket='camera',suffix='°/s'),
                     Slider(prefix+'turn','',-1.,1.),Slider(prefix+'tilt','',-.5,.5),

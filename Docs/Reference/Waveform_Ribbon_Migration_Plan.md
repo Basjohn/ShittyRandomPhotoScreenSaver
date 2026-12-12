@@ -592,11 +592,15 @@ Studio pass to `advance(auto_zoom=)`.
   the passage (2.5 s up / 4 s down) places the target between 1 - Amount (soft or idle) and 1 + Amount (heavy
   sustained passages) on a smoothstep, and the zoom follows it (1.2 s out / 7 s in), so single hits never pump the
   camera.
-- **Follow Pulse** frames the lit pulse section: the published appearance field (`pulse_at`, what the rims light)
-  inside the card's visible span (`view_span`) gives the lit section (where the field is above about half its
-  in-view peak, smoothstep .25-.75 of the peak, so a section grows and shrinks continuously), its **reach** (how far
-  from the view's centre it extends, over the half view: 1 at the frame's edge) and its **lit** share (the in-view
-  peak over `ZOOM_LIT_LEVEL`). The target is 1 - Amount x lit x tanh(Focus x (1 - reach) / Amount): a section near
+- **Follow Pulse** frames the lit pulse inside the card's visible span (`view_span`; `WaveformDynamics.lit_section`).
+  With discrete bands (Travelling Pulse, Frozen Past) it is the newest band in view (a Centre Out pair together), its
+  Pulse Width core: every band is lit alike (their light saturates: in-view peak p5-p99 .61-.74 on the nine songs,
+  so a field threshold spanned every band and the reach sat at the frame's edge), so the newest is the one arriving,
+  and it hands over when the next enters. Otherwise (Group Wave, Whole Swell) it is where the published appearance
+  field (`pulse_at`) holds about half its in-view peak (smoothstep .25-.75, so it grows and shrinks continuously;
+  Whole Swell's uniform field reaches the edge, so it does not zoom). Its **reach** is how far from the view's
+  centre it extends, over the half view (1 at the frame's edge), its **lit** share its light over `ZOOM_LIT_LEVEL`
+  (it fades with Pulse Fade). The target is 1 - Amount x lit x tanh(Focus x (1 - reach) / Amount): a section near
   the centre draws the view in, one travelling toward the edge lets it back out, nothing lit returns it to 1. Since
   tanh(y) <= y and Focus <= 1, the target is never below the reach: the lit section is never framed out, and Amount
   bounds the depth softly (the tanh), so the zoom eases toward its bound rather than pinning on it. Higher Focus

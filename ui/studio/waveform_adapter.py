@@ -571,8 +571,9 @@ def advance_options(runtime, values: Mapping[str, Any], extent=None) -> dict[str
     import inspect
     accepted = inspect.signature(runtime.advance).parameters
     options = {}
-    if "dynamic_zoom" in accepted:
-        options["dynamic_zoom"] = bool(values.get(PREFIX + "dynamic_zoom", False))
+    if "auto_zoom" in accepted:
+        from core.settings.waveform_ribbon_camera import auto_zoom
+        options["auto_zoom"] = auto_zoom(values)
     if "zoom_hold" in accepted:
         options["zoom_hold"] = False     # the Studio's preview orbit is not a live camera operation
     if "view_span" in accepted:

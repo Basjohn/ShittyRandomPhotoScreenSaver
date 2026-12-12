@@ -17,6 +17,7 @@ from core.waveform_ribbon_authoring import TARGETS, RIBBON_CAPACITY, clamp_sourc
 from core.waveform_ribbon_scene import Recipe
 from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
+from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
 
 
 def unit(value):
@@ -46,12 +47,19 @@ ENERGY_WEIGHTS = (.5, .35, .15)
 # instead lost range (rejected).
 PHRASE_ATTACK, PHRASE_RELEASE = .35, .6
 CASCADE_SHARE = .5
-# Optional Dynamic Zoom (operator, 5 Nov): the view extent widens up to 20% quickly in heavy sustained passages and
-# narrows up to 20% slowly in soft or idle ones. Sustain is the published level held over seconds, so single hits
-# never pump the camera; the zoom itself is a smooth logical state, frozen while the user operates the camera.
-ZOOM_SPAN = .2
+# Auto-Zoom (operator, 5 Nov as Dynamic Zoom; one Choice since 11 Dec; Waveform_Ribbon_Migration_Plan.md § Auto-Zoom).
+# Follow Loudness: the view extent widens up to Zoom Amount quickly in heavy sustained passages and narrows up to it
+# slowly in soft or idle ones. Sustain is the published level held over seconds, so single hits never pump the camera.
+# Follow Pulse: the view narrows toward the lit pulse section, by up to Zoom Amount, never framing it out. The zoom is
+# a smooth logical state either way, frozen while the user operates the camera.
 ZOOM_SUSTAIN_ATTACK, ZOOM_SUSTAIN_RELEASE = 2.5, 4.
 ZOOM_OUT_SECONDS, ZOOM_IN_SECONDS = 1.2, 7.
+# Follow Pulse: the in-view peak of the published appearance field at which a section counts as fully lit, the share
+# of that peak a section spans (a smoothstep, so it grows and shrinks continuously), and each of the zoom's two
+# cascaded stages (seconds, both ways: its speed is continuous when a band is born or fades).
+ZOOM_LIT_LEVEL = .5
+ZOOM_LIT_SHARE = (.25, .75)
+ZOOM_PULSE_EASE = .45
 
 # Travelling energy pulse (operator, 5 Nov: "reactions should feel like water waves, always WITH the waveform").
 # Music injects energy at an origin; the energy travels along the scene axis at its own speed, spreads gently and
@@ -700,6 +708,7 @@ class WaveformDynamics:
         self.speed = stream_speed(*stream_ends(controls),self.stream)
         self.passage = self.phrase = 0.
         self.zoom, self._sustain = 1., 0.
+        self._zoom_stage = self._zoom_target = 1.   # Follow Pulse: the first of its two stages, and its target
         self._glow = 0.  # swell-shaped light response to hits (rise HIT_GLOW_RISE, settle HIT_GLOW_SETTLE)
         self._pulse = np.zeros((2,PULSE_GRID.size))  # travelling toward -x, toward +x
         self._fresh = np.zeros((2,PULSE_GRID.size))  # the same transport with a short fade: recently launched swells
@@ -795,8 +804,9 @@ class WaveformDynamics:
         self.ring.append(when,positions,widths,twists,lights,sparkle=sparkle,tint=tints)
 
     def advance(self, dt, *, bands, intensity, presence, hit=0., hit_components=None, accent=None, controls=None,
-                dynamic_zoom=False, zoom_hold=False, view_span=None):
-        """``view_span``: (low, high) world x of the scene axis the framed camera shows (configuration from the
+                auto_zoom=AUTO_ZOOM_OFF, zoom_hold=False, view_span=None):
+        """``auto_zoom``: the Auto-Zoom option, Zoom Amount and Focus (``core.settings.waveform_ribbon_camera.AutoZoom``).
+        ``view_span``: (low, high) world x of the scene axis the framed camera shows (configuration from the
         capture; ``core.waveform_ribbon_view.visible_span``), optionally with the world y of the card's top edge above
         that axis (``card_span``; the floor lift never lifts a crest through it). None keeps the last one supplied
         (initially none)."""
@@ -858,7 +868,7 @@ class WaveformDynamics:
         old_first=self._shape_input[0].copy()
         self._shape_input[1]=shape_target+shape_decay*(self._shape_input[1]-shape_target+(old_first-shape_target)*shape_step)
         self._shape_input[0]=shape_target+(old_first-shape_target)*shape_decay
-        self._advance_zoom(dt,bool(dynamic_zoom),bool(zoom_hold))
+        self._advance_zoom(dt,auto_zoom,bool(zoom_hold))
         self.time += dt
         # The stream: equal ends are the constant speed exactly (low + 0 x follower); the follower runs either way.
         self.stream = follower(self.stream,span(power,*STREAM_SPAN),dt,c.stream_attack,c.stream_decay)
@@ -1590,16 +1600,64 @@ class WaveformDynamics:
             return lift
         return lift+self._tilt_lead*np.clip(TILT_SIDE*(x-centre)/half,-1.,1.)
 
-    def _advance_zoom(self,dt,enabled,hold):
+    def _advance_zoom(self,dt,auto_zoom,hold):
         self._sustain = follower(self._sustain,self.passage,dt,ZOOM_SUSTAIN_ATTACK,ZOOM_SUSTAIN_RELEASE)
         if hold:
             return
-        if enabled:
+        if auto_zoom.mode=='Follow Pulse':
+            lit,_centre,reach = self.lit_section()
+            # Never below the reach (tanh(y) <= y, Focus <= 1): the lit section stays in frame; the tanh bounds the
+            # depth softly by the amount, so the zoom eases toward its bound rather than pinning on it.
+            self._zoom_target = target = \
+                1.-auto_zoom.amount*lit*math.tanh(auto_zoom.focus*(1.-reach)/auto_zoom.amount)
+            self._zoom_stage = follower(self._zoom_stage,target,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
+            self.zoom = follower(self.zoom,self._zoom_stage,dt,ZOOM_PULSE_EASE,ZOOM_PULSE_EASE)
+            return
+        if auto_zoom.mode=='Follow Loudness':
             share = unit((self._sustain-.25)/.5)
-            target = 1.+ZOOM_SPAN*(2.*share*share*(3.-2.*share)-1.)
+            target = 1.+auto_zoom.amount*(2.*share*share*(3.-2.*share)-1.)
         else:
             target = 1.  # switching off eases back to the authored framing; it never jumps
         self.zoom = follower(self.zoom,target,dt,ZOOM_OUT_SECONDS,ZOOM_IN_SECONDS)
+        self._zoom_stage = self._zoom_target = self.zoom   # Follow Pulse resumes from here, without a jump
+
+    def lit_section(self):
+        """(lit, centre, reach) of the lit pulse Follow Pulse frames, inside the view: ``lit`` its light over
+        ZOOM_LIT_LEVEL (0..1); ``centre`` its world x from the view's centre; ``reach`` how far from the view's centre
+        it extends, over the view's half extent (1 at the frame's edge). With discrete bands (Travelling Pulse, Frozen
+        Past) the lit pulse is the newest band in view (a Centre Out pair together), its Pulse Width core: every band
+        is lit alike (their light saturates), so the newest is the one arriving; it hands over when the next enters.
+        Otherwise (Group Wave, Whole Swell) it is where the published appearance field (``pulse_at``) holds
+        ZOOM_LIT_SHARE of its in-view peak (a smoothstep). Read only."""
+        low,high = self._view_world if self._view_world is not None else (-TROUGH_VIEW,TROUGH_VIEW)
+        sign = -1. if self.direction < 0. else 1.
+        if sign < 0.:   # history axis -> world x is mirrored (Travel Direction)
+            low,high = -high,-low
+        middle,half = .5*(low+high),.5*(high-low)
+        p = self.controls.pulse
+        if p.mode in ('Travelling Pulse','Frozen Past'):
+            core = .5*p.width
+            seen = [band for band in self._bands if low-core < band[0] < high+core]
+            if not seen:
+                return 0.,0.,0.
+            age = min(band[4] for band in seen)
+            newest = [band for band in seen if band[4] == age]
+            light = max(1.-math.exp(-band[2]/APP_SCALE) for band in newest)
+            reach = min(1.,max(abs(band[0]-middle)+core for band in newest)/half)
+            centre = sign*sum(band[0]-middle for band in newest)/len(newest)
+            return unit(light/ZOOM_LIT_LEVEL),centre,reach
+        inside = (PULSE_GRID>=low)&(PULSE_GRID<=high)
+        level = self._level[inside]
+        peak = float(level.max()) if level.size else 0.
+        if not peak > 0.:
+            return 0.,0.,0.
+        share = np.clip((level/peak-ZOOM_LIT_SHARE[0])/(ZOOM_LIT_SHARE[1]-ZOOM_LIT_SHARE[0]),0.,1.)
+        weight = share*share*(3.-2.*share)
+        offset = PULSE_GRID[inside]-middle
+        reach = min(1.,float((np.abs(offset)*weight).max())/half)
+        mass = weight*level
+        centre = sign*float((mass*offset).sum()/mass.sum())
+        return unit(peak/ZOOM_LIT_LEVEL),centre,reach
 
     def _value(self,key):
         low,high = self.controls.ranges[key]
@@ -1727,7 +1785,7 @@ class WaveformDynamics:
         hang = np.abs(rows[:,:,3]*np.cos(data[:,5::KNOT_ROWS,1]))
         room = max(TROUGH_ROOM_MIN,PACKET_FLOOR_HEIGHT+values['lift']-TROUGH_CLEARANCE)
         soft_y = 5.*np.tanh(y/5.)
-        # The card's top above the packet's rest line, scaled with Dynamic Zoom (the long lens is all but orthographic).
+        # The card's top above the packet's rest line, scaled with Auto-Zoom (the long lens is all but orthographic).
         headroom = None if self._view_top is None else \
             (self._view_top-PACKET_FLOOR_HEIGHT)*self.zoom-TOP_CLEARANCE-values['lift']
         rise = self._height_shift(y,hang,room,x,soft_y,headroom)

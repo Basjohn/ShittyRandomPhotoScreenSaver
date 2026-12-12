@@ -207,7 +207,7 @@ def project(frame: Any) -> dict[str, object]:
     values["bursts_instances"] = CAPACITIES["burst_instances"] if "bursts" in passes else 0
     values["field_groups"] = -(-int(counts.get("field_samples", 0)) // 64)
     values["give_groups"] = -(-int(counts.get("give_samples", 0)) // 64)
-    # 8.W: the floor cache only while the camera holds (the authored framing: Dynamic Zoom moves the projection every
+    # 8.W: the floor cache only while the camera holds (the authored framing: Auto-Zoom moves the projection every
     # frame, so a cache there is redrawn every frame for nothing) and the yielding floor is off (it moves the hit).
     # Off, its key holds at 0: its pass draws once and the floor never reads it.
     cached = float(state.zoom) == 1.0 and values[member_name("floor", "uFloorGive")][1] <= 0.0
