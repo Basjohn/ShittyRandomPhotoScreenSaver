@@ -6,9 +6,6 @@
 
 **Context**
 
-- Rule for this section and from now on (operator, 11 Nov: "do not rely on me for future runs"): the plan holds every
-  task in detail before it is dispatched; an agent's brief is its plan item, and its report is checked against the
-  boxes, never taken on trust or kept only in the lead's memory.
 - Each item below starts with a root-cause box: the cause is established on the real product path (an off-screen
   reproduction or a Display 1 run), with a negative control, before anything is changed.
 

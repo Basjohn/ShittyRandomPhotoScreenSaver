@@ -172,7 +172,7 @@ and this section records why.
 
 | What | Where |
 |---|---|
-| The work, as live checklists (one box per open step; landed boxes deleted at merge) | `Current_Plan.md` |
+| The work and its [checklist policy](Documentation_Maintenance.md#live-plan-and-task-checklists) | `Current_Plan.md` and the linked subject checklist |
 | What the agents must do and must never do | `Docs/Guardrails/Agent_Worktree_Rules.md` |
 | State of every agent worktree; saving an interrupted agent's work | `tools/agent_handover.py` (section 5) |
 | An agent's progress journal | `<worktree>/.artifacts/handover/JOURNAL.md` (ignored by git) |
@@ -185,13 +185,12 @@ and this section records why.
 
 ## 3. The cycle, step by step
 
-1. **Plan first.** The task exists in `Current_Plan.md` as an item with one box per step, starting with a root-cause box
+1. **Plan first.** The live plan admits the task. Its owning checklist carries one box per step, starting with a root-cause box
    (the cause proved on the real product path, with a negative control), then the contract, the fix at the owner, the
    guard test, the evidence, the docs. Commit and push the plan before dispatching. A defect under about one agent-hour
    needs one box, no more. A box holds its verdict and evidence path; figures go in commits and evidence, never into the
    plan.
-2. **Brief.** Short: "read `Docs/Guardrails/Agent_Worktree_Rules.md`, then `Current_Plan.md` item X; the item is
-   your brief", plus only what the item cannot say (the review point where it must stop, files another agent is
+2. **Brief.** Short: "read `Docs/Guardrails/Agent_Worktree_Rules.md`, then `Current_Plan.md` item X and its linked section Y", plus only what the item cannot say (the review point where it must stop, files another agent is
    in, anything the operator said that day). Never restate the environment rules. Never narrow or rewrite a
    proof in the brief from memory: before writing one, open the owning checklist for the change's kind (a port:
    `Native_Port_Playbook.md` sections 1, 2 and each section 3 primitive it uses, and `Native_Parity_And_Timing_Proof.md`

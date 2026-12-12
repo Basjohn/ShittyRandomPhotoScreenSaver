@@ -4,7 +4,7 @@
 
 - [Live order and temporary task checklists](Current_Plan.md) route all [task documents](Docs/Tasks/).
   [Primitive dependency map](Docs/Tasks/Design/README.md) · [M4](Docs/Tasks/Design/M4_Appearance.md) · [Theme Studio](Docs/Tasks/Design/Theme_Studio.md).
-  Read only the relevant checklist. [Documentation maintenance](Docs/Guides/Documentation_Maintenance.md) owns retirement.
+  Read only the relevant checklist. [Live plan policy](Docs/Guides/Documentation_Maintenance.md#live-plan-and-task-checklists) covers splitting, dispatch and retirement.
 
 - **Claude orchestration reference (optional for Codex):** [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging, and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
 
@@ -39,7 +39,7 @@
 
 ```text
 exact current source
--> Current_Plan.md
+-> Current_Plan.md and the relevant linked checklist
 -> Spec.md / Docs/Contracts.md
 -> relevant Architecture / Guardrail / Guide / Reference / Future Work document
 -> tests + physical evidence for the claim

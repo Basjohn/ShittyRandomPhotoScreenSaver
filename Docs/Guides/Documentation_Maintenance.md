@@ -27,7 +27,43 @@ SRPSS documentation is organized by **current role**, not by the phase/checkpoin
 Keep only the small routing authorities at `Docs/` root plus generated evidence with a stable path contract.
 Do not create a catch-all `Guardrails_Detailed.md` or equivalent second rules ledger. Put each durable restriction directly into the existing subject owner and link to that owner from the short `Docs/Guardrails.md` preflight.
 
-## One owner per rule; no handoff files
+## Live plan and task checklists
+
+[Current Plan](../../Current_Plan.md) is the **only** place that admits work and orders it globally.
+A reader should be able to choose the next task there without loading the whole backlog.
+
+1. **Route the work.** Give each admitted outcome a short action, any dependency or hold that affects
+   scheduling, and a link to the next check when needed. A small, self-contained fix can stay in one box.
+   Keep one run order. Remove competing summaries, repeated progress lists and historical introductions.
+2. **Split by work someone can take independently.** When investigation, alternatives, evidence or acceptance
+   steps would obscure the next action, move them to one focused file under [Docs/Tasks](../Tasks/).
+   Link it from the plan or an existing subject index. Link back to the plan. Use descriptive relative links.
+   A family with distinct consumers can have a small dependency map. Avoid a separate file for every checkbox.
+3. **Give each check one home.** State the owning production path, what must remain true, the next falsifiable
+   action and its completion test. For defects include the reproduction and negative control. For visual or
+   performance claims name the comparable inputs, evidence and acceptance criteria. Reference stable contracts
+   where they live. Keep raw traces, long measurements and session journals out of both checklists.
+4. **Read selectively.** Start with the live order, follow only the assigned link and its relevant prerequisites,
+   then verify the current source and focused contracts. Brief agents with that same path and section. A worker
+   should never need to ingest sibling checklists or reconstruct intent from earlier chats.
+5. **Close at verification.** Remove validated items in the landing change. For unaccepted work use `[~]`
+   **Awaiting Validation** or **Awaiting Logs**, naming the missing evidence and the next check. Automate where
+   feasible. Put intermittent reports with no actionable test on the watchlist with a reopening condition.
+   Preserve durable decisions or hard-won evidence at their established owners. Delete exhausted files and all
+   references to them, including links from other tasks, in the same change. Remove empty parent entries too.
+
+**Review before committing.** Follow the affected route from the root, check relative paths and section anchors,
+search for incoming references to retired names and check that every open task remains reachable. Verify a split
+against the old checklists for lost requirements, holds or negative controls. If two files would both have to
+change to update the same task status, consolidate that status.
+
+**Distant work.** [Future Work](../../Future_Work.md) routes unadmitted programmes to durable designs under
+`Docs/Future_Work/`. Separate current ownership, intended architecture, unresolved decisions and re-entry tests.
+At admission, recheck source and evidence, then put only the authorised deliverable in the live order. Link the
+design and use a temporary execution checklist only where additional steps are needed. Closing a current task
+does not retire a future design that still has a purpose.
+
+## One owner per rule
 
 - **Every method, rule or contract has exactly one owning document.** Other documents and plan boxes link to it and
   never restate it. If restating a rule seems necessary, move it to its owner instead. Example: the native proof
@@ -52,7 +88,7 @@ Do **not** create or route new live authority through parallel `Fossils`, `Docs/
 3. delete the superseded plan/report from the live documentation tree;
 4. rely on source control for the full chronological body.
 
-A promoted implementation program belongs in `Current_Plan.md`; dormant ideas belong in the single root `Future_Work.md`. Do not keep a second live decomposition merely because it once carried more detail. If a maintained Guide/Reference already contains the durable contract, delete any byte-identical or superseded planning copy rather than keeping two authorities.
+Follow the [live plan policy](#live-plan-and-task-checklists) when promoting work or retiring a planning document.
 
 ## Extensible catalogs are count-neutral
 

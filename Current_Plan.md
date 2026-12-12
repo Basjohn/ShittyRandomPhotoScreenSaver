@@ -8,9 +8,8 @@ Live, ordered work only.
   `Docs/Historical_Bugs/`.
 - This is not a changelog. Deferred, unadmitted ideas live in `Future_Work.md`.
 
-Open only the checklist for the work at hand. Each [temporary checklist](Docs/Guides/Documentation_Maintenance.md)
-owns its detailed checks. Remove completed boxes, then delete the empty document and its links in the closing commit.
-Keep durable rules and evidence with their established owners. Section numbers in those documents are task IDs.
+Follow the [live plan policy](Docs/Guides/Documentation_Maintenance.md#live-plan-and-task-checklists).
+Read only the assigned checklist and relevant prerequisites. Section numbers in linked documents are task IDs.
 
 - Accepted reactivity stays closed unless the operator reports a new defect; no music-response changes are admitted.
 - An open question a test can answer is a box naming that test; one no test can answer is a Watchlist entry (section
