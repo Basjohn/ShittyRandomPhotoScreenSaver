@@ -190,8 +190,9 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - What never resumes that way: `settings_session` (only the session's close clears it), `minimized`, display power
       and the per-display cover. While Settings holds, a manual resume clears the user and auto reasons and the
       display stays paused for the session.
-    - Space (lead, 12 Dec): while a user or auto reason holds, Space resumes and is consumed. Otherwise it keeps its
-      media Play/Pause (`rendering/runtime_input.py:450`). Space never starts a pause.
+    - Space (operator, 12 Dec: "Space is media play pause but that is while unpaused"): unpaused, it is media
+      Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
+      It never starts a pause and never clears the Settings pause.
 
 ## 4. Proof
 
@@ -210,7 +211,7 @@ read of 11 Dec (file:line); recheck each before you build on it.
 - **Pause composition.** One reason clearing never unparks another (Settings open during a user pause; display-off
   during Settings).
 - **Manual unpausing.** Space, the menu row and the glyph each clear the user and auto reasons and never
-  `settings_session`, `minimized` or display power; Space is media Play/Pause when no user or auto reason holds.
+  `settings_session`, `minimized` or display power; Space is media Play/Pause only while unpaused.
 
 ## 5. The owner as built (steps 13.3 and 13.4)
 

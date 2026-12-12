@@ -290,7 +290,7 @@ Checklist
     no new timer and Linux works. Every trigger goes through the one pause owner.
   - [ ] **Manual unpausing** (design decision 11; operator, 12 Dec: "manual unpausing only applies to auto or manual
     pause never settings pause"): Space resumes a user or auto pause (one owner call clearing `user` and `auto_*`),
-    never `settings_session`, `minimized` or display power; with no user or auto reason it keeps media Play/Pause.
+    never `settings_session`, `minimized` or display power. Unpaused, Space stays media Play/Pause (operator, 12 Dec).
     The context menu's Pause row (the Context Menu pill box) and the Pause glyph (step 11) use the same call.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
