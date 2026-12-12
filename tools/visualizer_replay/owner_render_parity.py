@@ -382,6 +382,9 @@ class SceneMirror:
         bottom = min(full_h, int((y + height) * dpr + 0.999) + REGION_MARGIN)
         self._region = (left, top, max(1, right - left), max(1, bottom - top))
 
+    def _settle_first_draw(self) -> None:
+        """Before the frame is read: nothing to wait for on a mirror whose scene draws synchronously."""
+
     def _read(self, region: tuple[int, int, int, int]):
         """Top-down RGBA of ``region`` (left, top, width, height in device pixels) of the hidden texture."""
         import numpy
@@ -419,6 +422,7 @@ class SceneMirror:
             return {"region": None, "hash": None, "skipped": True}
         host = self.host
         host.render()
+        self._settle_first_draw()
         if self._region is None:
             raise RuntimeError("the owner committed no presentation record before its first frame")
         region = self._region
@@ -721,6 +725,27 @@ class _ParityRoute:
         return route
 
 
+def route_trace(route, owner) -> dict:
+    """What a drawn frame stands on (R-285 diagnostic, GUI thread, read after the owner's present and the draw): the
+    logical revision and timestamp of the snapshot the route holds, the core's own draw count of its bound stream, the
+    bound identity's activation and the worker identity the owner has bound (None in process)."""
+    snapshot = getattr(route, "_snapshot", None)
+    logical = getattr(snapshot, "logical", None)
+    content = getattr(route, "_content", None)
+    status = None
+    try:
+        status = None if content is None else content.composite.content_status()
+    except Exception:
+        status = None
+    identity = getattr(route, "_identity", None)
+    return {"revision": int(getattr(snapshot, "logical_revision", 0) or 0),
+            "timestamp": None if logical is None else float(getattr(logical, "logical_timestamp", 0.0) or 0.0),
+            "draws": None if status is None else int(status.draws),
+            "activation": None if identity is None else int(getattr(identity, "activation_id", -1)),
+            "worker_identity": getattr(owner, "_worker_identity", None) if owner is not None else None,
+            "published": int(getattr(route, "published", 0) or 0)}
+
+
 class NativeSceneMirror(SceneMirror):
     """``SceneMirror`` whose hidden production scene draws through a parity route (``_ParityRoute``: the product's
     ``NativeVisualizerRoute`` with its setup refusals kept, D10 point 4): the module's frame driver attached to its
@@ -738,6 +763,11 @@ class NativeSceneMirror(SceneMirror):
         #: Called with (input, its record, its compressed frame) as each frame is drawn (``native_only``'s hashes).
         self.on_frame = None
         self.refusals: dict[str, int] = {}
+        #: The owner this mirror draws for (set by the gate's run), read only for ``trace``.
+        self.owner: Any = None
+        #: Per frame, what the route held and the owner had bound when it was drawn (``route_trace``): the diagnostic
+        #: of a first differing frame (R-285), kept beside the records and never in them.
+        self.trace: list[dict] = []
 
     @property
     def native_published(self) -> int:
@@ -759,10 +789,49 @@ class NativeSceneMirror(SceneMirror):
             self.route.prepare()
             self.host.render()
 
+    #: The longest the mirror waits for the core's job thread to finish priming a build's units (R-285), seconds.
+    PRIME_WAIT_S = 60.0
+
+    def _settle_first_draw(self) -> None:
+        """The core primes a build's pipeline units on its job thread; the records after the build make the units that
+        are primed and draw nothing until the last is made, so how many records the first draw of a bind waited
+        depended on how far the job thread had got, and under load it fell at a different input on each path
+        (R-285). No record can be had by rendering the same frame again (a record is a published frame), so the
+        wait is for the priming itself: after each frame of a bind that has not drawn yet, the GUI thread runs its
+        own event loop (sleeping in it, re-checking every 50 ms) until no unit is queued or priming (``prime_unfinished == 0``; the end of a prime asks for the
+        next record through the item's queued update, which this loop delivers), and the next input's record then
+        finds every unit primed, as an unloaded run does. A bind that has drawn, a failing or an absent stream waits
+        for nothing; a prime that does not end raises, naming the stream."""
+        from PySide6.QtCore import QEventLoop, QTimer
+
+        route = self.route
+        content = None if route is None else getattr(route, "_content", None)
+        if content is None or getattr(route, "_identity", None) is None:
+            return
+        end = time.monotonic() + self.PRIME_WAIT_S
+        while True:
+            status = content.composite.content_status()
+            if (status is None or status.failing or status.binds <= 0 or status.drawn_bind == status.binds
+                    or status.prime_unfinished <= 0):
+                return
+            if time.monotonic() >= end:
+                mode = content.composite.state().get("mode") or {}
+                raise RuntimeError(
+                    f"the core's job thread did not finish priming the bound {route._identity.mode_id} stream within "
+                    f"{self.PRIME_WAIT_S:.0f} s: binds {status.binds}, drawn_bind {status.drawn_bind}, draws "
+                    f"{status.draws}, warm_pending {status.warm_pending}, prime_unfinished {status.prime_unfinished}, "
+                    f"last reason {mode.get('last_reason')!r}")
+            # A local loop that sleeps until its timer: processEvents(WaitForMoreEvents, 50) returns at once on
+            # Qt 6.12, so it spun a whole core (audit, 12 Dec).
+            loop = QEventLoop()
+            QTimer.singleShot(50, loop.quit)
+            loop.exec()
+
     def frame(self, index: int) -> dict:
         if self.route is not None and self.route.identity is not None:
             self.native_frames += 1
         record = super().frame(index)
+        self.trace.append(route_trace(self.route, self.owner))
         refused = refused_setup(self.route)
         if refused is not None:
             raise NativeRouteRefused(f"input {index}: the native route's setup failed ({refused}); its item draws "
@@ -1142,6 +1211,7 @@ def drawn_run(mode: str, script, *, worker: bool, supervisor: Any, namespace: in
     report["modes"] = mirror.modes
     report["frames"] = mirror.frames
     report["native_published"] = mirror.native_published
+    report["trace"] = mirror.trace
     return report
 
 
@@ -1223,6 +1293,15 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
                                settings=settings)
         accepted = accepted_from(worker, in_process)        # NONREPEATING_MODES: reported from there, not judged
         paths = pair_difference(worker, in_process, accepted)
+        if paths["first"] is not None:
+            # R-285: the revision each path drew and the worker identity bound at the first differing frame and the
+            # two before it, for the failure's report.
+            at = paths["first"]
+            paths["trace"] = {name: run["trace"][max(0, at - 2):at + 1] for name, run
+                              in (("worker", worker), ("in_process", in_process)) if "trace" in run}
+            paths["trace_from"] = max(0, at - 2)
+            print(f"[PARITY] {mode} first differing input {at}: trace from {paths['trace_from']}: "
+                  f"{paths['trace']}", flush=True)
         digest_difference = next((i for i, (x, y) in enumerate(zip(worker["digests"], in_process["digests"]))
                                   if x != y), None)
         drawn = worker["pixels"]
