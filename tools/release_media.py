@@ -402,7 +402,7 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
 
         ensure_application()
         _close_host_at_exit()                   # the tool runs no event loop: its kept host would hold the exit
-        reserve_hidden_host(width, height)      # a tool's host at its size (the product's is never rebuilt)
+        reserve_hidden_host(width, height)      # reserve the tool's output extent independently of screen bounds
         capture = NativeFrameCapture(background=VISUALIZER_BACKGROUND)
     frames = []
     try:
