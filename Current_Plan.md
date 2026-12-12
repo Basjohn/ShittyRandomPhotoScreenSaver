@@ -246,8 +246,12 @@ Checklist
       - the settings snapshot's hydration reads (`visualizers_tab.py:534` through `settings_link.snapshot`);
       - the save's store publication (`core/settings/settings_manager.py:1579-1595`).
   - Fix at the owners, largest first:
-    - Waveform's Studio replay leaves the GUI thread, or is spread over frames. The dynamics' results stay identical
-      (canonical L is the proof; reactivity is not touched).
+    - [~] Waveform's Studio replay is spread over frames (lead, 12 Dec): the preset tiles' private evaluator replays
+      its 3 s within the Studio's frame budget and answers `PREVIEW_PENDING` until it lands, the tile keeping its
+      swatch (`ui/studio/waveform_adapter.py` `_preview_frame`, the controller's `_serve_preview`; rule in
+      `Docs/Reference/Visualizer_Studio.md` → Previews). The frame is the one-shot replay's, byte for byte, and the
+      dynamics are untouched (`tests/test_studio_preview_pacing.py`, negative control: all three fail on the old
+      code). Left: the stall re-measure on a calm machine.
     - The Studio's imports and first surface are warmed at idle before the first open (closes 13.2s).
     - The shader pack and floor images are prepared once, off the GUI thread.
     - The theme catalog is read once, outside the dialog's constructor.
@@ -264,9 +268,12 @@ Checklist
   each path drew and the worker identity bound. A drawn revision i-1 at input i puts the fix in the owner's
   `sync_present` (`quick_display_visualizer_owner.py:1969-1980`). Otherwise it is the native route's read, which then
   waits on its draw-complete signal.
-  - [~] Its sibling in that report, `test_studio_shape_instrument`'s press under load, is fixed test-side (`3bf3c135c`):
-    a geometry read waits for the expected handle count and every lane marker, holding for two pumps. The milestone
-    wide gate is its proof under load.
+  - [ ] Its sibling in that report, `test_studio_shape_instrument`'s press under load: the test-side fix (`3bf3c135c`:
+    a geometry read waits for the expected handle count and every lane marker, holding for two pumps) does not hold.
+    On 12 Dec, under the wide gate and four helpers, Shockwave Grid's strength diamond under a node took no press
+    (`dragPart ''`, `test_studio_shape_instrument.py:97`), both in a relevant set and with the file run alone. The
+    single test passes alone with and without the tile change. Find what the press races under load (not a wait
+    loosened).
 - [ ] 13.5 What 13.3 and 13.4 left (`engine/pause_owner.py` and the cover edge; paused main CPU 13.07 % to 0.61 %,
   `.artifacts/evidence/pause_owner/`; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5):
   - Abandonment Issues and Achievement Pulse go on the suspension edge.

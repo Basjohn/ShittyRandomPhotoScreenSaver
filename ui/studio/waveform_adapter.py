@@ -992,22 +992,39 @@ class WaveformStudioAdapter(StudioModeAdapter):
     # re-publishes that instant with its values (the live-edit path, no replay).
 
     def release(self) -> None:
-        for evaluator in self.__dict__.pop("_preview_evaluators", {}).values():
+        for evaluator, _filling in self.__dict__.pop("_preview_evaluators", {}).values():
             evaluator.release()
 
     def _preview_frame(self, values):
-        """One instant of the Mid reference under ``values``. A private evaluator per scene structure (the
-        ribbon count) replays once; later requests re-publish that instant with their values (the live-edit
-        path, no replay). Structure changes cannot be re-published, so they get their own evaluator."""
+        """One instant of the Mid reference under ``values``, or ``PREVIEW_PENDING``. A private evaluator per
+        scene structure (the ribbon count) replays once, under the values of the request that made it; later
+        requests re-publish that instant with their values (the live-edit path, no replay). Structure changes
+        cannot be re-published, so they get their own evaluator.
+
+        The replay (3 s of history, 0.85 s of GUI time measured 12 Dec) runs within ``preview_budget_s`` a request
+        and answers ``PREVIEW_PENDING`` until it lands; its frame is the one-shot replay's, since the same steps run
+        in the same order under the same values."""
+        from ui.studio.adapter import PREVIEW_PENDING
         evaluators = self.__dict__.setdefault("_preview_evaluators", {})
         structure = int(values.get(PREFIX + "count", 0))
-        evaluator = evaluators.get(structure)
-        if evaluator is None:
+        entry = evaluators.get(structure)
+        if entry is None:
             if len(evaluators) >= 3:                     # tiles + cards + one recent count
-                evaluators.pop(next(iter(evaluators))).release()
-            evaluator = evaluators[structure] = WaveformStudioEvaluator()
+                evaluators.pop(next(iter(evaluators)))[0].release()
+            evaluator = WaveformStudioEvaluator()
             evaluator.select("mid")
-        return evaluator.evaluate(min(3.0, evaluator.fixture.duration), dict(values), exact=False)
+            evaluator.set_frame_budget(self.preview_budget_s)
+            entry = evaluators[structure] = [evaluator, dict(values)]     # [evaluator, the values it replays under]
+        evaluator, filling = entry
+        instant = min(3.0, evaluator.fixture.duration)
+        if filling is not None:
+            frame = evaluator.evaluate(instant, filling, exact=True)
+            if evaluator.converging:
+                return PREVIEW_PENDING
+            entry[1] = None
+            if dict(values) == filling:
+                return frame
+        return evaluator.evaluate(instant, dict(values), exact=False)
 
     # Tile close-up: the selected ribbon alone, nothing around it (no particles, strands, mist or floor);
     # the lens factor and pose frame one crest and one trough running across the 3:2 tile (measured, 5 Nov).
@@ -1046,10 +1063,12 @@ class WaveformStudioAdapter(StudioModeAdapter):
         return view
 
     def preset_preview(self, group, preset_id, values, object_id=""):
-        from ui.studio.adapter import StudioPreview
+        from ui.studio.adapter import PREVIEW_PENDING, StudioPreview
         from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
         base_h = float(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE[1])
         frame = self._preview_frame(self.tile_values(values, object_id or "ribbon0"))
+        if frame is PREVIEW_PENDING:
+            return frame
         return StudioPreview(frame, (base_h * 1.5, base_h), (), (96.0, 64.0))
 
     # Rendered world cards: the live framing, the group's Quiet/Peak pairs held on one lane, drawn by the

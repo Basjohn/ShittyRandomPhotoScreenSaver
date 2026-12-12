@@ -19,7 +19,7 @@ from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 from PySide6.QtQml import QQmlPropertyMap
 
 from core.logging.logger import get_logger
-from ui.studio.adapter import RECORDED, StudioFixture, StudioModeAdapter
+from ui.studio.adapter import PREVIEW_PENDING, RECORDED, StudioFixture, StudioModeAdapter
 from ui.studio.schema import CHOICE, COLOUR, COUNT, GRADIENT, QUIET_PEAK, SCALAR, SHAPE, SWITCH, StudioProperty
 from ui.studio.session import CanonicalStore, StudioEditSession, read_path
 from ui.studio.transport import StudioTransport
@@ -1694,6 +1694,8 @@ class StudioController(QObject):
             if callable(budget):
                 # An evaluator whose exact replay can outgrow a frame spreads it over frames within this budget.
                 budget(self.EVALUATION_BUDGET_S)
+            # A preview whose first render replays history spreads it the same way (``PREVIEW_PENDING``).
+            self.adapter.preview_budget_s = self.EVALUATION_BUDGET_S
             notify = getattr(self.evaluator, "set_invalidate", None)
             if callable(notify):
                 # An evaluator that analyses in the background asks for a fresh evaluation when its result lands.
@@ -2104,6 +2106,12 @@ class StudioController(QObject):
         except Exception:
             logger.exception("[STUDIO] Preview evaluation failed")
             spec = None
+        if spec is PREVIEW_PENDING:
+            # The adapter is preparing this render within its budget: the same job first, on the next frame.
+            self._preview_jobs.insert(0, (key, signature, compute))
+            if self.surface is not None:
+                self.surface.request_frame()
+            return
         if spec is None:
             self._preview_done[key] = signature
             return
