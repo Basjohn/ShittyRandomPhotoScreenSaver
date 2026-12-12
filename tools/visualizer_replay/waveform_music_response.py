@@ -18,7 +18,10 @@ Three steps (no renderer, no window):
             amplitude (|x| <= 16), largest visible swell, drives, effective roll, floor lift.
   report    joins them per song: stacked traces (music on top, every response file overlaid below), loudness ->
             response scatter coloured by time in song, and per-song metrics: correlation of 1 s means with the
-            loudness, saturation and dead shares, and the response spread at equal loudness early vs late.
+            loudness, saturation and dead shares, and the response spread at equal loudness early vs late. A song
+            whose recording has no PCM has no music trace: ``music`` names it and lists it beside the trace
+            (``<music>_songs.json``), and the report names it NOT JUDGED instead of dropping it.
+  The response holds the stream too (its follower and speed, ``--stream LOW,HIGH`` overrides the ends).
 
     python -m tools.visualizer_replay.waveform_music_response music --clips a.jsonl,b.jsonl --out music.npy
     python tools/visualizer_replay/waveform_ribbon_breathing_probe.py record ...   (or reuse a chain .npy)
@@ -45,7 +48,7 @@ from tools import evidence_media  # noqa: E402
 
 MUSIC_COLUMNS = ("song", "t", "rms_db", "bass_db", "flux", "loudness", "presence")
 RESPONSE_COLUMNS = ("t", "song", "song_time", "level", "view", "live", "height", "bend", "lift_drive", "roll",
-                    "kick_sense", "floor_lift", "born")
+                    "kick_sense", "floor_lift", "born", "stream", "speed", "power")
 BORN_WINDOW = 4.0   # scene units inside the view edge (or about the centre) where a travelling swell is new
 
 
@@ -67,24 +70,41 @@ def pcm_envelope(history, previous):
     return rms_db, bass_db, flux, spectrum
 
 
+def songs_path(music_path: Path) -> Path:
+    """The music trace's song list beside it: per song, its recording and how many frames had no PCM."""
+    return music_path.with_name(music_path.stem + "_songs.json")
+
+
 def music(clips: list[Path], out: Path) -> None:
+    """Writes the music trace and its song list (``songs_path``). A frame without PCM (capture history) or the
+    real-music level has no envelope: each song's count of those is printed and listed, and a song with none at all
+    is named loudly, so the report can say which songs it could not judge (never a silent drop)."""
+    import json
     import numpy as np
     from widgets.spotify_visualizer.feature_frame import load_jsonl
-    rows = []
+    rows, songs = [], []
     for song, path in enumerate(clips):
         clip = load_jsonl(path)
         origin = clip.frames[0].timestamp_us
         previous = None
+        kept = missing = 0
         for frame in clip.frames:
             history = frame.capture_history
             real = frame.real
             if history is None or real is None:
+                missing += 1
                 continue
             rms_db, bass_db, flux, previous = pcm_envelope(history, previous)
             loudness, presence = real.musical_level
             rows.append((song, (frame.timestamp_us - origin) / 1e6, rms_db, bass_db, flux, loudness, presence))
+            kept += 1
+        songs.append({"song": song, "recording": str(path), "frames": kept, "without_pcm": missing})
+        if missing:
+            print(f"song {song} ({Path(path).name}): {missing} of {kept + missing} frames have no PCM or level"
+                  + (": NO music trace for this song" if not kept else ""), file=sys.stderr, flush=True)
     out.parent.mkdir(parents=True, exist_ok=True)
-    np.save(out, np.asarray(rows, np.float64))
+    np.save(out, np.asarray(rows, np.float64).reshape(-1, len(MUSIC_COLUMNS)))
+    songs_path(out).write_text(json.dumps(songs, indent=1), encoding="utf-8")
     print("music rows", len(rows), "->", out)
 
 
@@ -113,7 +133,8 @@ def born_swell(model, controls, view=16.0):
 
 
 def response(root: Path, inputs_path: Path, presets: list[int], out: Path, mode: str | None = None,
-             direction: str | None = None, breathing: float | None = None) -> None:
+             direction: str | None = None, breathing: float | None = None,
+             stream: tuple[float, float] | None = None) -> None:
     sys.path.insert(0, str(root.resolve()))
     from dataclasses import replace
     import numpy as np
@@ -128,6 +149,8 @@ def response(root: Path, inputs_path: Path, presets: list[int], out: Path, mode:
                                                        direction=direction or controls.pulse.direction))
         if breathing is not None:
             controls = replace(controls, breathing=breathing)
+        if stream is not None:
+            controls = replace(controls, stream_speed=stream)
         model = dyn.WaveformDynamics(controls)
         while not model.ready:
             model.advance(1 / 90, bands=(0.0, 0.0, 0.0), intensity=0.0, presence=0.0)
@@ -144,7 +167,9 @@ def response(root: Path, inputs_path: Path, presets: list[int], out: Path, mode:
             roll = model.angular_speed + (np.copysign(roll_key * sense, target) if controls.rotation_enabled else 0.0)
             rows.append((t, song, song_time, intensity * presence, view_amplitude(snap, 16.0), swell_of(model),
                          drives["height"], drives["bend"], drives["lift"], roll, sense,
-                         float(np.max(model._trough_lift)), born_swell(model, controls)))
+                         float(np.max(model._trough_lift)), born_swell(model, controls),
+                         float(getattr(model, "stream", 0.0)), float(getattr(model, "speed", controls.scene.flow.speed)),
+                         float(model.power)))
         target_path = out.with_name(f"{out.stem}_p{preset}.npy")
         target_path.parent.mkdir(parents=True, exist_ok=True)
         np.save(target_path, np.asarray(rows, np.float64))
@@ -162,12 +187,22 @@ def _smooth(values, width):
 def report(music_path: Path, responses: dict[str, Path], out: Path) -> None:
     import numpy as np
     from PIL import Image, ImageDraw
+    import json
     out.mkdir(parents=True, exist_ok=True)
     m = np.load(music_path)
     loaded = {name: np.load(path) for name, path in responses.items()}
     colours = [(110, 160, 255), (255, 150, 60), (120, 220, 140), (230, 110, 200)]
     lines = []
-    for song in sorted(set(m[:, 0].astype(int))):
+    listed = songs_path(music_path)
+    names = {entry["song"]: Path(entry["recording"]).name
+             for entry in json.loads(listed.read_text(encoding="utf-8"))} if listed.exists() else {}
+    traced = set(m[:, 0].astype(int))
+    # A song the responses (or the song list) hold but the music trace does not had no PCM: name it, never drop it.
+    for song in sorted((set(names) | {int(s) for data in loaded.values() for s in set(data[:, 1].astype(int))}) - traced):
+        lines.append(f"song {song} {names.get(song, '(recording not listed)')}: NOT JUDGED, its recording has no PCM "
+                     "(no music trace)")
+        print(lines[-1], file=sys.stderr, flush=True)
+    for song in sorted(traced):
         ms = m[m[:, 0] == song]
         width, left, row_h = 1900, 120, 120
         joined = {}
@@ -182,7 +217,8 @@ def report(music_path: Path, responses: dict[str, Path], out: Path) -> None:
         panels = [("loudness 3-17", [(ms[:, 5], white)]), ("rms dBFS", [(ms[:, 2], white)]),
                   ("bass dB", [(ms[:, 3], white)]), ("flux", [(_smooth(ms[:, 4], 9), white)])]
         for column, label in ((4, "view amplitude"), (5, "live swell"), (12, "born / unfrozen swell"),
-                              (7, "Pulse Strength (bend)"), (9, "roll deg/s"), (11, "floor lift")):
+                              (7, "Pulse Strength (bend)"), (9, "roll deg/s"), (11, "floor lift"),
+                              (14, "stream speed (world units/s)")):
             series = [(rs[:, column], colours[k]) for k, rs in enumerate(joined.values()) if rs.shape[1] > column]
             if series:
                 panels.append((label, series))
@@ -234,9 +270,9 @@ def report(music_path: Path, responses: dict[str, Path], out: Path) -> None:
         def correlation(a, b):
             return float(np.corrcoef(a, b)[0, 1]) if len(a) > 3 and np.ptp(a) and np.ptp(b) else float("nan")
         for (name, rs), column in [(item, column) for item in joined.items()
-                                   for column in ((4, 12) if item[1].shape[1] > 12 else (4,))]:
+                                   for column in (4, 12, 14) if item[1].shape[1] > column]:
             view_1s = rs[: len(rs) // step * step, column].reshape(-1, step).mean(axis=1)
-            name = name if column == 4 else name + ":born"
+            name = {4: name, 12: name + ":born", 14: name + ":stream"}[column]
             corr = correlation(loud_1s, view_1s)
             corr_rms, corr_bass = correlation(rms_1s, view_1s), correlation(bass_1s, view_1s)
             loud_range = np.ptp(loud_1s) or 1.0
@@ -280,6 +316,7 @@ def main() -> None:
     p.add_argument("--mode", help="override the presets' Reaction Mode")
     p.add_argument("--direction", help="override the presets' Pulse Direction")
     p.add_argument("--breathing", type=float, help="override the presets' Breathing")
+    p.add_argument("--stream", help="override the presets' Stream Speed ends: LOW,HIGH (world units a second)")
     p = sub.add_parser("report")
     p.add_argument("--music", type=Path, required=True)
     p.add_argument("--response", action="append", required=True, help="name=path.npy")
@@ -290,7 +327,8 @@ def main() -> None:
         music([Path(c) for c in args.clips.split(",")], args.out)
     elif args.command == "response":
         response(args.root, args.inputs, [int(p) for p in args.presets.split(",")], args.out, args.mode, args.direction,
-                 args.breathing)
+                 args.breathing,
+                 tuple(float(v) for v in args.stream.split(",")) if args.stream else None)
     else:
         report(args.music, dict(item.split("=", 1) for item in args.response), args.out)
 
