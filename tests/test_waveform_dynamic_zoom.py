@@ -13,7 +13,9 @@ import pytest
 from core.settings.visualizer_mode_settings import Choice, require_mode_settings
 from core.settings.waveform_ribbon_camera import (AUTO_ZOOM_KEY, AUTO_ZOOM_MODES, ZOOM_AMOUNT_KEY, ZOOM_FOCUS_KEY,
                                                   AutoZoom, auto_zoom, auto_zoom_mode)
-from core.waveform_ribbon_dynamics import PulseControls
+from core.waveform_ribbon_dynamics import PulseControls, WaveformDynamics
+from core.waveform_ribbon_view import (CONTENT_REACH, axis_line, axis_window, truck_room, visible_mvp, visible_span,
+                                       visible_top)
 from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
 from widgets.spotify_visualizer.view_orbit import view_camera_operated
 from tests.test_waveform_ribbon_dynamics import controls, primed
@@ -33,16 +35,19 @@ def run(model, seconds, inputs, **zoom):
     return snapshot
 
 
-def pulse_model(direction='Head To Tail', count=1):
+def pulse_model(direction='Head To Tail', count=1, span=SPAN, flow=1.):
+    """Test-owned pulse controls; ``flow`` -1 is Travel Direction Left To Right (the history mirrored)."""
     pulse = PulseControls(direction=direction, width=3., speed=6., fade=20., mode='Travelling Pulse', count=count)
-    model = primed(replace(controls(), rotation_enabled=False, pulse=pulse))
-    model.advance(1/90, **SILENT, view_span=SPAN)
+    base = controls()
+    scene = replace(base.scene, flow=replace(base.scene.flow, direction=flow))
+    model = primed(replace(base, rotation_enabled=False, pulse=pulse, scene=scene))
+    model.advance(1/90, **SILENT, view_span=span)
     return model
 
 
-def launch(model, zoom):
+def launch(model, zoom, span=SPAN):
     """One kick on quiet music: a band born at the view's entry edge."""
-    model.advance(1/90, hit=1., **QUIET, auto_zoom=zoom, view_span=SPAN)
+    model.advance(1/90, hit=1., **QUIET, auto_zoom=zoom, view_span=span)
 
 
 # --- The control ------------------------------------------------------------------------------------------------
@@ -123,13 +128,15 @@ def test_camera_operation_freezes_and_switching_off_eases_back_without_a_jump():
 HALF = .5*(SPAN[1]-SPAN[0])
 
 
-def follow(model, zoom, seconds, inputs=QUIET, **extra):
-    """(followed section's reach, the zoom's target, the zoom, the section's centre, the truck) every tick."""
+def follow(model, zoom, seconds, inputs=QUIET, span=SPAN, **extra):
+    """(followed section's reach, the zoom's target, the zoom, the section's centre, the truck) every tick; the
+    centre in world x (``lit_section``'s share of the half span, times the half span)."""
     rows = []
+    half = .5*(span[1]-span[0])
     for _ in range(round(seconds*90)):
-        model.advance(1/90, **inputs, auto_zoom=zoom, view_span=SPAN, **extra)
+        model.advance(1/90, **inputs, auto_zoom=zoom, view_span=span, **extra)
         _lit, centre, reach = model.lit_section()
-        rows.append((reach, model._zoom_target, model.zoom, centre, model.truck))
+        rows.append((reach, model._zoom_target, model.zoom, centre*half, model.truck))
     return np.asarray(rows)
 
 
@@ -167,7 +174,7 @@ def test_focus_centres_tighter_and_amount_sets_the_depth():
     model = pulse_model()
     launch(model, AutoZoom('Follow Pulse', AMOUNT, .5))
     follow(model, AutoZoom('Follow Pulse', AMOUNT, .5), 1.5)
-    assert abs(model.lit_section()[1]) > .25*HALF
+    assert abs(model.lit_section()[1]) > .25
     result = {}
     for focus, amount in ((.3, AMOUNT), (.9, AMOUNT), (.9, 2*AMOUNT)):
         twin = copy.deepcopy(model)
@@ -248,9 +255,9 @@ def test_zoom_scales_the_visible_extent_only():
     np.testing.assert_allclose(np.asarray(zoomed_lens[:2]), 1.2*np.asarray(lens[:2]))
 
 
-def _parameters(turn=0.):
+def _parameters(turn=0., tilt=0.):
     return {key: value for key, value in (
-        ('waveform_ribbon_turn', turn), ('waveform_ribbon_tilt', 0.), ('waveform_ribbon_scene_scale', 1.),
+        ('waveform_ribbon_turn', turn), ('waveform_ribbon_tilt', tilt), ('waveform_ribbon_scene_scale', 1.),
         ('waveform_ribbon_scene_pan_x', 0.), ('waveform_ribbon_scene_pan_y', 0.), ('waveform_ribbon_camera_fov', 5),
         ('waveform_ribbon_camera_position', [0., 0., 0.]))}
 
@@ -268,22 +275,166 @@ def test_the_truck_moves_the_eye_and_its_look_at_along_world_x_only():
     np.testing.assert_allclose(moved_view@(point+(1., 0., 0., 0.)), view@point)   # the world slides by the truck
 
 
-@pytest.mark.parametrize('turn', (0., .6, -1.))
-def test_the_bounded_truck_keeps_the_zoomed_window_inside_the_unzoomed_frame(turn):
-    from core.ribbon_continuation import frustum_axial_span
+def _shown_outside(parameters, zoom, truck_view):
+    """The largest overshoot past the authored frame, in authored-frame half widths (ndc), of the content volume's
+    points (CONTENT_REACH about the axis, across the frame) that the trucked, zoomed camera shows."""
     from core.waveform_ribbon_scene import SPEC
-    parameters = _parameters(turn)
-    y, z = SPEC.pivot[1], SPEC.pivot[2]
+    view, projection, _, _ = physical_view(parameters, 2.)
+    low, high = visible_span(parameters, 2.)
+    _, y0, z0 = SPEC.pivot
+    reach = np.linspace(-CONTENT_REACH, CONTENT_REACH, 9)
+    grid = np.array([(x, y0+y, z0+z, 1.) for x in np.linspace(2*low-high, 2*high-low, 241) for y in reach
+                     for z in reach]).T
+    authored, shown = (projection@view)@grid, truck_view@grid
+    seen = (shown[3] > 0) & (np.abs(shown[0]) <= shown[3]) & (np.abs(shown[1]) <= shown[3])
+    over = np.maximum(np.abs(authored[0]), np.abs(authored[1]))/authored[3]-1.
+    return float(np.max(np.where(seen, over, 0.)))
 
-    def span(**camera):
-        view, projection, _, _ = physical_view(parameters, 2., **camera)
-        return frustum_axial_span(projection@view, ((y, y), (z, z)))
-    low, high = span()
-    half = .5*(high-low)
-    for zoom in (.95, .8, .6):
+
+@pytest.mark.parametrize('turn', (-1., 0., .6))
+@pytest.mark.parametrize('tilt', (-.5, 0., .5))
+def test_the_drawn_truck_keeps_the_content_inside_the_authored_frame(turn, tilt):
+    """A truck far past its bound, every zoom, turn and tilt: the renderer bounds it so nothing it shows of the
+    content's volume lies outside the authored frame (exact: under 1e-9 of the half width); a zoom of 1 or wider
+    trucks none."""
+    parameters = _parameters(turn, tilt)
+    eye = physical_view(parameters, 2.)[2]
+    for zoom in (.5, .8, .95, 1., 1.25):
         for side in (-1., 1.):
-            inner = span(zoom=zoom, truck=side*(1.-zoom)*half)
-            assert low-1e-3*half <= inner[0] < inner[1] <= high+1e-3*half, (turn, zoom, side, inner, (low, high))
+            view, projection, moved, _ = physical_view(parameters, 2., zoom=zoom, truck=side*1e3)
+            truck = moved[0]-eye[0]
+            if zoom >= 1.:
+                assert truck == 0.
+                continue
+            assert side*truck > 0., (zoom, side)
+            assert _shown_outside(parameters, zoom, projection@view) < 1e-9, (zoom, side, truck)
+
+
+def test_without_the_render_bound_the_truck_shows_world_outside_the_frame(monkeypatch):
+    """Negative controls: past its bound (the render clamp removed), or bound on the scene axis alone, the trucked
+    frame shows content beyond the authored frame by more than a 4K pixel (2/3840 of the half width)."""
+    import core.waveform_ribbon_view as view_module
+    parameters = _parameters(-1., .5)
+    mvp = visible_mvp(parameters, 2.)
+    low, high = truck_room(.8, mvp)
+    monkeypatch.setattr(view_module, 'bounded_truck', lambda truck, zoom, mvp: truck)
+    view, projection, _, _ = physical_view(parameters, 2., zoom=.8, truck=high+.1*(high-low))
+    assert _shown_outside(parameters, .8, projection@view) > 2./3840.
+    # The scene axis alone: its window slid to the authored frame's edge (the bound before 12 Dec's audit).
+    line = axis_line(mvp)
+    outer, inner = axis_window(line), axis_window(line, .5)
+    view, projection, _, _ = physical_view(parameters, 2., zoom=.5, truck=outer[1]-inner[1])
+    assert _shown_outside(parameters, .5, projection@view) > 2./3840.
+
+
+def real_span(turn, tilt=0.):
+    """A camera's parameters and the view span the capture supplies for it (``card_span``'s (low, high, top, mvp))."""
+    parameters = _parameters(turn, tilt)
+    return parameters, visible_span(parameters, 2.)+(visible_top(parameters, 2.), visible_mvp(parameters, 2.))
+
+
+def drawn_truck(parameters, model):
+    """The truck the renderer draws for the model's zoom and truck (its eye's slide along world x)."""
+    return physical_view(parameters, 2., zoom=model.zoom, truck=model.truck)[2][0]-physical_view(parameters, 2.)[2][0]
+
+
+@pytest.mark.parametrize('turn', (.6, -1.))
+def test_a_turned_camera_frames_in_its_own_window_and_draws_the_dynamics_truck(turn):
+    parameters, span = real_span(turn)
+    low, high, _top, mvp = span
+    assert abs(low+high) > .02*(high-low)   # the turned frame's span is not centred where the frame is
+    zoom = AutoZoom('Follow Pulse', 2*AMOUNT, 1.)
+    model = pulse_model(span=span)
+    launch(model, zoom, span)
+    line, used, framed = axis_line(mvp), [0., 0.], 0
+    for _ in range(540):
+        model.advance(1/90, **QUIET, auto_zoom=zoom, view_span=span)
+        # The renderer draws exactly the dynamics' truck: one bound, from the same camera.
+        assert drawn_truck(parameters, model) == pytest.approx(model.truck, abs=1e-12)
+        room = truck_room(model.zoom, mvp)
+        if room is not None and model.truck:
+            side = int(model.truck > 0.)
+            used[side] = max(used[side], model.truck/room[side])
+        # The target framing holds the followed section whenever the authored frame does.
+        band = model._lit_band(line)
+        if band is not None and band[0] > 0. and low <= band[1] and band[3] <= high:
+            framed += 1
+            target, truck = model._pulse_framing(zoom)
+            window = axis_window(line, target)
+            assert window[0]+truck <= band[1]+1e-9 and band[3] <= window[1]+truck+1e-9
+    # The truck uses most of the frame's own, asymmetric room on both sides (a bound symmetric about the span's
+    # middle would be drawn clamped on the tight side), and the section crosses the frame.
+    assert min(used) > .75 and framed > 90
+
+
+def test_left_to_right_mirrors_the_reframe():
+    """Travel Direction Left To Right mirrors the band into the world: the truck mirrors with it (same zoom,
+    opposite truck), and follows the band's published world side (the snapshot's direction x its history x)."""
+    zoom = AutoZoom('Follow Pulse', AMOUNT, .8)
+    rows, sides = {}, {}
+    for flow in (1., -1.):
+        model = pulse_model(flow=flow)
+        launch(model, zoom)
+        rows[flow], sides[flow] = [], []
+        for _ in range(360):
+            snapshot = model.advance(1/90, **QUIET, auto_zoom=zoom, view_span=SPAN)
+            seen = [band for band in model._bands if abs(band[0]) < HALF]
+            rows[flow].append((model.zoom, model.truck))
+            sides[flow].append(snapshot.direction*np.mean([band[0] for band in seen]) if seen else 0.)
+        rows[flow], sides[flow] = np.asarray(rows[flow]), np.asarray(sides[flow])
+    np.testing.assert_allclose(rows[-1.][:, 0], rows[1.][:, 0], atol=1e-12)
+    np.testing.assert_allclose(rows[-1.][:, 1], -rows[1.][:, 1], atol=1e-9*HALF)
+    assert np.abs(rows[-1.][:, 1]).max() > .5*AMOUNT*HALF
+    for flow in (1., -1.):
+        truck, side = rows[flow][:, 1], sides[flow]
+        off = np.abs(side) > .25*HALF
+        assert off.sum() > 90 and np.mean(truck[off]*side[off] > 0.) > .8, flow
+
+
+def test_turning_the_camera_during_a_hold_keeps_the_drawn_truck_continuous():
+    """The camera operated mid-reframe, turned either way: zoom and truck hold, the truck only meeting the re-aimed
+    frame's bound as it turns (the drawn truck is the dynamics' every tick), and on release it eases on from there:
+    no step. One way narrows the room on the side the truck sits, so the hold does clamp it."""
+    zoom = AutoZoom('Follow Pulse', 2*AMOUNT, 1.)
+    clamped = {}
+    for end in (-1., 1.):
+        parameters, span = real_span(0.)
+        model = pulse_model(span=span)
+        launch(model, zoom, span)
+        follow(model, zoom, 1.2, span=span)
+        held, trucks, clamped[end] = model.zoom, [model.truck], 0
+        for turn in np.linspace(0., end, 181)[1:]:
+            parameters, span = real_span(float(turn))
+            model.advance(1/90, **QUIET, auto_zoom=zoom, zoom_hold=True, view_span=span)
+            assert model.zoom == held
+            assert drawn_truck(parameters, model) == pytest.approx(model.truck, abs=1e-12)
+            clamped[end] += model.truck != trucks[-1]
+            trucks.append(model.truck)
+        released = follow(model, zoom, 1., span=span)
+        trucks = np.r_[trucks, released[:, 4]]
+        assert max(abs(np.diff(trucks))) < .02*.5*(span[1]-span[0]), end
+    assert max(clamped.values()) > 10, clamped
+
+
+def test_leaving_the_waveform_and_returning_starts_unzoomed_and_centred():
+    """A mode switch retires the Waveform's logical state (the runtime controller clears its mode states), so the
+    Waveform's next activation builds a new frame runtime, whose dynamics start at zoom 1 and truck 0."""
+    from widgets.spotify_visualizer.logical_frame_capture import _mode_frame_runtime_type
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+    from widgets.spotify_visualizer.waveform_ribbon_frame_runtime import WaveformRibbonFrameRuntime
+    controller = VisualizerRuntimeController(runtime_generation=1, initial_mode='waveform_ribbon')
+    runtime = controller.resolve_logical_mode_state('waveform_ribbon', _mode_frame_runtime_type('waveform_ribbon'))
+    assert isinstance(runtime, WaveformRibbonFrameRuntime)
+    model = pulse_model()
+    launch(model, AutoZoom('Follow Pulse', AMOUNT, .8))
+    follow(model, AutoZoom('Follow Pulse', AMOUNT, .8), 1.5)
+    assert model.zoom < 1. and model.truck != 0.
+    runtime._model = model                       # mid-reframe when the mode changes
+    controller.set_mode('spectrum')
+    controller.set_mode('waveform_ribbon')
+    fresh = controller.resolve_logical_mode_state('waveform_ribbon', _mode_frame_runtime_type('waveform_ribbon'))
+    assert fresh is not runtime and fresh._model is None
+    assert (WaveformDynamics(controls()).zoom, WaveformDynamics(controls()).truck) == (1., 0.)
 
 
 def test_camera_operation_is_read_from_orbit_motion_or_flight():

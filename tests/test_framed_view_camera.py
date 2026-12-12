@@ -105,7 +105,7 @@ def _renderer_extruded_bubble(frame, parameters):
 @pytest.mark.qt
 @pytest.mark.parametrize("dpr", DPRS)
 def test_the_worker_builds_waveform_ribbons_camera_bit_for_bit(qt_app, dpr):
-    from core.waveform_ribbon_view import card_span, visible_span, visible_top
+    from core.waveform_ribbon_view import card_span, visible_mvp, visible_span, visible_top
     from rendering.quick.scene3d.frame import item_pixel_rect
     from rendering.quick.visualizer.framed_view import resolve_framed_view
     from widgets.spotify_visualizer.framed_view_camera import waveform_ribbon_camera
@@ -128,7 +128,8 @@ def test_the_worker_builds_waveform_ribbons_camera_bit_for_bit(qt_app, dpr):
             _x, _y, width, height = item_pixel_rect(frame)
             aperture = framed_aperture_scale(frame.snapshot.presentation, content=True)
             top = visible_top(parameters, width / height, aperture)
-            span = visible_span(parameters, width / height, aperture) + (() if top is None else (top,))
+            span = visible_span(parameters, width / height, aperture) + (
+                top, visible_mvp(parameters, width / height, aperture))
             assert card_span(parameters, received) == span, label
         assert card_span(_waveform_parameter_sets()[0], None) is None
     # Negative control: the camera the worker built from the layout extent differs on these cards.
