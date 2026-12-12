@@ -797,12 +797,12 @@ class NativeSceneMirror(SceneMirror):
         are primed and draw nothing until the last is made, so how many records the first draw of a bind waited
         depended on how far the job thread had got, and under load it fell at a different input on each path
         (R-285). No record can be had by rendering the same frame again (a record is a published frame), so the
-        wait is for the priming itself: after each frame of a bind that has not drawn yet, the GUI thread blocks on
-        its own events until no unit is queued or priming (``prime_unfinished == 0``; the end of a prime asks for the
+        wait is for the priming itself: after each frame of a bind that has not drawn yet, the GUI thread runs its
+        own event loop (sleeping in it, re-checking every 50 ms) until no unit is queued or priming (``prime_unfinished == 0``; the end of a prime asks for the
         next record through the item's queued update, which this loop delivers), and the next input's record then
         finds every unit primed, as an unloaded run does. A bind that has drawn, a failing or an absent stream waits
         for nothing; a prime that does not end raises, naming the stream."""
-        from PySide6.QtCore import QCoreApplication, QEventLoop
+        from PySide6.QtCore import QEventLoop, QTimer
 
         route = self.route
         content = None if route is None else getattr(route, "_content", None)
@@ -821,7 +821,11 @@ class NativeSceneMirror(SceneMirror):
                     f"{self.PRIME_WAIT_S:.0f} s: binds {status.binds}, drawn_bind {status.drawn_bind}, draws "
                     f"{status.draws}, warm_pending {status.warm_pending}, prime_unfinished {status.prime_unfinished}, "
                     f"last reason {mode.get('last_reason')!r}")
-            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.WaitForMoreEvents, 50)
+            # A local loop that sleeps until its timer: processEvents(WaitForMoreEvents, 50) returns at once on
+            # Qt 6.12, so it spun a whole core (audit, 12 Dec).
+            loop = QEventLoop()
+            QTimer.singleShot(50, loop.quit)
+            loop.exec()
 
     def frame(self, index: int) -> dict:
         if self.route is not None and self.route.identity is not None:

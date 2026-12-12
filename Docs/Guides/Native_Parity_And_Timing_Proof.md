@@ -354,20 +354,20 @@ or conflicting selectors never authorize extra material. Supporting every adapte
 When each layer runs, the complete set per mode pass and the milestone sweeps: the fast guide's 1.1; it also owns
 duration targets, acknowledgements and milestone limits.
 
-The first draw of a bind is ordered by the parity mirror, not left to timing (R-285, 12 Dec). The core primes a
-build's pipeline units on its job thread, and the records after the build make the units that are primed and draw
-nothing until the last is made. Under machine load the job thread had got a different way at the same input on the
-two paths, so the first drawn frame of a bind fell at a different input on each (`content_status` `draws` 0 on one
-path and 1 on the other at the same published revision and worker identity). Rendering the same frame again does
-not help: a record is a published frame, and only the next input publishes one. So after each frame of a bind that
-has not drawn yet, `NativeSceneMirror._settle_first_draw` blocks the GUI thread on its own events
-(`WaitForMoreEvents`; the end of a prime asks for the next record through the item's queued update, which this
-delivers) until the core reports no unit queued or priming (`prime_unfinished == 0`); the next input's record then
-finds every unit primed, as an unloaded run does. A bind that has drawn, a failing or an absent stream waits for
-nothing; a prime that does not end within 60 s raises, naming the stream, its binds, draws and warm state. This is
-the tool ordering its own reads: the product's presentation, publication and wake are untouched and no tolerance
-moved. The first differing frame prints both paths' route revision, timestamp, draw count and worker identity
-(`route_trace`).
+The first draw of a bind is ordered by the parity mirror, not left to timing (R-285, 12 Dec). The core primes a build's
+pipeline units on its job thread, and the records after the build make the units that are primed and draw nothing until
+the last is made. Under machine load the job thread had got a different way at the same input on the two paths, so the
+first drawn frame of a bind fell at a different input on each (`content_status` `draws` 0 on one path and 1 on the other
+at the same published revision and worker identity). Rendering the same frame again does not help: a record is a
+published frame, and only the next input publishes one. So after each frame of a bind that has not drawn yet,
+`NativeSceneMirror._settle_first_draw` runs a local event loop on the GUI thread, sleeping in it and re-checking every
+50 ms (the end of a prime asks for the next record through the item's queued update, which this delivers;
+`processEvents(WaitForMoreEvents, 50)` returns at once on Qt 6.12 and spun a core) until the core reports no unit queued
+or priming (`prime_unfinished == 0`); the next input's record then finds every unit primed, as an unloaded run does. A
+bind that has drawn, a failing or an absent stream waits for nothing; a prime that does not end within 60 s raises,
+naming the stream, its binds, draws and warm state. This is the tool ordering its own reads: the product's presentation,
+publication and wake are untouched and no tolerance moved. The first differing frame prints both paths' route revision,
+timestamp, draw count and worker identity (`route_trace`).
 
 T remains the real-process cadence/freshness proof in section 4; hashes do not establish it. In particular,
 `frame_trace_cadence.py` counts raw native draw/swap cycles and resolves actual admitted/drawn logical companions where
