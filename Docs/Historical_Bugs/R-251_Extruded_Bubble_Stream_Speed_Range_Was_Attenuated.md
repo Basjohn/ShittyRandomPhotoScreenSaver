@@ -2,7 +2,7 @@
 
 **Date:** 23 November 2026. **Status:** global stream endpoint correction verified with held inputs.
 The operator still reports insufficient visible speed swing during playback in the latest run.
-[Post-port follow-up](../../Current_Plan.md#1b10a-extruded-bubble-stream-and-particle-response-after-the-native-port).
+[Post-port follow-up](../Tasks/Presets.md#1b10a-extruded-bubble-stream-and-particle-response-after-the-native-port).
 
 The recorded PCM runs showed improved global-stream modulation on heavy and ragdoll. Peak speeds reached
 87.6%, 95.6% and 97.2% of the authored span in the heavy, acoustic and ragdoll takes, respectively.

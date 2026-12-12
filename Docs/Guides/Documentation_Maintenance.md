@@ -11,6 +11,7 @@ SRPSS documentation is organized by **current role**, not by the phase/checkpoin
 | Location | Role |
 | --- | --- |
 | `Current_Plan.md` | active work, current blocker, next acceptance debt |
+| `Docs/Tasks/` | Temporary checklists routed by `Current_Plan.md` and indexed through its single Index entry. Remove validated boxes and delete each exhausted file and its links at closure. Move enduring contracts and evidence to their established owners first. |
 | `Spec.md` | durable product/architecture contract |
 | `Docs/Architecture/` | durable subsystem architecture/ownership |
 | `Docs/Guardrails/` | binding invariants and preflight contracts |
@@ -32,10 +33,10 @@ Do not create a catch-all `Guardrails_Detailed.md` or equivalent second rules le
   never restate it. If restating a rule seems necessary, move it to its owner instead. Example: the native proof
   method is owned by `Docs/Guides/Native_Parity_And_Timing_Proof.md`. The playbook, the per-mode guides and the plan
   link to it; a per-mode guide names only that mode's tools.
-- **No handoff, interim or status files.** A handover between leads or agents is `Current_Plan.md` section 1 (state,
-  order, slots), plus the Orchestrator handbook for how to work. Agent journals stay in their ignored
-  `.artifacts/handover/` path. Nothing at the repository root or in `Docs/` holds "for now" instructions.
-- **Before creating a document,** search for an existing owner (`Index.md`, this table). A new document is added to
+- **Keep handoffs outside maintained documentation.** Use the live plan for sequencing and ignored
+  `.artifacts/handover/` for journals and any requested disposable `handoff.md`. Temporary checklists follow
+  the lifecycle above. Link each through the plan or its subject checklist.
+- **Before creating a document,** search for an existing owner (`Index.md`, this table). A new durable document is added to
   `Index.md` in the same commit and states which question it owns.
 - **Closing work removes its text at once:** the plan box is deleted, its durable contract moves to its owner, and
   nothing is left saying "landed" or "for the interim".

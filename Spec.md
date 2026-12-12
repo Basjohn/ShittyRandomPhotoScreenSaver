@@ -1,6 +1,6 @@
 # SRPSS Specification
 
-Canonical durable architecture and product-behavior contracts. `Current_Plan.md` owns sequence; durable regression/failed-method history belongs under `Docs/Historical_Bugs/`, while ordinary chronology belongs in source control.
+Canonical durable architecture and product-behavior contracts. [Current Plan](Current_Plan.md) owns sequence and links the temporary checklists; durable regression/failed-method history belongs under `Docs/Historical_Bugs/`, while ordinary chronology belongs in source control.
 
 Reddit acquisition and independent Reddit 1/2 setup are owned by
 [`Docs/Reference/Reddit.md`](Docs/Reference/Reddit.md). Arctic Shift is the canonical default provider for new

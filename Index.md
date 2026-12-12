@@ -2,7 +2,10 @@
 
 ## Start here
 
-- **Orchestrating agents (the lead):** [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging, and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
+- [Live order and temporary task checklists](Current_Plan.md) route all [task documents](Docs/Tasks/).
+  Read only the relevant checklist. [Documentation maintenance](Docs/Guides/Documentation_Maintenance.md) owns retirement.
+
+- **Claude orchestration reference (optional for Codex):** [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging, and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
 
 - **Settings editing-path persistence:** [durable ownership contract](Docs/Architecture/Settings_Bucket_Persistence_Contract.md).
   [Live Settings design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) distinguishes
@@ -16,9 +19,7 @@
   Accessibility PAUSE with AUTO-PAUSE and the widget work under the fullscreen Visualizer (plan steps 13 and 11).
   [Widget theme/card boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec)
   maps retained theme inputs and their remaining fade proof.
-  [Current Plan](Current_Plan.md#live-settings-l0-to-l7) owns remaining Settings work:
-  retained geometry/provider proofs, resource attribution and missing validation. Accepted Settings-window, connector
-  and Visualizer checks live in source control.
+  [Remaining D1 validation](Docs/Tasks/Validation.md) and [release gates](Docs/Tasks/Watchlist.md) cover residual proof.
 
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;
   `core/gmail/imap_credentials.py` owns IMAP worker persistence and Linux plaintext adoption/removal.

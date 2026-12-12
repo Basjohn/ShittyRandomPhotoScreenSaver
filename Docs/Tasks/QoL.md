@@ -1,0 +1,134 @@
+# Deliver the quality of life round
+
+[Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
+
+#### The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 11)
+
+**Context**
+
+- A substantial round of product QoL improvements from the remaining current-plan defects and operator priorities.
+  M4 and Theme Studio follow it as section 1's step 14 (operator, 11 Dec).
+
+**Checklist**
+
+- [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions
+      6-8).**
+  - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
+    Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is `PauseOwner.manual_resume`
+    (13.6, landed): user and auto reasons only, never the Settings pause (pause design decision 11).
+  - The look: the thematic font, 60 % opacity, about 30 px at 4K scaled with resolution.
+  - The fade: very gentle in as the cursor approaches the corner, very gentle out as it leaves, through a passive
+    hover region with no timer.
+  - Where: every state that draws the compositor. Reachable only where the cursor does not exit the saver
+    (interaction or Ctrl mode, a Settings session).
+  - The layer: hosted like the OSD (outside the Expanded cover), at z 260 above PAUSED and below the Context Menu.
+  - Theme roles from the start: `overlay.control.glyph` and `overlay.control.button` in the Widget Theme spec,
+    defaulting to today's look.
+  - Background-aware colour last and optional (once per image on the decode path; omitted if it costs anything
+    recurring).
+
+- [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
+  must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
+  above, below and a travelled position against `Extruded_Bubble/Target.md` section 8's whole-scene rule, and the ones
+  whose lighting or bubble bands are hyper-focused on the default view get their gaps filled. The default view must
+  not lose fidelity, activity or busyness: its stills and a 10 s WebP before and after, side by side at full resolution
+  (density, motion, light and shafts at least as rich), judged by the lead; a preset whose gaps cannot be filled
+  without that loss stays as it is, with the record. Authored through the spec's controls and
+  `tools/visualizer_preset_author.py`, never a test on preset values.
+#### QoL round, accepted suggestions (operator, 29 Nov; from `Docs/QoLSuggestions.md`):
+
+**Context**
+
+- Settings control alignment rule (landed 5 Dec): every combo box and spin box sits left-aligned in its row, and each
+  combo box is as wide as its longest item plus a small style padding, never clipped, never oversized. One rule in the
+  shared styled controls, not per tab (no per-tab width constants, no minimum widths pinned in tests); the width follows
+  the model, with no timer or poll. Check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
+  Reference: `tools/settings_border_experiment.py --controls` (evidence
+  `.artifacts/evidence/settings/control_alignment/`); tests `tests/test_control_alignment.py`,
+  `tests/test_spin_columns.py`, `tests/test_studio_control_alignment.py`. The offscreen capture cannot judge the Studio
+  (QML) or a popup's own width.
+
+- Backdrop rule (operator, 5 Dec): "Varied backgrounds for tests should use one of my wallpapers or two for light and
+  dark, this is the same request made about the visualizer recording tool". Captures use a dark and a bright
+  PERSONALSET wallpaper (`Usu_Underwater_Lab_1440p.png`, `656207.jpg`; `--wallpapers` names others). Every later
+  capture, probe and brief that needs a backdrop uses those wallpapers, never a generated pattern.
+- Proof rule for material previews (operator, 5 Dec): "Material previews should always have a varied background to
+  judge value properly." Before/after captures sit over a varied backdrop (several hues and light and dark regions
+  behind the window), never a flat colour, on at least one light and one dark theme; text contrast on the cards and
+  controls is measured before and after so legibility is shown, not asserted.
+- Studio material density (operator, 5 Dec: "make the materialed areas about 30% less dense in material."):
+  `MATERIAL_DENSITY = 0.70` in `ui/studio/theme.py` for cards, controls, toolbar and title bar; the window surface and
+  opaque themes are untouched and the readable-alpha checks still run after it. Rerun with
+  `tools/studio_material_capture.py` offscreen (`.artifacts/evidence/studio/material_density/`; lowest text contrast
+  5.9).
+- Studio test rules: a change to a Studio commit route runs the Studio drag, lifecycle and view files before merge,
+  not only the new route's own tests. A run brief for the Studio test set must say the tests keep their own windows
+  off screen and the environment is not to be changed (Qt's offscreen platform puts the native path on the software
+  renderer and fails hundreds of tests that pass normally). The sphere test needs the compiled core, so it is checked
+  in the main checkout, not a worktree.
+
+**Open work**
+
+- [ ] Left over: the shadow-spin rows keep a fixed 220 px (`_SHADOW_SPIN_CONTROL_WIDTH`,
+  `ui/tabs/widgets_tab_defaults.py`), a per-tab constant the rule skips; a column is not re-measured when a
+  spin box's range or suffix changes without a style pass; popup list widths and the onboarding pages were
+  not judged; the Font combo follows the rule as written (as wide as its longest family name).
+
+- [ ] Lead's look at the real Studio over both wallpapers with the next real-dialog check (decided 5 Dec under the
+  operator's "gate/verify only when absolutely neccessery"): 0.70 stands, it is the about 30 percent the operator
+  asked for; the lead moves the one number only if a card stops reading as material.
+
+- [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
+  dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
+  widths; the visible-window path on a real exit was not checked (same shell code as the tested route).
+
+- [ ] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
+  `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
+  canonical ordered set of stable context-menu row IDs with circular checkboxes so users can slim the menu down or
+  bulk it back up; migration/defaults reproduce today's menu exactly. Separators collapse around hidden sections,
+  no empty submenu remains, and disabling a row means no hidden action/hit target remains. The setting changes only
+  menu composition, not the action owners, admission rules or display-generation routing.
+  - [ ] Put a live preview beside the controls where the available width permits. Build the preview from the **same
+    immutable `QuickContextMenuEntry` descriptors / production composition function** used by
+    `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
+    It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
+  - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
+    holds; resuming uses `PauseOwner.manual_resume` (13.6, landed), never clearing the Settings pause (pause design
+    decision 11).
+  - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in
+    the configurable list by default. `Select Preset` reads the current Visualizer/preset catalogue through its
+    existing mutable preset owner and capability/current-mode guards; it never pins shipped preset names/counts in
+    tests. `Select Layout Slot` routes through the existing layout/CUSTOM slot owner and profile/display guards; it
+    never writes layout files directly. Both use the same retained-menu lazy publication, generation/admission,
+    pointer/hover corridor, unavailable/disabled-state and action-dispatch protections as the existing Change
+    Transition/Change Visualizer dropdowns. No second selector controller.
+  - [ ] Inventory the present menu first (Images, transition/Visualizer choice, Settings, layout edit/save/cancel/
+    reset, dimming, Interaction Mode, Exit) so configuration cannot create duplicates. **Optional candidates require
+    a later operator choice before admission**: only propose functions that already have a canonical action owner,
+    such as Pause/Resume slideshow, a fullscreen-Visualizer/Now-Playing visibility shortcut, or source selection if
+    those authorities are cleanly reusable. The two rows above are the only new actions pre-approved here.
+  - [ ] Proof: default composition is descriptor-for-descriptor today's menu plus the two approved new selectors; a
+    handful of representative subsets plus all-off and all-on give stable ordering and separator collapse; preview
+    descriptors equal production descriptors; hidden menus still rebuild lazily only on next open while an open menu
+    updates immediately; profile/capability/generation guards refuse stale or unavailable selector actions; no-op
+    Settings changes move no revision after step 7; repeated open/change/close creates no recurring model/timer work.
+    Use synthetic test-owned presets/layout slots, never mutable operator content as a regression fixture.
+- [ ] **Visualizer Capture Studio uses a real SRPSS wallpaper (operator, 4 Dec; QoL):** replace the stock/black
+  background of `tools/visualizer_capture_studio.py` / `visualizer_capture_core.py` evidence with the repo-owned
+  `Usu_Underwater_Lab_1440p.png` by default (the Backdrop rule above), never a runtime dependency on the `PERSONALSET`
+  folder under the operator's Documents. Feed it through the product wallpaper fit/crop path where practical, keep an
+  explicit caller override, and fail with an actionable message (or add one deliberate repo reference copy) if the asset
+  is absent, never a silent black. It is evidence presentation, not a pixel golden.
+
+- [ ] Bubble: outline thickness for the big and the small bubbles, each with a scaling control, in Bubble's Settings
+  and Studio (today only Outline Colour exists).
+- [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
+- [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
+  Borders").
+- [ ] Release the published Widget theme catalogue after close if its remaining readers permit it. The Settings
+  session compares effective active colours/material and no longer retains or compares the catalogue. Trace the
+  selection/onboarding readers before changing the global lifetime; preserve the active theme and avoid rescans.
+- [ ] Unproven: a reader of the published Settings theme catalogue after the dialog is destroyed
+  (`ui/onboarding/selection_pages.py`, `rederive_active_themes` in `ui/settings_theme_selection.py`) sees only the
+  built-in and the active theme. Confirm each such reader publishes its own catalogue first or cannot run then; a
+  revert must never run after the dialog is destroyed.
