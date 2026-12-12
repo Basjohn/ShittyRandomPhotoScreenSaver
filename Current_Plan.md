@@ -218,36 +218,43 @@ Context
 Checklist
 
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
-  (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
-  it, then move the build off the GUI edge at its owner or warm it where the user does not wait.
+  (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`). Attributed in 13.2t (lazy imports and the
+  surface's construction on the GUI thread, 1.0-1.4 s in every mode) and fixed with it: warm both where the user does
+  not wait.
 - [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Waveform Studio's preview stalls 1.7-2.4 s right after it opens
   (`[STUDIO] preview gap`, every Waveform run; no Sphere, Neon Lake or Extruded Spectrum run).
   - Measured (12 Dec, `20261212_s131_dedup_*`): the hidden host is cleared. It is made in 123 ms, 4 s after the gap
     (`[CAPTURE] hidden host made at the first capture: 3840x2160 in 123 ms`).
-  - Leads, not causes:
-    - Waveform's replays run over about 33 frames (1.3-1.7 s; Sphere's and Neon Lake's over 1, 60-170 ms): its
-      history warm-up. The gap at open is as long as one.
-    - Feeds refreshes every 2-3 s through the whole Studio session (held 0.1-3.6 s, mostly network). Feeds has a
-      record of GUI-thread costs each called fixed (R-104, R-262, R-267; operator, 12 Dec: "every time it has
-      supposedly been fixed"). Equal holds in Sphere and Neon Lake without a gap do not clear it: a hold is not GUI
-      time.
-  - Why no stall stack exists (read from source, 12 Dec, corrected the same day):
-    - The opt-in stall sampler (`core/performance/gui_stall_sampler.py`, `--gui-stall-stacks`) is fed only by
-      Visualizer GUI wakes. A Settings session parks the Visualizer, so the sampler hears nothing and goes idle after
-      2 s. No GUI stall during a Settings or Studio session has been sampled, so a Feeds stall there could not show
-      after any of its fixes.
-    - The lifecycle window is not involved. The operator's rule (29 Sep, `046862cf3`: startup and teardown are not
-      stall points) opens it only on the legacy Settings route (Diagnostic builds, `engine/engine_handlers.py:341`)
-      and when a session's close rebuilds the displays (`engine/settings_session.py:1215`). The session route opens
-      none. The rule and its suppression stay as they are.
-  - Attribute before any fix, without touching that rule:
-    - The tool: `tools/studio_harness.py --gui-stall-stacks` gives each Settings session an opt-in GUI-thread
-      heartbeat. Its log `gui_stall_stacks_settings_session.log` holds the GUI thread's stack at 150 ms of silence,
-      again every 100 ms while the stall lasts, then the stall's length. It never warns or counts elsewhere.
-    - Then, on the hidden harness: Waveform three times with Feeds on and three times with every Feeds widget off;
-      Sphere twice as the control.
+  - Attributed (12 Dec): the hidden harness with `--gui-stall-stacks` (`20261212_*_s132t_attr_*`; Waveform three times
+    with Feeds on and three with every Feeds widget off, Sphere twice).
+    - Feeds is cleared on this path. With it off, Waveform stalls as with it on: 13 stalls against 13-16, the longest
+      1.2-1.4 s either way.
+    - Caveat: the pause owner now stops provider fetches during a Settings session, so Feeds reached its gate 4 times
+      a run, against 120 before the merges.
+  - What the GUI thread does, by stack:
+    - Every mode's first Studio open, 1.0-1.4 s: lazy imports on the GUI thread, then the surface's construction
+      (`ui/studio/surface.py:142`, `controller.open` `:1720`), then Qt's own work in the event loop. This is 13.2s's
+      open.
+    - Waveform only, 0.85 s at the workspace switch: `_rebuild_inspector` (`ui/studio/controller.py:534`), then
+      Waveform's ribbon dynamics replaying history on the GUI thread. That is the 33-frame replay
+      (`core/waveform_ribbon_dynamics.py` `advance`, `_advance_bands` and `snapshot`; `core/ribbon_ring.py`).
+    - Waveform only, 0.39 s: the native route's shader pack and program (`rendering/quick/visualizer/native_route.py:197`,
+      `:534`) and the floor images' decode (`rendering/quick/scene3d/waveform_plan.py:92-101`).
+    - Settings' open, 0.41 s: the theme catalog loads theme files in the dialog's constructor
+      (`ui/settings_theme_catalog.py:203`, `ui/settings_theme_io.py:393`). Then the Visualizers tab's build, 0.37 s
+      (`ui/tabs/visualizers_tab.py:224`).
+    - Each Studio commit, 0.25-0.27 s:
+      - the settings snapshot's hydration reads (`visualizers_tab.py:534` through `settings_link.snapshot`);
+      - the save's store publication (`core/settings/settings_manager.py:1579-1595`).
+  - Fix at the owners, largest first:
+    - Waveform's Studio replay leaves the GUI thread, or is spread over frames. The dynamics' results stay identical
+      (canonical L is the proof; reactivity is not touched).
+    - The Studio's imports and first surface are warmed at idle before the first open (closes 13.2s).
+    - The shader pack and floor images are prepared once, off the GUI thread.
+    - The theme catalog is read once, outside the dialog's constructor.
+    - The commit path's reads and publication are measured per call, then cut where they repeat.
 
-    The fix goes where the stacks point. 13.2s's 791 ms first open is attributed by the same runs.
+    Each fix is proven by the same runs, comparing stall counts and lengths.
   - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
     attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
     the deliberate maximum the product captures, or remake it at idle.
