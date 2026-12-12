@@ -32,80 +32,27 @@ Context
 Checklist
 
 
-## 8.W Waveform
+## 8.W Waveform reference
 
-**Deferred behind controls and primitives.** Keep shared delivery work in 8.V and 8.0.
-Revisit mode-specific tuning on a new regression or a later performance pass.
+Waveform performance is closed. Reopen only for a demonstrated regression or tuning needed by a
+later primitive. Earlier experiments and receipts remain in this file at commit `0a6dc66d6`.
 
 Latest 4K expanded preset 1 game60 check (12 Dec, 670716100, hidden Display 1,
 local evidence `visualizers/waveform_ribbon/live_check/20261212_current_p1_game60/summary.json`):
 63.4 native swaps/s over 53.8 s, 90 logical updates/s, median/p90 gap 15.84/22.20 ms,
 2.2% over 25 ms, zero hitches over 50 ms. GPU frame median 3.56 ms, surface 2.62 ms,
-71% GPU at 2,775 MHz, 72.3% system CPU. Delivery still varies. The earlier 53.2 result below
+71% GPU at 2,775 MHz, 72.3% system CPU. Delivery still varies. The earlier 53.2 result
 is historical. Separate runs do not establish the cause of the difference.
 
-- [ ] Investigate live frame delivery separately from the isolated renderer. The 12 Dec Dashboard
-  replay (native_core/w8_waveform_cost/20261212_api_1 through api_4, 240 whole frames each)
-  measured Vulkan 2.00–2.02 ms vs OpenGL 2.32–2.33 ms median. Check where time goes between
-  GUI snapshot and native swap using 8.V. Use existing load or game60 when needed.
+## Shared runtime and mode switching
 
-- [ ] Separate steady floor shading from the reflection prepass and ribbon resolve under current load. Replay `human_heavy1` twice with the same camera and yield controls as each comparison.
-  The 12 Dec moving take (`native_core/w8_waveform_cost/20261212_base1`) spent 6.55, 1.91 and
-  1.62 ms respectively. Load moved substantially between runs. Repeat paired trials before attribution.
-  The disabled cache mesh now clips before shading. Measure its remaining allocation/clear separately
-  on first entry and resize. The active scene still needs the exact same grid and derivatives.
-  - [ ] Trace the D1 swap gap across the native surface and shared presentation path.
-    With the Dashboard snapshot, `anything_mixed2` and DPR 1.5, three 4K isolates
-    (`native_core/w8_waveform_cost/20261212_d1cost1` through `d1cost3`) gave median whole
-    4.64–4.73 ms, floor 1.42–1.45, reflection prepass 0.47 and ribbon resolve 0.31. Cache
-    enabled on all 480 timed inputs. Median sampled clocks of 2,055–2,460 MHz differ from
-    D1's 1,485 MHz. Use 8.V to separate the shared cost.
-  - [ ] For a new candidate, pair the moving take with the private held-camera control (Dynamic Zoom
-    off, Floor Give zero). Reusing the last depth sample and narrowing the anisotropic loop showed
-    no dependable improvement (`20261212_a*` and `20261212_h*`). Keep existing tap order and coverage.
-
-- [ ] 8.W Waveform on Vulkan. Cadence untouched. Baseline (8 Dec, hidden host,
-  `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, 240 frames,
-  `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median: the floor 1.69, its pre-pass 0.56,
-  the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the rest under 0.1 each. (a) Its GPU cost: the floor
-  cache (a keyed persistent target, ABI 60, `Native_Port_Playbook.md`) cuts the still-camera floor 1.008 -> 0.591 ms at
-  4K (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). It is on only while the camera holds (zoom
-  exactly 1, truck exactly 0, since Auto-Zoom moves the view every frame and a cache redrawn every frame costs +1.2 ms)
-  and the yielding floor is off; the key (`waveform_native_schema.project`, `floor_cache_key`) covers every value its
-  pass reads. Limit (`floor_cache_key`'s docstring): the maps enter by path only and the core holds a kept run across a
-  texture upload, harmless while they are fixed assets; a map that becomes a setting needs the held run to carry its
-  textures' generation first. The rest of the floor (~0.8 ms: the ray hit, the mist, the 4x-sample writes) and the other
-  passes above are the remaining cost. (b) Waveform's first entry: the off-GUI-thread prepare
-  (`native_route.prepare_mode`, `waveform_prefetch`, whose docstring states what holds), the priming hold
-  (`PRIME_KNOTS_PER_STEP` 32) and PyOpenGL's removal from the native path (guard `tests/test_native_path_gl_free.py`,
-  the whole import closure) are accepted on Display 1, 12 Dec, all nine modes
-  (`visualizers/devcurve/live_check/20261212_profile_142150`, import trace `import_trace/20261212_all_modes_d1_fixed`):
-  no process loads `OpenGL.GL`. Its switch gaps are not a figure: the run was timer-throttled (50 frames a second, 25.7
-  % late; Windows withdrew the saver's 1 ms timer resolution partway through hidden runs, so Qt Quick's 5 ms
-  update-request timer fired on 15.6 ms ticks; fixed in `main.py` 12 Dec, `tests/test_timer_resolution_kept.py`; the A/B
-  `live_check/20261212_20261212_timer_{unkept,kept2}_d1`). Waveform's worst switch gap, calm, is 286 ms with all three
-  (12 Dec, `live_check/20261212_all_modes_timer_kept_d1`): 409 ms after the priming fix alone (8 Dec,
-  `20261208_priming32_all_modes_d1`; 963 ms before it), 623 ms with the last GL load. Left:
-  - [ ] Whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
-  - [ ] Waveform, Neon Lake and Extruded Bubble entries (D1): Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
+- [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
+- [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing
     ~265 ms with Qt's own render pass ~145 ms (`quick_before_rendering`), a render-thread stall at the program change
     (their pipelines: 19 created in 9.2 ms and 48 in 11.3 ms, so not pipeline creates); attribute it inside the core's
     program change (target allocation, texture and mesh uploads, first records) before any fix.
-  Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`. (c) its draw rate, calm and under a game's
-  load. Measured 12 Dec on D1, hidden, 4K, the same recording; frame split by the trace's Quick phases. No code
-  regression: on preset 1, expanded, Waveform draws 86.8 a second calm (0.0 % late; 7 Dec 86.6; `d1_run` on 7 Dec's
-  recipe 87.3). The 70.4 first measured was the operator's Custom Waveform in the copied profile, which is why saver
-  runs now use one frozen settings set (Harness_Index, the live check).
-  - Earlier game60 run (formed: 90 fps, 6.7 ms GPU frames, 22 CPU workers; all 3D engines 72 %): 53.2 a second, 8.0 % late,
-    median gap 18.6 ms (`waveform_ribbon/live_check/20261212_p1_expanded_{calm,game60}_d1`). The render thread's own
-    work stays ~3 ms; the wait after rendering grows 9.5 -> 15.2 ms: the saver's frames queue behind the game's on
-    the GPU. Calm, the loop is latency-bound, not GPU-bound (GPU 34 % at 1373 MHz, 3.9 ms a frame).
-  - [ ] Cut the frame's latency under load at its owners: the GPU work per frame (a), the fence and present waits.
-    Never the publication rate, swap interval, pacer or Qt's update request (presentation is off limits). Raising the
-    saver's GPU priority over a game takes the game's frames: the operator's decision, not a fix to make. Measure on
-    the frozen set (its Waveform is the proofs' frozen preset, not preset 1: take its own calm figure first).
-    Fidelity by stored digests, reactivity by the store compare.
+  Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`.
 
 ## 8.V Vulkan path
 
@@ -129,8 +76,8 @@ is historical. Separate runs do not establish the cause of the difference.
     `QQuickItem::update()` (no override in `native/core/src/composite.h`): about 0.34 ms of thread CPU and 0.2 ms
     waiting, per frame, about 3 % of a core at 90 a second. That is the window's update request, so it is
     presentation and wake timing: off limits, and not cut here. The Python around it costs about 0.01 ms.
-    - [ ] Split Waveform surface cost from the shared 8.0 path under load. Repeat with isolated
-      pass timings and inspect D1 frame events under available load. Leave Qt update, polish, wake and cadence intact.
+    - [ ] On a shared delivery regression, trace the gap from GUI snapshot to native swap.
+      Leave Qt update, polish, wake and cadence intact.
       Hidden expanded 4K D1 `display/d1_run/20261212_8v_direct_waveform_ribbon` received 1,350
       GUI snapshots but delivered 855 native swaps in seconds 5–20 after first swap (median interval
       17.72 ms). The separate `8v_timed_waveform_ribbon` run delivered 862. At median 1,485 MHz
@@ -239,7 +186,7 @@ is historical. Separate runs do not establish the cause of the difference.
 - [ ] 8.3 Neon Lake's scene run (seven passes into one 4x MSAA 4K target with three colour outputs and depth): the
   surface is 3.78 ms a frame at 4K expanded and boost clocks (7 Dec attribution above; 6.60 in the 29 Nov survey). Split
   it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). Its draw rate is
-  89.6 a second at idle (63 on 29 Nov); under load it goes with 8.W (c).
+  89.6 a second at idle (63 on 29 Nov); use game60 if a load run is needed.
   - [ ] Round 2 (a successor from the journal): the reflected sky is a function of direction, so
     evaluate it once a frame into a direction-parameterised sky map the glass and water sample (and the sky background
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is

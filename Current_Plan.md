@@ -98,7 +98,7 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **9 — Studio controls and acceptance.** [Resolve Studio controls and mode configuration](Docs/Tasks/Controls.md).
-  Start with Oscilloscope legibility, then review camera saving.
+  Start with Oscilloscope Phase calming, then review camera saving.
   In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first for Studio acceptance.
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md).
   Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md).
@@ -106,7 +106,7 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for step 12.
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost
   in [8.V and 8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside
-  affected work. Controls and primitives take priority. Defer Waveform-specific optimisation (8.W).
+  affected work. Controls and primitives take priority.
   Retain Extruded Bubble (8.4), Neon Lake (8.3), settings and GPU gates and the
   [native checks](Docs/Tasks/NativeChecks.md) for later performance work.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
@@ -145,7 +145,7 @@ inside each checklist. Section 6 shared architecture maps to item 8b (N3, N4 and
 - [ ] [Close N5 mode, background and NF defects](Docs/Tasks/NativeModes.md).
 - [ ] [Investigate tooling, Studio replay and layout defects](Docs/Tasks/SideDefects.md).
 - [ ] [Address startup, widget legibility and ocean preset](Docs/Tasks/Runtime.md).
-- [ ] [Verify Waveform camera, floor, atmosphere and performance](Docs/Tasks/Waveform.md).
+- [ ] [Verify Waveform camera, floor and atmosphere](Docs/Tasks/Waveform.md).
 - [ ] [Review Bubble rendering and side defect](Docs/Tasks/Bubble.md).
 
 ## Conditional work
