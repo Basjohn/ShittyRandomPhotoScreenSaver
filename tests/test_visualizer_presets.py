@@ -765,6 +765,8 @@ def test_save_over_curated_preset_roundtrip_strips_retired_compat_keys(
     snapshots_root = tmp_path / "snapshots"
     (curated_root / mode).mkdir(parents=True)
     snapshots_root.mkdir()
+    for other in vp.MODES:
+        vp.get_presets(other)       # catalogues are read on first use: every other mode is read before the root moves
     original_presets = list(vp.get_presets(mode))
 
     monkeypatch.setattr(vp, "_presets_root", lambda: curated_root)

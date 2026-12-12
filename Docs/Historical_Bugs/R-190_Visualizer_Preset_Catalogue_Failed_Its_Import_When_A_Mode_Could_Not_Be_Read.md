@@ -35,6 +35,11 @@ so a mode whose catalogue was empty could never be rebuilt (every file "failed" 
   unreadable file forces a re-read at the next open; a rebuild that finds nothing readable keeps the catalogue it
   has; the lender bridge stands aside during every catalogue build (`core/settings/visualizer_presets.py`,
   `core/settings/visualizer_settings_contract.py`).
+- Update, 12 Dec 2026 (plan step 8): the import builds no mode at all any more (building all nine cost 3.3 s and
+  delayed the engine worker's first configure past its 6 s deadline). A mode is read by its first `get_presets`;
+  until then it holds a Custom-only seed list, and a mode that cannot be read keeps it and is read again, so the
+  rule above holds for every mode. A read made while any catalogue (or the shared tree's first bootstrap) is being
+  built never builds another mode.
 - Stored presets carry the preset's identity and the catalogue's signature (`preset_references`), resolved by name
   after a catalogue change, repaired once at load, with a bridge for older profiles
   (`Docs/Architecture/Persisted_Input_Compatibility.md`, "Visualizer preset references"); the Settings mode page
