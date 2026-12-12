@@ -6,12 +6,14 @@
   `.artifacts/evidence/studio/harness/20261212_s132t_calm_*`. Measure open to visible (1.8 s), first frame (0.75 s),
   worst preview gap (0.8 s), and stalls (10–12). Preserve frame-budgeted replay and background warm-up.
   Follow [Studio preview rules](../Reference/Visualizer_Studio.md) and `tests/test_studio_preview_pacing.py`.
-  - [ ] Material edits. Satin at time zero replayed 92 steps despite identical compiled controls. Derive history identity
-    from production simulation inputs. Prove zero extra steps, new scene and exact fresh-replay equivalence across
-    checkpoint restores. Keep dynamic edits on exact replay.
-  - [ ] Remaining Waveform commits can cost a preview gap of 0.6-0.86 s (five a run: `[STUDIO] preview gap ... replaying
-    commit '<name>'`, and one busy GUI thread right after the open): attribute with `--gui-stall-stacks`, then cut at
-    the owner.
+  - [ ] Stop repeated recording discovery from the Studio transport binding. The hidden D1 session
+    `.artifacts/evidence/studio/harness/20261212_material_replay_2/logs/gui_stall_stacks_settings_session.log`
+    at 17:05:23 sampled `transportChanged → _fixtures → recorded_clips → has_native_history` during a 151 ms
+    stall. Count directory scans and header reads across transport updates. Preserve discovery on new sessions,
+    valid clip selection and the frozen build’s shipped-only list.
+  - [ ] Separate dynamic replay from changes arriving mid-replay. In the same session Pulse Speed (12 to 8)
+    had a 1,444 ms preview gap and the next Satin label covered 1,225 ms. Crystal and repeat Satin then took one
+    evaluation frame each. Trace clip readiness, commit, replay and first fresh frame separately under load.
   - [ ] Settings' open is unchanged at 1.8 s to full visibility despite the warm-up's idle reads (the theme catalog
     was 0.41 s in the dialog's constructor, `ui/settings_theme_catalog.py:203`; the Visualizers tab's build 0.37 s,
     `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
@@ -31,3 +33,7 @@
   on Waveform and Sphere. Both passed alone. See `logs/pytest_chunked/20261212_095309_f396ecee` batch 15.
   - [ ] Sphere input 3 had matching revision 4 but zero versus one native draw. Trace warm records, prime state and
     drawn bind around render and settle. Check whether timed pipeline creation consumes different inputs.
+  - [ ] Separate deterministic pixel comparison from product warm-up timing. With zero unfinished primes,
+    Sphere input 1 had 3 versus 4 warm units pending. Use the native diagnostic warm-all policy for paired
+    generic-mode pixel replay only. Retain ordinary preparation in timing and unprimed probes, separate Spectrum
+    behaviour and the exact frame assertions. Verify both paths with a negative control and retained traces.

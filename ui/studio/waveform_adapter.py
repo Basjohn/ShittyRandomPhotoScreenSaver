@@ -598,23 +598,33 @@ def studio_framed_view(extent=None):
 
 class _RuntimeCheckpoint:
     """The Waveform frame runtime's step state (``replay_engine.StepState`` over the runtime itself) and the
-    configuration it was stepped with; the compiled configuration is shared, not copied."""
+    configuration it was stepped with, shared rather than copied. Presentation may have changed since capture:
+    restore the logical state under the configuration requested now, never the checkpoint's older material."""
 
     def __init__(self, evaluator: "WaveformStudioEvaluator") -> None:
         from ui.studio.replay_engine import StepState
         self._evaluator = evaluator
-        self._configuration, self._options = evaluator._configuration, dict(evaluator._options)
         self._state = StepState(None, keep=(evaluator._configuration,), owners=(evaluator._runtime,))
 
     def restore(self) -> None:
         self._state.restore()
-        self._evaluator._configuration, self._evaluator._options = self._configuration, dict(self._options)
+        self._evaluator._configure()
+        # The runtime's configure cache may belong to the checkpoint. Advance receives current controls
+        # explicitly; the next revision's configure compares its full values, so no cache rebuild is needed here.
 
 
-def _signature(logical: Mapping[str, Any], options: Mapping[str, Any]) -> str:
-    """What the logical history depends on: the logical values and the advance options (view span, zoom)."""
-    import json
-    return json.dumps([logical, options], sort_keys=True, default=repr)
+def _signature(controls, options: Mapping[str, Any]) -> tuple:
+    """Hashable production dependencies, including nested dataclasses and immutable mappings. Resolve once per
+    changed revision; mapping insertion order and the scene-only settings cannot invalidate the history."""
+    def frozen(value):
+        if dataclasses.is_dataclass(value):
+            return (type(value), tuple(frozen(getattr(value, field.name)) for field in dataclasses.fields(value)))
+        if isinstance(value, Mapping):
+            return (Mapping, tuple((key, frozen(item)) for key, item in sorted(value.items())))
+        if isinstance(value, (tuple, list)):
+            return tuple(frozen(item) for item in value)
+        return value
+    return frozen(controls), frozen(options)
 
 
 class WaveformStudioEvaluator(ExactReplay):
@@ -631,7 +641,7 @@ class WaveformStudioEvaluator(ExactReplay):
         self._runtime = None
         self._configuration = None
         self._options: dict = {}
-        self._resolved = None              # (logical values, advance options, signature) of ``_revision``
+        self._resolved = None              # (compiled settings, advance options, history signature) of ``_revision``
         self._revision = None
         self._origin = 0.0
         self._presented = None             # the logical snapshot of the frame shown (``restyle`` re-presents it)
@@ -687,8 +697,8 @@ class WaveformStudioEvaluator(ExactReplay):
         return step.now - self._origin
 
     def _configure(self) -> None:
-        logical, options, _signature_ = self._resolved
-        self._configuration = self._runtime.configure(logical)
+        configuration, options, _signature_ = self._resolved
+        self._configuration = configuration
         self._options = options
 
     def _step(self, step: AdvanceInput, onsets=None) -> None:
@@ -749,11 +759,16 @@ class WaveformStudioEvaluator(ExactReplay):
         if revision is None or revision != self._revision or self._resolved is None:
             logical = _logical_values(values)
             options = advance_options(self._runtime, values, self._extent)
-            self._resolved = (logical, options, _signature(logical, options))
+            configuration = self._runtime.configure(logical)
+            self._resolved = (configuration, options, _signature(configuration.controls, options))
             self._revision = revision
+            self._configure()             # presentation changes apply even when the history signature is equal
+            if self.converging and self._presented is not None:
+                # A replay may currently be advancing an unready logical snapshot. Re-present the held, ready
+                # snapshot, without replacing that advancing state or waiting for convergence to show this edit.
+                self._shown = build_frame(configuration, self._presented, values)
         signature = self._resolved[2]
         if fresh:
-            self._configure()
             self._signature = signature
         return self._replay(time, values, signature, exact=exact, deadline=deadline)
 

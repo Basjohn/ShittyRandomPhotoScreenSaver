@@ -123,6 +123,118 @@ def test_live_gesture_path_republishes_the_instant_without_moving_time():
     assert exact.packet.payload == fresh.evaluate(4.0, edited).packet.payload
 
 
+def _material_values(baseline, fraction):
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    values = dict(baseline)
+    control = require_mode_settings("waveform_ribbon").control("waveform_ribbon_material_body_alpha")
+    value = float(control.low) + fraction * (float(control.high) - float(control.low))
+    values[control.key] = [value, value]
+    return values
+
+
+def _assert_production_frame(frame, values, instant):
+    payload, expected = production_packets("mid", values, (instant,))[instant]
+    assert frame.packet.payload == payload
+    assert frame.scene == expected.scene
+    assert frame.particles == expected.particles and frame.strands == expected.strands
+    assert dict(frame.drives) == dict(expected.drives)
+
+
+@pytest.mark.parametrize("playing", [False, True])
+def test_material_edits_and_undo_represent_without_stepping_or_restarting(playing):
+    values = _material_values(canonical_section(), 0.0)
+    evaluator = WaveformStudioEvaluator()
+    try:
+        before = evaluator.evaluate(2.0, values, revision=0)
+        evaluator.set_playing(playing)
+        steps, rewinds = evaluator.steps_run, evaluator.rewinds
+        for revision, edited in enumerate((_material_values(values, 1.0), values,
+                                           _material_values(values, .5)), 1):
+            frame = evaluator.evaluate(2.0, edited, revision=revision)
+            assert evaluator.steps_run == steps and evaluator.rewinds == rewinds
+            assert not evaluator.converging and not evaluator.take_restart()
+            assert frame.packet.payload == before.packet.payload
+            if edited is not values:
+                assert frame.scene != before.scene
+            _assert_production_frame(frame, edited, 2.0)
+    finally:
+        evaluator.release()
+
+
+def test_material_survives_checkpoint_seeks_and_dynamic_undo_with_production_parity(monkeypatch):
+    values = canonical_section()
+    first_material = _material_values(values, 1.0)
+    second_material = _material_values(values, .5)
+    evaluator = WaveformStudioEvaluator()
+    try:
+        evaluator.evaluate(2.0, values, revision=0)          # checkpoints with the opening material
+        evaluator.evaluate(2.0, first_material, revision=1)
+        rewinds = evaluator.rewinds
+        import widgets.spotify_visualizer.waveform_ribbon_parameters as parameters
+        def unexpected(*args, **kwargs):
+            raise AssertionError("restoring a checkpoint rebuilt the compiled settings")
+        with monkeypatch.context() as patch:
+            patch.setattr(parameters, "CompiledWaveformSettings", unexpected)
+            sought = evaluator.evaluate(.5, first_material, revision=1)
+        _assert_production_frame(sought, first_material, .5)
+        assert evaluator.rewinds == rewinds + 1
+        evaluator.evaluate(3.0, first_material, revision=1)          # more checkpoints, this time with the first edit
+        evaluator.evaluate(3.0, second_material, revision=2)
+        _assert_production_frame(evaluator.evaluate(1.0, second_material, revision=2), second_material, 1.0)
+
+        dynamic = dict(second_material)
+        from core.settings.visualizer_mode_settings import require_mode_settings
+        pulse = require_mode_settings("waveform_ribbon").control("waveform_ribbon_pulse_speed")
+        dynamic[pulse.key] = pulse.low if second_material[pulse.key] != pulse.low else pulse.high
+        rewinds = evaluator.rewinds
+        _assert_production_frame(evaluator.evaluate(1.0, dynamic, revision=3), dynamic, 1.0)
+        assert evaluator.rewinds == rewinds + 1           # dynamic dependencies still invalidate history
+        rewinds = evaluator.rewinds
+        _assert_production_frame(evaluator.evaluate(1.0, second_material, revision=4), second_material, 1.0)
+        assert evaluator.rewinds == rewinds + 1           # undo restores the old logical checkpoint, current material
+    finally:
+        evaluator.release()
+
+
+def test_material_edit_during_convergence_restyles_held_snapshot_and_preserves_exact_history():
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    values = _material_values(canonical_section(), 0.0)
+    evaluator = WaveformStudioEvaluator()
+    try:
+        evaluator.evaluate(2.0, values, revision=0)
+        evaluator.set_frame_budget(0.0)
+        pulse = require_mode_settings("waveform_ribbon").control("waveform_ribbon_pulse_speed")
+        dynamic = dict(values)
+        dynamic[pulse.key] = pulse.low if values[pulse.key] != pulse.low else pulse.high
+        evaluator.evaluate(2.0, dynamic, revision=1)        # live-applied frame, then start the exact rewind
+        evaluator.evaluate(2.0, dynamic, revision=1)
+        assert evaluator.converging
+        edited = _material_values(dynamic, 1.0)
+        frame = evaluator.evaluate(2.0, edited, revision=2)
+        assert evaluator.converging
+        assert frame.scene == evaluator.restyle(edited).scene
+        assert frame.packet.payload == evaluator._presented.packet.payload
+        evaluator.set_frame_budget(None)
+        _assert_production_frame(evaluator.evaluate(2.0, edited, revision=2), edited, 2.0)
+    finally:
+        evaluator.release()
+
+
+def test_unchanged_revision_does_not_compile_or_derive_a_history_signature(monkeypatch):
+    import ui.studio.waveform_adapter as adapter_module
+    values = canonical_section()
+    evaluator = WaveformStudioEvaluator()
+    try:
+        evaluator.evaluate(0.0, values, revision=0)
+        def unexpected(*args, **kwargs):
+            raise AssertionError("an unchanged revision repeated configuration work")
+        monkeypatch.setattr(evaluator._runtime, "configure", unexpected)
+        monkeypatch.setattr(adapter_module, "_signature", unexpected)
+        evaluator.evaluate(.1, values, revision=0)
+    finally:
+        evaluator.release()
+
+
 def _native_clip():
     """The first shipped Studio clip (always present; the Studios' default recorded source)."""
     from ui.studio.waveform_recorded_inputs import shipped_clips

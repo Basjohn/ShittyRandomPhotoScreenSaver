@@ -424,6 +424,13 @@ when both toolbar groups cannot fit side by side.
   drag), and when a rewind alone used the frame's budget, stepping starts on the next frame. What remains per commit
   is one configuration build (an engine-answer mode's production settings model, Waveform's compiled settings) on the
   commit frame; a single production tick cannot be split.
+- **Waveform presentation edits retain history.** Waveform's history identity is its compiled production
+  `HybridControls` and advance options, resolved only when the session revision changes. A material edit whose
+  compiled controls are unchanged re-presents the current logical snapshot with the new scene configuration;
+  it neither steps nor rewinds the history. Dynamic edits still replay exactly. Checkpoint restoration restores
+  logical state, then applies the current configuration, so seeking or undoing cannot restore an older material.
+  A presentation edit during convergence re-presents the held ready snapshot without replacing the advancing
+  logical state; the exact replay continues under the same production controls.
 - **A change while playing restarts the pass (7 Nov, `exact_replay.PassRestart`).** The replay of a change (an edit,
   undo/redo, new answers or inputs landing, a new extent) begins at the pass start or a checkpoint, while a playing
   transport moves on. Under the budget it chased a moving instant and the frame stayed frozen until the loop wrapped
