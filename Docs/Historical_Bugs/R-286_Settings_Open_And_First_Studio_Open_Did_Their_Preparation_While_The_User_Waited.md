@@ -46,13 +46,39 @@ The Studio open still builds its environment image (walk, decode, scale, capture
 window, compiles its shell and fits it; Settings' open still builds the initial tab and its styles; Display and
 Transitions' background builds are stalls of their own.
 
+## The measurement's own crash: the stall sampler held the GUI thread's frame
+
+The first after-run (`20261212_s132t_after_sphere`) could not open Settings: `RuntimeError: Internal C++ object
+(StyledFontComboBox) already deleted` at `ui/tabs/visualizers_fullscreen_page.py:294` (`load`, from the Visualizers
+tab's `_load_settings`). Only the Text bucket's controls were dead; the GUI-thread sample of that moment sits in the
+harness's app-wide `NoToolTips` filter, inside that bucket's `host = QWidget()` (`builder_scaffold.py:95`).
+
+Cause: the app-wide Python filter receives the Create event sent from inside `QWidget`'s C++ constructor, before PySide
+has bound the Python object to its pointer, so PySide makes a temporary wrapper for it. The Settings-session heartbeat
+sampler (`core/performance/gui_stall_sampler.py`) took the GUI thread's frame object at that moment with
+`sys._current_frames()` and held it while it formatted (it yields the GIL there); the frame kept the filter's locals,
+so the temporary wrapper outlived the constructor. PySide then filed the bucket's body under the temporary wrapper
+(its lookup by address found it), and its release invalidated the body and every control in it. Not GC: forced
+collection at every allocation never reproduced it (`gc.set_threshold(1, 1, 1)`, 5 builds). Replayed deterministically
+on the real tab by keeping the filter's frame across the Text bucket host's construction: the same error at the same
+line, the other buckets intact; the same on main's code. The product code was correct; no construction order avoids
+a wrapper another thread keeps.
+
+Fix: a sample holds no frame object. `faulthandler` dumps every thread's stack in C with the GIL held into a scratch
+file beside the log (`<log>.dump`, removed at close), read back with one system call; the dump is formatted
+afterwards in `format_stack`'s layout. A sample costs what it did against a busy GUI thread (median 15.7 ms, was 15.5).
+`tests/test_gui_stall_sampler.py::test_a_sample_holds_none_of_the_gui_threads_locals_while_it_formats` holds the
+observer mid-format and requires the GUI thread's locals freed at their scope's end; with the old capture it fails.
+
 ## Regression coverage
 
 `tests/test_theme_catalogs_off_the_settings_open_path.py`, `tests/test_visualizers_tab_build_once.py`,
-`tests/test_studio_warm_up_at_settings_idle.py`; each test's negative control (the fix reverted) was run and failed.
+`tests/test_studio_warm_up_at_settings_idle.py`, `tests/test_gui_stall_sampler.py` (the frame-holding test above);
+each test's negative control (the fix reverted) was run and failed.
 
 ## Guardrail
 
 Settings' constructor and the Studio's open do only what the user's action needs; preparation that does not depend on
 it runs from the dialog's idle queue (`SettingsDialog._idle_steps`) in short steps, and a reader that comes first
-finishes it synchronously.
+finishes it synchronously. A diagnostic never holds another thread's frame object, however briefly (R-169 was the
+long form of the same retention).

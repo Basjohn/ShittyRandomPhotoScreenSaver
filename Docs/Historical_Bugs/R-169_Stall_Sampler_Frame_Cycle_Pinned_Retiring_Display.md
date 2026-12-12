@@ -29,7 +29,9 @@ isolation on Python 3.14.8 (the locals survive refcount release; `gc.collect()` 
 
 `_describe` pops its own thread's entry before formatting, so nothing references the map after return.
 `tests/test_gui_stall_sampler.py::test_a_sampled_stall_never_pins_the_gui_threads_locals` (real sampler, cyclic GC
-disabled, R-154's refcount-only standard) fails without the fix and passes with it.
+disabled, R-154's refcount-only standard) fails without the fix and passes with it. Superseded 12 Dec by R-286: the
+sampler no longer takes frame objects at all (a `faulthandler` dump), since even a brief hold while it formatted kept
+a PySide construction wrapper alive and invalidated a Settings tab's controls.
 
 ## Sweep considered and reverted
 

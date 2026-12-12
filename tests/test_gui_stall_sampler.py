@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gc
+import threading
 import time
 import weakref
 
@@ -69,6 +70,55 @@ def test_a_sampled_stall_never_pins_the_gui_threads_locals(tmp_path):
     finally:
         gc.enable()
         sampler.close()
+
+
+def _stall_until(owner: _Owner, sampled: threading.Event) -> None:
+    deadline = time.perf_counter() + 5.0
+    while not sampled.is_set() and time.perf_counter() < deadline:
+        sum(range(200))
+
+
+def test_a_sample_holds_none_of_the_gui_threads_locals_while_it_formats(tmp_path, monkeypatch):
+    """The observer yields the GIL while it formats a sample, and the GUI thread runs on. A frame object held through
+    that let a PySide wrapper made inside a widget's C++ constructor outlive it; its release invalidated the
+    widget's later children, and a Settings open failed ("StyledFontComboBox already deleted", R-286). The GUI
+    thread's locals must be freed at their scope's end even while a sample of them is being formatted."""
+    import linecache
+
+    gui = threading.get_ident()
+    formatting = threading.Event()
+    gui_moved_on = threading.Event()
+    getline = linecache.getline
+
+    def getline_held_once(filename, lineno, module_globals=None):
+        if threading.get_ident() != gui and not formatting.is_set():
+            formatting.set()
+            gui_moved_on.wait(5.0)          # the observer mid-format, as when another thread takes the GIL
+        return getline(filename, lineno, module_globals)
+
+    monkeypatch.setattr(linecache, "getline", getline_held_once)
+    sampler = GuiStallSampler(tmp_path / "stalls.log", threshold_s=0.05, suppress_predicate=lambda: False)
+    gc.collect()
+    gc.disable()
+    try:
+        owner = _Owner()
+        released = weakref.ref(owner)
+        sampler.note_wake()
+        _stall_until(owner, formatting)
+        del owner
+        freed_at_scope_end = released() is None
+        gui_moved_on.set()
+        sampler.note_wake()
+        time.sleep(0.05)
+    finally:
+        gui_moved_on.set()
+        gc.enable()
+        sampler.close()
+    assert formatting.is_set(), "the observer never sampled the stall"
+    assert freed_at_scope_end, "a sample kept the GUI thread's locals alive past their scope"
+    text = (tmp_path / "stalls.log").read_text(encoding="utf-8")
+    assert "--- thread GUI" in text and "_stall_until" in text
+    assert not (tmp_path / "stalls.log.dump").exists()
 
 
 def test_a_watching_sampler_is_not_signalled_by_every_wake(tmp_path):
