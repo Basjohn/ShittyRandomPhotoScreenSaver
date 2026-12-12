@@ -50,6 +50,7 @@ class QuickDisplayRuntime(QObject):
     next_requested = Signal()
     cycle_transition_requested = Signal()
     play_pause_requested = Signal()
+    pointer_moved = Signal()
     home_play_pause_requested = Signal()
     previous_track_requested = Signal()
     next_track_requested = Signal()
@@ -226,6 +227,7 @@ class QuickDisplayRuntime(QObject):
             self.cycle_transition_requested.emit
         )
         self._input.play_pause_requested.connect(self.play_pause_requested.emit)
+        self._input.pointer_moved.connect(self.pointer_moved.emit)
         self._input.home_play_pause_requested.connect(
             self.home_play_pause_requested.emit
         )

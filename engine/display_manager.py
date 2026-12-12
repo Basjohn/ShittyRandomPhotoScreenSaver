@@ -356,6 +356,8 @@ class DisplayManager(QObject):
     
     exit_requested = Signal()
     monitors_changed = Signal(int)  # new monitor count
+    pointer_moved = Signal()  # one pointer move on any display (AUTO-PAUSE's idle stamp)
+    display_lost = Signal()  # a display disconnected: screenRemoved or a topology-loss reconcile (AUTO-PAUSE)
     # Not retired until retire_runtime; __init__ owns the instance value (a class default, like the owner's
     # display-power defaults, so a route reached on a manager built without __init__ reads it too).
     _retired = False
@@ -925,6 +927,8 @@ class DisplayManager(QObject):
             logger.debug("[DISPLAY_MANAGER] Monitor reconcile no-op reason=%s count=%d", reason, new_count)
             return
 
+        if new_count < old_count:
+            self.display_lost.emit()        # the topology-loss edge (the reconcile's own, beside screenRemoved)
         self.screen_count = new_count
         self._screen_signature = new_signature
         logger.info(
@@ -1021,6 +1025,7 @@ class DisplayManager(QObject):
     def _on_screen_removed(self, screen: QScreen) -> None:
         """Handle screen removed event."""
         logger.info("Screen removed: %s" % screen.name())
+        self.display_lost.emit()
         self._disconnect_monitor_screen(screen)
         self._schedule_monitor_reconcile("screenRemoved")
 
@@ -1672,7 +1677,23 @@ class DisplayManager(QObject):
         neither stops nor restarts its timer. Returns each setter's answer (False: a closed admission, not applied)."""
 
         return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
-                + self._apply_quick_halo_and_glow(unit))
+                + self._apply_quick_halo_and_glow(unit) + self._apply_quick_paused_look(unit))
+
+    def _apply_quick_paused_look(self, unit: QuickDisplayUnit) -> list[bool]:
+        """The PAUSED indicator's look (Accessibility, PAUSE; the active Widget Theme's ``overlay.paused.*`` roles) on one
+        display, from the store. Re-callable; a value no setter refuses changes nothing."""
+        settings = self.settings_manager
+        if settings is None:
+            return []
+        from rendering.quick.paused_look import resolve_paused_look
+        from ui.widget_theme_active import get_active_widget_theme
+
+        try:
+            theme = get_active_widget_theme()
+        except Exception:
+            theme = None
+        look = resolve_paused_look(settings.get, theme=theme)
+        return [bool(unit.runtime.scene_controller.set_paused_look(look)) or True]
 
     def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
         settings = self.settings_manager
@@ -2968,6 +2989,7 @@ class DisplayManager(QObject):
             lambda visible: live_unit_route(self._enforce_single_quick_context_menu)
             if visible else None
         )
+        runtime.pointer_moved.connect(self.pointer_moved.emit)
         runtime.play_pause_requested.connect(
             lambda: live_unit_route(self._route_space)
         )

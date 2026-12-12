@@ -63,6 +63,8 @@ VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style 
 HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
 HUD_PIXEL_SHIFT = "hud_pixel_shift"    # L7-a: pixel shift (the auxiliary controller's, re-callable)
+HUD_PAUSE_LOOK = "hud_pause_look"      # 13.6: the PAUSED indicator's look (re-projected with the HUD)
+AUTO_PAUSE_READ = "auto_pause_read"    # 13.6: AUTO-PAUSE's switches and minutes, read from the store when evaluated
 SOURCES = "sources"                    # L3-c: the engine's image sources, rebuilt in place at the close (not a display key)
 DIALOG_READ = "dialog_read"            # L3-c: read by the Settings dialog or onboarding only; nothing to present
 THEME = "theme"                        # L4: one close-time commit to retained Widget-theme consumers
@@ -164,6 +166,12 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "accessibility.dimming.opacity": HUD_DIMMING,
     "accessibility.pixel_shift.enabled": HUD_PIXEL_SHIFT,
     "accessibility.pixel_shift.rate": HUD_PIXEL_SHIFT,
+    **{f"accessibility.pause.{leaf}": HUD_PAUSE_LOOK for leaf in (
+        "border_color", "border_enabled", "border_opacity", "border_radius", "border_scale_with_resolution",
+        "border_thickness", "font_family", "font_size", "opacity", "text_color", "text_opacity")},
+    **{f"accessibility.pause.{leaf}": AUTO_PAUSE_READ for leaf in (
+        "auto_display_enabled", "auto_enabled", "auto_idle_enabled", "auto_idle_minutes", "auto_time_enabled",
+        "auto_time_minutes")},
     # Which transitions may run. Every rotation reads the pool from the store (``_transition_rotation_pool``; a reserved
     # Random pick is taken only while still in it) and every request resolves against it
     # (``resolve_quick_transition_spec``, failing closed on a deactivated pick); the context menu's transition rows are
@@ -669,7 +677,7 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
         if plan.groups & {VISUALIZER_HUD, THEME}:
             stage = "visualizer hud"
             manager.apply_live_expanded_overlays()
-        if plan.groups & {HUD_INPUT, HUD_DIMMING, HUD_PIXEL_SHIFT, THEME}:
+        if plan.groups & {HUD_INPUT, HUD_DIMMING, HUD_PIXEL_SHIFT, HUD_PAUSE_LOOK, THEME}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
         if TRANSITION_MENU in plan.groups:

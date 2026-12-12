@@ -78,6 +78,19 @@ Item {
     // (the start-up reveal's coordinator: a hold, then one eased scalar). Never animated here (no QML animation, no
     // render-thread animator: R-110); nothing is drawn at rest.
     property real settingsPausedOpacity: 0.0
+    // The PAUSED indicator's look (13.6, rendering/quick/paused_look.py), written only by
+    // QuickSceneController.set_paused_look from the store (Accessibility, PAUSE) and the active Widget Theme.
+    property color pausedTextColor: "white"
+    property real pausedTextOpacity: 0.8
+    property string pausedFontFamily: "Jost"
+    property int pausedFontSize: 76              // device pixels at 1080 high, scaled with the display's height
+    property bool pausedBorderEnabled: true
+    property bool pausedBorderScale: true
+    property int pausedBorderFixedPx: 6          // device pixels, used when the scaling is off
+    property color pausedBorderColor: "white"
+    property real pausedBorderOpacity: 0.8
+    property real pausedBorderRadiusPercent: 25  // of the label box's shorter side
+    property real pausedOverallOpacity: 1.0
 
     // Wall-time wallpaper transitions are rendered by BackgroundRenderItem,
     // not by an animating QML property. FrameAnimation supplies Qt Quick's
@@ -411,20 +424,56 @@ Item {
             opacity: 0.45                  // live edits stay judgeable behind it (L2-c)
         }
 
-        Text {
-            objectName: "settingsPausedLabel"
-            // Outside the font group: letterSpacing bound to font.pixelSize is a binding loop on the group.
-            readonly property int labelPixelSize: Math.max(24, Math.round(settingsPausedOverlay.height * 0.07))
+        Item {
+            id: pausedIndicator
+            objectName: "pausedIndicator"
+            // One device pixel row per 180 device pixels of display height, 6 to 12 (6 at 1080, 8 at 1440, 12 at 2160):
+            // one binding on the display's height, evaluated only when the size changes.
+            readonly property real devicePixelScale: Window.window
+                ? (Window.window.srpssRenderPixelRatio || Window.window.devicePixelRatio) : 1.0
+            readonly property real deviceHeight: settingsPausedOverlay.height * devicePixelScale
+            readonly property real borderWidthPx: !displayScene.pausedBorderEnabled ? 0
+                : (displayScene.pausedBorderScale
+                   ? Math.max(6, Math.min(12, Math.round(deviceHeight / 180)))
+                   : displayScene.pausedBorderFixedPx)
+            readonly property real borderWidthLogical: borderWidthPx / devicePixelScale
+            readonly property int labelPixelSize: Math.max(
+                24, Math.round(displayScene.pausedFontSize * deviceHeight / 1080 / devicePixelScale))
+            readonly property real padding: labelPixelSize * 0.45
             anchors.centerIn: parent
-            text: "PAUSED"
-            color: "white"
-            opacity: 0.9                   // under the overlay's fade (operator, 7 Dec)
-            font.family: "Jost"
-            font.bold: true
-            font.pixelSize: labelPixelSize
-            font.letterSpacing: labelPixelSize * 0.12
-            style: Text.Raised
-            styleColor: "#66000000"
+            width: pausedLabel.implicitWidth + 2 * padding + 2 * borderWidthLogical
+            height: pausedLabel.implicitHeight + 1.2 * padding + 2 * borderWidthLogical
+            opacity: displayScene.pausedOverallOpacity
+
+            // One Rectangle border is one continuous rounded path: no corner seams.
+            Rectangle {
+                objectName: "pausedBorder"
+                anchors.fill: parent
+                visible: displayScene.pausedBorderEnabled
+                color: "transparent"
+                radius: Math.min(width, height) * displayScene.pausedBorderRadiusPercent / 100
+                border.width: pausedIndicator.borderWidthLogical
+                border.color: displayScene.pausedBorderColor
+                opacity: displayScene.pausedBorderOpacity
+                antialiasing: true
+            }
+
+            Text {
+                id: pausedLabel
+                objectName: "settingsPausedLabel"
+                // Outside the font group: letterSpacing bound to font.pixelSize is a binding loop on the group.
+                readonly property int labelPixelSize: pausedIndicator.labelPixelSize
+                anchors.centerIn: parent
+                text: "PAUSED"
+                color: displayScene.pausedTextColor
+                opacity: displayScene.pausedTextOpacity    // under the overlay's fade (operator, 7 Dec)
+                font.family: displayScene.pausedFontFamily
+                font.bold: true
+                font.pixelSize: labelPixelSize
+                font.letterSpacing: labelPixelSize * 0.12
+                style: Text.Raised
+                styleColor: "#66000000"
+            }
         }
     }
 

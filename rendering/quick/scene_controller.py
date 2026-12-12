@@ -2940,6 +2940,34 @@ class QuickSceneController(QObject):
         root.setProperty("settingsPausedOpacity", clamped)
         return True
 
+    def set_paused_look(self, look: object) -> bool:
+        """The PAUSED indicator's look (``rendering.quick.paused_look.PausedLook``) on this display. Re-callable: only a
+        changed property is written. Returns whether anything changed; a retired or closing scene changes nothing."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        from PySide6.QtGui import QColor
+
+        def color(rgba) -> QColor:
+            return QColor(int(rgba[0]), int(rgba[1]), int(rgba[2]), int(rgba[3]))
+
+        values = {
+            "pausedTextColor": color(look.text_color), "pausedTextOpacity": float(look.text_opacity),
+            "pausedFontFamily": str(look.font_family), "pausedFontSize": int(look.font_size),
+            "pausedBorderEnabled": bool(look.border_enabled),
+            "pausedBorderScale": bool(look.border_scale_with_resolution),
+            "pausedBorderFixedPx": int(look.border_thickness), "pausedBorderColor": color(look.border_color),
+            "pausedBorderOpacity": float(look.border_opacity),
+            "pausedBorderRadiusPercent": float(look.border_radius), "pausedOverallOpacity": float(look.opacity),
+        }
+        changed = False
+        for name, value in values.items():
+            if root.property(name) != value:
+                root.setProperty(name, value)
+                changed = True
+        return changed
+
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
 
     def _project_visualizer_root_property(self, name: str, value: object) -> None:

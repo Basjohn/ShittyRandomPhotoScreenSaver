@@ -194,6 +194,11 @@ WIDGET_VISUAL_ROLE_PARENTS: Mapping[str, str] = {
     "steam.metric.border": "steam.badge.border",
     "steam.metric.inner_border": "steam.badge.border",
     "steam.metric.separator": "steam.separator",
+
+    # The PAUSED indicator (13.6, ``rendering/quick/paused_look``): sparse optional roles, so a theme that omits them
+    # keeps the default look (white label, white border); the user's Accessibility PAUSE values beat them.
+    "overlay.paused.text": "local.paused.text",
+    "overlay.paused.border": "local.paused.border",
 }
 
 
