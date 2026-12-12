@@ -1,6 +1,6 @@
 # R-283: The harness's frame grab freed its read-back under Qt (an access violation in QRhi::beginFrame)
 
-Status: [~] fixed and proven on the branch; merge pending. Plan: `Current_Plan.md` 13.1c. Found while proving R-282 (12 Dec).
+Status: Fixed, merged 12 Dec (`2b3634f39`). Found while proving R-282 (12 Dec).
 
 ## Symptom
 
@@ -63,7 +63,8 @@ Thirteen runs in total, with no fault in any:
   held its read-back, `grabs_abandoned_in_flight`) fired in 4 of them.
 - The five Studio runs on the cleaned core `385d1361` (`20261212_s131_dedup_*`), where the trigger fired once more.
 
-Before the fix, the same path crashed 2 of 9 runs.
+Before the fix, the same path crashed 2 of 9 runs. From main after the merge, the five runs (`20261212_s131_main_*`)
+are clean again, and the trigger fired in both Waveform runs.
 
 The hunt also found the hidden Studio window taking the foreground: it asked for activation, which an empty region does
 not prevent. It now carries `WindowDoesNotAcceptFocus`, and the dedup runs watched the foreground with no steal.

@@ -1,6 +1,6 @@
 # R-282: The Studio's preset tiles left job outputs retiring in a host that renders only when asked
 
-Status: [~] fix candidate (ABI 63), proof on its last build pending. Plan: `Current_Plan.md` 13.1.
+Status: Fixed (ABI 63), merged 12 Dec (`2b3634f39`; main's module built from `c20fca35`).
 
 ## Symptom (operator, 9 Dec)
 
@@ -98,3 +98,6 @@ the frame driver. Both were redundant and are removed. The frame driver's own in
   Extruded Spectrum, Neon Lake): each Studio window released its own job images at its invalidation (3, 3, 2, 2, 1),
   nothing stayed retiring, the barrier completed, exit 0, no fault.
 - The readback keeper's build, the same five runs (`20261212_s131_keeper_*`): Waveform b hit R-283's harness defect (an access violation, not this bug). After that fix and with the redundant QRhi note removed (`385d1361`), the five runs `20261212_s131_dedup_*` all pass. Released at invalidation: 3, 3, 2, 2 and 1, the same as before, now through `window->rhi()` alone. Left to services: 0 in every sample.
+- From main after the merge, on its own ABI 63 module (`c20fca35`): the same five runs (`20261212_s131_main_*`) complete
+  with no failure and a header-only fault log, nothing took the foreground, and Waveform's canonical L and P runs are
+  identical to the store (`.artifacts/evidence/native_core/fast_proof/20261212_abi63_main_canonical/`).

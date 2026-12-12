@@ -131,8 +131,8 @@ Steps
 
 - **Run order (operator, 11 Dec, reconciled with the dependencies by the lead): 13, 9, 8 with 6 beside it, 10, 11, 14,
   12.** Step numbers are names, not positions. The operator's list of 11 Dec is covered by every step below and the
-  boxes they name; none of it is dropped. Parallel slots: step 9's translator (Python only) beside step 13; inside
-  step 9, section 9's per-mode Studio acceptance reviews beside the controls; inside step 13, 13.2s beside 13.1.
+  boxes they name; none of it is dropped. Parallel slot: inside step 9, section 9's per-mode Studio acceptance reviews
+  beside the controls.
 
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed (ABI
    53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits: Shockwave
@@ -170,9 +170,8 @@ Steps
    - Operator, 11 Dec: not only the modes. General Vulkan and the general rendering pipeline (8.V, 8.0), each mode's
      own (8.W, 8.3, 8.4), the documented gaps (the Backlog's native-core leftovers, `Native_Core_Vulkan_Audit.md`,
      `Native_Core_Vulkan_Performance_Research.md`) and the waste step 13 measures (13.5).
-9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). First the shared
-   spec-to-Studio translator (item 9): every new control then lands once, in its adapter's bucket map, so it goes
-   before the controls, not beside them. Then the controls:
+9. **Studio and mode configuration** (operator, 11 Dec: after the Studio bug, before new primitives). Every new control
+   lands once, in its mode's bucket map (`ui/studio/schema.py`, `spec_properties`). The controls:
    - Waveform's Sensitivity, its stream (the whole ribbon's travel: speed and acceleration, like Bubble's and Extruded
      Bubble's stream) and Auto-Zoom (section 9, "Waveform configuration").
    - Extruded Bubble's stream and particle range sliders and Motion section (1B.10a).
@@ -194,7 +193,9 @@ Steps
 11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, and the pause UI of 11 Dec (the
     overlay control glyphs with their theme roles, the PAUSED indicator's look, Accessibility PAUSE with AUTO-PAUSE;
     boxes in the QoL round, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`). Operator, 29 Nov: as much as
-    possible lands before the new modes, because each new mode holds whole cycles on its own. 8.19 Decay wobble
+    possible lands before the new modes, because each new mode holds whole cycles on its own. Before its first new
+    pause reason, the Settings exit-reveal lift (`engine/display_manager.py`) stops fading PAUSED out at Settings close
+    while another reason holds (the pause audit, 12 Dec; latent until then). 8.19 Decay wobble
     (operator-gated) lands after it and before step 12.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is a
     large task. N6.7's harness (item 8b) comes first, as Melt Pool's own primitive.
@@ -212,49 +213,10 @@ Steps
 Context
 
 - Design, code facts, decisions and proof for 13.3 and 13.4: `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
-- Evidence for 13.1 and 13.2s: `logs/evidence_chest/logsa1389a1fe52.zip` (9 Dec, 22:13-22:15).
+- Evidence for 13.2s: `logs/evidence_chest/logsa1389a1fe52.zip` (9 Dec, 22:13-22:15).
 
 Checklist
 
-- [ ] 13.1 A Studio round trip ends in a fail-closed exit. Operator's repro: Waveform fullscreen at 4K, the Studio from
-  its glyph, Custom changes saved, return; the saver dies before the return fade completes. It is not a native crash
-  (`native_faults.log` is clean).
-  - At Settings close the destruction barrier (`settings_dialog_close`, armed 22:15:09) timed out after 8 s on
-    `native_work=[native_job_images_retiring: 3]`, and the saver exited with code 1 (`replacement_barrier_timeout`).
-    Every Python and Qt owner was already gone (`qobjects={}`, `python_owners={}`).
-  - Reproduced on the hidden harness (12 Dec): the operator's own sequence (Waveform expanded, the Studio on Waveform,
-    the Appearance workspace, Pulse Speed, Sheet & Highlights Satin, Crystal, Satin, exit, Settings close) times out
-    the barrier on `native_job_images_retiring: 3`, as in the evidence; the harness's `native_in_flight` trace shows
-    the 3 appear as the Studio retires and never drain (`.artifacts/evidence/studio/harness/20261212_s131_trace2/`).
-    The live Visualizer stays parked: not a collision with the live run.
-  - Cause (trace counters plus a read-only audit of the teardown path): the 3 are the process's hidden host's, not the
-    Studio window's. Waveform's preset tiles render through the viewport's snapshot route (`NativeFrameCapture`, items
-    in the hidden host); the Studio's retirement closes it in one host frame, whose sync deletes the nodes and retires
-    their fronts into the host's list; the host renders only when Python asks, so nothing released it. Only a Studio
-    drawing tiles or rendered cards through that route with job-output content reaches it: Waveform today. R-282.
-  - Fix at the owners (ABI 63): the hidden host releases its list at the end of its synchronous frame; every window's
-    registry releases its list at its scene graph's invalidation with `window->rhi()`, alive there (a retire after
-    that edge goes to its service at once; R-282 has the reading of Qt's order and of `Qt6Quick.dll`, which removed
-    a redundant QRhi note). Audit side defects at the same owner: a registry's window connections
-    are cut with it, dead window entries leave the map. Two earlier builds are rejected in R-282 (a null QRhi; a
-    pointer kept across frames, suspected in one unattributed access violation).
-  - State (12 Dec): `[~]` candidate on branch `fix/s131-retire-on-invalidation` (worktree `.claude/worktrees/s131-fix`);
-    the operator's path passes on it (`20261212_s131_fix4_waveform`: nothing left retiring, barrier complete, exit 0).
-    Running on the last build: Waveform's path twice, then Sphere, Extruded Spectrum and Neon Lake Studios with
-    commits (`20261212_s131_final_*`). Merges with `--no-ff` only after the P re-capture finishes (it changes
-    `EXPECTED_ABI`, which the capture's processes read from main); main's module is then rebuilt as ABI 63.
-  - Prove after the merge: the same five runs from main pass, and the canonical fast proof is green on ABI 63.
-  - Linux: nothing to port. Every change here (`surfaces`, `host_adapter`, `frame_driver`, `rhi_owned` and the read-backs
-    it keeps, the harness) is shared source, and the Linux core is the same `native/core` built by the same workflow.
-    None touches a `Q_OS_LINUX` path. The branch's `native_module_linux` built and passed its own validation on
-    GitHub (`be58f9ce`, 12 Dec). A WSL2 run comes only at the next major boundary, with the operator's yes.
-  - [~] 13.1c The access violation on the operator's Waveform path (2 of 9 branch runs): R-283. Fixed in the harness:
-    `tools/d1_run.py`'s grab freed its `QRhiReadbackResult` while Qt still completed it. The core's own readbacks had
-    the same hole and are now kept by `keepReadbackUntilDone`. Proof (12 Dec): 8 operator-path runs with cdb attached
-    (`20261212_s131_hunt_branch_0..7`), then the five runs on the cleaned core `385d1361`
-    (`20261212_s131_dedup_*`). 13 of 13 runs had no fault, and the crash's trigger (`grabs_abandoned_in_flight`)
-    fired in 5 of them. The dedup runs also watched the foreground: no steal.
-    Related watch item: "UI frozen after closing a Studio" (section 5).
 - [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
   (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`), likely the Studio's lazy first build. Attribute
   it, then move the build off the GUI edge at its owner or warm it where the user does not wait.
@@ -294,56 +256,24 @@ Checklist
   loop also waits on `multiprocessing.parent_process().sentinel` and exits when it signals. On Windows, the supervisor
   could add a Job object with KILL_ON_JOB_CLOSE. Proof: a test kills a supervised parent and asserts its workers end
   within a bound.
-- [ ] 13.3 The one pause owner (design section 3, decisions 1-4).
-  - Every trigger enters and leaves through it. Settings' park and fade become its `settings_session` reason with no
-    change of behaviour or timing.
-  - While paused: image transitions are the crossfade (`_crossfade_only_screens`), draw-only widget work stops through
-    the cover edge, and provider fetches stop with one refresh at resume. Live edits still apply and render.
-  - Display power and the per-display cover keep their own effects and register with the owner.
-  - Proof per design section 4, including that one reason clearing never unparks another.
-  - [~] 13.3 and 13.4 candidate (12 Dec): branch `worktree-agent-a1bc474c6b541899d`.
-    - Commits: `7b2735193` (13.3), `678035a97` (13.4) and the lead's `a0ed20b34`. That last one gives the pause sink
-      to the two display-manager test doubles; the worker-lifetime double inherits it.
-    - Measured: paused CPU 13.07 % to 0.61 %, frames 576 to 18 a minute.
-    - Independent audit (rule 57), final verdict "merge after fixes". Its negative controls fail where they should.
-      The fixes are done: the doubles (`a0ed20b34`) and the audit's notes (`5035afb2f`: the owner's thread, a
-      stale doc pointer).
-    - The whole suite gave 26 of 32 batches. The failures were the doubles (fixed) and the chrome xfails (main,
-      fixed). The render-parity and shape-instrument cases are flaky on main too: a different member fails each
-      run (side defect below). No other failure was on the branch only.
-    - Its notes go to 13.5 or step 11:
-      - Abandonment Issues and Achievement Pulse are not on the suspension edge.
-      - A family enabled while suspended runs until the next edge.
-      - Only Feeds' fetches are counted in a test.
-      - The Settings exit-reveal lift ignores a second pause reason (latent: no other reason exists yet).
-      - A stale `:428-450` pointer in `Live_Settings_L2_Readiness.md`.
-    - Merge `--no-ff` after the P re-capture.
-  - [ ] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` and `test_studio_shape_instrument`
-    are flaky. A different member fails on each run (oscilloscope; bubble and sphere; then waveform_ribbon;
-    shockwave_grid), on main as well, under the machine's load (two suites and a capture at once). Never loosen a
-    threshold to make them pass. A read-only investigation (12 Dec) separated them:
-    - [~] Shape instrument, test-side (candidate: branch `worktree-agent-aecc8752e70013472`, commit below; both test files green): `test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`
-      presses after `settle(surface, 0.3)`, a wall-time pump (`tools/studio_shape_capture.py:116-122`). Under load
-      the marker and node geometry are not laid out yet, so the press hits nothing (`dragPart ''`,
-      `tests/test_studio_shape_instrument.py:688`). Fix: before a geometry read, pump until the geometry holds its
-      settled value on two pumps (a real exit condition, no timer). The file's other `settle` calls before geometry
-      reads get the same.
-    - Render parity, undetermined: one early frame's pixels differ (index 1, 3 or 4) with every logical digest equal
-      (`test_visualizer_owner_render_parity.py:74`), a first-frame ordering race on the worker path. Diagnostic
-      first: at the first differing frame, `owner_render_parity.py` records the publication revision each path drew
-      and the worker identity bound. A drawn revision i-1 at input i puts the fix in the owner's `sync_present`
-      (`quick_display_visualizer_owner.py:1969-1980`). Otherwise it is the native route's read, which then waits on
-      its draw-complete signal.
-- [ ] 13.4 Widget work under the fullscreen Visualizer (operator, 11 Dec, the second report after 8 Nov's), design
-  decision 3.
-  - The same cover edge, with a cover handler on every ticking or animating family. The candidate covers seven
-    provider-backed families. Abandonment Issues and Achievement Pulse are not on the edge yet (design section 5;
-    13.5), and a family enabled while its display is suspended runs until the next edge (13.5).
-  - Display-exclusive providers suspend and refresh once when uncovered.
-  - Nothing is retired (operator, 7 Nov: "Don't really hide/disable the widgets underneath").
-  - Measured before and after (main-process CPU %, wakeups a second, fetch counts) with the Expanded Visualizer
-    covering a display.
-- [ ] 13.5 Waste that 13.3 and 13.4 measure but do not remove goes to step 8 as a box with its figures.
+- [ ] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` is flaky, on main as well, under the
+  machine's load: one early frame's pixels differ (index 1, 3 or 4) with every logical digest equal
+  (`test_visualizer_owner_render_parity.py:74`), a first-frame ordering race on the worker path. Never loosen a
+  threshold. Diagnostic first: at the first differing frame, `owner_render_parity.py` records the publication revision
+  each path drew and the worker identity bound. A drawn revision i-1 at input i puts the fix in the owner's
+  `sync_present` (`quick_display_visualizer_owner.py:1969-1980`). Otherwise it is the native route's read, which then
+  waits on its draw-complete signal.
+  - [~] Its sibling in that report, `test_studio_shape_instrument`'s press under load, is fixed test-side (`3bf3c135c`):
+    a geometry read waits for the expected handle count and every lane marker, holding for two pumps. The milestone
+    wide gate is its proof under load.
+- [ ] 13.5 What 13.3 and 13.4 left (`engine/pause_owner.py` and the cover edge; paused main CPU 13.07 % to 0.61 %,
+  `.artifacts/evidence/pause_owner/`; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5):
+  - Abandonment Issues and Achievement Pulse go on the suspension edge.
+  - A family enabled while its display is suspended runs until the next edge: it is admitted suspended.
+  - Proof breadth: only Feeds' fetches are counted in a test; the other six families are checked bound (by AST), and
+    Weather's refresh at resume (its startup-refresh timer) has no test.
+  - Waste measured but not removed goes to step 8 as a box with its figures: with the Expanded Visualizer covering a
+    display, main-process CPU did not fall (75.1 % to 77.1 %); context switches fell from 2306/s to 1935/s.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -722,9 +652,9 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.1, the Studio return's fail-closed exit), then
-  step 9, then step 8's 8.W and 8.V with step 6 beside them. The lead owns checkpoints and dispatch (roster and audit
-  choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's attribution, 13.2u, 13.2s, 13.5), then step
+  9's controls, then step 8's 8.W and 8.V with step 6 beside them. The lead owns checkpoints and dispatch (roster and
+  audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
@@ -1859,37 +1789,12 @@ Checklist
   from noise), and how to slow what the eye sees without lagging the reaction. For example, temporal smoothing of the
   displayed trace shape against the reaction envelope, or persistence. Judge it with the music-response traces and
   live rendered motion, never twitch.
-- [ ] Before the first new mode's Studio (lead, 27 Nov): one shared spec-to-Studio translator. Every
-  `ui/studio/*_adapter.py` copies the same loop over `spec.body_controls` (Slider/Toggle/Choice/Colour into
-  `StudioProperty`, decimals from `display_multiplier`, label and tooltip fallbacks, bucket to workspace), and the
-  copies have drifted: Oscilloscope raises on an unplaced control, the others skip it or default its workspace; label
-  and tooltip fallbacks differ. Move it into `ui/studio/schema.py` with each mode passing only its bucket map,
-  priorities,
-  icons and its own extra rows (Custom rows, ScenePath inspectors); each adapter's schema identical before and after
-  (compare `build_schema()` output per mode), drift resolved to one rule. Then a new mode's adapter is its bucket
-  map, extras, evaluator and recorded inputs.
-  - [~] Candidate (12 Dec): branch `worktree-agent-afb6e77688779da1e` (`b9eecad24`, `b0f999074`, not pushed).
-    One `spec_properties` in `ui/studio/schema.py`, nine adapters pass their maps; an unplaced control fails the
-    schema build by name. Schemas before and after: devcurve, extruded_spectrum, oscilloscope and spectrum
-    byte-identical. Five differ by the drift rule:
-    - bubble: Collision Filter's checkbox words become its tooltip.
-    - shockwave_grid: Horizon Thickness shows 1 decimal, as Settings does.
-    - extruded_bubble, sphere and waveform_ribbon: choice rows name their stored values, equal to their labels, so a
-      typed value outside the choices is now refused.
-
-    Evidence `.artifacts/evidence/studio/translator/`. Relevant set (67 files): green apart from the three
-    `test_studio_chrome` strict xfails that passed on main too (unmarked on main, `fcfb66eae`).
-    Independent read-only audit (12 Dec): merge.
-    - No regression. A choice row cannot take typed input (QML chips), so refusing an unknown choice costs nothing.
-    - `build_schema` raises only on a static spec change, which the per-mode test catches.
-    - The old import paths survive only in tests the branch repoints. Neither other branch touches its files.
-
-    Merge `--no-ff` after the P re-capture.
-  - [ ] Side defect (the translator's audit, 12 Dec, pre-existing): the Studio drops an unavailable control where
-    Settings shows it disabled with its reason, which breaks "fade, never vanish". Today these are Extruded
-    Spectrum's three cast-shadow controls (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`); the translator now applies the
-    same rule to every mode. Fix: `StudioProperty` gains an enabled state with its tooltip reason, the row renders
-    dimmed, and `tests/test_studio_spec_translator.py` asserts presence and disabled, not absence.
+- [ ] Side defect (the translator's audit, 12 Dec, pre-existing): the Studio drops an unavailable control where
+  Settings shows it disabled with its reason, which breaks "fade, never vanish". Today these are Extruded
+  Spectrum's three cast-shadow controls (`EXTRUDED_CAST_SHADOW_AVAILABLE = False`); `spec_properties`
+  (`ui/studio/schema.py`) applies the same rule to every mode. Fix: `StudioProperty` gains an enabled state with its
+  tooltip reason, the row renders dimmed, and `tests/test_studio_spec_translator.py` asserts presence and disabled,
+  not absence.
 - [ ] Studio camera saving has two buttons (operator, 28 Nov, later work): "I think there is duplication in save
   camera. The save camera button works well but there is a second button that claims to be involved with saving a
   camera (And tick mark glyph I think?) which is either useless or poorly explained." The second is the toolbar's
