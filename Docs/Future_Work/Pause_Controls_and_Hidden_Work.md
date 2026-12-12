@@ -230,6 +230,23 @@ read of 11 Dec (file:line); recheck each before you build on it.
   edge (`MANUAL_RESUME_REASONS`) and nothing else; `manually_resumable` says whether it would. The owner hands itself to
   its sink (`attach_pause_owner`). Space on the display manager (`_route_space`) resumes and is consumed while one of
   those reasons holds, else it is media Play/Pause; it never starts a pause.
+- **AUTO-PAUSE** (13.6, decision 9; `engine/auto_pause.py`, default OFF, `accessibility.pause.auto_*`): three triggers
+  enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last pointer move, both
+  checked on the engine's existing rotation tick (`_on_rotation_timer`); `auto_display`: a display disconnecting, on
+  `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float per
+  move (`pointer_moved`, from the runtime input's move handler). No timer exists; with the master switch off one store
+  read per edge is all that runs. The settings are read when evaluated (a live edit applies at once, group
+  `AUTO_PAUSE_READ`). The time trigger fires once per run, the idle trigger re-arms at the next move, neither re-pauses
+  on the tick after a manual resume. Open: whether a later move should itself clear `auto_idle` is not specified; only the
+  manual resume does.
+- **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`):
+  text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous path, no seams), over
+  the 0.45 dim. The border is `clamp(round(device height / 180), 6, 12)` device pixels (6 at 1080, 8 at 1440, 12 at 2160),
+  one binding on the display's device-pixel height, or the fixed thickness when "Scale Border With Resolution" is off.
+  Precedence: the user's stored value (when it differs from the default) over the Widget Theme role
+  (`overlay.paused.text`, `overlay.paused.border`; optional roles) over the default. Live group `HUD_PAUSE_LOOK`
+  (`_apply_quick_paused_look` with the HUD presentation). The Accessibility tab's Pause section is table-driven from the
+  spec defaults; rows are hidden by condition, never merely disabled.
 - **Families on the suspension edge.**
   - The Clock's tick stops, as under the cover.
   - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse, System Stats, Abandonment Issues and
