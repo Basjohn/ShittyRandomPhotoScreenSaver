@@ -37,7 +37,10 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   worktree's missing `.artifacts/{webp,evidence,scratch}` become junctions to
   `D:\Temp\Scratch\SRPSS\worktrees\<worktree>\<folder>` (heavy output never lands on F:); an existing real folder is
   never moved, a junction target outside `D:\Temp\Scratch\SRPSS` is refused, and `agent_handover --retire` copies the
-  keep group through them, then deletes that worktree's D: targets (links inside are never entered).
+  keep group through them, then deletes that worktree's D: targets (links inside are never entered). A tree whose
+  branch holds nothing main lacks (the lead's wide-gate tree, or a stopped helper whose work is already in main) retires
+  with `--retire --nothing-to-merge <name>`, refused if its branch holds a commit main lacks; a helper that has just
+  started has the same shape, so the flag is passed by name, never by default.
 - A tool's output argument defaults to the layout. An explicit one must lie inside it: anything else
   (elsewhere in the repository, `logs/`, `%TEMP%`, a Claude session scratchpad, another drive) is refused
   with a usage error. Programmatic APIs that tests call still take `tmp_path`.

@@ -75,6 +75,16 @@ ENTRIES = {"dashboard": ("main_dashboard.py", "Dashboard", "SRPSS_Dashboard"), "
 DIAG_FLAGS = frozenset(flag for flag in SAFE_FLAGS - {"--fresh", "--frame-trace"} if flag.startswith("--"))
 
 
+def parse_attribution_window(text: str) -> str:
+    """``--cpu-attribution START:END``, checked here and forwarded to the runner as written."""
+    from tools.cpu_attribution import parse_window
+    try:
+        parse_window(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+    return str(text)
+
+
 def parse_diag(text: str) -> str:
     """``perf`` (or ``--perf`` in the ``--diag=--perf`` form) -> ``--perf``; only ``run_matrix``'s safe flags."""
     flag = "--" + str(text).lstrip("-")
@@ -853,6 +863,7 @@ class D1Driver:
         self._step_timers: list = []
         self._screens = None                    # the screenRemoved/screenAdded source (None: the QGuiApplication)
         self.sleep_settle_s = SLEEP_SETTLE_S
+        self.first_reveal_hooks: list = []     # called once, on the GUI thread, at the first reveal
 
     def install(self, *, engine_class=None, patch=setattr) -> None:
         if engine_class is None:
@@ -891,6 +902,8 @@ class D1Driver:
         if self._scheduled:
             return
         self._scheduled = True
+        for hook in self.first_reveal_hooks:
+            hook()
         from PySide6.QtCore import Qt, QTimer
 
         # Precise: Qt's default coarse single-shot may fire 5 % early or late (about 1 s at 22 s), which reordered
@@ -1327,6 +1340,11 @@ def _runner(args) -> int:
     driver = D1Driver(args.step, display=args.display, out=out, crops=args.crop, item=args.item,
                       crop_size=args.crop_size, zoom=args.zoom)
     driver.install()
+    if getattr(args, "cpu_attribution", None):
+        from tools import cpu_attribution      # 8.V / 8.C: per-thread CPU and Python stacks over a steady window
+        sampler = cpu_attribution.CpuAttribution(out, cpu_attribution.parse_window(args.cpu_attribution))
+        driver.first_reveal_hooks.append(sampler.start_after_reveal)
+        atexit.register(sampler.finish)
     if getattr(args, "studio_session", None):
         from tools import studio_harness           # the Studio harness's session, inside this saver process
         studio_harness.StudioSessionDriver(json.loads(args.studio_session), out=out, display=args.display,
@@ -1370,6 +1388,8 @@ def runner_command(args, out: Path) -> list[str]:
         command += [f"--salt-packs={args.salt_packs}"] + (["--salt-floats"] if args.salt_floats else [])
     if getattr(args, "studio_session", None):
         command += [f"--studio-session={args.studio_session}"]
+    if getattr(args, "cpu_attribution", None):
+        command += [f"--cpu-attribution={args.cpu_attribution}"]
     return command
 
 
@@ -1661,6 +1681,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="harness: the Studio session tools/studio_harness.py drives inside the saver (Settings "
                              "opened by the run's key step, the Studio button, a mode switch, the exits); set by that "
                              "tool, never by hand")
+    parser.add_argument("--cpu-attribution", metavar="START:END", type=parse_attribution_window,
+                        help="per-thread CPU and sampled Python stacks between START and END seconds after the first "
+                             "reveal, written as cpu_attribution.json/.txt (tools/cpu_attribution.py; keep the window "
+                             "in steady state)")
     parser.add_argument("--runner", action="store_true", help=argparse.SUPPRESS)
     return parser
 

@@ -96,11 +96,24 @@ class StudioEvaluator(Protocol):
     def release(self) -> None: ...
 
 
+class _PreviewPending:
+    def __repr__(self) -> str:
+        return "PREVIEW_PENDING"
+
+
+#: ``preset_preview`` / ``card_preview``: the render is still being prepared within ``preview_budget_s`` (a history
+#: replay spread over frames). The controller serves the same job first on the next frame; the tile keeps its swatch.
+PREVIEW_PENDING: Any = _PreviewPending()
+
+
 class StudioModeAdapter(ABC):
     """One mode's Studio plug-in. The framework never imports a concrete mode."""
 
     mode_id: str = ""
     title: str = ""
+    #: GUI-thread time one preview request may spend replaying (the controller sets its ``EVALUATION_BUDGET_S``);
+    #: None, outside a Studio window (tests, tools): a preview replays at once and never returns ``PREVIEW_PENDING``.
+    preview_budget_s: float | None = None
 
     @abstractmethod
     def schema(self) -> StudioSchema: ...
@@ -166,7 +179,8 @@ class StudioModeAdapter(ABC):
                        object_id: str = "") -> "StudioPreview | None":
         """The tile render for a starting point (``values`` already has it applied; ``object_id`` is the
         selected scene object), drawn once by the mode's renderer; None keeps the swatch. Consulted
-        only with a viewport, after commits while the tiles are on screen (never per frame)."""
+        only with a viewport, after commits while the tiles are on screen (never per frame). A render that needs a
+        history replay longer than ``preview_budget_s`` returns ``PREVIEW_PENDING`` and is asked again next frame."""
         return None
 
     def card_preview(self, group: str, values: Mapping[str, Any], endpoint: int,
@@ -251,7 +265,7 @@ def fill_extent(extent, aspect: float) -> tuple[float, float]:
 
 
 __all__ = [
-    "NavAxis", "RECORDED", "REFERENCE", "SYNTHETIC", "StudioCapabilities", "StudioEvaluator",
+    "NavAxis", "PREVIEW_PENDING", "RECORDED", "REFERENCE", "SYNTHETIC", "StudioCapabilities", "StudioEvaluator",
     "StudioFixture", "StudioPreview", "fill_extent",
     "StudioFraming", "StudioNavigation",
     "StudioModeAdapter",

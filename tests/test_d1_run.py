@@ -43,7 +43,8 @@ def test_the_display_is_required_and_bounds_hold(capsys):
     for argv in ([], ["--display", "-1"], ["--display", "1", "--seconds", "0"], ["--display", "1", "--seconds", "601"],
                  ["--display", "1", "--viz-set", "devcurve_bar_count=8"], ["--display", "1", "--zoom", "0"],
                  ["--display", "1", "--app-arg=--only-display=0"], ["--display", "1", "--diag", "fresh"],
-                 ["--display", "1", "--diag", "exit-after"]):
+                 ["--display", "1", "--diag", "exit-after"], ["--display", "1", "--cpu-attribution", "20:20"],
+                 ["--display", "1", "--cpu-attribution", "-1:5"], ["--display", "1", "--cpu-attribution", "15"]):
         with pytest.raises(SystemExit):
             d1_run.parse_args(argv)
     assert d1_run.parse_args(["--list-displays"]).list_displays
@@ -53,7 +54,7 @@ def test_the_runner_command_forwards_every_option(tmp_path):
     argv =["--display", "1", "--seconds", "25", "--hidden", "--diag", "perf", "--app-arg=--viz-in-process",
             "--step", "16:grab:b", "--step", "12:grab:a", "--crop", "left-mid", "--crop", "bottom-right",
             "--setting", "widgets.global.card_border_width_px=5", "--item", "visualizerCardFrame", "--zoom", "3",
-            "--entry", "main"]
+            "--entry", "main", "--cpu-attribution", "15:55"]
     args = d1_run.parse_args(argv)
     assert [step.text() for step in args.step] == ["12:grab:a", "16:grab:b"]            # sorted by time
     assert args.diag == ["--perf", "--noupdates"]                 # no live network unless --updates
@@ -65,7 +66,7 @@ def test_the_runner_command_forwards_every_option(tmp_path):
         forwarded = d1_run.parse_args(command[2:])
     assert forwarded.out == out.resolve() and forwarded.runner
     for name in ("display", "seconds", "hidden", "diag", "app_arg", "step", "crop", "setting", "item", "zoom",
-                 "entry", "crop_size", "clip"):
+                 "entry", "crop_size", "clip", "cpu_attribution"):
         assert getattr(forwarded, name) == getattr(args, name), name
 
 

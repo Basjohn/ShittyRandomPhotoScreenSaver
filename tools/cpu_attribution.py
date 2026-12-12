@@ -1,0 +1,231 @@
+"""Where a running saver's CPU goes, per thread and per Python function (Current_Plan 8.V and 8.C).
+
+Runner side of ``tools/d1_run.py --cpu-attribution START:END`` (seconds after the first reveal). Inside the saver's
+own process, one sampler thread:
+
+* reads every thread's CPU time (user + system) at START and at END, and names each thread: Python's thread name, or
+  the native description Qt and the drivers set (``GetThreadDescription`` on Windows, ``/proc/self/task/N/comm`` on
+  Linux), so the Qt render thread and the native core's threads are told apart;
+* between them, ``hz`` times a second, takes ``sys._current_frames()`` and counts, per Python thread, the leaf function
+  (self) and every distinct function on the stack (cumulative). A thread that is waiting in C shows its wait call as
+  the leaf (``exec``, ``wait``, ``select``): that is idle time, not cost.
+
+It writes ``cpu_attribution.json`` and ``cpu_attribution.txt`` into the run's folder. The sampler is opt-in, runs only
+in the window, and its own thread is in the table, so its cost is read beside the rest. The window must lie in steady
+state: startup, Settings and exit are lifecycle windows, never cost (rule of 29 Sep).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SAMPLER_NAME = "cpu_attribution"
+MAX_DEPTH = 64
+
+
+def parse_window(text: str) -> tuple[float, float]:
+    """``"15:55"`` -> (15.0, 55.0): seconds after the first reveal; END must follow START."""
+    start, _, end = str(text).partition(":")
+    begin, finish = float(start), float(end)
+    if begin < 0 or finish <= begin:
+        raise ValueError(f"--cpu-attribution takes START:END with 0 <= START < END, not {text!r}")
+    return begin, finish
+
+
+def _native_names() -> dict[int, str]:
+    """Native thread id -> description, for threads Python did not start."""
+    names: dict[int, str] = {}
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        import psutil
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenThread.restype = wintypes.HANDLE
+        kernel32.OpenThread.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        describe = getattr(kernel32, "GetThreadDescription", None)
+        if describe is None:
+            return names
+        describe.argtypes = (wintypes.HANDLE, ctypes.POINTER(ctypes.c_wchar_p))
+        for row in psutil.Process().threads():
+            handle = kernel32.OpenThread(0x0800, False, row.id)       # THREAD_QUERY_LIMITED_INFORMATION
+            if not handle:
+                continue
+            text = ctypes.c_wchar_p()
+            try:
+                if describe(handle, ctypes.byref(text)) >= 0 and text.value:
+                    names[row.id] = text.value
+            finally:
+                if text:
+                    kernel32.LocalFree(ctypes.cast(text, ctypes.c_void_p))
+                kernel32.CloseHandle(handle)
+    elif sys.platform.startswith("linux"):
+        for task in Path("/proc/self/task").iterdir():
+            try:
+                names[int(task.name)] = (task / "comm").read_text(encoding="utf-8").strip()
+            except (OSError, ValueError):
+                continue
+    return names
+
+
+def thread_cpu() -> dict[int, float]:
+    """Native thread id -> CPU seconds so far (user + system)."""
+    import psutil
+
+    return {row.id: row.user_time + row.system_time for row in psutil.Process().threads()}
+
+
+_ROOT_PREFIX = os.path.normcase(str(ROOT)) + os.sep
+_VENV_PREFIX = _ROOT_PREFIX + ".venv" + os.sep
+_KEYS: dict = {}                 # code object -> key: computed once, so a sample costs dictionary reads, not path work
+
+
+def frame_key(code) -> str:
+    """``rel/path.py:function`` for this repository's code, ``<lib>/file.py:function`` for the rest."""
+    key = _KEYS.get(code)
+    if key is None:
+        absolute = os.path.abspath(code.co_filename)
+        folded = os.path.normcase(absolute)
+        if folded.startswith(_ROOT_PREFIX) and not folded.startswith(_VENV_PREFIX):
+            key = f"{absolute[len(_ROOT_PREFIX):].replace(os.sep, '/')}:{code.co_name}"
+        else:
+            key = f"<lib>/{os.path.basename(code.co_filename)}:{code.co_name}"
+        _KEYS[code] = key
+    return key
+
+
+class StackTally:
+    """Per-thread leaf (self) and cumulative function counts from stack samples."""
+
+    def __init__(self) -> None:
+        self.samples: Counter[int] = Counter()
+        self.leaf: dict[int, Counter[str]] = {}
+        self.cumulative: dict[int, Counter[str]] = {}
+
+    def add(self, ident: int, frame) -> None:
+        keys: list[str] = []
+        depth = 0
+        while frame is not None and depth < MAX_DEPTH:
+            keys.append(frame_key(frame.f_code))
+            frame = frame.f_back
+            depth += 1
+        if not keys:
+            return
+        self.samples[ident] += 1
+        self.leaf.setdefault(ident, Counter())[keys[0]] += 1
+        self.cumulative.setdefault(ident, Counter()).update(set(keys))
+
+
+class CpuAttribution:
+    """The sampler: armed by ``start_after_reveal``; writes its report at END or at ``finish``."""
+
+    def __init__(self, out: Path, window: tuple[float, float], *, hz: float = 100.0) -> None:
+        self.out = Path(out)
+        self.window = window
+        self.period = 1.0 / float(hz)
+        self.tally = StackTally()
+        self._revealed = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._written = False
+        self._cpu_start: dict[int, float] = {}
+        self._wall: list[float] = []
+
+    def start_after_reveal(self) -> None:
+        """Call at the first reveal (GUI thread): the window counts from here."""
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._run, name=SAMPLER_NAME, daemon=True)
+            self._thread.start()
+        self._revealed.set()
+
+    def finish(self) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=5.0)
+
+    def _run(self) -> None:
+        start, end = self.window
+        if self._stop.wait(start):
+            return
+        me = threading.get_ident()
+        self._cpu_start = thread_cpu()
+        began = time.perf_counter()
+        deadline = began + (end - start)
+        next_at = began
+        while not self._stop.is_set():
+            now = time.perf_counter()
+            if now >= deadline:
+                break
+            for ident, frame in sys._current_frames().items():
+                if ident != me:
+                    self.tally.add(ident, frame)
+            next_at += self.period
+            self._stop.wait(max(0.0, next_at - time.perf_counter()))
+        self._wall = [began, time.perf_counter()]
+        self.write(thread_cpu())
+
+    def write(self, cpu_end: dict[int, float]) -> dict:
+        if self._written:
+            return {}
+        self._written = True
+        report = build_report(self._cpu_start, cpu_end, self._wall[1] - self._wall[0], self.tally,
+                              _native_names(), {thread.ident: (thread.native_id, thread.name)
+                                                for thread in threading.enumerate()}, self.window)
+        (self.out / "cpu_attribution.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+        (self.out / "cpu_attribution.txt").write_text(render_text(report), encoding="utf-8")
+        return report
+
+
+def build_report(cpu_start: dict[int, float], cpu_end: dict[int, float], wall_s: float, tally: StackTally,
+                 native_names: dict[int, str], python_threads: dict[int, tuple[int | None, str]],
+                 window: tuple[float, float], *, top: int = 25) -> dict:
+    """Per-thread CPU % of one core over the window, and the sampled Python functions of each Python thread."""
+    by_native = {native: (ident, name) for ident, (native, name) in python_threads.items() if native is not None}
+    threads = []
+    for tid in sorted(set(cpu_start) & set(cpu_end)):
+        used = max(0.0, cpu_end[tid] - cpu_start[tid])
+        ident, name = by_native.get(tid, (None, None))
+        row = {"tid": tid, "name": name or native_names.get(tid, ""), "python": ident is not None,
+               "cpu_pct": round(100.0 * used / wall_s, 2) if wall_s > 0 else 0.0}
+        if ident is not None and tally.samples.get(ident):
+            count = tally.samples[ident]
+            row["samples"] = count
+            row["leaf"] = [[key, round(100.0 * hits / count, 1)] for key, hits in tally.leaf[ident].most_common(top)]
+            row["cumulative"] = [[key, round(100.0 * hits / count, 1)]
+                                 for key, hits in tally.cumulative[ident].most_common(top * 2)
+                                 if not key.startswith("<lib>/")][:top]
+        threads.append(row)
+    threads.sort(key=lambda row: row["cpu_pct"], reverse=True)
+    return {"window_s": list(window), "wall_s": round(wall_s, 3),
+            "total_cpu_pct": round(sum(row["cpu_pct"] for row in threads), 2), "threads": threads}
+
+
+def render_text(report: dict, *, rows: int = 20, python_rows: int = 6) -> str:
+    lines = [f"window {report['window_s'][0]:g}-{report['window_s'][1]:g} s after reveal, wall {report['wall_s']} s, "
+             f"process {report['total_cpu_pct']} % of a core", "", "CPU % of a core by thread:"]
+    for row in report["threads"][:rows]:
+        lines.append(f"  {row['cpu_pct']:7.2f}  {row['tid']:>6}  {'py ' if row['python'] else '   '}{row['name']}")
+    shown = 0
+    for row in report["threads"]:
+        if not row.get("samples") or shown >= python_rows:
+            continue
+        shown += 1
+        lines += ["", f"{row['name']} ({row['tid']}, {row['cpu_pct']} %, {row['samples']} samples): leaf % of samples"]
+        lines += [f"  {share:5.1f}  {key}" for key, share in row["leaf"][:15]]
+        lines.append("  cumulative, this repository's frames:")
+        lines += [f"  {share:5.1f}  {key}" for key, share in row["cumulative"][:15]]
+    return "\n".join(lines) + "\n"
+
+
+__all__ = ["CpuAttribution", "StackTally", "build_report", "parse_window", "render_text", "thread_cpu"]
+
+if __name__ == "__main__":                       # a report read back: python tools/cpu_attribution.py FILE.json
+    print(render_text(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))), end="")

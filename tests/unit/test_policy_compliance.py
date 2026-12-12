@@ -29,6 +29,9 @@ class TestThreadingPolicyCompliance:
         # ThreadManager implementation itself
         "core/threading/manager.py",
         "core/threading/",
+        # R-284: a stdlib ProcessPoolExecutor child (the FEEDS parser) blocks in its call queue with no hook and has
+        # no ThreadManager; one daemon thread blocks on the parent's sentinel and ends that process. It holds nothing.
+        "core/process/parent_watch.py",
         # Process-scoped ordered writers intentionally outlive runtime generations
         "core/logging/logger.py",
         "core/settings/persistence.py",

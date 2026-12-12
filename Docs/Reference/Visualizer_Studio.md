@@ -580,7 +580,12 @@ when both toolbar groups cannot fit side by side.
   save, which leaves view keys to the camera owner, read the old view back and the slider snapped back
   (`tests/test_studio_view_pose_sliders.py`).
 - **Previews.** `preset_preview` (starting-point tiles) and `card_preview` (rendered cards at the Quiet or Peak
-  endpoint) render once per commit while visible, never per frame.
+  endpoint) render once per commit while visible, never per frame. A preview whose first render needs a history
+  replay prepares it within the Studio's frame budget (`StudioModeAdapter.preview_budget_s`, set by the controller to
+  `EVALUATION_BUDGET_S`): the adapter returns `PREVIEW_PENDING`, the controller serves the same job first on the next
+  frame, and the tile keeps its swatch meanwhile. The frame it lands is the one-shot replay's, byte for byte.
+  Waveform's private tile evaluator is the one such preview: its 3 s replay of the Mid reference held the GUI thread
+  for 0.85 s on the Appearance workspace (13.2t, 12 Dec).
 - **Handles.** `scene_handles(...)` projects direct-manipulation handles through the mode's real camera (or item
   mapping for 2D); an `"xy"` handle is one undoable two-axis move.
 

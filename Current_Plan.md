@@ -100,9 +100,10 @@ Live, ordered work only.
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
-- **Load runs:** game60 at most 10 minutes in total, started by the lead only after the operator's yes on a question
-  card; agents never start load (invisible checks without load, at most 3 min); the operator's own running load is not a
-  load run and is measured under (`Agent_Worktree_Rules.md`).
+- **Load runs:** game60 at most 10 minutes in total, started by the lead only; agents never start load (invisible
+  checks without load, at most 3 min); the operator's own running load is not a load run and is measured under
+  (`Agent_Worktree_Rules.md`). Operator, 12 Dec: "if you need load when we don't have any remember we have --game60":
+  a take that needs load while none runs uses game60 without a question card.
 
 #### State (29 Nov)
 
@@ -190,13 +191,11 @@ Steps
     mocks are the bar and this check is particularly harsh when it comes to fidelity"). Every part of the mock at its
     fidelity or better; a part short of the bar stays open with the lead's record of what was built and tried, and only
     the operator closes it below the bar.
-11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, and the pause UI of 11 Dec (the
-    overlay control glyphs with their theme roles, the PAUSED indicator's look, Accessibility PAUSE with AUTO-PAUSE;
-    boxes in the QoL round, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`). Operator, 29 Nov: as much as
-    possible lands before the new modes, because each new mode holds whole cycles on its own. Before its first new
-    pause reason, the Settings exit-reveal lift (`engine/display_manager.py`) stops fading PAUSED out at Settings close
-    while another reason holds (the pause audit, 12 Dec; latent until then). 8.19 Decay wobble
-    (operator-gated) lands after it and before step 12.
+11. **The QoL round** (item 9's QoL paragraph): the remaining operator defects, and the overlay control glyphs of 11 Dec
+    with their theme roles (box in the QoL round, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`; the
+    pause settings and AUTO-PAUSE moved to 13.6, operator 12 Dec). Operator, 29 Nov: as much as possible lands before
+    the new modes, because each new mode holds whole cycles on its own. 8.19 Decay wobble (operator-gated) lands after
+    it and before step 12.
 12. **New modes: Reactive Liquid / Audio Melt Pool, then Concrete Rain** (item 9, section 7), last because each is a
     large task. N6.7's harness (item 8b) comes first, as Melt Pool's own primitive.
 13. **Studio return exit, hidden work and the one pause owner** (operator, 11 Dec; first in the run order): the
@@ -247,8 +246,12 @@ Checklist
       - the settings snapshot's hydration reads (`visualizers_tab.py:534` through `settings_link.snapshot`);
       - the save's store publication (`core/settings/settings_manager.py:1579-1595`).
   - Fix at the owners, largest first:
-    - Waveform's Studio replay leaves the GUI thread, or is spread over frames. The dynamics' results stay identical
-      (canonical L is the proof; reactivity is not touched).
+    - [~] Waveform's Studio replay is spread over frames (lead, 12 Dec): the preset tiles' private evaluator replays
+      its 3 s within the Studio's frame budget and answers `PREVIEW_PENDING` until it lands, the tile keeping its
+      swatch (`ui/studio/waveform_adapter.py` `_preview_frame`, the controller's `_serve_preview`; rule in
+      `Docs/Reference/Visualizer_Studio.md` → Previews). The frame is the one-shot replay's, byte for byte, and the
+      dynamics are untouched (`tests/test_studio_preview_pacing.py`, negative control: all three fail on the old
+      code). Left: the stall re-measure on a calm machine.
     - The Studio's imports and first surface are warmed at idle before the first open (closes 13.2s).
     - The shader pack and floor images are prepared once, off the GUI thread.
     - The theme catalog is read once, outside the dialog's constructor.
@@ -265,17 +268,41 @@ Checklist
   each path drew and the worker identity bound. A drawn revision i-1 at input i puts the fix in the owner's
   `sync_present` (`quick_display_visualizer_owner.py:1969-1980`). Otherwise it is the native route's read, which then
   waits on its draw-complete signal.
-  - [~] Its sibling in that report, `test_studio_shape_instrument`'s press under load, is fixed test-side (`3bf3c135c`):
-    a geometry read waits for the expected handle count and every lane marker, holding for two pumps. The milestone
-    wide gate is its proof under load.
+  - [ ] Its sibling in that report, `test_studio_shape_instrument`'s press under load: the test-side fix (`3bf3c135c`:
+    a geometry read waits for the expected handle count and every lane marker, holding for two pumps) does not hold.
+    On 12 Dec, under the wide gate and four helpers, Shockwave Grid's strength diamond under a node took no press
+    (`dragPart ''`, `test_studio_shape_instrument.py:97`), both in a relevant set and with the file run alone. The
+    single test passes alone with and without the tile change. Find what the press races under load (not a wait
+    loosened).
+  - [ ] A third (13.5's audit, 12 Dec): `test_feeds_artwork_stays_inside_its_frame[grid]` and `[list]` fail on main
+    under load (1 pass in 4 runs of the same command). Same fixer, same rule: find the race, never loosen a bound.
+  - [ ] A fourth (the wide gate, 12 Dec): `test_without_the_job_tree_a_suspended_child_is_orphaned_negative_control`
+    read the CREATE_SUSPENDED child's state as 'running' (`test_studio_worker_lifetime.py:145`); it passes alone.
 - [ ] 13.5 What 13.3 and 13.4 left (`engine/pause_owner.py` and the cover edge; paused main CPU 13.07 % to 0.61 %,
   `.artifacts/evidence/pause_owner/`; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5):
   - Abandonment Issues and Achievement Pulse go on the suspension edge.
   - A family enabled while its display is suspended runs until the next edge: it is admitted suspended.
   - Proof breadth: only Feeds' fetches are counted in a test; the other six families are checked bound (by AST), and
     Weather's refresh at resume (its startup-refresh timer) has no test.
-  - Waste measured but not removed goes to step 8 as a box with its figures: with the Expanded Visualizer covering a
-    display, main-process CPU did not fall (75.1 % to 77.1 %); context switches fell from 2306/s to 1935/s.
+- [ ] 13.6 The pause settings and AUTO-PAUSE (operator, 12 Dec: "auto-pause and pause settings is best brought
+  forward"; from the QoL round; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 5, 9, 10).
+  After 13.5, by the same helper. The overlay control glyphs stay in step 11.
+  - [ ] First, before the first new pause reason: the Settings exit-reveal lift (`engine/display_manager.py`) stops
+    fading PAUSED out at Settings close while another reason holds (the pause audit, 12 Dec; latent until then).
+  - [ ] **The PAUSED indicator's look** (decision 5): text at 80 %, a rounded white border at 80 %, its thickness by
+    resolution (6 px at 1080, 8 at 1440, 12 at 2160; one binding on the display's height, so no static fallback is
+    needed). The look comes from the role `overlay.paused`, defaulting to it.
+  - [ ] **Accessibility: a PAUSE section** (decision 10): the indicator's border (on/off, thickness with Scale With
+    Resolution or a fixed size, colour, opacity, radius), font, font size, colour and Paused Opacity. Defaults are the
+    look above; rows hide by condition. The user's values beat the theme role.
+  - [ ] **AUTO-PAUSE, default OFF** (decision 9): after N minutes; after N minutes without input movement; on a display
+    disconnecting. Each trigger's minutes show only when it is on. The time checks ride the existing rotation tick, the
+    idle stamp is taken per move, and the disconnection uses the reconcile's `screenRemoved` and topology-loss edges, so
+    no new timer and Linux works. Every trigger goes through the one pause owner.
+  - [ ] **Manual unpausing** (design decision 11; operator, 12 Dec: "manual unpausing only applies to auto or manual
+    pause never settings pause"): Space resumes a user or auto pause (one owner call clearing `user` and `auto_*`),
+    never `settings_session`, `minimized` or display power. Unpaused, Space stays media Play/Pause (operator, 12 Dec).
+    The context menu's Pause row (the Context Menu pill box) and the Pause glyph (step 11) use the same call.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -473,6 +500,10 @@ Checklist
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
   per-frame cost outside the mode's passes.
+- [ ] 8.C The Expanded Visualizer covering a display (13.4's measurement, 12 Dec,
+  `.artifacts/evidence/pause_owner/{before,after}_covered`). With every covered widget stopped, the main process's CPU
+  did not fall (75.1 % to 77.1 %); context switches fell from 2306/s to 1935/s. What is left is the Visualizer's own
+  frame path on the main process, the same cost as 8.V: attribute it with 8.V's tools before any cut. Cadence untouched.
 - [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on Vulkan,
   D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 % (median ~26
@@ -588,21 +619,6 @@ Checklist
     pass where it matches), instead of per fragment. Neon Lake is one of the last three ports: matching within reason is
     the lead's call (stills at full resolution against before, crops of glass, water, horizon). Then the water shine the
     same way if it shares the sky. Cost per frame only; cadence untouched.
-  - [ ] Side defect follow-up (8 Dec): Neon Lake's horizon band and colour fringe were frame accumulation in the
-    hidden host's Qt Quick target (harness stills only; the product never showed it), fixed at the owner in ABI 62
-    (e27a94ff6: the target clears every frame as a window's does) and confirmed on Neon Lake's input 600 (alpha graded
-    again, no saturated alpha-0 pixel, no band; evidence `visualizers/msaa_2x_vs_4x/20261208/fringe/abi62_confirm_results.txt`
-    and its contact sheets). Left: the P re-proof, P only, by the method in `Docs/Guides/Fast_Reactivity_Baselines.md`
-    section 9.1. L cannot move: it does not render. That is a measurement correction, not a reactivity re-baseline.
-    Every P reference predates 62 and was taken through a target that never cleared, with no card fill under the item.
-    The compare ran on 11 Dec (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_compare/`): every stored mode
-    fails, each with the accumulation's fingerprint (guide section 9.1, step 2). The operator ruled the failures not
-    true ones and the modes properly reactive, so every P store is re-captured on 62 after its L compare passes
-    (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_recapture/`, 12 Dec): every L compare passed, every
-    P store was captured on 62, and each mode's canonical run matches its new store (Neon Lake's, at 10.6 min, past the
-    10 min budget, ran with `--full`). The stores are committed. No ABI 61 module is built.
-  - [ ] Then the 8 Dec 2x-against-4x MSAA stills for Neon Lake and Extruded Spectrum are re-taken on 62 before 2x
-    stands for them.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
   resources"); the 30 Nov canary (shells 3.44 ms, near_defocus 1.13, shafts 0.69; ~86-88 % at 4K) is history. Left:
   the fused near-lens fade defect below and the near-defocus residual above.
@@ -654,9 +670,25 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s, then 13.5), then step
-  9's controls, then step 8's 8.W and 8.V with step 6 beside them. The lead owns checkpoints and dispatch (roster and
-  audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s, 13.5, then 13.6's
+  pause settings and AUTO-PAUSE), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
+  takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
+  checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
+- In flight (12 Dec, morning; `tools/agent_handover.py` lists the worktrees):
+  - The milestone wide gate (main at `ca8afe305`, `.artifacts/gate_20261212.log`): 29 of 32 batches. Reds:
+    - the threading policy against 13.2u's parent watch, fixed (an exemption with its reason, R-284);
+    - three load flakes, each passing alone: the shape-instrument press, the Feeds artwork frame
+      (`test_qtquick_artwork_frame_containment.py`), and the worker lifetime negative control
+      (`test_studio_worker_lifetime.py:145`, state read 'running' for a child created suspended).
+
+    The three flakes go to one Sonnet fixer with this list.
+  - Helper branches, each audited independently before its `--no-ff` merge:
+    - 13.2t's Settings and Studio open path (the Opus helper);
+    - 13.2t's shader pack and floor images;
+    - the render-parity flake;
+    - 13.5, built (8 of 8 batches); its audit runs; 13.6 is being built on the same branch.
+  - Then the lead re-measures 13.2t on a calm machine (Waveform ×3, Sphere ×2, `--gui-stall-stacks`, the
+    `20261212_*_s132t_attr_*` runs as the before) and takes 8.V with 8.C.
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
@@ -1817,7 +1849,8 @@ Checklist
 
 - [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 6-8).**
   - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
-    Exit (X), each with a tooltip and acting through the one pause owner (step 13).
+    Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is 13.6's manual-unpause
+    call: user and auto reasons only, never the Settings pause (pause design decision 11).
   - The look: the thematic font, 60 % opacity, about 30 px at 4K scaled with resolution.
   - The fade: very gentle in as the cursor approaches the corner, very gentle out as it leaves, through a passive
     hover region with no timer.
@@ -1828,16 +1861,6 @@ Checklist
     defaulting to today's look.
   - Background-aware colour last and optional (once per image on the decode path; omitted if it costs anything
     recurring).
-- [ ] **The PAUSED indicator's look** (decision 5): text at 80 %, a rounded white border at 80 %, its thickness by
-  resolution (6 px at 1080, 8 at 1440, 12 at 2160; one binding on the display's height, so no static fallback is
-  needed). The look comes from the role `overlay.paused`, defaulting to it.
-- [ ] **Accessibility: a PAUSE section** (decision 10): the indicator's border (on/off, thickness with Scale With
-  Resolution or a fixed size, colour, opacity, radius), font, font size, colour and Paused Opacity. Defaults are the
-  look above; rows hide by condition. The user's values beat the theme role.
-- [ ] **AUTO-PAUSE, default OFF** (decision 9): after N minutes; after N minutes without input movement; on a display
-  disconnecting. Each trigger's minutes show only when it is on. The time checks ride the existing rotation tick, the
-  idle stamp is taken per move, and the disconnection uses the reconcile's `screenRemoved` and topology-loss edges, so
-  no new timer and Linux works. Every trigger goes through the one pause owner.
 
 - [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
   must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,
@@ -1914,6 +1937,8 @@ Checklist
     immutable `QuickContextMenuEntry` descriptors / production composition function** used by
     `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
     It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
+  - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
+    holds; resuming uses 13.6's manual-unpause call, never clearing the Settings pause (pause design decision 11).
   - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in
     the configurable list by default. `Select Preset` reads the current Visualizer/preset catalogue through its
     existing mutable preset owner and capability/current-mode guards; it never pins shipped preset names/counts in
