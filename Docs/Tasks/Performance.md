@@ -99,12 +99,14 @@ Checklist
     `QQuickItem::update()` (no override in `native/core/src/composite.h`): about 0.34 ms of thread CPU and 0.2 ms
     waiting, per frame, about 3 % of a core at 90 a second. That is the window's update request, so it is
     presentation and wake timing: off limits, and not cut here. The Python around it costs about 0.01 ms.
-    - [ ] Measure shared non-mode cost in 8.0 next. Compare isolated and loaded Vulkan D1 with
-      clock samples. Keep Qt update, polish, wake and cadence intact. Separate native swaps from
-      application syncs. In `display/d1_run/20261212_8v_final_{spectrum,waveform_ribbon}` the two
-      15 s samples after first swap delivered 1,349 and 920 swaps (11.13 and 16.09 ms median).
-      Each instrumented run compared 1,350 equal reconstructions. Waveform overlapped a separate
-      replay workload. Recheck its delivery gap without dual reconstruction before assigning cause.
+    - [ ] Split Waveform surface cost from the shared 8.0 path under load. Repeat with isolated
+      pass timings, then compare matched D1 frames. Leave Qt update, polish, wake and cadence intact.
+      Hidden expanded 4K D1 `display/d1_run/20261212_8v_direct_waveform_ribbon` received 1,350
+      GUI snapshots but delivered 855 native swaps in seconds 5–20 after first swap (median interval
+      17.72 ms). The separate `8v_timed_waveform_ribbon` run delivered 862. At median 1,485 MHz
+      and 82% GPU load its whole-run GPU frame median/p95 was 9.76/14.97 ms and the surface
+      8.64/13.85 ms. Attribute stalls with paired timestamps before inferring presentation cost.
+      The dual reconstruction runs `8v_final_{spectrum,waveform_ribbon}` each matched 1,350 cards.
       - [ ] Use `tools/scheduler_trace_capture.py` where WPR is available to separate wait from
         CPU time. The local sync profile (`20261212_8v_sync_spectrum`) identified repeated window
         math. After bounded reuse the median reconstruction alone fell 156.55 → 99.00 µs on
