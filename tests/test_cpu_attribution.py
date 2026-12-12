@@ -1,0 +1,71 @@
+"""tools/cpu_attribution: per-thread CPU and sampled Python stacks (Current_Plan 8.V / 8.C)."""
+from __future__ import annotations
+
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from tools import cpu_attribution as ca
+
+
+def _frame(*keys):
+    """A fake stack, leaf first: each key is (filename, function)."""
+    frame = None
+    for filename, name in reversed(keys):
+        frame = SimpleNamespace(f_code=SimpleNamespace(co_filename=filename, co_name=name), f_back=frame)
+    return frame
+
+
+def test_the_window_is_start_end_after_the_reveal():
+    assert ca.parse_window("15:55") == (15.0, 55.0)
+    for text in ("20:20", "30:10", "-1:5", "15", "a:b"):
+        with pytest.raises(ValueError):
+            ca.parse_window(text)
+
+
+def test_the_report_names_threads_and_ranks_self_and_cumulative_functions():
+    repo = str(ca.ROOT / "rendering" / "frame.py")
+    lib = str(ca.ROOT / ".venv" / "Lib" / "site-packages" / "thing.py")
+    tally = ca.StackTally()
+    for _ in range(3):
+        tally.add(7, _frame((repo, "draw"), (repo, "tick"), (lib, "exec")))
+    tally.add(7, _frame((lib, "exec")))
+    report = ca.build_report({100: 1.0, 200: 2.0}, {100: 1.5, 200: 2.1}, 1.0, tally, {200: "QSGRenderThread"},
+                             {7: (100, "MainThread")}, (15.0, 55.0))
+    gui, render = report["threads"]                        # ranked by CPU
+    assert (gui["name"], gui["python"], gui["cpu_pct"]) == ("MainThread", True, 50.0)
+    assert (render["name"], render["python"], render["cpu_pct"]) == ("QSGRenderThread", False, 10.0)
+    assert gui["samples"] == 4
+    assert gui["leaf"][0] == ["rendering/frame.py:draw", 75.0]
+    assert ["<lib>/thing.py:exec", 25.0] in gui["leaf"]
+    assert dict(map(tuple, gui["cumulative"])) == {"rendering/frame.py:draw": 75.0, "rendering/frame.py:tick": 75.0}
+    assert report["total_cpu_pct"] == 60.0
+    assert "QSGRenderThread" in ca.render_text(report)
+
+
+def _spin(stop: threading.Event) -> None:
+    while not stop.is_set():
+        sum(range(200))
+
+
+def test_a_busy_python_thread_is_attributed_to_its_function_and_an_idle_one_to_its_wait(tmp_path):
+    stop = threading.Event()
+    busy = threading.Thread(target=_spin, args=(stop,), name="busy_probe", daemon=True)
+    idle = threading.Thread(target=stop.wait, name="idle_probe", daemon=True)
+    busy.start(), idle.start()
+    sampler = ca.CpuAttribution(tmp_path, (0.0, 0.5), hz=200.0)
+    try:
+        sampler.start_after_reveal()
+        sampler._thread.join(timeout=10.0)
+    finally:
+        stop.set()
+        busy.join(), idle.join()
+    report = __import__("json").loads((tmp_path / "cpu_attribution.json").read_text(encoding="utf-8"))
+    rows = {row["name"]: row for row in report["threads"]}
+    assert "tests/test_cpu_attribution.py:_spin" in rows["busy_probe"]["leaf"][0][0]
+    assert rows["busy_probe"]["cpu_pct"] > rows["idle_probe"]["cpu_pct"]
+    assert all("_spin" not in key for key, _share in rows["idle_probe"]["leaf"])     # control: idle is its wait
+    assert ca.SAMPLER_NAME in rows                                                    # its own cost is visible
+    assert (tmp_path / "cpu_attribution.txt").read_text(encoding="utf-8").startswith("window 0-0.5 s")
