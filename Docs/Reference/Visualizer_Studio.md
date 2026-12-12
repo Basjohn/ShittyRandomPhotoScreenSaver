@@ -767,6 +767,25 @@ control.
   release step). Opened on Custom, the origin is unknown and only Save Preset As… is offered.
 - **Mode switcher.** Switching modes selects that mode's Settings page (as its pill would) and hands the Studio a new
   canonical store; only enabled modes with an adapter are offered.
+- **Hidden snapshot host growth.** A retained nonresident capture host is reused while a requested frame fits.
+  On a size miss only, capture rechecks the current screens' physical bounds. A request must fit those bounds in
+  both dimensions before growth is allowed; stale or unsupported oversize requests fail without touching the host.
+  Growth retains each dimension's high-water allocation. Every old capture route and scene retires while its old
+  host still lives, followed by a release frame and host recreation. Resident hidden Studio shells are never grown
+  underneath their owner. All overlapping captures, including fitting requests, wait at the requester's existing
+  frame steps while another capture owns the host; one weak active owner prevents overlapping roots and DPR changes.
+  The snapshot stays pending until that job ends, with no extra timer or ordinary-frame screen query. The synchronous
+  tool capture cannot drive another capture's owner and reports contention immediately instead of blocking it.
+  Deferred requests survive scene retirement and end on close, explicit replacement, or the existing capture-frame
+  bound. Only the capture that acquired a drawing ratio restores it; closing or delaying an idle scene cannot
+  reset another job's ratio. A closed resident claim must be released by its owner before captures resume.
+  An explicit begin replaces that capture's own active or pending request after restoring its ratio. Direct tool
+  reserve/claim/host-retirement calls require no active capture and refuse contention before changing resources.
+  The first allocation retains the original public tool contract: at least the requested size and current screens;
+  screen validation restricts subsequent product growth. Tools needing an arbitrary extent reserve it before
+  capturing. The product has one active Studio and serializes its snapshot jobs; each pending step requests its
+  existing next window frame. Synchronous media tools finish one capture before starting the next. Additional
+  frame-paced callers must keep stepping the current owner; contention has a frame bound instead of silent loss.
 - **Lifecycle.** One Studio at a time (`StudioController.active()`; a second open raises the first). The Studio window
   is application-modal. Settings is concealed when the Studio is revealed (never `QDialog.hide()`, which would end
   Settings' modal loop).

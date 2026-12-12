@@ -889,6 +889,9 @@ stays selectable in Settings as the fallback.
   every transition and mode with and without N2.7, all identical, GL calls equal.
 - Facts J1 in the owner: `native_hidden_host` creates the process's one hidden host at the first request, keeps it,
   refuses another size, and closes it at the application's quit (a process ending with it alive did not exit).
+  The [Studio capture owner](../Reference/Visualizer_Studio.md) now has one explicit product exception.
+  At idle it may retire that host when a request exceeds the retained extent and current screens support
+  growth. Keep the maximum on both axes across replacements. J1 still rules out per-request recreation.
 - Not yet on Vulkan, and so not in the rehearsal: the wallpaper, the card backdrop and every transition (the background
   family), every Visualizer mode but Spectrum, Spline Curve, Bubble and the Oscilloscope (Spectrum N2.5, 14 Nov: `renderer_backends` `("opengl", "vulkan")`, drawn by
   the native core's item through `rendering/quick/visualizer/native_route.py`), and every mode's Studio: its preview

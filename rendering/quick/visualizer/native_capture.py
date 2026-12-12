@@ -72,11 +72,23 @@ _captures: "weakref.WeakSet[NativeFrameCapture]" = weakref.WeakSet()
 #: The kept host's current device pixel ratio as a capture set it (the host reports none of its own).
 _ratios: dict[int, float] = {}
 
+#: The single drawing capture; waiting begins hold no host ownership. Weak so tracking never extends lifetime.
+_active_capture: weakref.ReferenceType | None = None
+
+
+def _active() -> Any:
+    return _active_capture() if _active_capture is not None else None
+
+
+def _require_idle_host() -> None:
+    if _active() is not None:
+        raise RuntimeError("the hidden host has an active capture; finish it before tool host changes")
+
 
 def product_capture_extent() -> tuple[int, int]:
     """The largest frame, in device pixels, the Studio asks a capture for: its copied frame is its viewport at the
     window's ratio, so never more than the biggest screen at that screen's ratio (a preview tile is far smaller).
-    The product's host is made once at this size and never rebuilt (``bootstrap.native_hidden_host``, facts J1)."""
+    Rechecked only when a requested frame exceeds the retained host."""
     import math
 
     from PySide6.QtGui import QGuiApplication
@@ -90,10 +102,11 @@ def product_capture_extent() -> tuple[int, int]:
 
 
 def _close_host() -> None:
-    """A tool's close of the kept host: every live capture's scene is dropped first (its composites destroyed while
+    """Retire the kept host: every live capture's scene is dropped first (its composites destroyed while
     the window lives, their nodes released by one more frame), then the host closed."""
     from rendering.quick import bootstrap
 
+    _require_idle_host()
     held = bootstrap._owner.hidden_host
     for capture in list(_captures):
         capture._drop_scene()
@@ -110,6 +123,7 @@ def claim_hidden_host(owner: Any, width: int, height: int, *, dpr: float = 1.0) 
     global _resident
     from rendering.quick import bootstrap
 
+    _require_idle_host()
     if _resident is not None and _resident.owner is not owner:
         raise RuntimeError("the hidden host already holds another resident scene")
     try:
@@ -126,6 +140,7 @@ def reserve_hidden_host(width: int, height: int) -> Any:
     the kept one is smaller: a tool's choice, never the product's)."""
     from rendering.quick import bootstrap
 
+    _require_idle_host()
     if _resident is not None:
         raise RuntimeError("the hidden host holds a resident scene")
     size = bootstrap.native_hidden_host_size()
@@ -179,21 +194,29 @@ def hidden_window(host: Any) -> Any:
     return window
 
 
+class _HostBusy(RuntimeError):
+    """A capture must wait for the drawing owner to release the host."""
+
+
 def _canvas_host(width: int, height: int) -> tuple[Any, float]:
-    """(host, the ratio it renders at between captures) with at least ``width`` x ``height`` device pixels. A
-    resident's host is used as it is; else the kept host, made at the first capture for the largest frame the
-    product asks (``product_capture_extent``). A frame larger than the kept host is refused: the product never closes
-    or rebuilds the host (``reserve_hidden_host`` is a tool's)."""
+    """The retained host and its base ratio. Only a size miss rechecks current screen bounds; supported growth
+    retires all old scenes at idle. Resident scenes and active capture jobs keep their host."""
     from rendering.quick import bootstrap
 
     resident = _resident
     size = bootstrap.native_hidden_host_size()
-    if resident is not None and not resident.host.closed:
+    if resident is not None:
+        if resident.host.closed:
+            raise RuntimeError("the resident hidden host is closed; its owner must release it before capture")
         if size is not None and (size[0] < width or size[1] < height):
             raise RuntimeError(f"the resident hidden host ({size[0]}x{size[1]}) is smaller than the capture "
                                f"({width}x{height})")
+        if _active() is not None:
+            raise _HostBusy("the hidden host has an active capture")
         return resident.host, resident.dpr
     if size is None:
+        if _active() is not None:
+            raise _HostBusy("the hidden host has an active capture")
         extent = product_capture_extent()
         made = time.perf_counter()
         host = bootstrap.native_hidden_host(max(int(width), extent[0]), max(int(height), extent[1]))
@@ -201,8 +224,23 @@ def _canvas_host(width: int, height: int) -> tuple[Any, float]:
                     max(int(width), extent[0]), max(int(height), extent[1]), (time.perf_counter() - made) * 1000.0)
         return host, 1.0
     if size[0] < width or size[1] < height:
-        raise RuntimeError(f"the hidden host ({size[0]}x{size[1]}) is smaller than the capture ({width}x{height}); "
-                           f"it is made once and never rebuilt by the product")
+        extent = product_capture_extent()
+        if width > extent[0] or height > extent[1]:
+            raise RuntimeError(f"the hidden host ({size[0]}x{size[1]}) is smaller than the capture ({width}x{height}); "
+                               f"current screen bounds ({extent[0]}x{extent[1]}) do not support the request")
+        # GUI-thread begin/step: no other job can start between this check and retirement. Waiting requests
+        # have no active scene/job and survive _drop_scene, so two waiters cannot deadlock one another.
+        if _active() is not None:
+            raise _HostBusy("hidden host growth is waiting for an active capture")
+        target = (max(size[0], extent[0]), max(size[1], extent[1]))
+        made = time.perf_counter()
+        _close_host()
+        host = bootstrap.native_hidden_host(*target)
+        logger.info("[CAPTURE] hidden host grew from %dx%d to %dx%d in %.0f ms on the GUI thread",
+                    size[0], size[1], *target, (time.perf_counter() - made) * 1000.0)
+        return host, 1.0
+    if _active() is not None:
+        raise _HostBusy("the hidden host has an active capture")
     return bootstrap.native_hidden_host(*size[:2], dpr=size[2], timestamps=len(size) > 3), float(size[2])
 
 
@@ -317,6 +355,7 @@ class NativeFrameCapture:
         self._background = tuple(int(c) for c in background)
         self._host: Any = None
         self._base_ratio = 1.0                   # the ratio the host renders at between captures
+        self._ratio_owned = False
         self._window: Any = None
         self._engine: Any = None
         self._root: Any = None
@@ -324,6 +363,8 @@ class NativeFrameCapture:
         self._route: Any = None
         self._frames = _Frames()
         self._watch = DrawWatch()
+        self._pending_begin: tuple | None = None
+        self._pending_steps = 0
         self._job: tuple | None = None
         self.closed = False
         _captures.add(self)
@@ -370,6 +411,7 @@ class NativeFrameCapture:
         live capture's scene before it closes the host)."""
         import shiboken6
 
+        # Pending begins hold no render resources and must survive an idle growth by another requester.
         self._job = None
         self._restore_ratio()
         route, self._route = self._route, None
@@ -386,9 +428,11 @@ class NativeFrameCapture:
         self._host = self._window = None
 
     def _restore_ratio(self) -> None:
-        """The host back at the ratio it renders at between captures (a capture's own is never left behind)."""
-        if _resident is None and self._host is not None:
-            _set_host_ratio(self._host, self._base_ratio, self._base_ratio)
+        """Restore only a ratio acquired by this capture; an idle retained scene cannot reset another job's ratio."""
+        if self._ratio_owned:
+            self._ratio_owned = False
+            if _resident is None and self._host is not None:
+                _set_host_ratio(self._host, self._base_ratio, self._base_ratio)
 
     # ------------------------------------------------------------------------------------------- the frames
 
@@ -396,11 +440,21 @@ class NativeFrameCapture:
               dpr: float | None = None, authority: bool = True) -> None:
         """Start drawing ``snapshot`` (its presentation the card's) into ``size`` device pixels. ``item_rect``: the
         content host's logical rect in the frame (the whole frame when None); ``dpr``: the frame's pixel ratio (the
-        host's own when it holds a resident scene)."""
+        host's own when it holds a resident scene). A request waits in ``step`` when another capture is
+        active; the pending snapshot stays busy until it starts, ends or reaches the capture-frame bound."""
         if self.closed:
             raise RuntimeError("the capture is closed")
+        global _active_capture
+        # A replacement releases its own visible scene and DPR before admission of the new request.
+        self._end()
         width, height = int(size[0]), int(size[1])
-        host_dpr = self._scene(width, height)
+        try:
+            host_dpr = self._scene(width, height)
+        except _HostBusy:
+            self._end()
+            self._pending_begin = (snapshot, identity, (width, height), item_rect, dpr, authority)
+            logger.info("[CAPTURE] capture deferred until the active capture finishes: %dx%d", width, height)
+            return
         ratio = host_dpr if _resident is not None or dpr is None else float(dpr)
         logical = (width / ratio, height / ratio)
         x, y, w, h = item_rect if item_rect is not None else (0.0, 0.0, *logical)
@@ -412,17 +466,35 @@ class NativeFrameCapture:
         self._content.setHeight(float(h))
         if _resident is None:
             _set_host_ratio(self._host, ratio, self._base_ratio)
+            self._ratio_owned = True
         self._root.setVisible(True)
         self._job = (snapshot, identity, width, height, authority, self._route.published, False, 0)
+        _active_capture = weakref.ref(self)
 
     @property
     def busy(self) -> bool:
-        return self._job is not None
+        return self._job is not None or self._pending_begin is not None
 
     def step(self) -> Any:
         """One hidden frame of the started capture: the frame's top-down RGBA rows once the record of its own frame
         drew (``DrawWatch``), else None. Raises when the route fails or the record never draws; the host's ratio is
         restored on every way out."""
+        pending = self._pending_begin
+        if pending is not None:
+            snapshot, identity, size, item_rect, dpr, authority = pending
+            self._pending_steps += 1
+            if self._pending_steps > CAPTURE_FRAMES:
+                self._end()
+                raise RuntimeError(f"hidden host capture remained busy for {CAPTURE_FRAMES} frames")
+            if _active() is not None:
+                return None
+            try:
+                self.begin(snapshot, identity, size, item_rect=item_rect, dpr=dpr, authority=authority)
+            except BaseException:
+                self._end()
+                raise
+            if self._pending_begin is not None:
+                return None
         job = self._job
         if job is None:
             raise RuntimeError("no capture started")
@@ -469,6 +541,11 @@ class NativeFrameCapture:
         return numpy.ascontiguousarray(rows[:height, :width])
 
     def _end(self) -> None:
+        global _active_capture
+        if _active() is self:
+            _active_capture = None
+        self._pending_begin = None
+        self._pending_steps = 0
         self._job = None
         self._watch.armed = False
         if self._root is not None:
@@ -480,6 +557,9 @@ class NativeFrameCapture:
         from rendering.quick import bootstrap
 
         self.begin(snapshot, identity, size, **kwargs)
+        if self._pending_begin is not None:
+            self._end()
+            raise RuntimeError("hidden host is busy; finish the active capture before synchronous capture")
         deadline = time.monotonic() + CAPTURE_SECONDS
         core = bootstrap.native_core()
         while True:

@@ -123,7 +123,7 @@ Use the [13.2t reproduction and validation checklist](Docs/Tasks/StudioLatency.m
 
 - [ ] Profile Pulse Speed’s exact replay under load. Separate first visible feedback from convergence.
 - [ ] Attribute remaining edit latency, synchronous publication and Settings reveal stalls.
-- [ ] Measure standalone Settings preview cadence and prove capture after a larger display is attached.
+- [ ] Measure standalone Settings preview cadence against the saver under comparable load.
 
 ## Related work by scope
 

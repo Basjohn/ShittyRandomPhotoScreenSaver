@@ -25,13 +25,13 @@
       probe saw the identical input twice in 5/5 commits and paired reuse measured 88 → 59 ms without the
       engine graph (`.artifacts/evidence/studio/commit/20261212_attribution/`). Verify independent copies,
       catalogue invalidation, presets, notices and revision parity. Repeat paired timing and measure live separately.
-  - [ ] Side question (lead, 12 Dec): Settings run as its own process (`/c`) never requests 1 ms timer resolution
-    (only RUN does, `main.py`), so its Studio preview's frame requests (Qt Quick's 5 ms update timer) may fire on
-    15.6 ms ticks. The 13.2t harness opens the Studio inside the saver, so this is unmeasured: measure the preview's
-    swap gaps in a hidden standalone Settings Studio session before any change; a fix shares `main.py`'s request
-    and opt-out.
-  - [ ] Reproduce oversized Copy Frame after a larger display attaches. The Studio viewport is a separate route.
-    In `rendering/quick/visualizer/native_capture.py`, recheck screen bounds only on a size miss. Grow the retained
-    host only for a supported new extent at idle. Preserve the high-water dimensions, reuse at smaller sizes and
-    refuse invalid oversize requests. Guard residents and busy captures before any teardown. Verify old scene
-    retirement, real draw/readback and a second capture on the new host in `tests/test_studio_native_preview.py`.
+  - [ ] Measure standalone Settings preview cadence. Only RUN requests 1 ms timer resolution in `main.py`.
+    The Studio harness runs under `/s` and the drag profiler manually pumps frames. Neither establishes
+    whether standalone `/c` swaps fall to 15.6 ms ticks.
+    - [ ] Before showing any hidden window, make `tools/studio_harness.py` and `tools/visualizer_live_check.py`
+      check empty-region creation and assignment. Inject failures and prove no show or region leak. Keep
+      the parent visibility watchdog, focus suppression and private frozen profile.
+    - [ ] Arm the real Settings dialog on CONFIG show in a fresh child. Reuse the OPEN STUDIO route and
+      timestamp `frameSwapped` at emission during active preview without screenshot overhead. Compare
+      matched `/c` and `/s` runs with load, clocks, timer request and invisible-process opt-out results.
+      Only share RUN's timer lifecycle if the paired control shows a gain. Verify release at close.

@@ -234,20 +234,256 @@ def _capture(capture, frame, dpr):
                            dpr=dpr)
 
 
-def test_the_product_makes_the_hidden_host_once_and_never_rebuilds_it(native_core):
+def test_the_product_grows_the_hidden_host_only_for_new_supported_screen_bounds(native_core, monkeypatch):
     from rendering.quick import bootstrap
-    from rendering.quick.visualizer.native_capture import _canvas_host, product_capture_extent, reserve_hidden_host
+    from rendering.quick.visualizer import native_capture as captures
 
-    bootstrap.close_native_hidden_host()
-    extent = product_capture_extent()
-    host, ratio = _canvas_host(320, 180)
-    assert ratio == 1.0 and bootstrap.native_hidden_host_size()[:2] == extent     # sized once, for the largest ask
-    assert _canvas_host(64, 64)[0] is host
-    with pytest.raises(RuntimeError, match="never rebuilt"):                      # pre-fix: closed and made again
-        _canvas_host(extent[0] + 1, extent[1])
-    assert not host.closed and bootstrap.native_hidden_host_size()[:2] == extent
-    tool = reserve_hidden_host(extent[0] + 1, extent[1])                          # control: a tool's own resize
-    assert tool is not host and host.closed
+    captures._close_host()
+    extent = [320, 180]
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: tuple(extent))
+    host, ratio = captures._canvas_host(320, 180)
+    assert ratio == 1.0 and bootstrap.native_hidden_host_size()[:2] == tuple(extent)
+    assert captures._canvas_host(64, 64)[0] is host
+    with pytest.raises(RuntimeError, match="smaller than the capture"):
+        captures._canvas_host(321, 180)
+    assert not host.closed
+    extent[:] = [480, 270]
+    replacement, ratio = captures._canvas_host(400, 240)
+    assert host.closed and replacement is not host and ratio == 1.0
+    assert bootstrap.native_hidden_host_size()[:2] == (480, 270)
+    extent[:] = [320, 360]
+    taller, _ = captures._canvas_host(300, 300)
+    assert replacement.closed and bootstrap.native_hidden_host_size()[:2] == (480, 360)
+    assert captures._canvas_host(64, 64)[0] is taller
+    # Current screens cannot authorize a width miss, even if their height has grown.
+    extent[:] = [320, 400]
+    with pytest.raises(RuntimeError, match="smaller than the capture"):
+        captures._canvas_host(481, 380)
+    assert not taller.closed and bootstrap.native_hidden_host_size()[:2] == (480, 360)
+
+
+def _finish_started(capture):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer.native_capture import CAPTURE_FRAMES
+
+    for _ in range(CAPTURE_FRAMES):
+        rows = capture.step()
+        if rows is not None:
+            return rows
+        bootstrap.native_core().wait_jobs_idle(2000)
+    pytest.fail("started native capture never completed")
+
+
+def test_supported_growth_retires_real_scenes_and_draws_again(native_core, spectrum_frame, monkeypatch):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture as captures
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    captures._close_host()
+    extent, checked = [320, 180], []
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: checked.append(True) or tuple(extent))
+    first, second = [captures.NativeFrameCapture(StudioVisualizerRoute) for _ in range(2)]
+    try:
+        reference = _capture(first, spectrum_frame, 1.0)
+        assert (reference[:, :, :3].max(axis=2) > 8).sum() > 500
+        _capture(second, spectrum_frame, 1.0)
+        host, routes, retired = first._host, (first.route, second.route), []
+        close = bootstrap.close_native_hidden_host
+
+        def retiring():
+            retired.append((first.route is None, second.route is None, all(route.closed for route in routes),
+                            not host.closed))
+            close()
+
+        monkeypatch.setattr(bootstrap, "close_native_hidden_host", retiring)
+        extent[:] = [480, 270]
+        rows = _capture(first, spectrum_frame, 2.0)
+        assert rows.shape == (240, 400, 4) and (rows[:, :, :3].max(axis=2) > 8).sum() > 2000
+        assert retired == [(True, True, True, True)] and host.closed
+        replacement = first._host
+        assert np.array_equal(_capture(second, spectrum_frame, 1.0), reference)
+        assert second._host is replacement and len(checked) == 2
+        assert captures._host_ratio(replacement, 1.0) == 1.0
+    finally:
+        first.close()
+        second.close()
+
+
+def test_growth_waits_for_another_real_job_and_keeps_multiple_waiters(native_core, spectrum_frame, monkeypatch):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture as captures
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    captures._close_host()
+    extent = [320, 180]
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: tuple(extent))
+    active, first, second = [captures.NativeFrameCapture(StudioVisualizerRoute) for _ in range(3)]
+    try:
+        reference = _capture(active, spectrum_frame, 1.0)
+        _capture(first, spectrum_frame, 1.0)          # idle requester already owns a retained scene
+        _capture(second, spectrum_frame, 1.0)
+        active.begin(_snapshot(spectrum_frame, 1.5), captures.CaptureIdentity("spectrum"), (300, 180), dpr=1.5)
+        assert active.step() is None
+        host, job, route = active._host, active._job, active.route
+        extent[:] = [480, 270]
+        for waiter in (first, second):
+            waiter.begin(_snapshot(spectrum_frame, 2.0), captures.CaptureIdentity("spectrum"), (400, 240), dpr=2.0)
+            assert waiter.busy and waiter.step() is None
+        assert active._job is job and active.route is route and not host.closed
+        assert captures._host_ratio(host, 1.0) == 1.5
+        assert _finish_started(active).shape == (180, 300, 4)
+        assert not active.busy and captures._host_ratio(host, 1.0) == 1.0
+        assert _finish_started(first).shape == (240, 400, 4) and host.closed and route.closed
+        assert second.busy                         # another growth's scene retirement kept this pending request
+        assert _finish_started(second).shape == (240, 400, 4)
+        assert first._host is second._host
+        assert np.array_equal(_capture(active, spectrum_frame, 1.0), reference)
+    finally:
+        for capture in (active, first, second):
+            capture.close()
+
+
+def test_fitting_overlap_and_self_replacement_serialize_the_shared_host(native_core, spectrum_frame, monkeypatch):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture as captures
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    captures._close_host()
+    checked = []
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: checked.append(True) or (480, 270))
+    first, second = [captures.NativeFrameCapture(StudioVisualizerRoute) for _ in range(2)]
+    try:
+        reference_first = _capture(first, spectrum_frame, 1.5)
+        reference_second = _capture(second, spectrum_frame, 2.0)
+        first.begin(_snapshot(spectrum_frame, 1.5), captures.CaptureIdentity("spectrum"), (300, 180), dpr=1.5)
+        assert first.step() is None
+        host, job = first._host, first._job
+        second.begin(_snapshot(spectrum_frame, 2.0), captures.CaptureIdentity("spectrum"), (400, 240), dpr=2.0)
+        assert second.busy and second._job is None and second.step() is None
+        assert not second._root.isVisible() and first._root.isVisible()
+        assert captures._active() is first and first._job is job and captures._host_ratio(host, 1.0) == 1.5
+        # Direct tool host calls require exclusivity, including fitting reservations and claims.
+        for operation in (captures._close_host, lambda: captures.reserve_hidden_host(480, 270),
+                          lambda: captures.claim_hidden_host(object(), 480, 270)):
+            with pytest.raises(RuntimeError, match="finish it before tool host changes"):
+                operation()
+            assert first._job is job and not host.closed and captures._active() is first
+        # Explicit replacement of the active owner's job restores its old ratio before its next begin.
+        first.begin(_snapshot(spectrum_frame, 1.0), captures.CaptureIdentity("spectrum"), (200, 120), dpr=1.0)
+        assert first._job is not job and second.busy and captures._host_ratio(host, 1.0) == 1.0
+        first.begin(_snapshot(spectrum_frame, 1.5), captures.CaptureIdentity("spectrum"), (300, 180), dpr=1.5)
+        assert np.array_equal(_finish_started(first), reference_first)
+        assert captures._active() is None and not first._root.isVisible()
+        assert np.array_equal(_finish_started(second), reference_second)
+        assert captures._active() is None and captures._host_ratio(host, 1.0) == 1.0
+        assert first._host is second._host and len(checked) == 1
+        assert bootstrap.native_hidden_host_size()[:2] == (480, 270)
+    finally:
+        first.close()
+        second.close()
+
+
+def test_first_capture_retains_explicit_tool_extent_contract(native_core, monkeypatch):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture as captures
+
+    captures._close_host()
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: (320, 180))
+    host, ratio = captures._canvas_host(400, 240)
+    assert ratio == 1.0 and bootstrap.native_hidden_host_size()[:2] == (400, 240)
+    # Subsequent product growth still needs screen support; this original tool allocation grants no override.
+    with pytest.raises(RuntimeError, match="do not support"):
+        captures._canvas_host(401, 240)
+    assert not host.closed
+
+
+def test_pending_growth_close_timeout_and_replacement_preserve_active_ratio(native_core, spectrum_frame, monkeypatch):
+    from rendering.quick.visualizer import native_capture as captures
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    captures._close_host()
+    extent = [320, 180]
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: tuple(extent))
+    active, waiting = [captures.NativeFrameCapture(StudioVisualizerRoute) for _ in range(2)]
+    try:
+        _capture(waiting, spectrum_frame, 1.0)
+        active.begin(_snapshot(spectrum_frame, 1.5), captures.CaptureIdentity("spectrum"), (300, 180), dpr=1.5)
+        host, job = active._host, active._job
+        extent[:] = [480, 270]
+        for finish in ("timeout", "replace", "close"):
+            waiting.begin(_snapshot(spectrum_frame, 2.0), captures.CaptureIdentity("spectrum"), (400, 240), dpr=2.0)
+            assert waiting.busy and captures._host_ratio(host, 1.0) == 1.5
+            if finish == "timeout":
+                monkeypatch.setattr(captures, "CAPTURE_FRAMES", 1)
+                assert waiting.step() is None
+                with pytest.raises(RuntimeError, match="remained busy"):
+                    waiting.step()
+                monkeypatch.setattr(captures, "CAPTURE_FRAMES", 600)
+            elif finish == "replace":
+                with pytest.raises(RuntimeError, match="do not support"):
+                    waiting.begin(_snapshot(spectrum_frame, 2.0), captures.CaptureIdentity("spectrum"), (481, 240))
+            else:
+                waiting.close()
+            assert not waiting.busy and active._job is job and not host.closed
+            assert captures._host_ratio(host, 1.0) == 1.5
+        assert _finish_started(active).shape == (180, 300, 4)
+    finally:
+        active.close()
+        waiting.close()
+
+
+def test_growth_refuses_residents_and_synchronous_contention_without_losing_jobs(native_core, spectrum_frame,
+                                                                                monkeypatch):
+    from rendering.quick.visualizer import native_capture as captures
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    captures._close_host()
+    extent = [320, 180]
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: tuple(extent))
+    active, waiting = [captures.NativeFrameCapture(StudioVisualizerRoute) for _ in range(2)]
+    owner = object()
+    try:
+        host = captures.claim_hidden_host(owner, 320, 180)
+        extent[:] = [480, 270]
+        with pytest.raises(RuntimeError, match="resident hidden host"):
+            _capture(waiting, spectrum_frame, 2.0)
+        assert not host.closed and not waiting.busy
+        captures.release_hidden_host(owner)
+        active.begin(_snapshot(spectrum_frame, 1.0), captures.CaptureIdentity("spectrum"), (200, 120))
+        job = active._job
+        with pytest.raises(RuntimeError, match="before synchronous capture"):
+            _capture(waiting, spectrum_frame, 2.0)
+        assert active._job is job and not host.closed and not waiting.busy
+        waiting.begin(_snapshot(spectrum_frame, 2.0), captures.CaptureIdentity("spectrum"), (400, 240))
+        assert waiting.busy
+        active.close()                              # owner close releases a pending growth, too
+        assert _finish_started(waiting).shape == (240, 400, 4)
+    finally:
+        captures.release_hidden_host(owner)
+        active.close()
+        waiting.close()
+
+
+def test_a_closed_resident_claim_refuses_capture_until_released(native_core, spectrum_frame, monkeypatch):
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture as captures
+    from ui.studio.native_viewport import StudioVisualizerRoute
+
+    captures._close_host()
+    monkeypatch.setattr(captures, "product_capture_extent", lambda: (320, 180))
+    owner = object()
+    capture = captures.NativeFrameCapture(StudioVisualizerRoute)
+    try:
+        host = captures.claim_hidden_host(owner, 320, 180)
+        bootstrap.close_native_hidden_host()        # stale owner claim must not authorize a replacement
+        with pytest.raises(RuntimeError, match="owner must release"):
+            _capture(capture, spectrum_frame, 1.0)
+        assert host.closed and bootstrap.native_hidden_host_size() is None and not capture.busy
+        captures.release_hidden_host(owner)
+        assert _capture(capture, spectrum_frame, 1.0).shape == (120, 200, 4)
+    finally:
+        captures.release_hidden_host(owner)
+        capture.close()
 
 
 def test_a_tool_close_drops_every_capture_scene_before_the_host_goes(native_core, spectrum_frame, monkeypatch):

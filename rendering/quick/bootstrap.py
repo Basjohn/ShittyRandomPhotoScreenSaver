@@ -29,8 +29,9 @@ graphics backend once, and every answer about it comes from here (:func:`active_
   every other Vulkan caller keeps none and is never sent to OpenGL by one, so a tool's failure is its own and loud.
   A record is pending only while the start can still crash: the first frame, Qt's quit, or a normal interpreter
   exit (``atexit``: an early return, ``sys.exit``, an exception) removes it; a hard crash or a kill leaves it.
-- A hidden host of the native core is created once per process and kept (facts J1: Qt's threaded render control
-  keeps 2 handles and 1 USER object per create and destroy on OpenGL): :func:`native_hidden_host`.
+- Keep one native hidden host. Qt's threaded render control retains 2 handles and 1 USER object per create and
+  destroy on OpenGL (J1). Only an idle capture exceeding the high-water extent on a newly supported display
+  size can retire it in product use. See :func:`native_hidden_host`.
 """
 
 from __future__ import annotations
@@ -1037,8 +1038,9 @@ def native_hidden_host(width: int, height: int, *, dpr: float = 1.0, timestamps:
     """The process's one hidden host of the native core (``rendering.native.HiddenHost``), created at the first
     request and kept, never one per use (facts J1). It renders ``width`` x ``height`` device pixels at ``dpr``;
     ``timestamps`` (a tool's ``--cost``) has its QRhi time whole frames (the default creates no query objects). A
-    request for another size or timing is refused (the host is never rebuilt; a tool closes it first with
-    :func:`close_native_hidden_host`). On Vulkan it needs the started backend."""
+    request for another size or timing is refused while retained. The capture owner retires all scenes before
+    explicit close on supported growth. Standalone tools must likewise own the host exclusively or claim it
+    through native_capture. On Vulkan it needs the started backend."""
     size = (int(width), int(height), float(dpr)) + ((True,) if timestamps else ())
     host = _owner.hidden_host
     if host is not None and not host.closed:
