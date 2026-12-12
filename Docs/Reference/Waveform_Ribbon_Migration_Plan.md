@@ -617,8 +617,14 @@ Studio pass to `advance(auto_zoom=)`.
   camera operation (no hold).
 - **The floor cache (8.W)** is on only while the zoom is exactly 1 (`waveform_native_schema.project`), so it stays
   off whenever either option moves the zoom, as before.
-- Measured (12 Dec, default Preset 3, nine recorded songs back to back without a reset): see
-  `.artifacts/evidence/visualizers/waveform_ribbon/auto_zoom/`.
+- Measured (12 Dec, default Preset 3, nine recorded songs back to back without a reset, 49 095 ticks; Amount 20 %,
+  Focus 70 %): Off and Follow Loudness hash byte for byte as the former off and on (every tick's packet, sparks,
+  strands, pulse field, drives, zoom; Amount 21 % and Follow Pulse differ). Follow Pulse: zoom 0.81-1.00 (p05 0.81,
+  p95 1.00), never at its bound, no velocity reversal faster than 4 Hz (147 reversals in 9 min, Follow Loudness 86),
+  correlation with the lit pulse's reach 0.96 at a 0.8 s lag; Follow Loudness for reference: 0.80-1.16, 11 % of ticks
+  at its soft/idle bound (its design: idle narrows fully). Evidence:
+  `.artifacts/evidence/visualizers/waveform_ribbon/auto_zoom/` (digests, traces, overlay, loud-passage WebPs and
+  sheet).
 
 #### Infinite floor and continuous world coverage
 
