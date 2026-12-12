@@ -1,0 +1,58 @@
+# Current_Plan.md trim ledger (12 Dec)
+
+One row per removed, shortened or moved passage. Start anchor (quoted), reason (landed / changelog / duplicate / owned elsewhere / stale), where its facts now live. "History only" means git holds it.
+
+| Start anchor | Reason | Facts now live |
+|---|---|---|
+| `- Step 7 (Settings foundations and live Settings) closed 7 Dec` | landed (step 7 closed) | history only |
+| `- The Vulkan-native core and the flip are done` | landed | history only |
+| `- The admitted native-core/WSL2 port slice is complete` | landed | history only; `Linux_Plan.md` owns the residual |
+| `- `Docs/Reference/Architecture_Checklist.md` (the 6 Nov audit` | landed (AC-01 to AC-12) | history only |
+| `#### State (29 Nov)` | landed (native state of 29 Nov) | history only |
+| `7. **Window motion for Settings and the Studio**` | landed (step 7 closed 8 Dec) | Spec.md Window Motion; `Docs/Reference/Visualizer_Studio.md` section 4 |
+| `   - Operator, 7 Dec: "EB and Bubble no longer use that many resources` | changelog (superseded 29 Nov figures) | history only |
+| `- [ ] 13.2s Side defect (13.2's sweep, 11 Dec)` | changelog (attribution history, landed-with notes) shortened; open fixes kept | history only |
+| `- [~] Side defect (the pause audit, 12 Dec)` | changelog (R-285 fix record, merged-box history) | history only |
+| `- Survey evidence: `.artifacts/evidence/native_core/gpu_4k_survey/2026` | stale (superseded 29 Nov per-mode figures) | the attribution below and each box's own figures |
+| `  Step 6's pipeline warm-up (ABI 59) changed neither mode's per-frame ` | landed note | history only |
+| `- **Accepted Bubble GPU baseline:**` | landed | `Native_Core_Vulkan_Audit.md` H7 |
+| `- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec).` | changelog (floor-cache build history, audits M1/M2, attribution, GL-split inventory, per-item built/audited records); open parts and binding limits kept | history only; ABI 60 rule in `Native_Port_Playbook.md`; limit in `floor_cache_key`'s docstring |
+| `- [ ] 8.C The Expanded Visualizer covering a display.` | changelog (retake narrative condensed to the baseline) | history only |
+| `    - [~] 2x against 4x, looked at (8 Dec` | changelog (2x-vs-4x study folded into its decision; per-store paths condensed) | history only |
+| `- [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern` | changelog (cause analysis and build/audit record condensed) | history only |
+| `- Resume at section 1's run order (operator, 11 Dec)` | landed (13.5, 13.6) | history only |
+| `- In flight (12 Dec, afternoon;` | stale (empty in-flight record) | history only |
+| `- Checkpoint 8 Dec, late evening` | stale checkpoint (its next items are 8.W (b)'s pending run and the boxes already listed) | history only |
+| `- [ ] Python-renderer deletion residuals:` | landed (deletion) | history only |
+| `- Working rules (operator, 21 Nov;` | duplicate (rules the handbook owns) | `Docs/Guides/Orchestrator_Handbook.md` 3-4, 7a |
+| `- Reference for the N5.4 box: step 4 (29 Nov` | stale (29 Nov figures, superseded by step 8's 7 Dec attribution) | history only |
+| `- [ ] Intermittent red (8 Dec evening suite at 3f40e9853` | changelog (the fixed sibling red) | history only |
+| `- Waveform's Vulkan frame at input 1406 (8 Dec)` | landed (accepted speckle) | `Docs/Guides/Fast_Reactivity_Baselines.md` section 9 |
+| `- [~] Resource packs Qt refused (side defect, 8 Dec` | changelog (provenance story and audit) | history only |
+| `- [~] Defect (operator, 8 Dec, a dual-display run): "The floor of wave` | changelog (cause story, display-return fix) | history only |
+| `#### Full chunked run of 7 Dec (the first since 29 Nov): reds left` | landed (its one line says every other red is fixed) | history only |
+| `- Status: the Vulkan-native core and the flip to Vulkan as the default` | landed | history only |
+| `- Bubble's tile optimisation and operator-profile 4K baseline are done` | landed (Bubble tile work; EB's cost is 8.4) | `Native_Core_Vulkan_Audit.md` H7 |
+| `- [ ] N5.3 Extruded Spectrum and Sphere (meshes, lighting` | stale (Sphere's earlier draw-rate gap, gone on D1) | history only |
+| `- The background family (presenter, backdrop, all 28 transitions, N5.2` | landed | history only |
+| `- Settings control alignment rule (landed 5 Dec)` | changelog / duplicate (dispatch gate and pre-mortem, merged with the rule) | history only |
+| `- Studio material density (operator, 5 Dec:` | changelog (condensed) | history only |
+| `- Studio test rules: a change to a Studio commit route` | changelog (5 Dec baseline count) | history only |
+| `- [ ] Bubble: outline thickness for the big and the small bubbles` | changelog (fixed tweak note) | history only |
+| `- Reference: `verify_compile.py` and `.github/tools/linux_smoke_dist.p` | landed (retirements) | history only |
+| `- Reference: the port is merged. Linux credentials are protected` | landed / changelog (5 Dec audit record with commit hashes) | history only |
+| `- Nothing awaits the operator. Decided 7 Dec` | landed (7 Dec decisions record; current behaviour kept, nothing to build) | history only |
+| `- **Dispatch guard:** decomposition is part of the brief` | duplicate (the handbook owns dispatch practice) | `Docs/Guides/Orchestrator_Handbook.md` |
+| `- [ ] **Settings dialog native heap per open and close (R-175;` | changelog (settled suspects) | history only |
+| `  - [ ] The first frame's pipeline build cost when a run switches prog` | landed note | history only |
+
+## Facts moved to owner docs
+
+None. Every rule, decision and figure open work needs stayed in the plan, condensed (8.W's floor-cache gate and key limit, 8.10c's 2x MSAA decisions, 8.4's formation fix, 13.2t's attribution). The floor cache's ABI 60 rule is owned by `Docs/Guides/Native_Port_Playbook.md` (cited by the original text); the key limit is also in `floor_cache_key`'s docstring.
+
+## Left in place, doubted (not edited)
+
+- 8.W (b) `[~]` entry run and the PyOpenGL split's pending D1 import trace: both may already be satisfied by the 8 Dec D1 all-modes runs; only the lead can accept them.
+- Removed "Dispatch guard" (section 3) is assumed to be covered by `Docs/Guides/Orchestrator_Handbook.md`; not verified there.
+- Removed "Waveform's Vulkan frame at input 1406" relies on `Fast_Reactivity_Baselines.md` section 9 owning the accepted-speckle rule (the removed text cited it); not reread.
+- The plan is 3,639 -> 3,369 lines: most of what remains is open work (specs of open boxes, side defects, Watchlist), which the brief says to keep.
