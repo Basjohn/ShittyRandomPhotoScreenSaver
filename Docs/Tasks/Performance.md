@@ -34,6 +34,16 @@ Checklist
 
 ## 8.W Waveform
 
+- [ ] Separate steady floor shading from the reflection prepass and ribbon resolve under comparable
+  clocks. Replay `human_heavy1` twice with the same camera and yield controls as each comparison.
+  The 12 Dec moving take (`native_core/w8_waveform_cost/20261212_base1`) spent 6.55, 1.91 and
+  1.62 ms respectively. Load moved substantially between runs. Repeat paired trials before attribution.
+  The disabled cache mesh now clips before shading. Measure its remaining allocation/clear separately
+  on first entry and resize. The active scene still needs the exact same grid and derivatives.
+  - [ ] For a new candidate, pair the moving take with the private held-camera control (Dynamic Zoom
+    off, Floor Give zero). Reusing the last depth sample and narrowing the anisotropic loop showed
+    no dependable improvement (`20261212_a*` and `20261212_h*`). Keep existing tap order and coverage.
+
 - [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched. Baseline (8 Dec, hidden host,
   `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, 240 frames,
   `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median: the floor 1.69, its pre-pass 0.56,

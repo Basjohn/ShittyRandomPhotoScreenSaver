@@ -1,5 +1,6 @@
 #version 460 core
 // Waveform Ribbon (rendering/gl_programs/waveform_shader_files.py): waveform_floor_vertex for the floor_cache pass, its block's members named for it (the arithmetic the body's)
+#define SRPSS_FLOOR_CACHE
 #define uViewport floor_u_viewport
 #define uFloorGive floor_u_floor_give
 #define uMvp floor_u_mvp

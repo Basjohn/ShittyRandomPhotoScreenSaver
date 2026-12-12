@@ -21,7 +21,14 @@ layout(location=0) in vec3 aPosition;
 uniform vec2 uViewport;
 uniform vec2 u_target_px;
 out vec2 vFloorNdc;
-void main() { vFloorNdc=aPosition.xz*2.0-1.0; gl_Position=srpssTargetClip(vec4(vFloorNdc,0.0,1.0),uViewport,u_target_px); }
+void main() {
+    vFloorNdc=aPosition.xz*2.0-1.0;
+#ifdef SRPSS_FLOOR_CACHE
+    // The persistent run still opens on a new key. Clip its unread mesh before any floor shading.
+    if(uFloorCache!=1) { gl_Position=vec4(2.0,0.0,0.0,1.0); return; }
+#endif
+    gl_Position=srpssTargetClip(vec4(vFloorNdc,0.0,1.0),uViewport,u_target_px);
+}
 """
 # The ground is an opaque infinite world plane, not a finite actor: each Perspective
 # pixel ray from the eye meets it, possibly beyond the actor far clip. Only this

@@ -179,6 +179,7 @@ FILE_DEFINES = {name: ("SRPSS_NO_EMISSION", "SRPSS_GL_FORM_TARGET") for name in 
 FILE_DEFINES["waveform_floor_prepass.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_GL_FORM_TARGET")
 #: The floor cache (8.W): its four r32f outputs (``SRPSS_FLOOR_CACHE``), no emission, no depth, on the scene's own pixel
 #: grid (the core's row order and the item's clip, as the floor's: its texelFetch reads the texel the cache wrote).
+FILE_DEFINES["waveform_floor_cache.vert"] = ("SRPSS_FLOOR_CACHE",)
 FILE_DEFINES["waveform_floor_cache.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_FLOOR_CACHE",
                                              "SRPSS_SCENE_ITEM_ONLY")
 #: The passes into the targets only the floor samples (the planar reflection, the pre-pass: explicit-size, never read

@@ -20,6 +20,7 @@ PROGRAMS = (
     ("waveform_bursts_mirror.vert", "waveform_bursts_mirror.frag"),
     ("waveform_floor.vert", "waveform_floor.frag"),
     ("waveform_floor_prepass.vert", "waveform_floor_prepass.frag"),
+    ("waveform_floor_cache.vert", "waveform_floor_cache.frag"),
     ("waveform_sky.vert", "waveform_sky.frag"),
     ("waveform_sky_mirror.vert", "waveform_sky_mirror.frag"),
     ("waveform_field.comp",),
@@ -163,3 +164,46 @@ def test_every_pass_program_compiles_and_keeps_the_python_texts_offsets(qt_app):
     finally:
         target.close()
     assert checked == len(PROGRAMS)
+
+
+@pytest.mark.qt
+def test_only_the_cache_mesh_clips_when_the_floor_will_not_read_it(qt_app):
+    """Draw a solid marker through each real vertex stage. Only the unused cache may disappear."""
+    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    disable_per_call_gl_error_checking()
+    from OpenGL import GL as gl
+    from rendering.gl_programs.scene3d import SCENE3D_CONVENTIONS_BLOCK_BINDING, SCENE3D_PASS_BLOCK_BINDING
+    from rendering.gl_programs.waveform_ribbon import FLOOR_BLOCK
+    from rendering.quick.scene3d.resources import MeshResources
+    from tools.labs.render_target import OffscreenRenderTarget
+    from widgets.spotify_visualizer.shaders import compose_shader_source
+
+    target = OffscreenRenderTarget(16, 16)
+    marker = "#version 460 core\nlayout(location=0) out vec4 c; void main(){c=vec4(1.0);}"
+    try:
+        with target.current():
+            mesh = MeshResources("floor coverage")
+            buffers = gl.glGenBuffers(2)
+            try:
+                vao, _ = mesh.mesh("floor", (0., 0., 0., 1., 0., 0., 0., 0., 1., 1., 0., 1.), (3,))
+                gl.glBindVertexArray(vao)
+                for name in ("waveform_floor_cache.vert", "waveform_floor.vert", "waveform_floor_prepass.vert"):
+                    program = mesh.program(name, compose_shader_source(_folder() / name), marker)
+                    gl.glUseProgram(program)
+                    for enabled in (1, 0, 1):
+                        block = FLOOR_BLOCK.patch(bytes(FLOOR_BLOCK.size), {
+                            "uFloorCache": enabled, "uViewport": (16., 16.), "u_target_px": (16., 16.)})
+                        for binding, data, buf in ((SCENE3D_CONVENTIONS_BLOCK_BINDING, bytes(16), buffers[0]),
+                                                   (SCENE3D_PASS_BLOCK_BINDING, block, buffers[1])):
+                            gl.glBindBuffer(gl.GL_UNIFORM_BUFFER, buf)
+                            gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(data), data, gl.GL_STREAM_DRAW)
+                            gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, binding, buf)
+                        target.bind()
+                        gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
+                        expected = 0 if not enabled and name == "waveform_floor_cache.vert" else 255
+                        assert (target.read_rgba()[:, :, 0] == expected).all(), (name, enabled)
+            finally:
+                gl.glDeleteBuffers(2, buffers)
+                mesh.release_resources()
+    finally:
+        target.close()
