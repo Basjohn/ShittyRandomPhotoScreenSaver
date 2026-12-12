@@ -709,10 +709,15 @@ Checklist
   After each merge, retire the builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
-- The lead, next, in order:
-  1. Re-measure 13.2t on a calm machine once its parts land.
-  2. Then step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits); its
-     next candidates need WPR native stacks and are not urgent.
+- The lead, next, in order (5-hour window at 75 % at midday: no new helper until it resets; the two running are not
+  interrupted):
+  1. When the open-path branch's crash cause and audit land, the clerk merges it; then re-measure 13.2t on a calm
+     machine (Waveform x3, Sphere x2, `--gui-stall-stacks`, the `20261212_*_s132t_attr_*` runs as the before).
+  2. When the render-parity fix reports, a cheap audit, then the clerk merges it.
+  3. 8.C: split the worker process's 18-19 % of a core by thread (per-thread CPU of the worker PID from outside the
+     saver, named by thread description; no environment flag); the 4K covered-against-card retake when Display 1 is
+     back.
+  4. Then step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits).
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
