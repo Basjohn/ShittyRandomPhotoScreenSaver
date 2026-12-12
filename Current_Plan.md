@@ -178,43 +178,29 @@ Steps
 Context
 
 - Design, code facts, decisions and proof for 13.3 and 13.4: `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
-- Evidence for 13.2s: `logs/evidence_chest/logsa1389a1fe52.zip` (9 Dec, 22:13-22:15).
 
 Checklist
 
-- [ ] 13.2s Side defect (13.2's sweep, 11 Dec): the first Studio open spent 791 ms in one GUI callback
-  (`SettingsDialog.open_initial_studio`, `ui/settings_dialog.py:1846`): lazy imports and the surface's construction on
-  the GUI thread, 1.0-1.4 s in every mode (attributed in 13.2t). Fixed with it: warm both where the user does not wait.
-- [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Waveform Studio's preview stalls 1.7-2.4 s right after it opens
-  (`[STUDIO] preview gap`, every Waveform run; no Sphere, Neon Lake or Extruded Spectrum run). The hidden host is
-  cleared (made in 123 ms, 4 s after the gap) and so is Feeds (the stalls are the same with every Feeds widget off).
-  Evidence: the hidden harness with `--gui-stall-stacks` (`20261212_*_s132t_attr_*`). What the GUI thread does:
-  - Every mode's first Studio open, 1.0-1.4 s: lazy imports, then the surface's construction
-    (`ui/studio/surface.py:142`, `controller.open` `:1720`), then Qt's own work in the event loop (13.2s).
-  - Waveform only, 0.85 s at the workspace switch: `_rebuild_inspector` (`ui/studio/controller.py:534`), then the
-    ribbon dynamics replaying history on the GUI thread (the 33-frame replay: `core/waveform_ribbon_dynamics.py`
-    `advance`, `_advance_bands`, `snapshot`; `core/ribbon_ring.py`).
-  - Waveform only, 0.39 s: the native route's shader pack and program (`rendering/quick/visualizer/native_route.py:197`,
-    `:534`) and the floor images' decode (`rendering/quick/scene3d/waveform_plan.py:92-101`).
-  - Settings' open, 0.41 s: the theme catalog loads theme files in the dialog's constructor
-    (`ui/settings_theme_catalog.py:203`, `ui/settings_theme_io.py:393`); then the Visualizers tab's build, 0.37 s
-    (`ui/tabs/visualizers_tab.py:224`).
-  - Each Studio commit, 0.25-0.27 s: the settings snapshot's hydration reads (`visualizers_tab.py:534` through
-    `settings_link.snapshot`) and the save's store publication (`core/settings/settings_manager.py:1579-1595`).
-  - Fix at the owners, largest first; each fix is proven by the same runs, comparing stall counts and lengths:
-    - [~] Waveform's Studio replay is spread over frames: the preset tiles' private evaluator replays its 3 s within the
-      Studio's frame budget and answers `PREVIEW_PENDING` until it lands, the tile keeping its swatch
-      (`ui/studio/waveform_adapter.py` `_preview_frame`, the controller's `_serve_preview`; rule in
-      `Docs/Reference/Visualizer_Studio.md` -> Previews; `tests/test_studio_preview_pacing.py`). Unaccepted: the stall
-      re-measure on a calm machine.
-    - [~] R-286's warm-up: the Studio's shared modules and the stored mode's adapter are imported at Settings' idle
-      (`ui/studio/warm_up.py`; closes 13.2s once measured), the theme catalogues are read at the dialog's idle, the
-      Visualizers tab's first visit builds and styles once. Unaccepted: the calm re-measure (indicative hidden Sphere:
-      the Settings-open stall 1071-1172 to 886 ms, the first Studio open 1216-2010 to 1119 ms).
-    - [ ] The commit path's reads and publication are measured per call, then cut where they repeat.
-  - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
-    attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
-    the deliberate maximum the product captures, or remake it at idle.
+- [ ] 13.2t Side defect (R-283's audit, 12 Dec): the Waveform Studio's preview stalled 1.7-2.4 s right after it opened.
+  The replay spread over frames (`ui/studio/waveform_adapter.py` `_preview_frame`,
+  `tests/test_studio_preview_pacing.py`; rule in `Docs/Reference/Visualizer_Studio.md` -> Previews), R-286's warm-up
+  (`ui/studio/warm_up.py`) and the shader pack and floor images on the IO pool are accepted on the calm Display 1
+  re-measure (hidden, the same recipe: `studio/harness/20261212_s132t_calm_*` against
+  `20261212_s132t_attr_*_feeds_on_*`): the Waveform Studio's open to full visibility 2.7-2.9 -> 1.8 s, its first frame
+  1.2 -> 0.75 s, the worst preview gap 1.2 -> 0.8 s, GUI stalls 17-21 -> 10-12; Sphere's open 2.3 -> 1.9 s. Left, each
+  proven on the same recipe:
+  - [ ] Each Waveform commit still costs a preview gap of 0.6-0.86 s (five a run: `[STUDIO] preview gap ... replaying
+    commit '<name>'`, and one busy GUI thread right after the open): attribute with `--gui-stall-stacks`, then cut at
+    the owner.
+  - [ ] Settings' open is unchanged at 1.8 s to full visibility despite the warm-up's idle reads (the theme catalog
+    was 0.41 s in the dialog's constructor, `ui/settings_theme_catalog.py:203`; the Visualizers tab's build 0.37 s,
+    `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
+  - [ ] Each Studio commit, 0.25-0.27 s: the settings snapshot's hydration reads (`visualizers_tab.py:534` through
+    `settings_link.snapshot`) and the save's store publication (`core/settings/settings_manager.py:1579-1595`),
+    measured per call, then cut where they repeat.
+  - [ ] The latent refusal: the kept host is sized to the screens at its first capture, so a larger screen attached
+    later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to the
+    deliberate maximum the product captures, or remake it at idle.
 - [~] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` is flaky under load: the worker and
   in-process paths differ by one whole frame at a varying index on a varying mode (regions, frame counts and logical
   digests equal; the hidden OpenGL production scene draws it). The tool's own fault is fixed (a bind's first frame
@@ -315,24 +301,6 @@ Checklist
     Remaining in 8.V: the GUI thread's other native work per frame (polish, animations, sync; about 0.4 ms) is Qt's
     frame too. 8.V's next candidates are outside the frame: per-frame work our owners do that repeats with unchanged
     inputs, found with WPR native stacks (`tools/scheduler_trace_capture.py`; the machine has elevation).
-- [ ] 8.C The Expanded Visualizer covering a display. Measured 12 Dec with `d1_run --cpu-attribution` (hidden, Spectrum,
-  `anything_mixed2`, 15-55 s after the reveal; `display/d1_run/20261212_8c_spectrum_covered_b`): at 4K the main process
-  is at 22.4-23.0 % of a core (the sampler's 3.4 % included) at 79.5-89.5 frames a second, about 2.2 ms a frame: the GUI
-  thread 11.8-12.2 % (under 1 % of its samples in Python, the rest Qt's own frame work), Qt's render thread 6.0-6.1 %,
-  the worker's wake listener 0.6 %. 13.4's 75-77 % does not reproduce (those runs shared the machine with GPU test
-  batches). At 1440p covering costs less than the card (the app 41-44 % of a core against 49-58 %, the photo scene
-  rendering beneath the card; `display/d1_run/20261212_8c_retake_{covered,card}`).
-  - Open, not blocking (operator, 12 Dec): retake covered against card at 4K on Display 1 (hidden) once it is back, same
-    shape, with the worker's CPU.
-  - The worker process's steady 18-19 % of a core (its logical tick, compute lanes and loopback) is the largest single
-    Visualizer cost now. Split by thread (hidden covered take, 1440p, `display/d1_run/20261212_8c_worker_split`,
-    `tools/cpu_attribution.py`): `srpss-visualizer-logical` 10.6 % (about 1.1 ms a publication) and `compute_lane_0`
-    8.9 %. No single hot spot: the cost is spread across per-frame Python, most of it in the bar and Spectrum code
-    (reactivity, untouched unless the operator asks); the frame codec's 3.2 % of the logical thread is the one cut
-    outside it, too small to chase.
-  - 8.V's GUI-thread frame cost is Qt's own (see 8.V).
-
-  Cadence untouched.
 - [ ] Side defect (lead, 12 Dec, `display/d1_run/20261212_8c_spectrum_covered_game60`): under a CPU-starved machine
   the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
   (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
@@ -459,17 +427,14 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s), then step 9's controls,
-  then step 8's 8.W and 8.V with step 6 beside them. Step 8 takes the slots it can use: 8.V (with 8.C) is the lead's
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's remaining boxes), then step 9's controls,
+  then step 8's 8.W and 8.V with step 6 beside them. Step 8 takes the slots it can use: 8.V is the lead's
   once the wide gate and 13.2t's tile fix land. The lead owns checkpoints and dispatch (roster and audit choice: the
   Orchestrator Handbook, section 1; usage brakes: its section 5).
 - The lead, next, in order:
-  1. Step 9's next control: Extruded Bubble's stream and particle range sliders and Motion section (1B.10a); 8.W
-     beside it. 8.V's present request is Qt's own
-     (off limits).
-  2. Display 1 is back (operator, 12 Dec, afternoon), so now: 13.2t's calm re-measure (its before runs were on Display
-     1: Waveform x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and
-     8.C's 4K covered-against-card retake.
+  1. Step 9's Extruded Bubble Studio motion controls (1B.10a) are in flight on their own branch (audit, then merge);
+     8.W beside them. 8.V's present request is Qt's own (off limits).
+  2. Then step 9's Bubble controls (brightness headroom, outline thickness), 13.2t's remaining boxes, then 8.W.
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
   window overhead; PDH under-reports OpenGL. Bubble is landed. After 8.W and 8.V: EB's fused near-lens fade
