@@ -725,11 +725,13 @@ Checklist
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order (5-hour window at 75 % at midday: one working helper at a time until it resets):
-  1. Re-measure 13.2t on a calm machine (the open path is merged, `c3e2a2cf0`) (Waveform x3, Sphere x2,
-     `--gui-stall-stacks`, the `20261212_*_s132t_attr_*` runs as the before).
-  2. The render-parity branch's merge once its test file passes (above).
-  3. 8.C: the 4K covered-against-card retake (open, not blocking) when Display 1 is back.
-  4. Step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits).
+  1. The render-parity branch's merge and the doc sync (the clerk, running).
+  2. Step 9's Waveform stream, built to the lead's design in its box (one helper, Opus, after the clerk; the lead
+     reviews the diff and judges the WebPs), then Sensitivity and Auto-Zoom; 8.W beside them. 8.V's present request
+     is Qt's own (off limits).
+  3. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
+     x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and 8.C's 4K
+     covered-against-card retake.
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
