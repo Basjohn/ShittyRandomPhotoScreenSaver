@@ -19,6 +19,10 @@ class _MemorySettings:
     def set(self, key, value):
         self.data[key] = deepcopy(value)
 
+    def prepare_visualizer_section_for_write(self, section):
+        from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
+        return normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+
     def get_application_name(self) -> str:
         return "Screensaver"
 

@@ -606,6 +606,30 @@ class SettingsManager(QObject):
         peek = getattr(self._settings, "peek", None)
         return peek(key, default) if peek is not None else self._settings.value(key, default)
 
+    def prepare_visualizer_section_for_write(self, section: Mapping[str, Any]) -> Dict[str, Any]:
+        """Normalize a UI merge and remember a private canonical value for its subsequent write.
+
+        The caller owns the returned mapping, including its nested values. A later write still goes through
+        normal admission: mutations or a changed preset catalogue invalidate canonical reuse.
+        """
+        with self._lock:
+            try:
+                before = catalogue_state()
+            except Exception:
+                before = None
+            canonical = normalize_visualizer_section_mapping(section, apply_preset_overlay=False)
+            private = deepcopy(canonical)
+            try:
+                after = catalogue_state()
+            except Exception:
+                after = None
+            if before is not None and before == after:
+                _VISUALIZER_NORMALIZATION_MEMOS[self._settings] = (before, ((private, private),))
+            else:
+                # Never label a result with a catalogue that changed while it was prepared.
+                _VISUALIZER_NORMALIZATION_MEMOS.pop(self._settings, None)
+            return canonical
+
     def _normalize_visualizer_section_locked(self, section: Mapping[str, Any]) -> Dict[str, Any]:
         """The canonical Visualizer section, re-normalising only what changed since a known canonical one.
 

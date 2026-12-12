@@ -249,7 +249,7 @@ class VisualizerSettingsStore:
         # The merge writes the Custom cache beside the section it returns: one change set, one revision, one notice.
         with tab._settings.change_set():
             section, _mode, _index = tab._merge_visualizer_section_save(widgets, save_visualizer_settings(tab),
-                                                                        hydrated=True)
+                                                                        hydrated=True, prepare_for_write=False)
         section = dict(section)
         section["mode"] = self._mode
         section["mode_activation"] = build_visualizer_mode_activation(tab._vis_body_host.enabled_modes)

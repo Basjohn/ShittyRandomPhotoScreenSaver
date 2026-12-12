@@ -209,6 +209,7 @@ class VisualizerSettingsContextMixin:
         section_result: Mapping[str, Any] | None,
         *,
         hydrated: bool,
+        prepare_for_write: bool = True,
     ) -> tuple[dict[str, Any], str, int]:
         """Merge one Settings-side Visualizer save into the persisted widgets map.
 
@@ -234,9 +235,10 @@ class VisualizerSettingsContextMixin:
                     # then take precedence over the activation's starting view.
                     existing_vis = apply_preset_starting_view(mode, selected, existing_vis)
                 existing_vis.update(dict(section_result))
-            spotify_vis_config = normalize_visualizer_section_mapping(
-                existing_vis,
-                apply_preset_overlay=False,
+            spotify_vis_config = (
+                self._settings.prepare_visualizer_section_for_write(existing_vis)
+                if prepare_for_write else
+                normalize_visualizer_section_mapping(existing_vis, apply_preset_overlay=False)
             )
             existing_widgets["spotify_visualizer"] = spotify_vis_config
         else:

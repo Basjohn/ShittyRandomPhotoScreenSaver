@@ -9,6 +9,7 @@ for type. The keys and values here come from the canonical owners, never from pr
 from __future__ import annotations
 
 import uuid
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -156,3 +157,90 @@ def test_the_writer_never_changes_the_stored_values_it_shares(tmp_path):
     store.setValue("probe_section.added", 2)
     assert store.flush(timeout=5.0)
     assert store.peek("probe_section") == {"kept": 1}
+
+
+def test_prepared_merge_normalizes_once_and_has_no_caller_owned_memo_values(tmp_path, counted):
+    manager = _manager(tmp_path)
+    widgets = manager.get_widgets_map()
+    section = widgets["spotify_visualizer"]
+    before = len(counted)
+    prepared = manager.prepare_visualizer_section_for_write(section)
+    assert len(counted) == before + 1
+    expected = deepcopy(prepared)
+    widgets["spotify_visualizer"] = prepared
+    manager.set_widgets_map(widgets, emit_change=False)
+    assert len(counted) == before + 1
+    # Mutating a nested value in the returned section after writing cannot reach the store or memo.
+    nested = next(key for key, value in prepared.items() if isinstance(value, dict) and value)
+    prepared[nested].clear()
+    assert _same_stored_value(manager.get_widgets_map()["spotify_visualizer"], expected)
+    widgets["spotify_visualizer"] = expected
+    manager.set_widgets_map(widgets, emit_change=False)
+    assert len(counted) == before + 1
+
+
+@pytest.mark.parametrize("mutation", ["nested", "number_type", "sequence_type", "added"])
+def test_preparation_does_not_trust_mutated_or_retyped_caller_values(tmp_path, counted, mutation):
+    manager = _manager(tmp_path)
+    widgets = manager.get_widgets_map()
+    prepared = manager.prepare_visualizer_section_for_write(widgets["spotify_visualizer"])
+    if mutation == "nested":
+        key = next(key for key, value in prepared.items() if isinstance(value, dict) and value)
+        prepared[key].clear()
+    elif mutation == "number_type":
+        key = next(key for key, value in prepared.items()
+                   if type(value) is int and key not in KEY_LOCAL_VISUALIZER_SETTINGS)
+        prepared[key] = float(prepared[key])
+    elif mutation == "sequence_type":
+        key = next(key for key, value in prepared.items() if isinstance(value, dict) and value)
+        prepared[key] = tuple(prepared[key].items())
+    else:
+        prepared["unadmitted_key"] = True
+    expected = _full(prepared)
+    before = len(counted)
+    widgets["spotify_visualizer"] = prepared
+    manager.set_widgets_map(widgets, emit_change=False)
+    assert len(counted) == before + 1
+    assert _same_stored_value(manager.get_widgets_map()["spotify_visualizer"], expected)
+
+
+@pytest.mark.parametrize("during", [False, True])
+def test_prepared_merge_invalidates_when_catalogue_changes(tmp_path, counted, monkeypatch, during):
+    manager = _manager(tmp_path)
+    widgets = manager.get_widgets_map()
+    catalogue = settings_manager_module.catalogue_state()
+    changed = catalogue + (("changed_for_test",),)
+    state = [catalogue]
+    monkeypatch.setattr(settings_manager_module, "catalogue_state", lambda: state[0])
+    original = settings_manager_module.normalize_visualizer_section_mapping
+
+    def normalize(*args, **kwargs):
+        result = original(*args, **kwargs)
+        if during:
+            state[0] = changed
+        return result
+    monkeypatch.setattr(settings_manager_module, "normalize_visualizer_section_mapping", normalize)
+    widgets["spotify_visualizer"] = manager.prepare_visualizer_section_for_write(widgets["spotify_visualizer"])
+    state[0] = changed
+    before = len(counted)
+    manager.set_widgets_map(widgets, emit_change=False)
+    assert len(counted) == before + 1
+
+
+@pytest.mark.parametrize("fail_at", [1, 2, 3])
+def test_prepared_merge_cannot_reuse_when_catalogue_lookup_fails(tmp_path, counted, monkeypatch, fail_at):
+    manager = _manager(tmp_path)
+    widgets = manager.get_widgets_map()
+    catalogue = settings_manager_module.catalogue_state()
+    calls = []
+
+    def state():
+        calls.append(1)
+        if len(calls) == fail_at:
+            raise OSError("test catalogue unavailable")
+        return catalogue
+    monkeypatch.setattr(settings_manager_module, "catalogue_state", state)
+    before = len(counted)
+    widgets["spotify_visualizer"] = manager.prepare_visualizer_section_for_write(widgets["spotify_visualizer"])
+    manager.set_widgets_map(widgets, emit_change=False)
+    assert len(counted) == before + 2

@@ -18,13 +18,11 @@
   - [ ] Settings' open is unchanged at 1.8 s to full visibility despite the warm-up's idle reads (the theme catalog
     was 0.41 s in the dialog's constructor, `ui/settings_theme_catalog.py:203`; the Visualizers tab's build 0.37 s,
     `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
-  - [ ] Each Studio commit, 0.25-0.27 s: the settings snapshot's hydration reads (`visualizers_tab.py:534` through
-    `settings_link.snapshot`) and the save's store publication (`core/settings/settings_manager.py:1579-1595`),
-    measured per call, then cut where they repeat.
-    - [ ] Remove duplicate section normalization through the existing SettingsManager memo. Private Custom
-      probe saw the identical input twice in 5/5 commits and paired reuse measured 88 → 59 ms without the
-      engine graph (`.artifacts/evidence/studio/commit/20261212_attribution/`). Verify independent copies,
-      catalogue invalidation, presets, notices and revision parity. Repeat paired timing and measure live separately.
+  - [ ] Re-measure the 250–270 ms live Studio commit under the engine subscriber graph. Attribute
+    `settings_link.snapshot` hydration, Custom writes and each Settings subscriber separately against
+    the same Pulse Speed edit. A private-profile control without subscribers took 66.71 → 45.10 ms
+    after removing the second normalization (12 interleaved pairs, identical notices and revision counts,
+    `.artifacts/evidence/studio/commit/20261212_prepared/`). Require live timing before claiming that gain.
   - [ ] Measure standalone Settings preview cadence. Only RUN requests 1 ms timer resolution in `main.py`.
     The Studio harness runs under `/s` and the drag profiler manually pumps frames. Neither establishes
     whether standalone `/c` swaps fall to 15.6 ms ticks.

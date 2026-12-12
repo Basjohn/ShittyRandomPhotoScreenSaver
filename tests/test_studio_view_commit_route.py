@@ -152,3 +152,67 @@ def test_an_orbit_release_with_include_view_is_view_leaf_notices_only(qt_app, mo
     session.move_camera()
     assert "widgets" not in recorder.keys, recorder.keys
     assert any(key.startswith("widgets.spotify_visualizer.") for key in recorder.keys)
+
+
+def test_custom_body_commit_prepares_once_with_identical_state_notices_and_revision(
+        qt_app, own_dialog, no_gl_checks, monkeypatch):
+    from core.settings import settings_manager as manager_module
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+    from ui.studio.settings_link import VisualizerSettingsStore
+    mode = "waveform_ribbon"
+    normalize = manager_module.normalize_visualizer_section_mapping
+    control = require_mode_settings(mode).control("waveform_ribbon_pulse_speed")
+    records = []
+    for baseline in (True, False):
+        tab = own_dialog(mode, "baseline" if baseline else "prepared")
+        manager = tab._settings
+        store = VisualizerSettingsStore(tab, mode)
+        values = dict(store.snapshot())
+        values[control.key] = control.low if values[control.key] != control.low else control.high
+        calls = []
+
+        def counted(*args, **kwargs):
+            calls.append(1)
+            return normalize(*args, **kwargs)
+        with monkeypatch.context() as patch:
+            patch.setattr(manager_module, "normalize_visualizer_section_mapping", counted)
+            if baseline:
+                # The previous UI merge normalised directly and supplied no prepared value to the manager.
+                patch.setattr(manager, "prepare_visualizer_section_for_write",
+                              lambda section: counted(section, apply_preset_overlay=False))
+            recorder = Recorder(manager)
+            result = store.commit(values, frozenset((control.key,)))
+        assert len(calls) == (2 if baseline else 1)
+        custom = manager.get(VISUALIZER_CUSTOM_STORAGE_KEY)
+        assert custom[mode] and custom[mode][control.key] == result[control.key]
+        records.append((manager.get("widgets.spotify_visualizer"), custom,
+                        recorder.keys, recorder.revisions(), dict(result)))
+    assert records[0] == records[1]
+
+
+def test_curated_body_draft_does_not_prepare_or_replace_the_store_memo(
+        qt_app, mode_dialog, no_gl_checks, monkeypatch):
+    from core.settings import settings_manager as manager_module
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from ui.studio.settings_link import VisualizerSettingsStore
+    mode = "waveform_ribbon"
+    tab = mode_dialog(mode, "curated")
+    manager = tab._settings
+    store = VisualizerSettingsStore(tab, mode)
+    values = dict(store.snapshot())
+    control = require_mode_settings(mode).control("waveform_ribbon_pulse_speed")
+    values[control.key] = control.low if values[control.key] != control.low else control.high
+    memo = manager_module._VISUALIZER_NORMALIZATION_MEMOS[manager._settings]
+    before = manager.get("widgets.spotify_visualizer")
+    recorder = Recorder(manager)
+
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("a curated read-only draft prepared a store write")
+    monkeypatch.setattr(manager, "prepare_visualizer_section_for_write", unexpected)
+    result = store.commit(values, frozenset((control.key,)))
+    assert result[control.key] == values[control.key]
+    assert store.holds_draft()
+    assert manager.get("widgets.spotify_visualizer") == before
+    assert manager_module._VISUALIZER_NORMALIZATION_MEMOS[manager._settings] is memo
+    assert recorder.revisions() == 0 and recorder.keys == []

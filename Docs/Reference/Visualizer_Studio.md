@@ -681,8 +681,11 @@ control.
   stroke saves once, reloads and undoes exactly. Before the flip it also proved each Studio against the body
   users had (every row the body collected and every row its spec and hand-written conditions hid; commit `2f44e510`).
 - **Canonical save.** `VisualizerSettingsStore.commit` loads the values into the mode body with signals blocked. On
-  Custom it then runs the tab's own `_force_visualizer_preset_to_custom` and `_save_settings_now`. On a curated
-  preset there is **no automatic switch to Custom** (operator, 6 Nov). The edit is held as a *draft*:
+  Custom it then runs the tab's own `_force_visualizer_preset_to_custom` and `_save_settings_now`.
+  `SettingsManager.prepare_visualizer_section_for_write` normalizes the merged section for the Custom snapshot.
+  Its per-store memo keeps a private copy only under a stable preset catalogue. The widgets write still checks
+  the catalogue, keys, types and values before reuse. Preparation alone publishes no revision or notice.
+  On a curated preset there is **no automatic switch to Custom** (operator, 6 Nov). The edit is held as a *draft*:
   - It lives in Settings' widgets only, with nothing saved and the preset still selected.
   - The session reads it back as the canonical save would store it (`_draft_config`: the tab's own collect and
     merge, read as Custom, never written).
