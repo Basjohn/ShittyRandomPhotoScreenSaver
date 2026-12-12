@@ -183,6 +183,15 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Hidden by condition (border off hides its rows; scaling on hides the fixed thickness).
     - Defaults are the look above. Through the spec owner (`core/settings/default_contract.py` and the Settings tab
       builders), never a hand-placed widget.
+11. **Manual unpausing (operator, 12 Dec: "manual unpausing only applies to auto or manual pause never settings
+    pause. Unpausing can be done with spacebar, context menu with Pause ... and the eventual glyph").**
+    - What resumes: Space, the context menu's Pause row (the Layout → Context Menu builder's QoL box) and the overlay
+      Pause glyph. Each clears the `user` reason and every `auto_*` reason through the owner, one call.
+    - What never resumes that way: `settings_session` (only the session's close clears it), `minimized`, display power
+      and the per-display cover. While Settings holds, a manual resume clears the user and auto reasons and the
+      display stays paused for the session.
+    - Space (lead, 12 Dec): while a user or auto reason holds, Space resumes and is consumed. Otherwise it keeps its
+      media Play/Pause (`rendering/runtime_input.py:450`). Space never starts a pause.
 
 ## 4. Proof
 
@@ -200,6 +209,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
   edits a preset.
 - **Pause composition.** One reason clearing never unparks another (Settings open during a user pause; display-off
   during Settings).
+- **Manual unpausing.** Space, the menu row and the glyph each clear the user and auto reasons and never
+  `settings_session`, `minimized` or display power; Space is media Play/Pause when no user or auto reason holds.
 
 ## 5. The owner as built (steps 13.3 and 13.4)
 

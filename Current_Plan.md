@@ -288,6 +288,10 @@ Checklist
     disconnecting. Each trigger's minutes show only when it is on. The time checks ride the existing rotation tick, the
     idle stamp is taken per move, and the disconnection uses the reconcile's `screenRemoved` and topology-loss edges, so
     no new timer and Linux works. Every trigger goes through the one pause owner.
+  - [ ] **Manual unpausing** (design decision 11; operator, 12 Dec: "manual unpausing only applies to auto or manual
+    pause never settings pause"): Space resumes a user or auto pause (one owner call clearing `user` and `auto_*`),
+    never `settings_session`, `minimized` or display power; with no user or auto reason it keeps media Play/Pause.
+    The context menu's Pause row (the Context Menu pill box) and the Pause glyph (step 11) use the same call.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
@@ -1819,7 +1823,8 @@ Checklist
 
 - [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 6-8).**
   - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
-    Exit (X), each with a tooltip and acting through the one pause owner (step 13).
+    Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is 13.6's manual-unpause
+    call: user and auto reasons only, never the Settings pause (pause design decision 11).
   - The look: the thematic font, 60 % opacity, about 30 px at 4K scaled with resolution.
   - The fade: very gentle in as the cursor approaches the corner, very gentle out as it leaves, through a passive
     hover region with no timer.
@@ -1906,6 +1911,8 @@ Checklist
     immutable `QuickContextMenuEntry` descriptors / production composition function** used by
     `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
     It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
+  - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
+    holds; resuming uses 13.6's manual-unpause call, never clearing the Settings pause (pause design decision 11).
   - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in
     the configurable list by default. `Select Preset` reads the current Visualizer/preset catalogue through its
     existing mutable preset owner and capability/current-mode guards; it never pins shipped preset names/counts in
