@@ -241,8 +241,9 @@ Checklist
       and when a session's close rebuilds the displays (`engine/settings_session.py:1215`). The session route opens
       none. The rule and its suppression stay as they are.
   - Attribute before any fix, without touching that rule:
-    - The sampler's owner gains an opt-in heartbeat for attribution runs only: the GUI thread's stack when it misses
-      its heartbeat by over 150 ms, and the stall's length. It writes its own log and never warns or counts.
+    - The tool: `tools/studio_harness.py --gui-stall-stacks` gives each Settings session an opt-in GUI-thread
+      heartbeat. Its log `gui_stall_stacks_settings_session.log` holds the GUI thread's stack at 150 ms of silence,
+      again every 100 ms while the stall lasts, then the stall's length. It never warns or counts elsewhere.
     - Then, on the hidden harness: Waveform three times with Feeds on and three times with every Feeds widget off;
       Sphere twice as the control.
 
