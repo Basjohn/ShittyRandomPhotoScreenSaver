@@ -1,22 +1,32 @@
 # Performance Optimization Contract
 
-This document is the canonical admission/acceptance contract for SRPSS performance work on the accepted Qt Quick runtime.
+This document is the canonical admission/acceptance contract for SRPSS performance work on the accepted Qt Quick
+runtime.
 
-Read it before changing cadence, scheduling, GC policy, resource lifetime, Quick presentation, Visualizer analysis, caching, or instrumentation in the name of performance.
+Read it before changing cadence, scheduling, GC policy, resource lifetime, Quick presentation, Visualizer analysis,
+caching, or instrumentation in the name of performance.
 
 Cross-links:
 
 - live sequence/checklists: `Current_Plan.md`
 - global safety priority: `Docs/Guardrails.md`
 - Visualizer presentation/reactivity: `Docs/Guardrails/Visualizer_Presentation.md`
-- R-69 failed viewport-compression lesson: `Docs/Historical_Bugs/R-69_Bubble_Extreme_Viewport_Global_Radius_Compression.md`
-- R-71 audio-allocation/GC history: `Docs/Historical_Bugs/R-71_Visualizer_Audio_Per_Frame_Task_And_DSP_State_Allocation.md`
+- R-69 failed viewport-compression lesson:
+  `Docs/Historical_Bugs/R-69_Bubble_Extreme_Viewport_Global_Radius_Compression.md`
+- R-71 audio-allocation/GC history:
+  `Docs/Historical_Bugs/R-71_Visualizer_Audio_Per_Frame_Task_And_DSP_State_Allocation.md`
 - final installed/physical acceptance: the feature's own Reference/Future_Work/Historical_Bugs doc + `Docs/TestSuite.md`
 
 ## Retired audit proposals (R-100 and legacy repaint failures)
 
-The September 2026 runtime audit explicitly rejected treating small theoretical CPU savings as permission to weaken the accepted logical freshness, Bubble fidelity, or Qt Quick scheduling authority. Do **not** re-propose, without new measured evidence, forced swap interval 1, arbitrary GIL switch/GC tuning, render-thread priority boosts, visualizer cadence/Update coalescing, speculative per-frame presentation caches, a Python display-refresh timer or `frameSwapped → requestUpdate()` rescue, legacy pending-paint/paint-ack throttles, or restoring the old QWidget/GL overlay repaint machinery. These ideas were tested or rejected for architecture/fidelity reasons, not merely forgotten. The prohibition on a Python-driven
-Vulkan/D3D port remains: rendering belongs to the compiled native core. Keep diagnostic deep traces opt-in and outside normal frame work.
+The September 2026 runtime audit explicitly rejected treating small theoretical CPU savings as permission to weaken the
+accepted logical freshness, Bubble fidelity, or Qt Quick scheduling authority. Do **not** re-propose, without new
+measured evidence, forced swap interval 1, arbitrary GIL switch/GC tuning, render-thread priority boosts, visualizer
+cadence/Update coalescing, speculative per-frame presentation caches, a Python display-refresh timer or
+`frameSwapped → requestUpdate()` rescue, legacy pending-paint/paint-ack throttles, or restoring the old QWidget/GL
+overlay repaint machinery. These ideas were tested or rejected for architecture/fidelity reasons, not merely forgotten.
+The prohibition on a Python-driven Vulkan/D3D port remains: rendering belongs to the compiled native core. Keep
+diagnostic deep traces opt-in and outside normal frame work.
 
 **Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** the
 earlier DLSS/FSR prohibition is withdrawn now that the native Vulkan core is in use, but temporal reconstruction is
@@ -43,7 +53,8 @@ to investigate does not accept a visual change or alter Qt Quick's scheduling au
 
 ## 1. Definition of good performance
 
-SRPSS performance is good when the application remains **fresh, reactive, smooth and bounded under realistic load**. Lower counters are useful only when those qualities remain intact.
+SRPSS performance is good when the application remains **fresh, reactive, smooth and bounded under realistic load**.
+Lower counters are useful only when those qualities remain intact.
 
 Priority order:
 
@@ -64,27 +75,39 @@ Before any performance patch, confirm every relevant box remains binding:
 
 - [ ] Visualizer authored/logical evolution remains approximately the intended ~90 Hz class when active.
 - [ ] Newest-state semantics remain intact; do not add FIFO/catch-up queues or deliberately present stale history.
-- [ ] Source/snapshot age remains healthy; a prettier FPS/GC/CPU number with materially older visible state is not an optimization.
-- [ ] Bubble preserves R-69: no global viewport-dependent compression of head/radius response, motion, Ghost/history displacement or other authored reaction.
-- [ ] Spectrum/Oscilloscope/Spline Curve (`devcurve`) geometry adaptation may reframe/reflow/smooth presentation but may not quietly weaken musical response.
+- [ ] Source/snapshot age remains healthy; a prettier FPS/GC/CPU number with materially older visible state is not an
+      optimization.
+- [ ] Bubble preserves R-69: no global viewport-dependent compression of head/radius response, motion, Ghost/history
+      displacement or other authored reaction.
+- [ ] Spectrum/Oscilloscope/Spline Curve (`devcurve`) geometry adaptation may reframe/reflow/smooth presentation but may
+      not quietly weaken musical response.
 - [ ] Bubble temporal fidelity/integration remains intact; do not skip authored logical steps to reduce work.
-- [ ] If Bubble itself is touched, idle traces are not acceptance: require an active-music physical lane proving source freshness, attack/settle, elasticity/breathing, loud-passage expansion, ghost/tail motion and operator feel.
-- [ ] The persistent `visualizer.audio_analysis` lane remains one-in-flight + newest-pending, with no per-frame generic Future/task fallback.
+- [ ] If Bubble itself is touched, idle traces are not acceptance: require an active-music physical lane proving source
+      freshness, attack/settle, elasticity/breathing, loud-passage expansion, ghost/tail motion and operator feel.
+- [ ] The persistent `visualizer.audio_analysis` lane remains one-in-flight + newest-pending, with no per-frame generic
+      Future/task fallback.
 - [ ] Media remains native-event-owned plus slow reconciliation/watchdog; no fast polling resurrection.
-- [ ] Cursor Halo passive pointer motion remains native `QCursor` presentation; do not turn pointer motion back into QML scene invalidation.
-- [ ] R-63 keeps `black=0`; a harmless bounded shared-edge device-pixel overshoot is preferable to exact-cover logic that can revive fullscreen-flip black flashes.
-- [ ] Ordinary CUSTOM uniform scale remains absolute/persisted with the shared 40% floor. Any admitted family `content_extent` remains orthogonal session-owned reflow state and must not become a second scale/normalization/cadence authority. Visualizer keeps independent scale vs viewport extent.
-- [ ] No silent performance fallback changes renderer, presenter, source owner, cadence owner, analysis owner, or degraded observation semantics.
+- [ ] Cursor Halo passive pointer motion remains native `QCursor` presentation; do not turn pointer motion back into QML
+      scene invalidation.
+- [ ] R-63 keeps `black=0`; a harmless bounded shared-edge device-pixel overshoot is preferable to exact-cover logic
+      that can revive fullscreen-flip black flashes.
+- [ ] Ordinary CUSTOM uniform scale remains absolute/persisted with the shared 40% floor. Any admitted family
+      `content_extent` remains orthogonal session-owned reflow state and must not become a second
+      scale/normalization/cadence authority. Visualizer keeps independent scale vs viewport extent.
+- [ ] No silent performance fallback changes renderer, presenter, source owner, cadence owner, analysis owner, or
+      degraded observation semantics.
 
 ## 3. What performance work should target
 
 ### P1 — rare latency tails first
 
-The current primary performance debt is **rare stall severity**, not sustained GPU saturation or a generally stale Visualizer.
+The current primary performance debt is **rare stall severity**, not sustained GPU saturation or a generally stale
+Visualizer.
 
 Target, in order:
 
-- [ ] attribute repeatable >100 ms active stalls to GC, GUI/event loop, provider work, synchronization, transition/image work, or render/presentation ownership;
+- [ ] attribute repeatable >100 ms active stalls to GC, GUI/event loop, provider work, synchronization, transition/image
+      work, or render/presentation ownership;
 - [ ] reduce p95/p99/max and severe-gap counts without worsening median freshness/reactivity;
 - [x] distinguish recreation/teardown intervals from ordinary steady-state stalls (lifecycle windows, section 5);
 - [ ] fix instrumentation that carries stale timestamps across runtime recreation before tuning from those numbers;
@@ -92,10 +115,16 @@ Target, in order:
 
 ### P1A — prefetch and widget completion admission
 
-- A request for N pending-image previews must inspect at most N queued candidates; never materialize an entire source-sized deque for a tiny lookahead.
-- Ban Image's eligible-only source index is authoritative in ordinary Next/Peek/Preview. Preview simulation must never clone the rejected full catalogue, hash every candidate or consult the filesystem. Reindexing is allowed only when the source catalogue or ban status changes.
-- Visualizer stalls during News/Feeds activity must be correlated by timestamps and callback duration, not blamed on the visualizer or on stable diagnostic instrumentation. Slow GUI deliveries may be logged through the existing perf gate; never introduce a new poll/thread/timer or use telemetry alone as proof of causality.
-- The GUI publication boundary and all widget-specific delivery callbacks remain distinct suspects for intermittent stalls. Protect Qt Quick scheduling and Bubble temporal semantics.
+- A request for N pending-image previews must inspect at most N queued candidates; never materialize an entire
+  source-sized deque for a tiny lookahead.
+- Ban Image's eligible-only source index is authoritative in ordinary Next/Peek/Preview. Preview simulation must never
+  clone the rejected full catalogue, hash every candidate or consult the filesystem. Reindexing is allowed only when the
+  source catalogue or ban status changes.
+- Visualizer stalls during News/Feeds activity must be correlated by timestamps and callback duration, not blamed on the
+  visualizer or on stable diagnostic instrumentation. Slow GUI deliveries may be logged through the existing perf gate;
+  never introduce a new poll/thread/timer or use telemetry alone as proof of causality.
+- The GUI publication boundary and all widget-specific delivery callbacks remain distinct suspects for intermittent
+  stalls. Protect Qt Quick scheduling and Bubble temporal semantics.
 
 ### P2 — allocation/lifetime mechanisms with exact owners
 
@@ -112,20 +141,20 @@ measured repeated allocation/task machinery
 Further GC work is admitted only when a similarly clear mechanism exists.
 
 `RuntimeGCPolicy` freezes each display generation's tracked heap at that generation's coordinated reveal (the engine's
-warm-up end, `ScreensaverEngine._freeze_revealed_generation`, RUNNING only) and `teardown_display_runtime` thaws it before
-its destruction barrier on every path; a thaw schedules no collection, so the barrier judges every retiring generation by
-reference counting alone (R-53/R-154). (Until 7 Nov the freeze was a one-shot 45 s timer and the first Settings visit
-thawed the RUN for good, so every later gen2 rescanned the whole long-lived heap.) The policy's one explicit collection
-is `collect_retired_generations()`: once per replacement, in `_construct_and_start_replacement_runtime`, after the
-retiring generation's barrier (and the Settings dialog's) has completed and before the replacement exists (R-175). The
-RUN thresholds practically never run a deep collection, so without it every retired generation's cycles stayed for the
-session (~11 MB of the ~20 MB a Settings round trip grew); it costs ~60-90 ms inside the lifecycle window, never at frame time, never
-during a teardown and never before the barrier has judged. A forced gen2 over a frozen
-Visualizer replay heap costs 0.01-0.09 ms against 37-44 ms unfrozen. The boundary log reports `freeze_boundary_ms` and the
-frozen count; with `--frame-trace` every collection is a `GC_BEGIN`/`GC_END` pair (`tools/frame_trace_report.py` prints
-pauses per hour per generation, steady vs lifecycle) and the reveal logs a heap census before and after the freeze. No gc
-callback or census exists without the trace. The original thresholds and frozen set are restored on policy stop. Resource
-retirement must still break its own references.
+warm-up end, `ScreensaverEngine._freeze_revealed_generation`, RUNNING only) and `teardown_display_runtime` thaws it
+before its destruction barrier on every path; a thaw schedules no collection, so the barrier judges every retiring
+generation by reference counting alone (R-53/R-154). (Until 7 Nov the freeze was a one-shot 45 s timer and the first
+Settings visit thawed the RUN for good, so every later gen2 rescanned the whole long-lived heap.) The policy's one
+explicit collection is `collect_retired_generations()`: once per replacement, in
+`_construct_and_start_replacement_runtime`, after the retiring generation's barrier (and the Settings dialog's) has
+completed and before the replacement exists (R-175). The RUN thresholds practically never run a deep collection, so
+without it every retired generation's cycles stayed for the session (~11 MB of the ~20 MB a Settings round trip grew);
+it costs ~60-90 ms inside the lifecycle window, never at frame time, never during a teardown and never before the
+barrier has judged. A forced gen2 over a frozen Visualizer replay heap costs 0.01-0.09 ms against 37-44 ms unfrozen. The
+boundary log reports `freeze_boundary_ms` and the frozen count; with `--frame-trace` every collection is a
+`GC_BEGIN`/`GC_END` pair (`tools/frame_trace_report.py` prints pauses per hour per generation, steady vs lifecycle) and
+the reveal logs a heap census before and after the freeze. No gc callback or census exists without the trace. The
+original thresholds and frozen set are restored on policy stop. Resource retirement must still break its own references.
 
 - [ ] Do not tune GC thresholds merely to reduce collection counts.
 - [ ] Do not trade immutable/stable input snapshots for shared mutable state without a correctness proof.
@@ -142,13 +171,17 @@ Track across settings/CUSTOM/runtime recreation and long soak:
 - [ ] dedicated/shared VRAM returns toward the expected teardown floor and rebuilds to a stable runtime range;
 - [ ] thread/handle counts remain bounded and return toward their ordinary range after temporary work;
 - [ ] provider/image workers have explicit owners and retire when required;
-- [ ] caches remain bounded by intentional caps; do not destroy useful hot caches merely to make Task Manager numbers smaller.
+- [ ] caches remain bounded by intentional caps; do not destroy useful hot caches merely to make Task Manager numbers
+      smaller.
 
 ### P4 — CPU/GPU/task efficiency after freshness is safe
 
-- [ ] remove no-op property churn, duplicate provider/model work, redundant scene invalidation, unnecessary task/future construction, and needless resource regeneration;
-- [ ] attribute CPU work to GUI, Python/GIL, logical runtime, provider, Quick render thread or OS presentation before changing architecture;
-- [ ] attribute GPU cost to actual active presentation/effects rather than blaming the currently visible Visualizer by association;
+- [ ] remove no-op property churn, duplicate provider/model work, redundant scene invalidation, unnecessary task/future
+      construction, and needless resource regeneration;
+- [ ] attribute CPU work to GUI, Python/GIL, logical runtime, provider, Quick render thread or OS presentation before
+      changing architecture;
+- [ ] attribute GPU cost to actual active presentation/effects rather than blaming the currently visible Visualizer by
+      association;
 - [ ] lower stable CPU/GPU only when the same visible output and reaction/freshness contract is preserved.
 
 ### P5 — zero-work, isolation and ownership hygiene
@@ -160,53 +193,55 @@ or OS presentation) before changing architecture.
 
 #### Effect dormancy and count invariance
 
-Registered but inactive effects must contribute no recurring runtime cost to the effect currently in use. This applies to
-Visualizer modes, transitions, and any future selectable render/effect family. Registration, activation eligibility and
-persisted configuration are metadata; they are not runtime admission.
+Registered but inactive effects must contribute no recurring runtime cost to the effect currently in use. This applies
+to Visualizer modes, transitions, and any future selectable render/effect family. Registration, activation eligibility
+and persisted configuration are metadata; they are not runtime admission.
 
 At runtime, only effects explicitly admitted for the current presentation may own effect-specific logical evolution,
-simulation, compute dispatch, renderer work, GPU resources, history buffers, environment preparation, workers, callbacks or
-timing sources. A bounded, explicitly reserved next-transition warm-up is also admitted because it is the known next run, not
-speculative work across the registry. Every other inactive effect may retain only cheap registry/configuration state and
-explicitly sanctioned shared infrastructure.
+simulation, compute dispatch, renderer work, GPU resources, history buffers, environment preparation, workers, callbacks
+or timing sources. A bounded, explicitly reserved next-transition warm-up is also admitted because it is the known next
+run, not speculative work across the registry. Every other inactive effect may retain only cheap registry/configuration
+state and explicitly sanctioned shared infrastructure.
 
-Adding another registered effect must not add another per-tick, per-frame, per-transition-frame or per-image dispatch/check to
-unrelated active effects. Do not grow common hot paths into one unconditional `dispatch_*()`, `update_*()` or equivalent call
-per registered implementation, even when those calls immediately return. Resolve the admitted implementation at the relevant
-activation/run boundary and invoke only that owner.
+Adding another registered effect must not add another per-tick, per-frame, per-transition-frame or per-image
+dispatch/check to unrelated active effects. Do not grow common hot paths into one unconditional `dispatch_*()`,
+`update_*()` or equivalent call per registered implementation, even when those calls immediately return. Resolve the
+admitted implementation at the relevant activation/run boundary and invoke only that owner.
 
-For transitions, the current run owns only its selected implementation and the shared Scene3D/resources it actually requires;
-the one explicitly reserved next run may perform its bounded gradual warm-up. Unselected transitions do not prepare shaders,
-advance simulations, allocate targets/buffers, maintain histories or perform source/destination processing merely because they
-are registered. Replacing the reserved next run retires any preparation no longer owned by the replacement.
+For transitions, the current run owns only its selected implementation and the shared Scene3D/resources it actually
+requires; the one explicitly reserved next run may perform its bounded gradual warm-up. Unselected transitions do not
+prepare shaders, advance simulations, allocate targets/buffers, maintain histories or perform source/destination
+processing merely because they are registered. Replacing the reserved next run retires any preparation no longer owned
+by the replacement.
 
-For Visualizers, exactly the active mode may own mode-specific logical and render work. A replacement mode may prepare behind
-its admitted hidden reveal, but unrelated inactive modes are not advanced, queried, rendered or allowed to retain
+For Visualizers, exactly the active mode may own mode-specific logical and render work. A replacement mode may prepare
+behind its admitted hidden reveal, but unrelated inactive modes are not advanced, queried, rendered or allowed to retain
 consumer-specific runtime/GPU resources after retirement.
 
 The scaling invariant is:
 
-**N registered effects + one admitted active effect remains approximately the runtime cost of that admitted effect, not N
-dormant effects.** The only intentional exception is the bounded work/resources of one explicitly reserved next-transition
-warm-up while that reservation exists.
+**N registered effects + one admitted active effect remains approximately the runtime cost of that admitted effect, not
+N dormant effects.** The only intentional exception is the bounded work/resources of one explicitly reserved
+next-transition warm-up while that reservation exists.
 
-Tests must guard against mode/effect-count scaling in common hot paths and prove that inactive implementations do not acquire
-or retain effect-specific runtime resources.
+Tests must guard against mode/effect-count scaling in common hot paths and prove that inactive implementations do not
+acquire or retain effect-specific runtime resources.
 
-**Additions must not tax what does not use them.** Extending a shared primitive (material lobe, attachment, pass) is opt-in:
-a separate function, shader variant or demand-created resource only its consumer pays for. Before and after any
-shared-primitive or render-host change, record `tools/overhead_baseline.py` and `--compare` the two, scoped to the touched families with `--only transitions|visualizers` and `--match <text>` (never a full run by default); per-frame GL/Python call
-counts are deterministic, so any rise on an unrelated transition or mode is real added work; attribute it with the focused owner/harness before changing behavior.
-Judge timing deltas by the relative-to-control figures and only between runs whose recorded conditions agree; a
-baseline taken while the machine was busy says so in its own `load` block. Procedure, output and expected results:
-`Docs/Reference/Benchmarks.md`.
+**Additions must not tax what does not use them.** Extending a shared primitive (material lobe, attachment, pass) is
+opt-in: a separate function, shader variant or demand-created resource only its consumer pays for. Before and after any
+shared-primitive or render-host change, record `tools/overhead_baseline.py` and `--compare` the two, scoped to the
+touched families with `--only transitions|visualizers` and `--match <text>` (never a full run by default); per-frame
+GL/Python call counts are deterministic, so any rise on an unrelated transition or mode is real added work; attribute it
+with the focused owner/harness before changing behavior. Judge timing deltas by the relative-to-control figures and only
+between runs whose recorded conditions agree; a baseline taken while the machine was busy says so in its own `load`
+block. Procedure, output and expected results: `Docs/Reference/Benchmarks.md`.
 
 The speculative image process remains an approved isolation boundary, not a second presentation owner: foreground image
-work cannot queue behind it; parent-owned generation/byte/backlog bounds admit at most one speculative request at a time;
-late generations are tombstoned; failure skips speculative warm-up rather than falling back into the main-process compute
-pool; and `ProcessSupervisor` remains the single response-queue reader while routing heartbeats, correlations and stale
-completions. Worker retirement cancels callbacks and releases transport/cache candidates without touching Qt/Quick/GPU
-state.
+work cannot queue behind it; parent-owned generation/byte/backlog bounds admit at most one speculative request at a
+time; late generations are tombstoned; failure skips speculative warm-up rather than falling back into the main-process
+compute pool; and `ProcessSupervisor` remains the single response-queue reader while routing heartbeats, correlations
+and stale completions. Worker retirement cancels callbacks and releases transport/cache candidates without touching
+Qt/Quick/GPU state.
 
 Startup/recreation may prepare deterministic current-generation work while hidden, but reveal is readiness-owned rather
 than fixed-sleep-owned. Native code is admitted only for a measured local bottleneck and remains subordinate to the one
@@ -214,7 +249,8 @@ Quick-window-per-display topology.
 
 ## 4. 2026-09-01 reference envelopes — evidence, not hard SLAs
 
-These numbers are reference points from the accepted Quick architecture. Different hardware/load/topology can legitimately differ. Use them to recognize **shape changes**, not to fail a machine for missing an exact number.
+These numbers are reference points from the accepted Quick architecture. Different hardware/load/topology can
+legitimately differ. Use them to recognize **shape changes**, not to fail a machine for missing an exact number.
 
 ### Heavy-load acceptance reference
 
@@ -229,7 +265,8 @@ Gen-2 collection rate:          ~0.39/min
 Residual deep gen-2 pauses:     ~130-146 ms
 ```
 
-Interpretation: the architecture remained fresh/reactive under deliberately heavy external load, but rare deep latency tails remained.
+Interpretation: the architecture remained fresh/reactive under deliberately heavy external load, but rare deep latency
+tails remained.
 
 ### Modest-load quality reference
 
@@ -258,52 +295,105 @@ The later modest-load run felt very good physically and provides a useful health
 | threads | ~95 mean | inventory/cleanup candidate only if ownership/growth proves waste |
 | handles | ~2,089 mean | same: stability/lifetime matters more than an arbitrary target count |
 
-Important comparison: raw GC collection frequency can move independently of perceived quality. The modest run did not win every collection-count statistic, yet the worst deep pause was ~67.7 ms instead of ~130-146 ms and the run felt materially better. **Optimize latency tails and freshness, not collection count in isolation.**
+Important comparison: raw GC collection frequency can move independently of perceived quality. The modest run did not
+win every collection-count statistic, yet the worst deep pause was ~67.7 ms instead of ~130-146 ms and the run felt
+materially better. **Optimize latency tails and freshness, not collection count in isolation.**
 
 ### 2026-09-01 paired Bubble hitch / Gen2 evidence
 
-A later operator comparison of two runs at different overall load provides a stronger attribution seam than aggregate collection counts:
+A later operator comparison of two runs at different overall load provides a stronger attribution seam than aggregate
+collection counts:
 
-- every observed generation-2 collection in both sampled runs coincided with a Bubble **wall-clock inter-tick gap** of the same order;
-- the newer/lighter sample contained Gen2 pauses of roughly **47.3 ms and 41.2 ms**, paired with Bubble gaps around **50.7 ms and 46.1 ms**; both Gen2 scans collected **zero objects**;
+- every observed generation-2 collection in both sampled runs coincided with a Bubble **wall-clock inter-tick gap** of
+  the same order;
+- the newer/lighter sample contained Gen2 pauses of roughly **47.3 ms and 41.2 ms**, paired with Bubble gaps around
+  **50.7 ms and 46.1 ms**; both Gen2 scans collected **zero objects**;
 - the older sample showed the same shape with roughly **49–68 ms** Gen2 pauses;
-- Gen2 recurrence in those samples remained roughly on the same ~75–79 second scale despite the newer run carrying less load;
-- the compared builds contain no Bubble runtime change across the relevant seam, so this recurrent hitch class predates the lifecycle-fade slice;
-- non-GC stalls also exist, so GC is a proven recurring hitch class rather than a complete explanation for every visible hitch.
+- Gen2 recurrence in those samples remained roughly on the same ~75–79 second scale despite the newer run carrying less
+  load;
+- the compared builds contain no Bubble runtime change across the relevant seam, so this recurrent hitch class predates
+  the lifecycle-fade slice;
+- non-GC stalls also exist, so GC is a proven recurring hitch class rather than a complete explanation for every visible
+  hitch.
 
-Interpretation: a stop-the-world pause can be highly visible while Bubble's measured compute cost, FPS/cadence and rolling ms counters remain healthy, because the process is paused **outside** the measured Bubble work and the next calculation resumes cheaply. A zero-yield Gen2 pause also proves that "objects collected" is not a useful proxy for pause cost; long-lived tracked graph scanning/lifetime shape remains a candidate.
+Interpretation: a stop-the-world pause can be highly visible while Bubble's measured compute cost, FPS/cadence and
+rolling ms counters remain healthy, because the process is paused **outside** the measured Bubble work and the next
+calculation resumes cheaply. A zero-yield Gen2 pause also proves that "objects collected" is not a useful proxy for
+pause cost; long-lived tracked graph scanning/lifetime shape remains a candidate.
 
-If GC mechanism hunting is reopened, instrumentation should correlate GC callback start/stop timestamps, generation/duration/yield, process wall-clock inter-tick gaps and active GUI/Quick presentation timing in one epoch. When mechanism hunting is needed, prefer bounded tracked-object/type/lifetime evidence around the pause over collector-threshold experiments. Do not remove the scalar Bubble fades, lower authored cadence, or move forced collections merely because aggregate counters look cleaner.
+If GC mechanism hunting is reopened, instrumentation should correlate GC callback start/stop timestamps,
+generation/duration/yield, process wall-clock inter-tick gaps and active GUI/Quick presentation timing in one epoch.
+When mechanism hunting is needed, prefer bounded tracked-object/type/lifetime evidence around the pause over
+collector-threshold experiments. Do not remove the scalar Bubble fades, lower authored cadence, or move forced
+collections merely because aggregate counters look cleaner.
 
 ## 5. Telemetry interpretation guardrails
 
 Do not optimize a number until its semantics are understood.
 
-**Startup and teardown are not stall points.** A runtime starting up or tearing down (cold start, Settings, exit, monitor or layout replacement) spikes by design: windows, scene graphs, programs and images are built or dropped at once. Never count, rank or chase those frames as stalls or spikes. The one lifecycle question is poisoning: are frames *after* the generation's coordinated reveal late? `core/diagnostics/lifecycle_window.py` marks each window (opened at cold start, Settings pause and every `teardown_display_runtime`; closed by the coordinated reveal). Inside it the Visualizer's dt-spike, slow-tick and latency warnings and the event-loop stall recorder stay silent, and `--frame-trace` records `lifecycle_begin`/`lifecycle_end`, from which `tools/frame_trace_report.py` prints steady-state swap spacing without the windows and a `post_lifecycle_2s` poisoning line.
-- [ ] **Demand-light `dt_max`:** a display with nothing to redraw may intentionally go a long time between swaps. A multi-second `dt_max` on that surface is not automatically a multi-second active rendering stall. Pair it with demand/activity, active-display timing and visible behavior.
-- [ ] **High-refresh pacer skip:** overdue target deadlines can be collapsed into freshest-state presentation. `skip_pct` is not automatically “that percentage of visible frames dropped.” Pair it with physical cadence, Visualizer logical revision rate and snapshot age.
-- [ ] **Quick presentation authority:** do not treat raw ``frameSwapped`` rate or generic VSync doctrine as a sufficient performance oracle. The installed mixed-refresh A/B rejected forcing Quick ``swapInterval=1`` and restored the known-good release-era interval-0 policy. Any future surface/pacer change must be compared against 5.0.0/5.0.1 on real single- and multi-display hardware and judged by operator-visible pacing, freshness, interaction latency and transition smoothness together—not one counter in isolation.
-- [ ] **A multi-second stall that ends at the same instant in two unrelated owners is a held lock, not the GIL.** A GUI-thread callback and the usage sampler's first sample that block and release together are waiting on one shared lock and are only its victims. Tell it from a GIL-holding C call by the pure-Python Visualizer logical thread: its tick metrics keep full rate through a lock wait (it never touches the lock) and stop dead for a GIL hold. The 6 Nov 10:30 slow startup was `ProcessSupervisor` holding its one state lock across `stop()` (graceful join, terminate, kill: ~7 s) and `start()` (10 s ready wait) of a speculative child that never signalled ready; `is_running(IMAGE)` in the first image change (nested in a Feeds delivery's transition resume) and the sampler's `get_image_worker_usage_snapshot()` both queued behind it. A state lock is held for dictionary work only: anything that waits on a child process runs under the per-role lifecycle lock, and a role mid-transition reports "not available" instead of blocking its callers (`tests/test_process_supervisor_availability.py`).
-- [ ] **Recreation latency:** stale pre-recreation timestamps can create absurd multi-second latency warnings immediately after a runtime rebuild. Fix/reset telemetry epochs before using those warnings as performance evidence.
-- [ ] **GC count:** frequent cheap collections can feel better than rare 150 ms collections. Track generation, duration, yield and correlation with visible/event-loop stalls.
-- [ ] **Process CPU:** Windows process CPU may exceed 100% because 100% is approximately one logical processor, not the entire machine.
+**Startup and teardown are not stall points.** A runtime starting up or tearing down (cold start, Settings, exit,
+monitor or layout replacement) spikes by design: windows, scene graphs, programs and images are built or dropped at
+once. Never count, rank or chase those frames as stalls or spikes. The one lifecycle question is poisoning: are frames
+*after* the generation's coordinated reveal late? `core/diagnostics/lifecycle_window.py` marks each window (opened at
+cold start, Settings pause and every `teardown_display_runtime`; closed by the coordinated reveal). Inside it the
+Visualizer's dt-spike, slow-tick and latency warnings and the event-loop stall recorder stay silent, and `--frame-trace`
+records `lifecycle_begin`/`lifecycle_end`, from which `tools/frame_trace_report.py` prints steady-state swap spacing
+without the windows and a `post_lifecycle_2s` poisoning line.
+- [ ] **Demand-light `dt_max`:** a display with nothing to redraw may intentionally go a long time between swaps. A
+      multi-second `dt_max` on that surface is not automatically a multi-second active rendering stall. Pair it with
+      demand/activity, active-display timing and visible behavior.
+- [ ] **High-refresh pacer skip:** overdue target deadlines can be collapsed into freshest-state presentation.
+      `skip_pct` is not automatically “that percentage of visible frames dropped.” Pair it with physical cadence,
+      Visualizer logical revision rate and snapshot age.
+- [ ] **Quick presentation authority:** do not treat raw ``frameSwapped`` rate or generic VSync doctrine as a sufficient
+      performance oracle. The installed mixed-refresh A/B rejected forcing Quick ``swapInterval=1`` and restored the
+      known-good release-era interval-0 policy. Any future surface/pacer change must be compared against 5.0.0/5.0.1 on
+      real single- and multi-display hardware and judged by operator-visible pacing, freshness, interaction latency and
+      transition smoothness together—not one counter in isolation.
+- [ ] **A multi-second stall that ends at the same instant in two unrelated owners is a held lock, not the GIL.** A
+      GUI-thread callback and the usage sampler's first sample that block and release together are waiting on one shared
+      lock and are only its victims. Tell it from a GIL-holding C call by the pure-Python Visualizer logical thread: its
+      tick metrics keep full rate through a lock wait (it never touches the lock) and stop dead for a GIL hold. The 6
+      Nov 10:30 slow startup was `ProcessSupervisor` holding its one state lock across `stop()` (graceful join,
+      terminate, kill: ~7 s) and `start()` (10 s ready wait) of a speculative child that never signalled ready;
+      `is_running(IMAGE)` in the first image change (nested in a Feeds delivery's transition resume) and the sampler's
+      `get_image_worker_usage_snapshot()` both queued behind it. A state lock is held for dictionary work only: anything
+      that waits on a child process runs under the per-role lifecycle lock, and a role mid-transition reports "not
+      available" instead of blocking its callers (`tests/test_process_supervisor_availability.py`).
+- [ ] **Recreation latency:** stale pre-recreation timestamps can create absurd multi-second latency warnings
+      immediately after a runtime rebuild. Fix/reset telemetry epochs before using those warnings as performance
+      evidence.
+- [ ] **GC count:** frequent cheap collections can feel better than rare 150 ms collections. Track generation, duration,
+      yield and correlation with visible/event-loop stalls.
+- [ ] **Process CPU:** Windows process CPU may exceed 100% because 100% is approximately one logical processor, not the
+      entire machine.
 - [ ] **Private commit vs RSS/USS:** committed virtual/private address space is not equivalent to physical resident RAM.
-- [ ] **Cache memory:** bounded decoded/scaled image caches intentionally exchange RAM for lower latency. Optimize leak/growth or bad eviction, not the existence of a useful bounded cache.
-- [ ] **Named-window metric history:** a causal/steady window may not score a rolling metric whose retained samples cross the window boundary unless that history is explicitly sliced/reset. A post-boundary delay is not a substitute when the metric's retention horizon is longer than the delay. Keep ordinary rolling diagnostics if useful, but causal harnesses must consume window-local evidence and fail stale/unsliceable logs closed (R-80).
+- [ ] **Cache memory:** bounded decoded/scaled image caches intentionally exchange RAM for lower latency. Optimize
+      leak/growth or bad eviction, not the existence of a useful bounded cache.
+- [ ] **Named-window metric history:** a causal/steady window may not score a rolling metric whose retained samples
+      cross the window boundary unless that history is explicitly sliced/reset. A post-boundary delay is not a
+      substitute when the metric's retention horizon is longer than the delay. Keep ordinary rolling diagnostics if
+      useful, but causal harnesses must consume window-local evidence and fail stale/unsliceable logs closed (R-80).
 
 ## 6. Performance-change admission checklist
 
 Before editing production code for performance:
 
-- [ ] **Reproduce before instrumenting:** if the target symptom is not currently reproduced by a trustworthy oracle or direct physical observation, do not add new counters/timers/samplers/profiler branches to chase it. First reproduce the actual symptom with the existing evidence plane. New instrumentation is admitted only after a failing condition exists and the missing fact is named.
-- [ ] Name the exact observed problem: stall tail, allocation source, CPU owner, GPU owner, leak/growth, task churn, provider duplication, etc.
-- [ ] Record the relevant load class: modest, representative heavy, transition-heavy, recreation-heavy, soak, installed/frozen, or another explicit cell.
+- [ ] **Reproduce before instrumenting:** if the target symptom is not currently reproduced by a trustworthy oracle or
+      direct physical observation, do not add new counters/timers/samplers/profiler branches to chase it. First
+      reproduce the actual symptom with the existing evidence plane. New instrumentation is admitted only after a
+      failing condition exists and the missing fact is named.
+- [ ] Name the exact observed problem: stall tail, allocation source, CPU owner, GPU owner, leak/growth, task churn,
+      provider duplication, etc.
+- [ ] Record the relevant load class: modest, representative heavy, transition-heavy, recreation-heavy, soak,
+      installed/frozen, or another explicit cell.
 - [ ] Identify which existing metric proves the problem and which metrics protect freshness/reactivity.
 - [ ] State exactly what work/allocation/lifetime should disappear.
 - [ ] State which owner remains after the change.
 - [ ] Confirm the change does not violate any golden invariant in section 2.
 - [ ] Prefer one bounded mechanism change so before/after evidence remains attributable.
-- [ ] If the proposal is “lower cadence”, “add debounce”, “coalesce more”, “shrink response”, “change GC threshold”, “drop history”, “reduce cache” or “add fallback”, require a stronger mechanism-specific proof before proceeding.
+- [ ] If the proposal is “lower cadence”, “add debounce”, “coalesce more”, “shrink response”, “change GC threshold”,
+      “drop history”, “reduce cache” or “add fallback”, require a stronger mechanism-specific proof before proceeding.
 
 ## 7. Performance-change acceptance checklist
 
@@ -323,25 +413,42 @@ After the change:
 
 ## 8. Reopen gate — performance is symptom-driven
 
-The accepted performance/freshness golden is the regression reference, not an invitation to reopen generic headroom work. Future optimization requires a reproduced, mechanism-specific symptom and the evidence/acceptance gates above; normal Qt render-phase activity alone does not establish a product defect.
+The accepted performance/freshness golden is the regression reference, not an invitation to reopen generic headroom
+work. Future optimization requires a reproduced, mechanism-specific symptom and the evidence/acceptance gates above;
+normal Qt render-phase activity alone does not establish a product defect.
 
-Reopen performance work only when normal use, a directly observed run, a soak, or a new feature exposes a **persistent, growing or otherwise traceable defect**, or when evidence reveals clearly duplicated/useless work with a bounded owner. Preserve that failing condition first. Do not schedule synthetic soak/probe campaigns merely to search for the next percentile. If a real defect is reproduced, use existing diagnostics before adding instrumentation, then add only the smallest missing measurement needed to localize it.
+Reopen performance work only when normal use, a directly observed run, a soak, or a new feature exposes a **persistent,
+growing or otherwise traceable defect**, or when evidence reveals clearly duplicated/useless work with a bounded owner.
+Preserve that failing condition first. Do not schedule synthetic soak/probe campaigns merely to search for the next
+percentile. If a real defect is reproduced, use existing diagnostics before adding instrumentation, then add only the
+smallest missing measurement needed to localize it.
 
-Stable CPU/GPU/cache/thread/handle numbers and small distributed driver/GL costs remain non-targets unless the failing evidence shows avoidable work or growth. Any reopened work still owes the full freshness/reactivity/latency-tail acceptance contract above.
+Stable CPU/GPU/cache/thread/handle numbers and small distributed driver/GL costs remain non-targets unless the failing
+evidence shows avoidable work or growth. Any reopened work still owes the full freshness/reactivity/latency-tail
+acceptance contract above.
 
 
 ## Instrumentation/tool ownership
 
 - Built-in PERF/usage/QML instrumentation is the primary runtime evidence plane when a real issue warrants diagnostics.
-- The corrected ABC harness/driver and `--viz-switch-telemetry` are retained as explicit opt-in tools; boundary lifecycle telemetry allocates only when admitted.
-- Deep frame/clip/Qt-phase/Bubble timing is retained behind explicit `--frame-trace`. It must remain zero-work in ordinary runtime and bounded on disk; do not delete useful sidecar markers merely because a specific investigation closes.
+- The corrected ABC harness/driver and `--viz-switch-telemetry` are retained as explicit opt-in tools; boundary
+  lifecycle telemetry allocates only when admitted.
+- Deep frame/clip/Qt-phase/Bubble timing is retained behind explicit `--frame-trace`. It must remain zero-work in
+  ordinary runtime and bounded on disk; do not delete useful sidecar markers merely because a specific investigation
+  closes.
 - Generic offline archaeology parsers are not performance authority merely because they can summarize the same numbers.
-- Keep an external parser only for a narrow demonstrated cross-event question that the runtime does not already summarize; `image_change_perf_parser.py` is the current example.
-- `perf_measure.py` is retained because it observes the process tree independently/out of process; its CPU/RSS/thread/handle results remain context, never Visualizer freshness proof.
+- Keep an external parser only for a narrow demonstrated cross-event question that the runtime does not already
+  summarize; `image_change_perf_parser.py` is the current example.
+- `perf_measure.py` is retained because it observes the process tree independently/out of process; its
+  CPU/RSS/thread/handle results remain context, never Visualizer freshness proof.
 - Production must never import/execute operator analysis tools (`R-72`).
 - Tool output cannot authorize any change forbidden by the reactivity/freshness/latency-tail checklist above.
 
-The operator-authorized Bubble equal-area response correction is documented in `Docs/Reference/Visualizer_Reference.md` and protected by R-69 and the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`); since R-170 it sizes the canonical card's radius unit, which every card shape uses (times the capacity zoom `world_scale`). It does not authorize viewport-dependent performance caps, aspect speed/count modifiers, DSP attenuation, temporal smoothing changes or compression of already projected Ghost/history.
+The operator-authorized Bubble equal-area response correction is documented in `Docs/Reference/Visualizer_Reference.md`
+and protected by R-69 and the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`); since R-170 it
+sizes the canonical card's radius unit, which every card shape uses (times the capacity zoom `world_scale`). It does not
+authorize viewport-dependent performance caps, aspect speed/count modifiers, DSP attenuation, temporal smoothing changes
+or compression of already projected Ghost/history.
 
 ### Refresh families versus whole-display image transition admission (R161–R163)
 
@@ -384,16 +491,34 @@ Never improve counters by silently reducing authored work/fidelity.
 ### Qt Quick pacing and hot paths
 
 
-Do not infer a Qt Quick surface/pacing policy from documentation or pre-Quick history alone. SRPSS owns multiple top-level Quick windows and may run mixed refresh rates; a 2026-09-14 installed two-display A/B **rejected forcing ``swapInterval=1``** because pacing, FPS/headroom and interaction smoothness became materially worse. The production Quick bootstrap therefore retains the known-good release-era ``swapInterval=0`` policy until a better architecture is proven on installed multi-display hardware. Never reintroduce VSync=1 as a generic "Quick-native" cleanup without that evidence.
+Do not infer a Qt Quick surface/pacing policy from documentation or pre-Quick history alone. SRPSS owns multiple
+top-level Quick windows and may run mixed refresh rates; a 2026-09-14 installed two-display A/B **rejected forcing
+``swapInterval=1``** because pacing, FPS/headroom and interaction smoothness became materially worse. The production
+Quick bootstrap therefore retains the known-good release-era ``swapInterval=0`` policy until a better architecture is
+proven on installed multi-display hardware. Never reintroduce VSync=1 as a generic "Quick-native" cleanup without that
+evidence.
 
-Likewise, do not tune a GUI ``QTimer`` as a bandage. Qt Quick frame-pacing work must distinguish **logical work cadence**, **scene invalidation/update demand**, and **physical presentation**, and must be A/B tested against the known-good 5.0.0/5.0.1 Quick baseline. Never reduce Visualizer logical freshness/reactivity to make a display-pacing graph look cleaner. Any future removal/replacement of ``QuickFramePacer`` is a separate architecture change and requires installed evidence proving equivalent transition/widget-animation liveness and improved frame spacing across single- and mixed-refresh multi-display cases before it can be accepted.
+Likewise, do not tune a GUI ``QTimer`` as a bandage. Qt Quick frame-pacing work must distinguish **logical work
+cadence**, **scene invalidation/update demand**, and **physical presentation**, and must be A/B tested against the
+known-good 5.0.0/5.0.1 Quick baseline. Never reduce Visualizer logical freshness/reactivity to make a display-pacing
+graph look cleaner. Any future removal/replacement of ``QuickFramePacer`` is a separate architecture change and requires
+installed evidence proving equivalent transition/widget-animation liveness and improved frame spacing across single- and
+mixed-refresh multi-display cases before it can be accepted.
 
-Qt Quick hot paths are scarce budget: never add dormant per-frame Python/logging/telemetry on ``frameSwapped``/sync/render edges, hidden ``Repeater`` delegate forests, or always-live effect/layer work without measured need. Keep deep render-loop timing behind an explicit diagnostic sidecar with zero normal-runtime cost. Judge smoothness by frame-spacing tails **and fresh-state age**, not average FPS alone; CUSTOM Edit FPS is a different demand regime, not a steady-runtime target. `ThreadManager` ``TaskPriority`` is currently metadata on a FIFO ``ThreadPoolExecutor``; never treat ``LOW`` as Qt/Windows scheduling priority. Best-effort CPU speculation must not use a heavyweight helper process or normal-priority shared COMPUTE lane by assumption: use the ThreadManager background lane only when semantics tolerate delay, keep it one-thread/bounded/QImage-only, and fail closed on Windows if native demotion is unavailable.
+Qt Quick hot paths are scarce budget: never add dormant per-frame Python/logging/telemetry on
+``frameSwapped``/sync/render edges, hidden ``Repeater`` delegate forests, or always-live effect/layer work without
+measured need. Keep deep render-loop timing behind an explicit diagnostic sidecar with zero normal-runtime cost. Judge
+smoothness by frame-spacing tails **and fresh-state age**, not average FPS alone; CUSTOM Edit FPS is a different demand
+regime, not a steady-runtime target. `ThreadManager` ``TaskPriority`` is currently metadata on a FIFO
+``ThreadPoolExecutor``; never treat ``LOW`` as Qt/Windows scheduling priority. Best-effort CPU speculation must not use
+a heavyweight helper process or normal-priority shared COMPUTE lane by assumption: use the ThreadManager background lane
+only when semantics tolerate delay, keep it one-thread/bounded/QImage-only, and fail closed on Windows if native
+demotion is unavailable.
 
-**Cutting a logical tick without changing a bit (Extruded Bubble (`extruded_bubble`), 6 Nov 2026).** Every Python call on the logical
-thread holds the GIL against the render thread, so a mode's tick is cut at its owner, but an accepted mode's published
-frames must stay byte-identical: prove it with a full-replay digest of every published frame against main (several
-recordings and presets), and keep the straightforward forms in tests as the oracle
+**Cutting a logical tick without changing a bit (Extruded Bubble (`extruded_bubble`), 6 Nov 2026).** Every Python call
+on the logical thread holds the GIL against the render thread, so a mode's tick is cut at its owner, but an accepted
+mode's published frames must stay byte-identical: prove it with a full-replay digest of every published frame against
+main (several recordings and presets), and keep the straightforward forms in tests as the oracle
 (`tests/test_extruded_bubble_logical_tick_exactness.py`). Lessons that will recur:
 - `sum()` of floats is compensated (Neumaier) since Python 3.12: writing it out as `a + b + c` changes last bits.
   Keep `sum()` (over a list rather than a generator) when rewriting; left-to-right products and sums otherwise
@@ -447,14 +572,13 @@ supervisor before the ThreadManager; `tests/test_optional_worker_startup.py`).
 
 **GL state reads are not free on the render thread.** Every `glGet*`, `glIsEnabled*` and `glGetUniformLocation` is a
 round trip to the driver thread: ~20-25 us quiet, up to milliseconds when the CPU is saturated (a game, parallel work),
-and the GPU idles until the frame's next commands arrive. Waveform Ribbon (`waveform_ribbon`) made ~170 per frame (uniforms by name, per-pass
-save/restore fences); at the operator's TV card that alone held its render thread at 11-50 ms a frame (5 Nov 2026). Look
-uniform locations up once per program, and let a mode that owns its frame's state use the shared primitives'
-`restore=False` contracts (`Docs/Reference/Scene3D_Resources.md`, "Owned frames") instead of reading state back per
-pass.
-Every state read that remains goes through `rendering/quick/gl_query.py` (the raw entry point into a ctypes buffer,
-3.6 us against 14 us for PyOpenGL's checked getter): no module keeps a private reader. (The Python Visualizer host's fences and the
-`node_path` overhead case that measured them went with the Python Visualizer draw.)
+and the GPU idles until the frame's next commands arrive. Waveform Ribbon (`waveform_ribbon`) made ~170 per frame
+(uniforms by name, per-pass save/restore fences); at the operator's TV card that alone held its render thread at 11-50
+ms a frame (5 Nov 2026). Look uniform locations up once per program, and let a mode that owns its frame's state use the
+shared primitives' `restore=False` contracts (`Docs/Reference/Scene3D_Resources.md`, "Owned frames") instead of reading
+state back per pass. Every state read that remains goes through `rendering/quick/gl_query.py` (the raw entry point into
+a ctypes buffer, 3.6 us against 14 us for PyOpenGL's checked getter): no module keeps a private reader. (The Python
+Visualizer host's fences and the `node_path` overhead case that measured them went with the Python Visualizer draw.)
 
 **No readback in the product.** Nothing the product draws or computes on the GPU is read back to the CPU, and no
 frame waits on a fence for it (the native core's rule, `Docs/Future_Work/Native_Core_P3_Decisions.md` D5's "What a
@@ -473,16 +597,29 @@ drift pair self-check (D4 "Consequences"), bounded on every side:
 On OpenGL QRhi reads it synchronously when its batch runs; that stall is lifecycle only on a hidden reveal frame, and a
 visible warm-up frame carries it under the warm-up rule above. Any other readback needs its own line here and in D16.
 
-Work prepared off the render thread for a renderer (for example `run_geometry` keys) must key on the renderer's own inputs: transition renderers draw at the background item's logical size, which is not `display_bounds`: it is the monitor's device-exact rectangle inside the R-63 window (1706.67 logical px where Qt's rounded screen geometry says 1707), or the whole overscanned window before the native rectangle is known. Prove a hit, not just a build — a key that never matches fails silently into a render-thread rebuild (R-95).
+Work prepared off the render thread for a renderer (for example `run_geometry` keys) must key on the renderer's own
+inputs: transition renderers draw at the background item's logical size, which is not `display_bounds`: it is the
+monitor's device-exact rectangle inside the R-63 window (1706.67 logical px where Qt's rounded screen geometry says
+1707), or the whole overscanned window before the native rectangle is known. Prove a hit, not just a build — a key that
+never matches fails silently into a render-thread rebuild (R-95).
 
-The R-63 overscanned window is protected (operator, 15 Nov 2026): it is the only measure that has stopped flicker and artefacts while windows initialise. An edge or placement defect is fixed by placing content on the monitor's device-exact rectangle inside that window, never by removing, shrinking or reshaping the overscan.
+The R-63 overscanned window is protected (operator, 15 Nov 2026): it is the only measure that has stopped flicker and
+artefacts while windows initialise. An edge or placement defect is fixed by placing content on the monitor's
+device-exact rectangle inside that window, never by removing, shrinking or reshaping the overscan.
 
 
 ### Resource ownership and thread-churn containment
 
 **Memory owners release at the consumer boundary.**
 - A cache entry whose pixels a presentation now owns must leave the cache.
-- A retained or parked render object keeps only what its next use needs: warm GL programs, not the finished run's frames.
-- Measure retention with phase-locked samples and with `gc.freeze()` disabled; frozen objects hide their references from `gc.get_referrers` (R-99).
-- The only sanctioned environment writes are third-party load-time settings that have no other interface: the Qt render-loop bootstrap and `core/native_threads.py`.
-- **No thread churn in a GL process.** The NVIDIA OpenGL driver keeps ~70 KB of per-thread state for every thread the process ever creates and does not return it (R-97). Periodic or per-image work runs on a persistent thread or an existing lane: never a `threading.Timer` per tick, a thread per request, or a pool that retires idle threads and recreates them (Qt's image pool is kept by `core/native_threads.retain_qt_gui_pool_threads`). Measure churn from outside by counting new thread IDs per minute.
+- A retained or parked render object keeps only what its next use needs: warm GL programs, not the finished run's
+  frames.
+- Measure retention with phase-locked samples and with `gc.freeze()` disabled; frozen objects hide their references from
+  `gc.get_referrers` (R-99).
+- The only sanctioned environment writes are third-party load-time settings that have no other interface: the Qt
+  render-loop bootstrap and `core/native_threads.py`.
+- **No thread churn in a GL process.** The NVIDIA OpenGL driver keeps ~70 KB of per-thread state for every thread the
+  process ever creates and does not return it (R-97). Periodic or per-image work runs on a persistent thread or an
+  existing lane: never a `threading.Timer` per tick, a thread per request, or a pool that retires idle threads and
+  recreates them (Qt's image pool is kept by `core/native_threads.retain_qt_gui_pool_threads`). Measure churn from
+  outside by counting new thread IDs per minute.

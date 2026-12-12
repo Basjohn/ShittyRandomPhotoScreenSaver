@@ -4,60 +4,62 @@
 
 ## Physical presentation
 
-**Current implementation (source reviewed 7 Dec 2026):** the Dashboard and ordinary saver with an initialized display generation
-on the confirmed interactive user desktop use the engine-owned asynchronous session in `engine/settings_session.py`, selected by
-`engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager remains the value authority.
-No-change and supported scoped changes keep the generation; presence changes retire/admit their affected owners;
-unsupported or irrecoverably failed changes use logged destruction-barrier recovery. Every kept exit, a no-change one
-included, is the gentle partial rebuild (Decided, operator 6 Dec): the compositor (windows, wallpaper, transitions,
-sources, services) stays, and every family instance and the Visualizer are retired and admitted fresh from the store
-while the Visualizer is parked (`DisplayManager.renew_live_presentation`), behind the start-up reveal gate it closes
-first; after the unpark the start-up's coordinator holds, then opens every gate (one scalar) behind the held PAUSED
-dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`, operator 7 Dec). The Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a full dim
-behind a bold centred PAUSED), faded in by the same coordinator first, the dialog built and shown once it is up (operator, 6 Dec: "The pause fade can be first"; display input held meanwhile), never animated in QML. The one pause owner every trigger shares is `engine/pause_owner.py` (Settings' session is its first reason).
-A session is interactive (R-279, operator 7 Dec): display windows kept on top (the saver's, a Dashboard kept on top)
-leave the topmost band when it opens and return when it ends, on every end path (`_hold_session_windows` /
-`_release_session_windows`, natively through `core/windows/window_band.py`; the Qt hint stays). A window is kept on
-top when its own stays-on-top hint says so, the home state the return restores; a window without the hint never
-enters the topmost band at the close (8 Dec: the live check's hidden windows were raised there). The open lowers
-visible windows; the close returns exactly the windows the open lowered, hidden since or not (Qt's show never
-restores the band). The dialog, and a
-Studio opened from it, is owned by the display window on the primary screen and comes over the paused displays;
-what Settings opens in other programs (Gmail's Authorize browser, the About links, Explorer) comes over them too,
-and so can the taskbar while the session lasts. An owned window follows its owner's real band
-(`ui/settings_owner.own_window`): should the displays stay topmost, Settings joins them there. An owned window has no
-taskbar button, so the owner gives Settings and the Studio one back (`WS_EX_APPWINDOW`, set at every show because Qt
-rewrites the style when a flag changes; `core/windows/taskbar_button.py`); the display windows, tool windows, never
-have one (operator, 7 Dec: the saver never has a taskbar presence, Settings and the Studios always do).
-GC: thaw before the retirements, one collection after them and before the unpark, freeze when the exit's reveal ends
-(`tests/test_settings_exit_renewal.py`). Geometry edits use existing
-retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full rebuild.
-The photo rotation's settings (interval, scaling, shuffle, same image) and the transition settings (type, Random,
-pool, durations, each transition's own section) apply from the next picture and keep the generation; Interaction Mode, pixel shift and the stacking switch are applied to the kept input controllers, auxiliary
-controllers and presenters; which displays are shown is the labelled rebuild (the `*_l7a.py` tests). Each family
-instance's runtime services retire and are rebuilt with it, and the renewal retires on every display before it admits on
-any, so a family's shared runtime owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store
-too; an instance's own leaves are carried by the renewal, and leaves no runtime code reads are no change.
-The Visualizer's mode activation and stored Expanded request are read by its admission, so the renewed owner and the
-takeover's readiness run them (a disabled running mode starts its substitute, as at start-up). The photo's resample
-filter and sharpening, the hardware gate and 3D Detail are read at use (the next picture, transition or admission).
-Keys read only at the start (`NEXT_START_KEYS`: graphics backend, surface format, workers, image cache, prefetch depth,
-queue history) keep the generation and apply at the next start; the full rebuild re-read the cache and the queue only
-when the sources changed, as the in-place source rebuild at the close still does (the queue history and the cache's
-budget and concurrency). The dialog says so from the same set (`core/settings/session_changes.py`): the Graphics
-Backend row's note, and Import Settings' result when an import changed one.
-Exhaust safe local recovery before escalating to generation replacement. L1 to L7 are implemented, with the
-remaining validation owned only by `Current_Plan.md` 1B.8. This is partial implementation,
-not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain
-the existing route; CONFIG has no display generation.
-The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
-SMP remains deferred: no player/audio-source/library work is admitted by these foundations.
-Resolved Widget theme changes commit at Settings close through the existing typography, family and card owners;
-metadata-only changes do no presentation work. The display generation and the Visualizer engine remain retained;
-the exit's renewal rebuilds the family instances and their provider leases. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure logs its
-reason and uses the existing barrier recovery. The current boundary and remaining fade proof are documented in
-`Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme boundary".
-The secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule: `Spec.md`, Live Settings (the one owner).
+**Current implementation (source reviewed 7 Dec 2026):** the Dashboard and ordinary saver with an initialized display
+generation on the confirmed interactive user desktop use the engine-owned asynchronous session in
+`engine/settings_session.py`, selected by `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager
+remains the value authority. No-change and supported scoped changes keep the generation; presence changes retire/admit
+their affected owners; unsupported or irrecoverably failed changes use logged destruction-barrier recovery. Every kept
+exit, a no-change one included, is the gentle partial rebuild (Decided, operator 6 Dec): the compositor (windows,
+wallpaper, transitions, sources, services) stays, and every family instance and the Visualizer are retired and admitted
+fresh from the store while the Visualizer is parked (`DisplayManager.renew_live_presentation`), behind the start-up
+reveal gate it closes first; after the unpark the start-up's coordinator holds, then opens every gate (one scalar)
+behind the held PAUSED dim, and only then lifts PAUSED and the dim (`SETTINGS_EXIT_PAUSED_LIFT_MS`, operator 7 Dec). The
+Visualizer never resumes warm. While a session is open every display shows the PAUSED overlay (a full dim behind a bold
+centred PAUSED), faded in by the same coordinator first, the dialog built and shown once it is up (operator, 6 Dec: "The
+pause fade can be first"; display input held meanwhile), never animated in QML. The one pause owner every trigger shares
+is `engine/pause_owner.py` (Settings' session is its first reason). A session is interactive (R-279, operator 7 Dec):
+display windows kept on top (the saver's, a Dashboard kept on top) leave the topmost band when it opens and return when
+it ends, on every end path (`_hold_session_windows` / `_release_session_windows`, natively through
+`core/windows/window_band.py`; the Qt hint stays). A window is kept on top when its own stays-on-top hint says so, the
+home state the return restores; a window without the hint never enters the topmost band at the close (8 Dec: the live
+check's hidden windows were raised there). The open lowers visible windows; the close returns exactly the windows the
+open lowered, hidden since or not (Qt's show never restores the band). The dialog, and a Studio opened from it, is owned
+by the display window on the primary screen and comes over the paused displays; what Settings opens in other programs
+(Gmail's Authorize browser, the About links, Explorer) comes over them too, and so can the taskbar while the session
+lasts. An owned window follows its owner's real band (`ui/settings_owner.own_window`): should the displays stay topmost,
+Settings joins them there. An owned window has no taskbar button, so the owner gives Settings and the Studio one back
+(`WS_EX_APPWINDOW`, set at every show because Qt rewrites the style when a flag changes;
+`core/windows/taskbar_button.py`); the display windows, tool windows, never have one (operator, 7 Dec: the saver never
+has a taskbar presence, Settings and the Studios always do). GC: thaw before the retirements, one collection after them
+and before the unpark, freeze when the exit's reveal ends (`tests/test_settings_exit_renewal.py`). Geometry edits use
+existing retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full
+rebuild. The photo rotation's settings (interval, scaling, shuffle, same image) and the transition settings (type,
+Random, pool, durations, each transition's own section) apply from the next picture and keep the generation; Interaction
+Mode, pixel shift and the stacking switch are applied to the kept input controllers, auxiliary controllers and
+presenters; which displays are shown is the labelled rebuild (the `*_l7a.py` tests). Each family instance's runtime
+services retire and are rebuilt with it, and the renewal retires on every display before it admits on any, so a family's
+shared runtime owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store too; an instance's
+own leaves are carried by the renewal, and leaves no runtime code reads are no change. The Visualizer's mode activation
+and stored Expanded request are read by its admission, so the renewed owner and the takeover's readiness run them (a
+disabled running mode starts its substitute, as at start-up). The photo's resample filter and sharpening, the hardware
+gate and 3D Detail are read at use (the next picture, transition or admission). Keys read only at the start
+(`NEXT_START_KEYS`: graphics backend, surface format, workers, image cache, prefetch depth, queue history) keep the
+generation and apply at the next start; the full rebuild re-read the cache and the queue only when the sources changed,
+as the in-place source rebuild at the close still does (the queue history and the cache's budget and concurrency). The
+dialog says so from the same set (`core/settings/session_changes.py`): the Graphics Backend row's note, and Import
+Settings' result when an import changed one. Exhaust safe local recovery before escalating to generation replacement. L1
+to L7 are implemented, with the remaining validation owned only by `Current_Plan.md` 1B.8. This is partial
+implementation, not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes
+retain the existing route; CONFIG has no display generation. The common design is in
+`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. SMP remains deferred: no
+player/audio-source/library work is admitted by these foundations. Resolved Widget theme changes commit at Settings
+close through the existing typography, family and card owners; metadata-only changes do no presentation work. The
+display generation and the Visualizer engine remain retained; the exit's renewal rebuilds the family instances and their
+provider leases. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure
+logs its reason and uses the existing barrier recovery. The current boundary and remaining fade proof are documented in
+`Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme boundary". The
+secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule: `Spec.md`, Live Settings (the one
+owner).
 
 | Concern | Destination owner |
 | --- | --- |
@@ -73,7 +75,11 @@ The secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier ru
 | Settings UI | existing QWidget/settings owners |
 | Settings theme semantics/backdrop contract | `Docs/Architecture/Settings_Theme_Architecture.md`; `SettingsThemeSpec` + Settings renderers + `core/windows/dwm_blur.py` |
 
-**Settings construction contract:** SettingsManager repairs the OpenGL-only backend and acceleration before the dialog exists. The dialog constructs its selected/restored page immediately, warms only Display/Transitions after visibility with bounded, cancellable callbacks, and constructs other tabs only when visited. Pre-UI Settings/Widget Theme activation, first-visit reload, built-only reset/import and close durability are independent of hidden pages. No silent hidden-tab normalization or speculative About/Scene3D artwork construction.
+**Settings construction contract:** SettingsManager repairs the OpenGL-only backend and acceleration before the dialog
+exists. The dialog constructs its selected/restored page immediately, warms only Display/Transitions after visibility
+with bounded, cancellable callbacks, and constructs other tabs only when visited. Pre-UI Settings/Widget Theme
+activation, first-visit reload, built-only reset/import and close durability are independent of hidden pages. No silent
+hidden-tab normalization or speculative About/Scene3D artwork construction.
 
 **Admitted 3D Quality expansion contract (operator 4 Dec 2026; implementation pending Current Plan 8.10):**
 `Docs/Future_Work/Scene3D_Quality_Architecture.md` owns the target split between the existing inherited 3D Detail
@@ -86,8 +92,8 @@ its effective backend/device result without rewriting the stored user choice. La
 binding.
 
 **Pointer handover:** entering Custom Layout and retiring, hiding or deactivating a window finish its held Visualizer
-pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup
-has failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
+pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup has
+failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
 
 **Bubble fullscreen outline:** Bubble's fullscreen presentation must firm its authored hero outlines with the
 drawn size, using the existing bounded stroke rule and ceiling. Ordinary and adjusted viewport rules and authored
@@ -113,21 +119,41 @@ Windows displays (`tools/cursor_exit_native_harness.py`, `tools/cursor_exit_obse
 `QWindow.cursor()` alone (R-183, `tests/test_qtquick_exit_native_arrow.py`).
 
 `QQuickWidget`, selectable old-presenter fallback and a second accelerated runtime surface are prohibited.
-Ordinary-widget glyph capabilities are resolved by the scene factory and supplied as immutable presentation
-flags before host attachment. The presentation-only host must not import the widget registry or its transitive
-Settings/provider dependencies; it releases the injected resolver with the display generation.
-The Qt Quick cutover is complete: deleted `DisplayWidget`/old-presenter paths are history, not compatibility architecture.
-Do not preserve or recreate a presenter facade merely because a stale test/comment once referenced it.
+Ordinary-widget glyph capabilities are resolved by the scene factory and supplied as immutable presentation flags before
+host attachment. The presentation-only host must not import the widget registry or its transitive Settings/provider
+dependencies; it releases the injected resolver with the display generation. The Qt Quick cutover is complete: deleted
+`DisplayWidget`/old-presenter paths are history, not compatibility architecture. Do not preserve or recreate a presenter
+facade merely because a stale test/comment once referenced it.
 
 ## Explicit frame-trace admission and evidence
 
-`--frame-trace` is an **explicit** application tracing request, including in Diagnostic. Never infer that a missing trace means the operator omitted the switch. At startup, `main.py` records a single sanitized receipt with independent Python and Windows-native command-line admission states. The existing binary sink starts only when the flag appears in at least one actual process argument surface, and writer-side Windows priority/I/O failures are warnings, not silent losses. Tracing is never enabled merely because a build is Diagnostic. The original bounded four-segment binary writer, nonblocking producers, demoted writer priority and separated `--gui-stall-stacks` admission are unchanged. See `Docs/Guides/Qt_QML_Observability.md` for the still-open Windows runtime cause and acceptance constraints.
+`--frame-trace` is an **explicit** application tracing request, including in Diagnostic. Never infer that a missing
+trace means the operator omitted the switch. At startup, `main.py` records a single sanitized receipt with independent
+Python and Windows-native command-line admission states. The existing binary sink starts only when the flag appears in
+at least one actual process argument surface, and writer-side Windows priority/I/O failures are warnings, not silent
+losses. Tracing is never enabled merely because a build is Diagnostic. The original bounded four-segment binary writer,
+nonblocking producers, demoted writer priority and separated `--gui-stall-stacks` admission are unchanged. See
+`Docs/Guides/Qt_QML_Observability.md` for the still-open Windows runtime cause and acceptance constraints.
 
 ## Winlogon URL handoff authority
 
-Ordinary screensaver Reddit, FEEDS, Gmail and Steam link actions do **not** launch a browser or spawn a helper from the saver desktop, regardless of whether the saver holds a SYSTEM or user token or Windows reports `SESSIONNAME=Console`. `core/windows/secure_url_launcher.py` durably queues the accepted HTTP/S target (or a FEEDS magnet link admitted by `core/feeds/magnet.py`, which the helper re-validates) in the existing ProgramData handoff and requests the canonical `SRPSS_RedditHelper` **interactive-only scheduled task** through `core/windows/reddit_helper_runtime.py`. **Successful queue admission owns handoff success and normal saver exit; helper heartbeat/task-wake confirmation must never gate teardown.** A missing/unwritable queue fails closed without falling through to Qt or `webbrowser` on Winlogon. Dashboard/diagnostic and explicitly interactive Settings links retain their separate direct route. Gmail authorization requested from the saver routes to interactive Settings rather than starting OAuth on the saver desktop.
+Ordinary screensaver Reddit, FEEDS, Gmail and Steam link actions do **not** launch a browser or spawn a helper from the
+saver desktop, regardless of whether the saver holds a SYSTEM or user token or Windows reports `SESSIONNAME=Console`.
+`core/windows/secure_url_launcher.py` durably queues the accepted HTTP/S target (or a FEEDS magnet link admitted by
+`core/feeds/magnet.py`, which the helper re-validates) in the existing ProgramData handoff and requests the canonical
+`SRPSS_RedditHelper` **interactive-only scheduled task** through `core/windows/reddit_helper_runtime.py`. **Successful
+queue admission owns handoff success and normal saver exit; helper heartbeat/task-wake confirmation must never gate
+teardown.** A missing/unwritable queue fails closed without falling through to Qt or `webbrowser` on Winlogon.
+Dashboard/diagnostic and explicitly interactive Settings links retain their separate direct route. Gmail authorization
+requested from the saver routes to interactive Settings rather than starting OAuth on the saver desktop.
 
-The existing user-desktop helper consumes only admitted queue work, waits for the session ticket to clear **and**, for `scr_click_` or Winlogon/Services URL entries with a known sender PID, for that saver process to exit before calling `os.startfile`. A present Explorer window is not evidence that the saver has exited. This is a finite defer in the existing helper queue loop, not an additional timer, per-widget launch owner, resident browser agent or a reason to restore retired task aliases/direct saver-child fallback. The shipped ProgramData helper executable must be rebuilt/deployed for changes in `helpers/reddit_helper_worker.py` to affect installed screensavers. The historical launch-authority record is `Docs/Historical_Bugs/R-02_Reddit_Helper_Link_Handoff.md`.
+The existing user-desktop helper consumes only admitted queue work, waits for the session ticket to clear **and**, for
+`scr_click_` or Winlogon/Services URL entries with a known sender PID, for that saver process to exit before calling
+`os.startfile`. A present Explorer window is not evidence that the saver has exited. This is a finite defer in the
+existing helper queue loop, not an additional timer, per-widget launch owner, resident browser agent or a reason to
+restore retired task aliases/direct saver-child fallback. The shipped ProgramData helper executable must be
+rebuilt/deployed for changes in `helpers/reddit_helper_worker.py` to affect installed screensavers. The historical
+launch-authority record is `Docs/Historical_Bugs/R-02_Reddit_Helper_Link_Handoff.md`.
 
 ## Guided Setup / Quick Start ownership
 
@@ -135,9 +161,10 @@ The existing user-desktop helper consumes only admitted queue work, waits for th
   existing popup; manual Quick Start reruns ignore it. Source readiness and staged wallpaper pool selection have one
   shared owner each (`core.sources.readiness`, `ui.wallpaper_pool_popup`). Provider/persistence semantics belong to
   `sources.rss.pools` and `Docs/Reference/Wallpaper_Pool_Selection.md`. The source-less close guard stays active.
-- `ui/onboarding` is a lazy Settings surface, not a runtime. No onboarding import or background hydration starts
-  a source, audio consumer, QML scene, polling timer or preview renderer. The Layout tab's Arrange bucket is lazy (built when it opens).
-  An open Arrange page measures widget sizes on detached family QML items (never a window or scene, no service).
+- `ui/onboarding` is a lazy Settings surface, not a runtime. No onboarding import or background hydration starts a
+  source, audio consumer, QML scene, polling timer or preview renderer. The Layout tab's Arrange bucket is lazy (built
+  when it opens). An open Arrange page measures widget sizes on detached family QML items (never a window or scene, no
+  service).
 - Account entry/actions require `core.windows.desktop_context.is_interactive_user_desktop()`. Unknown desktop fails
   closed. Shared account controllers validate before encrypted persistence and completions are page-lifetime fenced.
   No secret belongs to generic wizard state, preview fixtures or logs; browser handoff ownership is unchanged.
@@ -145,26 +172,26 @@ The existing user-desktop helper consumes only admitted queue work, waits for th
   Keep Changes commits it, Discard restores the previewed theme. Only in-page save actions (Save to Slot, account
   Save & Test, Import Settings) write straight through.
 - Arrange stages `CustomLayoutSession` and commits through `rendering.custom_layout_commit`, shared with Runtime Edit.
-  Its geometry has no second authority: sizes are each family's QML preferred size, measured through the adapter's
-  own `presentation_model` and card style; uncommitted placement is the presenter's anchor/stacking and
-  `DisplayManager`'s Media docking (`authored_layout_projection`). CUSTOM is global, so Apply after any placement
-  saves the whole canvas; viewing or a slot load commits nothing and Reset keeps a box authored.
-  Clock entries use the face the saver presents (`clock_geometry_variant`), and generation start resolves them
-  the same way (`resolve_quick_committed_entry`). Layout is Qt logical pixels; resolution text is the monitor's
-  device size. Guided Setup with exactly one display selected routes every widget onto it.
-  Measurement runs Qt's polish pass (render control, never shown) and Weather's steady state. Width/height
-  handles exist for every axis a widget has, the Visualizer included, with Runtime Edit's math and minimums;
-  children are carried, never shown. The single Visualizer appears only on the display the saver admits it on.
+  Its geometry has no second authority: sizes are each family's QML preferred size, measured through the adapter's own
+  `presentation_model` and card style; uncommitted placement is the presenter's anchor/stacking and `DisplayManager`'s
+  Media docking (`authored_layout_projection`). CUSTOM is global, so Apply after any placement saves the whole canvas;
+  viewing or a slot load commits nothing and Reset keeps a box authored. Clock entries use the face the saver presents
+  (`clock_geometry_variant`), and generation start resolves them the same way (`resolve_quick_committed_entry`). Layout
+  is Qt logical pixels; resolution text is the monitor's device size. Guided Setup with exactly one display selected
+  routes every widget onto it. Measurement runs Qt's polish pass (render control, never shown) and Weather's steady
+  state. Width/height handles exist for every axis a widget has, the Visualizer included, with Runtime Edit's math and
+  minimums; children are carried, never shown. The single Visualizer appears only on the display the saver admits it on.
   Arrange sizes exactly as Runtime Edit: uniform scale (`uniform_scale_geometry`, top-centre pivot, Edit's limits),
-  corner drag (`uniform_corner_drag_scale`, peer snap), wheel (`uniform_wheel_scale`), width/height
-  (`edge_resize_rect`) and the Visualizer's two-axis corner are the same functions, so one gesture saves one entry in
-  either editor. A never-placed card saves content-sized in both, and moves keep content-sized anchored placement;
-  any resize, and a Runtime Edit child edit, establishes explicit geometry. Leaving the Layout tab's Arrange with an
-  unapplied draft (closing Settings, another tab, Guided Setup) asks Apply/Discard/Stay first, as does leaving
-  Guided Setup's Arrange step with Back or Next. Guided Setup ends with Finish or Finish & Run (both save; Finish & Run
-  closes Settings asking to run, and a Settings-only launch continues into RUN in the same process). Child geometry and content rotation remain runtime operations. A declared
-  `content_extent_minimum_size` is the box the card really reflows into. Layout slots use the existing owner and require
-  an applied draft before Save. Static preview assets are authored offline and never generated by Settings.
+  corner drag (`uniform_corner_drag_scale`, peer snap), wheel (`uniform_wheel_scale`), width/height (`edge_resize_rect`)
+  and the Visualizer's two-axis corner are the same functions, so one gesture saves one entry in either editor. A
+  never-placed card saves content-sized in both, and moves keep content-sized anchored placement; any resize, and a
+  Runtime Edit child edit, establishes explicit geometry. Leaving the Layout tab's Arrange with an unapplied draft
+  (closing Settings, another tab, Guided Setup) asks Apply/Discard/Stay first, as does leaving Guided Setup's Arrange
+  step with Back or Next. Guided Setup ends with Finish or Finish & Run (both save; Finish & Run closes Settings asking
+  to run, and a Settings-only launch continues into RUN in the same process). Child geometry and content rotation remain
+  runtime operations. A declared `content_extent_minimum_size` is the box the card really reflows into. Layout slots use
+  the existing owner and require an applied draft before Save. Static preview assets are authored offline and never
+  generated by Settings.
 
 Product details and maintenance: `Docs/Reference/Guided_Setup.md`.
 
@@ -180,15 +207,18 @@ SettingsThemeSpec / strict .srtheme
 
 On the current frameless translucent Settings HWND, every material deliberately shares the AccentPolicy composition
 family. Acrylic = state 4 with theme native tint. Frosted, Mica and Smoked = state 4 with the material's own tint,
-derived from the authored one (`NativeBackdropStyle.native_tint`; not the DWM system backdrop). Glass = untinted
-state 3; semantic Qt RGBA surfaces own its visible colour/opacity. Off = state 0. Do not conflate AccentPolicy state 3 with the documented `DwmEnableBlurBehindWindow` API.
+derived from the authored one (`NativeBackdropStyle.native_tint`; not the DWM system backdrop). Glass = untinted state
+3; semantic Qt RGBA surfaces own its visible colour/opacity. Off = state 0. Do not conflate AccentPolicy state 3 with
+the documented `DwmEnableBlurBehindWindow` API.
 
 `themes/dark.qss` is physically deleted and is not a supported asset. Production Settings/tray code has no loader or
 reference for it: permanent narrow renderers own the surviving structure and `SettingsThemeSpec` remains the visual
 authority. The installed file-absent Windows/PySide acceptance matrix is complete. Do not restore a loader, duplicate
-the old monolith into another file/string, alter native backdrop/forged-edge geometry, or weaken theme failure semantics.
+the old monolith into another file/string, alter native backdrop/forged-edge geometry, or weaken theme failure
+semantics.
 
-Runtime Widget Themes are a separate semantic colour authority over retained Widget/runtime-overlay appearance. Theme identity and Settings-window backdrop material are deliberately separate:
+Runtime Widget Themes are a separate semantic colour authority over retained Widget/runtime-overlay appearance. Theme
+identity and Settings-window backdrop material are deliberately separate:
 
 ```text
 Widget Theme (.srwtheme schema v3)
@@ -225,39 +255,57 @@ missing members mean closed. Opening a bucket synchronously closes checked peers
 before revealing the new body; no timer, polling loop, animation owner or second persistence coordinator is permitted.
 
 Scope follows actual layout ownership: ordinary Widget pages coordinate their peer buckets; nested Steam card buckets
-coordinate with sibling Layout/Appearance/Content buckets without collapsing their parent card; Feeds nests
-one level deeper (News/Custom group -> card -> leaf), one open bucket per level; Visualizer Custom
-buckets keep one remembered open leaf (every mode is edited in its Studio; the body builds none today). The outer
-Visualizer Advanced / Technical disclosures, their Technical AGC/Transient leaves and the page's Bar Appearance / Rainbow
-rows are retired (7 Nov, AC-23): canonical defaults no longer declare them and the projection drops a stored profile's
-old members once.
+coordinate with sibling Layout/Appearance/Content buckets without collapsing their parent card; Feeds nests one level
+deeper (News/Custom group -> card -> leaf), one open bucket per level; Visualizer Custom buckets keep one remembered
+open leaf (every mode is edited in its Studio; the body builds none today). The outer Visualizer Advanced / Technical
+disclosures, their Technical AGC/Transient leaves and the page's Bar Appearance / Rainbow rows are retired (7 Nov,
+AC-23): canonical defaults no longer declare them and the projection drops a stored profile's old members once.
 Canonical defaults remain the identity/schema registry, so unknown bucket keys stay fail-loud even though persisted maps
-are sparse. Legacy full boolean maps normalize
-to one open winner per local scope and are rewritten sparsely on the next bucket interaction, not during Settings startup.
+are sparse. Legacy full boolean maps normalize to one open winner per local scope and are rewritten sparsely on the next
+bucket interaction, not during Settings startup.
 
-**Runtime -> Settings round-trip:** Settings reopens on the last top-level tab and its semantic subsection/builder (Widgets, Visualizers, Display, Transitions, Themes). Only the semantic selection persists; restored content is anchored at the top, never a replayed pixel scroll.
+**Runtime -> Settings round-trip:** Settings reopens on the last top-level tab and its semantic subsection/builder
+(Widgets, Visualizers, Display, Transitions, Themes). Only the semantic selection persists; restored content is anchored
+at the top, never a replayed pixel scroll.
 
 **Lazy Settings-section lifetime:** family body retirement invalidates queued/coalesced UI callbacks admitted by the old
-section generation and drops retained references to child QObjects before `deleteLater()`. Generic follow-up UI refreshes
-must validate the underlying C++ QObject before dereference and prune stale wrappers. Never keep hidden bodies alive, pump
-the event loop, add a retry timer, or special-case a family to avoid deleted-object failures.
+section generation and drops retained references to child QObjects before `deleteLater()`. Generic follow-up UI
+refreshes must validate the underlying C++ QObject before dereference and prune stale wrappers. Never keep hidden bodies
+alive, pump the event loop, add a retry timer, or special-case a family to avoid deleted-object failures.
 
-**Widget Theme palette precedence:** Widget Theme colours are the ordinary shared baseline. Explicit surviving specialized `widgets.<family>.*` colour values remain higher-precedence only where a genuine family-level authoring contract still exists; they are not silently reclassified as theme state. Branded Header Fill/Text/Border are **not** such family contracts anymore: Media/Gmail/Reddit/Steam resolve them through shared `header.*` semantics, with Header Fill exposed once in `Widgets -> General -> Style Overrides`. The Context Menu has no family override layer and takes Widget Theme palette values directly. A surviving specialized family swatch edit therefore does not create Widget Theme `Custom`; editing a Widget-Theme-owned shared value does.
+**Widget Theme palette precedence:** Widget Theme colours are the ordinary shared baseline. Explicit surviving
+specialized `widgets.<family>.*` colour values remain higher-precedence only where a genuine family-level authoring
+contract still exists; they are not silently reclassified as theme state. Branded Header Fill/Text/Border are **not**
+such family contracts anymore: Media/Gmail/Reddit/Steam resolve them through shared `header.*` semantics, with Header
+Fill exposed once in `Widgets -> General -> Style Overrides`. The Context Menu has no family override layer and takes
+Widget Theme palette values directly. A surviving specialized family swatch edit therefore does not create Widget Theme
+`Custom`; editing a Widget-Theme-owned shared value does.
 
-**Semantic visual-role contract (schema v3):** specialized decorative roles are sparse and inherit through one Qt-free resolver: intentional family override -> exact theme role -> shared semantic parent -> caller-supplied `local.*` current semantic value -> preserved current fallback. `local.*` tokens are runtime/presentation context only and must never serialize into `.srwtheme`, Custom or Settings. Default-valued compatibility fields act as implicit Inherit; only a genuinely changed *surviving specialized* family value is an explicit family override. Adding a role is therefore not permission to recolour Default Dark or to add a permanent visible Settings swatch. The ordinary shared authoring surface is `Widgets -> General -> Style Overrides`: Card Surface, Card Border and Header Fill edit Widget Theme state; Reset All Colours to Theme explicitly normalizes ordinary family colour/card-alpha compatibility overrides; Card Border Width is global geometry. Media Seek/Volume are examples of family controls that may remain because they are genuinely specialized. Do not recreate a Header Appearance palette or another Media/Steam/family-local theme cascade. Visualizer's specialised line/presentation system remains exempt from the generic decorative-stroke theme projection.
+**Semantic visual-role contract (schema v3):** specialized decorative roles are sparse and inherit through one Qt-free
+resolver: intentional family override -> exact theme role -> shared semantic parent -> caller-supplied `local.*` current
+semantic value -> preserved current fallback. `local.*` tokens are runtime/presentation context only and must never
+serialize into `.srwtheme`, Custom or Settings. Default-valued compatibility fields act as implicit Inherit; only a
+genuinely changed *surviving specialized* family value is an explicit family override. Adding a role is therefore not
+permission to recolour Default Dark or to add a permanent visible Settings swatch. The ordinary shared authoring surface
+is `Widgets -> General -> Style Overrides`: Card Surface, Card Border and Header Fill edit Widget Theme state; Reset All
+Colours to Theme explicitly normalizes ordinary family colour/card-alpha compatibility overrides; Card Border Width is
+global geometry. Media Seek/Volume are examples of family controls that may remain because they are genuinely
+specialized. Do not recreate a Header Appearance palette or another Media/Steam/family-local theme cascade. Visualizer's
+specialised line/presentation system remains exempt from the generic decorative-stroke theme projection.
 
 Manual editing of any Widget Theme-owned visual value has one separate deterministic contract: snapshot the complete
-currently resolved named Widget Theme into user-owned `Custom`, apply the edit to that snapshot, select `Custom`, and turn
-`Keep Synced` OFF. The installed/shipped `.srwtheme` remains immutable and all unedited resolved values survive the
+currently resolved named Widget Theme into user-owned `Custom`, apply the edit to that snapshot, select `Custom`, and
+turn `Keep Synced` OFF. The installed/shipped `.srwtheme` remains immutable and all unedited resolved values survive the
 transition. `Custom` is serialized in normal SRPSS Settings persistence rather than emitted as a `.srwtheme` file, so
 ordinary customization never needs write access to `%ProgramData%\SRPSS\themes\widgets`. Exporting/saving a real Widget
-Theme file is a separate explicit authoring operation. Do not create hidden per-property override inheritance. Re-enabling
-Keep Synced may reselect the linked named Widget Theme but must not destroy the saved Custom snapshot.
+Theme file is a separate explicit authoring operation. Do not create hidden per-property override inheritance.
+Re-enabling Keep Synced may reselect the linked named Widget Theme but must not destroy the saved Custom snapshot.
 
 `Keep Synced` defaults ON and links each Settings theme to an explicit mirrored Widget Theme; sync OFF permits
 independent GUI/runtime theme combinations. Matching names may help author theme packs, but runtime links use stable
-metadata/IDs rather than display-name heuristics. Widget catalogue display labels remove trailing Settings-only
-material tags (`[Glass]`, `[Acrylic]`, `[Frosted]`, `[Mica]`, `[Smoked]`) from Widget display names and Widget filenames while stable IDs and explicit Settings link IDs remain unchanged.
+metadata/IDs rather than display-name heuristics. Widget catalogue display labels remove trailing Settings-only material
+tags (`[Glass]`, `[Acrylic]`, `[Frosted]`, `[Mica]`, `[Smoked]`) from Widget display names and Widget filenames while
+stable IDs and explicit Settings link IDs remain unchanged.
 
 Theme storage uses one resolved root with a Widget child:
 
@@ -269,13 +317,13 @@ source/dev:       <repo-root>\themes
                   <repo-root>\themes\widgets
 ```
 
-Path resolution belongs to startup/build authority. Catalogues receive the resolved directory; they do not encode install
-paths into theme identity. Source/dev reads `<repo-root>/themes`; frozen/installed runtime reads only
-`%ProgramData%\SRPSS\themes` on Windows, with Widget Themes under its `widgets/` child. The normal and Dashboard installers own
-seeding/clean-replacing that curated ProgramData tree, just as they do the shared visualizer preset tree. Do not merge
-ProgramData and repository/onefile/app-local theme roots into one live catalogue or add a runtime bootstrap fallback.
-ProgramData theme files are catalogue assets, not the persistence location for automatic Custom state; `Custom` belongs
-to Settings persistence.
+Path resolution belongs to startup/build authority. Catalogues receive the resolved directory; they do not encode
+install paths into theme identity. Source/dev reads `<repo-root>/themes`; frozen/installed runtime reads only
+`%ProgramData%\SRPSS\themes` on Windows, with Widget Themes under its `widgets/` child. The normal and Dashboard
+installers own seeding/clean-replacing that curated ProgramData tree, just as they do the shared visualizer preset tree.
+Do not merge ProgramData and repository/onefile/app-local theme roots into one live catalogue or add a runtime bootstrap
+fallback. ProgramData theme files are catalogue assets, not the persistence location for automatic Custom state;
+`Custom` belongs to Settings persistence.
 
 On Linux the same shared-data authority resolves to the user's XDG data home, `SRPSS/themes`, with `widgets/`
 below it. Immutable DEB/AppImage launchers must deploy missing curated assets through the Linux packaging owner
@@ -284,7 +332,11 @@ existing catalogue. This is a deployment step, not a catalogue fallback; a faile
 Package installation must not seed root's home or write settings, and removing one profile must preserve peer/user
 data. The Linux plan owns implementation and per-format acceptance; this contract alone does not establish shipping.
 
-The retained Context Menu follows the selected Widget Theme palette because it lives in the Quick display scene; it never consumes the Settings QWidget theme/AccentPolicy backdrop directly. Its palette is projected once per display generation (alongside its global Card-shadow snapshot), not read on menu-open or per frame. Default Dark's context roles deliberately reproduce the accepted retained QML pixels before semantic replacement; optional indicator/arrow roles may inherit when sparser themes omit them.
+The retained Context Menu follows the selected Widget Theme palette because it lives in the Quick display scene; it
+never consumes the Settings QWidget theme/AccentPolicy backdrop directly. Its palette is projected once per display
+generation (alongside its global Card-shadow snapshot), not read on menu-open or per frame. Default Dark's context roles
+deliberately reproduce the accepted retained QML pixels before semantic replacement; optional indicator/arrow roles may
+inherit when sparser themes omit them.
 
 ## Production runtime chain
 
@@ -304,9 +356,9 @@ QuickDisplayRuntime
 component/cache infrastructure, not runtime-generation owner. Do not run old and Quick production runtime managers in
 parallel.
 
-Engine image processing consumes ordered immutable `DisplayProcessingDescriptor` values from `DisplayManager` and publishes
-GUI-materialized results back through a screen-identity-keyed manager/display-unit operation. It does not retain or inspect
-concrete QWidget/Quick presenter objects, compositor internals or private DPR fields.
+Engine image processing consumes ordered immutable `DisplayProcessingDescriptor` values from `DisplayManager` and
+publishes GUI-materialized results back through a screen-identity-keyed manager/display-unit operation. It does not
+retain or inspect concrete QWidget/Quick presenter objects, compositor internals or private DPR fields.
 
 ## Retired presentation owners
 
@@ -325,11 +377,18 @@ Historical code is not reference-protected merely because the product once neede
 
 ## Tooling authority
 
-Production runtime emits evidence; operator tooling consumes that evidence out of process unless a focused harness must explicitly construct a current owner. Production Python must not import `tools`/`scripts` analysis modules, and operator tooling must not restore deleted QWidget/GL/compositor/replay owners simply to preserve an old benchmark or parser. `tests/run_chunked.py` is the single test-profile authority; no secondary test-runner facade is retained.
+Production runtime emits evidence; operator tooling consumes that evidence out of process unless a focused harness must
+explicitly construct a current owner. Production Python must not import `tools`/`scripts` analysis modules, and operator
+tooling must not restore deleted QWidget/GL/compositor/replay owners simply to preserve an old benchmark or parser.
+`tests/run_chunked.py` is the single test-profile authority; no secondary test-runner facade is retained.
 
-Built-in PERF/usage/QML instrumentation is the primary runtime performance evidence. Retain an external parser/harness only when it answers a bounded question that current instrumentation/tests cannot answer more directly. Resource counters never authorize weakening Visualizer cadence, newest-state freshness, R-69 authored response, Media event ownership or R-63 black-flash protection.
+Built-in PERF/usage/QML instrumentation is the primary runtime performance evidence. Retain an external parser/harness
+only when it answers a bounded question that current instrumentation/tests cannot answer more directly. Resource
+counters never authorize weakening Visualizer cadence, newest-state freshness, R-69 authored response, Media event
+ownership or R-63 black-flash protection.
 
-Current tool disposition and deletion routing live in `Docs/Reference/Harness_Index.md`; production/tool boundary history is R-72.
+Current tool disposition and deletion routing live in `Docs/Reference/Harness_Index.md`; production/tool boundary
+history is R-72.
 
 ## Capability / ordinary enabled
 
@@ -346,9 +405,44 @@ A deactivated family remains deactivated even if a saved layout contained it.
 
 ## Network transports
 
-Every network request on the ThreadManager IO lane resolves its connection host through `core/network` before connecting: `bounded_request` (requests), `bounded_urlopen` (urllib), or `SocketInterrupt.create_connection` for a raw socket client (Gmail IMAP; it resolves through `resolve_bounded`). `socket.getaddrinfo` ignores socket timeouts and cannot be interrupted, so the lookup runs on a short-lived daemon thread with a 4 s deadline, at most eight in progress, cancelled by the family's own retirement fence (FEEDS job event, Reddit `shutdown_event`, Weather service/request fence, Gmail `should_cancel`, geocode pending query, wallpaper RSS shutdown check) and by the one-way process exit fence `close_network_admission()`, which the engine closes immediately before its thread-manager shutdown and `main` closes at process end. Steam requests are shared through request coordinators, so no single widget retirement cancels them; their deadline and the exit fence bound them. Redirects are followed one bounded hop at a time with the library's own semantics, a proxy's host is resolved when one applies, and a failed lookup surfaces as the library's own connection error. Without this, one stalled lookup pinned a worker of the four-worker lane, held the engine's 5 s exit wait and then kept the process alive (ThreadPoolExecutor workers are joined by the interpreter; the OS does not kill them). Direct-socket TLS (`bounded_urlopen`, the artwork transport's `http.client`, Gmail `imaplib`) uses the single verified process context `core.network.tls.verified_client_context()`. Without it, `imaplib` is unverified, and urllib builds a trust-store context per connection, which on Windows holds the GIL while it enumerates the certificate stores (R-98). `requests` keeps its library-owned context. Never add a raw `requests.get`/`Session.get`, `urlopen` or socket-client connect on the IO lane, never open direct-socket TLS without that shared context, and never answer a stall by weakening the exit barrier, extending timeouts, env flags or daemon pool threads. Headless bars: `tests/test_network_bounded_http.py`, `tests/test_network_dns_stall_families.py`, `tests/test_feed_dns_stall.py`, `tests/test_network_tls_context.py`.
+Every network request on the ThreadManager IO lane resolves its connection host through `core/network` before
+connecting: `bounded_request` (requests), `bounded_urlopen` (urllib), or `SocketInterrupt.create_connection` for a raw
+socket client (Gmail IMAP; it resolves through `resolve_bounded`). `socket.getaddrinfo` ignores socket timeouts and
+cannot be interrupted, so the lookup runs on a short-lived daemon thread with a 4 s deadline, at most eight in progress,
+cancelled by the family's own retirement fence (FEEDS job event, Reddit `shutdown_event`, Weather service/request fence,
+Gmail `should_cancel`, geocode pending query, wallpaper RSS shutdown check) and by the one-way process exit fence
+`close_network_admission()`, which the engine closes immediately before its thread-manager shutdown and `main` closes at
+process end. Steam requests are shared through request coordinators, so no single widget retirement cancels them; their
+deadline and the exit fence bound them. Redirects are followed one bounded hop at a time with the library's own
+semantics, a proxy's host is resolved when one applies, and a failed lookup surfaces as the library's own connection
+error. Without this, one stalled lookup pinned a worker of the four-worker lane, held the engine's 5 s exit wait and
+then kept the process alive (ThreadPoolExecutor workers are joined by the interpreter; the OS does not kill them).
+Direct-socket TLS (`bounded_urlopen`, the artwork transport's `http.client`, Gmail `imaplib`) uses the single verified
+process context `core.network.tls.verified_client_context()`. Without it, `imaplib` is unverified, and urllib builds a
+trust-store context per connection, which on Windows holds the GIL while it enumerates the certificate stores (R-98).
+`requests` keeps its library-owned context. Never add a raw `requests.get`/`Session.get`, `urlopen` or socket-client
+connect on the IO lane, never open direct-socket TLS without that shared context, and never answer a stall by weakening
+the exit barrier, extending timeouts, env flags or daemon pool threads. Headless bars:
+`tests/test_network_bounded_http.py`, `tests/test_network_dns_stall_families.py`, `tests/test_feed_dns_stall.py`,
+`tests/test_network_tls_context.py`.
 
-**Raw-socket sessions are interruptible (Gmail IMAP, 7 Nov 2026).** A blocking socket call (connect, TLS handshake, an `imaplib` read) cannot observe a cancellation predicate, so a slow server held the retiring generation's IO work and with it the display destruction barrier: the Settings barrier waited 6183 ms for an in-flight `LOGIN`. The worker thread owns every socket of a raw-socket session: `core.network.interruptible_socket.SocketInterrupt` connects non-blocking (bounded lookup) and runs TLS through an `SSLObject` over memory BIOs (`open_tls`; `InterruptibleIMAP4_SSL` is an `imaplib.IMAP4` over it), so connect, handshake and each read and write wait in `select` on the socket and the session's wake socket together, each step bounded by its own timeout (`IMAP_TIMEOUT`). Certificate and hostname checks are exactly the verified context's. The owner interrupts at retirement: the Gmail runtime owner registers one interrupt per fetch and per message action and `stop()` (hence `retire()`) interrupts them after advancing its request identities; the exit fence `close_network_admission()` interrupts every session still in flight. **Interrupting only signals** (a flag and one byte on the wake socket): the waiting worker raises `SocketInterrupted`, closes its own socket and the fetch settles as `GmailFetchCancelled` (never a published error). Never close or detach a descriptor from the interrupting thread: the freed handle number is reused at once while OpenSSL (or a C connect) still uses the old number, so the retiring reader could consume another connection's bytes. Thread ownership is unchanged (the fetch still runs on the generation's IO lane; AC-01/AC-13 manager scoping and the backend's requeue are untouched). Never answer a slow server with a longer barrier timeout. Bar: `tests/test_gmail_imap_interruptible.py` (loopback server that never answers `LOGIN` or the TLS handshake; the interrupting thread never closes the socket; a certificate for another host still fails).
+**Raw-socket sessions are interruptible (Gmail IMAP, 7 Nov 2026).** A blocking socket call (connect, TLS handshake, an
+`imaplib` read) cannot observe a cancellation predicate, so a slow server held the retiring generation's IO work and
+with it the display destruction barrier: the Settings barrier waited 6183 ms for an in-flight `LOGIN`. The worker thread
+owns every socket of a raw-socket session: `core.network.interruptible_socket.SocketInterrupt` connects non-blocking
+(bounded lookup) and runs TLS through an `SSLObject` over memory BIOs (`open_tls`; `InterruptibleIMAP4_SSL` is an
+`imaplib.IMAP4` over it), so connect, handshake and each read and write wait in `select` on the socket and the session's
+wake socket together, each step bounded by its own timeout (`IMAP_TIMEOUT`). Certificate and hostname checks are exactly
+the verified context's. The owner interrupts at retirement: the Gmail runtime owner registers one interrupt per fetch
+and per message action and `stop()` (hence `retire()`) interrupts them after advancing its request identities; the exit
+fence `close_network_admission()` interrupts every session still in flight. **Interrupting only signals** (a flag and
+one byte on the wake socket): the waiting worker raises `SocketInterrupted`, closes its own socket and the fetch settles
+as `GmailFetchCancelled` (never a published error). Never close or detach a descriptor from the interrupting thread: the
+freed handle number is reused at once while OpenSSL (or a C connect) still uses the old number, so the retiring reader
+could consume another connection's bytes. Thread ownership is unchanged (the fetch still runs on the generation's IO
+lane; AC-01/AC-13 manager scoping and the backend's requeue are untouched). Never answer a slow server with a longer
+barrier timeout. Bar: `tests/test_gmail_imap_interruptible.py` (loopback server that never answers `LOGIN` or the TLS
+handshake; the interrupting thread never closes the socket; a certificate for another host still fails).
 
 ## Import dormancy
 
@@ -367,7 +461,9 @@ provider/backend/runtime owner
 -> OverlayWidget shell
 ```
 
-Host owns item creation/retirement, display rect, family-authored root fade, independent generation startup gate and card style; not provider, persistence, SettingsManager, network or cadence. Family-local `fadeOpacity` is multiplied by `startupRevealOpacity`, so a lifecycle publication cannot bypass startup staging.
+Host owns item creation/retirement, display rect, family-authored root fade, independent generation startup gate and
+card style; not provider, persistence, SettingsManager, network or cadence. Family-local `fadeOpacity` is multiplied by
+`startupRevealOpacity`, so a lifecycle publication cannot bypass startup staging.
 
 | Family | Neutral/runtime owner | Presentation |
 | --- | --- | --- |
@@ -383,23 +479,62 @@ Host owns item creation/retirement, display rect, family-authored root fade, ind
 
 Presentation destruction does not automatically mean backend destruction; shared owners use real consumer cardinality.
 
-**Storage data root (2026-10-24):** settings are per profile; everything else is shared. `json_store.determine_storage_path` owns each profile's settings folder (`SRPSS` or `SRPSS_Dashboard`: the `settings_v3` owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one `SRPSS` folder for both canonical profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. Non-canonical profile names keep `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetches are not doubled. Because both builds may write the same files at once, data-root writers replace files atomically (`core/utils/atomic_files.py`; guard `tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the entire old `SRPSS_MC` directory when the new directory is absent; a conflict preserves both and selects Dashboard, and failures are logged and raised. Pre-rule Feeds snapshots from the former Media Center profile are adopted once by `core/feeds/mc_snapshot_bridge.py`. Do not reintroduce `detect_current_profile()` for data paths.
+**Storage data root (2026-10-24):** settings are per profile; everything else is shared.
+`json_store.determine_storage_path` owns each profile's settings folder (`SRPSS` or `SRPSS_Dashboard`: the `settings_v3`
+owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one `SRPSS` folder
+for both canonical profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend
+Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. Non-canonical profile names
+keep `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetches are not doubled. Because both builds
+may write the same files at once, data-root writers replace files atomically (`core/utils/atomic_files.py`; guard
+`tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the entire old `SRPSS_MC` directory when
+the new directory is absent; a conflict preserves both and selects Dashboard, and failures are logged and raised.
+Pre-rule Feeds snapshots from the former Media Center profile are adopted once by `core/feeds/mc_snapshot_bridge.py`. Do
+not reintroduce `detect_current_profile()` for data paths.
 
-**A settings publication means a change (AC-07, 7 Nov):** `SettingsManager` publishes (`settings_changed`, the per-key handlers, the engine's EventSystem bridge) only when the store's state moved: `set`, `set_section` / `set_widgets_map`, `remove` and the typed Visualizer writes compare `JsonSettingsStore.state_revision` around the mutation, and a write the store drops as unchanged publishes nothing. A first write of an explicit `None` is a change; a display section stays one transaction published after coherence; `'*'` resets and imports always publish. Owners never add per-caller equality guards. Bar: `tests/test_settings_unchanged_writes_do_not_publish.py`.
+**A settings publication means a change (AC-07, 7 Nov):** `SettingsManager` publishes (`settings_changed`, the per-key
+handlers, the engine's EventSystem bridge) only when the store's state moved: `set`, `set_section` / `set_widgets_map`,
+`remove` and the typed Visualizer writes compare `JsonSettingsStore.state_revision` around the mutation, and a write the
+store drops as unchanged publishes nothing. A first write of an explicit `None` is a change; a display section stays one
+transaction published after coherence; `'*'` resets and imports always publish. Owners never add per-caller equality
+guards. Bar: `tests/test_settings_unchanged_writes_do_not_publish.py`.
 
-**Isolated storage roots:** a `SettingsManager(storage_base_dir=...)` returns `StorageRoot(get_settings_dir())` from `get_storage_root()` (production managers return `None`). Any `core/settings/storage_paths` getter accepts it in place of a profile name and then resolves only inside that directory, never caching it as the process profile. Settings and Guided Setup Steam operations (connection status, save, disconnect, library refresh, recent-title/library hydration) and Guided Setup account hints all take this one reference, so isolated captures and tests cannot read or write the real profile. Bar: `tests/test_storage_root_isolation.py`.
+**Isolated storage roots:** a `SettingsManager(storage_base_dir=...)` returns `StorageRoot(get_settings_dir())` from
+`get_storage_root()` (production managers return `None`). Any `core/settings/storage_paths` getter accepts it in place
+of a profile name and then resolves only inside that directory, never caching it as the process profile. Settings and
+Guided Setup Steam operations (connection status, save, disconnect, library refresh, recent-title/library hydration) and
+Guided Setup account hints all take this one reference, so isolated captures and tests cannot read or write the real
+profile. Bar: `tests/test_storage_root_isolation.py`.
 
-**Reddit candidate reservoir:** each Reddit member keeps one persisted reservoir per subreddit identity (`<data root>/cache/reddit/<member>__<subreddit>_posts.json`, schema 2, recording its case-folded subreddit). `core/reddit_preparation.prepare_reddit_feed` merges every non-empty provider result (Arctic Shift, RSS, PullPush, public JSON or HTML) with the persisted reservoir and the accepted in-memory window *before* selecting the newest 25-post display window, so successive small batches accumulate. Posts never expire by age; the only bound is `REDDIT_RESERVOIR_CAPACITY`, which evicts oldest posts solely when newer valid posts arrive. Empty, filtered-empty, 403/429 and unavailable results write nothing and leave the reservoir, its freshness timestamp and the accepted window intact. A payload whose recorded identity differs (including the retired unidentified list format) is never attributed to another subreddit. Bars: `tests/test_reddit_preparation.py`, `tests/test_reddit_runtime.py`.
+**Reddit candidate reservoir:** each Reddit member keeps one persisted reservoir per subreddit identity
+(`<data root>/cache/reddit/<member>__<subreddit>_posts.json`, schema 2, recording its case-folded subreddit).
+`core/reddit_preparation.prepare_reddit_feed` merges every non-empty provider result (Arctic Shift, RSS, PullPush,
+public JSON or HTML) with the persisted reservoir and the accepted in-memory window *before* selecting the newest
+25-post display window, so successive small batches accumulate. Posts never expire by age; the only bound is
+`REDDIT_RESERVOIR_CAPACITY`, which evicts oldest posts solely when newer valid posts arrive. Empty, filtered-empty,
+403/429 and unavailable results write nothing and leave the reservoir, its freshness timestamp and the accepted window
+intact. A payload whose recorded identity differs (including the retired unidentified list format) is never attributed
+to another subreddit. Bars: `tests/test_reddit_preparation.py`, `tests/test_reddit_runtime.py`.
 
-**Scene-local accessory lane:** an ordinary retained widget may reserve presentation width beside its card through `OverlayWidget.rightAccessoryExtent/rightAccessoryContent` without creating a second retained root or geometry/lifecycle owner. The card occupies `authoredRoot.width - rightAccessoryExtent`; the accessory remains in the same root, display route and startup/family fades. Corner/wheel CUSTOM resize scales the whole root uniformly. A family-owned shared `content_extent` may reflow the card logical box without promoting the accessory into an independent widget; Media horizontal extent therefore leaves app-volume width unchanged, while vertical extent changes the common presentation height and the anchored volume-track length. The ordinary display-level card shadow binds the card-only visual width, not the accessory lane. Accessory content may own its own hit target and visual shadow, but not a second provider/model/poller/service or independent monitor. If a future accessory needs independently movable CUSTOM geometry, that requires an explicit new child-geometry contract rather than silently promoting this lane.
+**Scene-local accessory lane:** an ordinary retained widget may reserve presentation width beside its card through
+`OverlayWidget.rightAccessoryExtent/rightAccessoryContent` without creating a second retained root or geometry/lifecycle
+owner. The card occupies `authoredRoot.width - rightAccessoryExtent`; the accessory remains in the same root, display
+route and startup/family fades. Corner/wheel CUSTOM resize scales the whole root uniformly. A family-owned shared
+`content_extent` may reflow the card logical box without promoting the accessory into an independent widget; Media
+horizontal extent therefore leaves app-volume width unchanged, while vertical extent changes the common presentation
+height and the anchored volume-track length. The ordinary display-level card shadow binds the card-only visual width,
+not the accessory lane. Accessory content may own its own hit target and visual shadow, but not a second
+provider/model/poller/service or independent monitor. If a future accessory needs independently movable CUSTOM geometry,
+that requires an explicit new child-geometry contract rather than silently promoting this lane.
 
 ### Ordinary CUSTOM geometry / normalization
 
-`ordinary_uniform` is the default new-family contract: one authored outer rectangle, one session-owned uniform transform,
-shared 40% whole-card normalization floor and no family-local geometry persistence. Families with a proven presentation
-benefit may opt into the shared `content_extent_axes` descriptor/session/owner path. Side handles then mutate one logical content axis at constant uniform scale; an optional selected-parent diagonal corner may mutate both admitted content axes through the same owner; **square** corners/wheel remain whole-card uniform. Family models/QML may reflow presentation
-inside that box and may declare bounded logical direct-axis floors through shared policy, but may not create another
-placement solver, timer/debounce, Settings-backed geometry value or payload owner.
+`ordinary_uniform` is the default new-family contract: one authored outer rectangle, one session-owned uniform
+transform, shared 40% whole-card normalization floor and no family-local geometry persistence. Families with a proven
+presentation benefit may opt into the shared `content_extent_axes` descriptor/session/owner path. Side handles then
+mutate one logical content axis at constant uniform scale; an optional selected-parent diagonal corner may mutate both
+admitted content axes through the same owner; **square** corners/wheel remain whole-card uniform. Family models/QML may
+reflow presentation inside that box and may declare bounded logical direct-axis floors through shared policy, but may
+not create another placement solver, timer/debounce, Settings-backed geometry value or payload owner.
 
 Restore Size is shared edit infrastructure, not `restore_baseline()`: authored preferred geometry is retained separately
 from effective/committed CUSTOM geometry before CUSTOM payload hydration. Restore clears content extent, keeps current
@@ -407,17 +542,87 @@ X/Y/display, stays in CUSTOM and bypasses stacking/ordinary auto-fit/shrink. Onl
 cannot fit the owning display may receive uniform emergency reduction. CUSTOM side reflow must never overwrite the
 authored restore target.
 
-**Edit-only controls and bounded three-action undo:** the existing shared `CustomLayoutSession` remains the sole working parent/child geometry and payload owner. The retained edit overlay owns only selected-frame transient, default-locked child-handle visibility. Plain `L` during Edit and the existing 22 px lock glyph invoke the same toggle. Locking cancels any held child gesture before hiding handles; neither control changes the parent edit controls, child paint, ordinary widget enabled state, Settings, or the saved layout. The child-role observer remains alive while the chrome is locked.
+**Edit-only controls and bounded three-action undo:** the existing shared `CustomLayoutSession` remains the sole working
+parent/child geometry and payload owner. The retained edit overlay owns only selected-frame transient, default-locked
+child-handle visibility. Plain `L` during Edit and the existing 22 px lock glyph invoke the same toggle. Locking cancels
+any held child gesture before hiding handles; neither control changes the parent edit controls, child paint, ordinary
+widget enabled state, Settings, or the saved layout. The child-role observer remains alive while the chrome is locked.
 
-`Ctrl+Z` while Edit is active consumes one of **up to three completed Edit actions**, newest first, across all widgets in the shared Edit session. A drag counts once at release, not per pointer sample; an admitted wheel step, child flip, reset, or other discrete editor change counts once. Only state-changing completed actions enter the bounded history; the fourth-previous action is evicted. Each snapshot records values of the existing item, not a competing state model. Undo republishes through the shared session, never writes Settings, has no redo stack, and is disabled outside Edit and during an active pointer gesture. The entire history is cleared at Edit teardown. Plain `Z` retains its normal previous-image behaviour outside Edit. The lock toggle changes transient QML chrome only, so it is not an undoable geometry action. No extra polling, timer, per-frame work, persisted schema, or input owner is introduced.
+`Ctrl+Z` while Edit is active consumes one of **up to three completed Edit actions**, newest first, across all widgets
+in the shared Edit session. A drag counts once at release, not per pointer sample; an admitted wheel step, child flip,
+reset, or other discrete editor change counts once. Only state-changing completed actions enter the bounded history; the
+fourth-previous action is evicted. Each snapshot records values of the existing item, not a competing state model. Undo
+republishes through the shared session, never writes Settings, has no redo stack, and is disabled outside Edit and
+during an active pointer gesture. The entire history is cleared at Edit teardown. Plain `Z` retains its normal
+previous-image behaviour outside Edit. The lock toggle changes transient QML chrome only, so it is not an undoable
+geometry action. No extra polling, timer, per-frame work, persisted schema, or input owner is introduced.
 
-**Settings undo (separate from Edit undo).** Each Settings dialog owns one `SettingsUndo` (`ui/settings_undo.py`): `Ctrl+Z` undoes the most recent of up to 30 user edits across all its pages, `Ctrl+Y` / `Ctrl+Shift+Z` redoes. Edits are **user gestures only**: a slider drag, click or key step (every `NoWheelSlider`), a step on a Range/Triangle/Direction/scene mapper (`_VisualControl`), a node/notch/lane drag in the Spectrum and Dev Curve shape editors, a picked swatch colour, a Neon terrain stroke, a framed-camera gesture (offset and aim together). Values set by loading, presets or an undo itself are never recorded (`gesture_event` opens a gesture only on mouse/key input; a gesture an undo lands inside records nothing). Undo applies the old value the way a user edit does, so the page saves it and follows its normal rules (Custom switching and so on). Memory only, for that dialog: nothing persists. Text fields keep their native `Ctrl+Z` while focused; controls outside a Settings dialog record nothing. The terrain editor's own Undo/Redo buttons keep its local stroke stack.
+**Settings undo (separate from Edit undo).** Each Settings dialog owns one `SettingsUndo` (`ui/settings_undo.py`):
+`Ctrl+Z` undoes the most recent of up to 30 user edits across all its pages, `Ctrl+Y` / `Ctrl+Shift+Z` redoes. Edits are
+**user gestures only**: a slider drag, click or key step (every `NoWheelSlider`), a step on a
+Range/Triangle/Direction/scene mapper (`_VisualControl`), a node/notch/lane drag in the Spectrum and Dev Curve shape
+editors, a picked swatch colour, a Neon terrain stroke, a framed-camera gesture (offset and aim together). Values set by
+loading, presets or an undo itself are never recorded (`gesture_event` opens a gesture only on mouse/key input; a
+gesture an undo lands inside records nothing). Undo applies the old value the way a user edit does, so the page saves it
+and follows its normal rules (Custom switching and so on). Memory only, for that dialog: nothing persists. Text fields
+keep their native `Ctrl+Z` while focused; controls outside a Settings dialog record nothing. The terrain editor's own
+Undo/Redo buttons keep its local stroke stack.
 
-**Grouped repeated-child paint and Edit parity:** A representative Edit target for repeated content must match the painted geometry that its semantic role promises. Friend Pulse's representative row/avatar/name targets follow the first actual painted instance. System Stats has a deliberately different user-visible unit: one entire metric stack (all enabled cards and their gaps), plus its header and top separator. Its single group target must enclose the union of every enabled painted panel, not only the first card; each real card consumes the same `metric_panels` normalized geometry. Metric label/detail/value/accent/track positions and header-driven left/right orientation remain authored within each painted panel and have no overlapping Edit handles. Disabled metrics do not create an Edit role or a phantom stack. This grouping avoids per-row/per-metric Edit or persistence owners. Other families may retain first-instance representatives where that is the actual semantic user interaction. Stable roles do not disappear solely because content is temporarily hidden; readiness gates selected chrome. Qt scene gates must independently map the real painted target and selected Edit proxy after resize, flip, geometry edits and Edit teardown. Avoid normal-runtime scene scans, polling and new publication paths.
+**Grouped repeated-child paint and Edit parity:** A representative Edit target for repeated content must match the
+painted geometry that its semantic role promises. Friend Pulse's representative row/avatar/name targets follow the first
+actual painted instance. System Stats has a deliberately different user-visible unit: one entire metric stack (all
+enabled cards and their gaps), plus its header and top separator. Its single group target must enclose the union of
+every enabled painted panel, not only the first card; each real card consumes the same `metric_panels` normalized
+geometry. Metric label/detail/value/accent/track positions and header-driven left/right orientation remain authored
+within each painted panel and have no overlapping Edit handles. Disabled metrics do not create an Edit role or a phantom
+stack. This grouping avoids per-row/per-metric Edit or persistence owners. Other families may retain first-instance
+representatives where that is the actual semantic user interaction. Stable roles do not disappear solely because content
+is temporarily hidden; readiness gates selected chrome. Qt scene gates must independently map the real painted target
+and selected Edit proxy after resize, flip, geometry edits and Edit teardown. Avoid normal-runtime scene scans, polling
+and new publication paths.
 
-**Live normalization without semantic-role churn:** A `customEditableChildRoles` array describes semantic identity and retained paint targets only. It must not read content-driven authored/preferred width or height, provider availability or any moving child property: a new role array retires QML Repeater delegates and can sever an in-progress pointer gesture. For a dimension that genuinely varies, put the retained family object in `normalizationTarget` and read its bindable `childNormalizationWidth`/`childNormalizationHeight` on the selected Edit delegate. If a role deliberately uses a different axis baseline (Media's external volume), name the existing family-owned property via `normalizationWidthProperty`; never add a second offset or outer-layout authority. Clock's face-specific roles use its existing `preferredContentWidth`/`preferredContentHeight` through explicit read-property names, without subscribing the role list to changing text dimensions. Dense authored-baseline families (Friend Pulse, Achievement Pulse and Abandonment Issues) similarly use their existing `baseAuthoredWidth`/`baseAuthoredHeight` through named properties; Weather and System Stats expose their existing `childNormalizationWidth`/`childNormalizationHeight`. All of these values are read only on retained selected Edit delegates, never by the descriptor array. A Weather location/icon hide or a Steam roster/content change can temporarily disable a painted target but must not remove the semantic role itself. Existing explicit numeric normalization still works for static/test descriptors. Read fallback preferred extent only when there is no live family baseline. No normal-render listener, timer, model JSON stringify, scene scan, additional Settings write or sub-widget persistence is admitted. Retained Qt tests must check numeric normalization, *same delegate identity*, exact painted-target bounds and zero non-bindable/binding-loop warnings while live baselines change repeatedly.
+**Live normalization without semantic-role churn:** A `customEditableChildRoles` array describes semantic identity and
+retained paint targets only. It must not read content-driven authored/preferred width or height, provider availability
+or any moving child property: a new role array retires QML Repeater delegates and can sever an in-progress pointer
+gesture. For a dimension that genuinely varies, put the retained family object in `normalizationTarget` and read its
+bindable `childNormalizationWidth`/`childNormalizationHeight` on the selected Edit delegate. If a role deliberately uses
+a different axis baseline (Media's external volume), name the existing family-owned property via
+`normalizationWidthProperty`; never add a second offset or outer-layout authority. Clock's face-specific roles use its
+existing `preferredContentWidth`/`preferredContentHeight` through explicit read-property names, without subscribing the
+role list to changing text dimensions. Dense authored-baseline families (Friend Pulse, Achievement Pulse and Abandonment
+Issues) similarly use their existing `baseAuthoredWidth`/`baseAuthoredHeight` through named properties; Weather and
+System Stats expose their existing `childNormalizationWidth`/`childNormalizationHeight`. All of these values are read
+only on retained selected Edit delegates, never by the descriptor array. A Weather location/icon hide or a Steam
+roster/content change can temporarily disable a painted target but must not remove the semantic role itself. Existing
+explicit numeric normalization still works for static/test descriptors. Read fallback preferred extent only when there
+is no live family baseline. No normal-render listener, timer, model JSON stringify, scene scan, additional Settings
+write or sub-widget persistence is admitted. Retained Qt tests must check numeric normalization, *same delegate
+identity*, exact painted-target bounds and zero non-bindable/binding-loop warnings while live baselines change
+repeatedly.
 
-**Selected Edit painted-target geometry and semantic role identity:** A declared child role is a stable semantic identity even if its actual target has not yet loaded, becomes hidden, or switches among explicitly paired paint targets. Declare static roles unconditionally; resolve dynamic Repeater rows and alternate paint items only inside the retained selected Edit delegate. Readiness determines visible/editable chrome, not whether a role exists. Selected Edit bounds are derived from actual four-corner QQuickItem mapping through inherited item and QML transforms, ancestor clipping and visibility. QQuickItem.transform is a non-bindable list: never enumerate it in an active mapping binding. Instead, any family using QML Scale/Translate/Rotation on an Edit target or its ancestors declares a cheap bindable `customEditMappingDependency` on the transformed QQuickItem, derived from the **applied transform object properties** (such as a named `Translate.x/y` or `Scale.xScale/yScale`), not merely their input/model values. Source inputs can notify before the QML transform has updated, otherwise leaving Edit paint projection one change behind. The shared selected-Edit mapper observes that marker on the retained ancestor chain and continues to project the actual paint with `mapToItem()`. Clock's digital text and footer roles and its analogue face/footer roles use that same contract on their own applied transforms. The analogue face role keeps its centred transparent carrier, including its applied Scale origin, while actual face paint and mode-specific roles remain family-owned. Clock digital text remains unwrapped and uses a derived, uniform paint-only fit of its natural content stack when the existing owner supplies a compact X/Y outer rect; the intrinsic authored layout keeps scale 1 at or above natural size, so a narrow text item must never mask overwide ink or desynchronize its selected Edit proxy. This fit changes neither the persisted font-size/variant payload nor the analogue centre-owned face. The selected-Edit loader is the only observer of these signatures; the Clock ticker does not acquire an Edit subscriber. Inherited ordinary x/y/size/scale/rotation/visibility/clip remain observed directly; do not substitute a status label for a missing saved-role target. Intentionally transparent geometry carriers that represent separately painted content remain legal and must not be rejected solely by opacity. Family QML owns normal paint/reflow and independent child X/Y rails; the existing session owns edits, Undo, slots and Save. No second layout owner, generic scene scans, per-frame observer, polling, or per-pointer Settings writes.
+**Selected Edit painted-target geometry and semantic role identity:** A declared child role is a stable semantic
+identity even if its actual target has not yet loaded, becomes hidden, or switches among explicitly paired paint
+targets. Declare static roles unconditionally; resolve dynamic Repeater rows and alternate paint items only inside the
+retained selected Edit delegate. Readiness determines visible/editable chrome, not whether a role exists. Selected Edit
+bounds are derived from actual four-corner QQuickItem mapping through inherited item and QML transforms, ancestor
+clipping and visibility. QQuickItem.transform is a non-bindable list: never enumerate it in an active mapping binding.
+Instead, any family using QML Scale/Translate/Rotation on an Edit target or its ancestors declares a cheap bindable
+`customEditMappingDependency` on the transformed QQuickItem, derived from the **applied transform object properties**
+(such as a named `Translate.x/y` or `Scale.xScale/yScale`), not merely their input/model values. Source inputs can
+notify before the QML transform has updated, otherwise leaving Edit paint projection one change behind. The shared
+selected-Edit mapper observes that marker on the retained ancestor chain and continues to project the actual paint with
+`mapToItem()`. Clock's digital text and footer roles and its analogue face/footer roles use that same contract on their
+own applied transforms. The analogue face role keeps its centred transparent carrier, including its applied Scale
+origin, while actual face paint and mode-specific roles remain family-owned. Clock digital text remains unwrapped and
+uses a derived, uniform paint-only fit of its natural content stack when the existing owner supplies a compact X/Y outer
+rect; the intrinsic authored layout keeps scale 1 at or above natural size, so a narrow text item must never mask
+overwide ink or desynchronize its selected Edit proxy. This fit changes neither the persisted font-size/variant payload
+nor the analogue centre-owned face. The selected-Edit loader is the only observer of these signatures; the Clock ticker
+does not acquire an Edit subscriber. Inherited ordinary x/y/size/scale/rotation/visibility/clip remain observed
+directly; do not substitute a status label for a missing saved-role target. Intentionally transparent geometry carriers
+that represent separately painted content remain legal and must not be rejected solely by opacity. Family QML owns
+normal paint/reflow and independent child X/Y rails; the existing session owns edits, Undo, slots and Save. No second
+layout owner, generic scene scans, per-frame observer, polling, or per-pointer Settings writes.
 
 **Ordinary child containment and two-axis reflow:** Parent CUSTOM size/extent is
 controlled by the outer resize controls only; moving/resizing a child never
@@ -429,34 +634,96 @@ Flipped layouts retain the same compact-height, Save/reopen and Edit geometry
 contracts and may not alter text/image pixels or hide essential active-track
 controls. Authored size is a Restore target, not child-growth permission.
 
-**Dense Steam parent-growth negative control:** Achievement Pulse and Abandonment Issues intentionally expose `customEditableChildRequirementTarget: null`; their retired `customChildRequirement` QML object must not be restored to satisfy older tests. A user-authored parent `content_extent` may reposition an *unedited* child on its live right rail, but that movement does not create another outer-size request or alter `baseAuthoredWidth/Height`. Native regression tests must measure the current model's committed outer extent, actual painted child coordinates, and their stability across repeated event-loop settlement; inspecting a nonexistent child-requirement property is not a valid oracle. Test-owned QQuickItems attached to retained presentation hosts must be detached before host retirement or allowed to die with the host, never dereferenced after the parent is destroyed.
+**Dense Steam parent-growth negative control:** Achievement Pulse and Abandonment Issues intentionally expose
+`customEditableChildRequirementTarget: null`; their retired `customChildRequirement` QML object must not be restored to
+satisfy older tests. A user-authored parent `content_extent` may reposition an *unedited* child on its live right rail,
+but that movement does not create another outer-size request or alter `baseAuthoredWidth/Height`. Native regression
+tests must measure the current model's committed outer extent, actual painted child coordinates, and their stability
+across repeated event-loop settlement; inspecting a nonexistent child-requirement property is not a valid oracle.
+Test-owned QQuickItems attached to retained presentation hosts must be detached before host retirement or allowed to die
+with the host, never dereferenced after the parent is destroyed.
 
-**Retained refresh and inner-shadow parity:** A widget with an explicit refresh control (Games You Follow, Reddit/Reddit2, Gmail, or any FEEDS card) uses the existing bounded glyph target as its whole pointer/tap hitbox, semantic colour for its resting family identity, and a restrained bright-white active-hover cue plus pointing-hand cursor only while refresh is admitted and CUSTOM input is not capturing gestures. A family may use its existing outline or a small neutral-white surface wash; the affordance must not paint through adjacent text. This paint treatment may not alter the control's authored width/height, font size, header position, Edit target or network refresh ownership. Widgets with only a double-click-to-refresh gesture do not gain a new glyph. Ordinary card/header shadow ownership remains global. Small inner image/row/avatar contact shadows follow signed card-shadow offsets and enablement without new blurred image layers, shader passes, schedulers, or independent shadow settings; `ShadowedText` remains the signed text-shadow owner. A contact shadow is a subdued offset silhouette, not a second blurred card shadow.
+**Retained refresh and inner-shadow parity:** A widget with an explicit refresh control (Games You Follow,
+Reddit/Reddit2, Gmail, or any FEEDS card) uses the existing bounded glyph target as its whole pointer/tap hitbox,
+semantic colour for its resting family identity, and a restrained bright-white active-hover cue plus pointing-hand
+cursor only while refresh is admitted and CUSTOM input is not capturing gestures. A family may use its existing outline
+or a small neutral-white surface wash; the affordance must not paint through adjacent text. This paint treatment may not
+alter the control's authored width/height, font size, header position, Edit target or network refresh ownership. Widgets
+with only a double-click-to-refresh gesture do not gain a new glyph. Ordinary card/header shadow ownership remains
+global. Small inner image/row/avatar contact shadows follow signed card-shadow offsets and enablement without new
+blurred image layers, shader passes, schedulers, or independent shadow settings; `ShadowedText` remains the signed
+text-shadow owner. A contact shadow is a subdued offset silhouette, not a second blurred card shadow.
 
-**Clickable-affordance parity:** Single-click surfaces advertise the same interaction fact without replacing resting family semantics. Resting borders/separators keep their semantic theme colour at its authored opacity; an active clickable border, separator or emphasized text becomes **bright white** on hover so one widget family does not use accent-colour hover while another uses white. Text-dense Reddit, Gmail and FEEDS List rows use a restrained inset neutral foreground surface wash plus pointing-hand cursor and deliberately have **no row hover stroke**, because a compact row border can cross timestamp/title rails and read as content decoration; Reddit/Gmail separators and primary text brighten white instead. Grid/story/card surfaces may use their boundary outline, with FEEDS retaining full semantic colour at rest and white on hover. Friend Pulse exposes the same white hover cue on the exact clickable avatar/name or game text instead of pretending the whole row is one action. Achievement Pulse and Abandonment Issues artwork use the same full white hover outline while their resting artwork borders remain semantic. Control-strip gestures, especially Media seek, previous/play-pause/next, mute and volume, advertise clickability with pointer/opacity/scale/surface feedback only: do **not** add hover borders around seek or transport controls. All hover affordance is paint/input-event driven only and may not schedule source/cache/network work, publish geometry, create a timer/poll/thread, or acquire another interaction owner.
+**Clickable-affordance parity:** Single-click surfaces advertise the same interaction fact without replacing resting
+family semantics. Resting borders/separators keep their semantic theme colour at its authored opacity; an active
+clickable border, separator or emphasized text becomes **bright white** on hover so one widget family does not use
+accent-colour hover while another uses white. Text-dense Reddit, Gmail and FEEDS List rows use a restrained inset
+neutral foreground surface wash plus pointing-hand cursor and deliberately have **no row hover stroke**, because a
+compact row border can cross timestamp/title rails and read as content decoration; Reddit/Gmail separators and primary
+text brighten white instead. Grid/story/card surfaces may use their boundary outline, with FEEDS retaining full semantic
+colour at rest and white on hover. Friend Pulse exposes the same white hover cue on the exact clickable avatar/name or
+game text instead of pretending the whole row is one action. Achievement Pulse and Abandonment Issues artwork use the
+same full white hover outline while their resting artwork borders remain semantic. Control-strip gestures, especially
+Media seek, previous/play-pause/next, mute and volume, advertise clickability with pointer/opacity/scale/surface
+feedback only: do **not** add hover borders around seek or transport controls. All hover affordance is paint/input-event
+driven only and may not schedule source/cache/network work, publish geometry, create a timer/poll/thread, or acquire
+another interaction owner.
 
-**Rounded artwork frames:** Qt Quick `clip` is rectangular and ignores `radius`, so a rounded artwork/avatar frame never relies on it. The image is inset by the frame's outline stroke on a concentric `MultiEffect` mask (frame radius minus the inset) and the outline paints on top, so neither the image nor a thicker hover stroke can escape the frame or cover its outline (Achievement Pulse, Abandonment Issues, Media, Friend Pulse avatars, Games You Follow story/inline art, FEEDS art). `tests/test_qtquick_artwork_frame_containment.py` renders each and measures image pixels against the ideal rounded frame.
+**Rounded artwork frames:** Qt Quick `clip` is rectangular and ignores `radius`, so a rounded artwork/avatar frame never
+relies on it. The image is inset by the frame's outline stroke on a concentric `MultiEffect` mask (frame radius minus
+the inset) and the outline paints on top, so neither the image nor a thicker hover stroke can escape the frame or cover
+its outline (Achievement Pulse, Abandonment Issues, Media, Friend Pulse avatars, Games You Follow story/inline art,
+FEEDS art). `tests/test_qtquick_artwork_frame_containment.py` renders each and measures image pixels against the ideal
+rounded frame.
 
-**Widget line weight (not Visualizer):** every inner border, rule and separator goes through `OverlayWidget`'s scale-aware stroke helpers. An authored line under 2 px gains +0.5 px (0.5 px and finer) rising linearly to +1.5 px just under 2 px; 2 px and heavier keep their weight. Enlarging the card adds up to +2.5 px more (headers 1.25x that); shrinking never goes below the boosted baseline or 1 px. A child CUSTOM enlarges by geometry uses `scaleAwareChildStrokeWidth` with min(width scale, height scale). **Card Border Width is different:** `widgets.global.card_border_width_px` is one finished logical-pixel authority for every ordinary card and every framed Visualizer. Whole-card CUSTOM transforms inverse-compensate only that outer stroke, so a 4 px card border remains visibly 4 px rather than becoming family/scale dependent. Visualizer card radius is likewise visible chrome: framed modes keep the authored 8 px radius independent of visual-world scale and the canonical resolver derives the matching inner stencil radius. User-set Clock separator thickness and icon glyph strokes remain authored content and scale with their presentation.
+**Widget line weight (not Visualizer):** every inner border, rule and separator goes through `OverlayWidget`'s
+scale-aware stroke helpers. An authored line under 2 px gains +0.5 px (0.5 px and finer) rising linearly to +1.5 px just
+under 2 px; 2 px and heavier keep their weight. Enlarging the card adds up to +2.5 px more (headers 1.25x that);
+shrinking never goes below the boosted baseline or 1 px. A child CUSTOM enlarges by geometry uses
+`scaleAwareChildStrokeWidth` with min(width scale, height scale). **Card Border Width is different:**
+`widgets.global.card_border_width_px` is one finished logical-pixel authority for every ordinary card and every framed
+Visualizer. Whole-card CUSTOM transforms inverse-compensate only that outer stroke, so a 4 px card border remains
+visibly 4 px rather than becoming family/scale dependent. Visualizer card radius is likewise visible chrome: framed
+modes keep the authored 8 px radius independent of visual-world scale and the canonical resolver derives the matching
+inner stencil radius. User-set Clock separator thickness and icon glyph strokes remain authored content and scale with
+their presentation.
 
-**Family-local live rails:** Friend Pulse's unedited separator follows its existing live `authoredWidth`/content extent, while an explicitly edited `width_scale` multiplies that live span. The separator's own geometry cannot demand parent growth. Flipped Reddit reads `post title | age value (e.g. 01HR) | AGO`, with a compact title/time gap and no mirrored text or independently persisted post-row geometry. These are projections of existing family and normalized child values, not new ownership systems.
+**Family-local live rails:** Friend Pulse's unedited separator follows its existing live `authoredWidth`/content extent,
+while an explicitly edited `width_scale` multiplies that live span. The separator's own geometry cannot demand parent
+growth. Flipped Reddit reads `post title | age value (e.g. 01HR) | AGO`, with a compact title/time gap and no mirrored
+text or independently persisted post-row geometry. These are projections of existing family and normalized child values,
+not new ownership systems.
 
 ### Last-good cache / freshness
 
 For durable provider caches, freshness controls refresh admission and cached/stale labeling only. A coherent successful
-cache record remains usable indefinitely and is the preferred fallback after network/private/rate-limit/provider failure.
-Failed, malformed or stale-generation responses never overwrite/freshen last-good evidence. Deletion requires explicit
-user/account/cache reset, schema rejection/corruption, or a proven identity change. Do not substitute semantically
-different data simply because the intended source is stale; Games You Follow must not replace stale follows
+cache record remains usable indefinitely and is the preferred fallback after network/private/rate-limit/provider
+failure. Failed, malformed or stale-generation responses never overwrite/freshen last-good evidence. Deletion requires
+explicit user/account/cache reset, schema rejection/corruption, or a proven identity change. Do not substitute
+semantically different data simply because the intended source is stale; Games You Follow must not replace stale follows
 with owned/recent/wishlist games. Never improve apparent freshness by blanking stale-but-valid data.
 
 ### User-requested cache maintenance
 
-Widgets → General → Cache Maintenance deletes disk content from explicit, inspectable family targets, not currently retained presentation/model snapshots. The normal profile Steam target is the entire account-scoped `steam/cache/` subtree (including Games You Follow article/name metadata, general assets and `assets/news_inline`), **excluding user-authored Friend Pulse pin state** (`friend_pulse_pins.json` and its pending atomic write) even though that state lives inside the cache subtree. Steam credentials and credential metadata reside outside the cache target. RSS image files, data-root Reddit post reservoirs (`<data root>/cache/reddit`), FEEDS last-good snapshots, Weather provider/last-visible responses and Gmail message cache each have separate, narrow targets; settings, credentials, Reddit startup-gate markers and user-authored configuration are not part of those targets. The Settings control shows the resolved disk targets and reports *no matching files at those locations* instead of claiming visible/runtime caches are empty. A running owner can retain its data and write new cache files after a disk clear; stop the screensaver before requesting a durable disk reset, then restart the widgets. Do not add a second cache owner, synchronous widget-wide invalidation or provider rescan merely to make content disappear immediately on a still-live display.
+Widgets → General → Cache Maintenance deletes disk content from explicit, inspectable family targets, not currently
+retained presentation/model snapshots. The normal profile Steam target is the entire account-scoped `steam/cache/`
+subtree (including Games You Follow article/name metadata, general assets and `assets/news_inline`), **excluding
+user-authored Friend Pulse pin state** (`friend_pulse_pins.json` and its pending atomic write) even though that state
+lives inside the cache subtree. Steam credentials and credential metadata reside outside the cache target. RSS image
+files, data-root Reddit post reservoirs (`<data root>/cache/reddit`), FEEDS last-good snapshots, Weather
+provider/last-visible responses and Gmail message cache each have separate, narrow targets; settings, credentials,
+Reddit startup-gate markers and user-authored configuration are not part of those targets. The Settings control shows
+the resolved disk targets and reports *no matching files at those locations* instead of claiming visible/runtime caches
+are empty. A running owner can retain its data and write new cache files after a disk clear; stop the screensaver before
+requesting a durable disk reset, then restart the widgets. Do not add a second cache owner, synchronous widget-wide
+invalidation or provider rescan merely to make content disappear immediately on a still-live display.
 
 ### Startup composition
 
-**Physical status:** accepted in the current Quick runtime. The desktop -> first-wallpaper crossfade and coordinated Visualizer/widget startup reveal were physically validated after the startup-fade correction; later Settings/runtime replacement generations deliberately skip desktop recapture while retaining the independent startup gate. Preserve R-63 non-exact-cover/1 px overscan geometry throughout startup.
+**Physical status:** accepted in the current Quick runtime. The desktop -> first-wallpaper crossfade and coordinated
+Visualizer/widget startup reveal were physically validated after the startup-fade correction; later Settings/runtime
+replacement generations deliberately skip desktop recapture while retaining the independent startup gate. Preserve R-63
+non-exact-cover/1 px overscan geometry throughout startup.
 
 Cold application startup (runtime generation 0) has one ordered retained presentation contract:
 
@@ -470,42 +737,171 @@ hidden selected QScreen
    ordinary startupRevealOpacity + Visualizer startupRevealOpacity together
 ```
 
-The desktop snapshot is never queue/history/current-image semantic truth and is released by first-image finalization. Desktop staging is application-session-only: later Settings/runtime replacement generations must skip desktop recapture/crossfade, while the independent startup gate may still protect replacement presentation from early family content. The startup gate is independent of family/Visualizer authored fades. Ordinary-host startup-gate state is retained and applied before every newly created root joins the scene; any explicit initial family fade value is also projected before parenting, so a late/Steam-style root cannot flash at either QML default. Immediately before the synchronized reveal begins the coordinator re-projects the closed gate and refreshes its target count, covering roots completed during the desktop crossfade. Visualizer startup-gate state is likewise retained by its scene owner. Desktop capture is opt-in at the manager boundary and enabled only by the cold engine generation. Startup adds no recurring timer/pacer, transparent-window opacity ramp, cover surface, second scene, or repaint loop. A desktop-capture failure is loud and uses the explicit no-seed first-image path; it never creates a hidden fallback presenter.
+The desktop snapshot is never queue/history/current-image semantic truth and is released by first-image finalization.
+Desktop staging is application-session-only: later Settings/runtime replacement generations must skip desktop
+recapture/crossfade, while the independent startup gate may still protect replacement presentation from early family
+content. The startup gate is independent of family/Visualizer authored fades. Ordinary-host startup-gate state is
+retained and applied before every newly created root joins the scene; any explicit initial family fade value is also
+projected before parenting, so a late/Steam-style root cannot flash at either QML default. Immediately before the
+synchronized reveal begins the coordinator re-projects the closed gate and refreshes its target count, covering roots
+completed during the desktop crossfade. Visualizer startup-gate state is likewise retained by its scene owner. Desktop
+capture is opt-in at the manager boundary and enabled only by the cold engine generation. Startup adds no recurring
+timer/pacer, transparent-window opacity ramp, cover surface, second scene, or repaint loop. A desktop-capture failure is
+loud and uses the explicit no-seed first-image path; it never creates a hidden fallback presenter.
 
-**Multi-display reveal ownership.** A display is reveal-ready once its own first authored wallpaper has finished presenting (`_on_image_displayed`), its Quick readiness is presentable and has presented a frame, and its background has drawn a photo (`QuickSceneReadiness.background_drawn`: the native layer's content counted a draw, which the core does only with every texture in, or the degraded display's image node holds one), on both backends (`DisplayManager._startup_reveal_admits`, N5.2h). A presented frame alone may be black or the desktop and never reveals. The shared reveal waits for every selected display whose readiness has not failed. If at least one display is ready and another is not, one generation-fenced 6 s one-shot bounds the wait, loudly (`[STARTUP_REVEAL][FALLBACK]`). The shared 1800 ms fade drives only the displays that were ready when it started, which is all of them on an ordinary startup. A display outside that cohort, stalled or failed, keeps its widget and Visualizer gates at 0. When it becomes ready on its own it gets its own one-shot 1800 ms reveal from the same coordinator type, scoped to its gate. That reveal does not restart the shared fade or publish a second `startup_reveal_completed`, which belongs to the shared cohort. Late reveals retire with their generation; there is no poll or recurring timer. Bars: `tests/test_startup_reveal_stalled_display.py`.
+**Multi-display reveal ownership.** A display is reveal-ready once its own first authored wallpaper has finished
+presenting (`_on_image_displayed`), its Quick readiness is presentable and has presented a frame, and its background has
+drawn a photo (`QuickSceneReadiness.background_drawn`: the native layer's content counted a draw, which the core does
+only with every texture in, or the degraded display's image node holds one), on both backends
+(`DisplayManager._startup_reveal_admits`, N5.2h). A presented frame alone may be black or the desktop and never reveals.
+The shared reveal waits for every selected display whose readiness has not failed. If at least one display is ready and
+another is not, one generation-fenced 6 s one-shot bounds the wait, loudly (`[STARTUP_REVEAL][FALLBACK]`). The shared
+1800 ms fade drives only the displays that were ready when it started, which is all of them on an ordinary startup. A
+display outside that cohort, stalled or failed, keeps its widget and Visualizer gates at 0. When it becomes ready on its
+own it gets its own one-shot 1800 ms reveal from the same coordinator type, scoped to its gate. That reveal does not
+restart the shared fade or publish a second `startup_reveal_completed`, which belongs to the shared cohort. Late reveals
+retire with their generation; there is no poll or recurring timer. Bars: `tests/test_startup_reveal_stalled_display.py`.
 
-**No display shown is a failed start (7 Nov 2026).** `initialize_displays` shows the first selected display inside `_initialize_display` and staggers the rest onto later UI turns, so initialization succeeds while they are pending, and a partial show failure stays a success. When the last pending show of a startup generation fails and none was shown, `DisplayManager` emits `no_display_shown(generation)` once (event-driven, generation-fenced; a show failing inside `_initialize_display` is already its False result, so the engine ignores the edge while initializing). The engine ends it as a failed start through its lifecycle owner, `stop(exit_app=True, reason="no_display_shown")`: logged, torn down, and the application quit the normal way; no new exit path and never a windowless running engine. Bar: `tests/test_no_display_shown_failed_start.py`.
+**No display shown is a failed start (7 Nov 2026).** `initialize_displays` shows the first selected display inside
+`_initialize_display` and staggers the rest onto later UI turns, so initialization succeeds while they are pending, and
+a partial show failure stays a success. When the last pending show of a startup generation fails and none was shown,
+`DisplayManager` emits `no_display_shown(generation)` once (event-driven, generation-fenced; a show failing inside
+`_initialize_display` is already its False result, so the engine ignores the edge while initializing). The engine ends
+it as a failed start through its lifecycle owner, `stop(exit_app=True, reason="no_display_shown")`: logged, torn down,
+and the application quit the normal way; no new exit path and never a windowless running engine. Bar:
+`tests/test_no_display_shown_failed_start.py`.
 
 ### Runtime replacement and monitor topology
 
-Settings, CUSTOM Edit and monitor-topology replacements share one construction path: `engine_handlers._construct_and_start_replacement_runtime`. Its all-thread stack-dump window (`hang_watchdog`, label `replacement_to_reveal:<event>:generation=<n>`, 20 s) stays armed until the generation's coordinated reveal completes. It is closed by that reveal, by generation retirement, by construction failure, when the queue has no image, when the first-image retry is exhausted, or when no selected physical display is present. A stale edge cannot close a newer window, because disarm checks the label.
+Settings, CUSTOM Edit and monitor-topology replacements share one construction path:
+`engine_handlers._construct_and_start_replacement_runtime`. Its all-thread stack-dump window (`hang_watchdog`, label
+`replacement_to_reveal:<event>:generation=<n>`, 20 s) stays armed until the generation's coordinated reveal completes.
+It is closed by that reveal, by generation retirement, by construction failure, when the queue has no image, when the
+first-image retry is exhausted, or when no selected physical display is present. A stale edge cannot close a newer
+window, because disarm checks the label.
 
-**Display power** is owned by one process-scoped `core.display_power.DisplayPowerAuthority` on the engine (the only display-power listener; Windows `GUID_CONSOLE_DISPLAY_STATE` message-only window, Linux Mutter or explicit inert). Its coalesced, generation-numbered edges reach rotation, `DisplayManager.set_display_power` (each runtime's transition snap + `QuickFramePacer.power_suspended`, the Visualizer owner's park/release and warm resume) and `GlobalClockTicker`; it never hides, rebinds or rebuilds anything, and a generation built while off starts paused (`Docs/Architecture/Compositor_Architecture.md` → Display power). Bars: `tests/test_display_power.py`.
+**Display power** is owned by one process-scoped `core.display_power.DisplayPowerAuthority` on the engine (the only
+display-power listener; Windows `GUID_CONSOLE_DISPLAY_STATE` message-only window, Linux Mutter or explicit inert). Its
+coalesced, generation-numbered edges reach rotation, `DisplayManager.set_display_power` (each runtime's transition snap
++ `QuickFramePacer.power_suspended`, the Visualizer owner's park/release and warm resume) and `GlobalClockTicker`; it
+never hides, rebinds or rebuilds anything, and a generation built while off starts paused
+(`Docs/Architecture/Compositor_Architecture.md` → Display power). Bars: `tests/test_display_power.py`.
 
-**Application services** (state that must outlive display generations: SMP library, playback, queue) are owned by the engine's one `core.application_services.ApplicationServices` registry: created in `initialize`, untouched by every non-terminal stop, retired once by terminal shutdown after the display teardown and before the ThreadManager (the network fence first on the terminal stop path). Display and Settings dialog generations are admitted before they are built and **lease** services; the generation's teardown edge (`teardown_display_runtime`; the dialog's `cancel_scheduled_single_shots` edge) revokes its leases, never the service, and a retired generation can never lease again. Instances are created by the first lease while their capability is active (descriptors in `APPLICATION_SERVICE_CATALOG`, filtered by a launch-time product gate; Standard SRPSS declares none). A Settings-teardown failure retires live services, then exits (Spec.md → Lifecycle). Never a module-global service, a service owned by a `DisplayManager` or widget runtime, or a service tagging its delayed work with a generation. Bars: `tests/test_application_services.py`.
+**Application services** (state that must outlive display generations: SMP library, playback, queue) are owned by the
+engine's one `core.application_services.ApplicationServices` registry: created in `initialize`, untouched by every
+non-terminal stop, retired once by terminal shutdown after the display teardown and before the ThreadManager (the
+network fence first on the terminal stop path). Display and Settings dialog generations are admitted before they are
+built and **lease** services; the generation's teardown edge (`teardown_display_runtime`; the dialog's
+`cancel_scheduled_single_shots` edge) revokes its leases, never the service, and a retired generation can never lease
+again. Instances are created by the first lease while their capability is active (descriptors in
+`APPLICATION_SERVICE_CATALOG`, filtered by a launch-time product gate; Standard SRPSS declares none). A
+Settings-teardown failure retires live services, then exits (Spec.md → Lifecycle). Never a module-global service, a
+service owned by a `DisplayManager` or widget runtime, or a service tagging its delayed work with a generation. Bars:
+`tests/test_application_services.py`.
 
-A replacement generation has exactly one first-image admission owner. A monitor-topology rebuild replays the current image through the ordinary image-change owner, and `start(show_first_image=False)` schedules no parallel startup retry. Only a rejected replay hands the first image to the bounded startup retry, and it says so loudly (`[DISPLAY][FALLBACK]`). A work-area-only change (taskbar or app-bar) is not a topology change: the monitor signature excludes `availableGeometry`, and each window re-applies its bound screen geometry on that edge. Adding a monitor still rebuilds the whole generation, because screen indices shift and routing, Visualizer ownership and CUSTOM layout are generation-wide (R-96). Every application quit is queued through `engine.runtime_destruction.request_application_quit(reason)` (Guardrails § Lifecycle). Bars: `tests/test_monitor_replay_admission.py`, `tests/test_replacement_hang_window.py`, `tests/test_qtquick_monitor_wake_reconcile.py`, `tests/test_quit_request_render_thread_gil.py`.
+A replacement generation has exactly one first-image admission owner. A monitor-topology rebuild replays the current
+image through the ordinary image-change owner, and `start(show_first_image=False)` schedules no parallel startup retry.
+Only a rejected replay hands the first image to the bounded startup retry, and it says so loudly
+(`[DISPLAY][FALLBACK]`). A work-area-only change (taskbar or app-bar) is not a topology change: the monitor signature
+excludes `availableGeometry`, and each window re-applies its bound screen geometry on that edge. Adding a monitor still
+rebuilds the whole generation, because screen indices shift and routing, Visualizer ownership and CUSTOM layout are
+generation-wide (R-96). Every application quit is queued through
+`engine.runtime_destruction.request_application_quit(reason)` (Guardrails § Lifecycle). Bars:
+`tests/test_monitor_replay_admission.py`, `tests/test_replacement_hang_window.py`,
+`tests/test_qtquick_monitor_wake_reconcile.py`, `tests/test_quit_request_render_thread_gil.py`.
 
 ### Current feature admission and selected-Edit churn boundary
 
-- The implemented, independently enabled `system_audio_osd` (on by canonical default) consumes the shared GUI-apartment Core Audio source, not another endpoint, poll or Qt window. Media and OSD retain independent display admission; endpoint lifetime follows the combined live consumer count. One event-owned hide deadline/fade belongs to each active OSD presentation. See `Docs/Reference/System_Volume_OSD.md`.
-- The implemented default-off Games You Follow family retains the `steam_progress` identity. Only linked-account `GetGamesFollowed/v1` supplies membership; bounded per-game news is ranked newest-first from validated discovered results and kept in a profile-private last-good per-app cache. Initial complete coverage persists; ordinary maintenance advances a saved cursor by at most eight apps per session instead of redoing the full sweep. One generation-shared source/deadline serves displays, with a retained Qt model and stable grouped CUSTOM roles. A separate profile-private AppID metadata cache resolves followed-but-not-owned game names once from local caches or bounded worker-only Store lookups, preserving verified names indefinitely; each article inherits the associated game name independently of its headline. Missing or corrupt art must not suppress other valid art; one retained source admission projects valid local images and the Quick card uses a uniform image rail/placeholder for mixed availability. News-body Steam Clan image macros are parsed as up to three optional article thumbnails, with all recognized image-path tokens stripped from preview text, locally warmed in the existing source worker and projected only as local images. The private article action retains the validated Steam-supplied URL independently of the news GID; it never synthesizes a Store `/view/<GID>` route. App-bound Store/Community articles and Steam-owned source-supplied `/news/externalpost/<feed>/<GID>` redirects for syndicated news are admitted through narrow host/path/identity checks, not by accepting arbitrary publisher links. For a missing or unsupported article URL, the same accepted story remains clickable via its safe, explicitly app-bound Steam news index; neither the UI nor the backend invents a `/view/<GID>` article URL. The final action boundary revalidates the selected route. Steam managed asset and news-thumbnail caches have distinct per-profile count/byte budgets enforced on successful writes; no global app-wide cache ceiling is established. See `Docs/Reference/Steam_Games_You_Follow.md`.
-- The FEEDS family uses four fixed CUSTOM identities and six fixed NEWS category identities, all admitted through the same adapter, generated runtime descriptor, retained presentation and one card-parameterized Settings builder (`feeds_custom{N}_*` / `feeds_news_<category>_*` controls, one CUSTOM-lock scope per card). Every FEEDS card uses the shared `BrandedHeader` and established semantic header palette; publisher metadata is a separate small per-slot optional subtitle below the pill. Header alignment is the one widget-wide semantic orientation intent, so header/corner, refresh rail, Grid order, List artwork/text/age rails and overflow alignment mirror together without mirroring image pixels. Its configured-name monogram (with a small collision ordinal when live cards share an initial) is rasterized once per semantic config through a cached antialiased QPainter wireframe/segment renderer and supplied to QML as an immutable local data URI; there is no emoji/font-glyph, Canvas repaint, timer or file-cache owner. Feed documents are fetched through explicit timeout/byte/redirect limits (a website address resolves to its verified feed by bounded standards-based discovery, never per-site rules, stored beside the endpoint's last-good state), normalized from RSS/Atom/JSON Feed/JF2/h-feed documents into one model, and stored as atomic versioned last-good snapshots with persisted failure backoff. Image absence never invalidates an item. CUSTOM acquisition identity is the endpoint fingerprint, so identical active endpoints share one cache/source/cadence while each card keeps independent presentation; changing endpoints cannot display the prior endpoint's cache. One generation-scoped Feed family owner owns earliest-due scheduling, active leases and source-specific cancellation, on one family cadence (`widgets.feeds.refresh_minutes`, never per card): sources are never pulled early into a shared burst. Remote work is admitted as one source bundle at a time (network/parse refresh plus its optional artwork follow-on), followed by the event-driven inter-source cooldown defined in `Docs/Reference/Feeds.md` before another source may enter; manual refresh queues behind an occupied bundle and persisted failure backoff remains an absolute floor. Cache-only admission does not construct network transport until refresh is actually due. Optional artwork is one event-admitted, bounded local-cache batch in that same source bundle, not a second cadence. Feed-contained media candidates are deduplicated across stories by canonical URL identity and normalized image content before presentation; List and Grid admit local artwork per stable story identity while an image-less story uses its authored text-only row/card, and Compact remains text-only. Retained QML owns no timer, network or remote image source, and renders every feed string as `Text.PlainText` (a publisher's `<canvas>` stays text; no markup can load an image). Max Items is a ceiling and presentation paints only complete rows/cells that fit. Every FEEDS card participates in the shared independent X/Y `content_extent` Edit contract and the shared stable CUSTOM-child geometry contract (`header`, `refresh`, `articles` group, repeated `artwork`, `overflow`); volatile article IDs are never child persistence keys. The one `artwork` role supplies common freeform geometry to repeated List/Grid image paint and its Edit proxy targets the first actually admitted local image, avoiding per-story persistence churn. Hover/reflow/child editing perform no feed/image I/O. `--feeds` owns focused diagnostic INFO/DEBUG in `screensaver_feeds.log`. A NEWS card holds one ordinary lease per selected publisher on the same family owner (stable provider cache identity with endpoint migration, never URL identity) and publishes a pure newest-first merge: exact story-URL deduplication only, publisher attribution on every row, and a failed publisher never blanks the healthy ones. Artwork is warmed only for the leading stories an active card can show (its item limit). See `Docs/Reference/Feeds.md`.
-- A selected child role is stable identity, not an array of changing normalization/visibility facts. Its selected-only delegate observes named live family normalization and applied QML transform dependencies; it compares **actual clipped paint** to Edit bounds without non-bindable transform-list reads. Child snap guides are retained per axis. Parent extent cannot be republished by child occupancy. See the authoring guide and historical R-88 for failure modes and test-oracle cautions.
+- The implemented, independently enabled `system_audio_osd` (on by canonical default) consumes the shared GUI-apartment
+  Core Audio source, not another endpoint, poll or Qt window. Media and OSD retain independent display admission;
+  endpoint lifetime follows the combined live consumer count. One event-owned hide deadline/fade belongs to each active
+  OSD presentation. See `Docs/Reference/System_Volume_OSD.md`.
+- The implemented default-off Games You Follow family retains the `steam_progress` identity. Only linked-account
+  `GetGamesFollowed/v1` supplies membership; bounded per-game news is ranked newest-first from validated discovered
+  results and kept in a profile-private last-good per-app cache. Initial complete coverage persists; ordinary
+  maintenance advances a saved cursor by at most eight apps per session instead of redoing the full sweep. One
+  generation-shared source/deadline serves displays, with a retained Qt model and stable grouped CUSTOM roles. A
+  separate profile-private AppID metadata cache resolves followed-but-not-owned game names once from local caches or
+  bounded worker-only Store lookups, preserving verified names indefinitely; each article inherits the associated game
+  name independently of its headline. Missing or corrupt art must not suppress other valid art; one retained source
+  admission projects valid local images and the Quick card uses a uniform image rail/placeholder for mixed availability.
+  News-body Steam Clan image macros are parsed as up to three optional article thumbnails, with all recognized
+  image-path tokens stripped from preview text, locally warmed in the existing source worker and projected only as local
+  images. The private article action retains the validated Steam-supplied URL independently of the news GID; it never
+  synthesizes a Store `/view/<GID>` route. App-bound Store/Community articles and Steam-owned source-supplied
+  `/news/externalpost/<feed>/<GID>` redirects for syndicated news are admitted through narrow host/path/identity checks,
+  not by accepting arbitrary publisher links. For a missing or unsupported article URL, the same accepted story remains
+  clickable via its safe, explicitly app-bound Steam news index; neither the UI nor the backend invents a `/view/<GID>`
+  article URL. The final action boundary revalidates the selected route. Steam managed asset and news-thumbnail caches
+  have distinct per-profile count/byte budgets enforced on successful writes; no global app-wide cache ceiling is
+  established. See `Docs/Reference/Steam_Games_You_Follow.md`.
+- The FEEDS family uses four fixed CUSTOM identities and six fixed NEWS category identities, all admitted through the
+  same adapter, generated runtime descriptor, retained presentation and one card-parameterized Settings builder
+  (`feeds_custom{N}_*` / `feeds_news_<category>_*` controls, one CUSTOM-lock scope per card). Every FEEDS card uses the
+  shared `BrandedHeader` and established semantic header palette; publisher metadata is a separate small per-slot
+  optional subtitle below the pill. Header alignment is the one widget-wide semantic orientation intent, so
+  header/corner, refresh rail, Grid order, List artwork/text/age rails and overflow alignment mirror together without
+  mirroring image pixels. Its configured-name monogram (with a small collision ordinal when live cards share an initial)
+  is rasterized once per semantic config through a cached antialiased QPainter wireframe/segment renderer and supplied
+  to QML as an immutable local data URI; there is no emoji/font-glyph, Canvas repaint, timer or file-cache owner. Feed
+  documents are fetched through explicit timeout/byte/redirect limits (a website address resolves to its verified feed
+  by bounded standards-based discovery, never per-site rules, stored beside the endpoint's last-good state), normalized
+  from RSS/Atom/JSON Feed/JF2/h-feed documents into one model, and stored as atomic versioned last-good snapshots with
+  persisted failure backoff. Image absence never invalidates an item. CUSTOM acquisition identity is the endpoint
+  fingerprint, so identical active endpoints share one cache/source/cadence while each card keeps independent
+  presentation; changing endpoints cannot display the prior endpoint's cache. One generation-scoped Feed family owner
+  owns earliest-due scheduling, active leases and source-specific cancellation, on one family cadence
+  (`widgets.feeds.refresh_minutes`, never per card): sources are never pulled early into a shared burst. Remote work is
+  admitted as one source bundle at a time (network/parse refresh plus its optional artwork follow-on), followed by the
+  event-driven inter-source cooldown defined in `Docs/Reference/Feeds.md` before another source may enter; manual
+  refresh queues behind an occupied bundle and persisted failure backoff remains an absolute floor. Cache-only admission
+  does not construct network transport until refresh is actually due. Optional artwork is one event-admitted, bounded
+  local-cache batch in that same source bundle, not a second cadence. Feed-contained media candidates are deduplicated
+  across stories by canonical URL identity and normalized image content before presentation; List and Grid admit local
+  artwork per stable story identity while an image-less story uses its authored text-only row/card, and Compact remains
+  text-only. Retained QML owns no timer, network or remote image source, and renders every feed string as
+  `Text.PlainText` (a publisher's `<canvas>` stays text; no markup can load an image). Max Items is a ceiling and
+  presentation paints only complete rows/cells that fit. Every FEEDS card participates in the shared independent X/Y
+  `content_extent` Edit contract and the shared stable CUSTOM-child geometry contract (`header`, `refresh`, `articles`
+  group, repeated `artwork`, `overflow`); volatile article IDs are never child persistence keys. The one `artwork` role
+  supplies common freeform geometry to repeated List/Grid image paint and its Edit proxy targets the first actually
+  admitted local image, avoiding per-story persistence churn. Hover/reflow/child editing perform no feed/image I/O.
+  `--feeds` owns focused diagnostic INFO/DEBUG in `screensaver_feeds.log`. A NEWS card holds one ordinary lease per
+  selected publisher on the same family owner (stable provider cache identity with endpoint migration, never URL
+  identity) and publishes a pure newest-first merge: exact story-URL deduplication only, publisher attribution on every
+  row, and a failed publisher never blanks the healthy ones. Artwork is warmed only for the leading stories an active
+  card can show (its item limit). See `Docs/Reference/Feeds.md`.
+- A selected child role is stable identity, not an array of changing normalization/visibility facts. Its selected-only
+  delegate observes named live family normalization and applied QML transform dependencies; it compares **actual clipped
+  paint** to Edit bounds without non-bindable transform-list reads. Child snap guides are retained per axis. Parent
+  extent cannot be republished by child occupancy. See the authoring guide and historical R-88 for failure modes and
+  test-oracle cautions.
 
 ## Actions / images
 
-**Ban Image admission (context menu → Images).** Context selection is a per-display action; `ScreensaverEngine` binds it to the profile's `ImageBanStore` (`core/sources/image_bans.py`). Its canonical local-original-path or stable remote URL SHA-256 identities persist as empty hashed sentinels. `.active` skips loading the index entirely when there are no bans. When bans exist, sentinel **filenames** are enumerated once on construction into a process-local set (no per-candidate filesystem access). `ImageQueue` holds original source metadata separately from *eligible* local/RSS/combined queues, which are indexed only on source hydration and explicit ban/clear actions; subsequent Next/Peek/Preview/Wrap operate on eligible members alone. A normal image selection never checks a ban predicate or retries banned entries, even if nearly all sources are banned. Explicit Ban Image persists membership before queue reindex; Clear Image Bans removes the persistent sentinels and restores eligible queue membership without asking source providers to rescan. History and per-display/worker admission also reject banned metadata against the same in-memory set. No timer, Settings blacklist, GPU pass, source-provider sweep or per-display store; memory is proportional to ban count, and startup/explicit indexing is bounded by existing ban/source counts. In-flight transitions defer requested advance to the existing completion event. Windows Qt and physical acceptance remain tracked in `Current_Plan.md`.
+**Ban Image admission (context menu → Images).** Context selection is a per-display action; `ScreensaverEngine` binds it
+to the profile's `ImageBanStore` (`core/sources/image_bans.py`). Its canonical local-original-path or stable remote URL
+SHA-256 identities persist as empty hashed sentinels. `.active` skips loading the index entirely when there are no bans.
+When bans exist, sentinel **filenames** are enumerated once on construction into a process-local set (no per-candidate
+filesystem access). `ImageQueue` holds original source metadata separately from *eligible* local/RSS/combined queues,
+which are indexed only on source hydration and explicit ban/clear actions; subsequent Next/Peek/Preview/Wrap operate on
+eligible members alone. A normal image selection never checks a ban predicate or retries banned entries, even if nearly
+all sources are banned. Explicit Ban Image persists membership before queue reindex; Clear Image Bans removes the
+persistent sentinels and restores eligible queue membership without asking source providers to rescan. History and
+per-display/worker admission also reject banned metadata against the same in-memory set. No timer, Settings blacklist,
+GPU pass, source-provider sweep or per-display store; memory is proportional to ban count, and startup/explicit indexing
+is bounded by existing ban/source counts. In-flight transitions defer requested advance to the existing completion
+event. Windows Qt and physical acceptance remain tracked in `Current_Plan.md`.
 
 Widget interaction glow: `InputSettings` -> `DisplayManager._configure_quick_auxiliary` resolves the shared optional
 colour through `ui.widget_glow_style` (`card.border` inheritance) plus the canonical 0-100% intensity scalar -> existing
 Quick input snapshot/scene-generation gate -> ordinary host -> `OverlayWidget`/`WidgetInteractionGlow`. The input owner
 observes discrete presses without intercepting family actions; the host turns each admitted press into one last-clicked
-ordinary-card boolean target (or clears it on empty space), while the shell observes hover edges. Hover/click fade toward
-their state on entry/selection and remain settled until that state changes, at which point they fade gently out.
+ordinary-card boolean target (or clears it on empty space), while the shell observes hover edges. Hover/click fade
+toward their state on entry/selection and remain settled until that state changes, at which point they fade gently out.
 `cardShellEnabled` is the common eligibility gate: shell-less ordinary widgets and frameless Visualizer modes are not
-hover/click glow targets and cannot emit Jedi Mode through this interaction feature; removing a shell clears click state.
-One lazy shader and finite edge-triggered animations own pixels only; no recurring cadence exists.
+hover/click glow targets and cannot emit Jedi Mode through this interaction feature; removing a shell clears click
+state. One lazy shader and finite edge-triggered animations own pixels only; no recurring cadence exists.
 
 ```text
 QML semantic action -> Python admission/action owner -> business side effect -> accepted state -> presentation
@@ -554,10 +950,10 @@ Candidate replacement also uses the captured queue, so a retiring worker cannot 
 work already in flight; explicit Previous navigation continues to replay the bounded viewing history, which source
 edits do not purge. Such a newly requested replay belongs to the queue current at its admission.
 
-The wallpaper RSS pool index remains owned by `sources/rss/cache.py`. Each save makes one unique exclusive temporary-file
-creation in its canonical state directory and atomically replaces the index. A filesystem failure logs immediately,
-preserves the last-good index and removes an owned incomplete temporary file; it never retries denied writes or changes
-storage paths. This keeps cache durability failure bounded during startup (R-107).
+The wallpaper RSS pool index remains owned by `sources/rss/cache.py`. Each save makes one unique exclusive
+temporary-file creation in its canonical state directory and atomically replaces the index. A filesystem failure logs
+immediately, preserves the last-good index and removes an owned incomplete temporary file; it never retries denied
+writes or changes storage paths. This keeps cache durability failure bounded during startup (R-107).
 
 Overlapping RSS coordinators commit only rows changed since their own load/successful save. Unchanged stale rows cannot
 overwrite a successor's metadata; a conflicting disk row wins with a warning. Retirement deltas and unrelated rejected
@@ -570,59 +966,100 @@ metadata with a warning. No network request, image probe or worker join occurs i
 final commit succeeds; a failed or exceptional final commit ends in `ERROR`, never a successful completion log.
 Transport/pass-lock release still runs, and valid acquired images remain usable independently of index durability.
 
-The image cache (`utils/image_cache.py`, bounded by `cache.max_items`/`cache.max_memory_mb`) holds speculative display-ready derivatives until a display consumes them. The parent has no speculative raw-decode producer or Qt scaling path.
+The image cache (`utils/image_cache.py`, bounded by `cache.max_items`/`cache.max_memory_mb`) holds speculative
+display-ready derivatives until a display consumes them. The parent has no speculative raw-decode producer or Qt scaling
+path.
 
-The foreground reader and speculative response listener share this cache's short-lived RLock. Membership, LRU order, byte-budget accounting, near-future protection and eviction decisions remain atomic. **Logging and `QImage` last-reference retirement never belong inside this lock.** Evicted/replaced/cleared image references remain temporarily owned until the mutex is released, then retire on the originating thread. Instrumentation cannot hold the cache mutex across formatting/file handlers, and evicting a large derivative must not cause another image selection to wait for its destruction. This changes neither the image owner, budget, protected-key preference nor producer/consumer topology.
+The foreground reader and speculative response listener share this cache's short-lived RLock. Membership, LRU order,
+byte-budget accounting, near-future protection and eviction decisions remain atomic. **Logging and `QImage`
+last-reference retirement never belong inside this lock.** Evicted/replaced/cleared image references remain temporarily
+owned until the mutex is released, then retire on the originating thread. Instrumentation cannot hold the cache mutex
+across formatting/file handlers, and evicting a large derivative must not cause another image selection to wait for its
+destruction. This changes neither the image owner, budget, protected-key preference nor producer/consumer topology.
 
-Startup ownership: the dedicated speculative worker may be started with the foreground worker, but **must not start scaled lookahead batches during initial foreground image admission**. The existing per-generation `authoritative_first_frames_ready` event (all selected displays, including staggered handoff) triggers the one bounded idle reseed; transition-complete already provides the other idle reseed. This applies to cold starts and replacement generations. Do not reinstate eager prefetch from `ScreensaverEngine.initialize()`, create a rescue timer, drop an entire display's lookahead, or weaken R-82 pending-derivative liveness.
+Startup ownership: the dedicated speculative worker may be started with the foreground worker, but **must not start
+scaled lookahead batches during initial foreground image admission**. The existing per-generation
+`authoritative_first_frames_ready` event (all selected displays, including staggered handoff) triggers the one bounded
+idle reseed; transition-complete already provides the other idle reseed. This applies to cold starts and replacement
+generations. Do not reinstate eager prefetch from `ScreensaverEngine.initialize()`, create a rescue timer, drop an
+entire display's lookahead, or weaken R-82 pending-derivative liveness.
 
-Prefetch source batches are serialized with bounded existing-ThreadManager spacing, distinct from ordinary multi-display transition separation and the short first-image show stagger. Generation and retirement checks must prevent delayed callbacks from resurrecting a retired source or batch; no new periodic owner is permitted. A speculative batch already admitted may finish normally, but the next source-batch pump must check the foreground batch’s scalar admission state (including delayed sibling-display handoffs) and retain queued intents instead of starting another source while foreground/transition work is pending. The existing final-display completion/idle reseed must resume that queue without polling, clearing valid derivatives, or resetting lookahead depth.
+Prefetch source batches are serialized with bounded existing-ThreadManager spacing, distinct from ordinary multi-display
+transition separation and the short first-image show stagger. Generation and retirement checks must prevent delayed
+callbacks from resurrecting a retired source or batch; no new periodic owner is permitted. A speculative batch already
+admitted may finish normally, but the next source-batch pump must check the foreground batch’s scalar admission state
+(including delayed sibling-display handoffs) and retain queued intents instead of starting another source while
+foreground/transition work is pending. The existing final-display completion/idle reseed must resume that queue without
+polling, clearing valid derivatives, or resetting lookahead depth.
 
-`engine.image_pipeline.build_image_prefetcher` is the single construction authority for engine bootstrap and source reinitialisation. `ImagePrefetcher` owns bounded per-source derivative intents, generation fencing and the post-transition cooldown. Each admitted source batch decodes once in the existing `IMAGE_PREFETCH` worker role and computes all planned derivatives there, byte-identical to the foreground branch for the same resolved request. Smooth without sharpening uses `AsyncImageProcessor` in both roles; Hamming, Lanczos and sharpened requests use shared opaque-RGB Pillow mechanics in `rendering/image_quality.py`. Its source image retires at batch end. The foreground `IMAGE` worker retains its separate requested-image queue; the speculative process remains lower priority. Selected quality never disables lookahead. `Docs/Reference/Image_Quality.md` owns the filter and processing details.
+`engine.image_pipeline.build_image_prefetcher` is the single construction authority for engine bootstrap and source
+reinitialisation. `ImagePrefetcher` owns bounded per-source derivative intents, generation fencing and the
+post-transition cooldown. Each admitted source batch decodes once in the existing `IMAGE_PREFETCH` worker role and
+computes all planned derivatives there, byte-identical to the foreground branch for the same resolved request. Smooth
+without sharpening uses `AsyncImageProcessor` in both roles; Hamming, Lanczos and sharpened requests use shared
+opaque-RGB Pillow mechanics in `rendering/image_quality.py`. Its source image retires at batch end. The foreground
+`IMAGE` worker retains its separate requested-image queue; the speculative process remains lower priority. Selected
+quality never disables lookahead. `Docs/Reference/Image_Quality.md` owns the filter and processing details.
 
-One packed shared-memory response carries the batch's derivative manifest and decode/PID attribution. The supervisor's existing single response listener owns completion; no generic executor waiter, per-request thread, polling timer or parent-process fallback exists. The IMAGE_PREFETCH child and its **parent-side** response listener are both best-effort work: the child has below-normal process priority and the existing supervisor listener installs the same below-normal/no-boost OS thread policy before consuming full-resolution RGBA results. Foreground IMAGE and other role listeners are never demoted. Priority-install failure is reported but must not strand an already admitted shared-memory response. Generation clear cancels the correlation and fences cache publication; late/malformed responses retire through the shared-memory transport. Count and RGBA-byte caps apply before dispatch and again before worker decode. Explicit `--frame-trace` records parent handoff intervals; ordinary runtime does not collect those timings.
+One packed shared-memory response carries the batch's derivative manifest and decode/PID attribution. The supervisor's
+existing single response listener owns completion; no generic executor waiter, per-request thread, polling timer or
+parent-process fallback exists. The IMAGE_PREFETCH child and its **parent-side** response listener are both best-effort
+work: the child has below-normal process priority and the existing supervisor listener installs the same
+below-normal/no-boost OS thread policy before consuming full-resolution RGBA results. Foreground IMAGE and other role
+listeners are never demoted. Priority-install failure is reported but must not strand an already admitted shared-memory
+response. Generation clear cancels the correlation and fences cache publication; late/malformed responses retire through
+the shared-memory transport. Count and RGBA-byte caps apply before dispatch and again before worker decode. Explicit
+`--frame-trace` records parent handoff intervals; ordinary runtime does not collect those timings.
 
 The canonical `display.resample_filter` and sharpen choice participate in every cache key, request and returned
 manifest. A source batch carries one resolved quality choice; mixed choices reject before decode. A mismatch in
 returned quality is a transport failure, never permission to publish differently filtered pixels.
 
-Every derivative is opaque and exactly the requested canvas size. FILL scales to cover that canvas before cropping;
-an undersized derivative must not be padded to satisfy transport validation. Qt/Pillow conversion honours Qt row stride,
-including RGB888 alignment padding. A rejected manifest reports expected and actual fields while still retiring its mapping.
+Every derivative is opaque and exactly the requested canvas size. FILL scales to cover that canvas before cropping; an
+undersized derivative must not be padded to satisfy transport validation. Qt/Pillow conversion honours Qt row stride,
+including RGB888 alignment padding. A rejected manifest reports expected and actual fields while still retiring its
+mapping.
 
-Foreground and speculative shared-memory RGBA transfers each make one native copy into a Qt-owned image while the transport lease pins the source. The native copy releases the Python GIL; no mapped view escapes completion, and byte layout is validated before copying. Copy wall time and live Visualizer overlap remain separate measurements.
+Foreground and speculative shared-memory RGBA transfers each make one native copy into a Qt-owned image while the
+transport lease pins the source. The native copy releases the Python GIL; no mapped view escapes completion, and byte
+layout is validated before copying. Copy wall time and live Visualizer overlap remain separate measurements.
 
-Once a display captures a derivative into its `PresentationImage`, the presentation owns the pixels and the derivative leaves the cache. Foreground ImageWorker results are not cached. Exact reuse happens per foreground batch (`processed_by_transform`), never through the cache. A consumed derivative left at the LRU's recent end displaced the nearer lookahead and doubled the decode/scale work (R-99). The parked transition render node keeps its warm GL programs but no run or frame references. Numpy's OpenBLAS runs one thread in every process (`core/native_threads.py`, R-99).
+Once a display captures a derivative into its `PresentationImage`, the presentation owns the pixels and the derivative
+leaves the cache. Foreground ImageWorker results are not cached. Exact reuse happens per foreground batch
+(`processed_by_transform`), never through the cache. A consumed derivative left at the LRU's recent end displaced the
+nearer lookahead and doubled the decode/scale work (R-99). The parked transition render node keeps its warm GL programs
+but no run or frame references. Numpy's OpenBLAS runs one thread in every process (`core/native_threads.py`, R-99).
 
 ## Shadow authority
 
 Canonical includes direction, Card enabled/opacity/blur/extra offset, Text enabled/opacity/extra offset, the explicit
-Soft Text Shadows on Light Themes modifier, and Header
-enabled. No `widgets.shadows.offset`, Intense mode, Text Blur or `shadowtuning.json` replacement. Python resolves
-direction to signed offsets before QML. Card/frame Extra Offset is directional one-sided geometry with zero Qt
-effect translation; ordinary production card shadows are composed in one display-level underlay beneath every
-ordinary card so a later sibling shadow cannot overpaint earlier widget content. The retained Context Menu consumes
-the same global Card shadow direction/opacity/blur/Extra Offset contract at generation admission, but its shadow lives in
-the menu overlay plane so it may cast over runtime content while remaining below the menu surface itself. Text shadows
-remain retained duplicate glyphs with signed displacement. The explicit light-theme modifier filters only that shadow
-glyph through the shared `SoftShadowEffect`; foreground glyphs stay crisp, colour/alpha stay authored, the soft
-shadow sits at **half** the authored offset (its blur still sized from the authored offset), and card surfaces are
-unchanged. Text, separators and header logos apply the same half offset; the hard path keeps the full offset. Header
-logos reuse their existing effect layer with the same soft profile. Dark palettes
-and an unchecked modifier retain the hard path without new text layers/effects. Light admission derives from the
-shared semantic foreground/surface classifier, never a theme name or separate palette. Shadow-only captures use half
-native resolution; the source layer updates on paint/geometry changes. This has a measured resource cost accepted by
-the operator (+7.88 MiB dedicated GPU memory and +0.057 ms mean render CPU in the bounded half-resolution shadow-only
-scene, 60 Hz cadence unchanged; full-resolution capture cost more and was not retained), not a claim of free blur or
-universal performance neutrality. Clock analogue geometry remains the explicit family exception. The bounded native
-verification record (26 Oct) was deleted on 11 Dec and is in git history.
+Soft Text Shadows on Light Themes modifier, and Header enabled. No `widgets.shadows.offset`, Intense mode, Text Blur or
+`shadowtuning.json` replacement. Python resolves direction to signed offsets before QML. Card/frame Extra Offset is
+directional one-sided geometry with zero Qt effect translation; ordinary production card shadows are composed in one
+display-level underlay beneath every ordinary card so a later sibling shadow cannot overpaint earlier widget content.
+The retained Context Menu consumes the same global Card shadow direction/opacity/blur/Extra Offset contract at
+generation admission, but its shadow lives in the menu overlay plane so it may cast over runtime content while remaining
+below the menu surface itself. Text shadows remain retained duplicate glyphs with signed displacement. The explicit
+light-theme modifier filters only that shadow glyph through the shared `SoftShadowEffect`; foreground glyphs stay crisp,
+colour/alpha stay authored, the soft shadow sits at **half** the authored offset (its blur still sized from the authored
+offset), and card surfaces are unchanged. Text, separators and header logos apply the same half offset; the hard path
+keeps the full offset. Header logos reuse their existing effect layer with the same soft profile. Dark palettes and an
+unchecked modifier retain the hard path without new text layers/effects. Light admission derives from the shared
+semantic foreground/surface classifier, never a theme name or separate palette. Shadow-only captures use half native
+resolution; the source layer updates on paint/geometry changes. This has a measured resource cost accepted by the
+operator (+7.88 MiB dedicated GPU memory and +0.057 ms mean render CPU in the bounded half-resolution shadow-only scene,
+60 Hz cadence unchanged; full-resolution capture cost more and was not retained), not a claim of free blur or universal
+performance neutrality. Clock analogue geometry remains the explicit family exception. The bounded native verification
+record (26 Oct) was deleted on 11 Dec and is in git history.
 
 ## Transition / visualizer
 
-The expanded transition catalog and Slide Perspective Push are described in `Docs/Reference/Transitions.md`. Shared mesh primitives are lazy, context-local and clock-free; per-effect geometry/material/state remain local. The new effects do not change Sphere, Bubble, Visualizer cadence or the single-surface presentation contract.
+The expanded transition catalog and Slide Perspective Push are described in `Docs/Reference/Transitions.md`. Shared mesh
+primitives are lazy, context-local and clock-free; per-effect geometry/material/state remain local. The new effects do
+not change Sphere, Bubble, Visualizer cadence or the single-surface presentation contract.
 
-Transitions: canonical registry/settings -> activation/admission -> immutable request/run -> lazy Quick implementation (scene/block values)
--> the native core's display item. Old compositor transition pixels are debris after caller proof.
+Transitions: canonical registry/settings -> activation/admission -> immutable request/run -> lazy Quick implementation
+(scene/block values) -> the native core's display item. Old compositor transition pixels are debris after caller proof.
 
 Visualizer logical/source/presentation ownership is bounded and single-instance at product level:
 
@@ -640,9 +1077,11 @@ canonical enabled/activation + requested monitor
 -> native core's visualizer item on the admitted display (native route)
 ```
 
-The logical runtime step advances against controller-owned state, never a live QWidget. Audio analysis is one persistent serial `visualizer.audio_analysis` lane with one in-flight + newest pending source, retained detached DSP state across ordinary frames, explicit config/activation/reset epoch invalidation, and no generic Future/task fallback. Configuration ownership follows the
-**actual consumer**, not the Settings subsection or historical widget field that supplied it. In particular, the canonical
-resolved "technical" cache is not one ownership bucket:
+The logical runtime step advances against controller-owned state, never a live QWidget. Audio analysis is one persistent
+serial `visualizer.audio_analysis` lane with one in-flight + newest pending source, retained detached DSP state across
+ordinary frames, explicit config/activation/reset epoch invalidation, and no generic Future/task fallback. Configuration
+ownership follows the **actual consumer**, not the Settings subsection or historical widget field that supplied it. In
+particular, the canonical resolved "technical" cache is not one ownership bucket:
 
 ```text
 engine/DSP technical inputs
@@ -656,8 +1095,8 @@ renderer/style/chrome values
 ```
 
 Exactly one production beat engine exists, and `BeatEngineRegistry` is its only process holder
-(`get_shared_spotify_beat_engine` reads it; no module global): `clear()` releases it once native capture ownership drains
-and terminal stop force-stops only the registry's engine. A controller gets its engine only from its own
+(`get_shared_spotify_beat_engine` reads it; no module global): `clear()` releases it once native capture ownership
+drains and terminal stop force-stops only the registry's engine. A controller gets its engine only from its own
 `engine_factory` (`VisualizerRuntimeController.ensure_engine`): the production `QuickDisplayVisualizerOwner` injects the
 shared engine, Studio/offline/replay controllers inject theirs, and a controller with neither raises. The logical tick
 never resolves a process service (`tests/test_beat_engine_single_authority.py`).
@@ -705,16 +1144,17 @@ one error per attribute: it is never dropped silently and never pickled to the Q
 
 Bar-count reconfiguration must leave controller authority, the shared engine generation and the controller-owned logical
 display-bar mirror/freshness state coherent. Legacy overlay-only mirrors get no Quick successor unless an exact retained
-consumer exists. Do not move every legacy widget field into the logical controller merely because the widget historically
-stored several ownership classes together.
+consumer exists. Do not move every legacy widget field into the logical controller merely because the widget
+historically stored several ownership classes together.
 
-Binding or directly draining a render bridge is not delivery proof. The synchronization owner must populate it with a complete,
-identity-fenced snapshot **and the retained visualizer item/node must actually admit that snapshot**. A failed authored-runtime
-join blocks visualizer/display generation retirement. Retained visualizer double-click is semantic mode-cycle input and must be
-admitted before the display-level next-image fallback. Retained visualizer middle-click is semantic same-mode preset-cycle
-input: it advances one preset with wraparound, preserves mode identity, snapshots/restores the user-owned Custom slot, and
-persists only `widgets.spotify_visualizer`. It must not become a whole-widget refresh, second visualizer owner, or disguised
-cross-mode request. Previous/Next glyphs in normal and Edit chrome use this same transaction with a signed single step.
+Binding or directly draining a render bridge is not delivery proof. The synchronization owner must populate it with a
+complete, identity-fenced snapshot **and the retained visualizer item/node must actually admit that snapshot**. A failed
+authored-runtime join blocks visualizer/display generation retirement. Retained visualizer double-click is semantic
+mode-cycle input and must be admitted before the display-level next-image fallback. Retained visualizer middle-click is
+semantic same-mode preset-cycle input: it advances one preset with wraparound, preserves mode identity,
+snapshots/restores the user-owned Custom slot, and persists only `widgets.spotify_visualizer`. It must not become a
+whole-widget refresh, second visualizer owner, or disguised cross-mode request. Previous/Next glyphs in normal and Edit
+chrome use this same transaction with a signed single step.
 
 Visualizer geometry has two independent persisted dimensions of intent:
 
@@ -730,36 +1170,46 @@ it never restarts from a session's starting card, since the Visualizer payload s
 (`validate_and_repair`) lifts any stored planar/legacy-`default` card entry below it, keeping the card and shrinking the
 world uniformly (R-181).
 
-Every registered Visualizer mode must support viewport extent through its declared presentation capability. Bubble is not an exception and must not be re-gated to hide a defect. Preserve focused reflow proof and the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`), including equal
-renderer-content stream/drift head/trail travel for the same consume-once transient at canonical, wide and tall extents.
-Bubble presentation now uses `sqrt(content_width * content_height / 1.5)` as its response-height reference,
-following the operator rejection of height-only aspect coupling. The full logical radius waveform remains
-unchanged; same-area reshaping preserves pixel response and large views continue to grow.
-Line-visualizer Gaussian halo distance is measured normal to the curve in logical pixels; its width follows
-the visible content area's square-root scale against 420x280. DPR and whole-widget scaling remain physical
-projection concerns. Authored-world encoding must not compress the halo; line-core AA and musical amplitude
-remain separate contracts.
-R-69 remains binding for optimization: viewport adaptation must not add a second compressor to Bubble head radius, Ghost/history displacement, or another mode's authored musical response/freshness. Performance-motivated changes at this seam must pass `Docs/Guardrails/Performance_Optimization_Contract.md`; lower GC/FPS/CPU counters never override this contract.
+Every registered Visualizer mode must support viewport extent through its declared presentation capability. Bubble is
+not an exception and must not be re-gated to hide a defect. Preserve focused reflow proof and the stored Bubble
+references (`Docs/Guides/Fast_Reactivity_Baselines.md`), including equal renderer-content stream/drift head/trail travel
+for the same consume-once transient at canonical, wide and tall extents. Bubble presentation now uses
+`sqrt(content_width * content_height / 1.5)` as its response-height reference, following the operator rejection of
+height-only aspect coupling. The full logical radius waveform remains unchanged; same-area reshaping preserves pixel
+response and large views continue to grow. Line-visualizer Gaussian halo distance is measured normal to the curve in
+logical pixels; its width follows the visible content area's square-root scale against 420x280. DPR and whole-widget
+scaling remain physical projection concerns. Authored-world encoding must not compress the halo; line-core AA and
+musical amplitude remain separate contracts. R-69 remains binding for optimization: viewport adaptation must not add a
+second compressor to Bubble head radius, Ghost/history displacement, or another mode's authored musical
+response/freshness. Performance-motivated changes at this seam must pass
+`Docs/Guardrails/Performance_Optimization_Contract.md`; lower GC/FPS/CPU counters never override this contract.
 
-Viewport configuration has two precedence levels, not two persistence owners: ordinary committed extent is runtime truth;
-an active CUSTOM session may provide a temporary working override. Save promotes the new value into committed truth, Cancel
-restores the old committed value, and ending CUSTOM removes only the override. Inactive CUSTOM does not imply canonical
-`(420,280)`.
+Viewport configuration has two precedence levels, not two persistence owners: ordinary committed extent is runtime
+truth; an active CUSTOM session may provide a temporary working override. Save promotes the new value into committed
+truth, Cancel restores the old committed value, and ending CUSTOM removes only the override. Inactive CUSTOM does not
+imply canonical `(420,280)`.
 
 Sphere is an opt-in Voxel descriptor with FRAMELESS + VIEWPORT_RECT policy. Its configure-owned parameters and
-activation-relative time share the existing Visualizer clock; generation/activation-fenced playing sources own
-section fragmentation, size pulse, tracer articulation and bounded intake/outtake cohorts. One static cube mesh and
+activation-relative time share the existing Visualizer clock; generation/activation-fenced playing sources own section
+fragmentation, size pulse, tracer articulation and bounded intake/outtake cohorts. One static cube mesh and
 stepped-shell instance buffer supply the hero and projected voxel-shadow transforms. Fill/Edge/Tracer RGBA, lighting,
-depth/cel shading, partial-spectrum Rainbow and tier-gated wallpaper Mirror Cubes remain presentation values rather
-than audio-authored palette changes. Shared SceneTarget, MeshResources and BackdropEnvironment resources belong to
-their Quick window/context and retire through one-shot render events on admission changes, independently of whether
-the replacement mode obtains a frame. Sync and pointer movement create no cleanup polling or repeated frame requests.
-Sphere owns only the descriptor-declared technical inputs its analysis consumes, plus the two selected frequency splits.
+depth/cel shading, partial-spectrum Rainbow and tier-gated wallpaper Mirror Cubes remain presentation values rather than
+audio-authored palette changes. Shared SceneTarget, MeshResources and BackdropEnvironment resources belong to their
+Quick window/context and retire through one-shot render events on admission changes, independently of whether the
+replacement mode obtains a frame. Sync and pointer movement create no cleanup polling or repeated frame requests. Sphere
+owns only the descriptor-declared technical inputs its analysis consumes, plus the two selected frequency splits.
 Startup, legacy Custom-cache and SST migration seed absent owned values from the former RAW Spectrum profile once before
-defaults; later Spectrum preset or Custom changes cannot affect Sphere. **Sphere runs the existing shared FFT/energy/transient worker in activation-scoped analysis-only mode:** it retains frequency-zone, floor, onset and pre-AGC inputs but does **not** project or evaluate Spectrum visual shape nodes, lane strengths, mirrored shaping or bar post-processing. This is enforced on each switch, including back to Spectrum and Shockwave. **Neon Lake retains the Shockwave source identity:** its owned Advanced Frequency Response editor still shapes
-bars for ridge lighting and separate terrain-growth envelopes. Its primary Terrain editor authors land/water heights,
-not audio coordinates; the onset ring continues to drive water independently. See
-[Neon Lake](Reference/Neon_Lake_Basin.md). Do not skip Shockwave shaping while fixing Sphere or allow the analysis-only policy to leak across activations. Unused worker knobs otherwise take canonical engine defaults without creating dead Sphere settings. Fill/edge/tracer alpha and Rainbow speed/extent retain direct renderer consumers; each mode's curated snapshots and Custom cache remain operator-authored, editable data, not frozen behavioural test oracles.
+defaults; later Spectrum preset or Custom changes cannot affect Sphere. **Sphere runs the existing shared
+FFT/energy/transient worker in activation-scoped analysis-only mode:** it retains frequency-zone, floor, onset and
+pre-AGC inputs but does **not** project or evaluate Spectrum visual shape nodes, lane strengths, mirrored shaping or bar
+post-processing. This is enforced on each switch, including back to Spectrum and Shockwave. **Neon Lake retains the
+Shockwave source identity:** its owned Advanced Frequency Response editor still shapes bars for ridge lighting and
+separate terrain-growth envelopes. Its primary Terrain editor authors land/water heights, not audio coordinates; the
+onset ring continues to drive water independently. See [Neon Lake](Reference/Neon_Lake_Basin.md). Do not skip Shockwave
+shaping while fixing Sphere or allow the analysis-only policy to leak across activations. Unused worker knobs otherwise
+take canonical engine defaults without creating dead Sphere settings. Fill/edge/tracer alpha and Rainbow speed/extent
+retain direct renderer consumers; each mode's curated snapshots and Custom cache remain operator-authored, editable
+data, not frozen behavioural test oracles.
 
 ### Visualizer Studio
 
@@ -779,17 +1229,17 @@ dialog in a `finally`. Details: `Docs/Reference/Visualizer_Studio.md`.
 ## Geometry / CUSTOM
 
 **Saver display selection:** `core/settings/display_selection.py` owns normalization and physical admission of
-`display.show_on_monitors`. `display.monitor_bindings` maps authored number strings to canonical CUSTOM signatures;
-an unresolved first-migration target stores null and cannot capture a later unrelated display. Settings captures once
-on its GUI thread and preserves metadata through unrelated saves/restart. JSON persistence must round-trip
+`display.show_on_monitors`. `display.monitor_bindings` maps authored number strings to canonical CUSTOM signatures; an
+unresolved first-migration target stores null and cannot capture a later unrelated display. Settings captures once on
+its GUI thread and preserves metadata through unrelated saves/restart. JSON persistence must round-trip
 `display.monitor_bindings` as one atomic mapping within the otherwise flat `display` section, including legacy
-`display.monitor_bindings.<number>` recovery *before* the first physical capture; a temporary one-screen startup
-cannot recapture the missing screen's saved identity. Explicit selection (including the same number),
-reset and import author or restore it in the existing store transaction. ALL admits every current/future screen; NONE
-admits none. Malformed input repairs through the application profile default, while valid absent selection stays empty.
-Display tab, onboarding, Arrange, route warnings and DisplayManager consume this authority. With empty admission,
-DisplayManager retains its topology observer but creates no Quick scene/window/provider owner. The engine remains running
-without image admission/retry, rotation, RSS scheduling or new image workers; cold source/queue/cache acquisition is deferred.
+`display.monitor_bindings.<number>` recovery *before* the first physical capture; a temporary one-screen startup cannot
+recapture the missing screen's saved identity. Explicit selection (including the same number), reset and import author
+or restore it in the existing store transaction. ALL admits every current/future screen; NONE admits none. Malformed
+input repairs through the application profile default, while valid absent selection stays empty. Display tab,
+onboarding, Arrange, route warnings and DisplayManager consume this authority. With empty admission, DisplayManager
+retains its topology observer but creates no Quick scene/window/provider owner. The engine remains running without image
+admission/retry, rotation, RSS scheduling or new image workers; cold source/queue/cache acquisition is deferred.
 Returning selected screens use the ordinary destruction/replacement barrier and current-image replay, without changing
 queue position. Failure to construct a requested window remains initialization failure, not selection suspension.
 
@@ -798,47 +1248,51 @@ refresh these views for the page's QObject lifetime; they do not author a select
 Unrelated control saves preserve absent targets. An explicit monitor choice continues to author today's physical
 selection through the existing Settings transaction.
 
-**Physical monitor assignments:** `widgets.monitor_bindings` stores each numbered route's owning settings section
-as `{monitor: <authoring number>, screen: <canonical CUSTOM display signature>}`. Settings owns this metadata in the
-same transaction as the widget route; it survives generation replacement and process restart. Before legacy numeric
-routes first admit a runtime, Settings binds them once to current screen identity (a unique saved CUSTOM home can
-identify an already absent display). Unchanged assignments never learn a replacement identity from hotplug. Runtime,
-Arrange and Settings route warnings consume the descriptor's effective route owner, including Media-following Visualizer.
-Absent assigned displays admit no widget owner and no temporary geometry on a surviving screen. ALL remains explicit
+**Physical monitor assignments:** `widgets.monitor_bindings` stores each numbered route's owning settings section as
+`{monitor: <authoring number>, screen: <canonical CUSTOM display signature>}`. Settings owns this metadata in the same
+transaction as the widget route; it survives generation replacement and process restart. Before legacy numeric routes
+first admit a runtime, Settings binds them once to current screen identity (a unique saved CUSTOM home can identify an
+already absent display). Unchanged assignments never learn a replacement identity from hotplug. Runtime, Arrange and
+Settings route warnings consume the descriptor's effective route owner, including Media-following Visualizer. Absent
+assigned displays admit no widget owner and no temporary geometry on a surviving screen. ALL remains explicit
 multi-display intent; Visualizer ALL still has one owner. Explicit Settings selection, Arrange/Edit transfer, import and
 layout reset/slot replay update or restore physical assignment at their existing mutation boundaries. Authored restore
 entries retain optional `screen` with position/monitor so Reset can return to an absent original display. No new timer,
 per-frame work, provider, layout store or topology owner is permitted.
 
-Non-CUSTOM stacking and its bounded shrink search (5% bands, 1% refinement, the shared 40% whole-card floor, 10px clearance): `Spec.md` -> Geometry / CUSTOM, the one owner.
+Non-CUSTOM stacking and its bounded shrink search (5% bands, 1% refinement, the shared 40% whole-card floor, 10px
+clearance): `Spec.md` -> Geometry / CUSTOM, the one owner.
 
 
 `CustomLayoutSession` owns working geometry/state independent of QWidget. Geometry keys include display identity and
 variant. Save/Cancel and layout slots preserve ordinary ON/OFF semantics without crossing capability activation. Clock
 keeps behavior and geometry separate: `display_mode` plus per-display `display_mode_overrides` are visible Clock state,
 while digital/analogue rects remain variant geometry. A numbered slot must round-trip both layers and restore mode state
-before the fenced rebuild; an empty saved override map clears later overrides rather than inheriting them. Legacy slots that
-never recorded overrides replay their saved shared baseline. Cross-display transfer has one live retained pixel owner and
-preserves logical runtime/model identity.
+before the fenced rebuild; an empty saved override map clears later overrides rather than inheriting them. Legacy slots
+that never recorded overrides replay their saved shared baseline. Cross-display transfer has one live retained pixel
+owner and preserves logical runtime/model identity.
 
-Visualizer geometry separation reuses this same variant-key architecture, but **mechanics and persisted pose identity are
-separate descriptor facts**. `geometry_kind` selects interaction/renderer mechanics (`planar` or `freeform_3d`);
-`layout_profile` selects the canonical CUSTOM variant slot. Current framed modes deliberately share `planar`, including framed 3D modes whose internal camera remains mode-owned.
-Only frameless/freeform 3D stages use distinct profiles today: Extruded Spectrum uses `3d:extruded_spectrum` and Sphere uses
-`3d:sphere`. Those strings are compatibility-group IDs, not camera state and not a requirement that every freeform mode have
-a unique slot: future freeform modes may deliberately share a profile only when their authored stage geometry is genuinely compatible. The system still has one Visualizer widget, one
-`custom_layout` root and one CUSTOM transaction owner. No per-mode X/Y settings, parallel 3D map or second geometry service
-is admitted.
+Visualizer geometry separation reuses this same variant-key architecture, but **mechanics and persisted pose identity
+are separate descriptor facts**. `geometry_kind` selects interaction/renderer mechanics (`planar` or `freeform_3d`);
+`layout_profile` selects the canonical CUSTOM variant slot. Current framed modes deliberately share `planar`, including
+framed 3D modes whose internal camera remains mode-owned. Only frameless/freeform 3D stages use distinct profiles today:
+Extruded Spectrum uses `3d:extruded_spectrum` and Sphere uses `3d:sphere`. Those strings are compatibility-group IDs,
+not camera state and not a requirement that every freeform mode have a unique slot: future freeform modes may
+deliberately share a profile only when their authored stage geometry is genuinely compatible. The system still has one
+Visualizer widget, one `custom_layout` root and one CUSTOM transaction owner. No per-mode X/Y settings, parallel 3D map
+or second geometry service is admitted.
 
-Legacy Visualizer `default` and `freeform_3d` variants are interpretation-only input. Only the explicitly authored/current
-claimant may promote one ambiguous legacy record into its canonical profile; sibling 3D modes never clone it. A same-profile mode switch leaves the committed rectangle/viewport untouched and performs no sibling-profile lookup or copy;
-framed 2D and framed 3D modes therefore remain on the exact same `planar` geometry during hot-swap. A missing target profile
-starts from its authored baseline rather than borrowing the outgoing pose. A true cross-profile hot-swap resolves the target
-profile only at the event-bound hidden activation seam after logical production is stopped. One unread outgoing render snapshot
-is discarded there; CUSTOM Save may rebase only the one unread newest logical snapshot onto the exact presentation being
-promoted. These two explicit transaction operations prevent false one-publication `viz_geometry_mismatches` without weakening
-the bridge's normal stale-presentation rejection. A full Edit transaction keeps its source profile identity until it finishes; a
-direct gesture commits through its existing Save boundary before target-profile activation begins.
+Legacy Visualizer `default` and `freeform_3d` variants are interpretation-only input. Only the explicitly
+authored/current claimant may promote one ambiguous legacy record into its canonical profile; sibling 3D modes never
+clone it. A same-profile mode switch leaves the committed rectangle/viewport untouched and performs no sibling-profile
+lookup or copy; framed 2D and framed 3D modes therefore remain on the exact same `planar` geometry during hot-swap. A
+missing target profile starts from its authored baseline rather than borrowing the outgoing pose. A true cross-profile
+hot-swap resolves the target profile only at the event-bound hidden activation seam after logical production is stopped.
+One unread outgoing render snapshot is discarded there; CUSTOM Save may rebase only the one unread newest logical
+snapshot onto the exact presentation being promoted. These two explicit transaction operations prevent false
+one-publication `viz_geometry_mismatches` without weakening the bridge's normal stale-presentation rejection. A full
+Edit transaction keeps its source profile identity until it finishes; a direct gesture commits through its existing Save
+boundary before target-profile activation begins.
 
 **View pose and artistic presets are separate from layout geometry.** Descriptor `view_orbit_settings` and optional
 `scene_transform_settings` identify canonical mode-specific view settings. Sphere and Extruded declare turn/tilt;
@@ -848,53 +1302,53 @@ select Custom art; art application cannot overwrite the view. Material and respo
 3D pose combines the active `layout_profile` (stage position/size/viewport) with its mode's presentation view state.
 Neither authority may infer or overwrite the other. See [Neon Lake](Reference/Neon_Lake_Basin.md).
 
-**Sphere and Extruded Spectrum fullscreen composition.** Both use the existing expanded display, wallpaper,
-reflection and return-placement owners. Their fullscreen composition is automatically sized and horizontally centered in the
-assigned viewport; ordinary card geometry and persisted settings are not rewritten. Sphere stays vertically centered with isotropic scale
-with headroom for the core voxel shell at maximum whole-body pulse, voxel variation and perspective. Detached
-fragments, travelling particles and shadows may extend beyond that core-body fit. Extruded Spectrum centers the projected maximum
-bar volume using the current orbit and viewport aspect, then uniformly enlarges that fit as requested. With floor
-reflection enabled, the projected ground is placed below viewport center to prioritize the bars; reflections and the
-theoretical maximum scene can extend past the viewport and be clipped. That composition is stable
-between view/geometry changes and never follows instantaneous audio; the ordinary Allow Overflow size policy does
+**Sphere and Extruded Spectrum fullscreen composition.** Both use the existing expanded display, wallpaper, reflection
+and return-placement owners. Their fullscreen composition is automatically sized and horizontally centered in the
+assigned viewport; ordinary card geometry and persisted settings are not rewritten. Sphere stays vertically centered
+with isotropic scale with headroom for the core voxel shell at maximum whole-body pulse, voxel variation and
+perspective. Detached fragments, travelling particles and shadows may extend beyond that core-body fit. Extruded
+Spectrum centers the projected maximum bar volume using the current orbit and viewport aspect, then uniformly enlarges
+that fit as requested. With floor reflection enabled, the projected ground is placed below viewport center to prioritize
+the bars; reflections and the theoretical maximum scene can extend past the viewport and be clipped. That composition is
+stable between view/geometry changes and never follows instantaneous audio; the ordinary Allow Overflow size policy does
 not defeat fullscreen composition. Existing turn/tilt orbit stays available. The expanded card cannot be repositioned or
 resized in Fullscreen Edit; these modes do not acquire internal pan/position controls. Collapsing restores ordinary
 presentation through the existing owner while retaining the existing view-pose persistence rules.
 
-Freeform-3D Edit framing shows multiple derivative views of that same one geometry owner. The persisted CUSTOM rectangle is the
-stage/viewport; the renderer-derived content envelope remains the honest projected footprint/hit cue; and a projected **3D cage**
-may expose eight read-only renderer-consistent vertices, twelve wireframe edges and a north/far-face marker. The cage and `N` are
-paint only. They never persist, snap, collide, fit, move, resize or become a projection/geometry authority. Extruded derives its
-cage from the same production projection/fit used by its renderer; Shockwave mirrors its production camera projection; Sphere
-uses its renderer's stage/perspective convention. Conservative renderer reach remains allocation/visibility evidence only.
-Descriptor-owned orbit admission is separate from footprint visibility, so empty scenes may expose Orbit without fabricated
-content geometry. CUSTOM's native pointer block remains binding. Orbit/Alt-left uses the existing view resolver. For unframed 3D modes,
-Alt-right move and Alt-wheel resize use the current `CustomLayoutSession`. Framed 3D modes instead route admitted
-Alt-right/Alt-wheel gestures to their shared internal-camera pan/scale capability: their card rectangle, viewport and CUSTOM
-geometry never change from those inputs. **One pan direction (operator, 11 Nov 2026: the Studio's).** Alt+right,
-held-right and the Studio viewport pan through one function, `scene_pan_delta`
-(`widgets/spotify_visualizer/view_orbit.py`): `pan_x -= dx / width`, `pan_y += dy / height` of the frame (the live
-card's content rect, the Studio's preview frame), bounded by each caller's canonical clamp. Alt+right formerly raised
-pan X on a right drag (the opposite horizontal direction; the vertical sign always matched).
-**Held-right pan (plan 1B.13).** Outside Edit, over a pan-capable card (the
-held-left plain orbit's admission: interaction or Ctrl mode, not exiting, no menu open, view orbit admitted, and the
-mode declares `scene_transform_settings`; the expanded card is the whole display), a plain right press opens nothing and
-arms a pending pan in `QuickDisplayWindow`'s one pending -> capture machine (its gesture kind `'pan'`). Travel past
-the system drag distance while held promotes it through the same capture owner and cursor fade as the orbit, rebases
-the press-scoped scene baseline (`DisplayManager._start_quick_scene_pan`) and pans by the one pan rule above; its release, focus loss, mode edge,
-input close or display loss ends it through the live view pose's existing save. A release without that travel opens the
-retained menu at the release point through the one `context_menu_requested` route, so `context_menu_active` never
-becomes true for a pan. Every other right press (another widget, the wallpaper, Edit, Alt-right, a mode that cannot
-pan, outside interaction/Ctrl) takes the unchanged press path (measured when it merged: press-to-menu on that path 300-308 us before, 311-314 us after, run-to-run noise 300-426). No timer or hold delay. Plain CUSTOM geometry controls retain their ordinary behavior. Its fixed card
-rectangle owns selection; the projected internal guide is clipped derivative paint. See
-[Neon Lake](Reference/Neon_Lake_Basin.md). Wheel input preserves signed movement on either Qt axis; zero
-movement is a no-op. Geometry/settings/orbit edges refresh framing; ordinary audio and closed/deselected Edit add no continuing
-projection work. Gesture hit regions remain frozen while derivative paint follows the projection; persisted stage handle paint
-stays secondary until hovered or dragged.
-Healthy Edit Save transfers ordinary family/binding/service retirement records to that target without
-reconstruction, reinjection or provider restart. Clock variant/action context follows the receiving display owner.
-A geometry display crossing alone never requires generation replacement; slot-load and proven-corruption
-repair boundaries remain explicit.
+Freeform-3D Edit framing shows multiple derivative views of that same one geometry owner. The persisted CUSTOM rectangle
+is the stage/viewport; the renderer-derived content envelope remains the honest projected footprint/hit cue; and a
+projected **3D cage** may expose eight read-only renderer-consistent vertices, twelve wireframe edges and a
+north/far-face marker. The cage and `N` are paint only. They never persist, snap, collide, fit, move, resize or become a
+projection/geometry authority. Extruded derives its cage from the same production projection/fit used by its renderer;
+Shockwave mirrors its production camera projection; Sphere uses its renderer's stage/perspective convention.
+Conservative renderer reach remains allocation/visibility evidence only. Descriptor-owned orbit admission is separate
+from footprint visibility, so empty scenes may expose Orbit without fabricated content geometry. CUSTOM's native pointer
+block remains binding. Orbit/Alt-left uses the existing view resolver. For unframed 3D modes, Alt-right move and
+Alt-wheel resize use the current `CustomLayoutSession`. Framed 3D modes instead route admitted Alt-right/Alt-wheel
+gestures to their shared internal-camera pan/scale capability: their card rectangle, viewport and CUSTOM geometry never
+change from those inputs. **One pan direction (operator, 11 Nov 2026: the Studio's).** Alt+right, held-right and the
+Studio viewport pan through one function, `scene_pan_delta` (`widgets/spotify_visualizer/view_orbit.py`):
+`pan_x -= dx / width`, `pan_y += dy / height` of the frame (the live card's content rect, the Studio's preview frame),
+bounded by each caller's canonical clamp. Alt+right formerly raised pan X on a right drag (the opposite horizontal
+direction; the vertical sign always matched). **Held-right pan (plan 1B.13).** Outside Edit, over a pan-capable card
+(the held-left plain orbit's admission: interaction or Ctrl mode, not exiting, no menu open, view orbit admitted, and
+the mode declares `scene_transform_settings`; the expanded card is the whole display), a plain right press opens nothing
+and arms a pending pan in `QuickDisplayWindow`'s one pending -> capture machine (its gesture kind `'pan'`). Travel past
+the system drag distance while held promotes it through the same capture owner and cursor fade as the orbit, rebases the
+press-scoped scene baseline (`DisplayManager._start_quick_scene_pan`) and pans by the one pan rule above; its release,
+focus loss, mode edge, input close or display loss ends it through the live view pose's existing save. A release without
+that travel opens the retained menu at the release point through the one `context_menu_requested` route, so
+`context_menu_active` never becomes true for a pan. Every other right press (another widget, the wallpaper, Edit,
+Alt-right, a mode that cannot pan, outside interaction/Ctrl) takes the unchanged press path (measured when it merged:
+press-to-menu on that path 300-308 us before, 311-314 us after, run-to-run noise 300-426). No timer or hold delay. Plain
+CUSTOM geometry controls retain their ordinary behavior. Its fixed card rectangle owns selection; the projected internal
+guide is clipped derivative paint. See [Neon Lake](Reference/Neon_Lake_Basin.md). Wheel input preserves signed movement
+on either Qt axis; zero movement is a no-op. Geometry/settings/orbit edges refresh framing; ordinary audio and
+closed/deselected Edit add no continuing projection work. Gesture hit regions remain frozen while derivative paint
+follows the projection; persisted stage handle paint stays secondary until hovered or dragged. Healthy Edit Save
+transfers ordinary family/binding/service retirement records to that target without reconstruction, reinjection or
+provider restart. Clock variant/action context follows the receiving display owner. A geometry display crossing alone
+never requires generation replacement; slot-load and proven-corruption repair boundaries remain explicit.
 
 CUSTOM layout admission is global. As soon as any effective family route is `Custom`, or the live Edit Layout
 transaction starts, generic authored stacking and the stronger ordinary Media/Visualizer adjacency owner are dormant
@@ -905,39 +1359,75 @@ A newly constructed uncommitted Visualizer uses Media's plain authored anchor; a
 only after returning to a globally non-CUSTOM generation/session. This switch is event-bound and must never gain a
 recurring timer, polling loop, render callback, or worker.
 
-CUSTOM wheel resize remains free uniform scaling: it may publish the same nearby peer-alignment guides as drag resize, but it must never apply the guide resolver's suggested snap scale. Authored peer/centre/safe-gutter guide strokes are one pixel thicker than their former baseline; the generic edit grid remains 1 px.
+CUSTOM wheel resize remains free uniform scaling: it may publish the same nearby peer-alignment guides as drag resize,
+but it must never apply the guide resolver's suggested snap scale. Authored peer/centre/safe-gutter guide strokes are
+one pixel thicker than their former baseline; the generic edit grid remains 1 px.
 
-The selected child editor retains one vertical and one horizontal snap-guide QQuickItem for the active parent. Pointer samples update their bindable position, semantic style and visible state only when the values change; they never rebuild an array-model Repeater or a new guide delegate. Guide hiding preserves the last coordinate but not visibility, so a new gesture paints its new coordinate before reveal. Both guides are transient Edit-only chrome: the ordinary render path, geometry/persistence owner and snap/collision decision logic are unchanged. The outer peer/centre guide channel is separate and keeps its existing per-value publication guard.
+The selected child editor retains one vertical and one horizontal snap-guide QQuickItem for the active parent. Pointer
+samples update their bindable position, semantic style and visible state only when the values change; they never rebuild
+an array-model Repeater or a new guide delegate. Guide hiding preserves the last coordinate but not visibility, so a new
+gesture paints its new coordinate before reveal. Both guides are transient Edit-only chrome: the ordinary render path,
+geometry/persistence owner and snap/collision decision logic are unchanged. The outer peer/centre guide channel is
+separate and keeps its existing per-value publication guard.
 
-Ordinary uniform CUSTOM scale is absolute against stable authored/preferred geometry with a shared 40% floor; re-entering CUSTOM must not compound shrink. New ordinary cards default to the `ordinary_uniform` descriptor mode and whole-card scaling remains the stable outer transform even for families that additionally opt into shared side-axis `content_extent`. Every current resizable ordinary non-Clock family now uses admitted content-extent reflow: Weather, Media, Reddit/Reddit2, Gmail, Achievement Pulse, Abandonment Issues, Friend Pulse, System Stats and every FEEDS card. Dense authored families may resolve their side-axis logical floor against the live authored reference once at edit admission so working/persisted geometry cannot become smaller than the canvas QML actually renders. Clock alone retains variant-aware per-value sizing. Older current-format per-value payloads are inert for normalized families, and genuine product Settings remain authoritative. Media's preferred width may include a scene-local accessory extent; that extent scales as part of the same authored root while horizontal content extent reflows only the card lane, so external app volume does not become a second geometry owner. Gmail model width is already outer width; its row-derived preferred height alone receives shell inset. Weather may reveal its retained five-day forecast only when a CUSTOM vertical content extent has enough room for the compact card plus the extra section; the provider supplies those rows through the existing request/cadence rather than a second fetch owner. Visualizer is intentionally separate: `uniform_visual_scale` and `viewport_extent` remain independent intents.
+Ordinary uniform CUSTOM scale is absolute against stable authored/preferred geometry with a shared 40% floor;
+re-entering CUSTOM must not compound shrink. New ordinary cards default to the `ordinary_uniform` descriptor mode and
+whole-card scaling remains the stable outer transform even for families that additionally opt into shared side-axis
+`content_extent`. Every current resizable ordinary non-Clock family now uses admitted content-extent reflow: Weather,
+Media, Reddit/Reddit2, Gmail, Achievement Pulse, Abandonment Issues, Friend Pulse, System Stats and every FEEDS card.
+Dense authored families may resolve their side-axis logical floor against the live authored reference once at edit
+admission so working/persisted geometry cannot become smaller than the canvas QML actually renders. Clock alone retains
+variant-aware per-value sizing. Older current-format per-value payloads are inert for normalized families, and genuine
+product Settings remain authoritative. Media's preferred width may include a scene-local accessory extent; that extent
+scales as part of the same authored root while horizontal content extent reflows only the card lane, so external app
+volume does not become a second geometry owner. Gmail model width is already outer width; its row-derived preferred
+height alone receives shell inset. Weather may reveal its retained five-day forecast only when a CUSTOM vertical content
+extent has enough room for the compact card plus the extra section; the provider supplies those rows through the
+existing request/cadence rather than a second fetch owner. Visualizer is intentionally separate: `uniform_visual_scale`
+and `viewport_extent` remain independent intents.
 
 
 ### Edit-mode hit targeting and semantic timestamp rails (2026-09-19)
 
-The shared edit parent MouseArea covers its entire parent footprint; only explicit higher-z chrome owns a restricted hit target. An entire top-strip exclusion is not a close-button collision solution. The child-alignment flip glyph may have a larger invisible event target than its painted disc, but both must route through the same child flip method, above the child move/resize target, without introducing a second alignment or geometry authority. Locked child handles must not disable selection of their parent.
+The shared edit parent MouseArea covers its entire parent footprint; only explicit higher-z chrome owns a restricted hit
+target. An entire top-strip exclusion is not a close-button collision solution. The child-alignment flip glyph may have
+a larger invisible event target than its painted disc, but both must route through the same child flip method, above the
+child move/resize target, without introducing a second alignment or geometry authority. Locked child handles must not
+disable selection of their parent.
 
-Reddit/Reddit2 flipped rows use a single bounded trailing age rail, with title before age value before AGO and explicit compact gaps; title text elides before reaching that rail. Timestamp X must not depend on a headline's intrinsic width. Real QQuickWindow pointer-delivery and real retained-item geometry tests are required to assert these behaviours; green source-string checks alone cannot establish them.
+Reddit/Reddit2 flipped rows use a single bounded trailing age rail, with title before age value before AGO and explicit
+compact gaps; title text elides before reaching that rail. Timestamp X must not depend on a headline's intrinsic width.
+Real QQuickWindow pointer-delivery and real retained-item geometry tests are required to assert these behaviours; green
+source-string checks alone cannot establish them.
 
 ### CUSTOM semantic repeated-list columns
 
-The existing CUSTOM layout `size_payload` may contain one `column_rails` list
-for Reddit/Reddit2 (`age`, `ago`, `title`) or Gmail (`timestamp`, `sender`,
-`subject`). It is accepted only as an exact three-item permutation of that
-family's stable IDs. Missing/invalid data falls back to the normal header-flip
-order; it cannot mutate saved user content during hydration. One release in
-selected/unlocked Edit commits a whole-list swap as one Undo action. The model emits a dedicated column-order change event so an unrelated child
-geometry sample never rebinds every repeated-row column. Retained
-per-row items use the same order, preserve their identity, and never become
-independent position owners. Normal render has no edit-rail descriptor scan.
+The existing CUSTOM layout `size_payload` may contain one `column_rails` list for Reddit/Reddit2 (`age`, `ago`, `title`)
+or Gmail (`timestamp`, `sender`, `subject`). It is accepted only as an exact three-item permutation of that family's
+stable IDs. Missing/invalid data falls back to the normal header-flip order; it cannot mutate saved user content during
+hydration. One release in selected/unlocked Edit commits a whole-list swap as one Undo action. The model emits a
+dedicated column-order change event so an unrelated child geometry sample never rebinds every repeated-row column.
+Retained per-row items use the same order, preserve their identity, and never become independent position owners. Normal
+render has no edit-rail descriptor scan.
 
 
 ### 3D Visualizer geometry vs pose vs preset ownership
 
-A new Visualizer mode declares `geometry_kind` (only shared Edit/Arrange mechanics), `layout_profile` (compatible authored CUSTOM stage slot), and optionally `view_orbit_settings` plus `scene_transform_settings` (canonical persistent *mode* view keys) in the existing lazy mode descriptor. The canonical live mode section persists view keys. No Custom layout entry or preset owns view keys. Adding another freeform-3D mode is descriptor metadata plus its mode's renderer/projection contract, not a second geometry store or duplicate Settings UI.
+A new Visualizer mode declares `geometry_kind` (only shared Edit/Arrange mechanics), `layout_profile` (compatible
+authored CUSTOM stage slot), and optionally `view_orbit_settings` plus `scene_transform_settings` (canonical persistent
+*mode* view keys) in the existing lazy mode descriptor. The canonical live mode section persists view keys. No Custom
+layout entry or preset owns view keys. Adding another freeform-3D mode is descriptor metadata plus its mode's
+renderer/projection contract, not a second geometry store or duplicate Settings UI.
 
-On mode hot-swap, resolve the target stage while hidden. Never borrow an outgoing mode's rectangle or per-mode camera. Save/Cancel and display transfer persist only the current active layout-profile stage and preserve every dormant sibling. Arrange must use the same descriptor lookup. In active Edit, cross-profile mode changes are refused until the transaction closes.
+On mode hot-swap, resolve the target stage while hidden. Never borrow an outgoing mode's rectangle or per-mode camera.
+Save/Cancel and display transfer persist only the current active layout-profile stage and preserve every dormant
+sibling. Arrange must use the same descriptor lookup. In active Edit, cross-profile mode changes are refused until the
+transaction closes.
 
-The world-space, read-only 3D cage is derived from each renderer's projected stage/geometry and must never become snapping, collision, persistence or fit authority. North is the projected world -Z face, with the white/black-outlined vector N formed inside the same projected face quad (including its tilt and perspective). No continuous sampling/audio observer or per-cage renderer is admitted.
+The world-space, read-only 3D cage is derived from each renderer's projected stage/geometry and must never become
+snapping, collision, persistence or fit authority. North is the projected world -Z face, with the white/black-outlined
+vector N formed inside the same projected face quad (including its tilt and perspective). No continuous sampling/audio
+observer or per-cage renderer is admitted.
 
 ## Additional binding safeguards by subject
 These requirements belong to this subsystem. They are not a second global guardrail or a work queue.
@@ -953,6 +1443,16 @@ release their payload synchronously before queuing deletion; any new timer/callb
 
 ### Shared system audio endpoint dormancy
 
-**System-audio dormancy.** The retired `core/media/system_mute.py` process-global poller must not return. Current endpoint ownership is the event-driven shared Core Audio source in `core/media/audio_shared_source.py`, leased by admitted consumers such as Media system-mute UI and the optional `system_audio_osd`. Keep one GUI-apartment callback owner across overlapping generations; when the final live consumer retires, unregister/release it on the owning apartment. Do not create per-display endpoint registrations, a background poll, or keep the endpoint alive merely because Settings/registry metadata is imported. Keyboard volume/mute actions remain action ingress and do not justify an always-live presentation consumer. Obtain COM interfaces with `QueryInterface`, never `ctypes.cast`: cast shares the raw pointer without `AddRef` and ties the source into a ctypes reference cycle, so retiring the endpoint freed it and a later garbage collection released it again (native access violation during runtime replacement, found 2026-09-23).
+**System-audio dormancy.** The retired `core/media/system_mute.py` process-global poller must not return. Current
+endpoint ownership is the event-driven shared Core Audio source in `core/media/audio_shared_source.py`, leased by
+admitted consumers such as Media system-mute UI and the optional `system_audio_osd`. Keep one GUI-apartment callback
+owner across overlapping generations; when the final live consumer retires, unregister/release it on the owning
+apartment. Do not create per-display endpoint registrations, a background poll, or keep the endpoint alive merely
+because Settings/registry metadata is imported. Keyboard volume/mute actions remain action ingress and do not justify an
+always-live presentation consumer. Obtain COM interfaces with `QueryInterface`, never `ctypes.cast`: cast shares the raw
+pointer without `AddRef` and ties the source into a ctypes reference cycle, so retiring the endpoint freed it and a
+later garbage collection released it again (native access violation during runtime replacement, found 2026-09-23).
 
-The Bubble equal-area response correction and what it does not authorize: `Docs/Guardrails/Performance_Optimization_Contract.md` (the paragraph after its reactivity/freshness checklist), the one owner.
+The Bubble equal-area response correction and what it does not authorize:
+`Docs/Guardrails/Performance_Optimization_Contract.md` (the paragraph after its reactivity/freshness checklist), the one
+owner.
