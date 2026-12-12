@@ -33,6 +33,7 @@
 
 #### Particle glow (awaiting the lead's review)
 
-- [~] Lead review on the `before/` vs `after/` 4x crops and flicker strips of
-  `.artifacts/evidence/visualizers/bubble/particle_glow/20261107_particle_glow/`: hot core, monotonic halo (no dark
-  moat), no twinkle on drifting sub-pixel cores.
+- [~] Awaiting validation. Regenerate native 4× crops and flicker strips alongside the
+  [headroom sweep](NativeModes.md). The local `.artifacts/evidence/visualizers/bubble/particle_glow/20261107_particle_glow/`
+  contains measurements and logs only. Inspect the hot core, monotonic halo and drifting sub-pixel cores for
+  a dark moat or twinkle before accepting.

@@ -42,13 +42,14 @@
   the tracked scene-fade inputs remain open.
   - [ ] Post-port (operator, 28 Nov; much later, after the ports): more brightness headroom for Bubble's glowing
     particles. The operator finds them capped below what bright or reactive presets want.
-    - [ ] Root cause first: find where the ceiling actually sits. Candidates: the Studio sliders
-      (`bubble_particle_glow_intensity` and `bubble_particle_glow_reactivity`, both 0-3 in
-      `core/settings/visualizer_mode_settings.py`), or a clamp or saturation downstream (the glow's own clamp, the
-      blend, or bloom and tone limits). Name it with file:line before changing anything.
-    - [ ] Fix at that point: raise the slider ceilings, or lift the downstream limit so the existing range reaches
-      further. Existing levels and defaults look exactly as before, so the same setting value gives the same pixels
-      (a hashed before/after on a default preset), and presets are untouched.
+    - [ ] Sweep synthetic intensity and held envelope through native pixels. The two sliders each end at 3
+      (`core/settings/visualizer_mode_settings.py:1832-1837`). `widgets/spotify_visualizer/bubble_ambient.py:286-293`
+      caps the emitted record at 6. In `widgets/spotify_visualizer/shaders/`, `bubble_ambient_points.frag:59`
+      already saturates response at 3. `bubble.frag:302-311` then compresses added light into water headroom.
+      Compare equal-colour isolated points at 0, 1, 3 and 6 and measure integrated light, core and halo.
+    - [ ] Provide opt-in brightness above the measured plateau without changing existing authored values.
+      Raising the slider maximum alone leaves the fragment clamp. Removing the clamp alone changes old loud
+      frames. Require unchanged native hashes for the existing range, unchanged envelope and particle diameter.
     - [ ] Show the new top end on a bright preset and a reactive one, with full-resolution crops of the glow at the
       new maximum: no clipping blocks, no colour shift and no flicker on loud passages.
   - [ ] Layer T on Vulkan (lead, Display 1): median and p90 and tick-to-publish match the Python OpenGL control; the
