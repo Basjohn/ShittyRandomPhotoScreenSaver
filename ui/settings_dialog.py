@@ -718,8 +718,9 @@ class SettingsDialog(QDialog):
         self._background_hydration_delay_ms = 1500
         self._background_hydration_step_delay_ms = 150
         # Idle work after the open (plan 13.2t), ahead of the warm tabs and in the same queue: short steps, one per
-        # slice, each returning whether it has more to do: the rest of the Settings theme catalogue
-        # (ui/settings_theme_catalog.py "Reading the catalogue"). A close drops what is left.
+        # slice, each returning whether it has more to do. First what the first Studio open would import and derive
+        # (ui/studio/warm_up.py; only where the Visualizers tab is offered), then the rest of the Settings theme
+        # catalogue (ui/settings_theme_catalog.py "Reading the catalogue"). A close drops what is left.
         self._idle_steps: list = []
         self._idle_step_delay_ms = 16
         self._closing = False
@@ -1489,6 +1490,9 @@ class SettingsDialog(QDialog):
 
     def _idle_steps_after_open(self) -> list:
         steps: list = []
+        if "visualizers" in self._tab_keys and self._visualizers_tab_eligibility()[0]:
+            from ui.studio.warm_up import studio_warm_up_steps
+            steps.extend(studio_warm_up_steps(self._settings.get("widgets.spotify_visualizer.mode")))
         from ui.settings_theme_catalog import complete_settings_theme_catalog_step
         steps.append(complete_settings_theme_catalog_step)
         return steps

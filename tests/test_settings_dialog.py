@@ -607,8 +607,8 @@ def test_settings_dialog_only_warms_selected_pages_and_keeps_other_pages_lazy(
         delay, admit = pending.pop(0)
         assert delay == 1500
         admit()
-        # The idle steps (plan 13.2t: the theme catalogue's completion) run first, each in its own short slice; then
-        # the two warm tabs, one per step.
+        # The idle steps (plan 13.2t: the Studio warm-up and the theme catalogue's completion) run first, each in its
+        # own short slice; then the two warm tabs, one per step.
         tab_steps = []
         while pending:
             assert len(pending) == 1

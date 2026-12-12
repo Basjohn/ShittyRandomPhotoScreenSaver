@@ -10,6 +10,11 @@ most saturated interaction colour (slider fill, focus, selection, outer border).
 Contrast is enforced after derivation (text >= 4.5:1 on surfaces, accent and
 outlines >= 3:1 / 1.6:1), so any theme stays legible. Scene colours never pass
 through here: a theme change cannot recolour any authored scene colour or material.
+
+The derivation is a pure function of the theme and the surface projection its colours are read under (Settings'
+opacity adjust and borderless). ``studio_theme`` keeps its last result (one slot): the same theme object under the same
+projection is a copy of it, not a second derivation (80-300 ms on the first Studio open; plan 13.2t). A Settings
+session derives it at idle before the first open (``ui/studio/warm_up.py``).
 """
 from __future__ import annotations
 
@@ -56,12 +61,21 @@ def contrast(a: RGB, b: RGB) -> float:
     return (la + .05) / (lb + .05)
 
 
+def _contrast_of_luminances(la: float, lb: float) -> float:
+    """``contrast`` from luminances already computed (the same arithmetic, so the same value)."""
+    return (la + .05) / (lb + .05) if la >= lb else (lb + .05) / (la + .05)
+
+
 def _ensure_on_surfaces(colour: RGB, backgrounds, minimum: float, light_theme: bool) -> RGB:
     """Smallest 8-bit hue-preserving ink movement across actual finite surfaces."""
+    # The surfaces are fixed for the whole search: their luminances are computed once, not once per candidate (the
+    # search was most of the derivation's time; plan 13.2t).
+    surface_luminances = tuple(_luminance(surface) for surface in backgrounds)
     def admitted(candidate):
         return tuple(round(channel*255)/255 for channel in candidate)
     def quality(candidate):
-        return min(contrast(candidate, surface) for surface in backgrounds)
+        own = _luminance(candidate)
+        return min(_contrast_of_luminances(own, other) for other in surface_luminances)
     original = admitted(colour)
     target = minimum + .06  # emitted 8-bit ink and surface-alpha quantization
     if quality(original) >= target:
@@ -121,10 +135,31 @@ def _saturation(c: RGB) -> float:
     return colorsys.rgb_to_hls(*c)[2]
 
 
+#: The last derivation: (theme object, every other input it was derived under, its tokens).
+_last_derivation: tuple[object, tuple, dict[str, str]] | None = None
+
+
 def studio_theme(theme=None) -> dict[str, str]:
+    """The Studio's chrome tokens for ``theme`` (the active Settings theme by default); a fresh dict each call."""
+    global _last_derivation
+    from core import platform_paths
+    from core.settings.surface_borders import settings_borderless
+    from core.settings.surface_opacity import settings_opacity_adjust
     from ui.settings_theme_runtime import get_active_settings_theme
-    from ui.theme_semantics import settings_theme_is_light
     theme = theme or get_active_settings_theme()
+    # The surface projection the colours are read under, the platform (material underlay) and this module's tunables.
+    inputs = (settings_opacity_adjust(), settings_borderless(), platform_paths.IS_WINDOWS,
+              MATERIAL_DENSITY, PANEL_MATERIAL_FLOOR, SHADOW_SCALE)
+    last = _last_derivation
+    if last is not None and last[0] is theme and last[1] == inputs:
+        return dict(last[2])
+    tokens = _derive_studio_theme(theme)
+    _last_derivation = (theme, inputs, tokens)
+    return dict(tokens)
+
+
+def _derive_studio_theme(theme) -> dict[str, str]:
+    from ui.theme_semantics import settings_theme_is_light
     light = settings_theme_is_light(theme)
 
     def token(name: str, fallback: tuple[int, int, int, int]) -> tuple[RGB, float]:
