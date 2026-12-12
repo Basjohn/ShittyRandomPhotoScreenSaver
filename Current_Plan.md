@@ -325,20 +325,12 @@ Checklist
   rendering beneath the card; `display/d1_run/20261212_8c_retake_{covered,card}`).
   - Open, not blocking (operator, 12 Dec): retake covered against card at 4K on Display 1 (hidden) once it is back, same
     shape, with the worker's CPU.
-  - The worker process's steady 18-19 % of a core in both cases (its logical tick, compute lanes and loopback) is the
-    largest single Visualizer cost now. Split it by thread in the worker process before any cut:
-    `tools/cpu_attribution.py` now reports every child process of the saver by thread (12 Dec), named by Python 3.14's
-    native thread names. The split (hidden covered take, 1440p, `anything_mixed2`,
-    `display/d1_run/20261212_8c_worker_split`): the worker at 19.7 % of a core is `srpss-visualizer-logical` 10.6 %
-    (about 1.1 ms a publication at 93 a second) and `compute_lane_0` 8.9 % (about 1.0 ms), the rest under 0.2 %. By
-    function (the worker's own sampler, `20261212_8c_worker_stacks{,_si}`; the `_si` take lowered the GIL switch
-    interval to 0.5 ms to see the 1 ms bursts, which doubled the worker's CPU, so only its shares count): the logical
-    thread spends most of its CPU in its paced 4 ms sleep slices (`logical_runtime._wait_until`, pacer wake timing, off
-    limits); its step is about 17 % of its samples: the Spectrum capture 6.9 (`spectrum_frame_runtime.resolve` 4.6, the
-    solid hysteresis 2.6), the clip feed 4.2 (`recorded_capture.offer`, the harness's recorded music, not the product),
-    the frame codec 3.2. Compute lane 0 is `fft_to_bars` 5.7 and the beat engine's analysis. No single hot spot: the
-    cost is spread across per-frame Python, most of it in the bar and Spectrum code (reactivity, untouched unless the
-    operator asks); the codec's 3.2 is the one cut outside it, too small to chase.
+  - The worker process's steady 18-19 % of a core (its logical tick, compute lanes and loopback) is the largest single
+    Visualizer cost now. Split by thread (hidden covered take, 1440p, `display/d1_run/20261212_8c_worker_split`,
+    `tools/cpu_attribution.py`): `srpss-visualizer-logical` 10.6 % (about 1.1 ms a publication) and `compute_lane_0`
+    8.9 %. No single hot spot: the cost is spread across per-frame Python, most of it in the bar and Spectrum code
+    (reactivity, untouched unless the operator asks); the frame codec's 3.2 % of the logical thread is the one cut
+    outside it, too small to chase.
   - 8.V's GUI-thread frame cost is Qt's own (see 8.V).
 
   Cadence untouched.
@@ -768,21 +760,15 @@ Checklist
     (`resolve_framed_view`); each host above calls it (the worker gates send it as `VIS_SET_VIEW`).
   - [ ] Guard: a Waveform tick in each of those hosts has a view span (negative control: today's hosts have none).
 - [ ] N0.6 D6's proof (the record is D6's "As proved" in the decisions document; evidence
-  `.artifacts/evidence/native_core/n06/`). The validation layer (Khronos's Windows build in
-  `D:/Temp/Scratch/SRPSS/native_spike/validation_layers/extracted/`) is given to the harness process alone with
-  `--layer-path`: no registry entry, nothing persistent. Validation is clean apart from Qt 6.12.0's own defects, each
-  excused only by its id, text and Qt caller (`native/core/python/vk_validation.py`; owners and sources in
-  `Native_Core_N06_N07_Qt_Facts.md` section I): A (`QVkTexture::create` PREINITIALIZED with optimal tiling), B
-  (`createOffscreenRenderPass` without an external dependency, only with non-preserving targets), D (Qt Quick's
-  `grabWindow` on Vulkan, grab phases only). C (`toVkAccess(TexColorOutput)` write-only) is avoided by priming targets
-  at creation and after every readback and is never excused. Owed:
-
-  - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer under
-    existing live-run holds. Runtime pins, venv and matching native module are already upgraded; no bump or build is
-    pending. Host/composite validation receipts remain under
-    `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/` and `n2_4/20261201_qt6121_composite/`. Settings
-    lifecycle runs without the layer do not close this gate. Preserve original accepted reactivity references and
-    compare through `Fast_Reactivity_Baselines.md` §11; do not restamp or recapture them.
+  `.artifacts/evidence/native_core/n06/`). The validation layer (Khronos's Windows build) is given to the harness
+  process alone with `--layer-path`: no registry entry, nothing persistent. Validation is clean apart from Qt 6.12.0's
+  own defects A, B and D, each excused only by its id, text and Qt caller (`native/core/python/vk_validation.py`; owners
+  in `Native_Core_N06_N07_Qt_Facts.md` section I); defect C is avoided by priming targets and never excused. Owed:
+  - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer. Runtime
+    pins, venv and module are upgraded; no bump or build is pending. Host/composite receipts:
+    `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`, `n2_4/20261201_qt6121_composite/`. Settings runs
+    without the layer do not close it; compare reactivity through `Fast_Reactivity_Baselines.md` section 11, never
+    restamp or recapture.
 
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
@@ -829,15 +815,10 @@ Checklist
   - `rendering/gl_programs/lighting.py` belongs to N4.m: it is not a product shader (no `#version`; only its test
     draws it), and a program that includes it converts it (a 3088-byte block, about 3 KB of resources).
 - [ ] D5.3's formats service, its one listed use: the scene target's multisampled velocity attachment
-  (`scene3d/target.py`, RG16F kept; RGBA16F would add 127.5 MiB per 4K display at 4x, 255 MiB at 8x). Built with the
-  substrate when the scene target ports (N3), or reconsidered if N1.8's resolve-first rule removes the multisampled
-  velocity.
-  Lead's ruling (`Docs/Future_Work/Native_Core_QRhi_Research_N3.md` section 14): QRhi has no RG16F, so "RG16F kept"
-  cannot be built natively. The native
-  velocity is two R16F attachments, the same bytes as RG16F; RGBA16F only if the measurement shows two
-  attachments cost more. A biased RG16 is refused: the single MRT clear value cannot encode zero velocity in it.
-  The velocity resolve differs by backend (Vulkan averages, OpenGL blits nearest), so velocity resolves through
-  the core's own per-sample pass (D14 point 10), nearest, on both.
+  (`scene3d/target.py`; RGBA16F would add 127.5 MiB per 4K display at 4x). Built with the substrate when the scene
+  target ports (N3), or reconsidered if N1.8's resolve-first rule removes the multisampled velocity. Lead's ruling
+  (RG16F does not exist in QRhi: two R16F attachments, a nearest per-sample velocity resolve on both backends): moved to
+  `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`, "Lead rulings moved from `Current_Plan.md`".
 - [ ] D5.6 row 13's control was not run: fill the widened targets' unused channels with non-zero values in a test, so
   a consumer that reads them fails (the scan and source checks show only `.rg`/`.xy`/`.rgb` reads today).
 - [ ] N1.8 Per-sample multisample reads (`sampler2DMS`, `gl_SampleID`): each use resolves first and reads the
@@ -948,28 +929,19 @@ Checklist
 - [ ] N4.b Ribbon and strip (the bounded history buffer, centripetal placement by continuous index, the
   camera-facing width variant, multi-ribbon): Waveform Ribbon.
 - [ ] N4.c Compacted populations (sprites and streaks, bounded lifetimes and emitters, compute-driven
-  arrangement). Used today by the Disintegrate and Volumetric Dissolve transitions only. **High potential.**
-  - [ ] The two transitions port 1:1 on QRhi's own indirect draw (Qt 6.12: `QRhiCommandBuffer::drawIndirect` for
-    `scene3d/population.py`'s `glDrawArraysIndirect`; D5.3's indirect service is retired). "Draw the maximum, cull
-    in the vertex shader" is built only as the path for a backend that does not report `QRhi::DrawIndirect`.
-  - [ ] The port queries `DrawIndirect` and `DrawIndirectMulti` at runtime and records each backend's answer
-    (`DrawIndirectMulti` is expected on Vulkan 1.1+, GL 4.3+ and D3D12 only; elsewhere Qt issues separate draws).
-  - [ ] D8 plus 7, a QRhi-only build: the harness at one sprite count, the indirect draw against the cull path,
-    same pixels, cost recorded.
+  arrangement). Used today by the Disintegrate and Volumetric Dissolve transitions only. **High potential.** Port 1:1
+  on QRhi's own indirect draw (`QRhiCommandBuffer::drawIndirect`; D5.3's indirect service is retired), query
+  `DrawIndirect` and `DrawIndirectMulti` at runtime and record each backend's answer; "draw the maximum, cull in the
+  vertex shader" only where `DrawIndirect` is missing. Proof (D8 plus 7): the harness at one sprite count, indirect
+  against cull, same pixels, cost recorded.
 - [ ] N4.d Planar reflections and rough receivers (Waveform's floor), the scene probe (Extruded Bubble),
-  wet-surface masks (high potential). Neon Lake's water reflection is analytic in its own basin shader and needs
-  none of this.
-  Lead's ruling (`Docs/Future_Work/Native_Core_QRhi_Research_N3.md` section 15): a cube renders as six passes, one
-  render target per face (`setLayer`);
-  multiview cannot render into a cube. Rough-receiver prefiltering is the core's own shader, never `generateMips`
-  (a linear blit chain). The harness reads every face back on both backends first: face orientation may be
-  mirrored between OpenGL and Vulkan.
+  wet-surface masks (high potential). Neon Lake's water reflection is analytic in its own basin shader and needs none of
+  this. Ruling and cube-face traps: `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`, "N4.d planar reflections and
+  probes" (a cube is six passes; the harness reads every face back on both backends first).
 - [ ] N4.e Heightfields and refined terrain meshes (the authored heightfield resource; Neon Lake's tile-refined
-  basin; the grid a dynamic surface field will share).
-  Lead's ruling (`Docs/Future_Work/Native_Core_QRhi_Research_N3.md` section 16): vertex-stage sampling uses the
-  binding's `VertexStage` flag with
-  `textureLod`/`texelFetch` (QRhi has no feature flag for it); the heightfield is R16F or R32F read with
-  `texelFetch`, so 32-bit float filtering is never required.
+  basin; the grid a dynamic surface field will share). Ruling (vertex-stage sampling by `VertexStage` with
+  `texelFetch`; R16F or R32F): `Docs/Future_Work/Native_Core_QRhi_Research_N3.md`, "N4.e heightfields" and the rulings
+  section.
 - [ ] N4.f1 The fog volume port: ported just before its first consumer, like every N4 item. The fog detail march
   (written and tested, runs nowhere in production: too costly at full size in the Python path) is the base of N6.3
   and stays with N4.f2's reduced path.
@@ -978,21 +950,16 @@ Checklist
   depth-aware upsampling; lines, dots, rims, particles and UI stay at full resolution.
 - [ ] N4.g Edge and propagation fields (the Edge Bloom and Capillary Bloom transitions only); sphere impostors,
   shared optics and underwater light (Extruded Bubble).
-- [ ] N4.h Shared shadows (one fitted directional depth map, bounded soft filtering, caster and receiver
-  admission, measured tiers). **High potential: built without a consumer**, proved on a harness scene; not a
-  revival of the rejected Extruded cast shadows, and no mode turns it on without its own review.
-  Lead's ruling (`Docs/Future_Work/Native_Core_QRhi_Research_N3.md` section 13): comparison sampling through
-  `QRhiSampler` compare ops on a depth-only
-  pass (legal on both backends). The shader branches on `isClipDepthZeroToOne()`. Depth bias is tuned per backend
-  and measured, never one shared number (the offset unit is implementation-defined, and Qt sets Vulkan's bias clamp
-  to 0). Outside the light frustum is handled in the shader (no clamp-to-border in QRhi).
+- [ ] N4.h Shared shadows (one fitted directional depth map, bounded soft filtering, caster and receiver admission,
+  measured tiers). **High potential: built without a consumer**, proved on a harness scene; not a revival of the
+  rejected Extruded cast shadows, and no mode turns it on without its own review. Ruling (compare-op sampling on a
+  depth-only pass, per-backend depth bias measured, never one number): `Native_Core_QRhi_Research_N3.md` section on
+  shadows.
 - [ ] N4.j Backdrop environment (`BackdropEnvironment`: Extruded Spectrum and Sphere's wallpaper reflection), with N5.3;
   the photo half exists (N5.2c).
-- [ ] N4.k Light shafts: the shared owner (Neon Lake today) and Extruded Bubble's own second implementation
-  merged onto it, one owner (high potential).
-  Lead's ruling (`Docs/Future_Work/Native_Core_QRhi_Research_N3.md` section 17): volumes are written by compute (one
-  pass, D16), never by per-slice
-  rendering (one pass per slice, and Vulkan 1.1 instance API for slices).
+- [ ] N4.k Light shafts: the shared owner (Neon Lake today) and Extruded Bubble's own second implementation merged onto
+  it, one owner (high potential). Ruling (volumes written by compute in one pass, never per-slice rendering):
+  `Native_Core_QRhi_Research_N3.md`, "N4.k light shafts and N4.f fog" and the rulings section.
 
 - [ ] N4.l Silhouette shadows (Extruded Spectrum's directional silhouette and Sphere's own pass) as one shared
   primitive, distinct from N4.h; the bendable grid (Membrane, Page Curl); Exploding Tiles' planar shadows and
@@ -1978,70 +1945,38 @@ Other lead runs:
 
 **Context**
 
-- Source implementation candidate (19 Nov, awaiting compiled shader and operator validation): the shared
-  `OverlayCard`/`MaterialSurface` path now carries one separate material ring, a global Border Surface choice
-  (Normal / Theme / Acrylic / Glass / Frosted / Mica / Smoked), and an independent Border Opacity slider
-  (neutral 0).
-- The ring uses the existing display backdrop, adds no QML layer/extra capture, and never applies a border
-  legibility panel.
-- Do not mark the feature complete on source checks alone: the committed `.qsb` is not regenerated by this
-  handoff and must be rebuilt with the pinned Windows Qt toolchain before runtime testing.
-- The unchecked items below are **mandatory acceptance gates**, not deleted work.
-- Contract: `Docs/Architecture/Card_Surface_Materials.md` §3.2.1.
+- Source implementation candidate (19 Nov, awaiting the compiled shader and operator validation): the shared
+  `OverlayCard`/`MaterialSurface` path carries one separate material ring, a global Border Surface choice (Normal /
+  Theme / Acrylic / Glass / Frosted / Mica / Smoked) and an independent Border Opacity slider (neutral 0). Contract:
+  `Docs/Architecture/Card_Surface_Materials.md` §3.2.1. The boxes below are mandatory acceptance gates; do not mark the
+  feature complete on source checks alone.
 
-- [ ] Extend the existing shared card `MaterialSurface` shader's rounded SDF to shade the **border ring** using the
-  same display-local blurred backdrop already sampled by the fill; never create a second capture/blur, extra
-  material pass, timer or per-frame Python owner.
-- [ ] A material-enabled card inherits its surface material for the border **by default**. In
-  `Widgets -> General -> Style Overrides` add **Border Material:** Inherit Surface (default) / Flat / Acrylic /
-  Glass / Frosted / Mica / Smoked (explicit overrides). An explicit different border material still samples the same
-  shared backdrop and draws through the same card shader (ring-local parameters only; no independent material item).
-- [ ] Add **Border Opacity Adjust** (-1..+1, persisted neutral 0), following the existing
-  `core/settings/surface_opacity.py` adjustment semantics and save/flush path. Zero is exactly the authored
-  material/theme baseline, not an always-on override; nonzero adjusts border density independently of `Widget
-  Opacity Adjust` and the existing family border-opacity controls.
-- [ ] **No fixed minimum border-width rule (operator, 19 Nov):** admit material borders at every positive authored
-  visible stroke width, including 1–2 logical px. Use proper continuous rounded-SDF coverage and device-pixel AA,
-  not a 3 px eligibility gate that silently switches thin borders to Flat. At subpixel physical widths preserve
-  sensible coverage and shape without inventing a thicker border. Verify 1, 2 and 5 px at 100 and 150%,
-  with normal/material switching and a small and a large corner radius; let measured appearance decide future tuning.
-- [ ] Retain the authored theme border colour/contrast as the ring's tint/edge authority and border width/radius as
-  its geometric authority.
-- [ ] On Normal or Flat, retain today's Rectangle border **pixel-identically**; on active material, remove overdraw
-  by that Rectangle only for the ring.
-- [ ] Must remain clear against the fill, including on Glass and bright wallpapers; validate stroke AA, translucent
-  corners, 100/150% DPR, normal/material switching, card opacity/theme inheritance and Style Overrides reset.
-- [ ] **Measure incremental material-border overhead, not accepted card-material cost (operator, 19 Nov):** one run with
-  the existing accepted card materials active, the border ring off against on, with a single and a crowded set of
-  ordinary widgets plus material children/headers, over static wallpaper and during a wallpaper transition, on Vulkan
-  and OpenGL where available. Record per-pass GPU median/p90, frame p90/p99, CPU, scene-graph node counts, GPU-memory
-  delta and shared-backdrop dormancy. The ring is in the SAME material shader/sampler invocation: no duplicate backdrop
-  blur, capture, full-scene pass or per-border worker. Reject or optimise only a measured regression; do not reopen the
-  already accepted card-material rendering or divert the native core work for cosmetic materials.
-- [ ] Include the framed and expanded Visualizer frame using its own authored width, radius and colour, not the
-  ordinary `OverlayCard` geometry. **Separate foreground path awaiting measurement (19 Nov):** the live Visualizer
-  paints above its existing card-face shader, so the border-only material shader has to paint above those pixels;
-  it cannot share the ordinary card's single face/border quad without covering the live content. Check 4K/90 Hz
-  GPU/CPU frame-time impact of this *extra border-only draw*, static backdrop sampling, 1–2 px strokes and
-  Native/Vulkan/OpenGL parity. Normal/zero-width/missing-backdrop must not instantiate a border shader, and no
-  extra backdrop capture or work per frame beyond the existing conditional draw is permitted. If its measured cost
-  is unacceptable, optimise/defer that Visualizer-specific material path, never the already accepted card surfaces.
-  Material children/Context Menu keep their independent border semantics.
-- [ ] Preserve older themes and settings via neutral defaults.
-- [ ] **Shader bake and binary admission (BLOCKING):** use the project's pinned `PySide6` toolchain to regenerate
-  `surface_material.frag.qsb` from its changed GLSL source for the full shipped QRhi target matrix, and run
-  `tools/regen_qrc.py --shaders --check`; test the generated pack on Windows Vulkan and OpenGL before shipping.
-  Source-only shader changes paired with stale compiled `.qsb` files must not be treated as a working material-border
-  release.
-- [ ] **Disabled/compatibility proof:** Normal border and zero-width border must keep pixel-identical legacy
-  outlines on both Normal and material card fills. Test Theme inheritance, explicit override while the parent
-  card is Normal, older saved settings, switch on/off, opacity reset, backdrop first-frame fallback, missing
-  backdrop and hot-switch failure modes; verify no leaks/scene-graph churn after multiple Settings edits.
-- [ ] **Shader and visual proof:** confirm ring/face order and rounded-corner coverage at 1, 2 and 5 px at DPR 100 and
-  150%, each of Glass/Acrylic/Frosted/Mica/Smoked once, one light and one dark theme, one bright and one dark wallpaper
-  (3x edge zooms; on the three light themes the border stays clearly distinct from the face and there is no second line
-  inside the card), and shared-backdrop updates and transitions. Confirm the border never inherits the card's legibility
-  guard, and no flat outline overpaints active material borders.
+- [ ] **Shader bake and binary admission (BLOCKING):** regenerate `surface_material.frag.qsb` with the pinned `PySide6`
+  toolchain for the full QRhi target matrix, run `tools/regen_qrc.py --shaders --check`, and test the pack on Windows
+  Vulkan and OpenGL before shipping.
+- [ ] **Ring shading:** the shared card `MaterialSurface` shader's rounded SDF shades the border ring from the same
+  display-local blurred backdrop (no second capture/blur, pass, timer or per-frame Python owner); inherited from the
+  surface by default, with `Widgets -> General -> Style Overrides` **Border Material** (Inherit Surface / Flat / Acrylic
+  / Glass / Frosted / Mica / Smoked); the theme's border colour stays the tint authority and its width and radius the
+  geometry authority.
+- [ ] **Border Opacity Adjust** (-1..+1, persisted neutral 0, `core/settings/surface_opacity.py` semantics): zero is
+  exactly the authored baseline; independent of Widget Opacity Adjust and the family border-opacity controls.
+- [ ] **No fixed minimum border width (operator, 19 Nov):** admit every positive authored width including 1-2 px, with
+  continuous rounded-SDF coverage and device-pixel AA, not a 3 px gate that silently falls back to Flat; verify 1, 2 and
+  5 px at 100 and 150 %.
+- [ ] **Compatibility proof:** Normal, Flat and zero-width borders keep today's Rectangle border pixel-identically;
+  older themes and settings through neutral defaults; Theme inheritance, explicit override, hot switch, missing
+  backdrop, opacity reset and no scene-graph churn after repeated Settings edits.
+- [ ] **Visual proof:** ring/face order and corner coverage at 1, 2 and 5 px at DPR 100 and 150 %, each material once,
+  one light and one dark theme, a bright and a dark wallpaper (3x edge zooms); the border never inherits the card's
+  legibility guard and no flat outline overpaints an active material border.
+- [ ] **Measure the incremental overhead (operator, 19 Nov), not accepted card-material cost:** ring off against on, a
+  single and a crowded widget set, over static wallpaper and during a transition, Vulkan and OpenGL: per-pass GPU
+  median/p90, frame p90/p99, CPU, scene-graph nodes, GPU-memory delta. Reject or optimise only a measured regression;
+  never reopen the accepted card materials.
+- [ ] **The framed and expanded Visualizer frame** takes its own authored width, radius and colour through a separate
+  border-only foreground draw (awaiting measurement): 4K/90 Hz cost, 1-2 px strokes, Native/Vulkan/OpenGL parity; no
+  shader instantiated for Normal, zero width or a missing backdrop; if unacceptable, optimise or defer only this path.
 
 ### 1.9 Settings native corner clipping (next step is 1B.9: the operator's +2 px border allowance)
 
@@ -2447,41 +2382,13 @@ Other lead runs:
 
 ### 7.0 Method: production components first, Lab host first, then product admission
 
-**Context**
-
-- Extruded Bubble and Waveform proved the value of a Lab for discovering the visual target before product plumbing
-  obscures it.
-- Keep that advantage, but **do not repeat the old prototype-then-port pattern now that the native core exists**.
-- For every newly authored post-flip mode, the mode is Lab-first while its reusable implementation is
-  production-component-first: renderer/simulation/material/geometry pieces land in their final native owner, and the Lab
-  is a thin offscreen host that composes those exact pieces.
-- There must never be a disposable Python/OpenGL renderer, duplicate solver, second clock or giant later "now implement
-  the Lab in production" rewrite.
-
-- **Target first:** the mock/concept package and its low/high pair; write the mode's contract and hard gates (from
-  its brief) into its focused doc before code.
-- **Shared/native components first:** admit each independently useful primitive or mode-owned native component at
-  its final owner with its own bounded harness/negative controls. A Lab may motivate the component and exercise it,
-  but must not own a shadow implementation that production later ports.
-- **Thin Lab host:** `tools/labs/<mode>_lab.py` composes the target scene offscreen from those exact native-core
-  components, with explicit camera/logical time, fixture/replay inputs and temporary free knobs, but no
-  Settings/preset plumbing. No new Python OpenGL scene code, renderer, physics implementation, DSP lane, scheduler,
-  camera controller or persistence authority.
-  - Reuse the host/context/target and ownership contract in `Docs/Guides/Visualizer_Labs.md`; from the native
-    core onward use its hidden/harness host rather than rebuilding scene ownership in Python.
-  - Iterate on rendered stills and recorded-input motion (**mock | Lab**) until the art/physics is close enough
-    to decide the real control vocabulary and any optional higher-order geometry.
-- **Promote the same composition into production:** register the mode and bind those already-proven components to
-  typed Settings, mutable presets, the sole Visualizer logical clock, lifecycle/capability admission and the shared
-  Studio. The Lab and product differ in host/input/control plumbing, not in renderer or solver implementation.
-  - Convert only useful Lab knobs into durable controls; do not fossilise exploratory parameters into Settings
-    before the Lab proves they are meaningful.
-  - Diff Lab versus production effective inputs/key mappings, then judge **mock | Lab | ours** with the per-mode
-    capture path on recorded real music and the measurements in `Docs/Guides/Visualizer_Visual_Tuning.md`.
-- **The Lab is a waypoint and regression instrument, not a parallel product:** retain it because it is cheap and
-  useful, but no feature is "finished in the Lab" while a separate production implementation still has to be written.
-- **Same-scene low/high proof, measured cost, dormancy and retirement** before calling any stage done; the live-shape
-  check under the calibrated game load (`tools/visualizer_live_check.py --load game60`, budgets in
+- Owned by `Docs/Guides/Visualizer_Labs.md` (reusable pieces land at their final native owners; the Lab is a thin
+  offscreen host; no second renderer, solver, clock, DSP lane, camera controller or persistence authority; nothing is
+  "finished in the Lab") and `Docs/Guides/Visualizer_Visual_Tuning.md` (mock | Lab | ours on recorded music).
+- Target first: the mock/concept package and its low/high pair; the mode's contract and hard gates are written into its
+  focused doc before code. Only Lab knobs proven useful graduate into durable controls.
+- A stage is done only with a same-scene low/high proof, measured cost, dormancy and retirement; the live-shape check
+  under the calibrated game load (`tools/visualizer_live_check.py --load game60`, budgets in
   `Docs/Guides/Visualizer_Change_Checklist.md` 1C) runs once at mode acceptance, and the operator signs off only then.
 
 ### 7.1 Waveform Ribbon

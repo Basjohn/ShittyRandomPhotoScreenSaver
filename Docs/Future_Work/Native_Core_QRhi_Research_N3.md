@@ -82,11 +82,11 @@ validation shows it. Source facts (`VK qrhivulkan.cpp`):
   (`:2258-2261`). Depth attachment: `loadOp = LOAD` and `initialLayout = DEPTH_STENCIL_ATTACHMENT_OPTIMAL` when
   `PreserveDepthStencilContents`, else `CLEAR` and `UNDEFINED` (`:2130-2140`).
 - Before the pass, `recordTransitionPassResources` (`:5381-5441`) emits one image barrier per tracked texture:
-  `oldLayout` = last tracked layout, `srcStage/srcAccess` = last use, `dstStage/dstAccess` from the new use. For a
-  depth texture the new use is `TexDepthOutput`: layout `DEPTH_STENCIL_ATTACHMENT_OPTIMAL`, access
-  `DEPTH_STENCIL_ATTACHMENT_WRITE` ONLY (no READ bit, `:5288-5289`), stage `LATE_FRAGMENT_TESTS` (`:5322-5323`).
-  Tracked at `:3283-3289`. A write-to-write reuse always gets a barrier (`:5417-5420`, `:5371-5374`), a read-to-same-read
-  does not.
+  `oldLayout` = last tracked layout, `srcStage/srcAccess` = last use, `dstStage/dstAccess` from the new use. For a depth
+  texture the new use is `TexDepthOutput`: layout `DEPTH_STENCIL_ATTACHMENT_OPTIMAL`, access
+  `DEPTH_STENCIL_ATTACHMENT_WRITE` ONLY (no READ bit, `:5288-5289`), stage `LATE_FRAGMENT_TESTS` (`:5322-5323`). Tracked
+  at `:3283-3289`. A write-to-write reuse always gets a barrier (`:5417-5420`, `:5371-5374`), a read-to-same-read does
+  not.
 - Sampling the depth later uses `TexSample`: `SHADER_READ_ONLY_OPTIMAL`, `SHADER_READ`, stage vertex/fragment
   (`:5257-5258`, descriptor layout `:3807`), so depth-written-then-sampled is a normal tracked transition
   (`LATE_FRAGMENT_TESTS`/DS write to fragment/SHADER_READ). Depth-resolve target: tracked as `TexDepthResolveOutput`
@@ -232,8 +232,8 @@ copy into the buffer, possibly a stall/orphan) or an invalidating `glMapBufferRa
 GL buffer (`GL_MAP_PERSISTENT_BIT | COHERENT`, triple-buffered) removes a driver copy and the retained batch copy.
 
 What this means for N3.x:
-- On Vulkan, QRhi's Dynamic is already "host-visible, persistently mapped, double-buffered". D8 row 8's pair can only win
-  on the batch copy, the double write and `vmaFlushAllocation` (a no-op on coherent memory, but QRhi calls it).
+- On Vulkan, QRhi's Dynamic is already "host-visible, persistently mapped, double-buffered". D8 row 8's pair can only
+  win on the batch copy, the double write and `vmaFlushAllocation` (a no-op on coherent memory, but QRhi calls it).
   Measure those (the fast path first) before building anything: the fast path already removes the batch copy.
 - On GL the pair is a real difference (`glBufferSubData` against persistent mapping). The measurement must be done on
   the OpenGL backend with the fast path as the baseline, not the batch path.
@@ -307,7 +307,8 @@ What this means for N3.x:
   (`uploadStaticBuffer` through a batch). Per-frame CPU-written data for compute is a Dynamic buffer read by a
   non-storage path, or a Static buffer re-uploaded (Vulkan staging copy, GL `glBufferSubData` with a barrier).
 - GL pays a barrier per pass boundary for every shader-written resource used by the next pass; it is a full class-wide
-  barrier, so avoid interleaving many compute and draw passes per frame on the OpenGL backend (batch compute, then draw).
+  barrier, so avoid interleaving many compute and draw passes per frame on the OpenGL backend (batch compute, then
+  draw).
 - Vulkan compute needs the queue family compute bit: with our own device (D6) the graphics queue family must be a
   graphics+compute family (true for NVIDIA's universal family). `QRhi::Compute` false means N3.3 is absent on that
   device; the product must degrade by feature flag, never by assumption.
@@ -320,8 +321,8 @@ What this means for N3.x:
 ## Round 2
 
 Same sources (Qt 6.12.0 tag; `qtdeclarative` files for Qt Quick: `qsgrhisupport.cpp` `QSGR`, `qsgthreadedrenderloop.cpp`
-`TRL`, `qquickwindow.cpp`, `qquickgraphicsconfiguration.cpp`, `qsgdefaultrendercontext.cpp`) and the same tags and marks.
-Sections 8 to 12 continue the numbering of the question list.
+`TRL`, `qquickwindow.cpp`, `qquickgraphicsconfiguration.cpp`, `qsgdefaultrendercontext.cpp`) and the same tags and
+marks. Sections 8 to 12 continue the numbering of the question list.
 
 ## N3.4 transparency and post-processing
 
@@ -329,13 +330,14 @@ Sections 8 to 12 continue the numbering of the question list.
 - Per-attachment blend state exists: `QRhiGraphicsPipeline::setTargetBlends`, one `TargetBlend` per colour attachment
   (`qrhi.cpp:7240-7251`: "there needs to be a TargetBlend structure per render target"). Each carries `enable`,
   `colorWrite`, `srcColor/dstColor/opColor`, `srcAlpha/dstAlpha/opAlpha` (`qrhi.cpp:7069-7114`).
-- Feature `QRhi::PerRenderTargetBlending` (since 6.9; `qrhi.cpp:1110-1114`). Vulkan: always true (`VK qrhivulkan.cpp:5617-5619`);
-  the pipeline fills one `VkPipelineColorBlendAttachmentState` per `TargetBlend` (`:8920-8943`). Qt never checks or
-  enables the device feature `independentBlend`, which Vulkan requires when attachments differ (search finds no use): a
-  Qt-created device enables all features, an imported device (D6) must. OpenGL: true on desktop GL 4.0+ and ES 3.2+
-  (`GL qrhigles2.cpp:1223-1226`, `:1731-1732`); applied with `glColorMaski`, `glBlendFuncSeparatei`,
-  `glBlendEquationSeparatei` per draw buffer (`:4269-4317`). When the flag is false, OpenGL applies ONLY the first
-  `TargetBlend` to every draw buffer (`:4279-4313`: `break` after buffer 0, plain `glBlendFuncSeparate`).
+- Feature `QRhi::PerRenderTargetBlending` (since 6.9; `qrhi.cpp:1110-1114`). Vulkan: always true
+  (`VK qrhivulkan.cpp:5617-5619`); the pipeline fills one `VkPipelineColorBlendAttachmentState` per `TargetBlend`
+  (`:8920-8943`). Qt never checks or enables the device feature `independentBlend`, which Vulkan requires when
+  attachments differ (search finds no use): a Qt-created device enables all features, an imported device (D6) must.
+  OpenGL: true on desktop GL 4.0+ and ES 3.2+ (`GL qrhigles2.cpp:1223-1226`, `:1731-1732`); applied with `glColorMaski`,
+  `glBlendFuncSeparatei`, `glBlendEquationSeparatei` per draw buffer (`:4269-4317`). When the flag is false, OpenGL
+  applies ONLY the first `TargetBlend` to every draw buffer (`:4279-4313`: `break` after buffer 0, plain
+  `glBlendFuncSeparate`).
 - Blend factors: Zero, One, Src/OneMinusSrc Color and Alpha, Dst/OneMinusDst Color and Alpha, Constant/OneMinusConstant
   Color and Alpha, SrcAlphaSaturate, and the four `Src1*` (dual-source) factors (`qrhi.cpp:6987-7010`). Ops: Add,
   Subtract, ReverseSubtract, Min, Max (`:7012-7021`). Vulkan maps all of them (`VK :7001-7039`; `Src1*` need the
@@ -359,10 +361,10 @@ What this means for N3.x:
   revealage inverted instead (clear 0, blend `One,One,Add` of coverage, resolve with `1 - r`), or clear it with a
   fullscreen draw. Decide in the OIT design; this is a QRhi limit, not a backend one.
 - Do not use `Src1*` factors: GL has none.
-- SETTLED by N3.4 (below): that RGBA16F, R16F and R8 are blendable colour attachments on every device. QRhi does not check. Vulkan
-  guarantees blend support for the common 16-bit-float and 8-bit-UNORM colour formats by specification (from the
-  Vulkan format-requirements tables; not fetched here); GL 3.0+ makes float colour buffers renderable and blendable.
-  A one-time device probe (`vkGetPhysicalDeviceFormatProperties` blend bit) settles it.
+- SETTLED by N3.4 (below): that RGBA16F, R16F and R8 are blendable colour attachments on every device. QRhi does not
+  check. Vulkan guarantees blend support for the common 16-bit-float and 8-bit-UNORM colour formats by specification
+  (from the Vulkan format-requirements tables; not fetched here); GL 3.0+ makes float colour buffers renderable and
+  blendable. A one-time device probe (`vkGetPhysicalDeviceFormatProperties` blend bit) settles it.
 - The WBOIT transparent pass needs the OPAQUE pass's depth as a loaded, depth-test-only attachment. QRhi has no
   read-only depth attachment, so this is a `PreserveDepthStencilContents` load on the same depth texture: the
   depth-load hazard of section Q3 applies to the OIT stage.
@@ -414,11 +416,11 @@ What this means for N3.x:
   R16F and R32F once per device it creates (`vulkan_device_facts`' `color_attachment_blend`); the RTX 4090 reports all.
   `independentBlend` and `sampleRateShading` are read from the device the core enables (D6) and gate the stage; QRhi's
   `PerRenderTargetBlending` is true on Vulkan whatever the device, so N3.1's check of differing attachment states reads
-  the core's facts too. A device made without `independentBlend` with the gate bypassed draws pipelines the layer reports
-  (`VUID-VkPipelineColorBlendStateCreateInfo-pAttachments-00605`).
+  the core's facts too. A device made without `independentBlend` with the gate bypassed draws pipelines the layer
+  reports (`VUID-VkPipelineColorBlendStateCreateInfo-pAttachments-00605`).
 - Section 8, the clears: the transparency target is cleared by rule B's draw (a value per attachment), coverage stored
-  inverted for half-float precision (D17 choice B); the stored coverage equals the textbook revealage's complement within
-  0.56 ulp on the harness's stack.
+  inverted for half-float precision (D17 choice B); the stored coverage equals the textbook revealage's complement
+  within 0.56 ulp on the harness's stack.
 - Section 8, the depth load: the transparency run's load of the borrowed depth after the capture sampled it is the Q3
   hazard (READ_AFTER_WRITE on depth attachment 3 with the prime skipped); `primeDepthForLoad` removes it.
 - Section 9: the bloom chain is one texture a level (the "same texture" control: the layer's layout errors
@@ -447,15 +449,15 @@ What this means for N3.x:
   driver version, vendor, device or pipeline cache UUID, or a short blob; on success it destroys the current
   `VkPipelineCache` and creates a new one with the data as initial data (`:5851-5861`). One `VkPipelineCache` per QRhi
   (created at the first pipeline, `ensurePipelineCache`, `VK :3733-3748`).
-- OpenGL format (`GL :1838-1958`): a 256-byte header {`rhiId`, pointer size, binary count, data size, 240-byte
-  renderer string}, then, per program, {key length, key, binary length, binary, binary format}. The key is a hash of
-  the shader source plus the vertex input names and locations (`:5764-5805`). Load checks Qt version/backend,
-  architecture, and `strncmp` of the renderer/version string; the driver's own `glProgramBinary` and link status are
-  the final check, and a failure falls back to a normal compile (`:5810-5828`). A program binary is also stored in
-  Qt's older OpenGL disk cache when the pipeline-cache flag is NOT set (`:7032-7040`, `:7154-7161`, `lcOpenGLProgramDiskCache`).
-- What Qt Quick stores (`QSGR qsgrhisupport.cpp:950-1117`, `qquickgraphicsconfiguration.cpp:236-322`): the AUTOMATIC cache
-  is on unless `Qt::AA_DisableShaderDiskCache`, `QT_DISABLE_SHADER_DISK_CACHE`, `QSG_RHI_DISABLE_DISK_CACHE` (the doc
-  text names `QSG_RHI_DISABLE_SHADER_DISK_CACHE`; the code reads the first spelling, `:842-844`) or
+- OpenGL format (`GL :1838-1958`): a 256-byte header {`rhiId`, pointer size, binary count, data size, 240-byte renderer
+  string}, then, per program, {key length, key, binary length, binary, binary format}. The key is a hash of the shader
+  source plus the vertex input names and locations (`:5764-5805`). Load checks Qt version/backend, architecture, and
+  `strncmp` of the renderer/version string; the driver's own `glProgramBinary` and link status are the final check, and
+  a failure falls back to a normal compile (`:5810-5828`). A program binary is also stored in Qt's older OpenGL disk
+  cache when the pipeline-cache flag is NOT set (`:7032-7040`, `:7154-7161`, `lcOpenGLProgramDiskCache`).
+- What Qt Quick stores (`QSGR qsgrhisupport.cpp:950-1117`, `qquickgraphicsconfiguration.cpp:236-322`): the AUTOMATIC
+  cache is on unless `Qt::AA_DisableShaderDiskCache`, `QT_DISABLE_SHADER_DISK_CACHE`, `QSG_RHI_DISABLE_DISK_CACHE` (the
+  doc text names `QSG_RHI_DISABLE_SHADER_DISK_CACHE`; the code reads the first spelling, `:842-844`) or
   `setAutomaticPipelineCache(false)`. One file per application and per backend:
   `<QStandardPaths::CacheLocation>/qtpipelinecache-<buildAbi>/qqpc_<backend>` (`:950-984`). It is read at QRhi creation
   (`preparePipelineCache` -> `setPipelineCacheData`, called from `createRhi`, `:1296-1298`) and written ONCE, in
@@ -479,10 +481,10 @@ What this means for N3.x:
   `VkPipelineCache` and file, with the same checks as Qt's header (driver version, vendor, device, UUID, our own
   version). The job-thread QRhi (N2b) is a second QRhi with its own `VkPipelineCache`; it saves nothing unless the core
   calls `pipelineCacheData()` on it and writes a file of its own.
-- The automatic file is one per backend and not per window: the multi-display saver (one QRhi per window) saves only
-  the last window to close. Give each window an explicit file (`setPipelineCacheSaveFile`/`LoadFile` through
-  `QQuickGraphicsConfiguration`), per display or one shared and merged by us. UNSETTLED: whether a file loaded by two QRhis
-  of different windows is safe; each calls `setPipelineCacheData` independently with `QSaveFile` atomic writes, so
+- The automatic file is one per backend and not per window: the multi-display saver (one QRhi per window) saves only the
+  last window to close. Give each window an explicit file (`setPipelineCacheSaveFile`/`LoadFile` through
+  `QQuickGraphicsConfiguration`), per display or one shared and merged by us. UNSETTLED: whether a file loaded by two
+  QRhis of different windows is safe; each calls `setPipelineCacheData` independently with `QSaveFile` atomic writes, so
   reading is safe, but the last writer wins.
 - A Qt, driver or GPU change silently drops the cache (a rebuild with a cold compile): warm-up (N3.6) must not rely on
   the cache having data.
@@ -502,10 +504,10 @@ What this means for N3.x:
 - Qt Quick, threaded loop (`TRL qsgthreadedrenderloop.cpp:591-599`, `:659`, `:694-702`, `:774-781`): on loss in
   `beginFrame`, `endFrame` or swapchain creation it logs "Graphics device lost, cleaning up scenegraph and releasing
   RHI", runs `teardownGraphics` (`:579-589`: `cleanupNodesOnShutdown`, `sgrc->invalidate()`, release the swapchain,
-  `destroyRhi` if Qt owns it), sets `rhiDeviceLost`, and posts a `FullUpdateRequest`. The next frame calls
-  `ensureRhi` (`:879-899`), which creates a new QRhi (no `rhiDoomed` while `rhiDeviceLost` is set) and re-initialises the
-  scene graph. `sgrc->invalidate` (`qsgdefaultrendercontext.cpp:147-221`) deletes textures, depth-stencil buffers,
-  atlases and glyph caches and emits `invalidated`, which is connected to `QQuickWindow::sceneGraphInvalidated`
+  `destroyRhi` if Qt owns it), sets `rhiDeviceLost`, and posts a `FullUpdateRequest`. The next frame calls `ensureRhi`
+  (`:879-899`), which creates a new QRhi (no `rhiDoomed` while `rhiDeviceLost` is set) and re-initialises the scene
+  graph. `sgrc->invalidate` (`qsgdefaultrendercontext.cpp:147-221`) deletes textures, depth-stencil buffers, atlases and
+  glyph caches and emits `invalidated`, which is connected to `QQuickWindow::sceneGraphInvalidated`
   (`qquickwindow.cpp:841-842`), emitted on the render thread ("all user resources tied to that context should be
   released", `qquickwindow.cpp:2571-2586`; with OpenGL the context is NOT current on a real context loss). The
   window-sized `sceneGraphInitialized` then fires again after the rebuild.
@@ -542,18 +544,18 @@ What this means for N3.x:
   alive until the end of the current frame; the native object's safety is the backend's deferred release, the same for
   both ("the underlying native graphics objects are never destroyed until ... not used by the GPU in an still in-flight
   frame", `qrhi.cpp:3749-3755`).
-- Vulkan: `QVK_FRAMES_IN_FLIGHT = 2` (`qrhivulkan_p.h:30`, `resourceLimit(FramesInFlight)` `VK :5644-5645`). An
-  entry records `lastActiveFrameSlot` (the slot of the last frame that recorded a use) and is destroyed in
+- Vulkan: `QVK_FRAMES_IN_FLIGHT = 2` (`qrhivulkan_p.h:30`, `resourceLimit(FramesInFlight)` `VK :5644-5645`). An entry
+  records `lastActiveFrameSlot` (the slot of the last frame that recorded a use) and is destroyed in
   `executeDeferredReleases` when `currentFrameSlot == lastActiveFrameSlot`, or when it was never used
   (`lastActiveFrameSlot < 0`), or when forced (`VK :4829-4885`). `executeDeferredReleases` runs from `prepareNewFrame`
   at `beginFrame` and `beginOffscreenFrame` (`:2762`, `:3083`, `:2923`), after that slot's fence has been waited. So an
-  object last used in frame N dies at the start of frame N+2 (the next time slot N%2 comes round) and not before the GPU is done
-  with frame N; an unused one dies at the next `beginFrame`. Forced: `QRhi::finish()` does `vkQueueWaitIdle` then
-  `executeDeferredReleases(true)` (`:3176-3222`); `QRhi::destroy` does the same (`:1184-1193`).
-- OpenGL: no slots (`FramesInFlight` = 1, `GL :1759-1761`). `destroy()` appends to `releaseQueue`; `executeDeferredReleases`
-  deletes EVERYTHING in it, unconditionally, at the next `beginFrame`, `beginOffscreenFrame` or at `QRhi::destroy`
-  (`GL :1321-1349`, `:2474`, `:2534`, `:1296`). The GL driver orders its own commands, so a delete one frame later is
-  safe.
+  object last used in frame N dies at the start of frame N+2 (the next time slot N%2 comes round) and not before the GPU
+  is done with frame N; an unused one dies at the next `beginFrame`. Forced: `QRhi::finish()` does `vkQueueWaitIdle`
+  then `executeDeferredReleases(true)` (`:3176-3222`); `QRhi::destroy` does the same (`:1184-1193`).
+- OpenGL: no slots (`FramesInFlight` = 1, `GL :1759-1761`). `destroy()` appends to `releaseQueue`;
+  `executeDeferredReleases` deletes EVERYTHING in it, unconditionally, at the next `beginFrame`, `beginOffscreenFrame`
+  or at `QRhi::destroy` (`GL :1321-1349`, `:2474`, `:2534`, `:1296`). The GL driver orders its own commands, so a delete
+  one frame later is safe.
 - Dynamic buffers hold per-slot buffers: a destroyed Dynamic buffer releases both (`VK :7229-7240`).
 
 What this means for N3.x:
@@ -606,21 +608,21 @@ Findings that change a plan box before any section is read:
   (Vulkan: linear filter on a compare sampler; GL: linear filter with compare mode) [DERIVED]. Vulkan requires the
   format to support linear filtering for that; QRhi checks only `VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT`
   (`VK :5517-5520`), never the filter bit.
-- Depth formats. `QRhiTexture::D16`, `D24`, `D24S8`, `D32F`, `D32FS8` (`qrhi.cpp:4630-4638`); Vulkan
-  `D16_UNORM`, `X8_D24_UNORM_PACK32`, `D24_UNORM_S8_UINT`, `D32_SFLOAT`, `D32_SFLOAT_S8_UINT` (`VK :1408-1417`). A depth
-  texture is sampled with a view whose aspect mask has the stencil bit removed (`VK :7643-7646`), so D24S8 and D32FS8
-  sample as depth. A depth texture created with the `RenderTarget` flag gets `DEPTH_STENCIL_ATTACHMENT` usage plus
-  `SAMPLED` (`VK :7713-7718`); that is all a shadow map needs, and Qt's own example does exactly this with `D32F`
-  (`qrhi.cpp:2643-2651`). GL: D16 and D32F and D32FS8 need `caps.depthTexture` (GL 3.0, `GL :996`, `:1578-1581`), D24 needs
-  `caps.depth24` (always true on desktop, `:1023`, `:1583-1584`), D24S8 also `caps.packedDepthStencil` (`:1586-1587`).
-  QRhi checks neither the depth-attachment feature nor the filter feature on Vulkan.
+- Depth formats. `QRhiTexture::D16`, `D24`, `D24S8`, `D32F`, `D32FS8` (`qrhi.cpp:4630-4638`); Vulkan `D16_UNORM`,
+  `X8_D24_UNORM_PACK32`, `D24_UNORM_S8_UINT`, `D32_SFLOAT`, `D32_SFLOAT_S8_UINT` (`VK :1408-1417`). A depth texture is
+  sampled with a view whose aspect mask has the stencil bit removed (`VK :7643-7646`), so D24S8 and D32FS8 sample as
+  depth. A depth texture created with the `RenderTarget` flag gets `DEPTH_STENCIL_ATTACHMENT` usage plus `SAMPLED`
+  (`VK :7713-7718`); that is all a shadow map needs, and Qt's own example does exactly this with `D32F`
+  (`qrhi.cpp:2643-2651`). GL: D16 and D32F and D32FS8 need `caps.depthTexture` (GL 3.0, `GL :996`, `:1578-1581`), D24
+  needs `caps.depth24` (always true on desktop, `:1023`, `:1583-1584`), D24S8 also `caps.packedDepthStencil`
+  (`:1586-1587`). QRhi checks neither the depth-attachment feature nor the filter feature on Vulkan.
 - Depth-only passes. A `QRhiTextureRenderTargetDescription` with a depth texture and zero colour attachments is legal:
   both backends assert only `colorAttachmentCount() > 0 || depthTexture()` (`VK :8282`, `GL :6579`), the render target
   takes its pixel size and sample count from the depth texture (`VK :8367-8370`, `GL :6811-6814`), and Vulkan builds a
   render pass with no colour reference. GL binds `glDrawBuffers(GL_NONE)` for a target with no colour attachment
-  (`GL :3759-3780`, the append at `:3768`). Vulkan gives the pipeline one default blend-attachment state when the pipeline
-  has no `TargetBlend` (`VK :8935-8941`); with a subpass that has no colour attachments the attachment count is not
-  checked [DERIVED], so the depth-only pipeline sets no `TargetBlend`.
+  (`GL :3759-3780`, the append at `:3768`). Vulkan gives the pipeline one default blend-attachment state when the
+  pipeline has no `TargetBlend` (`VK :8935-8941`); with a subpass that has no colour attachments the attachment count is
+  not checked [DERIVED], so the depth-only pipeline sets no `TargetBlend`.
 - Bias. `setDepthBias(int)` and `setSlopeScaledDepthBias(float)` (`qrhi.cpp:7419-7437`, default 0) are baked into the
   pipeline: Vulkan sets `depthBiasEnable`, `depthBiasConstantFactor = float(bias)`, `depthBiasSlopeFactor` and leaves
   `depthBiasClamp` at 0 (`VK :8890-8894`); depth bias is not in the dynamic-state list (`VK :8828-8836`: viewport,
@@ -670,13 +672,13 @@ What this means for N4.h:
   `RGBA16F` need `floatFormats` (GL 3.0, `GL :994`, `:1614-1620`); `RG16`, `R16` need `caps.r16Format`
   (`:993`, `:1608-1612`), true on desktop GL always (`QGLF qopenglfunctions.cpp:454-457`). Vulkan maps them to
   `R16_SFLOAT`, `R16G16_UNORM`, `R16G16B16A16_SFLOAT` (`VK :1377-1382`, `:1372-1373`).
-- Mixed MRT. One `QRhiColorAttachment` per target, each its own texture, resolve texture and format; `MaxColorAttachments`
-  is `maxDrawBuffers` / `maxColorAttachments` (earlier section 8). Both attachments of an MSAA target need the same
-  sample count; a multisample 2D texture is `MultisampleTexture` (true on both). Each attachment resolves to its own
-  resolve texture: Vulkan in the render pass, GL with one `glBlitFramebuffer` per attachment (earlier section Q2), a
-  box average (Vulkan) or a nearest blit (GL, `GL :4075-4078`, `:4153-4156`): an average of velocities across an edge is
-  a wrong velocity on Vulkan and an arbitrary sample on GL. The two backends do not give the same resolved velocity at
-  silhouettes [DERIVED].
+- Mixed MRT. One `QRhiColorAttachment` per target, each its own texture, resolve texture and format;
+  `MaxColorAttachments` is `maxDrawBuffers` / `maxColorAttachments` (earlier section 8). Both attachments of an MSAA
+  target need the same sample count; a multisample 2D texture is `MultisampleTexture` (true on both). Each attachment
+  resolves to its own resolve texture: Vulkan in the render pass, GL with one `glBlitFramebuffer` per attachment
+  (earlier section Q2), a box average (Vulkan) or a nearest blit (GL, `GL :4075-4078`, `:4153-4156`): an average of
+  velocities across an edge is a wrong velocity on Vulkan and an arbitrary sample on GL. The two backends do not give
+  the same resolved velocity at silhouettes [DERIVED].
 - Clear. One `colorClearValue` writes every colour attachment (earlier section 8). A velocity of zero must therefore be
   the colour the main attachment clears to (usually zero), which excludes `RG16` UNORM with a 0.5 bias (a clear of 0
   would mean maximal negative velocity) unless the encoding is chosen so zero is no motion.
@@ -686,10 +688,10 @@ What this means for N4.h:
 - Storage images and the tile-max. `QRhiTexture::UsedWithLoadStore` (`qrhi.h`, Vulkan `VK :7724-7725` adds
   `STORAGE_BIT`; GL `GL :6363-6377` uses immutable `glTexStorage*`, refuses compressed formats `:6258-6261`, and the
   feature needs `caps.imageLoadStore` = desktop GL 4.2+, `:988-991`, `:1574-1575`). The image binding on GL is
-  `glBindImageTexture(binding, tex, level, layered, 0, access, glsizedintformat)` (`GL :4886-4904`): the shader's `layout(...)`
-  format must match the texture's sized format. Vulkan's `isTextureFormatSupported` checks only the sampled bit
-  (`VK :5517-5520`), but an unsupported usage fails `vmaCreateImage` and `create()` returns false with a warning
-  (`VK :7735-7746`), which is fail-closed. GL silently accepts and reports a GL error later.
+  `glBindImageTexture(binding, tex, level, layered, 0, access, glsizedintformat)` (`GL :4886-4904`): the shader's
+  `layout(...)` format must match the texture's sized format. Vulkan's `isTextureFormatSupported` checks only the
+  sampled bit (`VK :5517-5520`), but an unsupported usage fails `vmaCreateImage` and `create()` returns false with a
+  warning (`VK :7735-7746`), which is fail-closed. GL silently accepts and reports a GL error later.
 - Valid storage formats. Not stated in Qt. Vulkan guarantees storage-image support for the 8-bit RGBA, 16-bit and 32-bit
   float RGBA and 32-bit single-channel formats; two-channel and `R16F`/`R16`/`RG16`/`R8` need the device feature
   `shaderStorageImageExtendedFormats` [DERIVED, from the Vulkan format tables, not fetched]. The core already reads that
@@ -701,13 +703,13 @@ What this means for N4.h:
   texture then does not need `UsedWithLoadStore`. Each compute entry takes its own pass (N3.3, D16).
 
 What this means for N4.i:
-- Do not plan on `RG16F`. Decide between (a) two `R16F` attachments (4 bytes per sample, zero is zero, the same memory as
-  `RG16F`, one more attachment and resolve), (b) `RGBA16F` (8 bytes, simplest, doubles the bandwidth), (c) `RG16`
-  with an encoding whose zero is no motion (for example sign-magnitude or squared-and-signed, or clear the velocity
-  with a fullscreen draw). Prefer (a); measure it against (b) on the harness. This is an engineering choice and is
-  made by measurement.
-- The tile-max output is `R16F` or `RGBA16F` (storage-valid on both backends and already in the core's facts); extend the
-  facts probe with the final choice before it is built, and write `layout(r16f)` or `layout(rgba16f)` to match
+- Do not plan on `RG16F`. Decide between (a) two `R16F` attachments (4 bytes per sample, zero is zero, the same memory
+  as `RG16F`, one more attachment and resolve), (b) `RGBA16F` (8 bytes, simplest, doubles the bandwidth), (c) `RG16`
+  with an encoding whose zero is no motion (for example sign-magnitude or squared-and-signed, or clear the velocity with
+  a fullscreen draw). Prefer (a); measure it against (b) on the harness. This is an engineering choice and is made by
+  measurement.
+- The tile-max output is `R16F` or `RGBA16F` (storage-valid on both backends and already in the core's facts); extend
+  the facts probe with the final choice before it is built, and write `layout(r16f)` or `layout(rgba16f)` to match
   `glsizedintformat`.
 - Resolving velocity: the MSAA resolve is not a velocity-correct filter. Either render the velocity attachment without
   MSAA (a second, single-sample target: a different pass) or accept silhouette error and cap it in the blur shader with
@@ -773,8 +775,9 @@ What this means for N4.d:
   render or compute write is correct for a vertex read. Limits are `maxPerStageDescriptor*`, which QRhi never reads
   [DERIVED: large on desktop devices].
 - OpenGL: sampler uniforms are program-wide, matched to a binding by combined binding number (`GL :4848-4872`); stage
-  flags are ignored and the texture unit counter starts at 1 (`GL :4563`). The limit is `GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS`
-  (at least 16 on desktop GL 3.x [DERIVED]); QRhi does not query it. Vertex and fragment textures take distinct units.
+  flags are ignored and the texture unit counter starts at 1 (`GL :4563`). The limit is
+  `GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS` (at least 16 on desktop GL 3.x [DERIVED]); QRhi does not query it. Vertex and
+  fragment textures take distinct units.
 - Shader. Use `textureLod(tex, uv, 0.0)` or `texelFetch` in the vertex shader; derivatives do not exist there. A bare
   `texture()` in a vertex shader is an implicit-LOD call that is not valid in the Vulkan vertex stage, and depending on
   the compiler may be rewritten or rejected [DERIVED]; do not rely on it. `texelFetch` is `QRhi::TexelFetch` (GL 3.0+,
@@ -787,8 +790,8 @@ What this means for N4.d:
   mechanism proved for `sampler3D` and vertex-input reads in N3.3's barrier proof (earlier Q7).
 
 What this means for N4.e:
-- A displaced grid needs no new primitive: an `R16F` or `R32F` heightfield, one binding with `VertexStage`, a shader with
-  `textureLod`. Gate nothing on a feature flag; gate the format on the facts probe.
+- A displaced grid needs no new primitive: an `R16F` or `R32F` heightfield, one binding with `VertexStage`, a shader
+  with `textureLod`. Gate nothing on a feature flag; gate the format on the facts probe.
 - Normals: compute them in the vertex shader from four `texelFetch` neighbours, or write a normal texture in the
   same compute pass; both are the same stage binding.
 - The heightfield is a texture the host updates per frame (an upload batch or a compute write): count it in the
@@ -846,8 +849,8 @@ What this means for N4.k and N4.f:
   pipeline's width is forced to 1.0 when false (`VK :8895`); GL `!caps.coreProfile` (`GL :1661-1662`) and the width is
   applied through `glLineWidth` for the `Lines`/`LineStrip` topologies only (`GL :4419-4425`). QRhi never reads the
   device's `lineWidthRange` (Vulkan) or `GL_ALIASED_LINE_WIDTH_RANGE`, so a width outside the range is on us. The core
-  device enables `wideLines` when supported (all features are enabled, first section). Whether the product's GL context is
-  a core or compatibility profile decides `WideLines` on GL: UNSETTLED here, read it from the live `QRhi`.
+  device enables `wideLines` when supported (all features are enabled, first section). Whether the product's GL context
+  is a core or compatibility profile decides `WideLines` on GL: UNSETTLED here, read it from the live `QRhi`.
 - Points. `QRhi::VertexShaderPointSize` is unconditionally true (`GL :1663-1664`, `VK :5554-5555`); GL enables
   `GL_VERTEX_PROGRAM_POINT_SIZE` (and point sprite in non-core) for desktop (`GL :1153-1157`); Vulkan needs
   `gl_PointSize` written in the vertex shader, and sizes above 1 need the `largePoints` feature (enabled by the core's
@@ -884,15 +887,15 @@ What this means for N4.b and the other N4 primitives:
   reports `maxDescriptorSetUniformBuffersDynamic` 15, `minUniformBufferOffsetAlignment` 64 and `maxUniformBufferRange`
   65,536; the core records them once from the device it creates (`vulkan_device_facts`). Sixteen draws of one pipeline
   at sixteen dynamic offsets equal sixteen passes bit for bit on both backends.
-- Q5: answered by the same proof: `qsb` bakes `gl_DrawID`, `gl_BaseInstance` and `gl_BaseVertex` for SPIR-V and GLSL
-  460 and 430, and HLSL 5.0 refuses them ("Unsupported builtin in HLSL: 4426"), so draw-parameter packs are SPIR-V and
-  GLSL only (D15). QRhi reports `DrawIndirect`, `DrawIndirectMulti` and `ShaderDrawParameters` on both of this
-  machine's backends, and the multi-draw with `gl_DrawID` is recorded on both and equals the per-batch form. Read back
-  per backend (first vertex 4): `gl_DrawID` the batch and `gl_BaseInstance` 0 on both; `gl_BaseVertex` 4 on Vulkan and
-  0 on OpenGL (a non-indexed draw has no base vertex there). A direct
-  draw's `firstInstance` 3 is ignored on OpenGL and moves the instance index on Vulkan (the reason for D15's "always
-  0"). `firstInstance` in indirect commands on GL 4.0/4.1 is not tested (no such device here; the core never sets it: its own commands carry 0, and since checkpoint audit 4, M1, a record's
-  commands are uploaded with it written as 0).
+- Q5: answered by the same proof: `qsb` bakes `gl_DrawID`, `gl_BaseInstance` and `gl_BaseVertex` for SPIR-V and GLSL 460
+  and 430, and HLSL 5.0 refuses them ("Unsupported builtin in HLSL: 4426"), so draw-parameter packs are SPIR-V and GLSL
+  only (D15). QRhi reports `DrawIndirect`, `DrawIndirectMulti` and `ShaderDrawParameters` on both of this machine's
+  backends, and the multi-draw with `gl_DrawID` is recorded on both and equals the per-batch form. Read back per backend
+  (first vertex 4): `gl_DrawID` the batch and `gl_BaseInstance` 0 on both; `gl_BaseVertex` 4 on Vulkan and 0 on OpenGL
+  (a non-indexed draw has no base vertex there). A direct draw's `firstInstance` 3 is ignored on OpenGL and moves the
+  instance index on Vulkan (the reason for D15's "always 0"). `firstInstance` in indirect commands on GL 4.0/4.1 is not
+  tested (no such device here; the core never sets it: its own commands carry 0, and since checkpoint audit 4, M1, a
+  record's commands are uploaded with it written as 0).
 - Q6: measured (`mesh_buffer_check.py --rounds stream_ring`, 15 Nov 2026): every QRhi route at 4 KiB to 288 KiB is
   within 0.05 ms of the pair's floor on both axes on both backends (the figures are in D5.3's stream ring row), so the
   pair is not built.
@@ -902,3 +905,16 @@ What this means for N4.b and the other N4 primitives:
   (`syncval_shader_accesses_heuristic`, off by default: without it nothing is reported either way). The in-pass gap is
   real: a write-after-read pair recorded in one QRhi compute pass reports `SYNC-HAZARD-WRITE-AFTER-READ`, which is why
   D16 gives every compute entry its own pass.
+
+## Lead rulings moved from `Current_Plan.md` (12 Dec 2026)
+
+- Velocity attachment (formerly cited as section 14): QRhi has no RG16F, so "RG16F kept" cannot be built natively. The
+  native velocity is two R16F attachments, the same bytes as RG16F; RGBA16F only if the measurement shows two
+  attachments cost more. A biased RG16 is refused: the single MRT clear value cannot encode zero velocity in it. The
+  velocity resolve differs by backend (Vulkan averages, OpenGL blits nearest), so velocity resolves through the core's
+  own per-sample pass (D14 point 10), nearest, on both.
+- Light-shaft volumes (formerly cited as section 17): volumes are written by compute (one pass, D16), never by per-slice
+  rendering (one pass per slice, and Vulkan 1.1 instance API for slices).
+- Heightfield sampling (formerly cited as section 16): vertex-stage sampling uses the binding's `VertexStage` flag with
+  `textureLod`/`texelFetch` (QRhi has no feature flag for it); the heightfield is R16F or R32F read with `texelFetch`,
+  so 32-bit float filtering is never required.
