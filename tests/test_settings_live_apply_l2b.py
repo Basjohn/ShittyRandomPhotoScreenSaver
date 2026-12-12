@@ -123,7 +123,7 @@ def test_every_table_group_is_a_known_group_and_no_applier_holds_a_key_name():
     groups = {live.CHROME, live.CARD_FRAME, live.SHADOW, live.FAMILY, live.VISUALIZER_LOOK, live.VISUALIZER_MODE,
               live.VISUALIZER_STORE_READ, live.VISUALIZER_HUD, live.HUD_INPUT, live.HUD_DIMMING, live.SOURCES,
               live.DIALOG_READ, live.VISUALIZER_PRESENCE, live.FAMILY_PRESENCE, live.THEME, live.GEOMETRY,
-              live.RENEWED_FAMILY_READ, live.TRANSITION_MENU, live.PICTURE_ROTATION, live.INTERACTION, live.HUD_PIXEL_SHIFT,
+              live.RENEWED_FAMILY_READ, live.TRANSITION_MENU, live.PICTURE_ROTATION, live.INTERACTION, live.HUD_PIXEL_SHIFT, live.HUD_PAUSE_LOOK, live.AUTO_PAUSE_READ,
               live.EDIT_READ, live.STORE_MARKER, live.STACKING, live.TRANSITION_READ,
               live.LAYOUT_SLOTS_READ, live.VISUALIZER_ADMISSION_READ, live.NEXT_START}
     for rules in live.APPEARANCE_TABLE.values():
