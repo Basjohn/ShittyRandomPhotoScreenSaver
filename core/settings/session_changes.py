@@ -116,16 +116,23 @@ _outside_lock = threading.Lock()
 #: Bounded: a count of every note plus the latest reasons, so a long-lived process keeps nothing per note.
 _outside_count = 0
 _outside_recent: deque[str] = deque(maxlen=16)
+#: The count at the latest note the Settings exit's renewal does not carry (a position, so it outlives the reasons).
+_outside_last_not_carried = 0
 
 
-def note_runtime_state_changed_outside_store(reason: str) -> None:
+def note_runtime_state_changed_outside_store(reason: str, *, renewal_carries: bool = False) -> None:
     """Say that state the runtime reads changed without a store write and has no identity a session could compare
     (a Visualizer preset file, the curated tree). An open Settings session treats any such note made after it opened as
-    a rebuild. The active Widget theme and the Widget theme catalogue are not noted: the session compares them."""
+    a rebuild, unless ``renewal_carries``: every reader of the state is an owner the Settings exit's renewal admits
+    afresh, reading it as a rebuilt owner would (a Visualizer preset write: the renewed Visualizer resolves the
+    process's preset catalogue at its admission, and the rebuild reads no more of it). The active Widget theme and the
+    Widget theme catalogue are not noted: the session compares them."""
     with _outside_lock:
-        global _outside_count
+        global _outside_count, _outside_last_not_carried
         _outside_count += 1
         _outside_recent.append(str(reason))
+        if not renewal_carries:
+            _outside_last_not_carried = _outside_count
 
 
 def outside_store_change_mark() -> int:
@@ -142,6 +149,13 @@ def outside_store_changes_since(mark: int) -> list[str]:
         kept = list(_outside_recent)[-made:]
         older = made - len(kept)
         return ([f"<{older} earlier changes outside the store>"] if older else []) + kept
+
+
+def outside_store_changes_renewal_carries(mark: int) -> bool:
+    """Whether the Settings exit's renewal carries every note made after ``mark`` (True when none was made), however
+    many there were (``outside_store_changes_since`` keeps the latest reasons only)."""
+    with _outside_lock:
+        return _outside_last_not_carried <= int(mark)
 
 
 def has_runtime_consumer(key: str) -> bool:

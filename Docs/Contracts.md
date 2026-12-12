@@ -31,26 +31,32 @@ Settings joins them there. An owned window has no taskbar button, so the owner g
 (`WS_EX_APPWINDOW`, set at every show because Qt rewrites the style when a flag changes;
 `core/windows/taskbar_button.py`); the display windows, tool windows, never have one (operator, 7 Dec: the saver never
 has a taskbar presence, Settings and the Studios always do). GC: thaw before the retirements, one collection after them
-and before the unpark, freeze when the exit's reveal ends (`tests/test_settings_exit_renewal.py`). Geometry edits use
-existing retarget/reflow/local-owner transactions; size, placement or viewport changes alone never justify a full
-rebuild. The photo rotation's settings (interval, scaling, shuffle, same image) and the transition settings (type,
-Random, pool, durations, each transition's own section) apply from the next picture and keep the generation; Interaction
-Mode, pixel shift and the stacking switch are applied to the kept input controllers, auxiliary controllers and
-presenters; which displays are shown is the labelled rebuild (the `*_l7a.py` tests). Each family instance's runtime
-services retire and are rebuilt with it, and the renewal retires on every display before it admits on any, so a family's
-shared runtime owner (Gmail, System Stats, Media, the Feeds and Steam leases) is built from the store too; an instance's
-own leaves are carried by the renewal, and leaves no runtime code reads are no change. The Visualizer's mode activation
-and stored Expanded request are read by its admission, so the renewed owner and the takeover's readiness run them (a
-disabled running mode starts its substitute, as at start-up). The photo's resample filter and sharpening, the hardware
-gate and 3D Detail are read at use (the next picture, transition or admission). Keys read only at the start
-(`NEXT_START_KEYS`: graphics backend, surface format, workers, image cache, prefetch depth, queue history) keep the
-generation and apply at the next start; the full rebuild re-read the cache and the queue only when the sources changed,
-as the in-place source rebuild at the close still does (the queue history and the cache's budget and concurrency). The
-dialog says so from the same set (`core/settings/session_changes.py`): the Graphics Backend row's note, and Import
-Settings' result when an import changed one. Exhaust safe local recovery before escalating to generation replacement. L1
-to L7 are implemented, with the remaining validation owned only by `Current_Plan.md` 1B.8. This is partial
-implementation, not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes
-retain the existing route; CONFIG has no display generation. The common design is in
+and before the unpark, freeze when the exit's reveal ends (`tests/test_settings_exit_renewal.py`), an O(1) boundary on a
+visible frame: the frozen count and the `--frame-trace` census run at the thaw
+(`Docs/Guardrails/Performance_Optimization_Contract.md`, R-289). Geometry edits use existing retarget/reflow/local-owner
+transactions; size, placement or viewport changes alone never justify a full rebuild. The photo rotation's settings
+(interval, scaling, shuffle, same image) and the transition settings (type, Random, pool, durations, each transition's
+own section) apply from the next picture and keep the generation; Interaction Mode, pixel shift and the stacking switch
+are applied to the kept input controllers, auxiliary controllers and presenters; which displays are shown is the
+labelled rebuild (the `*_l7a.py` tests). Each family instance's runtime services retire and are rebuilt with it, and the
+renewal retires on every display before it admits on any, so a family's shared runtime owner (Gmail, System Stats,
+Media, the Feeds and Steam leases) is built from the store too; an instance's own leaves are carried by the renewal, and
+leaves no runtime code reads are no change. The Visualizer's mode activation and stored Expanded request are read by its
+admission, so the renewed owner and the takeover's readiness run them (a disabled running mode starts its substitute, as
+at start-up). A Visualizer preset write while the session is open (a Studio's Save To Preset, Save Preset As, an import)
+changes the process's preset catalogue, which neither the full rebuild nor the renewal reads from disk: the renewed
+Visualizer resolves its activation, and the takeover its preset name, from that catalogue at the admission, as a rebuilt
+one would, so the write's note (`note_runtime_state_changed_outside_store(..., renewal_carries=True)`) keeps the
+generation; a note without `renewal_carries` still takes the logged rebuild (R-288). The photo's resample filter and
+sharpening, the hardware gate and 3D Detail are read at use (the next picture, transition or admission). Keys read only
+at the start (`NEXT_START_KEYS`: graphics backend, surface format, workers, image cache, prefetch depth, queue history)
+keep the generation and apply at the next start; the full rebuild re-read the cache and the queue only when the sources
+changed, as the in-place source rebuild at the close still does (the queue history and the cache's budget and
+concurrency). The dialog says so from the same set (`core/settings/session_changes.py`): the Graphics Backend row's
+note, and Import Settings' result when an import changed one. Exhaust safe local recovery before escalating to
+generation replacement. L1 to L7 are implemented, with the remaining validation owned only by `Current_Plan.md` 1B.8.
+This is partial implementation, not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and
+missing runtimes retain the existing route; CONFIG has no display generation. The common design is in
 `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. SMP remains deferred: no
 player/audio-source/library work is admitted by these foundations. Resolved Widget theme changes commit at Settings
 close through the existing typography, family and card owners; metadata-only changes do no presentation work. The

@@ -290,6 +290,11 @@ def _notes_after(mark):
     return outside_store_changes_since(mark)
 
 
+def _carried_after(mark):
+    from core.settings.session_changes import outside_store_changes_renewal_carries
+    return outside_store_changes_renewal_carries(mark)
+
+
 def test_changing_the_active_widget_theme_is_no_longer_a_note_the_session_compares_it():
     import dataclasses
     from core.settings.session_changes import outside_store_change_mark
@@ -332,6 +337,7 @@ def test_writing_a_new_visualizer_preset_file_is_noted(tmp_path, monkeypatch):
     mark = outside_store_change_mark()
     vpf.write_new_preset_file("bubble", tmp_path / "preset_9_session.json", {"preset_index": 9})
     assert _notes_after(mark) == ["visualizer preset file written: preset_9_session.json"]
+    assert _carried_after(mark)                     # R-288: the renewal reads the catalogue as a rebuild would
 
 
 def test_patching_a_curated_preset_file_is_noted_and_a_no_change_save_is_not(tmp_path, monkeypatch):
@@ -351,6 +357,7 @@ def test_patching_a_curated_preset_file_is_noted_and_a_no_change_save_is_not(tmp
     assert _notes_after(mark) == []
     assert vpf.save_changes_to_preset("bubble", 0, {}, starting_view={"yaw": 1}).written is True
     assert _notes_after(mark) == ["visualizer preset catalogue replaced: bubble 0"]     # the note in save_changes_to_preset
+    assert _carried_after(mark)                     # R-288: a Studio's Save To Preset keeps the compositor
 
 
 def test_importing_a_visualizer_preset_tree_is_noted(tmp_path, monkeypatch):
@@ -363,6 +370,7 @@ def test_importing_a_visualizer_preset_tree_is_noted(tmp_path, monkeypatch):
     mark = outside_store_change_mark()
     transfer._replace_curated_tree(tmp_path, target_root=tmp_path)
     assert _notes_after(mark) == ["visualizer preset tree replaced by an import"]
+    assert _carried_after(mark)
 
 
 def test_notes_outside_the_store_are_counted_without_being_kept_for_the_life_of_the_process():
@@ -377,3 +385,22 @@ def test_notes_outside_the_store_are_counted_without_being_kept_for_the_life_of_
     assert since and len(since) <= kept + 1                   # still a rebuild reason, however many were made
     assert since[-1] == f"note {kept * 3 - 1}"
     assert sc.outside_store_changes_since(sc.outside_store_change_mark()) == []
+
+
+def test_whether_the_renewal_carries_the_notes_holds_past_the_kept_reasons():
+    """R-288: the position of the latest note the renewal does not carry decides, never the bounded reasons: a note it
+    does not carry pushed out of them by carried ones still refuses, and carried ones alone never do."""
+    from core.settings import session_changes as sc
+
+    mark = sc.outside_store_change_mark()
+    kept = sc._outside_recent.maxlen
+    assert sc.outside_store_changes_renewal_carries(mark)                     # nothing noted
+    for index in range(kept * 2):
+        sc.note_runtime_state_changed_outside_store(f"carried {index}", renewal_carries=True)
+    assert sc.outside_store_changes_renewal_carries(mark)
+    sc.note_runtime_state_changed_outside_store("not carried")
+    for index in range(kept * 2):
+        sc.note_runtime_state_changed_outside_store(f"carried again {index}", renewal_carries=True)
+    assert "not carried" not in sc.outside_store_changes_since(mark)          # out of the kept reasons
+    assert not sc.outside_store_changes_renewal_carries(mark)
+    assert sc.outside_store_changes_renewal_carries(sc.outside_store_change_mark())

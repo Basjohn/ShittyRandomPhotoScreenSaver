@@ -508,7 +508,9 @@ class ScreensaverEngine(QObject):
         here takes them out of every later gen2 scan (``RuntimeGCPolicy.freeze_stable_generation``). Each generation
         is thawed again before it retires (``engine_lifecycle.teardown_display_runtime``), so a retired generation's
         cycles are never pinned past its barrier. Only a RUNNING engine freezes: a Settings pause or a replacement
-        that has not revealed never does.
+        that has not revealed never does. The reveal's end is a visible frame, so nothing here walks the heap: the
+        frozen count and the ``--frame-trace`` census are taken at the thaw (R-289: they stalled the just-revealed
+        Visualizer ~350 ms here).
         """
         policy = getattr(self, "_gc_policy", None)
         freeze = getattr(policy, "freeze_stable_generation", None)
@@ -518,17 +520,7 @@ class ScreensaverEngine(QObject):
             self._reveal_freeze_skipped_for_session = True   # the kept close retries it once (settings_session)
             return          # never a freeze while a Settings session is open (its close collects the dialog's cycles)
         self._reveal_freeze_skipped_for_session = False
-        from core.performance.frame_trace import current_frame_trace
-
-        traced = current_frame_trace() is not None   # --frame-trace only: what the freeze takes out of gen2
-        if traced:
-            from core.performance.gc_policy import heap_census
-
-            tracked, frozen, top = heap_census()
-            logger.info("[GC_POLICY] heap at reveal (before freeze) tracked=%d frozen=%d top=%s", tracked, frozen, top)
-        if freeze() and traced:
-            tracked, frozen, top = heap_census()
-            logger.info("[GC_POLICY] heap after freeze tracked=%d frozen=%d top=%s", tracked, frozen, top)
+        freeze()
 
     def _record_stale_runtime_callback(self, label: str, generation: int) -> None:
         self._lifecycle_rejected_callbacks += 1

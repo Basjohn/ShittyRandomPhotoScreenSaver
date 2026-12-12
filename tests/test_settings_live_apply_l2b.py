@@ -276,6 +276,45 @@ def test_a_note_outside_the_store_beside_an_appearance_change_rebuilds(live_rig)
     assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
 
 
+def test_visualizer_preset_writes_alone_keep_the_generation_with_the_renewal(live_rig):
+    """R-288: a Studio's Save To Preset (Save As, an import) changed the process's preset catalogue, which the renewed
+    Visualizer resolves at its admission as a rebuilt one would: the close is the renewal, never a full rebuild, however
+    many writes the session made (more than the kept reasons here)."""
+    from core.settings import session_changes
+    rig = live_rig
+    rig.open()
+    manager = rig.engine.display_manager
+    for index in range(session_changes._outside_recent.maxlen + 2):
+        session_changes.note_runtime_state_changed_outside_store(
+            f"visualizer preset catalogue replaced: bubble {index}", renewal_carries=True)
+    _close(rig)
+    assert rig.stops == [] and rig.engine.display_manager is manager
+    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish"]
+
+
+def test_a_visualizer_preset_write_beside_an_appearance_change_keeps_the_generation(live_rig):
+    from core.settings import session_changes
+    rig = live_rig
+    rig.open()
+    rig.manager.set("widgets.global.widget_opacity_adjust", 0.2)
+    session_changes.note_runtime_state_changed_outside_store("visualizer preset catalogue replaced: bubble 0",
+                                                             renewal_carries=True)
+    _close(rig)
+    assert rig.stops == [] and rig.order == ["park", "snapshot", "chrome", "renew", "unpark", "finish"]
+
+
+def test_a_note_the_renewal_does_not_carry_still_rebuilds_beside_carried_ones(live_rig):
+    from core.settings import session_changes
+    rig = live_rig
+    rig.open()
+    note = session_changes.note_runtime_state_changed_outside_store
+    note("visualizer preset file written: a.json", renewal_carries=True)
+    note("synth preset file")
+    note("visualizer preset file written: b.json", renewal_carries=True)
+    _close(rig)
+    assert rig.stops == [{"exit_app": False, "reason": "settings"}] and rig.order == ["park"]
+
+
 def test_changed_sources_beside_an_appearance_change_rebuild_when_the_sources_cannot_be_rebuilt_in_place(
         live_rig, monkeypatch, tmp_path):
     """L3-c: a source change is the SOURCES group of the plan; when its in-place rebuild fails, nothing else is applied

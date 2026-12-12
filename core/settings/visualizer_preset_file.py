@@ -309,7 +309,8 @@ def write_new_preset_file(mode: str, path: Path, payload: Mapping[str, Any]) -> 
     logger.info("[VIS_PRESETS] wrote preset file mode=%s index=%s path=%s (new or replaced)",
                 mode, payload.get("preset_index"), path)
     from core.settings.session_changes import note_runtime_state_changed_outside_store
-    note_runtime_state_changed_outside_store(f"visualizer preset file written: {path.name}")
+    # The renewed Visualizer resolves the process's catalogue at its admission, as a rebuilt one would (R-288).
+    note_runtime_state_changed_outside_store(f"visualizer preset file written: {path.name}", renewal_carries=True)
     return path
 
 
@@ -375,7 +376,9 @@ def save_changes_to_preset(mode: str, index: int, changes: Mapping[str, Any], *,
     if not vp.replace_preset_from_saved_payload(mode, index, path, patched, resolved):
         vp.reload_presets(mode)
     from core.settings.session_changes import note_runtime_state_changed_outside_store
-    note_runtime_state_changed_outside_store(f"visualizer preset catalogue replaced: {mode} {index}")
+    # The renewed Visualizer resolves the process's catalogue at its admission, as a rebuilt one would (R-288).
+    note_runtime_state_changed_outside_store(f"visualizer preset catalogue replaced: {mode} {index}",
+                                             renewal_carries=True)
     return PresetSaveResult(path, tuple(written_keys), True)
 
 

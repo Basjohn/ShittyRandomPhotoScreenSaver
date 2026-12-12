@@ -112,6 +112,10 @@ def import_visualizer_preset_json_files(
     written = len(files)
 
     vp.reload_presets()
+    from core.settings.session_changes import note_runtime_state_changed_outside_store
+    # The renewed Visualizer resolves the process's catalogue at its admission, as a rebuilt one would (R-288).
+    note_runtime_state_changed_outside_store(f"visualizer presets imported: {written} loose file(s)",
+                                             renewal_carries=True)
     logger.info("[VIS_PRESET_TRANSFER] Imported %d loose preset file(s) into %s", written, root)
     return VisualizerPresetTransferResult(files=written, root=root)
 
@@ -138,7 +142,8 @@ def _replace_curated_tree(source_root: Path, *, target_root: Path | None = None)
     entries = replace_curated_visualizer_preset_tree(source_root, root)
     vp.reload_presets()
     from core.settings.session_changes import note_runtime_state_changed_outside_store
-    note_runtime_state_changed_outside_store("visualizer preset tree replaced by an import")
+    # The renewed Visualizer resolves the process's catalogue at its admission, as a rebuilt one would (R-288).
+    note_runtime_state_changed_outside_store("visualizer preset tree replaced by an import", renewal_carries=True)
     logger.info("[VIS_PRESET_TRANSFER] Replaced curated preset tree at %s from %s", root, source_root)
     return VisualizerPresetTransferResult(files=len(entries), root=root)
 

@@ -150,8 +150,11 @@ class RuntimeGCPolicy:
         Visualizer cadence thread (a ~32 ms gen2 produced a ~43 ms Bubble tick
         spike). ``gc.freeze()`` moves that set into a permanent generation that
         future collections never scan. The one-shot boundary records its actual
-        cost (freeze, threshold restoration and count observation) in this RUN;
-        historical measurements are not a bound on a current runtime.
+        cost (freeze and threshold restoration) in this RUN; historical
+        measurements are not a bound on a current runtime. It lands on a visible
+        frame (the reveal's end), so it stays O(1): the frozen count is a walk of
+        the whole permanent list (~33 ms over an ~816k-object heap) and is taken
+        at the thaw instead, with the ``--frame-trace`` heap census (R-289).
 
         Precise lifetime semantics (this is NOT disabling GC), proven in
         `tests/test_gc_freeze_lifetime.py`:
@@ -186,16 +189,15 @@ class RuntimeGCPolicy:
             # generations still collect normally).
             gc.set_threshold(*self._active_thresholds)
             self._frozen = True
-            frozen_count = gc.get_freeze_count()
-            self._frozen_object_count = frozen_count
+            self._frozen_object_count = 0      # this generation's is taken at its thaw
             self._freeze_duration_ms = max(
                 0.0, (time.perf_counter_ns() - started_ns) / 1_000_000.0
             )
         logger.info(
-            "[GC_POLICY] Froze %d stable objects into the permanent generation "
-            "(excluded from future gen2 scans; released on stop); restored active "
-            "thresholds=%s for post-freeze collection freeze_boundary_ms=%.3f",
-            frozen_count,
+            "[GC_POLICY] Froze the revealed generation's stable objects into the "
+            "permanent generation (excluded from future gen2 scans; counted at "
+            "its thaw); restored active thresholds=%s for post-freeze collection "
+            "freeze_boundary_ms=%.3f",
             self._active_thresholds,
             self._freeze_duration_ms,
         )
@@ -233,9 +235,17 @@ class RuntimeGCPolicy:
         with self._lock:
             if not self._active or not self._frozen:
                 return False
+            # Counted here, never at the freeze: a thaw runs behind the closed
+            # gates or inside a teardown, the freeze on a visible frame (R-289).
+            frozen_count = gc.get_freeze_count()
             gc.unfreeze()
             self._frozen = False
-        logger.info("[GC_POLICY] Thawed the revealed generation before its retirement")
+            self._frozen_object_count = frozen_count
+        logger.info(
+            "[GC_POLICY] Thawed the revealed generation before its retirement frozen=%d",
+            frozen_count,
+        )
+        _log_heap_census_when_traced("at its thaw (the generation's frozen set and its growth, now unfrozen)")
         return True
 
     def collect_retired_generations(self, *, event: str = "replacement") -> int | None:
@@ -312,6 +322,10 @@ class RuntimeGCPolicy:
                 # so the interpreter's original lifetime behavior is fully
                 # restored. If this fails, keep the internal state truthful
                 # (still frozen) and report loudly rather than claiming success.
+                try:
+                    self._frozen_object_count = gc.get_freeze_count()
+                except Exception:
+                    logger.debug("[GC_POLICY] Frozen count failed on stop", exc_info=True)
                 try:
                     gc.unfreeze()
                     self._frozen = False
@@ -416,7 +430,8 @@ class RuntimeGCPolicy:
 def heap_census(top: int = 25) -> tuple[int, int, list[tuple[str, int]]]:
     """(tracked, frozen, the ``top`` most numerous tracked types): what a gen2 scan would walk.
 
-    Diagnostic only (``--frame-trace``): one full walk of the tracked heap, at a lifecycle edge, never per frame.
+    Diagnostic only (``--frame-trace``): one full walk of the tracked heap (~0.3 s over an ~816k-object heap), at a
+    lifecycle edge no frame shows (the thaw), never per frame and never on a visible frame (R-289).
     """
     from collections import Counter
 
@@ -424,6 +439,20 @@ def heap_census(top: int = 25) -> tuple[int, int, list[tuple[str, int]]]:
         f"{getattr(type(obj), '__module__', '?')}.{type(obj).__qualname__}" for obj in gc.get_objects()
     )
     return sum(counts.values()), gc.get_freeze_count(), counts.most_common(top)
+
+
+def _log_heap_census_when_traced(edge: str) -> None:
+    """With ``--frame-trace`` only: log the heap census at ``edge``. No census exists without the trace. A diagnostic:
+    a failure is logged at debug and never reaches the teardown that called it."""
+    from core.performance.frame_trace import current_frame_trace
+
+    if current_frame_trace() is None:
+        return
+    try:
+        tracked, _frozen, top = heap_census()
+        logger.info("[GC_POLICY] heap %s tracked=%d top=%s", edge, tracked, top)
+    except Exception:
+        logger.debug("[GC_POLICY] Heap census failed %s", edge, exc_info=True)
 
 
 __all__ = [

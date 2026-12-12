@@ -131,9 +131,18 @@ def test_loose_json_import_infers_mode_and_replaces_matching_slot(tmp_path: Path
 
     # See folder-import note: reload_presets() rebuilds every mode and requires
     # >=1 authored preset per mode, so let it read the real complete shipped tree.
+    from core.settings.session_changes import (
+        outside_store_change_mark,
+        outside_store_changes_renewal_carries,
+        outside_store_changes_since,
+    )
+    mark = outside_store_change_mark()
     result = import_visualizer_preset_json_files([loose], target_root=target_root)
 
     assert result.files == 1
+    # R-288: noted like its siblings, and carried by the Settings exit's renewal.
+    assert outside_store_changes_since(mark) == ["visualizer presets imported: 1 loose file(s)"]
+    assert outside_store_changes_renewal_carries(mark)
     assert not (mode_dir / "preset_1_old.json").exists()
     imported = mode_dir / "preset_1_fresh.json"
     assert imported.exists()

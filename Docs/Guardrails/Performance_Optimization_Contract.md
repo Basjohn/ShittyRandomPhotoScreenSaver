@@ -151,10 +151,15 @@ completed and before the replacement exists (R-175). The RUN thresholds practica
 without it every retired generation's cycles stayed for the session (~11 MB of the ~20 MB a Settings round trip grew);
 it costs ~60-90 ms inside the lifecycle window, never at frame time, never during a teardown and never before the
 barrier has judged. A forced gen2 over a frozen Visualizer replay heap costs 0.01-0.09 ms against 37-44 ms unfrozen. The
-boundary log reports `freeze_boundary_ms` and the frozen count; with `--frame-trace` every collection is a
-`GC_BEGIN`/`GC_END` pair (`tools/frame_trace_report.py` prints pauses per hour per generation, steady vs lifecycle) and
-the reveal logs a heap census before and after the freeze. No gc callback or census exists without the trace. The
-original thresholds and frozen set are restored on policy stop. Resource retirement must still break its own references.
+freeze lands on a visible frame (the reveal's end, the Visualizer already presenting), so its boundary is O(1):
+`gc.freeze()` and the threshold restore, reported as `freeze_boundary_ms`. Nothing there walks the heap. The frozen
+count (`gc.get_freeze_count()`, a list walk: ~33 ms over an ~816k-object heap) is observed at the thaw, behind the
+closed gates or inside a teardown, and logged there; with `--frame-trace` the heap census runs there too, after the
+unfreeze (R-289: until 12 Dec both ran at the reveal, a ~350 ms stall of the just-revealed Visualizer at the end of
+every Settings exit and start-up reveal). With `--frame-trace` every collection is a `GC_BEGIN`/`GC_END` pair
+(`tools/frame_trace_report.py` prints pauses per hour per generation, steady vs lifecycle). No gc callback or census
+exists without the trace. The original thresholds and frozen set are restored on policy stop. Resource retirement must
+still break its own references.
 
 - [ ] Do not tune GC thresholds merely to reduce collection counts.
 - [ ] Do not trade immutable/stable input snapshots for shared mutable state without a correctness proof.

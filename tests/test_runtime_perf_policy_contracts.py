@@ -110,19 +110,19 @@ def test_runtime_gc_policy_freezes_stable_generation_once_and_unfreezes_on_stop(
         frozen_snapshot = policy.snapshot()
         assert frozen_snapshot.freeze_duration_ms is not None
         assert frozen_snapshot.freeze_duration_ms >= 0.0
-        # Frozen objects can still die immediately through reference counting;
-        # the boundary count describes that instant, not a later live query.
-        assert frozen_snapshot.frozen_object_count >= gc.get_freeze_count() > baseline
+        # R-289: the freeze lands on a visible frame, so it counts nothing; the
+        # count is taken where the frozen set is returned (thaw or stop).
+        assert frozen_snapshot.frozen_object_count == 0
         # Idempotent: a second freeze is a no-op.
         assert policy.freeze_stable_generation() is False
         assert policy.snapshot().freeze_duration_ms == frozen_snapshot.freeze_duration_ms
-        assert policy.snapshot().frozen_object_count == frozen_snapshot.frozen_object_count
         assert retained  # keep the frozen set alive across the freeze
     finally:
         policy.stop()
         gc.unfreeze()  # belt-and-suspenders: never leak freeze state to other tests
-    # stop() released the pinned snapshot and cleared the flag.
+    # stop() released the pinned snapshot, cleared the flag and counted what it held.
     assert policy.frozen is False
+    assert policy.snapshot().frozen_object_count >= len(retained)
 
 
 def test_freeze_boundary_measures_owning_work_and_reports_once(monkeypatch):
@@ -143,22 +143,35 @@ def test_freeze_boundary_measures_owning_work_and_reports_once(monkeypatch):
         calls.append("thresholds")
         now_ns += 250_000
 
+    def count_frozen():
+        calls.append("count")
+        return 1234
+
     monkeypatch.setattr(gc_policy.gc, "freeze", freeze)
     monkeypatch.setattr(gc_policy.gc, "set_threshold", restore_thresholds)
-    monkeypatch.setattr(gc_policy.gc, "get_freeze_count", lambda: 1234)
+    monkeypatch.setattr(gc_policy.gc, "get_freeze_count", count_frozen)
+    monkeypatch.setattr(gc_policy.gc, "unfreeze", lambda: calls.append("unfreeze"))
     monkeypatch.setattr(gc_policy.time, "perf_counter_ns", lambda: now_ns)
     monkeypatch.setattr(gc_policy.logger, "info", lambda *args: reports.append(args))
     # Isolate this boundary from automatic collector callbacks: normal start/
     # stop restoration and real freeze semantics have separate coverage above.
     policy._active = True
     assert policy.freeze_stable_generation() is True
+    # R-289: the boundary lands on a visible frame and walks nothing: no count
+    # (a walk of the whole permanent list, ~33 ms at the operator's heap).
+    assert calls == ["freeze", "thresholds"]
     snapshot = policy.snapshot()
     assert snapshot.freeze_duration_ms == 4.25
-    assert snapshot.frozen_object_count == 1234
+    assert snapshot.frozen_object_count == 0
     assert len(reports) == 1 and "freeze_boundary_ms" in reports[0][0]
     assert reports[0][-1] == 4.25
     assert policy.freeze_stable_generation() is False
     assert calls == ["freeze", "thresholds"] and len(reports) == 1
+    # The thaw (behind the closed gates or in a teardown) counts, then unfreezes.
+    assert policy.thaw_for_runtime_retirement() is True
+    assert calls == ["freeze", "thresholds", "count", "unfreeze"]
+    assert policy.snapshot().frozen_object_count == 1234
+    assert "frozen=%d" in reports[-1][0] and reports[-1][-1] == 1234
 
 
 def test_derive_warmup_thresholds_defers_only_gen2():
@@ -534,3 +547,45 @@ def test_fullscreen_compat_overscan_preserves_shared_edges_and_logs_device_sizes
     assert "1440" not in block
     assert "1.5" not in block
     assert "device_pixel_ratio" not in block.lower() or "screen_device_size" in block
+
+
+def test_the_reveal_freeze_takes_no_census_and_the_thaw_takes_it_under_the_frame_trace(monkeypatch):
+    """R-289: the reveal's end is a visible frame (the Visualizer already presenting): with ``--frame-trace`` the heap
+    census (~0.3 s over an ~816k-object heap) stalled it there. The freeze takes none; the thaw, behind the closed gates
+    or in a teardown, takes it after the unfreeze."""
+    from types import SimpleNamespace
+
+    import core.performance.frame_trace as frame_trace
+    import core.performance.gc_policy as gc_policy
+    from engine.screensaver_engine import ScreensaverEngine
+
+    censuses: list[str] = []
+    reports: list[tuple] = []
+    monkeypatch.setattr(frame_trace, "current_frame_trace", lambda: object())
+    def census(top=25):
+        censuses.append("census")
+        if len(censuses) > 1:
+            raise MemoryError("synthetic")       # a failing diagnostic never reaches the teardown
+        return 7, 0, []
+
+    monkeypatch.setattr(gc_policy, "heap_census", census)
+    monkeypatch.setattr(gc_policy.gc, "freeze", lambda: None)
+    monkeypatch.setattr(gc_policy.gc, "unfreeze", lambda: None)
+    monkeypatch.setattr(gc_policy.gc, "set_threshold", lambda *thresholds: None)
+    monkeypatch.setattr(gc_policy.gc, "get_freeze_count", lambda: 1234)
+    monkeypatch.setattr(gc_policy.logger, "info", lambda *args: reports.append(args))
+    policy = gc_policy.RuntimeGCPolicy()
+    policy._active = True
+    engine = SimpleNamespace(_gc_policy=policy, _settings_session=None,
+                             _get_state=lambda: SimpleNamespace(name="RUNNING"))
+
+    ScreensaverEngine._freeze_revealed_generation(engine)
+    assert policy.frozen is True and censuses == []
+    assert policy.thaw_for_runtime_retirement() is True
+    assert censuses == ["census"] and "heap %s" in reports[-1][0]
+    # A re-freeze resets the count (taken at its own thaw); a census that raises leaves the thaw done.
+    ScreensaverEngine._freeze_revealed_generation(engine)
+    assert policy.frozen is True and policy.snapshot().frozen_object_count == 0 and censuses == ["census"]
+    assert policy.thaw_for_runtime_retirement() is True
+    assert policy.frozen is False and censuses == ["census", "census"]
+    assert policy.snapshot().frozen_object_count == 1234

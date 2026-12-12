@@ -37,6 +37,7 @@ from core.settings.session_changes import (
     UNREADABLE,
     keys_needing_runtime_rebuild,
     outside_store_change_mark,
+    outside_store_changes_renewal_carries,
     outside_store_changes_since,
     same_ignoring_inert_leaves,
 )
@@ -913,10 +914,13 @@ def decide_close(engine: ScreensaverEngine, session: SettingsSession) -> tuple[b
         if session.theme_resolution_failure:
             reasons.append(f"<{session.theme_resolution_failure}>")
         reasons.extend(session.widget_theme_changes())
-        reasons.extend(outside_store_changes_since(session.outside_mark))
+        outside = outside_store_changes_since(session.outside_mark)
+        reasons.extend(outside)
+        # The trailing notes, when the exit's renewal carries every one (R-288: Visualizer preset writes).
+        renewal_carried = len(outside) if outside and outside_store_changes_renewal_carries(session.outside_mark) else 0
         sources_changed = _image_sources_changed(engine, session, net_keys)
         try:
-            _plan_live_apply(engine, session, net_keys, reasons, sources_changed)
+            _plan_live_apply(engine, session, net_keys, reasons, sources_changed, renewal_carried=renewal_carried)
         except Exception as exc:         # a failed plan is "no plan": the close rebuilds, as it did before L2-b
             logger.warning("[SETTINGS_SESSION] Appearance plan failed serial=%s: %s; full rebuild", session.serial, exc,
                            exc_info=True)
@@ -970,9 +974,10 @@ def _image_sources_changed(engine, session: SettingsSession, net_keys: list[str]
 
 
 def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
-                     sources_changed: bool) -> None:
+                     sources_changed: bool, *, renewal_carried: int = 0) -> None:
     """Whether the rebuild this close would take can be an in-place appearance apply instead (L2-b): only when every
-    reason is a net changed store key or resolved Widget theme input (no unrecorded store or outside-store note), and the exact
+    reason is a net changed store key, resolved Widget theme input or one of the ``renewal_carried`` trailing
+    outside-store notes the exit's renewal carries (no unrecorded store or other outside-store note), and the exact
     keys and leaves classify as appearance. A sources change (L3-c) adds the ``SOURCES`` group: the in-place apply
     rebuilds the image sources first. Reads the journal, which the caller discards after."""
     from engine.settings_live_apply import SOURCES
@@ -980,7 +985,7 @@ def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reas
     from engine.settings_live_apply import LiveApplyPlan
 
     session.live_plan, session.live_refusal = None, ""
-    _plan_appearance(engine, session, net_keys, reasons)
+    _plan_appearance(engine, session, net_keys, reasons, renewal_carried)
     plan = session.live_plan
     if plan is None and sources_changed and not reasons:
         # L3-c audit M2: a source change pending since before the session, with nothing else changed, is served here.
@@ -995,20 +1000,25 @@ def _plan_live_apply(engine, session: SettingsSession, net_keys: list[str], reas
     session.live_plan = replace(plan, groups=groups)
 
 
-def _plan_appearance(engine, session: SettingsSession, net_keys: list[str], reasons: list[str]) -> None:
+def _plan_appearance(engine, session: SettingsSession, net_keys: list[str], reasons: list[str],
+                     renewal_carried: int = 0) -> None:
     from dataclasses import replace
     from engine.settings_live_apply import LiveApplyPlan, THEME, classify_changes
 
-    theme_changed = "active Widget theme changed" in reasons[len(net_keys):]
+    # The trailing outside-store notes the exit's renewal carries need no owner of their own: every kept close renews
+    # (``apply_live_appearance(renew=True)``), and the renewed Visualizer reads the preset catalogue as a rebuilt one
+    # would.
+    considered = reasons[:len(reasons) - renewal_carried]
+    theme_changed = "active Widget theme changed" in considered[len(net_keys):]
     if theme_changed:
         # This resolved identity has an in-place owner path. Unreadable state, a failed live apply and every unknown
         # outside-store note still refuse the plan below, preserving the logged generation recovery boundary.
-        reasons_without_theme = [reason for reason in reasons if reason != "active Widget theme changed"]
+        reasons_without_theme = [reason for reason in considered if reason != "active Widget theme changed"]
     else:
-        reasons_without_theme = reasons
+        reasons_without_theme = considered
 
     if not reasons_without_theme:
-        if session.live_applies or theme_changed:
+        if session.live_applies or theme_changed or renewal_carried:
             # L2-c: nothing is net changed, but live applies swapped the widgets snapshot while open, possibly to a value
             # a later edit took back (a held look leaf read into the snapshot by a chrome drain, then reverted). The empty
             # plan replaces the snapshot from the final store and unparks, so a kept generation never keeps a stale one.
