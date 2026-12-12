@@ -20,6 +20,7 @@ the mode is offered there once the port's rules pass (D10: its ``renderer_backen
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from types import ModuleType
 from typing import Any, Mapping
 
@@ -49,6 +50,28 @@ def _ortho_item_matrix(window_size: tuple[float, float], origin: tuple[float, fl
     m[0], m[5], m[10], m[15] = 2.0 / width, -2.0 / height, 1.0, 1.0
     m[12], m[13] = 2.0 * x / width - 1.0, 1.0 - 2.0 * y / height
     return tuple(m)
+
+
+@lru_cache(maxsize=8)
+def _window_projection(window_size: tuple[float, float], origin: tuple[float, float],
+                       viewport: tuple[int, int, int, int], item_size: tuple[float, float],
+                       quarters: int, oriented_size: tuple[float, float]) -> tuple:
+    """Reuse only the numeric window map, in both original precisions, across stable frames/displays.
+
+    Every matrix/inverse input is part of the key. Results are tuples; no presentation, geometry, scene or
+    mutable card is retained. Target/reach and drawn content fields are still resolved on each call.
+    """
+    from rendering.quick.visualizer.implementations.spectrum import item_from_fragment
+
+    single_matrix = _ortho_item_matrix(window_size, origin, single=True)
+    double_matrix = _ortho_item_matrix(window_size, origin, single=False)
+    rows = []
+    for matrix in (single_matrix, double_matrix):
+        mapping = item_from_fragment(matrix, viewport, item_size, quarters, oriented_size)
+        if mapping is None:
+            raise ValueError("the card's window map is degenerate")
+        rows.append(mapping)  # item_from_fragment returns a pair of immutable tuples
+    return single_matrix, rows[0], rows[1]
 
 
 def compose_window_from_target(window_rows, target_origin: tuple[float, float],
@@ -224,7 +247,6 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     overflow's covers (``overflow_geometry``): Python's SceneTarget is then the reached frame's, so ``scene_item`` (and
     a turned card's ``scene_oriented``) are its covers, not the item's. ``drawn_presentation`` supplies only the six
     drawn content fields when the committed item and snapshot have different presentation records."""
-    from rendering.quick.visualizer.implementations.spectrum import item_from_fragment
     from widgets.spotify_visualizer.presentation_orientation import logical_rect_from_physical_rect
 
     quarters = int(presentation.content_rotation_quarters) % 4
@@ -248,15 +270,10 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     oriented_ratio = (ratio_y, ratio_x) if quarters & 1 else (ratio_x, ratio_y)
     texture_width, texture_height = geometry.texture_size
     viewport = (0, 0, int(window_pixels[0]), int(window_pixels[1]))
-    rows = {}
-    single_matrix = _ortho_item_matrix(window_size, (window_x, window_y), single=True)
-    for single, matrix in ((True, single_matrix),
-                           (False, _ortho_item_matrix(window_size, (window_x, window_y), single=False))):
-        mapping = item_from_fragment(matrix, viewport, item_size, quarters, oriented_size)
-        if mapping is None:
-            raise ValueError("the card's window map is degenerate")
-        rows[single] = mapping
-    window_from_target = compose_window_from_target(rows[False], (target[0], target[1]), oriented_ratio)
+    single_matrix, single_rows, double_rows = _window_projection(
+        (float(window_size[0]), float(window_size[1])), (window_x, window_y), viewport,
+        item_size, quarters, oriented_size)
+    window_from_target = compose_window_from_target(double_rows, (target[0], target[1]), oriented_ratio)
     extra = {}
     if scene_item:
         # ABI 28 (the generic item's card): Python's SceneTarget rect, from the same float32 matrix as the rows above.
@@ -278,7 +295,7 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
         # fragPixel (the target's pixel centre, top-left origin) -> the window's pixel (y up), exact.
         "window_from_target": window_from_target,
         # The window's pixel -> the item's oriented logical coordinate: the Python renderer's own float32 rows.
-        "item_from_window": [*rows[True][0], *rows[True][1]],
+        "item_from_window": [*single_rows[0], *single_rows[1]],
         "target_size": [float(texture_width), float(texture_height)],
     } | drawn_presentation_values(presentation if drawn_presentation is None else drawn_presentation)
 

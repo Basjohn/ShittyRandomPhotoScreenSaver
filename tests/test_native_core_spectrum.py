@@ -29,6 +29,116 @@ def _presentation(**overrides):
     return resolve_presentation(**kwargs)
 
 
+def test_window_projection_reuses_both_precisions_and_is_bounded(monkeypatch):
+    from rendering.native import spectrum
+    from rendering.quick.visualizer.implementations import spectrum as python_spectrum
+
+    projection = spectrum._window_projection
+    projection.cache_clear()
+    calls = []
+    matrix = spectrum._ortho_item_matrix
+    inverse = python_spectrum.item_from_fragment
+
+    def counted_matrix(*args, **kwargs):
+        calls.append(("matrix", kwargs["single"]))
+        return matrix(*args, **kwargs)
+
+    def counted_inverse(*args):
+        calls.append(("inverse",))
+        return inverse(*args)
+
+    monkeypatch.setattr(spectrum, "_ortho_item_matrix", counted_matrix)
+    monkeypatch.setattr(python_spectrum, "item_from_fragment", counted_inverse)
+    args = ((1920., 1080.), (37., 21.), (0, 0, 2880, 1620), (1380., 280.), 0, (1380., 280.))
+    try:
+        first = projection(*args)
+        assert projection(*args) is first
+        assert calls == [("matrix", True), ("matrix", False), ("inverse",), ("inverse",)]
+        assert (projection.cache_info().hits, projection.cache_info().misses) == (1, 1)
+        for offset in range(1, 10):
+            projection(args[0], (37. + offset, 21.), *args[2:])
+        assert projection.cache_info().maxsize == projection.cache_info().currsize == 8
+        projection(*args)
+        assert projection.cache_info().misses == 11  # The oldest display geometry was evicted.
+    finally:
+        projection.cache_clear()
+
+
+@pytest.mark.parametrize("index,value", [
+    (0, (1921., 1080.)), (0, (1920., 1081.)),
+    (1, (38., 21.)), (1, (37., 22.)),
+    (2, (1, 0, 2880, 1620)), (2, (0, 1, 2880, 1620)),
+    (2, (0, 0, 2881, 1620)), (2, (0, 0, 2880, 1621)),
+    (3, (1381., 280.)), (3, (1380., 281.)),
+    (4, 1), (4, 2), (4, 3),
+    (5, (1381., 280.)), (5, (1380., 281.)),
+])
+def test_window_projection_keys_every_numeric_input_and_preserves_precisions(index, value):
+    from rendering.native.spectrum import _ortho_item_matrix, _window_projection
+    from rendering.quick.visualizer.implementations.spectrum import item_from_fragment
+
+    args = [(1920., 1080.), (37., 21.), (0, 0, 2880, 1620), (1380., 280.), 0, (1380., 280.)]
+    _window_projection.cache_clear()
+    try:
+        _window_projection(*args)
+        args[index] = value
+        result = _window_projection(*args)
+        single = _ortho_item_matrix(*args[:2], single=True)
+        double = _ortho_item_matrix(*args[:2], single=False)
+        assert result == (single, item_from_fragment(single, *args[2:]), item_from_fragment(double, *args[2:]))
+        assert _window_projection.cache_info().misses == 2
+        assert _window_projection(*args) is result
+        assert all(isinstance(row, tuple) for rows in result[1:] for row in rows)
+    finally:
+        _window_projection.cache_clear()
+
+
+@pytest.mark.parametrize("index,value", [
+    (2, (0, 0, 0, 1620)), (2, (0, 0, 2880, -1)),
+    (3, (0., 280.)), (3, (1380., -1.)),
+])
+def test_degenerate_window_projection_still_refuses_and_is_not_cached(index, value):
+    from rendering.native.spectrum import _window_projection
+
+    args = [(1920., 1080.), (37., 21.), (0, 0, 2880, 1620), (1380., 280.), 0, (1380., 280.)]
+    args[index] = value
+    _window_projection.cache_clear()
+    try:
+        for _ in range(2):
+            with pytest.raises(ValueError, match="window map is degenerate"):
+                _window_projection(*args)
+        assert _window_projection.cache_info().currsize == 0
+        assert _window_projection.cache_info().misses == 2
+    finally:
+        _window_projection.cache_clear()
+
+
+def test_cached_projection_does_not_reuse_mutable_cards_or_drawn_content():
+    from dataclasses import replace
+
+    from rendering.native.composite import composite_geometry
+    from rendering.native.spectrum import _window_projection, spectrum_presentation
+
+    presentation = _presentation(content_rotation_quarters=1)
+    geometry = composite_geometry(presentation)
+    kwargs = dict(window_size=(1920., 1080.), window_pixels=(2880, 1620), scene_item=True)
+    _window_projection.cache_clear()
+    try:
+        first = spectrum_presentation(presentation, geometry, **kwargs)
+        expected = json.loads(json.dumps(first))
+        for value in first.values():
+            if isinstance(value, list):
+                value[:] = [-999.]
+        second = spectrum_presentation(presentation, geometry, **kwargs)
+        assert second == expected
+        drawn = replace(presentation, content_fade=0.375)
+        third = spectrum_presentation(presentation, geometry, drawn_presentation=drawn, **kwargs)
+        assert third == expected | {"content_fade": 0.375}
+        assert (_window_projection.cache_info().misses, _window_projection.cache_info().hits) == (1, 2)
+    finally:
+        _window_projection.cache_clear()
+
+
 @pytest.mark.parametrize("quarters", [0, 1, 2, 3])
 def test_the_card_maps_the_targets_pixel_to_the_items_oriented_coordinate(quarters) -> None:
     """The target is the composite's rect (whole device pixels) in the content's orientation: its pixel centre p maps to

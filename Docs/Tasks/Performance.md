@@ -99,12 +99,17 @@ Checklist
     `QQuickItem::update()` (no override in `native/core/src/composite.h`): about 0.34 ms of thread CPU and 0.2 ms
     waiting, per frame, about 3 % of a core at 90 a second. That is the window's update request, so it is
     presentation and wake timing: off limits, and not cut here. The Python around it costs about 0.01 ms.
-    - [ ] Reprofile the shared path after removing duplicate projection. In 4K hidden D1 Vulkan
-      `display/d1_run/20261212_20261212_8v_card_{spectrum,waveform}`, alternating reconstruction order
-      over 1,350 calls per mode yielded equal cards. Median Spectrum 217.85 → 154.60 µs, Waveform
-      200.70 → 130.75 µs. These measure only card reconstruction. Use `tools/scheduler_trace_capture.py`
-      to find the next repeatable owner cost outside Qt. Keep update, polish, wake and cadence intact.
-      Match workload and clocks before attributing any whole-process change.
+    - [ ] Measure shared non-mode cost in 8.0 next. Compare isolated and loaded Vulkan D1 with
+      clock samples. Keep Qt update, polish, wake and cadence intact. Separate native swaps from
+      application syncs. In `display/d1_run/20261212_8v_final_{spectrum,waveform_ribbon}` the two
+      15 s samples after first swap delivered 1,349 and 920 swaps (11.13 and 16.09 ms median).
+      Each instrumented run compared 1,350 equal reconstructions. Waveform overlapped a separate
+      replay workload. Recheck its delivery gap without dual reconstruction before assigning cause.
+      - [ ] Use `tools/scheduler_trace_capture.py` where WPR is available to separate wait from
+        CPU time. The local sync profile (`20261212_8v_sync_spectrum`) identified repeated window
+        math. After bounded reuse the median reconstruction alone fell 156.55 → 99.00 µs on
+        Spectrum and 127.50 → 77.50 µs on Waveform. Monitor miss cost during motion (~4 µs extra
+        in the forced all-miss CPU probe). No whole-frame saving inferred.
 - [ ] Side defect (lead, 12 Dec, `display/d1_run/20261212_8c_spectrum_covered_game60`): under a CPU-starved machine
   the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
   (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
