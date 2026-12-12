@@ -5,6 +5,9 @@ from __future__ import annotations
 from core.settings.default_contract import require_canonical_default
 from engine.auto_pause import AutoPause
 from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PauseOwner
+from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
+from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
+from tests.test_settings_session_l2_journal import rig  # noqa: F401  (fixture)
 
 KEYS = ("auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
         "auto_display_enabled")
@@ -239,3 +242,33 @@ def test_switching_the_master_off_clears_every_auto_reason_and_an_unrelated_or_o
     assert {PAUSE_AUTO_TIME, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons
     rig.auto.on_setting_changed("accessibility.pause.auto_enabled", False)
     assert rig.owner.reasons == frozenset()
+
+
+def test_pointer_moved_travels_the_real_input_to_runtime_to_display_manager_wiring(frig):
+    """No stand-in: a QMouseEvent into a live display runtime's real input handler reaches ``DisplayManager.pointer_moved``
+    (and so the engine's idle stamp, which the engine connects to it)."""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    manager = frig.manager
+    moves: list[int] = []
+    manager.pointer_moved.connect(lambda: moves.append(1))
+    runtime = manager.displays[0].runtime
+    event = QMouseEvent(QEvent.Type.MouseMove, QPointF(5, 5), QPointF(5, 5), Qt.MouseButton.NoButton,
+                        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+    runtime._input.handle_mouse_move(event)
+    assert moves == [1]
+    runtime._input.handle_mouse_move(event)
+    assert moves == [1, 1]                                                  # per move, and before any exit rule
+
+
+def test_negative_control_a_key_press_is_not_a_pointer_move(frig):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+
+    manager = frig.manager
+    moves: list[int] = []
+    manager.pointer_moved.connect(lambda: moves.append(1))
+    runtime = manager.displays[0].runtime
+    runtime._input.handle_key_press(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Shift, Qt.KeyboardModifier.NoModifier))
+    assert moves == []

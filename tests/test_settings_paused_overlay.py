@@ -414,3 +414,40 @@ def test_the_exit_reveal_does_not_lift_paused_while_another_reason_holds(frig):
     assert _overlay(m) == {1.0}                                         # held by the user's pause
     pause.set_reason(PAUSE_USER, False)
     assert _overlay(m) == {0.0}                                         # and lifts when that clears
+
+
+def test_a_reason_clearing_during_the_exit_lift_lets_the_lift_carry_it_down_without_a_jump(frig):
+    """Settings closes during a user pause (the lift holds PAUSED at full); the user resumes mid-lift: the lift's end
+    follows the state, rebased from where the overlay stands, so PAUSED falls to 0 at the lift's end, never jumping up."""
+    m = frig
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(PAUSE_USER, True)
+    assert _overlay(m) == {1.0}
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
+    m.manager._start_settings_exit_paused_lift(delay_ms=0)
+    lift = m.manager._settings_exit_reveal
+    lift._timeline.pause()
+    lift._timeline.setCurrentTime(400)
+    assert _overlay(m) == {1.0}                                          # held by the user's pause while it runs
+    pause.set_reason(PAUSE_USER, False)                                  # the user resumes mid-lift
+    assert m.manager._settings_exit_reveal is lift                       # the lift carries it; no fade of its own starts
+    seen = []
+    for time_ms in (550, 700, 850, 1000):
+        lift._timeline.setCurrentTime(time_ms)
+        seen.append(min(_overlay(m)))
+    assert seen == sorted(seen, reverse=True) and seen[0] <= 1.0         # monotone: never a jump up
+    assert seen[-1] == 0.0
+
+
+def test_negative_control_a_reason_arriving_during_the_lift_holds_it_at_full(frig):
+    m = frig
+    m.manager._project_settings_paused_opacity(1.0)
+    m.monkeypatch.setattr(dm, "SETTINGS_EXIT_PAUSED_LIFT_MS", 1000)
+    m.manager._start_settings_exit_paused_lift(delay_ms=0)
+    lift = m.manager._settings_exit_reveal
+    lift._timeline.pause()
+    lift._timeline.setCurrentTime(300)
+    assert 0.0 < min(_overlay(m)) < 1.0                                  # lifting, nothing holds
+    m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)                # a reason arrives mid-lift
+    lift._timeline.setCurrentTime(1000)
+    assert _overlay(m) == {1.0}                                          # rebased to rise back and stay held
