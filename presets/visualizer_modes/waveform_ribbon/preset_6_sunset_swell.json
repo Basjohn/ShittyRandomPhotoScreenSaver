@@ -2,21 +2,12 @@
   "mode": "waveform_ribbon",
   "name": "Preset 6 (Sunset Swell)",
   "preset_index": 5,
-  "visualizer_preset_mode": "waveform_ribbon",
-  "starting_view": {
-    "waveform_ribbon_turn": 0.0,
-    "waveform_ribbon_tilt": 0.0,
-    "waveform_ribbon_scene_scale": 1.0,
-    "waveform_ribbon_scene_pan_x": 0.0,
-    "waveform_ribbon_scene_pan_y": 0.0
-  },
   "snapshot": {
     "widgets": {
       "spotify_visualizer": {
+        "mode": "waveform_ribbon",
+        "preset_waveform_ribbon": 5,
         "waveform_ribbon_attack": 0.045,
-        "waveform_ribbon_breathing": 0.7,
-        "waveform_ribbon_reaction_sensitivity": 1.0,
-        "waveform_ribbon_kick_accent": 0.7,
         "waveform_ribbon_audio_block_size": 256,
         "waveform_ribbon_auto_rotate": false,
         "waveform_ribbon_auto_rotate_after": 20.0,
@@ -30,6 +21,7 @@
           0.09,
           0.16
         ],
+        "waveform_ribbon_breathing": 0.7,
         "waveform_ribbon_camera_fov": 5,
         "waveform_ribbon_camera_position": [
           0.0,
@@ -43,47 +35,45 @@
         "waveform_ribbon_colour_threshold": 0.55,
         "waveform_ribbon_count": 2,
         "waveform_ribbon_damping": 0.6,
-        "waveform_ribbon_dynamic_zoom": false,
-        "waveform_ribbon_zoom_amount": 0.2,
-        "waveform_ribbon_zoom_focus": 0.7,
-        "waveform_ribbon_pulse_colour": 0.65,
-        "waveform_ribbon_pulse_direction": "Head To Tail",
-        "waveform_ribbon_travel_direction": "Right To Left",
-        "waveform_ribbon_reaction_mode": "Whole Swell",
-        "waveform_ribbon_height_mode": "Dynamic Height Shift",
-        "waveform_ribbon_tilt_shift": false,
-        "waveform_ribbon_pulse_fade": 4.0,
-        "waveform_ribbon_pulse_particles": 1.0,
-        "waveform_ribbon_pulse_rim": 1.5,
-        "waveform_ribbon_pulse_saturation": 0.5,
-        "waveform_ribbon_pulse_speed": 12.0,
-        "waveform_ribbon_pulse_strands": 0.4,
-        "waveform_ribbon_pulse_width": 2.5,
-        "waveform_ribbon_pulse_count": 2,
-        "waveform_ribbon_pulse_falloff": 1.0,
-        "waveform_ribbon_frozen_deflate": 0.0,
         "waveform_ribbon_depth": [
           0.2,
           2.0
         ],
+        "waveform_ribbon_dynamic_zoom": false,
         "waveform_ribbon_elastic_frequency": 0.85,
         "waveform_ribbon_exposure": 0.78,
         "waveform_ribbon_floor_brightness": [
           1.05,
           1.05
         ],
+        "waveform_ribbon_floor_colour": 1.8,
+        "waveform_ribbon_floor_column": [
+          6.0,
+          6.0
+        ],
+        "waveform_ribbon_floor_contrast": 2.5,
+        "waveform_ribbon_floor_give": 0.0,
+        "waveform_ribbon_floor_glow_limit": 0.7,
+        "waveform_ribbon_floor_light_far": 0.2,
+        "waveform_ribbon_floor_light_reach": 35.0,
         "waveform_ribbon_floor_reflection": [
           0.65,
           0.65
+        ],
+        "waveform_ribbon_floor_streak": [
+          0.35,
+          0.35
         ],
         "waveform_ribbon_floor_tint": [
           255,
           240,
           230
         ],
+        "waveform_ribbon_floor_wetness": [
+          0.02,
+          0.02
+        ],
         "waveform_ribbon_flow_speed": 1.5,
-        "waveform_ribbon_stream_attack": 0.5,
-        "waveform_ribbon_stream_decay": 3.0,
         "waveform_ribbon_fog_clearance": [
           0.35,
           0.7
@@ -92,18 +82,42 @@
           0.06,
           0.09
         ],
+        "waveform_ribbon_fog_drift": [
+          0.1,
+          0.25
+        ],
+        "waveform_ribbon_fog_height": [
+          3.0,
+          3.5
+        ],
+        "waveform_ribbon_fog_light": [
+          0.4,
+          1.3
+        ],
+        "waveform_ribbon_fog_softness": [
+          0.9,
+          1.25
+        ],
+        "waveform_ribbon_fog_variation": [
+          0.15,
+          0.3
+        ],
+        "waveform_ribbon_frozen_deflate": 0.0,
         "waveform_ribbon_gradient_share": 0.12,
         "waveform_ribbon_height": [
           0.65,
           2.3
         ],
+        "waveform_ribbon_height_mode": "Dynamic Height Shift",
         "waveform_ribbon_height_swell": 0.2,
         "waveform_ribbon_highlights": [
           0.06,
           0.8
         ],
+        "waveform_ribbon_idle_motion": 0.35,
         "waveform_ribbon_impulse": 2.4,
         "waveform_ribbon_input_gain": 1.0,
+        "waveform_ribbon_kick_accent": 0.7,
         "waveform_ribbon_lift": [
           1.0,
           1.5
@@ -147,6 +161,10 @@
         "waveform_ribbon_material_glint_radius": [
           0.25,
           0.25
+        ],
+        "waveform_ribbon_material_glint_reactivity": [
+          0.4,
+          1.5
         ],
         "waveform_ribbon_material_glow": [
           2.0,
@@ -211,32 +229,6 @@
         "waveform_ribbon_mist_enabled": true,
         "waveform_ribbon_mist_gradient_share": 0.4,
         "waveform_ribbon_palette": {
-          "low": [
-            [
-              0.0,
-              [
-                0.85,
-                0.08,
-                0.05
-              ]
-            ],
-            [
-              0.5,
-              [
-                1.0,
-                0.35,
-                0.04
-              ]
-            ],
-            [
-              1.0,
-              [
-                0.7,
-                0.05,
-                0.25
-              ]
-            ]
-          ],
           "high": [
             [
               0.0,
@@ -262,18 +254,67 @@
                 0.04
               ]
             ]
+          ],
+          "low": [
+            [
+              0.0,
+              [
+                0.85,
+                0.08,
+                0.05
+              ]
+            ],
+            [
+              0.5,
+              [
+                1.0,
+                0.35,
+                0.04
+              ]
+            ],
+            [
+              1.0,
+              [
+                0.7,
+                0.05,
+                0.25
+              ]
+            ]
           ]
         },
+        "waveform_ribbon_pulse_colour": 0.65,
+        "waveform_ribbon_pulse_count": 2,
+        "waveform_ribbon_pulse_direction": "Head To Tail",
+        "waveform_ribbon_pulse_fade": 4.0,
+        "waveform_ribbon_pulse_falloff": 1.0,
+        "waveform_ribbon_pulse_particles": 1.0,
+        "waveform_ribbon_pulse_rim": 1.5,
+        "waveform_ribbon_pulse_saturation": 0.5,
+        "waveform_ribbon_pulse_speed": 12.0,
+        "waveform_ribbon_pulse_strands": 0.4,
+        "waveform_ribbon_pulse_width": 2.5,
         "waveform_ribbon_quality": "Medium",
+        "waveform_ribbon_reaction_mode": "Whole Swell",
+        "waveform_ribbon_reaction_sensitivity": 1.0,
         "waveform_ribbon_release": 0.65,
         "waveform_ribbon_ribbons": [
           {
             "band": "All",
             "height": 1.0,
-            "width": 1.0,
-            "rate": 1.0,
-            "phase": 0.0,
             "light": 1.0,
+            "peak": [
+              [
+                1.0,
+                0.06,
+                0.1
+              ],
+              [
+                1.0,
+                0.16,
+                0.12
+              ]
+            ],
+            "phase": 0.0,
             "quiet": [
               [
                 0.9,
@@ -286,26 +327,26 @@
                 0.04
               ]
             ],
-            "peak": [
-              [
-                1.0,
-                0.06,
-                0.1
-              ],
-              [
-                1.0,
-                0.16,
-                0.12
-              ]
-            ]
+            "rate": 1.0,
+            "width": 1.0
           },
           {
             "band": "All",
             "height": 0.9,
-            "width": 0.9,
-            "rate": 0.93,
-            "phase": 2.6,
             "light": 1.2,
+            "peak": [
+              [
+                1.0,
+                0.32,
+                0.0
+              ],
+              [
+                1.0,
+                0.42,
+                0.03
+              ]
+            ],
+            "phase": 2.6,
             "quiet": [
               [
                 1.0,
@@ -318,26 +359,26 @@
                 0.01
               ]
             ],
-            "peak": [
-              [
-                1.0,
-                0.32,
-                0.0
-              ],
-              [
-                1.0,
-                0.42,
-                0.03
-              ]
-            ]
+            "rate": 0.93,
+            "width": 0.9
           },
           {
             "band": "All",
             "height": 0.8,
-            "width": 0.85,
-            "rate": 1.08,
-            "phase": 4.1,
             "light": 1.0,
+            "peak": [
+              [
+                1.0,
+                0.06,
+                0.1
+              ],
+              [
+                1.0,
+                0.16,
+                0.12
+              ]
+            ],
+            "phase": 4.1,
             "quiet": [
               [
                 0.9,
@@ -350,26 +391,26 @@
                 0.04
               ]
             ],
-            "peak": [
-              [
-                1.0,
-                0.06,
-                0.1
-              ],
-              [
-                1.0,
-                0.16,
-                0.12
-              ]
-            ]
+            "rate": 1.08,
+            "width": 0.85
           },
           {
             "band": "All",
             "height": 0.85,
-            "width": 0.8,
-            "rate": 1.12,
-            "phase": 5.4,
             "light": 1.0,
+            "peak": [
+              [
+                1.0,
+                0.32,
+                0.0
+              ],
+              [
+                1.0,
+                0.42,
+                0.03
+              ]
+            ],
+            "phase": 5.4,
             "quiet": [
               [
                 1.0,
@@ -382,18 +423,8 @@
                 0.01
               ]
             ],
-            "peak": [
-              [
-                1.0,
-                0.32,
-                0.0
-              ],
-              [
-                1.0,
-                0.42,
-                0.03
-              ]
-            ]
+            "rate": 1.12,
+            "width": 0.8
           }
         ],
         "waveform_ribbon_rotation": [
@@ -404,6 +435,84 @@
         "waveform_ribbon_rotation_enabled": true,
         "waveform_ribbon_rotation_release": 1.2,
         "waveform_ribbon_routing": {
+          "bend": [
+            [
+              0.5,
+              1.3
+            ],
+            [
+              0.8,
+              1.3
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "colour": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "depth": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.3
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
           "height": [
             [
               0.0,
@@ -430,10 +539,36 @@
               1.0
             ]
           ],
-          "width": [
+          "highlights": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
             [
               1.0,
-              1.3
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "lift": [
+            [
+              1.0,
+              1.0
             ],
             [
               0.0,
@@ -456,14 +591,118 @@
               1.0
             ]
           ],
-          "bend": [
+          "light": [
             [
-              0.5,
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "rotation": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "sparkle": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "spread": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
               1.3
             ],
             [
-              0.8,
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "stretch": [
+            [
+              1.0,
               1.3
+            ],
+            [
+              0.0,
+              1.0
             ],
             [
               0.0,
@@ -534,7 +773,7 @@
               1.0
             ]
           ],
-          "stretch": [
+          "width": [
             [
               1.0,
               1.3
@@ -545,214 +784,6 @@
             ],
             [
               0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "lift": [
-            [
-              1.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "spread": [
-            [
-              0.0,
-              1.0
-            ],
-            [
-              1.0,
-              1.3
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "depth": [
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              1.0,
-              1.3
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "rotation": [
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              1.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "light": [
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              1.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "sparkle": [
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              1.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "colour": [
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              1.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ]
-          ],
-          "highlights": [
-            [
-              0.0,
-              1.0
-            ],
-            [
-              0.0,
-              1.0
-            ],
-            [
-              1.0,
               1.0
             ],
             [
@@ -769,9 +800,20 @@
             ]
           ]
         },
+        "waveform_ribbon_scene_pan_x": 0.0,
+        "waveform_ribbon_scene_pan_y": 0.0,
+        "waveform_ribbon_scene_scale": 1.0,
+        "waveform_ribbon_spark_count": [
+          0.0,
+          64.0
+        ],
         "waveform_ribbon_spark_drift": [
           1.0,
           2.0
+        ],
+        "waveform_ribbon_spark_glow": [
+          1.2,
+          2.2
         ],
         "waveform_ribbon_spark_lifetime": [
           1.5,
@@ -788,10 +830,6 @@
         "waveform_ribbon_spark_size": [
           1.0,
           2.4
-        ],
-        "waveform_ribbon_spark_glow": [
-          1.2,
-          2.2
         ],
         "waveform_ribbon_spark_span": [
           28.0,
@@ -818,6 +856,18 @@
           0.35,
           0.65
         ],
+        "waveform_ribbon_strand_count": [
+          0.5,
+          2.0
+        ],
+        "waveform_ribbon_strand_eol": [
+          3.0,
+          5.0
+        ],
+        "waveform_ribbon_strand_fade": [
+          0.85,
+          0.9
+        ],
         "waveform_ribbon_strand_glow": [
           2.2,
           2.2
@@ -838,23 +888,41 @@
           1.5,
           1.5
         ],
+        "waveform_ribbon_strand_pulse_glow": [
+          1.0,
+          2.0
+        ],
+        "waveform_ribbon_strand_pulse_growth": [
+          0.2,
+          0.2
+        ],
         "waveform_ribbon_strand_reach": [
           1.0,
           2.4
+        ],
+        "waveform_ribbon_strand_span": [
+          24.0,
+          48.0
         ],
         "waveform_ribbon_strand_width": [
           1.6,
           1.6
         ],
         "waveform_ribbon_strands_enabled": true,
+        "waveform_ribbon_stream_attack": 0.5,
+        "waveform_ribbon_stream_decay": 3.0,
         "waveform_ribbon_stretch": [
           0.0,
           1.0
         ],
+        "waveform_ribbon_tilt": 0.0,
+        "waveform_ribbon_tilt_shift": false,
         "waveform_ribbon_torsion": [
           0.15,
           1.3
         ],
+        "waveform_ribbon_travel_direction": "Right To Left",
+        "waveform_ribbon_turn": 0.0,
         "waveform_ribbon_twist": [
           0.3,
           1.5
@@ -869,85 +937,17 @@
           0.5,
           1.5
         ],
-        "preset_waveform_ribbon": 5,
-        "waveform_ribbon_spark_count": [
-          0.0,
-          64.0
-        ],
-        "waveform_ribbon_strand_pulse_growth": [
-          0.2,
-          0.2
-        ],
-        "waveform_ribbon_strand_pulse_glow": [
-          1.0,
-          2.0
-        ],
-        "waveform_ribbon_strand_span": [
-          24.0,
-          48.0
-        ],
-        "waveform_ribbon_strand_count": [
-          0.5,
-          2.0
-        ],
-        "waveform_ribbon_floor_wetness": [
-          0.02,
-          0.02
-        ],
-        "waveform_ribbon_floor_streak": [
-          0.35,
-          0.35
-        ],
-        "waveform_ribbon_floor_column": [
-          6.0,
-          6.0
-        ],
-        "waveform_ribbon_floor_contrast": 2.5,
-        "waveform_ribbon_floor_give": 0.0,
-        "waveform_ribbon_floor_light_far": 0.2,
-        "waveform_ribbon_floor_light_reach": 35.0,
-        "waveform_ribbon_floor_colour": 1.8,
-        "waveform_ribbon_floor_glow_limit": 0.7,
-        "waveform_ribbon_turn": 0.0,
-        "waveform_ribbon_tilt": 0.0,
-        "waveform_ribbon_scene_scale": 1.0,
-        "waveform_ribbon_scene_pan_x": 0.0,
-        "waveform_ribbon_scene_pan_y": 0.0,
-        "waveform_ribbon_idle_motion": 0.35,
-        "waveform_ribbon_material_glint_reactivity": [
-          0.4,
-          1.5
-        ],
-        "waveform_ribbon_fog_height": [
-          3.0,
-          3.5
-        ],
-        "waveform_ribbon_fog_softness": [
-          0.9,
-          1.25
-        ],
-        "waveform_ribbon_fog_light": [
-          0.4,
-          1.3
-        ],
-        "waveform_ribbon_fog_variation": [
-          0.15,
-          0.3
-        ],
-        "waveform_ribbon_fog_drift": [
-          0.1,
-          0.25
-        ],
-        "waveform_ribbon_strand_eol": [
-          3.0,
-          5.0
-        ],
-        "waveform_ribbon_strand_fade": [
-          0.85,
-          0.9
-        ],
-        "mode": "waveform_ribbon"
+        "waveform_ribbon_zoom_amount": 0.2,
+        "waveform_ribbon_zoom_focus": 0.7
       }
     }
-  }
+  },
+  "starting_view": {
+    "waveform_ribbon_scene_pan_x": 0.0,
+    "waveform_ribbon_scene_pan_y": 0.0,
+    "waveform_ribbon_scene_scale": 1.0,
+    "waveform_ribbon_tilt": 0.0,
+    "waveform_ribbon_turn": 0.0
+  },
+  "visualizer_preset_mode": "waveform_ribbon"
 }

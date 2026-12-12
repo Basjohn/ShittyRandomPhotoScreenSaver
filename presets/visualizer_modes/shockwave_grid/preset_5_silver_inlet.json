@@ -1,46 +1,120 @@
 {
   "description": "A monochrome silver inlet under drifting grey cloud and a gibbous Moon, a lone far peak on the horizon; hits roll through the land and press hollows into it.",
   "mode": "shockwave_grid",
-  "name": "Preset 6 (Silver Inlet)",
-  "preset_index": 5,
-  "visualizer_preset_override": true,
-  "visualizer_preset_mode": "shockwave_grid",
+  "name": "Preset 5 (Silver Inlet)",
+  "preset_index": 4,
   "snapshot": {
     "widgets": {
       "spotify_visualizer": {
+        "mode": "shockwave_grid",
+        "shockwave_grid_adaptive_sensitivity": false,
+        "shockwave_grid_agc_strength": 0.24862637362637235,
+        "shockwave_grid_audio_block_size": 256,
+        "shockwave_grid_auto_rotate": false,
+        "shockwave_grid_auto_rotate_after": 20,
+        "shockwave_grid_auto_rotate_speed": 4,
+        "shockwave_grid_bar_count": 40,
+        "shockwave_grid_camera_fov": 56,
+        "shockwave_grid_camera_position": [
+          0.0,
+          0.496741,
+          0.0
+        ],
+        "shockwave_grid_celestial_glow_enabled": true,
+        "shockwave_grid_celestial_glow_reactivity": 1.8,
+        "shockwave_grid_celestial_glow_strength": 1.0,
+        "shockwave_grid_celestial_rim_vertices": false,
+        "shockwave_grid_cloud_color": [
+          120,
+          130,
+          150,
+          255
+        ],
+        "shockwave_grid_cloud_coverage": 0.5,
+        "shockwave_grid_cloud_drift": 0.25,
+        "shockwave_grid_cloud_opacity": 0.6,
+        "shockwave_grid_cloud_scale": 0.4,
+        "shockwave_grid_cloud_softness": 0.8,
+        "shockwave_grid_contour_lines": 0.6,
+        "shockwave_grid_crest_color": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "shockwave_grid_density": 0.62,
+        "shockwave_grid_depth_scale": 0.5594025797691783,
+        "shockwave_grid_drop_speed": 2.1037087912087893,
+        "shockwave_grid_dynamic_floor": false,
+        "shockwave_grid_dynamic_range_enabled": true,
+        "shockwave_grid_floor": 0.6,
+        "shockwave_grid_glass_roughness": 0.3,
+        "shockwave_grid_glass_strength": 0.7,
+        "shockwave_grid_glass_tint": [
+          200,
+          215,
+          235,
+          255
+        ],
+        "shockwave_grid_glow": 0.3,
+        "shockwave_grid_horizon": 0.5,
+        "shockwave_grid_horizon_color": [
+          26,
+          30,
+          40,
+          255
+        ],
+        "shockwave_grid_horizon_thickness": 1.8,
+        "shockwave_grid_idle": 0.25,
+        "shockwave_grid_input_gain": 1.0866071428571409,
+        "shockwave_grid_kick_lane_gain": 1.0,
+        "shockwave_grid_lane_strengths_linear": {
+          "Bass": 0.8,
+          "Hi-Mid": 0.8,
+          "Low-Mid": 0.7,
+          "Treble": 1.0,
+          "Vocal": 0.64
+        },
+        "shockwave_grid_lane_strengths_mirrored": {
+          "Bass": 0.16666666666666813,
+          "Low-Mid": 0.7,
+          "Mid": 0.6538461538461539,
+          "Vocal": 0.8461538461538461
+        },
+        "shockwave_grid_line_color": [
+          215,
+          225,
+          245,
+          120
+        ],
+        "shockwave_grid_manual_floor": 0.2,
         "shockwave_grid_mirrored": true,
-        "shockwave_grid_shape_nodes": [
-          [
-            0.0,
-            0.6
-          ],
-          [
-            0.45,
-            1.0
-          ],
-          [
-            1.0,
-            0.5
-          ]
+        "shockwave_grid_moon_color": [
+          240,
+          244,
+          255,
+          255
         ],
-        "shockwave_grid_notch_positions_mirrored": [
-          [
-            0.0,
-            "Mid"
-          ],
-          [
-            0.3,
-            "Vocal"
-          ],
-          [
-            0.65,
-            "Low-Mid"
-          ],
-          [
-            1.0,
-            "Bass"
-          ]
+        "shockwave_grid_moon_phase": 0.38,
+        "shockwave_grid_nebula_color_a": [
+          200,
+          110,
+          40,
+          255
         ],
+        "shockwave_grid_nebula_color_b": [
+          235,
+          175,
+          95,
+          255
+        ],
+        "shockwave_grid_nebula_drift": 0.0,
+        "shockwave_grid_nebula_dust": 0.5,
+        "shockwave_grid_nebula_enabled": false,
+        "shockwave_grid_nebula_filaments": 0.9,
+        "shockwave_grid_nebula_intensity": 0.4,
+        "shockwave_grid_nebula_position": 0.9,
+        "shockwave_grid_nebula_scale": 0.8,
         "shockwave_grid_notch_positions_linear": [
           [
             0.0,
@@ -63,208 +137,41 @@
             "Treble"
           ]
         ],
-        "shockwave_grid_lane_strengths_mirrored": {
-          "Bass": 0.16666666666666813,
-          "Low-Mid": 0.7,
-          "Mid": 0.6538461538461539,
-          "Vocal": 0.8461538461538461
-        },
-        "shockwave_grid_lane_strengths_linear": {
-          "Bass": 0.8,
-          "Hi-Mid": 0.8,
-          "Low-Mid": 0.7,
-          "Treble": 1.0,
-          "Vocal": 0.64
-        },
-        "shockwave_grid_visual_smoothing_enabled": true,
-        "shockwave_grid_visual_smoothing": 0.8,
-        "shockwave_grid_solid_bar_hysteresis_enabled": true,
-        "shockwave_grid_terrain_height": 0.9,
-        "shockwave_grid_terrain_detail": 0.35,
-        "shockwave_grid_terrain_fill_color": [
-          4,
-          5,
-          8,
-          255
+        "shockwave_grid_notch_positions_mirrored": [
+          [
+            0.0,
+            "Mid"
+          ],
+          [
+            0.3,
+            "Vocal"
+          ],
+          [
+            0.65,
+            "Low-Mid"
+          ],
+          [
+            1.0,
+            "Bass"
+          ]
         ],
-        "shockwave_grid_water_color": [
-          8,
-          12,
-          20,
-          255
-        ],
-        "shockwave_grid_line_color": [
-          215,
-          225,
-          245,
-          120
-        ],
-        "shockwave_grid_crest_color": [
-          255,
-          255,
-          255,
-          255
-        ],
-        "shockwave_grid_wave_height": 0.20162932790224034,
-        "shockwave_grid_wave_speed": 0.3,
-        "shockwave_grid_water_detail": 0.186693822131704,
-        "shockwave_grid_water_lines": 0.6,
+        "shockwave_grid_profile_floor": 0.15679945054945038,
         "shockwave_grid_scroll": 0.7162253903598098,
-        "shockwave_grid_idle": 0.25,
-        "shockwave_grid_water_reflection": 1.0,
-        "shockwave_grid_water_shine": 0.8,
-        "shockwave_grid_water_glint": 1.0,
-        "shockwave_grid_water_reaction": 0.9,
-        "shockwave_grid_terrain_reaction_enabled": true,
-        "shockwave_grid_terrain_reaction_strength": 0.6,
-        "shockwave_grid_terrain_pulses": 0.9,
-        "shockwave_grid_terrain_peaks": 0.2,
-        "shockwave_grid_terrain_swell": 0.2,
-        "shockwave_grid_terrain_growth": 0.0,
-        "shockwave_grid_terrain_growth_shape": 0.5,
-        "shockwave_grid_terrain_growth_density": 0.5,
-        "shockwave_grid_terrain_growth_region": "Everywhere",
-        "shockwave_grid_terrain_indents": 0.7,
-        "shockwave_grid_terrain_motion_speed": 0.30631868131868123,
-        "shockwave_grid_terrain_growth_attack": 0.17230769230769222,
-        "shockwave_grid_terrain_growth_release": 0.3,
-        "shockwave_grid_wire_display": "Vertices",
-        "shockwave_grid_glass_tint": [
-          200,
-          215,
-          235,
-          255
+        "shockwave_grid_sensitivity": 2.5,
+        "shockwave_grid_shape_nodes": [
+          [
+            0.0,
+            0.6
+          ],
+          [
+            0.45,
+            1.0
+          ],
+          [
+            1.0,
+            0.5
+          ]
         ],
-        "shockwave_grid_glass_strength": 0.7,
-        "shockwave_grid_glass_roughness": 0.3,
-        "shockwave_grid_vertex_color": [
-          190,
-          200,
-          225,
-          255
-        ],
-        "shockwave_grid_vertex_accent_color": [
-          255,
-          255,
-          255,
-          255
-        ],
-        "shockwave_grid_vertex_outline_color": [
-          255,
-          246,
-          180,
-          255
-        ],
-        "shockwave_grid_density": 0.62,
-        "shockwave_grid_depth_scale": 0.5594025797691783,
-        "shockwave_grid_contour_lines": 0.6,
-        "shockwave_grid_floor": 0.6,
-        "shockwave_grid_horizon_thickness": 1.8,
-        "shockwave_grid_sky_enabled": true,
-        "shockwave_grid_sky_strength": 1.0,
-        "shockwave_grid_sky_color": [
-          6,
-          8,
-          14,
-          255
-        ],
-        "shockwave_grid_horizon_color": [
-          26,
-          30,
-          40,
-          255
-        ],
-        "shockwave_grid_cloud_color": [
-          120,
-          130,
-          150,
-          255
-        ],
-        "shockwave_grid_star_color": [
-          230,
-          235,
-          255,
-          255
-        ],
-        "shockwave_grid_volumetric_clouds": true,
-        "shockwave_grid_cloud_coverage": 0.5,
-        "shockwave_grid_cloud_softness": 0.8,
-        "shockwave_grid_cloud_scale": 0.4,
-        "shockwave_grid_cloud_opacity": 0.6,
-        "shockwave_grid_cloud_drift": 0.25,
-        "shockwave_grid_nebula_enabled": false,
-        "shockwave_grid_nebula_intensity": 0.4,
-        "shockwave_grid_nebula_scale": 0.8,
-        "shockwave_grid_nebula_filaments": 0.9,
-        "shockwave_grid_nebula_dust": 0.5,
-        "shockwave_grid_nebula_position": 0.9,
-        "shockwave_grid_nebula_drift": 0.0,
-        "shockwave_grid_nebula_color_a": [
-          200,
-          110,
-          40,
-          255
-        ],
-        "shockwave_grid_nebula_color_b": [
-          235,
-          175,
-          95,
-          255
-        ],
-        "shockwave_grid_starscape_beat": true,
-        "shockwave_grid_star_glow_strength": 0.7,
-        "shockwave_grid_star_glow_reactivity": 1.77,
-        "shockwave_grid_star_size": 0.5,
-        "shockwave_grid_star_glow_color": [
-          255,
-          214,
-          140,
-          0
-        ],
-        "shockwave_grid_sun_enabled": true,
-        "shockwave_grid_sun_mode": "Moon",
-        "shockwave_grid_sun_color": [
-          255,
-          190,
-          40,
-          182
-        ],
-        "shockwave_grid_moon_color": [
-          240,
-          244,
-          255,
-          255
-        ],
-        "shockwave_grid_moon_phase": 0.38,
-        "shockwave_grid_sun_size": 0.13,
-        "shockwave_grid_sun_x": -1.7,
-        "shockwave_grid_sun_y": 0.85,
-        "shockwave_grid_sun_z": 0.3,
-        "shockwave_grid_sun_orbit_enabled": false,
-        "shockwave_grid_sun_orbit_speed": 0.001,
-        "shockwave_grid_celestial_glow_enabled": true,
-        "shockwave_grid_celestial_glow_strength": 1.0,
-        "shockwave_grid_celestial_glow_reactivity": 1.8,
-        "shockwave_grid_celestial_rim_vertices": false,
-        "shockwave_grid_sun_rays_enabled": true,
-        "shockwave_grid_sun_rays_strength": 0.35,
-        "shockwave_grid_sun_rays_color": [
-          220,
-          230,
-          255,
-          200
-        ],
-        "shockwave_grid_sun_rays_length": 0.5,
-        "shockwave_grid_sun_rays_spread": 0.6,
-        "shockwave_grid_glow": 0.3,
-        "shockwave_grid_horizon": 0.5,
-        "shockwave_grid_water_line_glow_color": [
-          220,
-          230,
-          255,
-          120
-        ],
-        "shockwave_grid_water_line_glow": 1.0,
         "shockwave_grid_shore_glow": 0.5,
         "shockwave_grid_shore_glow_color": [
           200,
@@ -272,33 +179,61 @@
           255,
           255
         ],
-        "shockwave_grid_wave_amplitude": 1.0,
-        "shockwave_grid_profile_floor": 0.15679945054945038,
-        "shockwave_grid_drop_speed": 2.1037087912087893,
-        "shockwave_grid_camera_fov": 56,
-        "shockwave_grid_auto_rotate": false,
-        "shockwave_grid_auto_rotate_after": 20,
-        "shockwave_grid_auto_rotate_speed": 4,
-        "shockwave_grid_camera_position": [
-          0.0,
-          0.3,
-          0.0
+        "shockwave_grid_sky_color": [
+          6,
+          8,
+          14,
+          255
         ],
-        "shockwave_grid_bar_count": 40,
-        "shockwave_grid_audio_block_size": 256,
-        "shockwave_grid_adaptive_sensitivity": false,
-        "shockwave_grid_sensitivity": 2.5,
-        "shockwave_grid_dynamic_range_enabled": true,
-        "shockwave_grid_agc_strength": 0.24862637362637235,
-        "shockwave_grid_input_gain": 1.0866071428571409,
-        "shockwave_grid_kick_lane_gain": 1.0,
-        "shockwave_grid_transient_pulse_gain": 1.0,
-        "shockwave_grid_transient_clamp": 1.5,
-        "shockwave_grid_dynamic_floor": false,
-        "shockwave_grid_manual_floor": 0.2,
+        "shockwave_grid_sky_enabled": true,
+        "shockwave_grid_sky_strength": 1.0,
+        "shockwave_grid_solid_bar_hysteresis_enabled": true,
+        "shockwave_grid_star_color": [
+          230,
+          235,
+          255,
+          255
+        ],
+        "shockwave_grid_star_glow_color": [
+          255,
+          214,
+          140,
+          0
+        ],
+        "shockwave_grid_star_glow_reactivity": 1.77,
+        "shockwave_grid_star_glow_strength": 0.7,
+        "shockwave_grid_star_size": 0.5,
+        "shockwave_grid_starscape_beat": true,
+        "shockwave_grid_sun_color": [
+          255,
+          190,
+          40,
+          182
+        ],
+        "shockwave_grid_sun_enabled": true,
+        "shockwave_grid_sun_mode": "Moon",
+        "shockwave_grid_sun_orbit_enabled": false,
+        "shockwave_grid_sun_orbit_speed": 0.001,
+        "shockwave_grid_sun_rays_color": [
+          220,
+          230,
+          255,
+          200
+        ],
+        "shockwave_grid_sun_rays_enabled": true,
+        "shockwave_grid_sun_rays_length": 0.5,
+        "shockwave_grid_sun_rays_spread": 0.6,
+        "shockwave_grid_sun_rays_strength": 0.35,
+        "shockwave_grid_sun_size": 0.13,
+        "shockwave_grid_sun_x": -1.7,
+        "shockwave_grid_sun_y": 0.85,
+        "shockwave_grid_sun_z": 0.3,
         "shockwave_grid_terrain": {
-          "version": 1,
-          "size": 113,
+          "basin": [
+            48,
+            0,
+            64
+          ],
           "heights": [
             0.11200443095111051,
             0.11083332930074957,
@@ -13070,18 +13005,42 @@
             0.14308089235577026,
             0.13995824874363033
           ],
-          "basin": [
-            48,
-            0,
-            64
-          ],
           "origin": [
             48,
             0,
             64
-          ]
+          ],
+          "size": 113,
+          "version": 1
         },
+        "shockwave_grid_terrain_detail": 0.35,
+        "shockwave_grid_terrain_fill_color": [
+          4,
+          5,
+          8,
+          255
+        ],
+        "shockwave_grid_terrain_growth": 0.0,
+        "shockwave_grid_terrain_growth_attack": 0.17230769230769222,
+        "shockwave_grid_terrain_growth_density": 0.5,
+        "shockwave_grid_terrain_growth_region": "Everywhere",
+        "shockwave_grid_terrain_growth_release": 0.3,
+        "shockwave_grid_terrain_growth_shape": 0.5,
+        "shockwave_grid_terrain_height": 0.9,
+        "shockwave_grid_terrain_indents": 0.7,
+        "shockwave_grid_terrain_motion_speed": 0.30631868131868123,
+        "shockwave_grid_terrain_peaks": 0.2,
+        "shockwave_grid_terrain_pulses": 0.9,
+        "shockwave_grid_terrain_reaction_enabled": true,
+        "shockwave_grid_terrain_reaction_strength": 0.6,
         "shockwave_grid_terrain_shaper": {
+          "lanes": {
+            "Bass": 0.75,
+            "Hi-Mid": 0.85,
+            "Low-Mid": 0.85,
+            "Treble": 0.8,
+            "Vocal": 1.0
+          },
           "nodes": [
             [
               0.0,
@@ -13117,24 +13076,65 @@
               0.7901459854014596,
               "Treble"
             ]
-          ],
-          "lanes": {
-            "Bass": 0.75,
-            "Low-Mid": 0.85,
-            "Vocal": 1.0,
-            "Hi-Mid": 0.85,
-            "Treble": 0.8
-          }
+          ]
         },
-        "mode": "shockwave_grid"
+        "shockwave_grid_terrain_swell": 0.2,
+        "shockwave_grid_transient_clamp": 1.5,
+        "shockwave_grid_transient_pulse_gain": 1.0,
+        "shockwave_grid_vertex_accent_color": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "shockwave_grid_vertex_color": [
+          190,
+          200,
+          225,
+          255
+        ],
+        "shockwave_grid_vertex_outline_color": [
+          255,
+          246,
+          180,
+          255
+        ],
+        "shockwave_grid_visual_smoothing": 0.8,
+        "shockwave_grid_visual_smoothing_enabled": true,
+        "shockwave_grid_volumetric_clouds": true,
+        "shockwave_grid_water_color": [
+          8,
+          12,
+          20,
+          255
+        ],
+        "shockwave_grid_water_detail": 0.186693822131704,
+        "shockwave_grid_water_glint": 1.0,
+        "shockwave_grid_water_line_glow": 1.0,
+        "shockwave_grid_water_line_glow_color": [
+          220,
+          230,
+          255,
+          120
+        ],
+        "shockwave_grid_water_lines": 0.6,
+        "shockwave_grid_water_reaction": 0.9,
+        "shockwave_grid_water_reflection": 1.0,
+        "shockwave_grid_water_shine": 0.8,
+        "shockwave_grid_wave_amplitude": 1.0,
+        "shockwave_grid_wave_height": 0.20162932790224034,
+        "shockwave_grid_wave_speed": 0.3,
+        "shockwave_grid_wire_display": "Vertices"
       }
     }
   },
   "starting_view": {
-    "shockwave_grid_turn": -0.55,
-    "shockwave_grid_tilt": 0.12,
-    "shockwave_grid_scene_scale": 1.3,
     "shockwave_grid_scene_pan_x": 0.0,
-    "shockwave_grid_scene_pan_y": 0.0
-  }
+    "shockwave_grid_scene_pan_y": 0.0,
+    "shockwave_grid_scene_scale": 1.3,
+    "shockwave_grid_tilt": -0.09851851851851873,
+    "shockwave_grid_turn": -0.4296296296296297
+  },
+  "visualizer_preset_mode": "shockwave_grid",
+  "visualizer_preset_override": true
 }
