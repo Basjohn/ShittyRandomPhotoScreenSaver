@@ -87,3 +87,9 @@ None. Every rule, decision and figure open work needs stayed in the plan, conden
 | `### 7.0 Method: production components first` | owned elsewhere | `Docs/Guides/Visualizer_Labs.md`; `Docs/Guides/Visualizer_Visual_Tuning.md` |
 | `- Source implementation candidate (19 Nov` (1.7b, 15 boxes) | design detail / condensed | contract in `Docs/Architecture/Card_Surface_Materials.md` §3.2.1; eight deliverable boxes kept in the plan |
 | `  - The worker process's steady 18-19 %` (8.C by-function breakdown) | changelog | conclusion kept; sampler evidence paths `20261212_8c_worker_stacks*` history only |
+| `- [ ] The context menu's Pause row and the Pause glyph take `PauseOwne` | duplicate (pointer; the Pause row box is in the QoL Context Menu pill, the glyph in the overlay glyph box) | QoL round boxes |
+| `  - [ ] Locate the capture step's 4x cost on Vulkan at 4K on a quiet G` | changelog (condensed) | history only |
+| `  - [ ] A real loss injection cannot reach:` | changelog (condensed; audit 11 detail stays in Checkpoint_Audits_Nov21.md) | `Docs/Future_Work/Checkpoint_Audits_Nov21.md` |
+| `  - [ ] **Semantic completeness alongside unification` .. `Regenerate curated themes` (M4 design sub-boxes) | design detail | `Docs/Architecture/Settings_Theme_Architecture.md`, "M4 Unified Appearance Theme: planned design detail"; five condensed boxes kept in the plan |
+| `- [ ] State that leaks between tests in one process` (seven cases) | design detail / owned elsewhere | `Docs/TestSuite.md`, "State that leaks between tests in one process"; one condensed box kept |
+| `- [ ] The context menu's Pause row and the Pause glyph take` | duplicate | the QoL Context Menu pill's Pause row box and the overlay glyph box |
