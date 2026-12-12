@@ -132,11 +132,7 @@ Steps
 - **Run order (operator, 11 Dec, reconciled with the dependencies by the lead): 13, 9, 8 with 6 beside it, 10, 11, 14,
   12.** Step numbers are names, not positions. The operator's list of 11 Dec is covered by every step below and the
   boxes they name; none of it is dropped. Parallel slots: step 9's translator (Python only) beside step 13; inside
-  step 9, section 9's per-mode Studio acceptance reviews beside the controls; inside step 13, 13.2s beside 13.1. The
-  ABI 62 P re-capture (8.3's side defect) runs in the background and gates nothing (operator, 11 Dec: the crash, the
-  QML and log errors, the pause work, Studio controls and most QoL run beside it). One rule while it runs: a change
-  to a stored mode's logic or rendering merges into main only after that mode's capture and check have finished, since
-  the capture runs from the main checkout.
+  step 9, section 9's per-mode Studio acceptance reviews beside the controls; inside step 13, 13.2s beside 13.1.
 
 6. **Remaining mode-switch first-frame gaps.** The gradual native pipeline warm-up and drawn-frame reveal landed (ABI
    53); do not repeat their implementation. Attribute the remaining GUI resource preparation and route waits: Shockwave
@@ -617,9 +613,9 @@ Checklist
     The compare ran on 11 Dec (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_compare/`): every stored mode
     fails, each with the accumulation's fingerprint (guide section 9.1, step 2). The operator ruled the failures not
     true ones and the modes properly reactive, so every P store is re-captured on 62 after its L compare passes
-    (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_recapture/`, running), then each mode's canonical run
-    is compared against the published store. No ABI 61 module is built.
-  - [ ] The re-capture lands: every mode's L compare passed and its P captured and checked, stores committed.
+    (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_recapture/`, 12 Dec): every L compare passed, every
+    P store was captured on 62, and each mode's canonical run matches its new store (Neon Lake's, at 10.6 min, past the
+    10 min budget, ran with `--full`). The stores are committed. No ABI 61 module is built.
   - [ ] Then the 8 Dec 2x-against-4x MSAA stills for Neon Lake and Extruded Spectrum are re-taken on 62 before 2x
     stands for them.
 - [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
@@ -680,12 +676,9 @@ Checklist
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
   (EB's L and P re-baselined, audited). Next, in order:
-  1. The ABI 62 P re-capture (8.3's side-defect follow-up; `Fast_Reactivity_Baselines.md` section 9.1): every mode
-     failed the 11 Dec compare with the accumulation's fingerprint; the operator ruled them not true failures; L
-     compare, P capture and a canonical check run in the background.
-  2. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer's kept copy is
+  1. The D1 nine-mode import trace (startup without `OpenGL.GL`; the tracer's kept copy is
      `visualizers/devcurve/import_trace/20261208_all_modes_d1/tools`).
-  3. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
+  2. The Neon Lake/EB render-thread stall box in 8.W (b); then 8.3's per-pass split, 8.W (c) on the operator's
      yes for `--load game60`, 8.V. D1 is connected: the D1 session list's checks can run.
 - Use the native Vulkan audit's latest
   operator-session I5 and displays-on H findings, not superseded E rankings: nvidia-smi shows no material cross-API
