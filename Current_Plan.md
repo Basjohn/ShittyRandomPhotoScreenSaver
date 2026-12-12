@@ -718,10 +718,11 @@ Checklist
 - In flight (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
   then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the builder's tree with
   `agent_handover.py --retire`:
-  - step 9's Auto-Zoom (on its own branch): Off, Follow Loudness (byte-identical to today's off and on), the bool
-    migration and the hold are built and proven. Follow Pulse failed the lead's look: a centred zoom only, framing
-    the same as Follow Loudness on the sheet. Being reworked to reframe toward the followed pulse (a camera truck
-    bounded inside the unzoomed frame, no lens change; a native change is reported before it is built).
+  - step 9's Auto-Zoom (on its own branch): Off and Follow Loudness byte-identical to today's off and on, the bool
+    admitted at the spec's one point, the hold. Follow Pulse now narrows and trucks the camera's eye and look-at toward
+    the followed band inside the unzoomed frame (no lens or native change); the lead's look passes: it visibly reframes
+    toward the pulse, modestly at the box's 20 % default (35-50 % reads clearly; the default stays). In audit, then the
+    merge.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
