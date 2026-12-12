@@ -11,17 +11,26 @@ and leaves no logical producer; a paused start acquires ownership without starti
 
 ## 1. Modes
 
-Visualizer uses its own logical production and viewport/scale geometry; ordinary-widget retained-child Edit normalization does
-not own its paint or cadence.
+Visualizer uses its own logical production and viewport/scale geometry; ordinary-widget retained-child Edit
+normalization does not own its paint or cadence.
 
-`core/settings/visualizer_mode_registry.py` is the sole catalog authority. `VISUALIZER_MODE_IDS` / descriptors own current
-membership, display names, shell/clip policy, lazy runtime/renderer/Settings/capture wiring and capability metadata. **Do not
-mirror the registry here as a hand-counted list.** Adding a descriptor must automatically join registry-derived Settings,
-dormancy, switching and harness coverage.
+`core/settings/visualizer_mode_registry.py` is the sole catalog authority. `VISUALIZER_MODE_IDS` / descriptors own
+current membership, display names, shell/clip policy, lazy runtime/renderer/Settings/capture wiring and capability
+metadata. **Do not mirror the registry here as a hand-counted list.** Adding a descriptor must automatically join
+registry-derived Settings, dormancy, switching and harness coverage.
 
-This reference documents shared policy plus mode-specific exceptions where they matter. Experimental status is an admission
-state, not permission to create a private scheduler/presentation engine. Shared-profile routing is explicit descriptor
-metadata. Spectrum-family 3D modes reuse the shared DSP implementation but own their persisted technical and source profiles; old borrowed values are promoted only once. **Spectrum bar shaping is a descriptor-declared capability**, not a universal BeatEngine operation. Only Spectrum, Extruded Spectrum and Neon Lake (`shockwave_grid`) evaluate authored Spectrum shape nodes/lane strengths. Bubble and Sphere consume raw FFT/zone/control/transient data without that stage. Spline Curve (`devcurve`) layer motion consumes a pre-AGC musical-energy output instead of shaped Spectrum bars; Spline Curve applies its separate authored layer shaper in its logical runtime. Oscilloscope retains waveform analysis. The single shared engine fences the policy on every activation/compute snapshot, with no second DSP/capture authority. Bubble's accepted response is protected by differential synthetic PCM tests against the former shaper-enabled path (energy, transient, onsets and adaptive-floor history); never replace this with static curated preset-value assertions. Heavy implementation resources remain lazy and retire through the normal owner.
+This reference documents shared policy plus mode-specific exceptions where they matter. Experimental status is an
+admission state, not permission to create a private scheduler/presentation engine. Shared-profile routing is explicit
+descriptor metadata. Spectrum-family 3D modes reuse the shared DSP implementation but own their persisted technical and
+source profiles; old borrowed values are promoted only once. **Spectrum bar shaping is a descriptor-declared
+capability**, not a universal BeatEngine operation. Only Spectrum, Extruded Spectrum and Neon Lake (`shockwave_grid`)
+evaluate authored Spectrum shape nodes/lane strengths. Bubble and Sphere consume raw FFT/zone/control/transient data
+without that stage. Spline Curve (`devcurve`) layer motion consumes a pre-AGC musical-energy output instead of shaped
+Spectrum bars; Spline Curve applies its separate authored layer shaper in its logical runtime. Oscilloscope retains
+waveform analysis. The single shared engine fences the policy on every activation/compute snapshot, with no second
+DSP/capture authority. Bubble's accepted response is protected by differential synthetic PCM tests against the former
+shaper-enabled path (energy, transient, onsets and adaptive-floor history); never replace this with static curated
+preset-value assertions. Heavy implementation resources remain lazy and retire through the normal owner.
 
 ### Settings declarations**Approved optional post-NF primitives, 23 Nov:** Existing-mode ports and
 the native Studio N5.8 switch are parity obligations before any of the
@@ -38,30 +47,31 @@ reference captures and preset demonstrations do not define correctness.
 
 
 
-`core/settings/visualizer_mode_settings.py` owns every registered original mode's body declarations; `iter_mode_settings()` is
-the membership authority. Canonical defaults and editable presets own values. The model, appliers and lazy body use
-the same declared type/range/owner, while bespoke editors retain named Custom build/load/collect entries.
+`core/settings/visualizer_mode_settings.py` owns every registered original mode's body declarations;
+`iter_mode_settings()` is the membership authority. Canonical defaults and editable presets own values. The model,
+appliers and lazy body use the same declared type/range/owner, while bespoke editors retain named Custom
+build/load/collect entries.
 
-A mode with a registered Studio adapter (`ui/studio/registry.py`) gets an **Open Studio** button in its preset row
-on every preset slot (the Studio opens on the slot shown, and its Save To <Preset> authors the curated presets;
-every mode has one, and Settings' former Edit Preset is deleted). A mode whose controls are all Studio-edited (currently Waveform Ribbon) builds its
-body with `build_studio_owned_mode_ui` (`ui/tabs/media/spec_mode_builder.py`): preset row and one sentence, with
-values kept in the unchanged lazy-value/technical owners. The spec stays the declaration authority either way;
-`Docs/Reference/Visualizer_Studio.md` owns the Studio contract.
+A mode with a registered Studio adapter (`ui/studio/registry.py`) gets an **Open Studio** button in its preset row on
+every preset slot (the Studio opens on the slot shown, and its Save To <Preset> authors the curated presets; every mode
+has one, and Settings' former Edit Preset is deleted). A mode whose controls are all Studio-edited (currently Waveform
+Ribbon) builds its body with `build_studio_owned_mode_ui` (`ui/tabs/media/spec_mode_builder.py`): preset row and one
+sentence, with values kept in the unchanged lazy-value/technical owners. The spec stays the declaration authority either
+way; `Docs/Reference/Visualizer_Studio.md` owns the Studio contract.
 
-Control types: `Slider`, `Toggle`, `Choice`, `Colour` and the **visual controls** (2026-10-18) `Range` (two
-values on one bar, low <= high, persisted `[low, high]`: the reactive quiet..loud span), `Gradient` (independent
-Dark/Light XY endpoints controlling direction, span and placement), `Triangle` (three shares
-summing to 1 placed by one node, e.g. Fuse / Pop / Bounce) and `Direction` (`[around, height]` degrees on a disc,
-around wrapping, height clamped; "arrow" for a stream, "light" for a light; equal height bounds make a compact
-angle dial for 2D directions such as gradients, shadows or screen-plane rays, a visual replacement for 8-way
-direction drop-downs). Their widgets live in
-`ui/widgets/visual_controls.py` (`RangeSlider`, `GradientMapper`, `TriangleMapper`, `DirectionMapper`) so any Settings builder
-(Transitions, widgets) can adopt them: they paint the shared slider's theme tokens (groove, fill, 16x10 pill
-handle, hover/pressed, and the page's single last-moved highlight via `shared_styles.mark_last_moved_control`),
-repaint on theme change, ignore the wheel, offer keyboard control and an accessible description, and save once per
-gesture or keyboard step (`valueCommitted`; the value label follows `valueChanged`). Use `when` conditionals and
-nested buckets heavily so a body shows only what the current choices use.
+Control types: `Slider`, `Toggle`, `Choice`, `Colour` and the **visual controls** (2026-10-18) `Range` (two values on
+one bar, low <= high, persisted `[low, high]`: the reactive quiet..loud span; `scalar=True` admits a stored single
+number x as `[x, x]`, so a Slider promoted to a Range keeps every stored value exactly), `Gradient` (independent
+Dark/Light XY endpoints controlling direction, span and placement), `Triangle` (three shares summing to 1 placed by one
+node, e.g. Fuse / Pop / Bounce) and `Direction` (`[around, height]` degrees on a disc, around wrapping, height clamped;
+"arrow" for a stream, "light" for a light; equal height bounds make a compact angle dial for 2D directions such as
+gradients, shadows or screen-plane rays, a visual replacement for 8-way direction drop-downs). Their widgets live in
+`ui/widgets/visual_controls.py` (`RangeSlider`, `GradientMapper`, `TriangleMapper`, `DirectionMapper`) so any Settings
+builder (Transitions, widgets) can adopt them: they paint the shared slider's theme tokens (groove, fill, 16x10 pill
+handle, hover/pressed, and the page's single last-moved highlight via `shared_styles.mark_last_moved_control`), repaint
+on theme change, ignore the wheel, offer keyboard control and an accessible description, and save once per gesture or
+keyboard step (`valueCommitted`; the value label follows `valueChanged`). Use `when` conditionals and nested buckets
+heavily so a body shows only what the current choices use.
 
 `Choice(direction_mapper=True)` adds a shared `DirectionChoiceMapper` beside an existing compass enum combo.
 The combo remains the sole value; the dial snaps to its admitted compass choices and disables for nonspatial values
@@ -79,13 +89,13 @@ artistic buckets; Extruded Bubble's Camera bucket is advanced. The same disclosu
 and the ancestors it requires. Legacy Technical-only opens acquire the Advanced ancestor; opening a normal leaf retires
 both hidden disclosures. This remains Custom-only UI and does not change authored values or runtime configuration.
 
-Each tier-aware 3D mode page exposes only its own Detail through `Scene3DQualityControls`, the same editor used
-by the 3D Quality tab. General and family controls stay on the 3D Quality tab. Both surfaces read/write the existing `scene3d` leaves and refresh from Settings change edges;
-their resolved labels use `resolve_scene3d_tier`. Quality edits never select Custom or overwrite artistic presets.
-These tier views do not introduce per-mode AA/Bloom overrides. Existing transition AA/Bloom choices already pass
-through `resolve_scene_quality`; visualizer glow and Extruded Spectrum's Smooth Edges retain their mode-owned
-consumers. New visualizer overrides require explicit renderer/resolver admission and must not be inferred from the
-transition settings schema.
+Each tier-aware 3D mode page exposes only its own Detail through `Scene3DQualityControls`, the same editor used by the
+3D Quality tab. General and family controls stay on the 3D Quality tab. Both surfaces read/write the existing `scene3d`
+leaves and refresh from Settings change edges; their resolved labels use `resolve_scene3d_tier`. Quality edits never
+select Custom or overwrite artistic presets. These tier views do not introduce per-mode AA/Bloom overrides. Existing
+transition AA/Bloom choices already pass through `resolve_scene_quality`; visualizer glow and Extruded Spectrum's Smooth
+Edges retain their mode-owned consumers. New visualizer overrides require explicit renderer/resolver admission and must
+not be inferred from the transition settings schema.
 
 Oscilloscope's Phase Delay row appears only in Phase display, while Graticule Colour appears for Grid/Crosshair.
 Signal-blocked loads apply the same conditions, and hidden values remain authored and round-trip unchanged.
@@ -104,9 +114,9 @@ Generic appliers create no unused private attributes for these authored source k
 rejected cast-shadow controls disabled during build, preset load and reset while retaining their saved values. Orbit
 turn/tilt remain excluded from the body/preset payload, and Rainbow Ghost remains independently editable.
 
-Spectrum's scalar declarations retain its distinct consumer routes: source response enters BeatEngine, render mode
-maps once to the logical solid-bar boolean, and Unique Colours maps once to the existing per-bar presentation field.
-Declared input hooks reuse canonical alias migration; obsolete UI attribute/save paths are retired. Render-style buttons,
+Spectrum's scalar declarations retain its distinct consumer routes: source response enters BeatEngine, render mode maps
+once to the logical solid-bar boolean, and Unique Colours maps once to the existing per-bar presentation field. Declared
+input hooks reuse canonical alias migration; obsolete UI attribute/save paths are retired. Render-style buttons,
 shape/lane authoring and smoothing stay Custom, with the shared Bar Appearance/Rainbow groups outside the body. The spec
 preserves Spectrum's signal policy, slider-position conversion, conditional rows and the wider saved border-radius range
 than its UI slider offers. Nested hydration restores the caller's prior signal-block state.
@@ -114,19 +124,20 @@ than its UI slider offers. Nested hydration restores the caller's prior signal-b
 Sphere's response and frame-snapshotted styling declarations feed its existing configure-owned immutable logical bundle.
 Mirror and bodyless orbit remain presentation-owned; Finish is persisted authoring-only metadata. Frequency Zones,
 Finish and combined RGBA/alpha controls remain Custom hooks. `enabled_when` disables visible controls while preserving
-latent values; it cannot override an unavailable capability. Recommended slider marks remain UI guidance. Trusted runtime
-admission retains Sphere's explicit errors for malformed values and its direction normalization. Derived control/consumer
-memberships are cached as immutable declaration data, so frame extraction adds no recurring membership allocation.
+latent values; it cannot override an unavailable capability. Recommended slider marks remain UI guidance. Trusted
+runtime admission retains Sphere's explicit errors for malformed values and its direction normalization. Derived
+control/consumer memberships are cached as immutable declaration data, so frame extraction adds no recurring membership
+allocation.
 
 Bubble's body settings use that same spec for model fields, admission, serialization, lazy controls and existing
-logical/presentation consumers. Drift plus Swirl is a Custom projection of the single `bubble_drift_direction` key;
-it creates no persisted Swirl toggle. The core gradient semantic resolver promotes old directions once at model/UI
-ingress, and collection/serialization stamps the current version. The original gradient recipes retain their
-literal renderer vectors and radial geometry; Custom consumes the shared two-node physical projection. Node gestures
-select Custom and undo restores recipe plus nodes together; another recipe preserves those latent coordinates.
-`Bubble_Gradient.md` owns the geometry, persistence and native pixel proof. Ghost enablement feeds both existing consumers
-once, while opacity/decay remain presentation-owned and tail length remains logical-owned. Rainbow, Bar Appearance
-and Technical keep their external owners; the existing Layout bucket has no body controls.
+logical/presentation consumers. Drift plus Swirl is a Custom projection of the single `bubble_drift_direction` key; it
+creates no persisted Swirl toggle. The core gradient semantic resolver promotes old directions once at model/UI ingress,
+and collection/serialization stamps the current version. The original gradient recipes retain their literal renderer
+vectors and radial geometry; Custom consumes the shared two-node physical projection. Node gestures select Custom and
+undo restores recipe plus nodes together; another recipe preserves those latent coordinates. `Bubble_Gradient.md` owns
+the geometry, persistence and native pixel proof. Ghost enablement feeds both existing consumers once, while
+opacity/decay remain presentation-owned and tail length remains logical-owned. Rainbow, Bar Appearance and Technical
+keep their external owners; the existing Layout bucket has no body controls.
 
 Bubble preserves its distinct domains: pulse sliders/storage span `0..2` but runtime caps at `1`; stream reactivity
 spans `0..2` with runtime cap `1.25`; stream-speed cap authors `0.5..4` while storage/runtime admit `0.1..4`;
@@ -160,19 +171,27 @@ response/quality evidence and limits; `Current_Plan.md` owns any further mechani
 
 ### Spectrum-family ghost and rainbow ownership
 
-Spectrum and Extruded Spectrum expose separate **Rainbow Ghost** controls in their existing Ghost settings. Each setting persists under its own mode (`spectrum_rainbow_ghost`, `extruded_spectrum_rainbow_ghost`) and colours **only existing falling-peak geometry**, not the bars, faces, edges or reflection. A ghost uses its own enabled/opacity/decay ownership and remains visible when the authored bar border is black or transparent. Spectrum's segmented and solid paths use the same spectral ghost rule; a ghost must never be recoloured a second time by Rainbow Borders. Extruded uses its existing Scene3D ghost-column pass and hue, not a second texture, draw loop, clock or BeatEngine. Both advance colours on their existing Spectrum logical animation time; dormant/disabled modes create no extra work. User-authored presets are editable and are not golden-value test fixtures. Real GL tests must verify visible peak-only pixels with dark borders and bar-fill independence.
+Spectrum and Extruded Spectrum expose separate **Rainbow Ghost** controls in their existing Ghost settings. Each setting
+persists under its own mode (`spectrum_rainbow_ghost`, `extruded_spectrum_rainbow_ghost`) and colours **only existing
+falling-peak geometry**, not the bars, faces, edges or reflection. A ghost uses its own enabled/opacity/decay ownership
+and remains visible when the authored bar border is black or transparent. Spectrum's segmented and solid paths use the
+same spectral ghost rule; a ghost must never be recoloured a second time by Rainbow Borders. Extruded uses its existing
+Scene3D ghost-column pass and hue, not a second texture, draw loop, clock or BeatEngine. Both advance colours on their
+existing Spectrum logical animation time; dormant/disabled modes create no extra work. User-authored presets are
+editable and are not golden-value test fixtures. Real GL tests must verify visible peak-only pixels with dark borders
+and bar-fill independence.
 
 ### Spectrum optional decoration
 
-Spectrum (2D) carries optional, default-off decoration, declared in its spec and read only by Spectrum's own capture
-and Quick shader (`widgets/spotify_visualizer/spectrum_decor.py`, `widgets/spotify_visualizer/shaders/spectrum.frag`):
-**Ghost Colour** (Bar Colour / Custom / Bar Fill; Rainbow Ghost, when on, still colours the ghosts), **Ghost Gradient** (toward a
-tip colour at the peak), the **Finish** bucket (Gloss, Fill Gradient toward a tip colour at the top of the field (it spans the whole field, not the bar, so a tip
-colour must be set past the colour wanted at a normal bar height), Peak
-Caps resting on the existing decaying peaks) and the **Pattern** bucket (a second-colour pattern over the bar fill:
-Horizontal Bands, Scanlines, Dots, Diagonal Stripes, Grid, Chevrons; Pattern Anchor Per Bar or Shared; Colour, Scale,
-Strength). The Pattern choice also offers **flag sheets** (USA, Japan, UK, Jamaica, Brazil, added 7 Nov 2026).
-A flag sheet works differently from the geometric patterns:
+Spectrum (2D) carries optional, default-off decoration, declared in its spec and read only by Spectrum's own capture and
+Quick shader (`widgets/spotify_visualizer/spectrum_decor.py`, `widgets/spotify_visualizer/shaders/spectrum.frag`):
+**Ghost Colour** (Bar Colour / Custom / Bar Fill; Rainbow Ghost, when on, still colours the ghosts), **Ghost Gradient**
+(toward a tip colour at the peak), the **Finish** bucket (Gloss, Fill Gradient toward a tip colour at the top of the
+field (it spans the whole field, not the bar, so a tip colour must be set past the colour wanted at a normal bar
+height), Peak Caps resting on the existing decaying peaks) and the **Pattern** bucket (a second-colour pattern over the
+bar fill: Horizontal Bands, Scanlines, Dots, Diagonal Stripes, Grid, Chevrons; Pattern Anchor Per Bar or Shared; Colour,
+Scale, Strength). The Pattern choice also offers **flag sheets** (USA, Japan, UK, Jamaica, Brazil, added 7 Nov 2026). A
+flag sheet works differently from the geometric patterns:
 - It lays one flag over the whole bar field in the flag's own colours, so the bars reveal it as they rise.
 - The hoist stays put while gentle folds travel toward the fly. Spectrum's animation clock drives the folds, uploaded
   only while a flag is shown.
@@ -200,34 +219,34 @@ Rules:
   (`spectrum_settings_values`), the record does not carry them. Their defaults draw the rim exactly as before
   (`tests/test_spectrum_rim_glow.py`). The bar's side border is one band test on both edges (R-213): it used to be two
   units on the left and one on the right, which hid the left rim's brightest columns.
-- Ghost Colour **Bar Fill** makes a ghost a soft, blurred, translucent trail of its own bar: inside the bar's border
-  it shows the bar's own surface (Fill Gradient at that height, Rainbow Fill, a pattern or flag sheet, gloss)
-  averaged over a box that grows from 0.08 to 0.2 of the field's height as the ghost rises (half as wide; 2 x 4
-  taps, each box-filtered over its share), so stripes, stars and pattern edges dissolve into the bar's colours; on
-  the bar's side border (each segment's ring in Segments) the border colour at the border's own opacity. Its body is
-  more transparent than a plain ghost (0.85 at the bar) and a light surface is made more transparent still, toward
-  the brightness of a hue ghost like Preset 1's (operator, 8 Nov 2026: Bar Fill ghosts were "too solid and not
-  blurred"). It reads as a soft glow, not a dim column of the bar's colours (1B.10, 14 Nov 2026,
-  `spectrum_fill_ghost_shape`): its opacity falls as (1 - t)^2 from the bar top to the peak instead of the usual
-  1 -> 0.15 ramp, so it is gone well before its peak, and its sides are feathered in (to a quarter at the very edge),
-  over a tenth of the bar's width at the bar and the whole half-width from 60% of the way up. It never takes the bar's top stroke, so
-  nothing lines a ghost's top. In solid bars it begins at the bar's fill top: the bar's top stroke is drawn over the
-  ghost's start (a transparent top border shows the ghost, never a dark 1 px seam), it fills the bar's rounded top
-  corners and its own bottom stays square, so two roundings never pinch the junction into a dark row; each ramps in
-  as the peak lifts off the bar. An opaque border keeps its top stroke (an authored outline). Bar Colour, Custom and
-  Rainbow ghosts are unchanged. A ghost's opacity falls toward its top; only Peak Caps draw over it
-  (`tests/test_spectrum_decor.py`, with negative controls).
-- Curated ghosts (operator, 8 Nov 2026, twice: caps alone "only draw the line, not the ghost effect"; then flat
-  ghosts under caps had "a solid top edge line" and "no blend"). Every curated preset ghosts the way Preset 1 does:
-  a trail continuing the bar's own colours, fading out, with no cap line. Preset 1 does it with Rainbow Ghost over
-  its rainbow borders; the presets authored in 1B.10 (11 Nov 2026) use a Bar Colour, a Custom colour with a Ghost Gradient, or Bar Fill, as the author chose. Peak Caps are off on every curated preset. Opacities sit
-  near Preset 1's (about 0.6). This supersedes both the 7 Nov caps-only rule and the first 8 Nov flat light colours.
-  Authoring notes from 1B.10: the operator rejected fat bars, glossy "object" surfaces (chrome, capsules, ice rods),
-  a grid on blocks, dark fills under a coloured veil and ghosts that sit on the bar as a second block; the kept
-  looks are fine, luminous bars with a clean vertical gradient. A rounded bar (Border Radius above about 2) wants
-  a Bar Fill ghost (the others float above it as a lens); a Bar Fill ghost of a dark, grey or near-white fill
-  reads as soot; a pattern narrower than the bar pitch turns into bricks against the bar gaps; a Custom or Bar
-  Colour ghost is as wide as the whole bar, so over a bar with a transparent border it is wider than the lit fill.
+- Ghost Colour **Bar Fill** makes a ghost a soft, blurred, translucent trail of its own bar: inside the bar's border it
+  shows the bar's own surface (Fill Gradient at that height, Rainbow Fill, a pattern or flag sheet, gloss) averaged over
+  a box that grows from 0.08 to 0.2 of the field's height as the ghost rises (half as wide; 2 x 4 taps, each
+  box-filtered over its share), so stripes, stars and pattern edges dissolve into the bar's colours; on the bar's side
+  border (each segment's ring in Segments) the border colour at the border's own opacity. Its body is more transparent
+  than a plain ghost (0.85 at the bar) and a light surface is made more transparent still, toward the brightness of a
+  hue ghost like Preset 1's (operator, 8 Nov 2026: Bar Fill ghosts were "too solid and not blurred"). It reads as a soft
+  glow, not a dim column of the bar's colours (1B.10, 14 Nov 2026, `spectrum_fill_ghost_shape`): its opacity falls as (1
+  - t)^2 from the bar top to the peak instead of the usual 1 -> 0.15 ramp, so it is gone well before its peak, and its
+  sides are feathered in (to a quarter at the very edge), over a tenth of the bar's width at the bar and the whole
+  half-width from 60% of the way up. It never takes the bar's top stroke, so nothing lines a ghost's top. In solid bars
+  it begins at the bar's fill top: the bar's top stroke is drawn over the ghost's start (a transparent top border shows
+  the ghost, never a dark 1 px seam), it fills the bar's rounded top corners and its own bottom stays square, so two
+  roundings never pinch the junction into a dark row; each ramps in as the peak lifts off the bar. An opaque border
+  keeps its top stroke (an authored outline). Bar Colour, Custom and Rainbow ghosts are unchanged. A ghost's opacity
+  falls toward its top; only Peak Caps draw over it (`tests/test_spectrum_decor.py`, with negative controls).
+- Curated ghosts (operator, 8 Nov 2026, twice: caps alone "only draw the line, not the ghost effect"; then flat ghosts
+  under caps had "a solid top edge line" and "no blend"). Every curated preset ghosts the way Preset 1 does: a trail
+  continuing the bar's own colours, fading out, with no cap line. Preset 1 does it with Rainbow Ghost over its rainbow
+  borders; the presets authored in 1B.10 (11 Nov 2026) use a Bar Colour, a Custom colour with a Ghost Gradient, or Bar
+  Fill, as the author chose. Peak Caps are off on every curated preset. Opacities sit near Preset 1's (about 0.6). This
+  supersedes both the 7 Nov caps-only rule and the first 8 Nov flat light colours. Authoring notes from 1B.10: the
+  operator rejected fat bars, glossy "object" surfaces (chrome, capsules, ice rods), a grid on blocks, dark fills under
+  a coloured veil and ghosts that sit on the bar as a second block; the kept looks are fine, luminous bars with a clean
+  vertical gradient. A rounded bar (Border Radius above about 2) wants a Bar Fill ghost (the others float above it as a
+  lens); a Bar Fill ghost of a dark, grey or near-white fill reads as soot; a pattern narrower than the bar pitch turns
+  into bricks against the bar gaps; a Custom or Bar Colour ghost is as wide as the whole bar, so over a bar with a
+  transparent border it is wider than the lit fill.
 - **Bar Gap** (`spectrum_bar_gap`, 0 to 4 px at scale 1, default 2: the former fixed gap; Render bucket). The bars
   always fill the same span, so a narrower gap widens them. It is presentation-owned and travels in the frame's
   common style beside Border Radius to `compute_quick_spectrum_layout` (`tests/test_spectrum_bar_gap.py`). At 0
@@ -242,7 +261,9 @@ Rules:
 
 ## 1A. Registered modes vs enabled modes
 
-Per-mode admission/dormancy is implemented. `core/settings/visualizer_mode_registry.py` owns all registered descriptors and lazy wiring; persisted `mode_activation` owns user mode admission; the top-level Visualizers Settings tab builds mode bodies lazily and keeps disabled/unselected bodies dormant. The ownership distinction is:
+Per-mode admission/dormancy is implemented. `core/settings/visualizer_mode_registry.py` owns all registered descriptors
+and lazy wiring; persisted `mode_activation` owns user mode admission; the top-level Visualizers Settings tab builds
+mode bodies lazily and keeps disabled/unselected bodies dormant. The ownership distinction is:
 
 ```text
 all registered canonical modes
@@ -252,25 +273,29 @@ currently enabled modes
     -> Settings mode pills, selection/cycling, frame-runtime construction, renderer import/construction
 ```
 
-Disabled modes retain their configuration without contributing meaningful runtime work. If the Visualizer family is enabled, at least one mode remains enabled, but any registered mode may be the sole enabled mode when explicitly admitted. Canonical per-mode activation defaults decide initial admission; experimental modes should remain dormant by default unless product acceptance explicitly promotes them. Admission must remain behaviorally transparent to cadence, source freshness, presets, renderer transfer, scale/extent and the stored Bubble references.
+Disabled modes retain their configuration without contributing meaningful runtime work. If the Visualizer family is
+enabled, at least one mode remains enabled, but any registered mode may be the sole enabled mode when explicitly
+admitted. Canonical per-mode activation defaults decide initial admission; experimental modes should remain dormant by
+default unless product acceptance explicitly promotes them. Admission must remain behaviorally transparent to cadence,
+source freshness, presets, renderer transfer, scale/extent and the stored Bubble references.
 
 ### 1B. Experimental mode policy after the shared Scene3D foundation
 
-Sphere is the legacy migration case, **not** the template for building another private renderer stack. A new experimental
-mode created after shared Scene3D exists joins the canonical registry, logical snapshot/cadence contract, shared
-Scene3D/compute/resource/material/quality substrate, lifecycle and dormancy owners immediately. "Experimental" means
-default-off/not-yet-product-accepted and permits private reaction semantics and mode-owned settings; it does not mean
-private scheduling/presentation authority or a disposable GPU engine. Promotion to stable should normally change
+Sphere is the legacy migration case, **not** the template for building another private renderer stack. A new
+experimental mode created after shared Scene3D exists joins the canonical registry, logical snapshot/cadence contract,
+shared Scene3D/compute/resource/material/quality substrate, lifecycle and dormancy owners immediately. "Experimental"
+means default-off/not-yet-product-accepted and permits private reaction semantics and mode-owned settings; it does not
+mean private scheduling/presentation authority or a disposable GPU engine. Promotion to stable should normally change
 admission/status/defaults and close acceptance gates, not require reimplementing the mode on a second substrate.
 
 ### Preset navigation glyphs
 
-The default Visualizer is Extruded Bubble, Preset 1 (stored index 0); existing saved selections remain authoritative.
-On hover, Previous Preset (left arrow) and Next Preset (right arrow) appear at the bottom right, immediately left of
-Reset Camera or Rotate where available. Normal and Edit chrome use their existing glyph sizes, styling and fades.
-Both arrows reuse middle-click's same-mode preset-change owner, including wraparound and Custom snapshot preservation;
-middle-click still steps forward. Glyph tooltips use the existing themed, noninteractive reveal after at least one second
-of dwell, resetting on leave or a different glyph. Edit parent actions also expose matching tooltips.
+The default Visualizer is Extruded Bubble, Preset 1 (stored index 0); existing saved selections remain authoritative. On
+hover, Previous Preset (left arrow) and Next Preset (right arrow) appear at the bottom right, immediately left of Reset
+Camera or Rotate where available. Normal and Edit chrome use their existing glyph sizes, styling and fades. Both arrows
+reuse middle-click's same-mode preset-change owner, including wraparound and Custom snapshot preservation; middle-click
+still steps forward. Glyph tooltips use the existing themed, noninteractive reveal after at least one second of dwell,
+resetting on leave or a different glyph. Edit parent actions also expose matching tooltips.
 
 Normal Visualizer hover chrome also exposes lateral Previous/Next Display arrows when CUSTOM's existing live,
 identity-based adjacent-display selector admits that direction. DisplayManager projects eligibility at display/owner
@@ -283,7 +308,14 @@ lost eligibility retires their tooltip, and fading chrome cannot accept late cli
 
 ### Direct 3D interaction geometry
 
-For unframed 3D modes, Alt+right starts a native press-scoped origin in the current display's direct CUSTOM transaction. An Alt+wheel resize may keep that transaction open; a later Alt+right press must rebase the move origin to the **current** rectangle before applying the new pointer delta, otherwise stale unscaled positions teleport the stage. Freeform 3D whole-stage wheel scaling preserves the stage **centre** (subject to display-edge clamp), while planar/ordinary widgets retain their own established anchor rule. These whole-stage paths may not create a timer or borrow geometry from a sibling layout profile. Framed 3D modes route admitted Alt pan/scale inputs to the shared internal camera instead, with no CUSTOM geometry transaction; see [Neon Lake](Neon_Lake_Basin.md) and [Extruded Bubble](Extruded_Bubble/Target.md).
+For unframed 3D modes, Alt+right starts a native press-scoped origin in the current display's direct CUSTOM transaction.
+An Alt+wheel resize may keep that transaction open; a later Alt+right press must rebase the move origin to the
+**current** rectangle before applying the new pointer delta, otherwise stale unscaled positions teleport the stage.
+Freeform 3D whole-stage wheel scaling preserves the stage **centre** (subject to display-edge clamp), while
+planar/ordinary widgets retain their own established anchor rule. These whole-stage paths may not create a timer or
+borrow geometry from a sibling layout profile. Framed 3D modes route admitted Alt pan/scale inputs to the shared
+internal camera instead, with no CUSTOM geometry transaction; see [Neon Lake](Neon_Lake_Basin.md) and [Extruded
+Bubble](Extruded_Bubble/Target.md).
 
 Every orbiting 3D mode (framed, and freeform Sphere and Extruded Spectrum since 7 Nov: operator, "both it and
 sphere are supposed to") also admits ordinary held-left orbit after Qt's drag threshold in interaction/Ctrl mode;
@@ -300,31 +332,31 @@ lower-passive-handler stacking exception, which does not authorize stealing that
 (commit 35acf71e); the falsifier is `test_lower_retained_mouse_area_exclusive_grab_keeps_its_press_and_release`
 in `tests/test_visualizer_plain_orbit.py`. Physical orbit remains operator acceptance (synthetic Qt presses are not).
 
-Framed 3D modes reuse `VisualizerPresentation.qml` for a noninteractive keyboard/mouse hint at the top right.
-A pointer entry gently reveals the supplied artwork with the hover chrome; fade-out begins after five seconds even
-if the pointer stays inside. Internal movement, menu dismissal and Ctrl changes do not restart the visit;
-leaving/re-entering admits another visit.
-The retained animation is suppressed during Edit/direct layout gestures, menus, hidden/borderless presentations and
-modes without framed scene transforms. Disabling hints or retiring/hiding the presentation also retires its passive observer
-and clears the visit. It adds no input hitbox, polling, Python timer or settings read on pointer motion.
-Widgets → General → Appearance owns **Show Glyphs** (`input.always_show_glyphs`, unchanged storage key) and the
-independent **Show 3D Control Hints** (`input.show_3d_control_hints`, default on). Both use the normal deferred
-Widgets save/close-flush and reset path. Hint artwork is immutable RCC content sourced from `ui/assets/widgets/visualizer/`.
+Framed 3D modes reuse `VisualizerPresentation.qml` for a noninteractive keyboard/mouse hint at the top right. A pointer
+entry gently reveals the supplied artwork with the hover chrome; fade-out begins after five seconds even if the pointer
+stays inside. Internal movement, menu dismissal and Ctrl changes do not restart the visit; leaving/re-entering admits
+another visit. The retained animation is suppressed during Edit/direct layout gestures, menus, hidden/borderless
+presentations and modes without framed scene transforms. Disabling hints or retiring/hiding the presentation also
+retires its passive observer and clears the visit. It adds no input hitbox, polling, Python timer or settings read on
+pointer motion. Widgets → General → Appearance owns **Show Glyphs** (`input.always_show_glyphs`, unchanged storage key)
+and the independent **Show 3D Control Hints** (`input.show_3d_control_hints`, default on). Both use the normal deferred
+Widgets save/close-flush and reset path. Hint artwork is immutable RCC content sourced from
+`ui/assets/widgets/visualizer/`.
 
 ## 2. Capability model
 
-Capability is mode-owned and registry/test-discovered, not inferred from catalog position or a fixed number of modes. Shared
-rules are:
+Capability is mode-owned and registry/test-discovered, not inferred from catalog position or a fixed number of modes.
+Shared rules are:
 
 - every admitted mode participates in the retained Visualizer reveal/fade and lifecycle owner;
 - live audio reactivity requires a fresh current source; playback/presence semantics remain mode-specific;
 - idle self-animation and presentation-owned idle scenes are explicit mode behavior, never a generic clock entitlement;
-- shell/clip/viewport/orbit/overflow/rotation/prepared-reveal behavior comes from descriptor capability or the mode's immutable
-  presentation parameters;
+- shell/clip/viewport/orbit/overflow/rotation/prepared-reveal behavior comes from descriptor capability or the mode's
+  immutable presentation parameters;
 - new modes extend registry-derived capability tests instead of requiring prose count updates.
 
-Paused Spectrum remains intentionally mixed: presentation may remain ready while reactive source readiness is false. That
-exception does not create a second source/cadence authority.
+Paused Spectrum remains intentionally mixed: presentation may remain ready while reactive source readiness is false.
+That exception does not create a second source/cadence authority.
 
 ## 3. Logical cadence
 
@@ -352,9 +384,11 @@ source / engine
     -> admitted display's standalone QQuickWindow
 ```
 
-Bridge binding alone does not prove delivery: a complete current snapshot must actually be composed, published and admitted by the retained visualizer item.
+Bridge binding alone does not prove delivery: a complete current snapshot must actually be composed, published and
+admitted by the retained visualizer item.
 
-Old GUI `present_tick`/compositor presentation is retired production architecture. Any surviving reference belongs to historical evidence or caller-dead residue and must not be restored merely to satisfy an old harness.
+Old GUI `present_tick`/compositor presentation is retired production architecture. Any surviving reference belongs to
+historical evidence or caller-dead residue and must not be restored merely to satisfy an old harness.
 
 ## 4. Presentation ownership
 
@@ -366,7 +400,8 @@ Destination:
 - no independent swap/vsync owner;
 - no self-driven visualizer repaint loop.
 
-The historical `SpotifyBarsGLOverlay` presenter is retired. A surviving import/reference is cleanup residue unless exact caller proof identifies a neutral non-presentation contract.
+The historical `SpotifyBarsGLOverlay` presenter is retired. A surviving import/reference is cleanup residue unless exact
+caller proof identifies a neutral non-presentation contract.
 
 ## 5. Logical / presentation split
 
@@ -390,14 +425,15 @@ The worker does not mutate Quick items or GPU resources.
 bus), the analysis timestamp, the kind, the clipped strength (0..1), the unclipped magnitude (0..3: how far above its
 adaptive threshold, relative to it, so a big hit still differs from a medium one), the absolute post-noise-floor,
 pre-AGC loudness it happened at (the bus's own input is loudness-normalised, so a near-silent passage triggers as
-readily as a loud one) and its presence (that loudness against a 6 s running level). The last 16 are one tuple the
-audio lane replaces per onset; `BeatEngine.get_onset_events(after_serial)` returns the ones a consumer has not taken.
-Sampling the bus's per-frame onset flag instead depended on the analysis and logical cadences lining up. Bars:
-`tests/test_qtquick_shockwave_grid.py`. The shared primitive for Neon Lake (`shockwave_grid`), Reactive Particle Field and lightning.
-`BeatEngine.get_musical_level()` reads the latest frame's (loudness, presence), the same measurement an onset there
-carries, for modes whose events come from elsewhere (Voxel Sphere); near-silence does not drain the running level.
-What an onset *earns* follows one shared rule beside them (`musical_weight`, `musical_emphasis` on the fixed
-loudness scale; nothing learned from the track). Real scales (loudness 3-17 in music, presence about 1): `Docs/Guides/Visualizer_Reactivity_Authoring.md` 2A. Bars: `tests/test_transient_bus.py`.
+readily as a loud one) and its presence (that loudness against a 6 s running level). The last 16 are one tuple the audio
+lane replaces per onset; `BeatEngine.get_onset_events(after_serial)` returns the ones a consumer has not taken. Sampling
+the bus's per-frame onset flag instead depended on the analysis and logical cadences lining up. Bars:
+`tests/test_qtquick_shockwave_grid.py`. The shared primitive for Neon Lake (`shockwave_grid`), Reactive Particle Field
+and lightning. `BeatEngine.get_musical_level()` reads the latest frame's (loudness, presence), the same measurement an
+onset there carries, for modes whose events come from elsewhere (Voxel Sphere); near-silence does not drain the running
+level. What an onset *earns* follows one shared rule beside them (`musical_weight`, `musical_emphasis` on the fixed
+loudness scale; nothing learned from the track). Real scales (loudness 3-17 in music, presence about 1):
+`Docs/Guides/Visualizer_Reactivity_Authoring.md` 2A. Bars: `tests/test_transient_bus.py`.
 
 **Shared 3D view and lines.** Every 3D Visualizer orbits and projects through `SCENE3D_ORBIT_GLSL` /
 `scene3d_orbit_project` (`rendering/gl_programs/scene3d.py`): turn about the vertical axis, tilt toward the camera
@@ -432,7 +468,9 @@ render progress in a whole window is reconstructed. The freeze itself is now pai
 per build: every program link goes through the app-owned program binary cache (`Docs/Reference/Scene3D_Resources.md`
 "Program links and the program binary cache"), and a later process loads the same basin in ~33 ms.
 
-Audio analysis uses one persistent serial `visualizer.audio_analysis` compute lane with one in-flight packet plus newest-pending source replacement. Detached DSP state is retained across ordinary frames and rebuilt/fenced only at real config/activation/reset epochs; no generic per-frame Future/task fallback is part of the current architecture.
+Audio analysis uses one persistent serial `visualizer.audio_analysis` compute lane with one in-flight packet plus
+newest-pending source replacement. Detached DSP state is retained across ordinary frames and rebuilt/fenced only at real
+config/activation/reset epochs; no generic per-frame Future/task fallback is part of the current architecture.
 
 System loopback capture has one separate native owner: the shared BeatEngine lazily creates its
 `visualizer.audio_capture` affinity lane on ThreadManager's dedicated `audio_capture` worker.  Device/backend creation,
@@ -450,30 +488,32 @@ Configuration follows the consuming owner. Values used by authored logical evolu
 presentation-neutral resolved configuration; renderer-only style/chrome is presentation-owned. Legacy widget attribute
 location and Settings subsection are not ownership rules.
 
-The resolved technical cache is deliberately not monolithic: DSP/capture controls apply through the controller-owned shared
-BeatEngine/audio-worker boundary, while technical-origin transient controls that authored logical evolution reads live on
-controller-owned logical state. Bar-count reconfiguration keeps controller, engine generation and logical display-bar
-mirror/freshness state coherent. Legacy overlay-only mirrors have no current role without an exact retained consumer.
+The resolved technical cache is deliberately not monolithic: DSP/capture controls apply through the controller-owned
+shared BeatEngine/audio-worker boundary, while technical-origin transient controls that authored logical evolution reads
+live on controller-owned logical state. Bar-count reconfiguration keeps controller, engine generation and logical
+display-bar mirror/freshness state coherent. Legacy overlay-only mirrors have no current role without an exact retained
+consumer.
 
 ### Audio Analysis controls per mode (measured 6 Nov 2026)
 
 One DSP stage serves every mode (`bar_computation.fft_to_bars`): the FFT is binned into **Bar Count** log-spaced bands;
 three zone means (split at the notch fractions) give the raw bass / mid / treble lanes; the noise floor
-(**Sensitivity**, **Use Recommended Sensitivity**, **Dynamic Noise Floor**, **Noise Floor Baseline**) turns them into the
-post-floor energies that feed the transient bus (onsets, musical level and intensity) and the pre-AGC control and live
-lanes; **Input Gain** scales the PCM before the FFT and **Audio Block Size** sets the FFT length. Only a mode with authored
-Spectrum shaping continues into the shaped bars, where **AGC Strength**, **Output Lift**, **Kick Lane Gain / Mix** and
-**Transient Clamp** act; **Transient Pulse** and the Bubble mixes are read by Bubble's own tick. So Bar Count is the number of
-drawn bars only for Spectrum and Extruded Spectrum; elsewhere it is analysis resolution and moves the zone means (and with
-them every lane downstream) by a few percent to a quarter.
+(**Sensitivity**, **Use Recommended Sensitivity**, **Dynamic Noise Floor**, **Noise Floor Baseline**) turns them into
+the post-floor energies that feed the transient bus (onsets, musical level and intensity) and the pre-AGC control and
+live lanes; **Input Gain** scales the PCM before the FFT and **Audio Block Size** sets the FFT length. Only a mode with
+authored Spectrum shaping continues into the shaped bars, where **AGC Strength**, **Output Lift**, **Kick Lane Gain /
+Mix** and **Transient Clamp** act; **Transient Pulse** and the Bubble mixes are read by Bubble's own tick. So Bar Count
+is the number of drawn bars only for Spectrum and Extruded Spectrum; elsewhere it is analysis resolution and moves the
+zone means (and with them every lane downstream) by a few percent to a quarter.
 
 `tools/visualizer_replay/analysis_controls_audit.py` measures this: ordinary replay serves *recorded* post-DSP lanes, so
 a technical control could never move them. The audit recomputes every lane from the clip's native PCM through the
 production DSP and the production getters (`feature_replay.ProductionLaneEngine`, which the Studios' Spline Curve,
-Oscilloscope, Neon Lake, Bubble, Extruded Bubble and Sphere clip workers also replay on since 6 Nov), moves each owned control from the mode's frozen baseline, and diffs the mode's published
-frame field by field (shipped Studio clips, two clips, deterministic; a repeat of the baseline differs by exactly 0).
-Scale caveat: it takes one analysis block per 11 ms tick, where live analyses every capture callback, so absolute levels
-approximate the live engine's while structural facts (a control that reaches nothing) are exact.
+Oscilloscope, Neon Lake, Bubble, Extruded Bubble and Sphere clip workers also replay on since 6 Nov), moves each owned
+control from the mode's frozen baseline, and diffs the mode's published frame field by field (shipped Studio clips, two
+clips, deterministic; a repeat of the baseline differs by exactly 0). Scale caveat: it takes one analysis block per 11
+ms tick, where live analyses every capture callback, so absolute levels approximate the live engine's while structural
+facts (a control that reaches nothing) are exact.
 
 | Mode | What its frame reads from the engine | Audio Analysis controls that move it | Inert (read by nothing the frame publishes) |
 | --- | --- | --- | --- |
@@ -488,22 +528,22 @@ approximate the live engine's while structural facts (a control that reaches not
 
 A control a mode provably never reads is hidden with the descriptor's `technical_hidden_suffixes`
 (`core/settings/visualizer_mode_registry.py`), the one offered/hidden mechanism (the former Kick Lane Gain / Transient
-Pulse mode filters folded into it): visibility only. The key stays owned, stored, serialized and preset-authorable;
-the Settings value cache and the Studio's Audio Analysis group (both read the mode spec's
+Pulse mode filters folded into it): visibility only. The key stays owned, stored, serialized and preset-authorable; the
+Settings value cache and the Studio's Audio Analysis group (both read the mode spec's
 `ModeSettings.technical_controls()`, `core/settings/visualizer_mode_settings.py`) do not offer it; a mode that starts
-reading it drops it from the tuple. `tests/test_audio_analysis_controls.py` derives both directions from the registry: every hidden control leaves the
-published frame bit-identical, every offered one moves it, and hidden values round-trip through the model and the real tab.
-A mode that declares its own subset (`technical_setting_suffixes`) owns only what it consumes, so an inert control there
-is retired rather than hidden: Waveform's four sensitivity and floor settings left its subset on 8 Nov 2026 (operator
-asked "what is Waveform's sensitivity"; it is **Input Gain**, the pre-FFT gain every lane it reads scales with) and
-joined the forward-retired keys (`core/settings/visualizer_retired_modes.py`). While Waveform runs, the shared worker's
-sensitivity and floor resolve to Spectrum's canonical defaults (the model's unowned-key rule), which shape only lanes
-it never reads; `tests/test_waveform_analysis_ownership.py` proves that on re-analysed PCM, with the post-floor lanes
-moving in the same replay as the negative control.
-Bar Count is not hidden anywhere (it moves every mode's frame). It is the drawn bar count only on a mode whose
-descriptor `draws_bars` (Spectrum, Extruded Spectrum; the same fact shows the page's Bar Appearance family there);
-everywhere else the spec's `audio_analysis_entries` labels it **Analysis Bands** with a tooltip saying it is the analysis
-resolution, and Settings and the Studio read that one definition (decided 6 Nov with the Studio migration).
+reading it drops it from the tuple. `tests/test_audio_analysis_controls.py` derives both directions from the registry:
+every hidden control leaves the published frame bit-identical, every offered one moves it, and hidden values round-trip
+through the model and the real tab. A mode that declares its own subset (`technical_setting_suffixes`) owns only what it
+consumes, so an inert control there is retired rather than hidden: Waveform's four sensitivity and floor settings left
+its subset on 8 Nov 2026 (operator asked "what is Waveform's sensitivity"; it is **Input Gain**, the pre-FFT gain every
+lane it reads scales with) and joined the forward-retired keys (`core/settings/visualizer_retired_modes.py`). While
+Waveform runs, the shared worker's sensitivity and floor resolve to Spectrum's canonical defaults (the model's
+unowned-key rule), which shape only lanes it never reads; `tests/test_waveform_analysis_ownership.py` proves that on
+re-analysed PCM, with the post-floor lanes moving in the same replay as the negative control. Bar Count is not hidden
+anywhere (it moves every mode's frame). It is the drawn bar count only on a mode whose descriptor `draws_bars`
+(Spectrum, Extruded Spectrum; the same fact shows the page's Bar Appearance family there); everywhere else the spec's
+`audio_analysis_entries` labels it **Analysis Bands** with a tooltip saying it is the analysis resolution, and Settings
+and the Studio read that one definition (decided 6 Nov with the Studio migration).
 
 ## 6. Latest-state semantics
 
@@ -529,7 +569,9 @@ clip:
     VIEWPORT_RECT
 ```
 
-Descriptors that use the shared card path select `CARD + CARD_INTERIOR`; free-standing modes may select `FRAMELESS + VIEWPORT_RECT`. New modes must declare policy explicitly. The registry, not this prose, owns which modes currently use each policy.
+Descriptors that use the shared card path select `CARD + CARD_INTERIOR`; free-standing modes may select
+`FRAMELESS + VIEWPORT_RECT`. New modes must declare policy explicitly. The registry, not this prose, owns which modes
+currently use each policy.
 
 That removes card background/frame/shadow while preserving the same QQuickWindow, presentation root,
 fade/lifecycle and assigned viewport.
@@ -602,7 +644,9 @@ Architecture permits a mode to omit:
 - border/frame;
 - card shadow.
 
-FRAMELESS + VIEWPORT_RECT remains inside the same retained Quick scene/lifecycle; it omits card chrome rather than creating another surface. A mode may additionally declare overflow capability, in which case its renderer can extend beyond the local viewport without inventing a card or second presentation owner.
+FRAMELESS + VIEWPORT_RECT remains inside the same retained Quick scene/lifecycle; it omits card chrome rather than
+creating another surface. A mode may additionally declare overflow capability, in which case its renderer can extend
+beyond the local viewport without inventing a card or second presentation owner.
 
 Frameless does not mean display-global or separate-window rendering.
 
@@ -670,15 +714,24 @@ top/bottom edge -> viewport height only
 Expected adaptation at constant scale:
 
 - Spectrum reflows/redistributes bars across available width/height;
-- Bubble's world grows in canonical-card units (R-170): stream, drift, swirl, trails, collision/spawn policy and lifecycle distances (entry depth/margin, cluster spread, exit/drain and contraction grace, overlap retry, pre-entry prediction) are canonical literals on every shape, so each card moves and sizes like the canonical card at equal uniform scale; only the population follows area (with an isotropic `world_scale` zoom past the 110-hero render capacity); canonical output and random draw order are exact;
+- Bubble's world grows in canonical-card units (R-170): stream, drift, swirl, trails, collision/spawn policy and
+  lifecycle distances (entry depth/margin, cluster spread, exit/drain and contraction grace, overlap retry, pre-entry
+  prediction) are canonical literals on every shape, so each card moves and sizes like the canonical card at equal
+  uniform scale; only the population follows area (with an isotropic `world_scale` zoom past the 110-hero render
+  capacity); canonical output and random draw order are exact;
 - Oscilloscope/Spline Curve adapt domain while keeping stroke scale;
 - Sphere uses aspect-correct projection and stays round.
 
-Every registered mode is viewport-resize-capable through its declared presentation policy; carded and frameless policies adapt their authored domain through their own geometry contract. The core Bubble capability/reflow path is landed. Do not reintroduce a Bubble false gate to conceal an implementation defect. Committed viewport truth remains separate from temporary CUSTOM working geometry; any newly reproduced spatial defect must preserve authored Bubble response and the stored Bubble references (what binds) rather than reviving phase-specific gates.
+Every registered mode is viewport-resize-capable through its declared presentation policy; carded and frameless policies
+adapt their authored domain through their own geometry contract. The core Bubble capability/reflow path is landed. Do
+not reintroduce a Bubble false gate to conceal an implementation defect. Committed viewport truth remains separate from
+temporary CUSTOM working geometry; any newly reproduced spatial defect must preserve authored Bubble response and the
+stored Bubble references (what binds) rather than reviving phase-specific gates.
 
 ## 12. Bubble timing and viewport
 
-Bubble's reactivity and timing proof is `Docs/Guides/Fast_Reactivity_Baselines.md` (layers L, P, T, C) and `Docs/Guides/Native_Parity_And_Timing_Proof.md`.
+Bubble's reactivity and timing proof is `Docs/Guides/Fast_Reactivity_Baselines.md` (layers L, P, T, C) and
+`Docs/Guides/Native_Parity_And_Timing_Proof.md`.
 
 Bubble is a canary for shared timing and must not receive mode-specific cadence hacks to hide
 presentation defects.
@@ -693,9 +746,9 @@ retains the already validated immutable BubbleFrame tuples; native uploads still
 render-thread float32 buffers.
 
 Consume-once kick/snare/vocal events forward-carry a bounded motion accent through Bubble's existing stream-burst state.
-This affects stream/drift displacement, not authored motion settings, pulse/radius authority, cadence, or clock ownership.
-Canonical/wide/tall runs of the same event must retain equal canonical-unit (pixel, at equal uniform scale) head/trail
-travel, one event delivery and an identical radius sequence.
+This affects stream/drift displacement, not authored motion settings, pulse/radius authority, cadence, or clock
+ownership. Canonical/wide/tall runs of the same event must retain equal canonical-unit (pixel, at equal uniform scale)
+head/trail travel, one event delivery and an identical radius sequence.
 
 ## 13. Playback
 
@@ -707,11 +760,21 @@ Pause/Play preserves:
 - no visualizer pause debounce;
 - prompt visible authored state change.
 
-Historical/current `BeatEngine` retains the same cold-Play ramp and warm-capture policy. Newly introduced visible delay must be localized across Media truth -> owner -> source freshness -> mode readiness -> publication -> retained draw rather than hidden by retuning the historical ramp.
+Historical/current `BeatEngine` retains the same cold-Play ramp and warm-capture policy. Newly introduced visible delay
+must be localized across Media truth -> owner -> source freshness -> mode readiness -> publication -> retained draw
+rather than hidden by retuning the historical ramp.
 
-Normal Pause/Play must not turn into renderer/window recreation. Current timing/reactivity authoring guidance lives in `Docs/Guides/Visualizer_Reactivity_Authoring.md`; the reactivity and timing proof (stored references, layers L/P/T/C) is `Docs/Guides/Fast_Reactivity_Baselines.md`.
+Normal Pause/Play must not turn into renderer/window recreation. Current timing/reactivity authoring guidance lives in
+`Docs/Guides/Visualizer_Reactivity_Authoring.md`; the reactivity and timing proof (stored references, layers L/P/T/C) is
+`Docs/Guides/Fast_Reactivity_Baselines.md`.
 
-**Reactivity without Dynamic Floor:** no mode may depend on Dynamic Floor (it learns a level from the track and degrades as a song continues). `get_bubble_energy_bands` divides by `_raw_bass_avg`, which only adapts while the floor is ON; floor-OFF it equals the manual floor and pins the lanes. A mode needing floor-independent body response reads raw lanes on fixed real-scale references through its own getter, as Extruded Bubble does with `get_extruded_bubble_body_bands`, and is measured against 2D Bubble with Dynamic Floor ON (Parity+). Method, measurements and tools: `Docs/Guides/Visualizer_Reactivity_Authoring.md` §13A; general lessons for new modes (driver saturation, block size, authored maxima, collisions on kinematic motion, test thresholds): §13B.
+**Reactivity without Dynamic Floor:** no mode may depend on Dynamic Floor (it learns a level from the track and degrades
+as a song continues). `get_bubble_energy_bands` divides by `_raw_bass_avg`, which only adapts while the floor is ON;
+floor-OFF it equals the manual floor and pins the lanes. A mode needing floor-independent body response reads raw lanes
+on fixed real-scale references through its own getter, as Extruded Bubble does with `get_extruded_bubble_body_bands`,
+and is measured against 2D Bubble with Dynamic Floor ON (Parity+). Method, measurements and tools:
+`Docs/Guides/Visualizer_Reactivity_Authoring.md` §13A; general lessons for new modes (driver saturation, block size,
+authored maxima, collisions on kinematic motion, test thresholds): §13B.
 
 ## 14. CUSTOM / Edit
 
@@ -723,27 +786,29 @@ Live runtime pixels belong to the Quick scene; edit plumbing must not recreate a
 second accelerated presentation surface.
 
 **CUSTOM geometry identity is mode-compatible, not merely 2D versus 3D.** The generic CUSTOM schema already supports
-arbitrary `geometry_variant` values under one widget/display key. Visualizer descriptors therefore expose two separate facts:
-`geometry_kind` selects interaction mechanics (`planar` or `freeform_3d`) while `layout_profile` selects the persisted CUSTOM
-variant. All framed modes share `planar`, including framed 3D modes such as Neon Lake and Extruded Bubble. Their internal
-camera/view state remains mode-owned and does not create a geometry profile. Only frameless/freeform 3D stages use distinct
-profiles today: Extruded Spectrum uses `3d:extruded_spectrum` and Sphere uses `3d:sphere`. A future pair of freeform modes may
-deliberately share a profile only when their stage geometry is actually compatible. This remains one CUSTOM session/commit/hydration owner, not per-mode X/Y settings and not a second 3D
-store. A same-profile hot-swap leaves the committed rectangle/viewport untouched; framed 2D ↔ framed 3D therefore stays
-on the exact `planar` geometry with no sibling-profile lookup. Only a true cross-profile swap restores a target profile before
-reveal, and it never lends outgoing geometry to a missing target; missing profiles begin from authored baseline. Legacy `default` / `freeform_3d` are one-way migration input claimed by at most
-one canonical profile, never permanent competing authorities.
+arbitrary `geometry_variant` values under one widget/display key. Visualizer descriptors therefore expose two separate
+facts: `geometry_kind` selects interaction mechanics (`planar` or `freeform_3d`) while `layout_profile` selects the
+persisted CUSTOM variant. All framed modes share `planar`, including framed 3D modes such as Neon Lake and Extruded
+Bubble. Their internal camera/view state remains mode-owned and does not create a geometry profile. Only
+frameless/freeform 3D stages use distinct profiles today: Extruded Spectrum uses `3d:extruded_spectrum` and Sphere uses
+`3d:sphere`. A future pair of freeform modes may deliberately share a profile only when their stage geometry is actually
+compatible. This remains one CUSTOM session/commit/hydration owner, not per-mode X/Y settings and not a second 3D store.
+A same-profile hot-swap leaves the committed rectangle/viewport untouched; framed 2D ↔ framed 3D therefore stays on the
+exact `planar` geometry with no sibling-profile lookup. Only a true cross-profile swap restores a target profile before
+reveal, and it never lends outgoing geometry to a missing target; missing profiles begin from authored baseline. Legacy
+`default` / `freeform_3d` are one-way migration input claimed by at most one canonical profile, never permanent
+competing authorities.
 
-For `freeform_3d`, the saved rectangle is a **stage/viewport**, not a promise that the currently projected scene fills it.
-Edit keeps that rectangle as the only persisted geometry while also showing a derived projected content envelope and a
-perspective-correct read-only wireframe cage. The cage consists of eight renderer-consistent projected vertices, twelve edges
-and an `N` at the canonical north/far face centre. It is paint/orientation chrome only: never a snap/collision/persistence,
-Fit Scene, movement or resize authority. Extruded Spectrum derives it from its production projection/fit and Sphere from its
-stage/perspective convention. Framed 3D modes do not use this freeform cage; they retain the shared planar card rectangle while
-their camera operates inside it. These records update only on relevant Edit/view/geometry
-edges, not per-audio-frame. Turn/tilt and optional internal scene pan/scale remain mode-owned view settings, excluded
-from artistic presets and never copied into layout profiles. For framed Neon Lake, the fixed card owns selection
-and its internal guide stays clipped derivative paint; see [Neon Lake](Neon_Lake_Basin.md).
+For `freeform_3d`, the saved rectangle is a **stage/viewport**, not a promise that the currently projected scene fills
+it. Edit keeps that rectangle as the only persisted geometry while also showing a derived projected content envelope and
+a perspective-correct read-only wireframe cage. The cage consists of eight renderer-consistent projected vertices,
+twelve edges and an `N` at the canonical north/far face centre. It is paint/orientation chrome only: never a
+snap/collision/persistence, Fit Scene, movement or resize authority. Extruded Spectrum derives it from its production
+projection/fit and Sphere from its stage/perspective convention. Framed 3D modes do not use this freeform cage; they
+retain the shared planar card rectangle while their camera operates inside it. These records update only on relevant
+Edit/view/geometry edges, not per-audio-frame. Turn/tilt and optional internal scene pan/scale remain mode-owned view
+settings, excluded from artistic presets and never copied into layout profiles. For framed Neon Lake, the fixed card
+owns selection and its internal guide stays clipped derivative paint; see [Neon Lake](Neon_Lake_Basin.md).
 
 Required visualizer resize semantics:
 
@@ -757,7 +822,17 @@ top/bottom     -> viewport height
 Viewport resizing is part of the current CUSTOM contract, not optional QoL and not permission to stretch a
 rendered image. Save/Cancel and layout slots preserve scale and extent separately.
 
-Modes whose descriptor sets `content_rotation_capable` admit the shared CUSTOM **content quarter-turn** control. Orientation is layout/presentation state, not a Visualizer setting or preset value: a sparse `content_rotation_quarters_by_mode` map lives inside the existing CUSTOM `size_payload`, keyed by canonical mode ID, with missing/zero meaning 0°. A legacy global `content_rotation_quarters` scalar is interpretation-only compatibility input; new writes use the per-mode map. Odd quarter-turns swap the effective logical viewport axes before authored mode presentation and the shared render contract maps that logical world back into the unchanged physical card. This preserves stored X/Y/extent/uniform scale and avoids stretching finished pixels. Save/Cancel, layout slots, display transfer and Restore semantics remain in the existing CUSTOM owner. Rotation is event-driven and adds no timer, poller, alternate Visualizer cadence or per-frame Settings lookup. Modes without `content_rotation_capable` remain excluded through descriptor capability metadata, so Sphere stays excluded and every mode retains its declared shell and geometry policy.
+Modes whose descriptor sets `content_rotation_capable` admit the shared CUSTOM **content quarter-turn** control.
+Orientation is layout/presentation state, not a Visualizer setting or preset value: a sparse
+`content_rotation_quarters_by_mode` map lives inside the existing CUSTOM `size_payload`, keyed by canonical mode ID,
+with missing/zero meaning 0°. A legacy global `content_rotation_quarters` scalar is interpretation-only compatibility
+input; new writes use the per-mode map. Odd quarter-turns swap the effective logical viewport axes before authored mode
+presentation and the shared render contract maps that logical world back into the unchanged physical card. This
+preserves stored X/Y/extent/uniform scale and avoids stretching finished pixels. Save/Cancel, layout slots, display
+transfer and Restore semantics remain in the existing CUSTOM owner. Rotation is event-driven and adds no timer, poller,
+alternate Visualizer cadence or per-frame Settings lookup. Modes without `content_rotation_capable` remain excluded
+through descriptor capability metadata, so Sphere stays excluded and every mode retains its declared shell and geometry
+policy.
 
 Every mode except Voxel Sphere admits this content quarter-turn in ordinary Edit, independently of camera orbit;
 expansion-capable modes also offer it in Fullscreen Edit. Extruded Spectrum retains its frameless freeform extent.
@@ -776,27 +851,29 @@ per-mode maps can store every capable mode.
 
 ## 14A. Visualizer display admission / semantic mode + preset cycles
 
-Current product semantics admit one visualizer instance. Python orchestration resolves the requested monitor against actual
-participating Quick displays and constructs exactly one visualizer owner. Non-owning displays do not duplicate controller,
-source or authored logical runtime ownership. Preserve committed/CUSTOM geometry and the established requested-monitor
-fallback/transfer behavior.
+Current product semantics admit one visualizer instance. Python orchestration resolves the requested monitor against
+actual participating Quick displays and constructs exactly one visualizer owner. Non-owning displays do not duplicate
+controller, source or authored logical runtime ownership. Preserve committed/CUSTOM geometry and the established
+requested-monitor fallback/transfer behavior.
 
-Retained visualizer double-click means cycle visualizer mode. The global display double-click means next image only when no
-retained family/visualizer semantic hit consumes it.
+Retained visualizer double-click means cycle visualizer mode. The global display double-click means next image only when
+no retained family/visualizer semantic hit consumes it.
 
-Retained visualizer **middle-click** is a separate runtime action: advance exactly one preset in the current mode, wrapping
-through that mode's curated slots and Custom without changing mode identity. `Custom` is a user-owned snapshot, not an
-ordinary preset payload: leaving it snapshots the exact current Custom state and returning restores that state. Runtime preset
-cycling persists only the visualizer settings subtree and must not refresh unrelated Media/widget state. Quick/QML may report
-the retained hit; Python owns preset resolution, activation and persistence.
+Retained visualizer **middle-click** is a separate runtime action: advance exactly one preset in the current mode,
+wrapping through that mode's curated slots and Custom without changing mode identity. `Custom` is a user-owned snapshot,
+not an ordinary preset payload: leaving it snapshots the exact current Custom state and returning restores that state.
+Runtime preset cycling persists only the visualizer settings subtree and must not refresh unrelated Media/widget state.
+Quick/QML may report the retained hit; Python owns preset resolution, activation and persistence.
 
-"Exact current Custom state" means the mode-owned authored payload only. Widget admission, `position`, `monitor`, and outer
-CUSTOM geometry are separate live authorities and must remain unchanged while a preset or Custom snapshot is applied.
+"Exact current Custom state" means the mode-owned authored payload only. Widget admission, `position`, `monitor`, and
+outer CUSTOM geometry are separate live authorities and must remain unchanged while a preset or Custom snapshot is
+applied.
 
 ## 14B. Retirement
 
-Visualizer generation retirement requires successful stop/join of the sole authored logical runtime. Failed join is a hard
-barrier and leaves the owner/generation unresolved; it is not permission to detach presentation and continue display teardown.
+Visualizer generation retirement requires successful stop/join of the sole authored logical runtime. Failed join is a
+hard barrier and leaves the owner/generation unresolved; it is not permission to detach presentation and continue
+display teardown.
 
 ## 15. Validation
 
@@ -825,30 +902,29 @@ resource/ring substrate while its reaction semantics remain mode-owned and its a
 `Docs/Reference/Sphere_Visualizer.md` (already operator-accepted). The binding lessons in
 `Docs/Reference/Transitions.md` ("3D foundation lessons") apply to modes as well.
 
-**Framed physical camera (the standard for framed 3D modes).** Extruded Bubble's camera is the standard
-(operator 2026-10-24): `core/settings/framed_camera.py` owns orbit, dolly (Scene Scale), eye-translating pan,
-Camera Position, Camera Field of View and bounded eye admission; `widgets/spotify_visualizer/view_orbit.py` owns
-held-key flight on the capture clock. A mode opts in with `framed_camera="module:SPEC"` on its descriptor and gets
-W/A/S/D flight, Q/E yaw, Shift+W/S pitch, held-left orbit, Alt+right pan, Alt+wheel dolly, R home and the control
-hint. Its renderer resolves the eye through the same functions (bounded by its floor hook over the exact card) and
-projects with that eye; Neon Lake's `BasinView` is the raster example, EB's ray-traced scene the volume example.
-Specs: `core/settings/extruded_bubble_camera.py`, `core/settings/neon_lake_camera.py`. Settings: one Camera
-Position editor (`ui/tabs/media/framed_camera_editor.py` over `SceneVolumeMapper.setCameraModel(spec)`) for every
-framed mode; a spec may add scene guides through `editor_references_hook`.
-**Lens.** Camera Field of View is the vertical angle at the canonical card; edge resizing scales it by the card's
-aperture (`framed_aperture_scale`: viewport extent height over the canonical 280). `viewport_tangents` is the one
-lens every consumer projects with, and it caps the horizontal view at `FRAMED_MAX_HORIZONTAL_FOV_DEG` (90°, operator
-8 Nov 2026): a card whose aspect and aperture would show more has its vertical view reduced until the horizontal view
-is exactly 90°; below the cap nothing changes. `effective_aperture_scale` is the aperture that lens really has (EB's
-near-field blur reference height uses it). Scene Pan keeps the authored lens, so the eye never depends on the card.
-The lens range is the spec's `fov_range` (the standard `FOV_RANGE` is 20-62°; Neon declares 20-62°, Waveform its own
-long-lens 2-35°); each mode's Field of View slider is built from it.
-Waveform opts into the optional `GroundedOrbitSpec`: one fixed-height admitted eye, a bounded front annulus and
-focus-preserving left/right orbit. W/S changes physical radius; A/D orbits rather than strafing out of the scene.
-Tilt changes the physical focus within the body; its near-level endpoint uses the admitted radius and retains visible
-floor. The Perspective camera, editor marker/aim inverse and persisted offsets consume `resolve_camera_frame` and the same
-policy in `core/settings/waveform_ribbon_camera.py`. Other modes retain their ordinary physical-flight policy.
-Perspective is the only projection (Orthographic and its fitted raster slab were removed 5 Nov 2026); every mode
+**Framed physical camera (the standard for framed 3D modes).** Extruded Bubble's camera is the standard (operator
+2026-10-24): `core/settings/framed_camera.py` owns orbit, dolly (Scene Scale), eye-translating pan, Camera Position,
+Camera Field of View and bounded eye admission; `widgets/spotify_visualizer/view_orbit.py` owns held-key flight on the
+capture clock. A mode opts in with `framed_camera="module:SPEC"` on its descriptor and gets W/A/S/D flight, Q/E yaw,
+Shift+W/S pitch, held-left orbit, Alt+right pan, Alt+wheel dolly, R home and the control hint. Its renderer resolves the
+eye through the same functions (bounded by its floor hook over the exact card) and projects with that eye; Neon Lake's
+`BasinView` is the raster example, EB's ray-traced scene the volume example. Specs:
+`core/settings/extruded_bubble_camera.py`, `core/settings/neon_lake_camera.py`. Settings: one Camera Position editor
+(`ui/tabs/media/framed_camera_editor.py` over `SceneVolumeMapper.setCameraModel(spec)`) for every framed mode; a spec
+may add scene guides through `editor_references_hook`. **Lens.** Camera Field of View is the vertical angle at the
+canonical card; edge resizing scales it by the card's aperture (`framed_aperture_scale`: viewport extent height over the
+canonical 280). `viewport_tangents` is the one lens every consumer projects with, and it caps the horizontal view at
+`FRAMED_MAX_HORIZONTAL_FOV_DEG` (90°, operator 8 Nov 2026): a card whose aspect and aperture would show more has its
+vertical view reduced until the horizontal view is exactly 90°; below the cap nothing changes.
+`effective_aperture_scale` is the aperture that lens really has (EB's near-field blur reference height uses it). Scene
+Pan keeps the authored lens, so the eye never depends on the card. The lens range is the spec's `fov_range` (the
+standard `FOV_RANGE` is 20-62°; Neon declares 20-62°, Waveform its own long-lens 2-35°); each mode's Field of View
+slider is built from it. Waveform opts into the optional `GroundedOrbitSpec`: one fixed-height admitted eye, a bounded
+front annulus and focus-preserving left/right orbit. W/S changes physical radius; A/D orbits rather than strafing out of
+the scene. Tilt changes the physical focus within the body; its near-level endpoint uses the admitted radius and retains
+visible floor. The Perspective camera, editor marker/aim inverse and persisted offsets consume `resolve_camera_frame`
+and the same policy in `core/settings/waveform_ribbon_camera.py`. Other modes retain their ordinary physical-flight
+policy. Perspective is the only projection (Orthographic and its fitted raster slab were removed 5 Nov 2026); every mode
 keeps its positive clipping.
 
 - **GLSL:** include `SCENE3D_GLSL` from `rendering/gl_programs/scene3d.py` (camera with a real near plane, lighting,
@@ -875,10 +951,11 @@ keeps its positive clipping.
 
 ## 16B. Neon Lake (`shockwave_grid`)
 
-[Neon Lake](Neon_Lake_Basin.md) owns the terrain/water authoring, curved wire rendering, growth, sky/sun,
-framed-card clipping, internal scene pose and resource contracts. The mode ID and settings prefix remain
-`shockwave_grid`; as a framed mode its CUSTOM geometry is the shared `planar` profile used by 2D framed Visualizers. Its
-internal 3D camera remains mode-owned and the scene always stays inside the rounded interior. The old overflow setting and flat-grid fit/reach path are retired.
+[Neon Lake](Neon_Lake_Basin.md) owns the terrain/water authoring, curved wire rendering, growth, sky/sun, framed-card
+clipping, internal scene pose and resource contracts. The mode ID and settings prefix remain `shockwave_grid`; as a
+framed mode its CUSTOM geometry is the shared `planar` profile used by 2D framed Visualizers. Its internal 3D camera
+remains mode-owned and the scene always stays inside the rounded interior. The old overflow setting and flat-grid
+fit/reach path are retired.
 
 The existing musical source remains authoritative: the mode projects its owned technical and Spectrum frequency
 profile onto the shared source implementation. Its bounded onset ring consumes each serial once, spaces admission
@@ -902,27 +979,28 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
 - **Authored state:** Extruded Spectrum reuses Spectrum's frame-runtime and one source/shaper implementation, while it
   owns its technical response, bar fill/border/opacity, mirrored layout, nodes, notches, lane strengths, profile floor,
   falloff, ghosts, smoothing and solid-bar stabilization. Before the ownership migration it was a live Spectrum-profile
-  borrower: activation resolved Spectrum's currently selected preset. Thus there was no single hidden hard-coded Extruded
-  response. On the canonical fresh/default path, Spectrum preset 0 is **Organs**, so the effective pre-migration Extruded
-  profile was Organs in full: 35 bars, 128-sample blocks, Dynamic Floor ON / 0.42 baseline, Output Lift ON, AGC 0.34,
-  Input Gain 0.98, Recommended Sensitivity OFF / 0.97, Kick Lane Gain 1.70, Transient Pulse 1.0, Clamp 1.85, Kick Lane Mix
-  0.90, mirrored layout, the Organs nodes/notches/lane strengths, wave amplitude 0.15, profile floor 0.20, falloff 0.72,
-  smoothing 0.50 and ghost 0.59 / decay 0.18. Old inputs missing owned fields still receive a one-time promoted copy of
-  their selected Spectrum preset; no runtime setting follows Spectrum afterwards.
+  borrower: activation resolved Spectrum's currently selected preset. Thus there was no single hidden hard-coded
+  Extruded response. On the canonical fresh/default path, Spectrum preset 0 is **Organs**, so the effective
+  pre-migration Extruded profile was Organs in full: 35 bars, 128-sample blocks, Dynamic Floor ON / 0.42 baseline,
+  Output Lift ON, AGC 0.34, Input Gain 0.98, Recommended Sensitivity OFF / 0.97, Kick Lane Gain 1.70, Transient Pulse
+  1.0, Clamp 1.85, Kick Lane Mix 0.90, mirrored layout, the Organs nodes/notches/lane strengths, wave amplitude 0.15,
+  profile floor 0.20, falloff 0.72, smoothing 0.50 and ghost 0.59 / decay 0.18. Old inputs missing owned fields still
+  receive a one-time promoted copy of their selected Spectrum preset; no runtime setting follows Spectrum afterwards.
 
-  Canonical Extruded defaults and every shipped Extruded curated preset now freeze that complete default-Organs effective
-  response into `extruded_spectrum_*` keys while their **3D finish/material settings remain independently authored**. Live orbit remains separate from art presets.
-  The one historical presentation exception is fill alpha: old Extruded rendered the borrowed Organs fill opaquely, so the
-  owned colour preserves Organs RGB `[12,12,12]` with alpha 255 rather than importing Organs' planar alpha 230. A schema-11
-  repair recognizes only the accidentally generated schema-10 Extruded bundle (33 bars / 512 samples plus its matching
-  generic response anchors) and replaces only fields still equal to those generated values, including the newly owned kick
-  lane mix. User deviations survive. `ExtrudedSpectrumFrame` remains a `SpectrumFrame`; its height transfer equals Spectrum's
-  (`extruded_height` mirrors the upload ×0.55, pow 1.15, height scale, 0.95 cap; tested).
-- **Presentation-only keys** (`extruded_spectrum_*`): depth, tilt, turn, colouring (Spectral Faces / Spectral
-  Edges / Bar Colours), hue drift, gloss, mirror faces, reflection, smooth edges, optional shared Scene3D
-  shadow and allow overflow. Hue drift advances with logical time only. Body opacity is the fill swatch's alpha and
-  edge opacity the border swatch's; the separate `extruded_spectrum_body_alpha` key is retired and an old stored value is
-  inert (it must never override the swatches).
+  Canonical Extruded defaults and every shipped Extruded curated preset now freeze that complete default-Organs
+  effective response into `extruded_spectrum_*` keys while their **3D finish/material settings remain independently
+  authored**. Live orbit remains separate from art presets. The one historical presentation exception is fill alpha: old
+  Extruded rendered the borrowed Organs fill opaquely, so the owned colour preserves Organs RGB `[12,12,12]` with alpha
+  255 rather than importing Organs' planar alpha 230. A schema-11 repair recognizes only the accidentally generated
+  schema-10 Extruded bundle (33 bars / 512 samples plus its matching generic response anchors) and replaces only fields
+  still equal to those generated values, including the newly owned kick lane mix. User deviations survive.
+  `ExtrudedSpectrumFrame` remains a `SpectrumFrame`; its height transfer equals Spectrum's (`extruded_height` mirrors
+  the upload ×0.55, pow 1.15, height scale, 0.95 cap; tested).
+- **Presentation-only keys** (`extruded_spectrum_*`): depth, tilt, turn, colouring (Spectral Faces / Spectral Edges /
+  Bar Colours), hue drift, gloss, mirror faces, reflection, smooth edges, optional shared Scene3D shadow and allow
+  overflow. Hue drift advances with logical time only. Body opacity is the fill swatch's alpha and edge opacity the
+  border swatch's; the separate `extruded_spectrum_body_alpha` key is retired and an old stored value is inert (it must
+  never override the swatches).
 - **Edge lines** are drawn by the shader along each face's border. Smooth Edges (on by default) measures them in true
   screen pixels (`fwidth` of the face coordinates): each line keeps its head-on width converted to screen
   pixels along that axis, but never narrower than 1.2 smoothed pixels, so faces seen at an angle keep a ramped line
@@ -931,52 +1009,51 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   (High 8x instead of 4x: +0.035 ms GPU at a full 2560x1440 card).
 - **3D Detail** (3D Quality tab, its own row under 3D Visualizers; `extruded_quality`): High 4x multisampling,
   Balanced 2x, Performance single-sampled; Mirror Faces on those, off at KAK (the tier's `reflections`).
-- **Translucent order** (body, ghost columns, floor reflection): exact for any view without OIT. The bar records reach the
-  shader in a painter's order (`extruded_draw_order`: farthest from the orbit's eye along the row first, the eye from
-  `scene3d_orbit_eye`; the boxes occupy disjoint x slabs, so that order is exact and two bars on opposite sides of the
-  eye never cover each other), each carrying its bar index; the translucent passes drop faces turned from the eye, so
-  a box never blends over itself (winding-independent, so the mirrored reflection is right too). Each box now blends
+- **Translucent order** (body, ghost columns, floor reflection): exact for any view without OIT. The bar records reach
+  the shader in a painter's order (`extruded_draw_order`: farthest from the orbit's eye along the row first, the eye
+  from `scene3d_orbit_eye`; the boxes occupy disjoint x slabs, so that order is exact and two bars on opposite sides of
+  the eye never cover each other), each carrying its bar index; the translucent passes drop faces turned from the eye,
+  so a box never blends over itself (winding-independent, so the mirrored reflection is right too). Each box now blends
   once. Ghost/reflection alpha retains the opacity its front and back faces used to add up to, a(2 - a), clamped first
   (the reflection's authored alpha exceeds 1 above the floor line). Body alpha remains its directly authored opacity.
 - **Material alpha:** fill RGBA controls face coverage; the border alpha independently retains edge coverage. Body Alpha
   multiplies that combined surface alpha. Spectral Edges supplies its own opaque spectral edge colour; Bar Colours uses
-  the authored edge RGBA. Fully opaque bodies use depth writes; translucent bodies use the same ordered visible-face path
-  without depth writes. Ghost and floor-reflection opacity remain independent authored axes.
+  the authored edge RGBA. Fully opaque bodies use depth writes; translucent bodies use the same ordered visible-face
+  path without depth writes. Ghost and floor-reflection opacity remain independent authored axes.
 - **Shadow:** the optional Scene3D directional pass projects the **full cuboid silhouette** onto the floor using the
-  canonical shadow direction/style and mode-owned strength. Every box vertex is projected by height, so vertical faces fill
-  the sweep between the base footprint and shifted top footprint; the previous top-cap-only translation could sit under the
-  bar/reflection and read as no cast shadow. Overlapping projected faces use a single-alpha union rather than stacking darkness.
-  It uses the shared pass/state fence; disabled or transparent shadows draw no pass. The ceiling-height sweep participates in
-  render-target reach, so it cannot be clipped by the body-only bounds.
-- **Mirror Faces** (0 by default) gives the faces, never the edge lines, a polished mirror surface reflecting
-  the wallpaper; procedural brushed/hash grain is intentionally absent because it produced visible vertical ribbing across
-  bright reflected faces. An invented studio environment reads as washout/sheen and is not the product contract. The displayed photograph is
-  downsampled once per image change (`widgets/spotify_visualizer/backdrop.py`, 512 on the longer side, ~1.3 ms on
-  the GUI thread at 4K) by the Visualizer's owner, only while the mode reflects (the descriptor's
+  canonical shadow direction/style and mode-owned strength. Every box vertex is projected by height, so vertical faces
+  fill the sweep between the base footprint and shifted top footprint; the previous top-cap-only translation could sit
+  under the bar/reflection and read as no cast shadow. Overlapping projected faces use a single-alpha union rather than
+  stacking darkness. It uses the shared pass/state fence; disabled or transparent shadows draw no pass. The
+  ceiling-height sweep participates in render-target reach, so it cannot be clipped by the body-only bounds.
+- **Mirror Faces** (0 by default) gives the faces, never the edge lines, a polished mirror surface reflecting the
+  wallpaper; procedural brushed/hash grain is intentionally absent because it produced visible vertical ribbing across
+  bright reflected faces. An invented studio environment reads as washout/sheen and is not the product contract. The
+  displayed photograph is downsampled once per image change (`widgets/spotify_visualizer/backdrop.py`, 512 on the longer
+  side, ~1.3 ms on the GUI thread at 4K) by the Visualizer's owner, only while the mode reflects (the descriptor's
   `backdrop_setting` above zero on a tier with reflections; the scene tells the owner when the photograph changes),
-  carried in the mode's parameters (`backdrop`, immutable bytes) and uploaded once into the renderer's own
-  mipmapped texture (`BackdropEnvironment`); a face shows it where the pixel sits, displaced by the reflected ray
-  toward a near virtual eye (so it varies across the row and slides as the view turns), sharper with Gloss. It
-  replaced reading back the target being drawn every 6th frame (a ~0.55 ms GPU stall each): at a full 2560x1440 card
-  GPU median (p90) is now 0.097 (0.098) ms with Mirror Faces on, against 0.10 (0.60) before. No GL texture is
-  shared with the background, so PR-04's lend/reclaim lifetime is untouched; widgets beneath are no longer
-  reflected, only the wallpaper. The reflection never switches in one frame: a new wallpaper
-  goes into a second slot and crossfades from the old one, and the first one fades in from no reflection (Voxel
-  Sphere's Mirror Cubes share this). A wallpaper a transition brings in changes with the transition: the runtime
-  announces the destination photograph and duration at the transition's start (`scene_controller.incoming_image`),
-  the owner makes its copy then (~1-1.5 ms on the GUI thread at 1440p-4K, only while a mode reflects) and the
-  reflection crossfades over the transition's duration, so it has finished when the scene adopts the photograph;
-  otherwise over `BackdropEnvironment.BLEND_S` (2 s) of logical time. With Mirror Faces at 0,
-  or no reflections, nothing is made or held. A new activation starts this history from nothing (the drawn item's
+  carried in the mode's parameters (`backdrop`, immutable bytes) and uploaded once into the renderer's own mipmapped
+  texture (`BackdropEnvironment`); a face shows it where the pixel sits, displaced by the reflected ray toward a near
+  virtual eye (so it varies across the row and slides as the view turns), sharper with Gloss. It replaced reading back
+  the target being drawn every 6th frame (a ~0.55 ms GPU stall each): at a full 2560x1440 card GPU median (p90) is now
+  0.097 (0.098) ms with Mirror Faces on, against 0.10 (0.60) before. No GL texture is shared with the background, so
+  PR-04's lend/reclaim lifetime is untouched; widgets beneath are no longer reflected, only the wallpaper. The
+  reflection never switches in one frame: a new wallpaper goes into a second slot and crossfades from the old one, and
+  the first one fades in from no reflection (Voxel Sphere's Mirror Cubes share this). A wallpaper a transition brings in
+  changes with the transition: the runtime announces the destination photograph and duration at the transition's start
+  (`scene_controller.incoming_image`), the owner makes its copy then (~1-1.5 ms on the GUI thread at 1440p-4K, only
+  while a mode reflects) and the reflection crossfades over the transition's duration, so it has finished when the scene
+  adopts the photograph; otherwise over `BackdropEnvironment.BLEND_S` (2 s) of logical time. With Mirror Faces at 0, or
+  no reflections, nothing is made or held. A new activation starts this history from nothing (the drawn item's
   `forget_history` at the route's bind; 7 Dec, the operator): a Settings generation, a preset cycle or a mode switched
   to again fades the reflection in afresh and sends the wallpaper again. Flipping the Visualizer between displays keeps
   it (7 Dec, the operator): Expanded keeps the same item, and a display move carries the history from the source's item
-  to the target's (`NativeVisualizerRoute.take_history` / `carry_history` through the scene transfer), which draws on
-  it and is sent the textures it shows. Preset 4 (Chrome Organ) pairs it with Spectral Edges and the floor reflection.
-- **Rendering:** one instanced box draw per admitted pass from per-bar std430 records (level, peak) on the stream ring at
-  binding 3, into a tier-resolved multisampled `SceneTarget` laid over the card in overlay mode. Passes: optional directional
-  shadow, opaque or translucent bars, floor reflection (fades to zero at the field bottom), and ghost columns for the peaks.
-  S17 material lighting.
+  to the target's (`NativeVisualizerRoute.take_history` / `carry_history` through the scene transfer), which draws on it
+  and is sent the textures it shows. Preset 4 (Chrome Organ) pairs it with Spectral Edges and the floor reflection.
+- **Rendering:** one instanced box draw per admitted pass from per-bar std430 records (level, peak) on the stream ring
+  at binding 3, into a tier-resolved multisampled `SceneTarget` laid over the card in overlay mode. Passes: optional
+  directional shadow, opaque or translucent bars, floor reflection (fades to zero at the field bottom), and ghost
+  columns for the peaks. S17 material lighting.
 - **Fit:** `extruded_fit` frames the projected bounding box of the tallest possible field for the current tilt, turn,
   depth and reflection, so no setting can push the scene out of the rectangle; with overflow on (default), the scene
   keeps its front-on scale and is not contained to its frame: the target covers everything the bars can draw for the
@@ -984,13 +1061,14 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   the window (`reach_item_frame`). This overflow policy belongs to Extruded Spectrum; framed Neon Lake
   always clips its internal scene instead. Stacking: the Visualizer layer is
   above every widget and below only the OSD, Edit chrome and the context menu (`DisplayScene.qml`).
-- **CUSTOM quarter-turn** turns the rendered field independently of camera orbit, through the shared Scene3D orientation.
-- **Live view pose:** Sphere, Extruded Spectrum and Neon Lake declare turn/tilt through
-  `view_orbit_settings`. W/A/S/D holds one immutable `ViewOrbitMotion`; the logical capture evaluates it at its own
-  timestamp, independent of OS key repeat. Held-left and Alt+left drags use the same orbit owner. The GUI owner settles the reached
-  view once through canonical Settings when the gesture finishes or the owner retires; ordinary frames write nothing.
-  These are mode-specific live view settings, excluded from curated artwork and Custom art snapshots. Ordinary art
-  hydration cannot reset the view or switch an orbit edit to Custom. The active CUSTOM `layout_profile` remains stage geometry,
+- **CUSTOM quarter-turn** turns the rendered field independently of camera orbit, through the shared Scene3D
+  orientation.
+- **Live view pose:** Sphere, Extruded Spectrum and Neon Lake declare turn/tilt through `view_orbit_settings`. W/A/S/D
+  holds one immutable `ViewOrbitMotion`; the logical capture evaluates it at its own timestamp, independent of OS key
+  repeat. Held-left and Alt+left drags use the same orbit owner. The GUI owner settles the reached view once through
+  canonical Settings when the gesture finishes or the owner retires; ordinary frames write nothing. These are
+  mode-specific live view settings, excluded from curated artwork and Custom art snapshots. Ordinary art hydration
+  cannot reset the view or switch an orbit edit to Custom. The active CUSTOM `layout_profile` remains stage geometry,
   with no camera authority; framed modes share `planar` rather than owning mode-specific layout positions.
 - **Framed camera policy is declared, never keyed on a mode id (FC, 2026-10-18):** descriptor fields
   `view_orbit_turn_wraps` (False clamps turn: Neon Lake's landscape), `view_orbit_inertia` (a released drag coasts:
@@ -1048,10 +1126,10 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   [Neon Lake](Neon_Lake_Basin.md) for admission, persistence and clipping.
 - **Gated modes:** `_GATED_MODES` in `visualizer_mode_registry.py` holds registered modes that are not offered
   (currently none; Sine (`sine_wave`) and Blob are retired, not gated: `core/settings/visualizer_retired_modes.py`
-  strips their settings on load, `Docs/Architecture/Persisted_Input_Compatibility.md`). A gated mode owns defaults,
-  a spec, presets, a runtime and a renderer, but is never
-  selectable, cycled, offered in Guided Setup or listed in the 3D Quality tab, and gets no runtime work. The gate opens in code,
-  never through an environment flag; tests open it for themselves with `monkeypatch` when they exercise the body.
+  strips their settings on load, `Docs/Architecture/Persisted_Input_Compatibility.md`). A gated mode owns defaults, a
+  spec, presets, a runtime and a renderer, but is never selectable, cycled, offered in Guided Setup or listed in the 3D
+  Quality tab, and gets no runtime work. The gate opens in code, never through an environment flag; tests open it for
+  themselves with `monkeypatch` when they exercise the body.
 - **Framed preset starting views:** optional top-level `starting_view` JSON metadata contains exactly the mode's
   descriptor-declared pose keys. `core/settings/visualizer_view_orbit.py` validates complete finite numeric values
   against the same typed controls; malformed, foreign, missing or out-of-range leaves reject the record loudly.
@@ -1078,10 +1156,10 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
 - **Cost** at a card filling a 2560x1440 display (the worst case; RTX 4090), median (p90): about 0.7 (0.8) ms CPU
   submit and 0.09 (0.10) ms GPU per frame; Mirror Faces 0.10 (0.62) ms GPU, the p90 being every sixth frame's
   backdrop copy.
-- **Regression reference (accepted, not an open gate):** each preset with live music on both displays (Visualizer freshness alongside 3D
-  transitions); edge lines at strong tilt/turn with Smooth Edges on and off; Mirror Faces' horizon and softboxes
-  while orbiting; W/A/S/D feel (step size, held-key pace), the view surviving a restart independently of art presets;
-  Extruded Allow Overflow near screen edges.
+- **Regression reference (accepted, not an open gate):** each preset with live music on both displays (Visualizer
+  freshness alongside 3D transitions); edge lines at strong tilt/turn with Smooth Edges on and off; Mirror Faces'
+  horizon and softboxes while orbiting; W/A/S/D feel (step size, held-key pace), the view surviving a restart
+  independently of art presets; Extruded Allow Overflow near screen edges.
 - **Guided Setup preview:** rendered by the foundry through the production capture and renderer
   (`_RENDERED_VISUALIZER_PREVIEWS`); legacy screenshot sheets are not catalog authority.
 
@@ -1132,6 +1210,7 @@ renderer `rendering/quick/visualizer/implementations/oscilloscope.py`.
   colours. Every pre-rework key is retired (`core/settings/visualizer_retired_modes.py`).
 - **Curated presets:** Phosphor (green Trace on a grid), Neon Halo (Ring, spectral tint), Lissajous (Phase, gold, long
   afterglow), Amber Terminal (dense amber Trace, analog beam). Authored content: never test fixtures.
-- **Regression reference (accepted, not an open gate):** the look and the presets on real music on both displays (card and wallpaper behind it),
-  trigger steadiness on sustained notes, afterglow pace, flare and loudness-glow feel through quiet and loud passages,
-  Settings body UX, and cost against the other modes (`tools/overhead_baseline.py --match oscilloscope`).
+- **Regression reference (accepted, not an open gate):** the look and the presets on real music on both displays (card
+  and wallpaper behind it), trigger steadiness on sustained notes, afterglow pace, flare and loudness-glow feel through
+  quiet and loud passages, Settings body UX, and cost against the other modes
+  (`tools/overhead_baseline.py --match oscilloscope`).
