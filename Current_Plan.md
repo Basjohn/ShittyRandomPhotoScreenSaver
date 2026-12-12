@@ -264,18 +264,31 @@ Checklist
   no process loads `OpenGL.GL`. Its switch gaps are not a figure: the run was timer-throttled (50 frames a second, 25.7
   % late; Windows withdrew the saver's 1 ms timer resolution partway through hidden runs, so Qt Quick's 5 ms
   update-request timer fired on 15.6 ms ticks; fixed in `main.py` 12 Dec, `tests/test_timer_resolution_kept.py`; the A/B
-  `live_check/20261212_20261212_timer_{unkept,kept2}_d1`). Waveform's worst switch gap: 409 ms on 8 Dec after the
-  priming fix (`live_check/20261208_priming32_all_modes_d1`; 963 ms before it), 623 ms on 12 Dec with the last GL load.
-  Left:
+  `live_check/20261212_20261212_timer_{unkept,kept2}_d1`). Waveform's worst switch gap, calm, is 286 ms with all three
+  (12 Dec, `live_check/20261212_all_modes_timer_kept_d1`): 409 ms after the priming fix alone (8 Dec,
+  `20261208_priming32_all_modes_d1`; 963 ms before it), 623 ms with the last GL load. Left:
   - [ ] Whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
-  - [ ] Waveform, Neon Lake and Extruded Bubble entries (D1): Waveform's 409 ms worst switch gap (calm), and Neon Lake's
-    and Extruded Bubble's native draw pausing ~265 ms with Qt's own render pass ~145 ms (`quick_before_rendering`), a
-    render-thread stall at the program change (their pipelines: 19 created in 9.2 ms and 48 in 11.3 ms, so not pipeline
-    creates); attribute it inside the core's program change (target allocation, texture and mesh uploads, first records)
-    before any fix.
-  Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`. (c) its draw rate under a game's load (86.6 a
-  second at idle on 7 Dec), game60 per the Load runs rule above, any fix at the route's owner, never the
-  publication rate, swap interval or pacer. Fidelity by stored digests, reactivity by the store compare.
+  - [ ] Waveform, Neon Lake and Extruded Bubble entries (D1): Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
+    Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing
+    ~265 ms with Qt's own render pass ~145 ms (`quick_before_rendering`), a render-thread stall at the program change
+    (their pipelines: 19 created in 9.2 ms and 48 in 11.3 ms, so not pipeline creates); attribute it inside the core's
+    program change (target allocation, texture and mesh uploads, first records) before any fix.
+  Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`. (c) its draw rate, calm and under a game's
+  load. Measured 12 Dec on D1, hidden, 4K, the same recording,
+  `visualizers/waveform_ribbon/live_check/20261212_{calm,game60}_timer_kept_d1` (frame split by the trace's Quick
+  phases):
+  - Calm: 70.4 draws a second, not 7 Dec's 86.6; 0.2 % late. The GPU is 27 % busy at 1635 MHz (3.8 ms a frame), so
+    the loop is latency-bound, not GPU-bound: the render thread's own work ~0.3 ms, `beginFrame`'s wait for the
+    previous frame's fence 1.5 ms, ~7 ms blocked in the present, plus Qt Quick's own 5 ms update-request delay.
+  - Under game60 (formed: 90 fps, 6.7 ms GPU frames, 22 CPU workers at duty 0.61; all 3D engines 65 %): 49.7 a
+    second, 17.5 % late, median gap 20 ms. The fence wait rises to 2.5 ms and the post-render wait to 16 ms while the
+    app's own CPU work stays small: the saver's frames queue behind the game's on the GPU.
+  - [ ] Attribute 70.4 against 86.6 first: rerun 7 Dec's recipe on today's code (the operator's settings are mutable,
+    so compare the run's `run_settings_v3.visualizer.json`), then code or settings.
+  - [ ] Then cut the frame's latency at its owners: the GPU work per frame (a), the fence and present waits. Never the
+    publication rate, swap interval, pacer or Qt's update request (presentation is off limits). Raising the saver's
+    GPU priority over a game takes the game's frames: the operator's decision, not a fix to make. Fidelity by stored
+    digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
