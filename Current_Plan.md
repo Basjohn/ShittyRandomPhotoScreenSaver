@@ -264,6 +264,20 @@ Checklist
     the cover edge, and provider fetches stop with one refresh at resume. Live edits still apply and render.
   - Display power and the per-display cover keep their own effects and register with the owner.
   - Proof per design section 4, including that one reason clearing never unparks another.
+  - [~] 13.3 and 13.4 candidate (12 Dec): branch `worktree-agent-a1bc474c6b541899d`.
+    - Commits: `7b2735193` (13.3), `678035a97` (13.4) and the lead's `a0ed20b34`. That last one gives the pause sink
+      to the two display-manager test doubles; the worker-lifetime double inherits it.
+    - Measured: paused CPU 13.07 % to 0.61 %, frames 576 to 18 a minute.
+    - Independent audit (rule 57), verdict "merge after fixes". Its negative controls fail where they should.
+    - The whole suite gave 26 of 32 batches. The failures were the doubles (fixed), the chrome xfails (main, fixed)
+      and render-parity and shape-instrument cases, which the audit is comparing against main.
+    - Its notes go to 13.5 or step 11:
+      - Abandonment Issues and Achievement Pulse are not on the suspension edge.
+      - A family enabled while suspended runs until the next edge.
+      - Only Feeds' fetches are counted in a test.
+      - The Settings exit-reveal lift ignores a second pause reason (latent: no other reason exists yet).
+      - A stale `:428-450` pointer in `Live_Settings_L2_Readiness.md`.
+    - Merge `--no-ff` after the P re-capture.
 - [ ] 13.4 Widget work under the fullscreen Visualizer (operator, 11 Dec, the second report after 8 Nov's), design
   decision 3.
   - The same cover edge, with a cover handler on every ticking or animating family.
@@ -1799,6 +1813,18 @@ Checklist
   icons and its own extra rows (Custom rows, ScenePath inspectors); each adapter's schema identical before and after
   (compare `build_schema()` output per mode), drift resolved to one rule. Then a new mode's adapter is its bucket
   map, extras, evaluator and recorded inputs.
+  - [~] Candidate (12 Dec): branch `worktree-agent-afb6e77688779da1e` (`b9eecad24`, `b0f999074`, not pushed).
+    One `spec_properties` in `ui/studio/schema.py`, nine adapters pass their maps; an unplaced control fails the
+    schema build by name. Schemas before and after: devcurve, extruded_spectrum, oscilloscope and spectrum
+    byte-identical. Five differ by the drift rule:
+    - bubble: Collision Filter's checkbox words become its tooltip.
+    - shockwave_grid: Horizon Thickness shows 1 decimal, as Settings does.
+    - extruded_bubble, sphere and waveform_ribbon: choice rows name their stored values, equal to their labels, so a
+      typed value outside the choices is now refused.
+
+    Evidence `.artifacts/evidence/studio/translator/`. Relevant set (67 files): green apart from the three
+    `test_studio_chrome` strict xfails that passed on main too (unmarked on main, `fcfb66eae`). Next: the lead reads
+    the diff, then merges `--no-ff` after the P re-capture.
 - [ ] Studio camera saving has two buttons (operator, 28 Nov, later work): "I think there is duplication in save
   camera. The save camera button works well but there is a second button that claims to be involved with saving a
   camera (And tick mark glyph I think?) which is either useless or poorly explained." The second is the toolbar's
