@@ -34,8 +34,8 @@ Live, ordered work only.
 
 - One Settings/capability/CUSTOM/render/lifecycle owner and the sole Visualizer logical clock.
 - No new floor, capture/DSP, renderer-side simulation, timers/polling or camera-following replacement populations.
-- Preserve authored presets (mutable, never test-pinned), the stored Bubble references, accepted timings, parallel work and strict retirement
-  barriers.
+- Preserve authored presets (mutable, never test-pinned), the stored Bubble references, accepted timings, parallel work
+  and strict retirement barriers.
 - CLI/sidecars, never environment-variable configuration.
 - Tests: the smallest meaningful focused checks; no full suite without an operator request or a major architecture
   change. File-isolated execution is opt-in diagnosis, not a routine gate.
@@ -63,9 +63,9 @@ Live, ordered work only.
 - The admitted native-core/WSL2 port slice is complete (operator, 4 Dec): the native module, transport and worker were
   verified; the frozen products, DEB/AppImage paths and packaged identity were exercised; and the product ran visibly
   under WSLg/software Vulkan.
-- [`Linux_Plan.md`](Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up) remains the sole owner of residual Linux distribution and narrow
-  provider/functionality work (for example Flatpak/FUSE/release integration or provider-specific verification); none of
-  that is a global gate for Settings.
+- [`Linux_Plan.md`](Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up) remains the sole owner of residual
+  Linux distribution and narrow provider/functionality work (for example Flatpak/FUSE/release integration or
+  provider-specific verification); none of that is a global gate for Settings.
 - **Windows continuity at every merged checkpoint, including an interrupted task**, remains binding
   (`Docs/Guardrails/Linux_Compatibility.md` §1, §5, §9).
 - New platform-facing work (power, display, input) still ships a basic Linux path or an explicit inert one alongside the
@@ -93,8 +93,8 @@ Live, ordered work only.
 
 ### Packaging
 
-- Ownership and build-output rules: `Docs/Guides/GitHub_Remote_Build.md`, including `release/gitpack` and batch receipts.
-  What the next requested batch checks is in section 5's frozen release gate.
+- Ownership and build-output rules: `Docs/Guides/GitHub_Remote_Build.md`, including `release/gitpack` and batch
+  receipts. What the next requested batch checks is in section 5's frozen release gate.
 
 ## 1. Order of work (strict)
 
@@ -142,14 +142,15 @@ Steps
    timing box below.
    - The swap gap no longer reproduces at idle (7 Dec, D1, the same recording and settings: Waveform 86.6 draws a
      second, Neon Lake 89.6; step 8's attribution); under a game's load it is 8.W (c).
-   - [ ] The first-entry resource work on the GUI edge: Waveform's floor PNG/slope decode and Shockwave Grid's basin mesh
-     (83 ms at most, R-281). Move each off the GUI edge at its owner and prove the switch's longest GUI stall before and
-     after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched. Also at
-     its owner (attribution of 11 Nov, evidence `native_core/20261111_attribution/neon_main_memory_traced.json`):
-     `basin_mesh_vertices`' `@lru_cache(maxsize=8)` keeps the basin's triangle coordinates as Python tuples after
-     the upload (22.57 MB at the Guided Setup preview's 189 x 126 cells, plus 1.90 MB for `basin_mesh_points`; 23.69 and
-     30.29 MB for the larger painted-reach keys, up to eight kept); the renderer already holds the uploaded mesh, so
-     the cache saves nothing per frame: drop it, keep one entry, or build a float32 array the upload takes directly.
+   - [ ] The first-entry resource work on the GUI edge: Waveform's floor PNG/slope decode and Shockwave Grid's basin
+     mesh (83 ms at most, R-281). Move each off the GUI edge at its owner and prove the switch's longest GUI stall
+     before and after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched.
+     Also at its owner (attribution of 11 Nov, evidence
+     `native_core/20261111_attribution/neon_main_memory_traced.json`): `basin_mesh_vertices`' `@lru_cache(maxsize=8)`
+     keeps the basin's triangle coordinates as Python tuples after the upload (22.57 MB at the Guided Setup preview's
+     189 x 126 cells, plus 1.90 MB for `basin_mesh_points`; 23.69 and 30.29 MB for the larger painted-reach keys, up to
+     eight kept); the renderer already holds the uploaded mesh, so the cache saves nothing per frame: drop it, keep one
+     entry, or build a float32 array the upload takes directly.
 7. **Window motion for Settings and the Studio**: closed 8 Dec (operator: "Very good! Give Studio exit a slightly
    longer fade 150ms and otherwise perfect. We can move on."). Owners: Spec.md "Window Motion" (the keys, Settings'
    fade and slide), `Docs/Reference/Visualizer_Studio.md` section 4 (the Studio's reveal and fades, its exit 150 ms),
@@ -237,8 +238,9 @@ Checklist
     - Waveform only, 0.85 s at the workspace switch: `_rebuild_inspector` (`ui/studio/controller.py:534`), then
       Waveform's ribbon dynamics replaying history on the GUI thread. That is the 33-frame replay
       (`core/waveform_ribbon_dynamics.py` `advance`, `_advance_bands` and `snapshot`; `core/ribbon_ring.py`).
-    - Waveform only, 0.39 s: the native route's shader pack and program (`rendering/quick/visualizer/native_route.py:197`,
-      `:534`) and the floor images' decode (`rendering/quick/scene3d/waveform_plan.py:92-101`).
+    - Waveform only, 0.39 s: the native route's shader pack and program
+      (`rendering/quick/visualizer/native_route.py:197`, `:534`) and the floor images' decode
+      (`rendering/quick/scene3d/waveform_plan.py:92-101`).
     - Settings' open, 0.41 s: the theme catalog loads theme files in the dialog's constructor
       (`ui/settings_theme_catalog.py:203`, `ui/settings_theme_io.py:393`). Then the Visualizers tab's build, 0.37 s
       (`ui/tabs/visualizers_tab.py:224`).
@@ -303,7 +305,8 @@ Context
 - Task Manager reads utilisation at the current clock (light modes run at 400-800 MHz, so Spectrum's 0.26 ms shows 9-20
   %): judge by GPU ms and clock together.
 - Fidelity (operator, 7 Dec: "everything eventually gets addressed and ideally with no fidelity loss. Fidelity uplifts
-  are accepted if they ever happen"): exact cuts first; a lossy one only when no exact cut is left; an uplift is welcome.
+  are accepted if they ever happen"): exact cuts first; a lossy one only when no exact cut is left; an uplift is
+  welcome.
 - Gates for every box: an exact optimisation passes its touched layers' stored digests and the reactivity store compare
   unchanged; a lossy one (render scale, fewer samples) is shown to the operator with stills before it lands. Each box
   records GPU ms, GPU %, clock and fps before and after on D1, under whatever load runs.
@@ -336,13 +339,13 @@ Context
 
 Checklist
 
-- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched: (a) its GPU cost, the surface 3.53 ms a
-  frame at 4K expanded (7 Dec attribution above; 3.93 in the 29 Nov survey), cut exactly first. Split (8 Dec, hidden
-  host, no display: `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, item 3812x2132,
-  240 frames from input 1200; `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median, the
-  units 3.72: the floor 1.69, its pre-pass 0.56, the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the
-  rest under 0.1 each. The floor and its pre-pass are 60 %: the first exact cut is there. The floor by variant (8 Dec,
-  same take, attribution only, the source restored and the packs rebaked byte-identical;
+- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched: (a) its GPU cost, the surface 3.53 ms a frame
+  at 4K expanded (7 Dec attribution above; 3.93 in the 29 Nov survey), cut exactly first. Split (8 Dec, hidden host, no
+  display: `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, item 3812x2132, 240 frames
+  from input 1200; `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median, the units 3.72:
+  the floor 1.69, its pre-pass 0.56, the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the rest under 0.1
+  each. The floor and its pre-pass are 60 %: the first exact cut is there. The floor by variant (8 Dec, same take,
+  attribution only, the source restored and the packs rebaked byte-identical;
   `w8_waveform_cost/20261208_floor_variant_*`): of its 1.70 ms the albedo grain (two anisotropic reads) is 0.38, the
   broad slope (two anisotropic reads) 0.39 plus 0.11 in the pre-pass, the ground light 0.15, the fog volume read twice
   0.015 (noise: not worth a change); the rest (~0.8: the ray hit, the mist, the 4x-sample writes) stays. Next: the
@@ -354,21 +357,21 @@ Checklist
   no-op). The yielding floor (`waveform_ribbon_floor_give`, off by default) moves the hit point with the music: with it
   on, the cache holds only where no dent reaches, or stays off. The camera (8 Dec): `waveform_camera` is the settings,
   the card's framed view and the zoom only, so it holds between frames in the saver unless Dynamic Zoom is on (the zoom
-  moves the projection every frame; the cache is then off, below). The core work it needs: a
-  single-sampled target of four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across
-  frames, and its pass drawn only when its key changes (camera, item size, the floor's recipe values) without the
-  target being cleared on the frames it is skipped. Read 8 Dec (`mode_content.cpp`, the record loop): a scene target's
-  first run of every record begins and clears it even when its passes' `when` skips their draws, so today no target
-  keeps content across records. Landed 8 Dec: ABI 60 (`Native_Port_Playbook.md` owns the rule): a target declaring
-  `"persistent": "<record u32 key>"` (single-sampled, no mips, no `previous_frame`, not a cube, its passes one run of
-  draw passes without `when`) has that run kept whole (no begin, no clear) while it holds its last drawn run (the same
-  build, allocation generation and content size) and the key equals the value it was drawn at, and drawn whole
-  otherwise; a run with a missed draw holds nothing. Keyed by value: the first form (c8c953ca, a `when` flag) passed its
-  round (`native_core/n5_6/20261208_w8_persistent`) but lost a change when a newer record replaced the flagged one
-  before a draw (found designing the cache pass; its audit agreed). The keyed module 97fc53f1 passes the focused tests
-  (62) and `eb_core_check.py --rounds persistent skip` on OpenGL and Vulkan, validation clean
-  (`native_core/n5_6/20261208_w8_persistent_keyed`). The floor cache landed 8 Dec on it: `FLOOR_FRAGMENT` writes
-  the grain (rgb) and rise into four r32f attachments of `floor_cache` (`SRPSS_FLOOR_CACHE`, pass files
+  moves the projection every frame; the cache is then off, below). The core work it needs: a single-sampled target of
+  four `r32f` attachments (grain rgb, rise; no `rgba32f` target format exists) kept across frames, and its pass drawn
+  only when its key changes (camera, item size, the floor's recipe values) without the target being cleared on the
+  frames it is skipped. Read 8 Dec (`mode_content.cpp`, the record loop): a scene target's first run of every record
+  begins and clears it even when its passes' `when` skips their draws, so today no target keeps content across records.
+  Landed 8 Dec: ABI 60 (`Native_Port_Playbook.md` owns the rule): a target declaring `"persistent": "<record u32 key>"`
+  (single-sampled, no mips, no `previous_frame`, not a cube, its passes one run of draw passes without `when`) has that
+  run kept whole (no begin, no clear) while it holds its last drawn run (the same build, allocation generation and
+  content size) and the key equals the value it was drawn at, and drawn whole otherwise; a run with a missed draw holds
+  nothing. Keyed by value: the first form (c8c953ca, a `when` flag) passed its round
+  (`native_core/n5_6/20261208_w8_persistent`) but lost a change when a newer record replaced the flagged one before a
+  draw (found designing the cache pass; its audit agreed). The keyed module 97fc53f1 passes the focused tests (62) and
+  `eb_core_check.py --rounds persistent skip` on OpenGL and Vulkan, validation clean
+  (`native_core/n5_6/20261208_w8_persistent_keyed`). The floor cache landed 8 Dec on it: `FLOOR_FRAGMENT` writes the
+  grain (rgb) and rise into four r32f attachments of `floor_cache` (`SRPSS_FLOOR_CACHE`, pass files
   `waveform_floor_cache.vert`/`.frag`, the floor's block shared whole) and the floor reads them by `texelFetch` at
   `gl_FragCoord` (`uFloorCache`, samplers 9-12; the Python renderer leaves it 0). The switch and the key are the
   record's (`waveform_native_schema.project`, `floor_cache_key`: a crc32 of the values the pass reads): on only while
@@ -377,22 +380,22 @@ Checklist
   and the defaults have both off; the acceptance fixture has both on. VRAM 16 bytes a pixel (~130 MB at 4K). Still
   camera at 4K: the floor 1.008 -> 0.591 ms median (-41 %), the cache kept; fidelity: the moving camera identical to
   native-before at 4K and 1080, the still camera speckle only (1-2 pixels a frame, 1 LSB, in 8 and 6 of 60 frames: the
-  two variants' float rounding; the same delivery with the cache off is identical), OpenGL against Vulkan PASS both
-  ways (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Audited 8 Dec (e47764e1f): the key
-  gains `uFlat` (the pass returns before writing on a flat floor), and
-  `test_the_floor_cache_key_covers_every_value_its_pass_reads` traces the pass's code against `FLOOR_CACHE_INPUTS`,
-  each exemption named. Limit (`floor_cache_key`'s docstring): the maps enter by path only and the core holds a kept
-  run across a texture upload, harmless while they are fixed assets; a map that becomes a setting needs the held run to
-  carry its textures' generation first.
-  (b) [~] Waveform's first entry off the GUI thread (step 6, 8 Dec): `waveform_plan` owns `SCENE_SAMPLES`,
-  `BURST_QUAD` and `floor_vertices`, so the native route never imports the GL renderer (its Waveform imports ~0.7 s
-  cold -> 0.11 s), and `native_route.prepare_mode` (`MODE_PREPARE`: the record's modules and the floor maps' decode)
-  runs on the app's IO pool from the activation request, the decode taken once by `floor_images`. D1 (devcurve, eight switches, recorded music): Waveform's entry largest swap gap
-  945 -> 963 ms, unchanged, because the gap was never GUI work (attributed 8 Dec, below); the GUI stall stacks lose the
-  207 ms import stall in `waveform_program`, and the whole scene's worst frame at the entry (PERF_HUD `dt_max_ms`)
-  302 -> 170 and 127 ms (single runs). Kept, not reverted: once the priming hold below is gone, these ~0.2-0.4 s of
-  GUI work (the floor decode 120-220 ms, the imports) would sit on the entry's critical path. Not accepted until a D1
-  entry run after the hold's fix.
+  two variants' float rounding; the same delivery with the cache off is identical), OpenGL against Vulkan PASS both ways
+  (`native_core/w8_waveform_cost/20261208_floor_cache_proof`, its README). Audited 8 Dec (e47764e1f): the key gains
+  `uFlat` (the pass returns before writing on a flat floor), and
+  `test_the_floor_cache_key_covers_every_value_its_pass_reads` traces the pass's code against `FLOOR_CACHE_INPUTS`, each
+  exemption named. Limit (`floor_cache_key`'s docstring): the maps enter by path only and the core holds a kept run
+  across a texture upload, harmless while they are fixed assets; a map that becomes a setting needs the held run to
+  carry its textures' generation first. (b) [~] Waveform's first entry off the GUI thread (step 6, 8 Dec):
+  `waveform_plan` owns `SCENE_SAMPLES`, `BURST_QUAD` and `floor_vertices`, so the native route never imports the GL
+  renderer (its Waveform imports ~0.7 s cold -> 0.11 s), and `native_route.prepare_mode` (`MODE_PREPARE`: the record's
+  modules and the floor maps' decode) runs on the app's IO pool from the activation request, the decode taken once by
+  `floor_images`. D1 (devcurve, eight switches, recorded music): Waveform's entry largest swap gap 945 -> 963 ms,
+  unchanged, because the gap was never GUI work (attributed 8 Dec, below); the GUI stall stacks lose the 207 ms import
+  stall in `waveform_program`, and the whole scene's worst frame at the entry (PERF_HUD `dt_max_ms`) 302 -> 170 and 127
+  ms (single runs). Kept, not reverted: once the priming hold below is gone, these ~0.2-0.4 s of GUI work (the floor
+  decode 120-220 ms, the imports) would sit on the entry's critical path. Not accepted until a D1 entry run after the
+  hold's fix.
   - [~] Audited 8 Dec (Opus Medium, lifecycle); fixed the same day. M1: an abandoned Waveform request held its
     decoded floor maps (~25 MB) until the next Waveform entry. M2: a fill that ran after its send decoded the
     maps a second time and held them. Now one reservation (`rendering/quick/scene3d/waveform_prefetch`,
@@ -473,9 +476,9 @@ Checklist
     and mesh uploads, first records) before any fix.
   Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`, `20261208_import_trace_all_modes_d1`,
   `visualizers/extruded_bubble/live_check/20261208_step6_waveform_entry_stacks*_d1`,
-  `20261208_waveform_entry_gui_samples_d1`. (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6 on 29 Nov), the operator's yes for
-  `--load game60` first, any fix at the route's owner, never the publication rate, swap interval or pacer. Fidelity by
-  stored digests, reactivity by the store compare.
+  `20261208_waveform_entry_gui_samples_d1`. (c) its draw rate under a game's load (86.6 a second at idle on 7 Dec, 52.6
+  on 29 Nov), the operator's yes for `--load game60` first, any fix at the route's owner, never the publication rate,
+  swap interval or pacer. Fidelity by stored digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
@@ -522,10 +525,10 @@ Checklist
   thread inside `SettingsManager()` (`main.py:609` and `:870`, through `normalize_visualizer_section_mapping` and
   `resolve_all_preset_indices_from_mapping`, `visualizer_preset_indices.py:217`), about 1 s of startup; normalising
   needs each mode's Custom index, not its presets. Find whether a per-mode Custom index can be read without a build.
-- [ ] Side defect (tooling, 12 Dec): `tools/gpu_load_generator.py --profile game60` on an already busy machine took 102 s
-  to calibrate, then achieved 0.4 fps at 4 % GPU (22 CPU workers at duty 0.95 starved its own frame loop): the reference
-  load did not form, so that take is a CPU-starvation case, not game60. The generator must report a load that did not
-  form as a failure (and stop), never as `ready`.
+- [ ] Side defect (tooling, 12 Dec): `tools/gpu_load_generator.py --profile game60` on an already busy machine took 102
+  s to calibrate, then achieved 0.4 fps at 4 % GPU (22 CPU workers at duty 0.95 starved its own frame loop): the
+  reference load did not form, so that take is a CPU-starvation case, not game60. The generator must report a load that
+  did not form as a failure (and stop), never as `ready`.
 - [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even
   Devcurve uses 30% GPU when it would use under 10% before"). Reproduced by the lead: Devcurve expanded at 4K on Vulkan,
   D1 fullscreen, 40 s (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): the saver's process 20-35 % (median ~26
@@ -603,21 +606,21 @@ Checklist
     - [~] 2x is the visualizers' most (the operator, 8 Dec: "even just going to 2x MSAA maximum would be a gain if
       nothing breaks"; rule: `Docs/Future_Work/Native_Core_P3_Decisions.md` D14 point 7's amendment). Landed:
       `scene3d.SCENE_SAMPLES_MAX` 2, enforced by `scene_samples`; High's `overlay_samples` 2 (EB, Neon Lake, Sphere);
-      Waveform's fixed 2; Extruded Spectrum's Smooth Edges the tier's count on, single-sampled off (a factor under a
-      2x cap had no effect). Transitions keep their Antialiasing choice. Checked first (`more/` beside the first
-      evidence): no mode breaks; Sphere, Waveform and Extruded Spectrum (from 8x) slightly softer, dotted edge
-      pixels; Waveform's edge-on sheets continuous at 2x. 4K Vulkan, whole frame (`native_stream_cost`, hidden host):
-      EB 7.30 -> 7.01 ms, Neon Lake 3.11 -> 2.76, Waveform 3.59 -> 3.22, Extruded Spectrum 0.186 -> 0.102 (from
-      8x), Sphere 0.229 -> 0.203; three runs ramped their clock (relative figures). Stores re-baselined with this
-      reason: Extruded Spectrum's L and P (25 runs, 8 Dec, `visualizers/extruded_spectrum/store/20261208_msaa2x`).
-      EB's L and P (13 runs, `visualizers/extruded_bubble/store/20261208_msaa2x_b`). Neon Lake's L and P (195 runs,
-      every one stored, `visualizers/shockwave_grid/store/20261208_msaa2x_b`). Sphere has no store
-      (the operator, 1 Dec: an unprotected placeholder). Waveform's L and P (5 runs, every one stored, under its
-      accepted speckle, `visualizers/waveform_ribbon/store/20261208_msaa2x_speckle`). Not TAA (motion vectors for every procedural surface, ghosting on beat-driven
-      flashes, history breaks the deterministic stores; temporal AA belongs to DLSS/FSR's admitted modes); not SMAA
-      as a default (an added pass that softens stars, sparks and distant bubbles and shimmers in motion). Neon
-      Lake's stair-steps are its ray-marched surface, which no MSAA count touches: analytic (fwidth)
-      antialiasing there, inside 8.3.
+      Waveform's fixed 2; Extruded Spectrum's Smooth Edges the tier's count on, single-sampled off (a factor under a 2x
+      cap had no effect). Transitions keep their Antialiasing choice. Checked first (`more/` beside the first evidence):
+      no mode breaks; Sphere, Waveform and Extruded Spectrum (from 8x) slightly softer, dotted edge pixels; Waveform's
+      edge-on sheets continuous at 2x. 4K Vulkan, whole frame (`native_stream_cost`, hidden host): EB 7.30 -> 7.01 ms,
+      Neon Lake 3.11 -> 2.76, Waveform 3.59 -> 3.22, Extruded Spectrum 0.186 -> 0.102 (from 8x), Sphere 0.229 -> 0.203;
+      three runs ramped their clock (relative figures). Stores re-baselined with this reason: Extruded Spectrum's L and
+      P (25 runs, 8 Dec, `visualizers/extruded_spectrum/store/20261208_msaa2x`). EB's L and P (13 runs,
+      `visualizers/extruded_bubble/store/20261208_msaa2x_b`). Neon Lake's L and P (195 runs, every one stored,
+      `visualizers/shockwave_grid/store/20261208_msaa2x_b`). Sphere has no store (the operator, 1 Dec: an unprotected
+      placeholder). Waveform's L and P (5 runs, every one stored, under its accepted speckle,
+      `visualizers/waveform_ribbon/store/20261208_msaa2x_speckle`). Not TAA (motion vectors for every procedural
+      surface, ghosting on beat-driven flashes, history breaks the deterministic stores; temporal AA belongs to
+      DLSS/FSR's admitted modes); not SMAA as a default (an added pass that softens stars, sparks and distant bubbles
+      and shimmers in motion). Neon Lake's stair-steps are its ray-marched surface, which no MSAA count touches:
+      analytic (fwidth) antialiasing there, inside 8.3.
   - [ ] **8.10d VRS becomes user-controllable only after renderer admission under 8.9.** For each mode that earns a VRS
     route, expose `Auto / Off / On`. On means “use this mode's accepted VRS recipe”, **not blanket 2x2**: protected
     lines/dots/particles/silhouettes/specular edges remain 1x1 exactly as the §6 suitability matrix requires. Initial
@@ -677,7 +680,8 @@ Checklist
   clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
   - [ ] The exact-optimisation proof on Vulkan : `owner_render_parity --native --api vulkan`
     refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
-- [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once (guide 1.1).
+- [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once (guide
+      1.1).
 - [ ] 8.9 Lossy levers last, each with stills for the operator. **First Vulkan-specific candidate: Variable Rate Shading
   (VRS)**, after exact attachment/pass waste is removed and before temporal upscaling or blanket scene render-scaling.
   Follow `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 exactly: start with one measured smooth
@@ -692,8 +696,8 @@ Checklist
 
 #### Resume here
 
-- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s; 13.5 and 13.6
-  landed, 13.6's follow-ups on its branch), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
+- Resume at section 1's run order (operator, 11 Dec): step 13 first (13.2t's fixes with 13.2s; 13.5 and 13.6 landed,
+  13.6's follow-ups on its branch), then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
 - In flight (12 Dec, late morning; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent
@@ -814,8 +818,8 @@ Checklist
   Left: an OpenGL Fullscreen still on D1 (`visualizer_live_check.py --setting 'display.render_backend_mode="opengl"'`;
   D1 was absent when the fix landed). (The report's "switched to the wrong display" is fixed: a Fullscreen excursion
   comes back on its display after a re-admission.)
-- [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high and
-  medium findings, then the Build Foundry's port from Tkinter to PySide6.
+- [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high
+  and medium findings, then the Build Foundry's port from Tkinter to PySide6.
 - [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`
   leaves only `work/index_<api>.json`, the report and `failing_frames/` in the evidence (no `frames_*.bin`),
   `owner_render_parity.py --native-only` completes with `_LastFrame`, and `extruded_bubble_music_response.py`
@@ -888,8 +892,8 @@ Checklist
   discovery warnings against current owners/logs; retain genuine defects with their smallest reproduction.
 - [ ] Inventory Studio edit/commit frequency and whether a commit unnecessarily rewrites the Custom cache; use a
   representative test-owned profile and existing write counters, not mutable operator presets.
-- [ ] Trace callers that round-trip `get("display")` against stored `display.*` leaves. Reproduce a changed route/backend
-  before treating the historical default-return observation as a product defect.
+- [ ] Trace callers that round-trip `get("display")` against stored `display.*` leaves. Reproduce a changed
+  route/backend before treating the historical default-return observation as a product defect.
 - [ ] Finish the bounded source audit of direct settings-file readers, `visualizer_presets.py` and
   `set_spotify_visualizer_settings` callers against the current owner-file/notification contract. Prior technical-key
   routing proof did not inspect every such reader; do not infer whole-caller acceptance.
@@ -987,8 +991,8 @@ Checklist
 - Decisions with their reasons: `Docs/Future_Work/Native_Core_P3_Decisions.md` (D1 to D11 decided) and
   `Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md` (its 12 Nov addendum says what is superseded).
 - Records: P1 `Native_Core_P1_Spike.md`; P2 `Native_Core_P2_Engine_Design.md`,
-  `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md` (the P2 audit records were deleted 11 Dec 2026; in git history); attribution baseline
-  `tools/baselines/overhead/2026-11-11_4658981b.json`.
+  `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md` (the P2 audit records were deleted 11 Dec 2026; in git history);
+  attribution baseline `tools/baselines/overhead/2026-11-11_4658981b.json`.
 - Research outside the repository: `D:\Temp\Scratch\SRPSS\research\20261112\native_core_capability_matrix.md` (which
   mode uses what) and `native_core_qrhi_gaps_and_conventions.md` (every OpenGL dependency with its routes; the
   conventions).
@@ -1119,11 +1123,11 @@ Checklist
   at creation and after every readback and is never excused. Owed:
 
   - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer under
-    existing live-run holds. Runtime pins, venv and matching native module are already upgraded; no bump or build
-    is pending. Host/composite validation receipts remain under `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`
-    and `n2_4/20261201_qt6121_composite/`. Settings lifecycle runs without the layer do not close this gate.
-    Preserve original accepted reactivity references and compare through `Fast_Reactivity_Baselines.md` §11;
-    do not restamp or recapture them.
+    existing live-run holds. Runtime pins, venv and matching native module are already upgraded; no bump or build is
+    pending. Host/composite validation receipts remain under
+    `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/` and `n2_4/20261201_qt6121_composite/`. Settings
+    lifecycle runs without the layer do not close this gate. Preserve original accepted reactivity references and
+    compare through `Fast_Reactivity_Baselines.md` §11; do not restamp or recapture them.
 
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
   qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
@@ -1417,12 +1421,12 @@ Checklist
     NF): name the measured Bubble-owned cost and its baseline first; a no-change result closes it. Full text
     (baseline, music matrix, exact-fidelity and speed proofs) in the Backlog section.
 - [ ] Waveform travel-speed reactivity (operator; additive to its native record; scheduled in section 1's step 9 with
-  section 9's "Waveform configuration"): the mesh's travel has no reactivity control for its speed. Add ONE range slider (two handles): its low end is the minimum
-  speed at the least energy, its high end the maximum speed at the highest energy, and the speed between follows
-  the overall music energy (wired to real energy, calibrated on recorded music, never pinned at either end). Attack
-  is faster than decay and the decay is gentle (both exposed as options with those defaults). Check for a missing
-  base speed and idle speed; audit these controls so they complement rather than conflict. Every preset's default
-  stays exactly what it is now (Settings spec system,
+  section 9's "Waveform configuration"): the mesh's travel has no reactivity control for its speed. Add ONE range slider
+  (two handles): its low end is the minimum speed at the least energy, its high end the maximum speed at the highest
+  energy, and the speed between follows the overall music energy (wired to real energy, calibrated on recorded music,
+  never pinned at either end). Attack is faster than decay and the decay is gentle (both exposed as options with those
+  defaults). Check for a missing base speed and idle speed; audit these controls so they complement rather than
+  conflict. Every preset's default stays exactly what it is now (Settings spec system,
   `core/settings/visualizer_mode_settings.py`); reaction check with `waveform_music_response.py`.
 <a id="n5-6-extruded-bubble"></a>
 
@@ -1550,14 +1554,15 @@ Checklist
   sparkle), refraction through ice (on N4.d's rough receivers and the scene probe), and an ice-to-water edge on N6.1's
   dynamic surface field. Research first: which parts are new and which are compositions of N4.d, N4.j and N6.1. Then its
   harness proof like the other primitives, then the consumer. A step 10 deliverable (operator, 8 Dec; it was "very low
-  priority" on 14 Nov, when EB's arctic look had "nothing icey about it"): the work is new EB capabilities plus authoring
-  the ice preset with them, judged by the lead against the mock below (4K stills beside it, crops of the frosted shells,
-  the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers. Parity+ (operator, 8 Dec): the mock is
-  the bar, uplift always welcome, and the fidelity check is harsh: crystal detail in the rime, facets and refraction in
-  the chunks, the wakes, the sheet's broken underside, caustics and shafts each at least as fine as the mock's.
-  The ice preset is a whole scene (operator, 8 Dec; `Extruded_Bubble/Target.md` section 8): from every orbitable and
-  travelable direction it feels like a true scene without gaps, never lighting or bands hyper-focused on the default
-  view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills from each.
+  priority" on 14 Nov, when EB's arctic look had "nothing icey about it"): the work is new EB capabilities plus
+  authoring the ice preset with them, judged by the lead against the mock below (4K stills beside it, crops of the
+  frosted shells, the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers. Parity+ (operator, 8
+  Dec): the mock is the bar, uplift always welcome, and the fidelity check is harsh: crystal detail in the rime, facets
+  and refraction in the chunks, the wakes, the sheet's broken underside, caustics and shafts each at least as fine as
+  the mock's. The ice preset is a whole scene (operator, 8 Dec; `Extruded_Bubble/Target.md` section 8): from every
+  orbitable and travelable direction it feels like a true scene without gaps, never lighting or bands hyper-focused on
+  the default view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills
+  from each.
   - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
     `references/EB Ice Primitives Goal Preset Mock.png` (the operator's local reference folder, not in git). Seen from
     under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
@@ -1870,7 +1875,8 @@ Checklist
 
 **Checklist**
 
-- [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions 6-8).**
+- [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions
+      6-8).**
   - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
     Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is `PauseOwner.manual_resume`
     (13.6, landed): user and auto reasons only, never the Settings pause (pause design decision 11).
@@ -1961,7 +1967,8 @@ Checklist
     `QuickContextMenuModel`, with a preview action sink, rather than copying labels or inventing a mock menu model.
     It updates immediately as combinations change, demonstrates separator/submenu collapse and remains inert.
   - [ ] A **Pause** row (operator, 12 Dec): it toggles the `user` reason and reads Resume while a user or auto pause
-    holds; resuming uses `PauseOwner.manual_resume` (13.6, landed), never clearing the Settings pause (pause design decision 11).
+    holds; resuming uses `PauseOwner.manual_resume` (13.6, landed), never clearing the Settings pause (pause design
+    decision 11).
   - [ ] Add **Select Preset** and **Select Layout Slot** as new production dropdown/submenu rows and include them in
     the configurable list by default. `Select Preset` reads the current Visualizer/preset catalogue through its
     existing mutable preset owner and capability/current-mode guards; it never pins shipped preset names/counts in
@@ -2821,8 +2828,8 @@ Other lead runs:
   Oscilloscope reflow clip-smoke red (keep captures and the owner-resolved vertical geometry before judging the lit-row
   oracle; the protected QSG/clip implementation stays). A recurrence goes to a fixer with its run order.
 - `test_bubble_reactivity.py::TestBubblePlateauGuardrails::test_sustained_hot_section_does_not_pin_big_bubbles_near_ceiling`:
-  28 big bubbles near the ceiling against 24 in batch 30 of the 7 Dec chunked run (log 20261207_151121); it passes
-  alone and in that batch's order.
+  28 big bubbles near the ceiling against 24 in batch 30 of the 7 Dec chunked run (log 20261207_151121); it passes alone
+  and in that batch's order.
 
 #### UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56, Extruded Bubble, Wine Ice Acrylic)
 
@@ -2875,9 +2882,9 @@ Other lead runs:
 
 #### Engine worker and platform (reopen only on evidence; no simple test exists)
 
-- Linux engine-worker verification from the admitted port is recorded in
-  [`Linux_Plan.md` §2](Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up): Debian WSL2 transport/worker, packaged identity and
-  software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the engine
+- Linux engine-worker verification from the admitted port is recorded in [`Linux_Plan.md`
+  §2](Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up): Debian WSL2 transport/worker, packaged identity
+  and software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the engine
   worker here only on new product evidence. `--viz-in-process` remains the diagnostic escape. No duplicate Watchlist
   dispatch.
 
@@ -3571,8 +3578,8 @@ Other lead runs:
     frames; a deliberately perturbed float and a late or missing one-shot event must fail the gate. If a change touches
     shaders or passes, also keep N5.1's approved pixel oracles.
   - [ ] **Speed:** paired measurement of the named CPU/GIL owner or native GPU pass at 4K (GPU median/p90, frame
-    p95/p99, resource lifetime and dormancy); one bounded candidate at a time, then the lead accepts or reverts. The real-music
-    byte-parity lock (`Native_Bubble_Diagnostics.md`, Optimisation gate) binds.
+    p95/p99, resource lifetime and dormancy); one bounded candidate at a time, then the lead accepts or reverts. The
+    real-music byte-parity lock (`Native_Bubble_Diagnostics.md`, Optimisation gate) binds.
 
 ### Native core leftovers (N2.2 to N5.7c; item 8b keeps one verdict line each)
 
@@ -3631,8 +3638,8 @@ Other lead runs:
 
 - [ ] Migrate
   `tests/test_visualizer_viewport_scaling_contracts.py::RetainedPresentationCoherenceTests::test_geometry_mismatch_keeps_last_valid_visualizer_pixels`
-  from retired `item.py` source-string assumptions to the actual `native_route.sync`/bridge behavior. It fails on
-  the pre-existing native migration, not Bubble's outline projection. Evidence:
+  from retired `item.py` source-string assumptions to the actual `native_route.sync`/bridge behavior. It fails on the
+  pre-existing native migration, not Bubble's outline projection. Evidence:
   `.artifacts/handover/reactivity_windows/bubble_border_tests.log`. Do not restore dead item code to satisfy it.
 
 - [ ] **Combined Qt test cleanup/isolation** (2 Dec): the exit-pointer test saw 27 other test-created windows when
@@ -3660,12 +3667,12 @@ Other lead runs:
 
 ## Operator execution and evidence rules
 
-Keep details and evidence at their focused owner, this checklist actionable, and `Index.md` / `Spec.md` navigation current.
-No memory updates without an explicit request.
+Keep details and evidence at their focused owner, this checklist actionable, and `Index.md` / `Spec.md` navigation
+current. No memory updates without an explicit request.
 
 ####################
-ADDITION & SIDE QUEST BOX
-Never Remove This Box. Restore It If Removed. Only Remove Contents As you place them in the active plan as real live checklist targets.
+ADDITION & SIDE QUEST BOX Never Remove This Box. Restore It If Removed. Only Remove Contents As you place them in the
+active plan as real live checklist targets.
 ####################
 Reactivity Issues:
 General Issues:
