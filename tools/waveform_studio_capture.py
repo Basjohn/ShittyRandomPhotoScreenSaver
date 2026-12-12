@@ -101,11 +101,48 @@ def _apply_shell_state(surface, args) -> None:
     if args.dock_open:
         for dock in named("responseDock"):
             dock.setProperty("expanded", True)
+    if args.scroll_to_group:
+        from PySide6.QtCore import QPointF
+        # Evidence only: bring the named inspector group to the top of its scroll view.
+        for group in named("inspectorGroup"):
+            if (group.property("groupData") or {}).get("title") != args.scroll_to_group:
+                continue
+            scroll = group.parentItem()
+            while scroll is not None and scroll.objectName() != "inspectorScroll":
+                scroll = scroll.parentItem()
+            if scroll is not None:
+                flick = scroll.property("contentItem")
+                bottom = max(0.0, flick.property("contentHeight") - flick.height())
+                top = group.mapToItem(flick.property("contentItem"), QPointF(0, 0)).y()
+                flick.setProperty("contentY", max(0.0, min(bottom, top - 8)))
     if args.scroll:
         for scroll in named("inspectorScroll"):
             flick = scroll.property("contentItem")
             bottom = max(0.0, flick.property("contentHeight") - flick.height())
             flick.setProperty("contentY", bottom if args.scroll < 0 else min(bottom, args.scroll))
+
+
+def _group_rects(surface) -> dict:
+    """Each visible open inspector group's scene rectangle (x, y, w, h) clipped to its panel, by title."""
+    from PySide6.QtCore import QPointF
+    rects, stack = {}, [surface.host.root]
+    while stack:
+        item = stack.pop()
+        if item.objectName() == "inspectorGroup" and item.isVisible():
+            title = (item.property("groupData") or {}).get("title")
+            top_left = item.mapToScene(QPointF(0, 0))
+            rect = [top_left.x(), top_left.y(), item.width(), item.height()]
+            scroll = item.parentItem()
+            while scroll is not None and scroll.objectName() != "inspectorScroll":
+                scroll = scroll.parentItem()
+            if scroll is not None:
+                view = scroll.mapToScene(QPointF(0, 0))
+                y0, y1 = max(rect[1], view.y()), min(rect[1] + rect[3], view.y() + scroll.height())
+                rect = [rect[0], y0, rect[2], max(0.0, y1 - y0)]
+            if title and rect[3] > 0:
+                rects[title] = [round(v, 1) for v in rect]
+        stack.extend(item.childItems())
+    return rects
 
 
 def _settle_replay(controller, surface) -> None:
@@ -204,6 +241,7 @@ def main() -> int:
     parser.add_argument("--pick-node", type=int, default=-1,
                         help="Open the colour picker on this gradient node (Appearance)")
     parser.add_argument("--scroll", type=float, default=0.0, help="Inspector scroll offset (px; negative = bottom)")
+    parser.add_argument("--scroll-to-group", default="", help="Scroll the inspector group with this title to the top")
     parser.add_argument("--dock-open", action="store_true", help="Expand the Reactivity response editor")
     parser.add_argument("--help-open", action="store_true", help="Show the help overlay")
     parser.add_argument("--preset-menu", action="store_true", help="Open the header preset dropdown")
@@ -414,6 +452,7 @@ def main() -> int:
             name = args.output / f"studio_{workspace}{suffix}.png"
             Image.fromarray(surface.grab()).save(name)
             record.setdefault("images", []).append(str(name))
+            record.setdefault("groups", {})[workspace] = _group_rects(surface)
             if bridge.handles.get("handles"):
                 record.setdefault("handles", {})[workspace] = [h["id"] for h in bridge.handles["handles"]]
         (args.output / f"studio_capture{suffix}.json").write_text(

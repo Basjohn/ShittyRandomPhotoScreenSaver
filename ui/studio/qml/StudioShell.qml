@@ -2391,7 +2391,9 @@ Rectangle {
             x: 126
             RangeSlider {
                 id: rrSlider
-                width: rr.width - 126 - 2 * 58 - 12 - shell.rowActionSlots * 30; anchors.verticalCenter: parent.verticalCenter
+                // Two 58 px fields, two 6 px gaps, ending 8 px short of the row like every other value box.
+                width: rr.width - 126 - 2 * 58 - 2 * 6 - 8 - shell.rowActionSlots * 30
+                anchors.verticalCenter: parent.verticalCenter
                 propId: row.id; label: row.label; from: row.min; to: row.max; integer: row.integer
                 releaseOnly: row.releaseOnly === true
                 pair: rr.pair

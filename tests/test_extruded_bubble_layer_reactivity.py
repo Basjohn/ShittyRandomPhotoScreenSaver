@@ -284,8 +284,8 @@ def _fields(surface, key):
 @pytest.mark.parametrize("direction", (-1, 1), ids=("left_takes_quiet", "right_takes_loud"))
 def test_stacked_handles_are_both_reachable_and_the_fields_follow(eb_studio, direction):
     """Particle Reactivity's handles share one point at its default; a drag's direction picks the handle. With the
-    tie broken by nearness alone (the high handle always wins), the leftward drag moves the loud end and stops at the
-    quiet one, so the left case fails: its negative control."""
+    tie broken by nearness alone (the low handle always wins), the rightward drag moves the quiet end and stops at
+    the loud one, so the right case fails: its negative control."""
     from tests.test_studio_drag_coalescing import _Mouse
     controller, surface, store = eb_studio
     key = LAYERS[0]

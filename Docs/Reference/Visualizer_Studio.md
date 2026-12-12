@@ -236,7 +236,9 @@ when both toolbar groups cannot fit side by side.
     from the low handle to the high one; the readout shows both ends and each end has its exact entry, which
     `revealProperty(id, endpoint)` focuses. An edit names its endpoint, so a rendered Quiet / Peak card follows the
     handle being edited. It replaced the Quiet | Peak selector with one slider and a ghost of the other end (retired
-    12 Dec, operator: the two-handle slider is its successor; every function it had is kept).
+    12 Dec, operator: the two-handle slider is its successor; every function it had is kept). A range row edits only
+    a spec `Range`, a genuine quiet-to-loud pair; no scalar, Choice or colour ever becomes a range (operator, 12 Dec:
+    "Yeah Blanket is a dumb idea, it is where it matters and in studio that is generally quiet->loud").
   - *Choice*: shows Settings' labels (else the choices) and always names the stored values (an indexed choice's
     position), so the bridge refuses a value that is no choice.
 

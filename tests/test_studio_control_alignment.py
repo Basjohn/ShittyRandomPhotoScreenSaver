@@ -149,14 +149,20 @@ def test_slider_value_boxes_share_one_right_edge_and_start_left(studio_root, mod
     root = studio_root(mode)
     boxes = [box for box in _items(root, "sliderValueField") if _shown(box)]      # a hidden row is not laid out
     assert boxes, "no slider value box was instantiated"
-    columns = {}
+    rows = {}
     for box in boxes:                    # a panel's rows share an edge; two columns are two panels
         row = box
         while row is not None and row.objectName() != "inspectorRow":
             row = row.parentItem()
+        rows.setdefault(row, []).append(round(_right_edge(box), 1))
+    columns, quiet_columns = {}, {}
+    for row, edges in rows.items():
         key = round(row.mapToScene(QPointF(0., 0.)).x(), 1)                    # the row's own left edge
-        columns.setdefault(key, set()).add(round(_right_edge(box), 1))
+        columns.setdefault(key, set()).add(max(edges))                         # the row's value column
+        if len(edges) == 2:              # a range row: its quiet box shares one edge with every other quiet box
+            quiet_columns.setdefault(key, set()).add(min(edges))
     assert all(len(edges) == 1 for edges in columns.values()), columns
+    assert all(len(edges) == 1 for edges in quiet_columns.values()), quiet_columns
     fields = [item for item in _walk(root) if item.property("startsAtLeft") is not None]
     assert fields
     assert all(field.property("startsAtLeft") is True for field in fields)
