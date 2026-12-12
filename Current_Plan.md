@@ -685,18 +685,23 @@ Checklist
   then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- In flight (12 Dec, late morning; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent
-  audit, then a `--no-ff` merge:
-  - 13.2t's Settings and Studio open path (the Opus helper): building;
-  - the render-parity flake: its own helper;
+- In flight (12 Dec, midday; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
+  then a `--no-ff` merge by the lead's clerk (Sonnet, mechanical only):
+  - 13.2t's Settings and Studio open path (the Opus helper): built; it is root-causing the one-off "StyledFontComboBox
+    already deleted" at Settings open (`ui/tabs/visualizers_fullscreen_page.py`, under forced-GC stress, main
+    compared) before its audit;
+  - the render-parity flake (R-285): its first fix hung on the worker path (a sleep-polled wait the draw never
+    satisfied); its builder is making the wait event-driven, once per bind, raising on timeout.
 
-  After each merge, retire the builder's tree and its audit tree with `agent_handover.py --retire`.
+  After each merge, retire the builder's tree with `agent_handover.py --retire`.
+- Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
+  summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
-  1. Retake 8.C's card against covered (the worker fix is merged).
-  2. 8.V: split `_request_present`'s 0.61 ms by function (WPR with native stacks is available: the machine has
-     elevation) and cut what repeats with unchanged inputs.
-  3. Re-measure 13.2t on a calm machine once its parts land.
-  4. Then step 9's controls, with step 8's 8.W beside them.
+  1. Retake 8.C's card against covered on hidden runs (the worker fix is merged; Display 1 off, so both on the
+     primary, invisible).
+  2. Re-measure 13.2t on a calm machine once its parts land.
+  3. Then step 9's controls, with step 8's 8.W beside them. 8.V's present request is Qt's own (off limits); its
+     next candidates need WPR native stacks and are not urgent.
 - Checkpoint 8 Dec, late evening (weekly 98 %, handoff at 99 % by the operator, resets 11 Dec 21:00): 8.W (a) landed and
   audited; 8.W (b)'s priming fix and the PyOpenGL split `[~]` (all three audited 8 Dec: the split, step 6's prefetch
   with M1/M2 fixed, the priming; the photo transitions' last PyOpenGL path removed); 8.4's formation fix `[~]`
