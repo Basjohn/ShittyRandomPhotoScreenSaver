@@ -194,3 +194,48 @@ def test_the_engine_rotation_tick_runs_the_time_checks_before_anything_else():
     except Exception:
         pass                                                                # the rest of the tick needs a live engine
     assert calls == ["auto"]
+
+
+def test_the_idle_clock_does_not_run_while_settings_holds_its_pause_and_restarts_at_the_exit():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
+    rig.owner.set_reason("settings_session", True)
+    rig.tick(60)                                                            # an hour in Settings
+    rig.tick(60)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    rig.owner.set_reason("settings_session", False)                         # the exit
+    rig.tick(9)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons                         # counted from the exit, not from before
+    rig.tick(1.5)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+
+
+def test_negative_control_without_a_settings_pause_the_same_hour_pauses():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
+    rig.tick(60)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+
+
+def test_switching_a_trigger_or_auto_pause_off_clears_its_own_reasons_and_keeps_a_user_pause():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=1, auto_idle_enabled=True,
+               auto_idle_minutes=1, auto_display_enabled=True)
+    rig.tick(2)
+    rig.auto.on_display_lost()
+    rig.owner.set_reason("user", True)
+    assert {PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY, "user"} <= rig.owner.reasons
+    rig.auto.on_setting_changed("accessibility.pause.auto_time_enabled", False)
+    assert PAUSE_AUTO_TIME not in rig.owner.reasons and PAUSE_AUTO_IDLE in rig.owner.reasons
+    rig.auto.on_setting_changed("accessibility.pause.auto_idle_enabled", False)
+    rig.auto.on_setting_changed("accessibility.pause.auto_display_enabled", False)
+    assert rig.owner.reasons == frozenset({"user"})                         # the user's pause beside them stays
+
+
+def test_switching_the_master_off_clears_every_auto_reason_and_an_unrelated_or_on_edit_clears_nothing():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=1, auto_display_enabled=True)
+    rig.tick(2)
+    rig.auto.on_display_lost()
+    rig.auto.on_setting_changed("accessibility.pause.auto_time_enabled", True)      # an ON edit
+    rig.auto.on_setting_changed("accessibility.pause.border_enabled", False)        # not an auto key
+    rig.auto.on_setting_changed("widgets.clock.enabled", False)
+    assert {PAUSE_AUTO_TIME, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons
+    rig.auto.on_setting_changed("accessibility.pause.auto_enabled", False)
+    assert rig.owner.reasons == frozenset()

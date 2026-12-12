@@ -18,7 +18,7 @@ import time
 from typing import Any, Callable
 
 from core.logging.logger import get_logger
-from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PauseOwner
+from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_SETTINGS_SESSION, PauseOwner
 
 logger = get_logger(__name__)
 
@@ -62,14 +62,37 @@ class AutoPause:
         if not self._on("auto_enabled"):
             return
         now = self._clock()
+        if PAUSE_SETTINGS_SESSION in self._owner.reasons:
+            # Input inside the Settings dialog never reaches the saver windows, so the idle clock does not run toward
+            # auto_idle while Settings holds its pause; it restarts here and counts again from the Settings exit.
+            self._last_move = now
+            return_idle = True
+        else:
+            return_idle = False
         if not self._time_fired and self._on("auto_time_enabled") and now - self._started >= self._seconds("auto_time_minutes"):
             self._time_fired = True
             logger.info("[AUTO_PAUSE] time trigger")
             self._owner.set_reason(PAUSE_AUTO_TIME, True)
-        if not self._idle_fired and self._on("auto_idle_enabled") and now - self._last_move >= self._seconds("auto_idle_minutes"):
+        if (not return_idle and not self._idle_fired and self._on("auto_idle_enabled")
+                and now - self._last_move >= self._seconds("auto_idle_minutes")):
             self._idle_fired = True
             logger.info("[AUTO_PAUSE] idle trigger")
             self._owner.set_reason(PAUSE_AUTO_IDLE, True)
+
+    _OFF_CLEARS = {
+        "auto_enabled": (PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY),
+        "auto_time_enabled": (PAUSE_AUTO_TIME,),
+        "auto_idle_enabled": (PAUSE_AUTO_IDLE,),
+        "auto_display_enabled": (PAUSE_AUTO_DISPLAY,),
+    }
+
+    def on_setting_changed(self, key: str, value: Any) -> None:
+        """A store edit: switching AUTO-PAUSE, or one trigger, off clears the auto reason it already holds, live. Other
+        reasons (a user pause) stay; the owner's own manual resume still ends the rest."""
+        if value or not str(key).startswith(_PREFIX):
+            return
+        for reason in self._OFF_CLEARS.get(str(key)[len(_PREFIX):], ()):
+            self._owner.set_reason(reason, False)
 
     def on_display_lost(self) -> None:
         """A display disconnected (``screenRemoved`` or a topology-loss reconcile)."""

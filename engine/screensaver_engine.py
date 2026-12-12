@@ -670,6 +670,7 @@ class ScreensaverEngine(QObject):
             # Bridge SettingsManager Qt Signal to EventSystem
             # This allows the engine to receive settings changes via EventSystem
             def _on_settings_signal(key: str, value: object) -> None:
+                self.auto_pause.on_setting_changed(key, value)
                 if self.event_system:
                     self.event_system.publish('settings.changed', {'key': key, 'value': value})
             
