@@ -451,7 +451,7 @@ def check_is_one_shot(mode_cpp: str) -> bool:
     return ("const bool due = drawn || (once ? (fresh || t.changed)\n" in decide
             and 0 < read < after.find("cb->endComputePass(read);")
             and "check->result.completed = [raw]() { raw->done.storeRelease(1); };" in after
-            and "m_source->setCheckReadback(check);" in after
+            and "keepReadbackUntilDone(check," in after         # the one keeper holds it until QRhi completed it
             and "if (!m_check || m_check->done.loadAcquire() == 0)\n        return;" in report
             and "m_check.reset();" in report
             and "finish()" not in report + after and "while" not in report)
@@ -470,6 +470,8 @@ def test_the_check_is_read_once_after_its_dispatch_and_never_waited_on():
         "    if (!m_check || m_check->done.loadAcquire() == 0)\n        return;",
         "    if (!m_check)\n        return;\n    while (m_check->done.loadAcquire() == 0)\n        rhi()->finish();"))
     assert not check_is_one_shot(mode_cpp.replace("    countCheckReport();\n    m_check.reset();", "    countCheckReport();"))
+    # ... and a check no keeper holds (freed under QRhi before it completed it: R-282's crash signature).
+    assert not check_is_one_shot(mode_cpp.replace("keepReadbackUntilDone(check,", "dropReadback(check,"))
 
 
 def storage_reads_are_named(sources: dict) -> bool:
