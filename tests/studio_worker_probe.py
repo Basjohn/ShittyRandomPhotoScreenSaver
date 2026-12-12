@@ -117,6 +117,12 @@ def _suspended_parent(argv: list[str]) -> int:
     tree = WorkerTree()                                # the production adoption, as ClipLoadJob calls it
     bound = False if "unbound" in flags else tree.adopt(child.pid)
     process = psutil.Process(child.pid)
+    # The kernel publishes a new process's initial thread as suspended only once it has been scheduled: under load
+    # the first read can still see it initialising ("running"). Wait on that real signal (the guard only fails
+    # loudly, as "running", if a thread never reports suspended).
+    guard = time.monotonic() + 30.0
+    while process.status() != psutil.STATUS_STOPPED and time.monotonic() < guard:
+        time.sleep(0.01)
     state = "suspended" if process.status() == psutil.STATUS_STOPPED else "running"
     fields = (tag, str(child.pid), repr(process.create_time()), state, "bound" if bound and tree.active else "unbound")
     Path(ready).write_text("\n".join(fields), encoding="utf-8")
