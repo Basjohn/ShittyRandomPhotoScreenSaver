@@ -6,6 +6,9 @@ trigger writes an effect itself. The owner's one sink, the live display generati
 composed state as a whole (``apply_pause_state``), so clearing one reason never undoes another: the saver stays
 paused while any reason remains, and the display-power park survives every pause reason's end.
 
+GUI thread only, and lock-free on purpose: every caller is an engine signal slot or Settings session code. A trigger
+from another thread posts to the GUI thread first.
+
 Pause reasons (any present: paused):
 
 * ``settings_session``: a Settings session is open over the running displays (``engine.settings_session``).
