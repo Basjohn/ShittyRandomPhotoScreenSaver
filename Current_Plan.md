@@ -266,12 +266,15 @@ Checklist
   - Same change, the latent refusal: the kept host is sized to the screens at its first capture, so a larger screen
     attached later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to
     the deliberate maximum the product captures, or remake it at idle.
-- [~] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` was flaky under load. Cause: the
-  core primes a build's pipeline units on its job thread and draws nothing until the last is made, so the first drawn
-  frame of a bind fell at a different input on each path (the tool's fault, not the product's; `sync_present` is
-  cleared). Fixed in the tool (R-285, `efb987e50`): after a bind's first frame it waits on a sleeping local event loop
-  until the core reports nothing priming, raising after 60 s. Left: one `waveform_ribbon` difference in 4 loaded
-  copies, unexplained (the prime wait was already satisfied there); watch the wide gate before chasing it.
+- [~] Side defect (the pause audit, 12 Dec): `test_visualizer_owner_render_parity` was flaky under load. Cause: the core
+  primes a build's pipeline units on its job thread and draws nothing until the last is made, so the first drawn frame
+  of a bind fell at a different input on each path (the tool's fault, not the product's; `sync_present` is cleared).
+  Fixed in the tool (R-285, `efb987e50`): after a bind's first frame it waits on a sleeping local event loop until the
+  core reports nothing priming, raising after 60 s. Left: one `waveform_ribbon` difference in 4 loaded copies, and one
+  `sphere` difference in the stream merge's 302-file chunked run (`..._at_non_default_settings[sphere]`: digests
+  identical, pixels first differing at drawn frame 3; `logs/pytest_chunked/20261212_095309_f396ecee`, batch 15). Both
+  pass alone and both are unexplained (the prime wait was satisfied). It recurs under load, so it is the next side
+  defect to chase.
 - [ ] The context menu's Pause row and the Pause glyph take `PauseOwner.manual_resume` in their own boxes.
 
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
@@ -713,24 +716,14 @@ Checklist
   then step 9's controls, then step 8's 8.W and 8.V with step 6 beside them. Step 8
   takes the slots it can use: 8.V (with 8.C) is the lead's once the wide gate and 13.2t's tile fix land. The lead owns
   checkpoints and dispatch (roster and audit choice: the Orchestrator Handbook, section 1; usage brakes: its section 5).
-- In flight (12 Dec, midday; `tools/agent_handover.py` lists the worktrees). Each branch gets an independent audit,
-  then a `--no-ff` merge by the lead's clerk (mechanical only):
-  - step 9's Waveform stream (its worktree is listed by `tools/agent_handover.py`): built to its box's design with the
-    head-rate fix (the laid head wave advances at speed / quiet end, so crests keep the quiet end's spacing; equal ends
-    byte-identical; ends 0.8-3.0, 3.0 being the history ring's ceiling). The lead's look passes: 1.6 -> 3.0 reads as the
-    same ribbon as equal ends 1.6, travelling faster (`visualizers/waveform_ribbon/stream/20261212_ab_head_rate`). The
-    earlier main reference ran at the Dashboard profile's own 2.27, so it was never like for like. Its audit: merge
-    after fixes (the wavelength cap where the head rate's limit binds, four tests that could not fail, the floor back to
-    the old 0.8, the admission's fallback, the limit over every laid card); being fixed on its branch, then the clerk's
-    merge.
-
-  After each merge, retire the builder's tree with `agent_handover.py --retire`.
+- In flight: nothing (12 Dec, afternoon; `tools/agent_handover.py` lists the worktrees). Each branch gets an
+  independent audit, then a `--no-ff` merge by the lead's clerk (mechanical only); after each merge, retire the
+  builder's tree with `agent_handover.py --retire`.
 - Wind-down (operator, 12 Dec): at 27 % weekly, start nothing new; let busy work finish and merge, then pause with a
   summary, the state, an efficiency evaluation and suggestions.
 - The lead, next, in order:
-  1. Step 9's Waveform stream: its audit's findings, then the merge; then Sensitivity and Auto-Zoom (the same
-     Waveform files, after the merge); 8.W beside them. 8.V's present request
-     is Qt's own (off limits).
+  1. Step 9's Sensitivity, then Auto-Zoom (the stream landed 12 Dec); 8.W beside them. 8.V's present request is
+     Qt's own (off limits).
   2. Open, not blocking, when Display 1 is back: 13.2t's calm re-measure (its before runs were on Display 1: Waveform
      x3, Sphere x2, `--gui-stall-stacks`, `20261212_*_s132t_attr_*`, via `tools/studio_harness.py`), and 8.C's 4K
      covered-against-card retake.
@@ -1438,14 +1431,6 @@ Checklist
   - [ ] Conditional optimisation gate (operator, 16 Nov; after accepted parity and the per-pass cost check, before
     NF): name the measured Bubble-owned cost and its baseline first; a no-change result closes it. Full text
     (baseline, music matrix, exact-fidelity and speed proofs) in the Backlog section.
-- [ ] Waveform travel-speed reactivity (operator; additive to its native record; scheduled in section 1's step 9 with
-  section 9's "Waveform configuration"): the mesh's travel has no reactivity control for its speed. Add ONE range slider
-  (two handles): its low end is the minimum speed at the least energy, its high end the maximum speed at the highest
-  energy, and the speed between follows the overall music energy (wired to real energy, calibrated on recorded music,
-  never pinned at either end). Attack is faster than decay and the decay is gentle (both exposed as options with those
-  defaults). Check for a missing base speed and idle speed; audit these controls so they complement rather than
-  conflict. Every preset's default stays exactly what it is now (Settings spec system,
-  `core/settings/visualizer_mode_settings.py`); reaction check with `waveform_music_response.py`.
 <a id="n5-6-extruded-bubble"></a>
 
 - [ ] **N5.6 Extruded Bubble residuals** (the port is merged; the mode is native and registered on Vulkan). The
@@ -3458,45 +3443,8 @@ Other lead runs:
   every control for that is findable and says what it does. Travel and pulse are different things and are never
   conflated: travel is the whole ribbon moving across the screen, the Waveform's stream (direction: Travel Direction
   `travel_direction`); a pulse is a swell running along the waveform (Pulse Speed `pulse_speed`, Pulse Direction
-  `pulse_direction`). Whether History Speed (`flow_speed`, no tooltip, in Flow with unrelated controls) moves the whole
-  ribbon at all is the stream box's first question.
-  - [ ] **The Waveform's stream: speed and acceleration (operator, 11 Dec).** Travel is the whole ribbon moving across
-    the screen, like the stream in Bubble and Extruded Bubble, a concept reused in almost every visualizer. The operator
-    sees it always at one speed, unchanged by any option. First find out whether anything moves the whole ribbon today:
-    measure the ribbon's screen-space travel on rendered frames at History Speed's default and extremes, and at other
-    flow settings. If a buried setting does change it, that setting is the start (operator: "that is the right
-    direction"). Measured (lead, 12 Dec, hidden 4K grabs half a second apart, `anything_mixed2`,
-    `display/d1_run/20261212_wf_travel_s{08,16,24}`): History Speed (`flow_speed`) is the stream. The whole ribbon
-    drifts at a constant, music-blind speed, linear in it, about 85 px a second per unit at 4K: 0.8 gives 60 px a second
-    (64 s to cross the screen), the default 1.6 gives 136 (28 s), 2.4 gives 200 (19 s); the dynamics advance it as
-    `travel += flow.speed * dt` (`core/waveform_ribbon_dynamics.py`). So History Speed is the start: it becomes the
-    stream's speed, and its reactivity is new. `flow.speed` also sets the history's spatial wavelength
-    (`GEOM_MAX_WAVELENGTH` against `flow.speed / slowest`) and the frozen and initial-fill paths, so a varying speed
-    reaches every reader of it.
-    The build (lead's design, 12 Dec):
-    - `waveform_ribbon_flow_speed` becomes a Range, "Stream Speed:" (quiet to loud), with a tooltip, beside Travel
-      Direction; the "History Speed" label is retired. Range admission takes a stored scalar x as (x, x), so every
-      stored preset keeps its constant speed exactly, and equal ends are today's stream. Ends 0.4-6.0 (6.0 crosses
-      a 4K screen in about 8 s; the lead confirms on WebPs).
-    - Stream Attack and Stream Decay (seconds; defaults 0.5 and 3.0: the attack faster, the decay gentle).
-    - In `WaveformDynamics`: a follower of the calibrated level `power` (0-1, the real-music scale) with those times;
-      speed = low + (high - low) x follower; `travel += speed * dt`. Every reader of `flow.speed` takes the current
-      speed (the lag placement, the frozen path, the initial fill) or the high end (the wavelength cap). The
-      follower is in the snapshot and restore, so the Studio's replay and the worker stay exact.
-    - The Studio: one entry in Waveform's bucket map (`ui/studio/schema.py`, `spec_properties`).
-    - Proof: with equal ends, the packets are byte-identical to today's over a recorded clip (a digest test, with a
-      negative control); `waveform_music_response.py` on recorded music shows the follower travelling the whole range
-      and never pinned; 10 s WebPs over quiet and loud passages, judged by the lead. Then give the Waveform the shared
-      stream controls, named and behaving like the other
-    modes' (Bubble: Stream Constant Speed, Stream Reactivity, Stream Speed Cap; Extruded Bubble: the quiet-to-loud
-    Stream Speed range):
-    - a stream speed;
-    - its music reactivity with acceleration, the attack faster than a gentle decay.
-    Travel Direction (Right To Left, Left To Right) stays the stream's direction. Pulse Speed and Pulse Direction move
-    swells along the ribbon and are not the stream. Item 8b's "Waveform travel-speed reactivity" box is folded in here:
-    its range slider with attack and decay is the stream's reactivity. Defaults keep every preset's look exactly, so the
-    stored references stay valid. The lead judges 10 s WebPs over quiet and loud passages: the ribbon visibly travels,
-    faster with the music.
+  `pulse_direction`). The stream (Stream Speed, Stream Attack, Stream Decay) landed 12 Dec;
+  `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` owns it.
   - [ ] **Sensitivity** (operator, 11 Dec: Input Gain "does not qualify at all", and no retired setting comes back).
     Find the existing adjustment that does what a user expects of sensitivity: at high sensitivity quiet music moves
     the ribbon visibly, at low only loud music does, and peaks are not simply scaled. Candidates are the reaction
@@ -3576,13 +3524,6 @@ Other lead runs:
 
 #### Operator side requests (6 Nov, "important eventually"; queue after the running work)
 
-- [ ] **Waveform travel speed:** History Speed (`flow_speed`, 0.8-2.4, Flow bucket) and Pulse Speed exist but the
-  operator did not find them, and there is no travel-speed reactivity (after the adaptive rework; same owner).
-  Scheduled with "Waveform configuration (operator, 11 Dec)" above, in section 1's step 9; that box owns the rule that
-  travel and pulse are separate.
-  - [ ] Make them findable (name / workspace / tooltip).
-  - [ ] Consider a quiet -> peak History Speed under the flow rule: music pushes history faster, smoothly; knot spacing
-    and the anchored ends stay continuous.
 - [ ] **Studio clips are seamless loops, awaiting the lead's review of the wrap.** The Studio plays no
   sound: the clips are the capture stream the analysis reads, so the check is the music-reactive picture across the
   wrap. Contract `Docs/Reference/Visualizer_Studio.md` section 3 "Studio clips"; evidence
