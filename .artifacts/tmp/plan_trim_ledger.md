@@ -62,3 +62,12 @@ None. Every rule, decision and figure open work needs stayed in the plan, conden
 | Start anchor | Reason | Facts now live |
 |---|---|---|
 | `#### N4 / N6 approved primitive demonstration integrations` (context, common admission contract, boxes 1-7 art direction) | design detail | moved to `Docs/Reference/Primitives.md` section 5, "Approved demonstrations: admission contract and art direction"; the plan keeps seven one-line boxes |
+| `- Operator, 29 Nov: "The flip is done and a live compiled run` | superseded / duplicate (Order context condensed) | history only |
+| `8. **The optimisations (8.W and 8.V first, step 6 beside them)**` | duplicate (step 8's gates restated in the Order) | step 8 Context below |
+| `10. **The other new primitives and the approved integrations**` | owned elsewhere (the N6.8 box holds the Parity+ words) | N6.8 box in item 8b and `Docs/Reference/Primitives.md` |
+| `- Survey evidence (29 Nov): `.artifacts/evidence/native_core/gpu_4k_su` | duplicate / stale (29 Nov survey figures, 7 Dec attribution paragraph, reactivity-reference rules the guide owns) | `Docs/Guides/Fast_Reactivity_Baselines.md`; 8.W and 8.3 carry the figures |
+| `- [ ] 8.0 The broad per-frame fault (operator, 29 Nov:` | changelog (reproduction narrative condensed) | history only |
+| `- [ ] **8.10 3D Quality architecture + granular user controls**` | owned elsewhere (design in the quality architecture doc) | `Docs/Future_Work/Scene3D_Quality_Architecture.md` sections 6 and following |
+| `  - [ ] **8.10d VRS becomes user-controllable only after renderer admi` | owned elsewhere | `Docs/Future_Work/Scene3D_Quality_Architecture.md` |
+| `- [ ] N6.8 Frost and ice (operator, 20 Nov).` and `- [ ] N6.7 Dense procedural geometry route` (full design text) | design detail | moved to `Docs/Reference/Primitives.md`, "N6.8 Frost and ice and N6.7 dense procedural geometry: design and operator wording"; the plan keeps one condensed box each |
+| `#### Standing rules of this item (not boxes)` (port-done rule (a)-(g), no-new-3D-primitive paragraph, preset ban, D5.3 twin rule, old ids) | owned elsewhere | `Docs/Reference/Primitives.md` section 1 rules 3 and 6 (fuller text moved in), rules 1-8; port checklist in `Docs/Guides/Native_Port_Playbook.md`; the plan keeps the protected-commits rule, the GitHub-build rule and the shared-3D pointer |
