@@ -91,6 +91,11 @@ Item {
     property real pausedBorderOpacity: 0.8
     property real pausedBorderRadiusPercent: 25  // of the label box's shorter side
     property real pausedOverallOpacity: 1.0
+    // The resume glow (decision 13): its strength from the look (0 when off) and its swell 0..1, written only with
+    // settingsPausedOpacity by QuickSceneController.set_settings_paused_opacity at the overlay's leaving edge. Nothing
+    // animates here; at rest (held paused or unpaused) the factor is 0 and the effects are not visible.
+    property real pausedGlowStrength: 0.5
+    property real pausedGlowFactor: 0.0
 
     // Wall-time wallpaper transitions are rendered by BackgroundRenderItem,
     // not by an animating QML property. FrameAnimation supplies Qt Quick's
@@ -445,8 +450,40 @@ Item {
             height: pausedLabel.implicitHeight + 1.2 * padding + 2 * borderWidthLogical
             opacity: displayScene.pausedOverallOpacity
 
+            // The resume glow: a soft blurred copy of the border and of the label in their own colours behind them, sized
+            // in device pixels like the border (scaled with the display's height). Visible only while the overlay leaves.
+            readonly property real glowAmount: displayScene.pausedGlowStrength * displayScene.pausedGlowFactor
+            readonly property real glowBlur: Math.min(1.0, (28 * deviceHeight / 1080) / 64.0)
+            MultiEffect {
+                objectName: "pausedBorderGlow"
+                source: pausedBorderRect
+                anchors.fill: pausedBorderRect
+                visible: displayScene.pausedBorderEnabled && pausedIndicator.glowAmount > 0.0
+                autoPaddingEnabled: true
+                blurEnabled: true
+                blurMax: 64
+                blur: pausedIndicator.glowBlur
+                colorization: 1.0
+                colorizationColor: displayScene.pausedBorderColor
+                opacity: Math.min(1.0, pausedIndicator.glowAmount * 1.2)
+            }
+            MultiEffect {
+                objectName: "pausedLabelGlow"
+                source: pausedLabel
+                anchors.fill: pausedLabel
+                visible: pausedIndicator.glowAmount > 0.0
+                autoPaddingEnabled: true
+                blurEnabled: true
+                blurMax: 64
+                blur: pausedIndicator.glowBlur
+                colorization: 1.0
+                colorizationColor: displayScene.pausedTextColor
+                opacity: Math.min(1.0, pausedIndicator.glowAmount * 1.2)
+            }
+
             // One Rectangle border is one continuous rounded path: no corner seams.
             Rectangle {
+                id: pausedBorderRect
                 objectName: "pausedBorder"
                 anchors.fill: parent
                 visible: displayScene.pausedBorderEnabled

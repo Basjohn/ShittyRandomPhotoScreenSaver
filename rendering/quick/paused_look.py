@@ -52,6 +52,7 @@ class PausedLook:
     border_opacity: float
     border_radius: float          # percent of the label box's shorter side (0-50)
     opacity: float                # the indicator's overall opacity (Paused Opacity)
+    resume_glow: float            # the resume glow's strength 0-1 (0 when the glow is off)
 
 
 def _canonical(name: str) -> Any:
@@ -111,6 +112,8 @@ def resolve_paused_look(get: Callable[[str], Any], *, theme: Any = None) -> Paus
         border_opacity=_int(stored("border_opacity"), _canonical("border_opacity"), 0, 100) / 100.0,
         border_radius=float(_int(stored("border_radius"), _canonical("border_radius"), 0, 50)),
         opacity=_int(stored("opacity"), _canonical("opacity"), 10, 100) / 100.0,
+        resume_glow=(_int(stored("resume_glow_strength"), _canonical("resume_glow_strength"), 0, 100) / 100.0
+                     if bool(stored("resume_glow_enabled")) else 0.0),
     )
 
 

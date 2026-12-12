@@ -250,6 +250,8 @@ class AccessibilityTab(QWidget):
         ("text_color", "color", "Paused Text Colour:", {}, None),
         ("text_opacity", "slider", "Paused Text Opacity:", {"range": (10, 100), "suffix": "%"}, None),
         ("opacity", "slider", "Paused Opacity:", {"range": (10, 100), "suffix": "%"}, None),
+        ("resume_glow_enabled", "check", "Resume Glow", {}, None),
+        ("resume_glow_strength", "slider", "Glow Strength:", {"range": (5, 100), "suffix": "%"}, "glow"),
     )
 
     def _pause_key(self, leaf: str) -> str:
@@ -273,6 +275,8 @@ class AccessibilityTab(QWidget):
         "text_color": "Colour of the PAUSED label. A Widget Theme may set it until you change it here.",
         "text_opacity": "How solid the PAUSED label is.",
         "opacity": "Overall opacity of the whole PAUSED indicator (label and border).",
+        "resume_glow_enabled": "A subtle glow around the PAUSED label and border as the pause ends, fading out with it.",
+        "resume_glow_strength": "How strong the resume glow is. 50% is subtle; 100% is the strongest.",
     }
     _PAUSE_AUTO_LEAVES = frozenset({
         "auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
@@ -360,6 +364,7 @@ class AccessibilityTab(QWidget):
             "auto_idle": master and self._pause_flag("auto_idle_enabled"),
             "border_enabled": border,
             "border_fixed": border and not self._pause_flag("border_scale_with_resolution"),
+            "glow": self._pause_flag("resume_glow_enabled"),
         }
         for leaf, _kind, _label, _options, shown_when in self._PAUSE_ROWS:
             self._pause_rows[leaf].setVisible(bool(visible[shown_when]))

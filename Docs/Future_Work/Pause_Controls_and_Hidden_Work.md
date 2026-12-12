@@ -200,6 +200,18 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - `auto_time` holds until a manual resume (decision 11); movement never clears it.
     - `auto_display` holds until a manual resume; a display coming back does not clear it.
 
+13. **The resume glow (operator, 12 Dec).**
+    - When: as PAUSED starts to leave, by any route: the Settings exit, Space, a cleared auto reason, the display's
+      return and, later, the context menu and the glyph.
+    - What: the PAUSED text, and its border when the border is on, give one subtle glow in their own colour that
+      acknowledges the resume, then fade out with PAUSED; it never vanishes abruptly.
+    - Settings: optional, ON by default (Accessibility, Pause, Indicator: Resume Glow, Glow Strength shown only while the
+      toggle is on).
+    - One place: derived at the overlay's single leaving edge (`QuickSceneController.set_settings_paused_opacity`, where
+      every route's fade lands), never per route. The glow is a function of the overlay's own frame-by-frame opacity (a
+      swell that peaks mid-leave and ends with PAUSED): no new timer or animation, and nothing runs while held paused or
+      unpaused. Sized in device pixels and scaled with the display's height like the border.
+
 ## 4. Proof
 
 - **Resource effect.** Measured on the hidden harnesses, before and after, with no visible windows on D0:
@@ -267,7 +279,11 @@ read of 11 Dec (file:line); recheck each before you build on it.
   Precedence: the user's stored value (when it differs from the default) over the Widget Theme role
   (`overlay.paused.text`, `overlay.paused.border`; optional roles) over the default. Live group `HUD_PAUSE_LOOK`
   (`_apply_quick_paused_look` with the HUD presentation). The Accessibility tab's Pause section is table-driven from the
-  spec defaults; rows are hidden by condition, never merely disabled.
+  spec defaults; rows are hidden by condition, never merely disabled. Pause is a closed-by-default bucket (two leaf
+  buckets, Auto-Pause and Indicator, one accordion; not persisted, so it opens closed every time) with one sentence and a
+  tooltip on every row. The idle clock does not run toward `auto_idle` while Settings holds its pause and restarts at the
+  exit; switching AUTO-PAUSE or one trigger off clears the reason it holds, live (`on_setting_changed`, from the
+  store's change signal; a `user` pause stays). The resume glow is decision 13.
 - **Families on the suspension edge.**
   - The Clock's tick stops, as under the cover.
   - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse, System Stats, Abandonment Issues and
