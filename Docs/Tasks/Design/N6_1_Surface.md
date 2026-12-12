@@ -1,5 +1,7 @@
 # N6.1 · Dynamic surface field
 
+[Rainfall Echo concept](Mockups.md#rainfall-echo) · [EB ice reference](Mockups.md#frost-and-ice)
+
 **Step 10.** Prove the field before integrating Rainfall Echo. Reuse [terrain coordinates](N4_e_Terrain.md),
 [receiver optics](N4_d_Receivers.md) and only the needed [impact population](N4_c_Populations.md).
 The native compute declarations live in `rendering/native/mode.py` and `native/core/src/compute_passes.cpp`.
@@ -24,3 +26,12 @@ The native compute declarations live in `rendering/native/mode.py` and `native/c
   Give sustained rain density, transient impact strength, propagation and optical breakup independent mappings.
   Exercise sparse and overlapping strikes, near/far perspective, orbit, repainting and long silence. Reject
   screen-space rings or a moving coastline. Require [shared proof](README.md#shared-proof-for-primitive-sheets).
+
+## [Rainfall Echo composition](Plates/Rainfall_Echo.jpg)
+
+- [ ] Frame water across most of the view with a low, distant dotted rim. Disable the Celestial Body,
+  use blue Vertex Colour and dark teal Water Colour, reduce Water Lines and Idle Swell and keep enough
+  Water Reflection to see the bank. Use a dim overcast sky and restrained Water Shine for pearl highlights.
+- [ ] In `shockwave_grid_program.py` trigger two seeded impacts at unequal depths before raising density.
+  Couple visible crowns, displaced normals and reflected dots to the same field time. Turn off only the
+  field and compare the undisturbed basin. Keep [Ice Passage](N6_8_Frost.md) in EB's own surface domain.

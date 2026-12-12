@@ -1,5 +1,7 @@
 # N4.m · Bounded soft-light array
 
+[Abyssal Lanterns concept](Mockups.md#abyssal-lanterns)
+
 **Harness first.** `rendering/gl_programs/lighting.py::SOFT_LIGHT_GLSL` is the lab reference for unshadowed
 irradiance from up to 96 sources. Preserve squared radius, integrated RGB flux and the regularised distance term.
 
@@ -18,3 +20,11 @@ irradiance from up to 96 sources. Preserve squared radius, integrated RGB flux a
 - [ ] Expose grouping, placement, movement, colour, radius, falloff, receiver and quality controls plus
   independent sustained phrase travel and selected transient pulses with recovery. Reject scene-wide exposure
   or stationary overlay light. Require [Studio, motion and performance review](README.md#shared-proof-for-primitive-sheets).
+
+## [Abyssal Lanterns lighting study](Plates/Abyssal_Lanterns.jpg)
+
+- [ ] Start with dark Water Colour and Depth Colour, restrained Surface Brightness, a few large doublets
+  and separate bead streams. Reduce broad Rim Glow and Particle Glow so local light remains identifiable.
+- [ ] Carry one warm colony near a shell and smaller cool groups farther back. Feed their world positions,
+  radii and flux into the new array in `rendering/native/extruded_bubble_program.py`. In the shell shader
+  mute only the array. Compare the adjacent rim and a distant shell while the visible emitters keep moving.

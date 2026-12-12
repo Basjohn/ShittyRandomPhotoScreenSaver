@@ -1,5 +1,7 @@
 # N4.f2 · Reduced volumes and mixed-resolution soft layers
 
+[Veil Study concept](Mockups.md#veil-study) · [Smoke Signals](Mockups.md#smoke-signals)
+
 After [N4.f1](N4_f1_Fog.md), before [Smoke Signals](N6_3_Smoke.md) and Expanded Visualizer M6.
 `rendering/quick/scene3d/fog_volume.py::FogMarch` and `rendering/gl_programs/fog_volume.py` supply the
 reference. Inspect existing level handling in `native/core/src/post_stages.cpp` and depth in `scene_targets.cpp`.
@@ -17,3 +19,13 @@ reference. Inspect existing level handling in `native/core/src/post_stages.cpp` 
   grazing floors, bright emitters and changing resolutions. Record per-stage time, total bandwidth estimate,
   target bytes and end-to-end [cost and visual gates](README.md#shared-proof-for-primitive-sheets). Reject a
   saving that moves work to composition or erodes steady fog.
+
+## [Veil Study](Plates/Veil_Study.jpg)
+
+- [ ] Set a shallow camera above the wet floor. Use two Ribbon Cards and adjust Depth Bending and
+  Ribbon Separation to form a silver foreground crossing against broad blue filaments. Use Gradient
+  Nodes and Mist Gradient to push a warmer tint into the haze. Keep a few sharp Sparks near the crossing.
+- [ ] Isolate the missing reduced detail march and depth-aware reconstruction above. Hold the same
+  `FogMarch` inputs for a full-detail control. Inspect the moving white edge, points and reflected edge
+  against the haze. If haze colour cannot be separated with existing palette controls, report the colour
+  gap independently of reconstruction quality.

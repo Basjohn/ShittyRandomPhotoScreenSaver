@@ -6,6 +6,8 @@
 [art direction](../../Reference/Primitives.md#n68-frost-and-ice-and-n67-dense-procedural-geometry-design-and-operator-wording).
 Keep ordinary Bubble's simulation, shaders, controls and presets untouched by this feature.
 
+[Ice Passage proof preset](ProofPresets.md) · [Visual brief](Mockups.md#frost-and-ice)
+
 ## Research and isolated proofs
 
 - [ ] Before coding, mark up the goal by contribution. Map [probe and rough receiver](N4_d_Receivers.md),
@@ -46,3 +48,13 @@ Keep ordinary Bubble's simulation, shaders, controls and presets untouched by th
   refracting facets, wakes, broken sheet, caustics and shafts. Compare four sides, above, below and travelled
   positions plus showcase WebPs over bright and dark wallpaper. Record each shortfall and iterate to parity
   or better. A remaining gap stays explicit for lead review, even after the best achievable attempt.
+
+## Ice Passage composition
+
+- [ ] Match the [operator target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
+  first with Camera Position, Sunlit Surface, Depth Colour, Haze, Light Rays and the existing diagonal
+  Stream Source → End. Tune Clarity, Rim Glow, Bead/Wake Size and Wake Trails before adding ice.
+- [ ] In `extruded_bubble_program.py` align the new sheet openings to the underwater light, grade shell-local
+  frost against transparent glass and carry fractured facets through the lit stream. Suppress chunk births
+  and watch the last fragments and dust clear. Disable the sheet and shell contributions independently,
+  then compare all ice disabled with the original EB frame. Keep the full target in view during the final orbit.

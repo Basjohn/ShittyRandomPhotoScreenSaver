@@ -1,5 +1,7 @@
 # N4.a · Fullscreen sampling and textures
 
+[Bubble sampling concept](Mockups.md#bubble) · [Dedicated proof presets](ProofPresets.md)
+
 **Existing port.** The old N2.9 request is already represented in Bubble's pass. Binding 0 samples
 `u_ambient_texture` (RGBA8 coverage) and binding 1 samples `u_ambient_light` (RGBA16F radiance), both
 linearly. Use [playbook N4.a](../../Guides/Native_Port_Playbook.md) when changing this sampling path.
@@ -13,3 +15,11 @@ linearly. Use [playbook N4.a](../../Guides/Native_Port_Playbook.md) when changin
   `bubble_check.py` before changing a sampler declaration. Preserve other users of that texture.
 - [ ] Compare edge pixels and sampler/bind counts on both APIs. Keep the existing fullscreen pass and image
   resources. A proven match ends this check without a renderer change.
+
+## [Cold Sparks](Plates/Bubble_Sampling.jpg)
+
+- [ ] Use white Outline Colour and Specular Colour with separate Big Bubble Border and Small Bubble Border
+  widths over a dark blue field. Keep Particle Density low. Enable Glow and tune Glow Spread until isolated
+  points have a soft skirt around a distinct core. Keep Ghost Opacity low enough to separate faint rings.
+- [ ] Reuse the two ambient samplers in `bubble_program`. No new effect is needed. Hold the particle seed
+  and camera still, toggle Glow, then compare a fractional scale. Look for a stable core and clean borders.

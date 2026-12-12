@@ -1,5 +1,7 @@
 # N6.6 · Procedural lightning and local light
 
+[Violet Storm concept, illustrative only](Mockups.md#violet-storm)
+
 **Parked.** No admitted consumer. Establish the need for both bolt geometry and light before scheduling.
 
 - [ ] Define endpoints, branch budget, stroke width, lifetime, local light falloff and intensity limits for
@@ -10,3 +12,12 @@
   controls. Avoid wide lines and an independent event clock.
 - [ ] Measure peak branches, pass counts and GPU tails at the event cap. Ensure complete dormancy between
   effects where applicable and run [shared proof](README.md#shared-proof-for-primitive-sheets) after admission.
+
+## [Violet Storm · parked example](Plates/Lightning.jpg)
+
+- [ ] Only if admitted for Neon Lake, sculpt a steep right bank. Pair low Water Reflection with violet
+  Vertex Colour, dark Volumetric Clouds and the Celestial Body off. Leave most of the frame to the sky.
+- [ ] In that case, attach a short-lived branching stroke to a sampled ridge position in
+  `rendering/native/shockwave_grid_program.py`. Share the strike event with terrain and water lighting.
+  Mute the local flash while keeping the bolt to detect a missing receiver response. Restore both and
+  verify a dark interval after decay. No lightning path exists by virtue of this example.

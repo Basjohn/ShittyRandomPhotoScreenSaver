@@ -1,5 +1,7 @@
 # N4.g · Sphere impostors, optics and underwater light
 
+[Glass Choir concept](Mockups.md#extruded-bubble-studies) · [Abyssal Lanterns](Mockups.md#abyssal-lanterns)
+
 EB's shell draws already run through `rendering/native/extruded_bubble_program.py`. Follow
 `extruded_bubble_shaders.py::_texts` to `rendering/gl_programs/extruded_bubble_program.py` and the
 `scene3d_spheres.py`, `scene3d_optics.py` and `scene3d_water.py` sources before extending a term.
@@ -12,3 +14,12 @@ EB's shell draws already run through `rendering/native/extruded_bubble_program.p
   Check silhouette, occlusion and energy across variant boundaries in motion.
 - [ ] Measure additional samples and branch cost with only one effect active, then both off. Require base
   parity and unchanged drift/defocus timing under [shared proof](README.md#shared-proof-for-primitive-sheets).
+
+## [Glass Choir · upper right](Plates/EB_Studies.jpg)
+
+- [ ] Frame separated near and far shells with Bubble Spread, Large Size and Size Variety. Aim a bright
+  oblique beam across dark Depth Colour. Raise Clarity and reduce Rim Glow to see stripe distortion.
+  Use a striped input in the harness if the natural shaft pattern is too diffuse for a precise comparison.
+- [ ] Trace the same stripe through `scene3d_optics.py` on each shell. Disable refraction in the harness
+  and verify the stripe straightens. Preserve the current optical model unless a specific error remains.
+  [Lanterns](N4_m_Lights.md) adds moving local illumination separately.

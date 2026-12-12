@@ -1,5 +1,7 @@
 # N4.h · Shared directional shadow map
 
+[Shadow Theatre concept](Mockups.md#shadow-theatre) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
+
 **Harness first**, independent of any mode. Follow [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21).
 Sphere silhouettes and tile shadows remain [N4.l](N4_l_Grid_and_Shadows.md). Keep rejected Extruded cast shadows off.
 
@@ -22,3 +24,17 @@ Sphere silhouettes and tile shadows remain [N4.l](N4_l_Grid_and_Shadows.md). Kee
 - [ ] Expose participation, direction, reach, colour, opacity, bounded bias, falloff, quality and independent
   emphasis/softness mappings. Verify quiet and accent motion, close overlap and near-flat tilt through
   [Studio, visual and cost review](README.md#shared-proof-for-primitive-sheets).
+
+## Two directional studies
+
+- [ ] **[Shadow Theatre](Plates/Shadow_Theatre.jpg).** Use a high oblique Camera Position, broad Sheet
+  Width, Local Twisting, scarlet Gradient Nodes and a dim Body Tint with bright rims. Select a pale
+  Surface Tint, raise Surface Brightness and reduce Wetness and Reflectivity. Check that the existing
+  floor can sustain this contrast before extending its material. Feed current ribbon geometry into the
+  new depth pass in `native_route.py::waveform_program`. Compare casting off, then sweep the key across
+  a low fold and a high crest to see contact sharpen and the long shadow soften.
+- [ ] **[Canopy Cut · upper left](Plates/EB_Studies.jpg).** In `extruded_bubble_program.py` reuse a single
+  shelf and a sparse patch of [Kelp Cathedral](N6_2_Geometry.md). Set a raking Light Source → End and
+  restrain Haze. Pass the same bent fronds to both the depth and visible draws. Disable frond casting,
+  retaining the water caustics. This isolates moving leaf silhouettes. Judge the full habitat against
+  the [operator-selected goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png).

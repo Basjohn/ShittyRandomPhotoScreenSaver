@@ -1,5 +1,7 @@
 # N4.c · Compacted sprites and streaks
 
+[First Drops concept](Mockups.md#neon-lake-studies) · [Rainfall Echo](Mockups.md#rainfall-echo)
+
 **The indirect path ships.** `rendering/quick/transitions/native_scene.py::NativeScenePopulation` binds
 Disintegrate and Volumetric Dissolve. `native/core/src/mesh_buffers.cpp` supplies the device facts and
 `mode_content.cpp` refuses an unavailable indirect draw. Keep that refusal. The historical cull comparison
@@ -15,3 +17,11 @@ belongs in the harness, without introducing a production fallback.
   for it. Bound emission, age, recycling, command and storage sizes. Test an expired pool, burst overflow and
   two simultaneous emitters for stale members or out-of-range writes. Check both transitions with
   `transition_route_check.py` if shared data changes. Apply [shared proof](README.md#shared-proof-for-primitive-sheets).
+
+## [First Drops · top](Plates/Lake_Studies.jpg)
+
+- [ ] Frame a low red dotted bank with the terrain editor, Vertex Colour and a restrained Shore Glow.
+  Reduce Idle Swell. Leave enough open water to follow three staggered impacts from near to far.
+- [ ] In `rendering/native/shockwave_grid_program.py` consume the new [N6.1](N6_1_Surface.md) strike
+  positions and times for crowns, rebound and spray. Cull against the same shoreline mask. Stop births
+  with several droplets still airborne and verify that each retires once. Compare cost before adopting indirect draws.

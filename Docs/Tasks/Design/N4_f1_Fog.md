@@ -1,5 +1,7 @@
 # N4.f1 · Fog volume
 
+[Lightwell concept](Mockups.md#lightwell) · [Smoke Signals](Mockups.md#smoke-signals)
+
 **Existing native producer.** `rendering/quick/visualizer/native_route.py::waveform_program` declares the main
 and mirrored medium/integrate compute pairs. `rendering/quick/scene3d/waveform_plan.py` owns grid and depth
 mapping. Extend these only for a demonstrated [N4.f2](N4_f2_Reduced.md) need.
@@ -13,3 +15,12 @@ mapping. Extend these only for a demonstrated [N4.f2](N4_f2_Reduced.md) need.
 - [ ] Check single-sample 3D storage, one compute dispatch per volume operation, clamped sampling on all
   axes and no per-slice rendering. Compare workgroup and allocation counts before [shared proof](README.md#shared-proof-for-primitive-sheets).
   The detail march belongs solely to the reduced path.
+
+## [Lightwell](Plates/Lightwell.jpg)
+
+- [ ] Frame a low gold band in front of two higher blue bands with Ribbon Cards, Ribbon Separation,
+  Depth Bending and an angled camera. Enable Night Atmosphere. Tune Density, Ground Diffusion and Local
+  Light until the far crests scatter blue light and the near gold filaments stay sharp. Retain Reflectivity.
+- [ ] Compare main and mirror `fog_volume_values` at one held pose. Disable Night Atmosphere, then restore
+  it and reduce Local Light alone. Separate density errors from lighting errors. Route only unresolved
+  fine detail to [N4.f2](N4_f2_Reduced.md). No new fog producer is needed.

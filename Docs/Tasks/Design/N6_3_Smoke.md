@@ -1,5 +1,7 @@
 # N6.3 · Advected smoke and haze
 
+[Smoke Signals concept](Mockups.md#smoke-signals)
+
 **Step 10.** Build on [fog](N4_f1_Fog.md) and [reduced detail](N4_f2_Reduced.md). Keep evolving world
 density separate from the view-dependent integrated fog. Use `rendering/native/mode.py` compute/storage
 declarations and `native/core/src/compute_passes.cpp`.
@@ -22,3 +24,14 @@ declarations and `native/core/src/compute_passes.cpp`.
 - [ ] Expose emitter geometry, optical appearance, flow and quality, then independent sustained emission,
   ascent, curl, accent and recovery mappings. Review lingering wisps over quiet passages and legibility on
   peaks. Reject flat sprites, banding and general fog recolouring under [shared proof](README.md#shared-proof-for-primitive-sheets).
+
+## [Smoke Signals composition](Plates/Smoke_Signals.jpg)
+
+- [ ] Use two Ribbon Cards, coral and lavender Gradient Nodes and a low frontal Camera Position. Combine
+  a steep Local Twisting and Vertical Lift response with a quieter return. Keep identifiable filaments,
+  sparse Sparks, Free Strands, dark Night Atmosphere and a textured reflection across the bottom third.
+  Match this smoke-free frame first. The floor and sky remain owned by Waveform.
+- [ ] Attach two small emitters to the rising coral edge. Carry the initial strip velocity into a rising
+  lateral flow, grade peach density toward lavender as it ages and tune curl before raising emission.
+  Integrate the same world volume into the mirrored view. Stop births during travel, check older vortices
+  drift away, then disable smoke. Both the direct and reflected ribbons must match the smoke-free frame.

@@ -1,5 +1,7 @@
 # N4.e · Authored heightfields and refined meshes
 
+[Contour Map concept](Mockups.md#neon-lake-studies) · [Rainfall Echo](Mockups.md#rainfall-echo)
+
 **Neon Lake already has a native basin.** Start at `rendering/native/shockwave_grid_program.py::meshes`,
 `resources`, `shockwave_grid_values.py::terrain_textures` and `shockwave_grid_shaders.py`.
 Separate first-entry preparation in the optimisation plan from the grid reuse needed by [N6.1](N6_1_Surface.md).
@@ -13,3 +15,11 @@ Separate first-entry preparation in the optimisation plan from the grid reuse ne
   axis or omit the delta to show the check fails. Reject unsupported formats before drawing.
 - [ ] Measure cold construction, retained bytes, uploads and steady draw cost. A camera orbit must not recreate
   unchanged terrain. Keep authored terrain independent of mutable water state. Apply [shared proof](README.md#shared-proof-for-primitive-sheets).
+
+## [Contour Map · bottom](Plates/Lake_Studies.jpg)
+
+- [ ] Carve opposing rounded shoulders in the terrain editor to form a narrow S-shaped channel. Raise
+  the view, darken Water Colour, tune Contour Lines and Shore Glow and leave terrain reaction off.
+- [ ] Use the existing `meshes` and `terrain_textures` path. Sweep Surface Detail and Terrain Detail,
+  watching each inside bend for cracks and stray water. Only extend sampling if the authored land mask
+  and refined bank demonstrably disagree. Reuse the proven coordinates in [Rainfall Echo](N6_1_Surface.md).

@@ -109,8 +109,8 @@ Match conditions for comparisons and disclose missing counters.
   - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
     [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md).
-  Start the N6.2 retained scene proof and mode-specific visual targets in parallel. Require host parity
-  and Studio acceptance before artistic integration. Keep mock images separate from native evidence.
+  Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md).
+  Close N6.2 validation and cost checks. Require host parity and Studio acceptance before artistic integration.
   Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for step 12.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.

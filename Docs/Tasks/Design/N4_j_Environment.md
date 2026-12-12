@@ -1,5 +1,7 @@
 # N4.j · Photo and backdrop environments
 
+[Facet Atlas and Night Skyline concepts](Mockups.md#backdrops)
+
 **Both consumers have a native pair.** `rendering/native/extruded_spectrum_program.py` and
 `sphere_program.py` share `extruded_spectrum_values.py` backdrop identity and pixels. The reference in
 `rendering/quick/scene3d/environment.py` distinguishes PhotoEnvironment from BackdropEnvironment.
@@ -13,3 +15,14 @@
 - [ ] Confirm identical image identities cause no recurring decode or upload, including orbit. Compare
   transfer bytes, peak retained images and GPU times. Introduce shared code only for a demonstrated
   common operation. Reuse [shared proof](README.md#shared-proof-for-primitive-sheets) if a new effect consumes it.
+
+## [Backdrop studies](Plates/Backdrops.jpg)
+
+- [ ] **Facet Atlas · left.** Place a diagonal red stripe and a pale strip on opposite sides of a
+  test-owned dark backdrop. Tilt the Sphere, adjust Voxel Size Variation and select Polished. Raise
+  Mirror Cubes until both colours read on different faces. In `sphere_program.py` compare the same pose
+  with Mirror Cubes at zero. The backdrop must stay put while the reflected stripes disappear.
+- [ ] **Night Skyline · right.** Supply an asymmetric blurred city photo. Turn Extruded Spectrum to expose
+  Bar Depth. Shape three separated peaks, keep Ghosting off, raise Gloss and Mirror Faces, then tune
+  Reflection independently. Use `extruded_spectrum_program.py` to check each control in isolation. Preserve
+  the baseline reflection with Mirror Faces off. Neither study needs another environment or a new caster.

@@ -1,16 +1,19 @@
 # N6.2 · Static geometry and materials
 
+[Kelp Cathedral concept](Mockups.md#kelp-cathedral) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
+
 **Step 10.** Build retained geometry for an actual scene. `rendering/native/mode.py`,
 `native/core/src/mesh_buffers.cpp` and the resource keys in `rendering/native/shockwave_grid_program.py`
 show the mesh/upload seam. Preserve EB's accepted camera and framing. Later chamber or street consumers
 do not justify building whole modes here.
 
-- [ ] Choose world units, winding, normal/tangent and material inputs in a minimal floor/wall or well corner.
-  Prove seams, bevel normals, roughness, contact shading and receiver coordinates at distance and grazing angles.
-  Make the same construction usable for simple skyline or tunnel slices when admitted.
-- [ ] Key immutable geometry by actual shape/detail inputs. Keep transforms, lighting and camera independent.
-  In `mesh_buffer_check.py` or a small scene verify one build/upload, zero new mesh bytes on orbit, a bounded
-  replacement on shape change and clean recreation after loss. Reverse winding or normals to expose bad lighting.
+- [ ] Run [the static scene round](../../Reference/Harness_Index.md) with `--require-validation` when
+  the Khronos layer is available. Preserve the existing cross-API tolerance. The source proof under
+  `native_core/n3_2/20261212_n62_corner_final` covers retained uploads, resize, loss/resend, orbit,
+  contact shading and reversed normals/winding on both APIs. API validation and cost remain open.
+- [ ] Reuse `core/scene_geometry.py`'s Y-up, CCW and unfolded-receiver conventions for the admitted
+  consumer. Measure upload bytes, card and 4K performance at the selected detail tiers before integration.
+  Extend the construction to skyline or tunnel slices only for a scheduled consumer.
 
 ## Kelp Cathedral
 
@@ -22,3 +25,16 @@ do not justify building whole modes here.
   near and far while orbiting. Bound segments and shadow draws. Use [shared proof](README.md#shared-proof-for-primitive-sheets).
 - [ ] Use existing native geometry for this step. Any later mesh-only enhancement needs explicit capability
   admission under [N6.7](N6_7_Mesh.md). Kelp does not bring that harness forward.
+
+## [Operator-selected primary goal · Kelp Cathedral](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png)
+
+- [ ] Match the upward view with Camera Position and Camera Field of View. Keep Sunlit Surface overhead,
+  light cyan water over darker depth, low Haze and a legible central shaft. Place the large doublets and
+  fine bead streams via Stream Source → End, Bubble Spread and Stream Lanes. Use Focus and Aperture
+  to soften only the nearest intercepted bubbles.
+- [ ] In `rendering/native/extruded_bubble_program.py` add stepped receiver shelves and planted root zones
+  to the lower corners. Vary stalk height and frond translucency. Sweep a few near leaves across the top,
+  layer darker stands behind them and leave the illuminated middle open. Check the bright patterns on
+  shelf and leaves against the same water light, then orbit to verify depth, attachments and moving shadows.
+- [ ] Compare habitat off and on in the identical scene. Judge the full composition against the PNG above.
+  [Canopy Cut](N4_h_Shadows.md) isolates directional shadows only.

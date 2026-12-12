@@ -1,5 +1,7 @@
 # N4.d · Planar reflection, probe and wet receivers
 
+[Rain-Slick Floor concept](Mockups.md#rain-slick-floor) · [Probe Room](Mockups.md#extruded-bubble-studies) · [Shoreline](Mockups.md#neon-lake-studies)
+
 **Reuse** Waveform's mipped mirror in `rendering/quick/visualizer/native_route.py::waveform_program`,
 `rendering/quick/scene3d/waveform_plan.py::floor_values` and EB's six-face probe in
 `rendering/native/extruded_bubble_program.py` with `native/core/src/cube_prefilter.cpp`.
@@ -21,3 +23,18 @@
   material, placement, quality and independent sustained/transient breakup. Prove moving ribbons change their
   reflections while puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches
   and lost dry texture. Compare cache rebuilds, mirror bandwidth and total cost with the dry reference.
+
+## Views to reproduce
+
+- [ ] **[Rain-Slick Floor](Plates/Rain_Slick_Floor.jpg).** Aim Camera Position low along two ribbons.
+  Push Ribbon Separation and Depth Bending to reveal successive arcs. Use lime and violet Gradient Nodes,
+  dark Surface Tint and short Streak Length. Tune Wetness and Reflectivity before adding the missing
+  patch mask to `floor_values` and the floor shader. Orbit and mute only the mask to isolate fixed dry edges.
+- [ ] **[Probe Room · lower left](Plates/EB_Studies.jpg).** Use Deep Light, dark Depth Colour, a warm
+  Light Colour, sparse Large Bubbles and close Focus. Raise Lit Glass while restraining Sparkle. Follow
+  one warm source through EB's existing probe and prefilter. Remove it and inspect the curved highlight
+  across mips. Change the probe only if a stale face or incorrect roughness is demonstrated.
+- [ ] **[Shoreline · middle](Plates/Lake_Studies.jpg).** Sculpt a single offset blue summit with Contour
+  Lines against a dark sky. Use Water Reflection and gentle Wave Height. Check the existing analytic path
+  in `rendering/native/shockwave_grid_shaders.py` before feeding in N6.1 normals. Zero Water Reflection,
+  then restore it. The distorted inverted summit must disappear and return without moving the bank.

@@ -6,6 +6,10 @@ Use only the section needed by the admitted consumer. A reuse check is condition
 boundary. It does not reopen a port. At completion move any enduring rule to its owner, link evidence from the
 appropriate guide, and prune this sheet and its links. Do not keep a second progress log here.
 
+Open the [Visualizer mock gallery](Mockups.md) for visual targets. Use the
+[dedicated proof presets](ProofPresets.md) to plan each Visualizer demonstration. Keep one distinct
+editable treatment per primitive and host. Completed transitions are outside this art assignment.
+
 ## Dependency order
 
 Require native parity and accepted native Studio for each **host** before
@@ -40,6 +44,10 @@ Use that section for the full control and visual requirements. Independent harne
 Apply the [port playbook](../../Guides/Native_Port_Playbook.md) and
 [native proof guide](../../Guides/Native_Parity_And_Timing_Proof.md). Paths below and in sheets start at repo root.
 Harness basenames resolve under `native/core/python/`. Recheck source before acting on historical catalogue statuses.
+Keep each measurement runnable by an agent from this checkout with the native cores. Use hidden hosts,
+private inputs and CLI options. Record a repeatable command, revision, core identity, input, camera and
+seed, backend, output path and pass criteria. A missing measurement needs a harness check. Leave package
+and installer work outside the measurement path.
 
 - [ ] Start with a small deterministic failing scene and a negative control for the named defect. Compare to the
   original component harness where available. Keep new rendering native, in the existing program, resource and
