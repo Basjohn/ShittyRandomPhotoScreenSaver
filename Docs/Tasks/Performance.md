@@ -34,6 +34,16 @@ Checklist
 
 ## 8.W Waveform
 
+**Deferred behind controls and primitives.** Keep shared delivery work in 8.V and 8.0.
+Revisit mode-specific tuning on a new regression or a later performance pass.
+
+Latest 4K expanded preset 1 game60 check (12 Dec, 670716100, hidden Display 1,
+local evidence `visualizers/waveform_ribbon/live_check/20261212_current_p1_game60/summary.json`):
+63.4 native swaps/s over 53.8 s, 90 logical updates/s, median/p90 gap 15.84/22.20 ms,
+2.2% over 25 ms, zero hitches over 50 ms. GPU frame median 3.56 ms, surface 2.62 ms,
+71% GPU at 2,775 MHz, 72.3% system CPU. Delivery still varies. The earlier 53.2 result below
+is historical. Separate runs do not establish the cause of the difference.
+
 - [ ] Investigate live frame delivery separately from the isolated renderer. The 12 Dec Dashboard
   replay (native_core/w8_waveform_cost/20261212_api_1 through api_4, 240 whole frames each)
   measured Vulkan 2.00–2.02 ms vs OpenGL 2.32–2.33 ms median. Check where time goes between
@@ -54,7 +64,7 @@ Checklist
     off, Floor Give zero). Reusing the last depth sample and narrowing the anisotropic loop showed
     no dependable improvement (`20261212_a*` and `20261212_h*`). Keep existing tap order and coverage.
 
-- [ ] 8.W Waveform on Vulkan, first (operator, 7 Dec). Cadence untouched. Baseline (8 Dec, hidden host,
+- [ ] 8.W Waveform on Vulkan. Cadence untouched. Baseline (8 Dec, hidden host,
   `native_stream_cost.py` over a 20 s `human_heavy1` delivery at 3840x2160 expanded, 240 frames,
   `native_core/w8_waveform_cost/20261208_vulkan_4k_expanded`): whole 3.56 ms median: the floor 1.69, its pre-pass 0.56,
   the ribbon resolve 0.37, the sky 0.30, the ribbon body 0.22, the rest under 0.1 each. (a) Its GPU cost: the floor
@@ -87,7 +97,7 @@ Checklist
   regression: on preset 1, expanded, Waveform draws 86.8 a second calm (0.0 % late; 7 Dec 86.6; `d1_run` on 7 Dec's
   recipe 87.3). The 70.4 first measured was the operator's Custom Waveform in the copied profile, which is why saver
   runs now use one frozen settings set (Harness_Index, the live check).
-  - Under game60 (formed: 90 fps, 6.7 ms GPU frames, 22 CPU workers; all 3D engines 72 %): 53.2 a second, 8.0 % late,
+  - Earlier game60 run (formed: 90 fps, 6.7 ms GPU frames, 22 CPU workers; all 3D engines 72 %): 53.2 a second, 8.0 % late,
     median gap 18.6 ms (`waveform_ribbon/live_check/20261212_p1_expanded_{calm,game60}_d1`). The render thread's own
     work stays ~3 ms; the wait after rendering grows 9.5 -> 15.2 ms: the saver's frames queue behind the game's on
     the GPU. Calm, the loop is latency-bound, not GPU-bound (GPU 34 % at 1373 MHz, 3.9 ms a frame).
@@ -99,7 +109,7 @@ Checklist
 
 ## 8.V Vulkan path
 
-- [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
+- [ ] 8.V General Vulkan cost: the saver's CPU on native Vulkan is
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the
   like-for-like measurement and the root cause at the present path, frame driver, trace and sampler), and 8.0's
   per-frame cost outside the mode's passes.

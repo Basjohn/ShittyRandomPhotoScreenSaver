@@ -97,23 +97,23 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
-- [ ] **13 — Studio essentials only.** Measure the live edit path alongside step 9. Keep the remaining
-  investigations in [Studio latency](Docs/Tasks/StudioLatency.md). Standalone Settings cadence is on hold.
-  Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **9 — Studio controls and acceptance.** [Resolve Studio controls and mode configuration](Docs/Tasks/Controls.md).
-  In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first.
-- [ ] **8 — Optimisation.** [Attribute Vulkan frame cost and remove redundant work](Docs/Tasks/Performance.md).
-  Prioritise shared Vulkan work (8.V and 8.0) alongside controls.
-  - [ ] Compare 4K Waveform surface passes with the loaded D1 swap gap under current load.
-    Start with the Dashboard replay in 8.W. Separate held and moving camera results. Follow 8.W with Extruded Bubble
-    (8.4), then Neon Lake (8.3) for mode-specific work and the remaining settings and GPU gates.
-    Use the [native checks](Docs/Tasks/NativeChecks.md) as applicable.
-  - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
-    [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
+  Start with Oscilloscope legibility, then review camera saving.
+  In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first for Studio acceptance.
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md).
   Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md).
   Close N6.2 validation and cost checks. Require host parity and Studio acceptance before artistic integration.
   Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for step 12.
+- [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost
+  in [8.V and 8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside
+  affected work. Controls and primitives take priority. Defer Waveform-specific optimisation (8.W).
+  Retain Extruded Bubble (8.4), Neon Lake (8.3), settings and GPU gates and the
+  [native checks](Docs/Tasks/NativeChecks.md) for later performance work.
+  - [ ] **6 — Switch gaps** alongside step 8. Reconcile prefetch coverage with measured misses before moving work.
+    [Measure GUI stalls and retained mesh cost](Docs/Tasks/Switches.md).
+- [ ] **13 — Studio essentials only.** Measure live edits when needed for step 9. Keep the remaining
+  investigations in [Studio latency](Docs/Tasks/StudioLatency.md). Standalone Settings cadence is on hold.
+  Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
 - [ ] **14 — Appearance.** [Verify material density, borders and corners](Docs/Tasks/Materials.md), then
