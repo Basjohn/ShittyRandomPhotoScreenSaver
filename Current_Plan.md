@@ -197,7 +197,12 @@ Checklist
     `ui/tabs/visualizers_tab.py:224`): attribute what still runs before the reveal.
   - [ ] Each Studio commit, 0.25-0.27 s: the settings snapshot's hydration reads (`visualizers_tab.py:534` through
     `settings_link.snapshot`) and the save's store publication (`core/settings/settings_manager.py:1579-1595`),
-    measured per call, then cut where they repeat.
+        measured per call, then cut where they repeat.
+  - [ ] Side question (lead, 12 Dec): Settings run as its own process (`/c`) never requests 1 ms timer resolution
+    (only RUN does, `main.py`), so its Studio preview's frame requests (Qt Quick's 5 ms update timer) may fire on
+    15.6 ms ticks. The 13.2t harness opens the Studio inside the saver, so this is unmeasured: measure the preview's
+    swap gaps in a hidden standalone Settings Studio session before any change; a fix shares `main.py`'s request
+    and opt-out.
   - [ ] The latent refusal: the kept host is sized to the screens at its first capture, so a larger screen attached
     later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to the
     deliberate maximum the product captures, or remake it at idle.
@@ -256,10 +261,12 @@ Checklist
   (`PRIME_KNOTS_PER_STEP` 32) and PyOpenGL's removal from the native path (guard `tests/test_native_path_gl_free.py`,
   the whole import closure) are accepted on Display 1, 12 Dec, all nine modes
   (`visualizers/devcurve/live_check/20261212_profile_142150`, import trace `import_trace/20261212_all_modes_d1_fixed`):
-  no process loads `OpenGL.GL` (load-independent). The switch gaps are not: that run shared the machine with a test
-  batch (50 frames a second, 25.7 % late, against 84-87 and 0.4 % alone), so the calm figure for Waveform's worst switch
-  gap stays 409 ms (8 Dec, after the priming fix, `live_check/20261208_priming32_all_modes_d1`; 963 ms before it); the
-  last GL load cost at least ~240 ms of it (623 ms in the lighter-loaded run before the fix). Left:
+  no process loads `OpenGL.GL`. Its switch gaps are not a figure: the run was timer-throttled (50 frames a second, 25.7
+  % late; Windows withdrew the saver's 1 ms timer resolution partway through hidden runs, so Qt Quick's 5 ms
+  update-request timer fired on 15.6 ms ticks; fixed in `main.py` 12 Dec, `tests/test_timer_resolution_kept.py`; the A/B
+  `live_check/20261212_20261212_timer_{unkept,kept2}_d1`). Waveform's worst switch gap: 409 ms on 8 Dec after the
+  priming fix (`live_check/20261208_priming32_all_modes_d1`; 963 ms before it), 623 ms on 12 Dec with the last GL load.
+  Left:
   - [ ] Whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
   - [ ] Waveform, Neon Lake and Extruded Bubble entries (D1): Waveform's 409 ms worst switch gap (calm), and Neon Lake's
     and Extruded Bubble's native draw pausing ~265 ms with Qt's own render pass ~145 ms (`quick_before_rendering`), a
@@ -267,7 +274,7 @@ Checklist
     creates); attribute it inside the core's program change (target allocation, texture and mesh uploads, first records)
     before any fix.
   Evidence `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`. (c) its draw rate under a game's load (86.6 a
-  second at idle on 7 Dec), the operator's yes for `--load game60` first, any fix at the route's owner, never the
+  second at idle on 7 Dec), game60 per the Load runs rule above, any fix at the route's owner, never the
   publication rate, swap interval or pacer. Fidelity by stored digests, reactivity by the store compare.
 - [ ] 8.V The Vulkan path's own cost, second (operator, 7 Dec: "general Vulkan"): the saver's CPU on native Vulkan is
   28-36 % of a core inside a transition run against Python OpenGL's (the Performance box under "Resume here" owns the

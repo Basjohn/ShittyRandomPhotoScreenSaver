@@ -110,8 +110,35 @@ def _screensaver_tray_icon_class():
 # Default Windows timer resolution is ~15.6ms which causes timer coalescing
 # and frame timing jitter. We request 1ms resolution for the duration of
 # the screensaver to ensure smooth 60fps+ animations.
+#
+# Windows 11 may stop honouring that request while it deems the process invisible or inaudible (documented for
+# timeBeginPeriod; observed 12 Dec: hidden runs went over to 15.6 ms ticks and stayed there, so Qt Quick's 5 ms
+# update-request timer fired on those ticks: ~50 frames a second, a quarter of them 31 ms late). The process opts out
+# of that power throttling, so the request is always honoured: ProcessPowerThrottling with
+# PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION controlled and cleared. It keeps the app's own 1 ms request in force;
+# it changes no cadence, pacing or presentation.
 _winmm = None
 _timer_resolution_set = False
+_PROCESS_POWER_THROTTLING = 4                    # PROCESS_INFORMATION_CLASS.ProcessPowerThrottling
+_POWER_THROTTLING_CURRENT_VERSION = 1
+_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION = 0x4
+
+
+class _PowerThrottlingState(ctypes.Structure):
+    _fields_ = [("Version", ctypes.c_ulong), ("ControlMask", ctypes.c_ulong), ("StateMask", ctypes.c_ulong)]
+
+
+def _keep_timer_resolution_when_invisible() -> bool:
+    """Opt this process out of Windows 11's timer-resolution throttling (see above). True when Windows accepted it;
+    earlier Windows refuses the flag and keeps honouring the request anyway."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)   # its own prototypes, not windll's shared ones
+    kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+    set_information = kernel32.SetProcessInformation
+    set_information.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
+    set_information.restype = ctypes.c_int
+    state = _PowerThrottlingState(_POWER_THROTTLING_CURRENT_VERSION, _POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, 0)
+    return bool(set_information(kernel32.GetCurrentProcess(), _PROCESS_POWER_THROTTLING, ctypes.byref(state),
+                                ctypes.sizeof(state)))
 
 def _set_windows_timer_resolution(resolution_ms: int = 1) -> bool:
     """Request higher timer resolution on Windows for smoother animations.
@@ -132,6 +159,12 @@ def _set_windows_timer_resolution(resolution_ms: int = 1) -> bool:
         result = _winmm.timeBeginPeriod(resolution_ms)
         if result == 0:  # TIMERR_NOERROR
             _timer_resolution_set = True
+            try:
+                kept = _keep_timer_resolution_when_invisible()
+            except Exception as e:
+                kept = False
+                logger.debug("[MAIN] Exception suppressed: %s", e)
+            logger.info("[MAIN] Timer resolution kept while the saver is invisible: %s", kept)
             return True
     except Exception as e:
         logger.debug("[MAIN] Exception suppressed: %s", e)

@@ -234,7 +234,10 @@ approval.
   60 Hz, 2560x1440**. That is not the 4K 90 Hz layout the other takes used. So between 05:10:36 (Bubble OpenGL, 11.16
   ms) and 05:12:20 (Spectrum Vulkan, 15.59 ms) Display 1 changed mode. In both passes this struck about 3-4 minutes
   into an unattended run. A display idle timeout or the TV's input handling is the likely cause. Diagnosis only (CORE
-  RULE): this is the machine's display state, not the saver's.
+  RULE): this is the machine's display state, not the saver's. **Corrected 12 Dec:** 15.6 ms is Windows' default
+  timer tick, not a display rate (Display 1 is 60 Hz, 16.67 ms). Windows withdrew the hidden saver's 1 ms timer
+  resolution a few minutes into these runs, so Qt Quick's 5 ms update timer fired on 15.6 ms ticks; `main.py` now
+  opts out of that throttling (the A/B: `devcurve/live_check/20261212_20261212_timer_{unkept,kept2}_d1`).
 - What the rows still show, because both APIs saw the same display: **Waveform Ribbon at ~40 fps and Shockwave Grid at
   ~48 fps on both APIs**, with nvidia-smi only at 19-21 %. So neither is GPU-bound. Both are short on the CPU side,
   which matches the operator session's Waveform finding (G3d).
@@ -684,8 +687,9 @@ What the table says. Read the cadence column first.
    - It hit both APIs, light and heavy modes alike, so it is not a mode's or an API's doing.
    - Likely causes: the operator's displays powering down partway, which they said they would within 15-20
      minutes, or the GPU's deep idle P-state at light load (285-480 MHz).
-   - Two takes after 04:35 still held 90 Hz (devcurve OpenGL, Extruded Spectrum Vulkan). So the cause is not a
-     clean display-off. It is unresolved.
+   - Two takes after 04:35 still held 90 Hz (devcurve OpenGL, Extruded Spectrum Vulkan). So the cause is not a clean
+     display-off. **Resolved 12 Dec:** Windows' timer-resolution throttling of the hidden saver (see the correction
+     above; fixed in `main.py`).
    - **The fps and late % of the "suspect" rows are not valid.** Retake those rows first when the displays are back
      (E, item 1). Their busy ms a frame is still the saver's GPU busy per drawn frame. It compares across APIs only at
      the same clock.
