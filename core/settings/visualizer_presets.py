@@ -370,8 +370,9 @@ def _custom_preset() -> VisualizerPreset:
 # Authored filename/payload slot numbers are ordering identities, not a
 # contiguity requirement: users may add arbitrary presets or delete any preset
 # while retaining at least one. Runtime slider positions are always compact.
-# The temporary Custom-only seed avoids manufacturing fake authored slots while
-# module import builds the real registry below.
+# The Custom-only seed stands for a mode until its first read (``get_presets``)
+# builds the real list: no fake authored slots are manufactured and nothing is
+# read at import.
 _PRESETS: Dict[str, List[VisualizerPreset]] = {
     mode: [_custom_preset()] for mode in MODES
 }
@@ -952,7 +953,7 @@ def replace_preset_from_saved_payload(mode: str, index: int, path: Path, payload
     slots = _PRESET_SOURCE_SLOTS.get(mode, [])
     paths = _PRESET_SOURCE_PATHS.get(mode, [])
     state = _LOADED_FOLDER_STATE.get(mode)
-    if (not presets or mode in _PENDING_MODES or not state or not 0 <= index < len(slots)
+    if (not presets or _is_unbuilt(mode) or not state or not 0 <= index < len(slots)
             or index >= len(paths) or paths[index] != path or index >= len(presets) - 1):
         return False
     try:
@@ -983,7 +984,6 @@ def _rebuild_mode(mode: str) -> None:
     previous = dict(_LOADED_SOURCE_PATHS.get(mode, {}))
     try:
         _PRESETS[mode] = _build_presets_for_mode(mode)
-        _PENDING_MODES.discard(mode)
     except NoAuthoredPresets:
         if not _PRESET_SOURCE_PATHS.get(mode):
             raise
@@ -1050,36 +1050,31 @@ def _build_presets_for_mode(mode: str) -> List[VisualizerPreset]:
     return presets
 
 
-# Modes whose folder held no readable preset when this module was imported. Importing never fails on them (a
-# failed import made the first open of Spectrum fail and the second, a fresh import, work: 1C.1); the catalogue
-# is read again when the mode is first asked for.
-_PENDING_MODES: set[str] = set()
+# A mode's catalogue is read when the mode is first asked for (``get_presets``), never at import: the engine worker
+# answered its first configure 3.3 s late because every mode was read at import. Until then its ``_PRESETS`` entry is
+# the Custom-only seed above (a list of one stable identity); a read catalogue always holds an authored preset beside
+# Custom, so "unbuilt" is read off the list itself. Importing never fails on a mode whose folder holds no readable
+# preset either (a failed import made the first open of Spectrum fail and the second, a fresh import, work: 1C.1):
+# that mode keeps its seed and is read again on its next use.
+#
+# A read made while a catalogue is being built never starts another build: normalising a preset payload asks every
+# other mode for its Custom index (the settings model's per-mode preset indices), and building those on the way
+# read all nine modes on the first lookup. Such a read sees the other mode's current list, its seed while unbuilt,
+# as the import-time loop's later modes did.
 
 
-def _build_all_at_import() -> None:
-    for mode in MODES:
-        try:
-            _PRESETS[mode] = _build_presets_for_mode(mode)
-        except NoAuthoredPresets:
-            _PENDING_MODES.add(mode)
-            logger.warning("[VIS_PRESETS] %s presets could not be read at startup; reading again on first use", mode)
-
-
-_build_all_at_import()
+def _is_unbuilt(mode: str) -> bool:
+    presets = _PRESETS.get(mode)
+    return presets is not None and len(presets) == 1 and _CATALOGUE_BUILDS == 0
 
 
 def get_presets(mode: str) -> List[VisualizerPreset]:
     """Return the authored preset list for *mode* plus trailing Custom.
 
-    A mode whose presets could not be read at startup is read again here; if its folder still holds no readable
-    preset, :class:`NoAuthoredPresets` says so (nothing is cached as a failure: the next call reads again)."""
-    if mode in _PENDING_MODES:
-        _PENDING_MODES.discard(mode)        # a lookup made by the rebuild itself must not start another one
-        try:
-            _rebuild_mode(mode)
-        except NoAuthoredPresets:
-            _PENDING_MODES.add(mode)
-            raise
+    The first call for a mode reads its folder (and only that mode's). A mode whose folder holds no readable
+    preset raises :class:`NoAuthoredPresets` (nothing is cached as a failure: the next call reads again)."""
+    if _is_unbuilt(mode):
+        _rebuild_mode(mode)
     try:
         return _PRESETS[mode]
     except KeyError as exc:
@@ -1089,8 +1084,9 @@ def get_presets(mode: str) -> List[VisualizerPreset]:
 def catalogue_token() -> tuple:
     """Every mode's loaded preset list, in mode order: compared by identity, it says whether any catalogue changed.
 
-    A build or reload of a mode replaces its list (``_rebuild_mode``, a Studio save's reload, a pending mode's first
-    read); nothing changes a loaded list or its presets in place. Holding the lists keeps their identities unique.
+    An unbuilt mode holds its Custom-only seed list, so it never changes the token on its own; its first read
+    replaces the seed. A build or reload of a mode replaces its list (``_rebuild_mode``, a Studio save's reload, a
+    mode's first read); nothing changes a loaded list or its presets in place. Holding the lists keeps their identities unique.
     Results derived from the catalogue (``visualizer_mode_activation``) hold while the token is the same."""
     return tuple(_PRESETS.get(mode) for mode in MODES)
 
@@ -1114,6 +1110,11 @@ def get_next_visualizer_preset_ordinal(mode: str) -> int:
     gaps. New presets therefore append after the highest existing authored slot
     rather than assuming ``Custom``'s runtime index is also a file ordinal.
     """
+    if _is_unbuilt(mode):
+        try:
+            get_presets(mode)           # the authored slots are known once the mode is read
+        except NoAuthoredPresets:
+            return 1
     slots = _PRESET_SOURCE_SLOTS.get(mode, [])
     if not slots:
         return 1

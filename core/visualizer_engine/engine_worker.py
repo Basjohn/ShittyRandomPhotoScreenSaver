@@ -1014,7 +1014,18 @@ class VisualizerEngineWorker(BaseWorker):
             if msg.msg_type == MessageType.VIS_CONFIGURE:
                 self._close_session()
                 payload = dict(msg.payload)
-                self._session = EngineSession(**payload)
+                try:
+                    self._session = EngineSession(**payload)
+                except Exception:
+                    # A configure that arrives after the owner ended its session (it gave up waiting and released
+                    # the mapping) is stale, not a failure: told apart by the mapping's state, not the exception.
+                    if _mapping_released(payload.get("mapping")):
+                        self._session = None
+                        _log().info("VIS_CONFIGURE dropped as stale: its mapping %r was released (the session ended)",
+                                    payload.get("mapping"))
+                        return self._reply(msg, success=False, error="stale configure: the session ended",
+                                           stale=True)
+                    raise
                 qt = sorted(name for name in sys.modules if name.startswith("PySide6.Qt"))
                 generation, activation_id = self._session.identity
                 return self._reply(msg, qt_modules=qt, device_refused=self._session.device_refused,
@@ -1141,6 +1152,23 @@ class VisualizerEngineWorker(BaseWorker):
 def visualizer_worker_main(request_queue, response_queue, *, diagnostics=None) -> None:
     """``ProcessSupervisor`` factory for ``WorkerType.VISUALIZER``."""
     VisualizerEngineWorker(request_queue, response_queue, diagnostics=diagnostics).run()
+
+
+def _mapping_released(name: Any) -> bool:
+    """True when the owner's frame mapping *name* no longer exists (its session ended). A mapping that still attaches
+    is live, so a configure that failed against it failed for a real reason."""
+    if not name:
+        return False
+    from multiprocessing.shared_memory import SharedMemory
+
+    try:
+        probe = SharedMemory(name=str(name))
+    except FileNotFoundError:
+        return True
+    except Exception:
+        return False
+    probe.close()
+    return False
 
 
 def _log():
