@@ -65,10 +65,10 @@ line, the other buckets intact; the same on main's code. The product code was co
 a wrapper another thread keeps.
 
 Fix: a sample holds no frame object. `faulthandler` dumps every thread's stack in C with the GIL held into a scratch
-file beside the log (`<log>.dump`, removed at close), read back with one system call; the dump is formatted
-afterwards in `format_stack`'s layout. A sample costs what it did against a busy GUI thread (median 15.7 ms, was 15.5).
-`tests/test_gui_stall_sampler.py::test_a_sample_holds_none_of_the_gui_threads_locals_while_it_formats` holds the
-observer mid-format and requires the GUI thread's locals freed at their scope's end; with the old capture it fails.
+file beside the log (`<log>.<pid>.dump`, one per process, removed at close), read back with one system call; the dump is
+formatted afterwards in `format_stack`'s layout. A sample costs what it did against a busy GUI thread (median 15.7 ms,
+was 15.5). `tests/test_gui_stall_sampler.py::test_a_sample_holds_none_of_the_gui_threads_locals_while_it_formats` holds
+the observer mid-format and requires the GUI thread's locals freed at their scope's end; with the old capture it fails.
 
 ## Regression coverage
 

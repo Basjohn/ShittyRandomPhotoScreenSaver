@@ -36,7 +36,7 @@ moment. It never warns and never counts anywhere but its log.
 
 A sample holds no frame object (plan 13.2t, R-286). Stacks are read by
 ``faulthandler`` from the interpreter's own frames, in C with the GIL held, into
-a scratch file beside the log (``<log>.dump``, removed at close); only then are
+a scratch file beside the log (``<log>.<pid>.dump``, removed at close); only then are
 they formatted (``format_stack``'s layout, source lines from ``linecache``). A frame object taken from another
 thread keeps that thread's locals alive after their scope while the observer
 still holds it, and the GUI thread runs on as soon as the observer yields the
