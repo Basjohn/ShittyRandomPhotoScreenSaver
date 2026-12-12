@@ -105,6 +105,8 @@ def extract(clip_path: str | Path, settings: Mapping[str, Any], *, seconds: floa
             entry["body_bands"] = [float(v) for v in kwargs["body_bands"]]
             entry["identity"] = [int(v) for v in kwargs["identity"]]
             entry["source_identity"] = [int(v) for v in kwargs["source_identity"]]
+            if "auto_zoom" in kwargs:
+                entry["auto_zoom"] = asdict(kwargs["auto_zoom"])   # the frozen AutoZoom, as plain data
             entry["ready"] = bool(snapshot.ready)
             entry["packet_sha256"] = hashlib.sha256(snapshot.packet.payload).hexdigest()
             records.append(entry)
