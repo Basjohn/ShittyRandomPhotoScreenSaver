@@ -8,10 +8,10 @@
   Follow [Studio preview rules](../Reference/Visualizer_Studio.md) and `tests/test_studio_preview_pacing.py`.
   - [ ] Reduce exact Waveform dynamic replay cost. In `.artifacts/evidence/studio/harness/20261212_material_replay_3`
     (hidden D1, 4K, 150%, dwell 4.5 s, existing load, sampled GPU 67–75% at 1275–1290 MHz during the run),
-    Pulse Speed 12 → 8 took 47 evaluation frames (1,896 ms) with a 1,826 ms preview gap. Separate GUI wait from active stepping.
-    Use the retained `.artifacts/evidence/studio/replay/20261212_pulse_profile/` probe. Measure how many
-    `waveform_ribbon_dynamics.snapshot` outputs are consumed during pre-roll. Before skipping any work, prove
-    that intermediate snapshots have no side effects or callers and compare final packet bytes and seek/undo. Compare first visible feedback and final exact convergence.
+    Pulse Speed 12 → 8 took 47 evaluation frames (1,896 ms) with a 1,826 ms preview gap. Separate GUI wait
+    from active stepping. Profile the remaining burst, surge and floor costs on recorded inputs. Preserve every
+    stateful snapshot. Skipping intermediates changed 2,567 packet bytes, particles and floor state
+    (`.artifacts/evidence/studio/replay/20261212_snapshot_consumers/`). Compare first feedback and convergence.
     Use `20261212_material_replay_2` (2.5 s dwell) for overlapping edits. Keep the same logical answers.
   - [ ] Trace the two non-replay gaps (1,695 and 1,735 ms in the longer-dwell run) at Studio open and clip
     readiness against the GUI stall stacks. Separate initial render, clip arrival and pending Settings work.
@@ -26,6 +26,8 @@
     15.6 ms ticks. The 13.2t harness opens the Studio inside the saver, so this is unmeasured: measure the preview's
     swap gaps in a hidden standalone Settings Studio session before any change; a fix shares `main.py`'s request
     and opt-out.
-  - [ ] The latent refusal: the kept host is sized to the screens at its first capture, so a larger screen attached
-    later makes `_canvas_host` refuse ("smaller than the capture"), and the card never renders. Size it to the
-    deliberate maximum the product captures, or remake it at idle.
+  - [ ] Reproduce oversized Copy Frame after a larger display attaches. The Studio viewport is a separate route.
+    In `rendering/quick/visualizer/native_capture.py`, recheck screen bounds only on a size miss. Grow the retained
+    host only for a supported new extent at idle. Preserve the high-water dimensions, reuse at smaller sizes and
+    refuse invalid oversize requests. Guard residents and busy captures before any teardown. Verify old scene
+    retirement, real draw/readback and a second capture on the new host in `tests/test_studio_native_preview.py`.
