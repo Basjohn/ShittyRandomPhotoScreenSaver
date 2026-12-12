@@ -274,6 +274,8 @@ Checklist
     (`dragPart ''`, `test_studio_shape_instrument.py:97`), both in a relevant set and with the file run alone. The
     single test passes alone with and without the tile change. Find what the press races under load (not a wait
     loosened).
+  - [ ] A third (13.5's audit, 12 Dec): `test_feeds_artwork_stays_inside_its_frame[grid]` and `[list]` fail on main
+    under load (1 pass in 4 runs of the same command). Same fixer, same rule: find the race, never loosen a bound.
 - [ ] 13.5 What 13.3 and 13.4 left (`engine/pause_owner.py` and the cover edge; paused main CPU 13.07 % to 0.61 %,
   `.artifacts/evidence/pause_owner/`; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5):
   - Abandonment Issues and Achievement Pulse go on the suspension edge.
