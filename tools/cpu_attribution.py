@@ -14,12 +14,18 @@ Limit: the sampler needs the GIL to look, so a short pure-Python burst that rele
 interval (5 ms) is mostly seen after it ends; time a callback spends in Qt calls is seen under its Python caller.
 Read a Python thread's CPU from the table and its samples as where it waits and calls, not as exact Python time.
 
+The saver's child processes (the engine worker, the Feeds parser) are measured by thread from the saver over the
+same window. The engine worker also runs its own sampler (``install_worker_sampler``, which ``d1_run`` installs: the
+runner wraps the worker's start, so the product is unchanged); it counts the window from the saver's reveal, handed
+down at the worker's spawn, and writes ``cpu_attribution_worker_<pid>.json/.txt``.
+
 It writes ``cpu_attribution.json`` and ``cpu_attribution.txt`` into the run's folder. The sampler is opt-in, runs only
 in the window, and its own thread is in the table, so its cost is read beside the rest. The window must lie in steady
 state: startup, Settings and exit are lifecycle windows, never cost (rule of 29 Sep).
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
@@ -160,9 +166,12 @@ class StackTally:
 class CpuAttribution:
     """The sampler: armed by ``start_after_reveal``; writes its report at END or at ``finish``."""
 
-    def __init__(self, out: Path, window: tuple[float, float], *, hz: float = 100.0) -> None:
+    def __init__(self, out: Path, window: tuple[float, float], *, hz: float = 100.0,
+                 stem: str = "cpu_attribution") -> None:
         self.out = Path(out)
         self.window = window
+        self.stem = stem
+        self.handoff: WorkerHandoff | None = None
         self.period = 1.0 / float(hz)
         self.tally = StackTally()
         self._revealed = threading.Event()
@@ -179,6 +188,17 @@ class CpuAttribution:
             self._thread = threading.Thread(target=self._run, name=SAMPLER_NAME, daemon=True)
             self._thread.start()
         self._revealed.set()
+        if self.handoff is not None:
+            self.handoff.mark_revealed()
+
+    def start_in_child(self, revealed, epoch) -> None:
+        """In a child process: the window counts from the saver's reveal (``revealed`` set, ``epoch`` its wall time)."""
+        def run() -> None:
+            revealed.wait()                    # blocks on the saver's event; a worker spawned after it passes at once
+            self._run(max(0.0, time.time() - epoch.value))
+
+        self._thread = threading.Thread(target=run, name=SAMPLER_NAME, daemon=True)
+        self._thread.start()
 
     def finish(self) -> None:
         self._stop.set()
@@ -186,10 +206,12 @@ class CpuAttribution:
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=5.0)
 
-    def _run(self) -> None:
+    def _run(self, elapsed: float = 0.0) -> None:
         start, end = self.window
-        if self._stop.wait(start):
+        if elapsed >= end or self._stop.wait(max(0.0, start - elapsed)):
             return
+        start = max(start, elapsed)          # a child that started late measures the rest of the window
+        self.window = (start, end)
         me = threading.get_ident()
         self._cpu_start = thread_cpu()
         self._child_start = child_cpu()
@@ -230,8 +252,8 @@ class CpuAttribution:
                               _native_names(), {thread.ident: (thread.native_id, thread.name)
                                                 for thread in threading.enumerate()}, self.window)
         report["children"] = self._children()
-        (self.out / "cpu_attribution.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
-        (self.out / "cpu_attribution.txt").write_text(render_text(report), encoding="utf-8")
+        (self.out / f"{self.stem}.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+        (self.out / f"{self.stem}.txt").write_text(render_text(report), encoding="utf-8")
         return report
 
 
@@ -241,6 +263,57 @@ def _child_label(process) -> str:
     except Exception:
         return ""
     return " ".join(part.rsplit("\\", 1)[-1] for part in line[:3])[:80]
+
+
+class WorkerHandoff:
+    """The saver's reveal, shared with every engine worker the run spawns (set once; read by the child's sampler)."""
+
+    def __init__(self, out: Path, window: tuple[float, float]) -> None:
+        import multiprocessing
+
+        self.out = str(out)
+        self.window = tuple(window)
+        self.revealed = multiprocessing.Event()
+        self.epoch = multiprocessing.RawValue("d", 0.0)
+
+    def mark_revealed(self) -> None:
+        if not self.revealed.is_set():
+            self.epoch.value = time.time()
+            self.revealed.set()
+
+    def wrap(self, factory):
+        return functools.partial(worker_entry, factory=factory, out=self.out, window=self.window,
+                                 revealed=self.revealed, epoch=self.epoch)
+
+
+def worker_entry(request_queue, response_queue, *, factory, out, window, revealed, epoch) -> None:
+    """The engine worker's start under ``--cpu-attribution``: its own sampler over the saver's window, then the worker."""
+    sampler = CpuAttribution(Path(out), tuple(window), stem=f"cpu_attribution_worker_{os.getpid()}")
+    sampler.start_in_child(revealed, epoch)
+    factory(request_queue, response_queue)
+
+
+def install_worker_sampler(sampler: CpuAttribution):
+    """In the saver (``d1_run``): every Visualizer worker factory registered from now on starts under its own sampler.
+    Returns the uninstall."""
+    from core.process.supervisor import ProcessSupervisor
+    from core.process.types import WorkerType
+
+    handoff = WorkerHandoff(sampler.out, sampler.window)
+    sampler.handoff = handoff
+    original = ProcessSupervisor.register_worker_factory
+
+    def register(self, worker_type, factory):
+        if worker_type == WorkerType.VISUALIZER:
+            factory = handoff.wrap(factory)
+        return original(self, worker_type, factory)
+
+    ProcessSupervisor.register_worker_factory = register
+
+    def uninstall() -> None:
+        ProcessSupervisor.register_worker_factory = original
+
+    return uninstall
 
 
 def build_report(cpu_start: dict[int, float], cpu_end: dict[int, float], wall_s: float, tally: StackTally,

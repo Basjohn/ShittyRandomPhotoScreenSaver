@@ -1345,6 +1345,7 @@ def _runner(args) -> int:
         sampler = cpu_attribution.CpuAttribution(out, cpu_attribution.parse_window(args.cpu_attribution))
         driver.first_reveal_hooks.append(sampler.start_after_reveal)
         atexit.register(sampler.finish)
+        cpu_attribution.install_worker_sampler(sampler)     # the engine worker samples itself over the same window
     if getattr(args, "studio_session", None):
         from tools import studio_harness           # the Studio harness's session, inside this saver process
         studio_harness.StudioSessionDriver(json.loads(args.studio_session), out=out, display=args.display,

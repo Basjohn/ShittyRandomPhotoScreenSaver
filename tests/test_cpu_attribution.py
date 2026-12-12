@@ -137,3 +137,66 @@ def test_a_live_childs_python_threads_are_measured_and_named_from_the_parent():
             proc.kill()
         child.kill()
         child.wait(timeout=10)
+
+
+def _sleeping_worker(request_queue, response_queue):
+    import time
+
+    time.sleep(2.5)
+
+
+def test_the_worker_samples_itself_over_the_saver_window(tmp_path):
+    """A spawned worker under ``worker_entry`` counts the window from the saver's reveal and writes its own report."""
+    import json
+    import multiprocessing
+
+    from tools.cpu_attribution import WorkerHandoff
+
+    handoff = WorkerHandoff(tmp_path, (0.0, 1.0))
+    handoff.mark_revealed()
+    child = multiprocessing.get_context("spawn").Process(target=handoff.wrap(_sleeping_worker), args=(None, None))
+    child.start()
+    child.join(timeout=60)
+    assert child.exitcode == 0
+    report = json.loads((tmp_path / f"cpu_attribution_worker_{child.pid}.json").read_text(encoding="utf-8"))
+    main = next(row for row in report["threads"] if row["name"] == "MainThread")
+    assert main["samples"] > 20
+    assert any("_sleeping_worker" in key for key, _share in main["cumulative"])
+    assert report["window_s"][1] == 1.0
+
+
+def test_a_worker_spawned_after_the_window_writes_nothing(tmp_path):
+    import multiprocessing
+    import time
+
+    from tools.cpu_attribution import WorkerHandoff
+
+    handoff = WorkerHandoff(tmp_path, (0.0, 0.5))
+    handoff.mark_revealed()
+    handoff.epoch.value = time.time() - 10.0          # the reveal was 10 s ago: the window is over
+    child = multiprocessing.get_context("spawn").Process(target=handoff.wrap(_sleeping_worker), args=(None, None))
+    child.start()
+    child.join(timeout=60)
+    assert child.exitcode == 0
+    assert not list(tmp_path.glob("cpu_attribution_worker_*"))
+
+
+def test_install_wraps_only_the_visualizer_worker():
+    from core.process.supervisor import ProcessSupervisor
+    from core.process.types import WorkerType
+    from tools.cpu_attribution import CpuAttribution, install_worker_sampler, worker_entry
+
+    seen = {}
+    original = ProcessSupervisor.register_worker_factory
+    ProcessSupervisor.register_worker_factory = lambda self, kind, factory: seen.__setitem__(kind, factory)
+    try:
+        uninstall = install_worker_sampler(CpuAttribution(".", (1.0, 2.0)))
+        ProcessSupervisor.register_worker_factory(None, WorkerType.VISUALIZER, _sleeping_worker)
+        others = [kind for kind in WorkerType if kind != WorkerType.VISUALIZER]
+        ProcessSupervisor.register_worker_factory(None, others[0], _sleeping_worker)
+        uninstall()
+    finally:
+        ProcessSupervisor.register_worker_factory = original
+    assert seen[WorkerType.VISUALIZER].func is worker_entry
+    assert seen[WorkerType.VISUALIZER].keywords["factory"] is _sleeping_worker
+    assert seen[others[0]] is _sleeping_worker
