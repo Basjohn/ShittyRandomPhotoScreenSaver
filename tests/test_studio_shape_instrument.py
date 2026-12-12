@@ -584,14 +584,22 @@ def test_exact_entry_and_keyboard_steps_commit_one_edit_each(studio, mode, prop_
 
 
 # ------------------------------------------------------------------------------------- the real shell (pointer)
-def _laid_out(surface, row, what):
-    """Pump until the row's node handles and lane markers hold their positions on two pumps (never a timer)."""
+def _laid_out(surface, row, what, nodes=None, lanes=False):
+    """Pump until the row's node handles and lane markers hold their positions on two pumps (never a timer).
+    ``nodes``: the handle count the change must reach before a hold counts. ``lanes``: every lane the row lists has
+    its marker laid out (present, with a size)."""
     from tools.studio_shape_capture import settle_geometry, shape_geometry
 
     def read():
         geometry = shape_geometry(row)
         if not geometry[0]:
             raise IndexError("no node handle laid out yet")
+        if nodes is not None and len(geometry[0]) != nodes:
+            raise IndexError(f"{len(geometry[0])} node handles, expected {nodes}")
+        if lanes:
+            expected = len(row.property("lanes"))
+            if len(geometry[1]) != expected or any(w <= 0 or h <= 0 for _x, _y, w, h in geometry[1]):
+                raise IndexError(f"lane markers not laid out ({len(geometry[1])} of {expected})")
         return geometry
     return settle_geometry(surface, read, what)
 
@@ -651,22 +659,22 @@ def test_the_pointer_drags_adds_and_removes_nodes_on_the_real_canvas(studio, mod
     pointer.press(*spot)
     surface.pump()
     pointer.release(*spot)
-    _laid_out(surface, row, "the node added by a click")
+    _laid_out(surface, row, "the node added by a click", nodes=count + 1)
     assert len(_nodes(controller, prop_id)) == count + 1 and store.commits == commits + 2
     added = min(range(count + 1), key=lambda i: (node_point(row, i)[0] - spot[0]) ** 2 + (node_point(row, i)[1] - spot[1]) ** 2)
     assert node_point(row, added) == pytest.approx(spot, abs=1.0)
     pointer.press(*node_point(row, added), button=Qt.MouseButton.RightButton)
     pointer.release(*spot, button=Qt.MouseButton.RightButton)
-    _laid_out(surface, row, "the node removed by a right-click")
+    _laid_out(surface, row, "the node removed by a right-click", nodes=count)
     assert len(_nodes(controller, prop_id)) == count and store.commits == commits + 3
     # At the minimum a right-click removes nothing (negative control for the removal above).
     _thin(controller, prop_id, low)
-    _laid_out(surface, row, "the thinned node set")
+    _laid_out(surface, row, "the thinned node set", nodes=low)
     commits = store.commits
     spot = node_point(row, 0)
     pointer.press(*spot, button=Qt.MouseButton.RightButton)
     pointer.release(*spot, button=Qt.MouseButton.RightButton)
-    _laid_out(surface, row, "the node set after a refused removal")
+    _laid_out(surface, row, "the node set after a refused removal", nodes=low)
     assert len(_nodes(controller, prop_id)) == low and store.commits == commits
 
 
@@ -688,7 +696,7 @@ def test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press(
     moved = min(range(len(_nodes(controller, prop_id))),
                 key=lambda i: abs(_nodes(controller, prop_id)[i][0] - target[0]))
     bridge.shapeCommitText(prop_id, "node", moved, 1, f"{target[1]:.6f}")
-    _laid_out(surface, row, "the node and lane marker geometry")
+    _laid_out(surface, row, "the node and lane marker geometry", lanes=True)
     marker = _named(row, "shapeLaneMarker")[lane]
     centre = (marker.x() + marker.width() / 2.0, marker.y() + marker.height() / 2.0)
     under = [i for i in range(len(_nodes(controller, prop_id)))
@@ -703,7 +711,7 @@ def test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press(
     # Apart, the nearer element wins: just beside the diamond on the side away from the node, the diamond.
     bridge.shapeCommitText(prop_id, "node", under[0], 1, f"{min(1.0, target[1] + 0.25):.6f}"
                            if target[1] < 0.75 else f"{target[1] - 0.25:.6f}")
-    _laid_out(surface, row, "the node and lane marker geometry")
+    _laid_out(surface, row, "the node and lane marker geometry", lanes=True)
     node_y = node_point(row, under[0])[1]
     away = centre[1] + (4.0 if node_y < centre[1] else -4.0)
     pointer.press(centre[0], away)
