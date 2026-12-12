@@ -1238,6 +1238,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'bubble_particle_color': [195, 226, 255, 210],
                                     'bubble_particle_glow_intensity': 0.9,
                                     'bubble_particle_glow_reactivity': 1.35,
+                                    'bubble_particle_glow_brightness': 1.0,
                                     'bubble_particle_glow_spread': 1.0,
                                     'bubble_particle_glow_release_ms': 160,
                                     'bubble_small_count': 44,

@@ -40,6 +40,7 @@ def _parameters(**overrides) -> dict:
         "bubble_gradient_dark": (30, 40, 60, 255), "bubble_outline_color": (255, 255, 255, 255),
         "bubble_specular_color": (255, 255, 255, 255), "bubble_pop_color": (255, 255, 255, 255),
         "rainbow_enabled": True, "rainbow_speed": 0.7, "bubble_particle_glow_spread": 1.2,
+        "bubble_particle_glow_brightness": 1.0,
         "bubble_particle_color": (255, 180, 90, 255), "bubble_particle_glow": True,
         "bubble_microbubble_stream": True, "bubble_microbubble_drift": False, "bubble_particle_stream": False,
         "bubble_particle_drift": True, "bubble_big_border_width": 1.0, "bubble_small_border_width": 1.0,
@@ -201,25 +202,24 @@ def test_class_words_round_trip_into_the_shader_block_without_unsigned_or_stride
 
 # ------------------------------------------------------------------------------------------------- the sources
 
-def test_every_member_of_every_pass_has_exactly_one_source():
+@pytest.mark.parametrize("bright", [False, True])
+def test_every_member_of_every_pass_has_exactly_one_source(bright):
     from core.visualizer_engine import bubble_native_schema as schema_module
     from rendering.native.mode import MODE_CORE_MEMBERS
 
     presentation = _presentation()
-    settings = _settings(_logical(), presentation, _card(presentation))
+    settings = _settings(_logical(bubble_particle_glow_brightness=2.5 if bright else 1.0), presentation, _card(presentation))
     record = set(schema_module.FIELD_NAMES)
     core = set(MODE_CORE_MEMBERS)
     assert not (set(settings) & record) and not (set(settings) & core) and not (record & core)
-    for filename, block in (("bubble.frag", "BubbleDraw"), ("bubble_tiles.frag", "BubbleTiles"),
-                            ("bubble_ambient_points.vert", "BubbleAmbientPoints"),
-                            ("bubble_ambient_mask.vert", "BubbleAmbientMask")):
+    stages = (("bubble.frag", "BubbleDraw"), ("bubble_tiles.frag", "BubbleTiles"),
+              ("bubble_ambient_points_bright.vert" if bright else "bubble_ambient_points.vert", "BubbleAmbientPoints"),
+              ("bubble_ambient_mask.vert", "BubbleAmbientMask"))
+    for filename, block in stages:
         members = _members(filename, block)
         assert members <= set(settings) | record | core, (filename, members - (set(settings) | record | core))
     # Every setting and every block field has a reader (the streams' fields are the streams').
-    declared = set().union(*(_members(f, b) for f, b in (("bubble.frag", "BubbleDraw"),
-                                                         ("bubble_tiles.frag", "BubbleTiles"),
-                                                         ("bubble_ambient_points.vert", "BubbleAmbientPoints"),
-                                                         ("bubble_ambient_mask.vert", "BubbleAmbientMask"))))
+    declared = set().union(*(_members(f, b) for f, b in stages))
     assert set(settings) <= declared
     streams = {"ambient_points", "ambient_point_floats", "ambient_occluders", "ambient_occluder_floats"}
     assert record - streams <= declared
@@ -237,6 +237,19 @@ def test_the_settings_follow_settings_and_the_card_only():
     assert _settings(_logical(0, bubble_ghost_alpha=0.9), presentation, card) != base
     moved = dict(card, content_rect=[v + 1.0 for v in card["content_rect"]])
     assert _settings(_logical(0), presentation, moved) != base
+
+
+def test_particle_brightness_changes_material_settings_without_changing_the_native_record():
+    from rendering.quick.visualizer.implementations.bubble import bubble_frame_values
+
+    presentation = _presentation()
+    card = _card(presentation)
+    low = _logical(bubble_particle_glow_brightness=1.4)
+    high = _logical(bubble_particle_glow_brightness=3.2)
+    low_settings, high_settings = _settings(low, presentation, card), _settings(high, presentation, card)
+    assert low_settings["uGlowBrightness"] == 1.4 and high_settings["uGlowBrightness"] == 3.2
+    assert {key for key in low_settings if low_settings[key] != high_settings[key]} == {"uGlowBrightness"}
+    assert bubble_frame_values(low) == bubble_frame_values(high)
 
 
 def test_the_ambient_target_follows_its_content_and_rests_at_the_smallest_with_the_ambience_off():
@@ -368,8 +381,8 @@ def test_the_route_draws_bubble_with_its_targets_streams_and_four_passes(monkeyp
         program = next(entry for entry in core.log if entry[0] == "program")
         assert program[1:] == (["bubble_tiles", "bubble_ambient_points", "bubble_ambient_mask", "bubble"],
                                ["bubble_tiles", "ambient"], ["ambient_points", "ambient_occluders"])
-        # The program's declaration holds the first size: nothing more is sent, at rest or for another frame.
-        assert "target_size" not in names
+        # The existing feature-variant owner declares idle targets, then commits each real size once.
+        assert names.count("target_size") == 2
         mark = len(core.log)
         route.sync(bridge=bridge, identity=identity, presentation=presentation, authority=True)
         assert [entry[0] for entry in core.log[mark:]] == ["update"]

@@ -691,6 +691,13 @@ class NativeBlocks:
                                            unread=program.get("unread", ()))
             table = json.dumps(dict(schema_table_entry(self.schema)))
             capsule = self.core.module.mode_blocks_prepare(table, declared, packs)
+            if mode == "bubble":
+                # Diagnostic member offsets must follow the same selected ambient stage as the program. The
+                # stock shape stays canonical at None; the opt-in shader fills its formerly unused padding.
+                from rendering.quick.visualizer.implementation_values import shader_block
+
+                stage = "bubble_ambient_points_bright.frag" if variant is True else "bubble_ambient_points.frag"
+                self.layouts["bubble_ambient_points"] = _std140_sizes(shader_block(stage, "BubbleAmbientPoints"))
             record_names = {field.name for field in self.schema.layout.fields}
             predicate_names = set()
             for ps in program["passes"]:

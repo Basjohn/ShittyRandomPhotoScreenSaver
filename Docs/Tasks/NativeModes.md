@@ -40,18 +40,6 @@
   statistics and eliminated suspicions `Docs/Future_Work/Native_Bubble_Parity_Investigation.md`; tools
   `Docs/Guides/Native_Bubble_Diagnostics.md`; no further tolerance widening). Layer T and the current-source replay of
   the tracked scene-fade inputs remain open.
-  - [ ] Post-port (operator, 28 Nov; much later, after the ports): more brightness headroom for Bubble's glowing
-    particles. The operator finds them capped below what bright or reactive presets want.
-    - [ ] Sweep synthetic intensity and held envelope through native pixels. The two sliders each end at 3
-      (`core/settings/visualizer_mode_settings.py:1832-1837`). `widgets/spotify_visualizer/bubble_ambient.py:286-293`
-      caps the emitted record at 6. In `widgets/spotify_visualizer/shaders/`, `bubble_ambient_points.frag:59`
-      already saturates response at 3. `bubble.frag:302-311` then compresses added light into water headroom.
-      Compare equal-colour isolated points at 0, 1, 3 and 6 and measure integrated light, core and halo.
-    - [ ] Provide opt-in brightness above the measured plateau without changing existing authored values.
-      Raising the slider maximum alone leaves the fragment clamp. Removing the clamp alone changes old loud
-      frames. Require unchanged native hashes for the existing range, unchanged envelope and particle diameter.
-    - [ ] Show the new top end on a bright preset and a reactive one, with full-resolution crops of the glow at the
-      new maximum: no clipping blocks, no colour shift and no flicker on loud passages.
   - [ ] Layer T on Vulkan (lead, Display 1): median and p90 and tick-to-publish match the Python OpenGL control; the
     tail is heavier (frames over 16.7 ms 27, 39, 27 against 11, 16, 18), all of it after rendering ends, not sync or
     recording. Evidence `.artifacts/evidence/visualizers/{bubble,spectrum}/live_check/20261120_*`,

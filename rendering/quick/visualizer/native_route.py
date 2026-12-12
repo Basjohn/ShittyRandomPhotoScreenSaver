@@ -248,7 +248,7 @@ def _bubble_target_sizes(snapshot: Any, settings: dict) -> dict:
     return {BUBBLE_AMBIENT_TARGET: (int(width), int(height)), BUBBLE_TILES_TARGET: tiles}
 
 
-def bubble_program(pack: bytes, sizes: dict) -> dict:
+def bubble_program(pack: bytes, sizes: dict, *, bright: bool = False) -> dict:
     """Bubble's program (N5.1): the tile pass (``bubble_tiles.frag``: which bubbles can reach each tile of the card's
     surface, Current_Plan.md 8.2), the ambient points and the hero-circle mask as instanced quads into the ambient
     target (two attachments), then the card's pass sampling all three (``bubble.frag``, straight alpha over as the
@@ -278,10 +278,10 @@ def bubble_program(pack: bytes, sizes: dict) -> dict:
     erase = BlendState(("add", "zero", "one_minus_src_alpha"), ("add", "zero", "one_minus_src_alpha"))
     passes = [
         ModePass("bubble_tiles", _shader_pack("bubble_tiles.frag"), "replace", target=BUBBLE_TILES_TARGET),
-        ModePass("bubble_ambient_points", _shader_pack("bubble_ambient_points.frag"), "premultiplied",
+        ModePass("bubble_ambient_points", _shader_pack("bubble_ambient_points_bright.frag" if bright else "bubble_ambient_points.frag"), "premultiplied",
                  target=BUBBLE_AMBIENT_TARGET,
                  outputs=(PassOutput(True, "premultiplied"), PassOutput(True, "additive")),
-                 geometry=PassGeometry(_shader_pack("bubble_ambient_points.vert"), topology="triangle_strip",
+                 geometry=PassGeometry(_shader_pack("bubble_ambient_points_bright.vert" if bright else "bubble_ambient_points.vert"), topology="triangle_strip",
                                        vertices=4, instance_from="ambient_points")),
         ModePass("bubble_ambient_mask", _shader_pack("bubble_ambient_mask.frag"), erase,
                  target=BUBBLE_AMBIENT_TARGET, outputs=(PassOutput(True, erase), PassOutput(True, erase)),
@@ -296,6 +296,21 @@ def bubble_program(pack: bytes, sizes: dict) -> dict:
                ModeStream("ambient_occluders", "ambient_occluders", "instance", occluders,
                           used="ambient_occluder_floats")]
     return {"passes": passes, "targets": [tiles, ambient], "streams": streams}
+
+
+def bubble_brightness_variant(snapshot: Any) -> Any:
+    from rendering.quick.visualizer.implementations.bubble import bubble_brightness_enabled
+
+    return True if bubble_brightness_enabled(snapshot.logical) else None
+
+
+def bubble_brightness_program(variant: Any) -> dict:
+    from rendering.native.program_values import mode_fragment_pack
+
+    # Existing generic feature variants declare idle targets; _ModeContent sends the actual sizes immediately.
+    return bubble_program(mode_fragment_pack("bubble"),
+                          {BUBBLE_AMBIENT_TARGET: _AMBIENT_IDLE_SIZE, BUBBLE_TILES_TARGET: (BUBBLE_TILE_WORDS, 1)},
+                          bright=variant is True)
 
 
 #: The Oscilloscope's overlay target (D14, D17): the beam's colour (RGBA8, its alpha coverage) and, under Glow, its light
@@ -783,6 +798,7 @@ GENERIC_MODE_TARGET_SIZES: dict[str, Callable[[Any, dict], dict]] = {
 #: program builder)``. The route builds the variant's program at the bind and again only when the variant changes.
 GENERIC_MODE_PROGRAM_VARIANTS: dict[str, tuple[Callable[[Any], Any], Callable[[Any], dict]]] = {
     "oscilloscope": (oscilloscope_glow, oscilloscope_program),
+    "bubble": (bubble_brightness_variant, bubble_brightness_program),
 }
 #: A generic mode with meshes and item textures of its own (N5.4, Waveform): mode id -> ``snapshot -> (key, sender)``;
 #: the sender puts them on the item when the key changes (and again when the core finds a texture lost).

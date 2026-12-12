@@ -6,6 +6,7 @@ Slice 11. Auditing only default/preset round trips cannot find this problem.
 from __future__ import annotations
 
 import ast
+import pytest
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -46,7 +47,11 @@ def test_glow_spread_is_renderer_owned_and_release_is_simulation_owned():
     assert 'bubble_particle_glow_release_ms' in _dispatch_keys()
 
 
-def test_rendered_glow_spread_reaches_the_immutable_frame_parameter_path():
+@pytest.mark.parametrize("key, authored_values", [
+    ("bubble_particle_glow_spread", (0.7, 1.3, 1.9)),
+    ("bubble_particle_glow_brightness", (1.2, 2.3, 3.7)),
+])
+def test_rendered_particle_material_control_reaches_the_immutable_frame_parameter_path(key, authored_values):
     from widgets.spotify_visualizer.config_applier import (
         _apply_spec_controls, spec_mode_parameters,
     )
@@ -58,7 +63,9 @@ def test_rendered_glow_spread_reaches_the_immutable_frame_parameter_path():
     # This is the production presentation applier and the exact production
     # immutable-frame parameter extractor, not a synthetic substitute for them.
     _apply_spec_controls(owner, dict(defaults), logical=False)
-    for authored in (0.6, 1.0, 2.0):
-        _apply_spec_controls(owner, {'bubble_particle_glow_spread': authored}, logical=False)
+    assert spec.control(key) in spec.presentation_controls()
+    assert spec.control(key) not in spec.logical_controls()
+    for authored in authored_values:
+        _apply_spec_controls(owner, {key: authored}, logical=False)
         params = spec_mode_parameters(owner, spec.mode_id)
-        assert float(parameter(params, 'bubble_particle_glow_spread')) == authored
+        assert float(parameter(params, key)) == authored

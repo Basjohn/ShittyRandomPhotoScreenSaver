@@ -97,7 +97,7 @@ def _slot_bytes() -> int:
 def _shader_text(filename: str) -> str:
     from widgets.spotify_visualizer import shaders
 
-    return (Path(shaders.__file__).resolve().parent / filename).read_text(encoding="utf-8")
+    return shaders.compose_shader_source(Path(shaders.__file__).resolve().parent / filename)
 
 
 def _control_pack(filename: str, line: str, replacement: str, *more: tuple[str, str]) -> bytes:
@@ -161,10 +161,10 @@ def _stage_pack(name: str) -> bytes:
         _STAGE_PACKS[name] = _control_pack("bubble.frag", *pairs[0], *pairs[1:])
     return _STAGE_PACKS[name]
 #: The settings only the ambient points' pass reads (``bubble_ambient_settings_values``).
-_POINTS_ONLY_SETTINGS = frozenset({"uTexelScale", "uSpriteScale", "uGlowSpread", "uMicroColor", "uParticleColor"})
+_POINTS_ONLY_SETTINGS = frozenset({"uTexelScale", "uSpriteScale", "uGlowSpread", "uGlowBrightness", "uMicroColor", "uParticleColor"})
 
 
-def program(sizes: dict) -> dict:
+def program(sizes: dict, *, bright: bool = False) -> dict:
     """Bubble's program as the route builds it (``native_route.bubble_program``), with the active control's change
     (or the cost round's variant)."""
     import dataclasses
@@ -177,10 +177,11 @@ def program(sizes: dict) -> dict:
         pack = _control_pack("bubble.frag", _RATIO_LINE, _RATIO_WHOLE)
     if _VARIANT["name"] in STAGE_VARIANTS:
         pack = _stage_pack(_VARIANT["name"])
-    built = native_route.bubble_program(pack, sizes)
+    built = native_route.bubble_program(pack, sizes, bright=bright)
     passes = list(built["passes"])
     if base.CONTROL == "sprite_y_up":
-        flipped = _control_pack("bubble_ambient_points.frag", _SPRITE_LINE, _SPRITE_FLIPPED)
+        flipped = _control_pack("bubble_ambient_points_bright.frag" if bright else "bubble_ambient_points.frag",
+                                _SPRITE_LINE, _SPRITE_FLIPPED)
         passes = [dataclasses.replace(p, pack=flipped) if p.name == "bubble_ambient_points" else p for p in passes]
     if base.CONTROL == "mask_dropped" or _VARIANT["name"] == "no_mask":
         passes = [p for p in passes if p.name != "bubble_ambient_mask"]
@@ -211,7 +212,7 @@ def program_item(mode, entry: dict, dpr: float, first: bool) -> None:
         settings = {k: v for k, v in settings.items() if k not in _POINTS_ONLY_SETTINGS}
     sizes = sizes_at(entry, dpr)
     if first:
-        built = program(sizes)
+        built = program(sizes, bright=entry.get("variant") is True)
         mode.program(built["passes"], settings, targets=built["targets"], streams=built["streams"])
     else:
         mode.settings(settings)

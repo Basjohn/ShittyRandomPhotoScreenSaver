@@ -33,3 +33,40 @@ C and its change-type table). This section names only Bubble's own tools for eac
 For an optimization investigation, capture a matched before/after pair. These are not GPU benchmarks and do not replace
 the guide's recorded-music layers, exact logical fidelity, independent performance/reactivity measurement and live operator
 acceptance.
+
+## Ambient particle brightness
+
+`tools/bubble_particle_brightness_probe.py` isolates the ambient points on the native route and reads both the
+RGBA16F `ambient.light` attachment and the final opaque-water pixels. The direct record sweep at 0, 1, 3 and 6
+separates radiance amplitude from halo footprint: the accepted fragment response reaches its ceiling at 3, while
+the existing vertex footprint still grows up to 6. Increasing integrated light alone therefore does not establish
+more core brightness. The production emitter's held-envelope sweep is measured separately.
+
+Glow Brightness is a presentation-only radiance multiplier, independent of Glow Intensity, Glow Reactivity and
+Glow Spread. Its 1x setting selects the original packs, settings keys and uniform layout; higher settings up to
+4x select an explicit ambient-points program variant whose extra material input multiplies emitted light after
+the original response and opacity. Both variants include the same stage bodies, and the stock baked packs remain
+byte-identical. The authored glow switch and gain select the variant: quiet and zero-emission samples keep an
+enabled boosted program; interior gain edits only update its settings. Disabled glow uses the original program
+even with a retained higher gain. Only crossing this boundary replaces the program through the existing feature
+variant owner. No point record, envelope dynamics, size or vertex footprint changes. The water's existing hue-preserving
+headroom compression still bounds final brightness; a particle colour with a full-intensity channel cannot gain
+unlimited visible core light while retaining that hue.
+
+Evidence `.artifacts/evidence/visualizers/bubble/brightness/20261212_review/` holds before/after native hash
+comparisons and unscaled crops for the bright Champagne Piss and reactive Deep Sea Abyss presets. Preset files
+are read only; the probe enables ambient glow in its private input when a bright preset has it disabled. The
+square capture host contains the Studio's baseline 1.5-aspect card (512 by 341 content for a 512-square host),
+so its lower black backing is expected. Radiance and visible core/halo metrics use the actual content dimensions.
+Paired held-loud rest/subpixel-walk/rest captures bound stability without changing the production audio envelope.
+`--roundtrip` captures unity, boost, interior gain, quiet, loud, disabled glow with retained gain, and unity on the
+same native item; it asserts program call counts and exact returned unity pixels and writes replayable deliveries.
+The delivery stream records the actual boosted-to-original `null` edge; an all-original stream keeps its prior
+encoding. Canonical Layer L remains an exact comparison with the published references, without gain filtering.
+
+The final Windows NVIDIA source proof retained 80/80 original default frame hashes across OpenGL and Vulkan;
+the canonical `human_heavy1` Layer L input digests and 5,455 Vulkan Layer P frames remained exact. In the held
+loud one-texel walk, raw integrated light varied by 0.139% at both 1x and 4x; the coverage attachments were identical
+and each six-frame rest block was hash-identical. Final above-water integrated-light variation at 4x was 0.071%
+on dark water and 0.100% on bright water (1x: 0.134% and 0.181%). These bound this controlled probe, separately
+from production audio dynamics. `20261212_review/final_*` contains the paired crops and measured reports.

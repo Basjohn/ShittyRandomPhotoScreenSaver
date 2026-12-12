@@ -101,7 +101,7 @@ Match conditions for comparisons and disclose missing counters.
   investigations in [Studio latency](Docs/Tasks/StudioLatency.md). Standalone Settings cadence is on hold.
   Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **9 — Studio controls and acceptance.** [Resolve Studio controls and mode configuration](Docs/Tasks/Controls.md).
-  Cover Bubble [brightness](Docs/Tasks/NativeModes.md) in the existing spec and Studio bucket map. In parallel, [Accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first.
+  In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first.
 - [ ] **8 — Optimisation.** [Attribute Vulkan frame cost and remove redundant work](Docs/Tasks/Performance.md).
   Prioritise shared Vulkan work (8.V and 8.0) alongside controls. Retain Waveform (8.W), Extruded Bubble
   (8.4), then Neon Lake (8.3) for mode-specific work

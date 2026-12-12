@@ -224,13 +224,23 @@ def bubble_ambient_settings_values(logical, layout: QuickBubbleLayout, dpr: floa
     """The ambient points' block (``BubbleAmbientPoints``) from Settings and the card, as the Python renderer passes it
     to its ambient pass (read only while the layer draws: a frame of the ambience's Settings carries these)."""
     parameters = _bubble_frame(logical).parameters
-    return {
+    values = {
         "uTexelScale": ambient_target_size(layout.content_rect, dpr)[2],
         "uSpriteScale": ambient_sprite_scale(layout.effect_scale),
         "uGlowSpread": float(parameter(parameters, "bubble_particle_glow_spread")),
         "uMicroColor": tuple(rgba(parameter(parameters, "bubble_outline_color"))),
         "uParticleColor": tuple(rgba(parameter(parameters, "bubble_particle_color"))),
     }
+    if bubble_brightness_enabled(logical):
+        values["uGlowBrightness"] = float(parameter(parameters, "bubble_particle_glow_brightness"))
+    return values
+
+
+def bubble_brightness_enabled(logical) -> bool:
+    """Stable authored selection: quiet and zero-emission frames cannot rebuild an enabled boosted program."""
+    frame = _bubble_frame(logical)
+    return (bool(parameter(frame.parameters, "bubble_particle_glow"))
+            and float(parameter(frame.parameters, "bubble_particle_glow_brightness")) > 1.0)
 
 
 def bubble_settings_values(logical, layout: QuickBubbleLayout, dpr: float) -> dict[str, object]:
