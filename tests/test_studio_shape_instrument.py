@@ -678,6 +678,28 @@ def test_the_pointer_drags_adds_and_removes_nodes_on_the_real_canvas(studio, mod
     assert len(_nodes(controller, prop_id)) == low and store.commits == commits
 
 
+def _open_popups(surface) -> list:
+    """The popups showing in the window's overlay (a tooltip counts: its fade out is over when it is not visible)."""
+    found = []
+    for item in surface.window.contentItem().childItems():
+        if item.metaObject().className() == "QQuickOverlay":
+            found += [child for child in item.childItems() if child.isVisible()]
+    return found
+
+
+def _settle_popups(surface, what: str, deadline: float = 30.0) -> None:
+    """Pump until no popup shows in the overlay. A popup that closes on a press outside takes that press itself, so a
+    press sent while one shows never reaches the item under the pointer (a slider's tooltip, opened by the hover the
+    scene synthesises where the last pointer position ended up, does this)."""
+    import time
+    end = time.perf_counter() + deadline
+    while _open_popups(surface):
+        if time.perf_counter() > end:
+            raise AssertionError(f"a popup still showed {deadline:.0f} s after {what}")
+        surface.pump()
+        time.sleep(0.004)
+
+
 @pytest.mark.parametrize("mode,prop_id", INSTRUMENTS)
 def test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press(studio, mode, prop_id):
     """1B.4 side defect: nodes were hit first, so a lane's strength diamond under a curve node could not be grabbed.
@@ -703,6 +725,8 @@ def test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press(
              if abs(node_point(row, i)[0] - centre[0]) < 0.5 and abs(node_point(row, i)[1] - centre[1]) < 0.5]
     assert under, "the test could not place a node over the diamond"
     pointer = Pointer(surface, well)
+    pointer.hover(centre[0], centre[1])                     # the pointer arrives first, as a user's does
+    _settle_popups(surface, "the pointer arrived on the canvas")
     for offset, part in ((3.0, "strength"), (-3.0, "node"), (0.0, "node")):
         pointer.press(centre[0], centre[1] + offset)
         assert row.property("dragPart") == part, (offset, row.property("dragPart"))
