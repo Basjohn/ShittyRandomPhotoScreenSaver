@@ -115,6 +115,19 @@ def test_the_plan_refuses_late_steps_hidden_desktop_grabs_and_unknown_settings()
             plan(*argv)
 
 
+
+def test_a_mode_setting_without_the_mode_prefix_is_refused_too():
+    """A mode whose spec keys carry another prefix (Oscilloscope's ``osc_``): written as a plain setting, the mode's
+    activation replaced it while the run said applied. The case is derived from the spec, no preset value read."""
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+    from core.settings.visualizer_mode_settings import require_mode_settings
+
+    mode, key = next((mode, control.key) for mode in VISUALIZER_MODE_IDS
+                     for control in require_mode_settings(mode).controls if not control.key.startswith(f"{mode}_"))
+    with pytest.raises(d1_run.Refusal, match="--viz-set"):
+        d1_run.check_plan(d1_run.parse_args(["--display", "1", "--seconds", "20", "--mode", mode,
+                                             "--setting", f"widgets.spotify_visualizer.{key}=1"]))
+
 # -- two displays, the second always invisible (1C.2) -------------------------------------------------------------------
 
 def test_a_step_can_name_the_always_invisible_display_and_only_with_in_process_input_or_a_grab():

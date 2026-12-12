@@ -43,22 +43,32 @@ def test_a_run_with_no_named_profile_copies_the_frozen_set_and_never_the_operato
     assert manager.get("sources.folders") == fixture["snapshot"]["sources"]["folders"]
 
 
-def test_the_modes_frozen_visualizer_set_is_its_custom_snapshot_with_overrides_on_top(tmp_path, operator_profile):
+def test_the_modes_frozen_visualizer_set_is_its_custom_snapshot_with_overrides_on_top(tmp_path, operator_profile,
+                                                                                     monkeypatch):
+    """The frozen set reaches the run, not a curated slot that happens to match it: one frozen flag is forced to each
+    value in turn (one of the two differs from whatever a preset holds), and a ``--set`` key wins over the set."""
+    import tests._visualizer_frozen_settings as frozen_owner
     from core.settings.visualizer_presets import (
         VISUALIZER_CUSTOM_STORAGE_KEY, get_custom_preset_index, resolve_visualizer_activation_payload,
     )
 
-    frozen = live.frozen_profile_overrides(MODE)
-    key = next(k for k, v in sorted(frozen.items()) if isinstance(v, bool))
-    root = live._prepare_profile(tmp_path / "run", MODE, None, {key: not frozen[key]})
-    manager = _visualizer(root)
-    section = manager.get("widgets.spotify_visualizer")
-    assert section[f"preset_{MODE}"] == get_custom_preset_index(MODE)
-    resolved = resolve_visualizer_activation_payload(section, mode=MODE).resolved_config
-    assert resolved[key] == (not frozen[key])
-    differing = {k for k, v in frozen.items() if k != key and resolved.get(k) != v}
-    assert not differing, sorted(differing)[:10]
-    assert MODE in (manager.get(VISUALIZER_CUSTOM_STORAGE_KEY) or {})
+    real = frozen_owner.frozen_visualizer_settings
+    flags = [k for k, v in sorted(live.frozen_profile_overrides(MODE).items()) if isinstance(v, bool)]
+    forced, overridden = flags[0], flags[1]
+    for value in (True, False):
+        monkeypatch.setattr(frozen_owner, "frozen_visualizer_settings",
+                            lambda mode, value=value: {**real(mode), forced: value})
+        frozen = live.frozen_profile_overrides(MODE)
+        root = live._prepare_profile(tmp_path / f"run_{value}", MODE, None, {overridden: not frozen[overridden]})
+        manager = _visualizer(root)
+        section = manager.get("widgets.spotify_visualizer")
+        assert section[f"preset_{MODE}"] == get_custom_preset_index(MODE)
+        resolved = resolve_visualizer_activation_payload(section, mode=MODE).resolved_config
+        assert resolved[forced] is value
+        assert resolved[overridden] == (not frozen[overridden])
+        differing = {k for k, v in frozen.items() if k != overridden and resolved.get(k) != v}
+        assert not differing, sorted(differing)[:10]
+        assert (manager.get(VISUALIZER_CUSTOM_STORAGE_KEY) or {})[MODE][forced] is value
 
 
 def test_an_explicit_preset_takes_the_curated_slot_without_the_frozen_overlay(tmp_path, operator_profile):

@@ -483,10 +483,17 @@ def check_plan(args) -> None:
     if args.crop and not any(step.kind in ("grab", "screen") for step in args.step):
         raise Refusal("--crop needs a grab or screen step")
     application = ENTRIES[args.entry][1]
+    # The running mode's own settings, from its spec: Spectrum's carry no ``spectrum_`` prefix (``bar_count``).
+    mode_keys: set[str] = set()
+    if args.mode:
+        from core.settings.visualizer_mode_settings import require_mode_settings
+        mode_keys = {control.key for control in require_mode_settings(args.mode).controls}
     for key, _value in args.setting:
         if setting_target(key, application) is None:
             raise Refusal(f"--setting {key}: not a persisted setting of {application} (nor a member of one)")
-        if key.startswith("widgets.spotify_visualizer.") and args.mode and key.split(".")[-1].startswith(f"{args.mode}_"):
+        leaf = key.split(".")[-1]
+        if key.startswith("widgets.spotify_visualizer.") and args.mode and (leaf.startswith(f"{args.mode}_")
+                                                                             or leaf in mode_keys):
             raise Refusal(f"--setting {key}: a {args.mode} mode setting goes through --viz-set (the curated preset "
                           "would overwrite it at activation)")
 
