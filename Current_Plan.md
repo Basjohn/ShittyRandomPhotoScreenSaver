@@ -639,11 +639,6 @@ Checklist
 
 ### Item 6. Hygiene
 
-#### Full chunked run of 7 Dec (the first since 29 Nov): reds left
-
-- Log: `logs/pytest_chunked/20261207_064206_e4f7a86f/`. Every other red is fixed: stale tests, R-278, and the census
-  type guard.
-
 #### Settings persistence: remaining defects and validation
 
 - Current authority, owner split, migration/recovery and regression bar:
@@ -764,8 +759,6 @@ Checklist
   conventions).
 - Order: section 1's Order is the only global order. N0 to N3 are done but for their leftovers; the boxes below sit in
   their tracks (modes, background, primitives), and a track's own listing is not a schedule.
-- Status: the Vulkan-native core and the flip to Vulkan as the default are done (operator, 29 Nov); the boxes below
-  are residuals, open ports and primitives.
 
 #### Standing rules of this item (not boxes)
 
@@ -1124,10 +1117,6 @@ Checklist
   (`gl_DrawID`, `gl_BaseInstance`, `gl_BaseVertex`) replaces a draw per batch; the port records which backends report
   the feature (D3D11 is not stated).
 
-- Bubble's tile optimisation and operator-profile 4K baseline are done (native Vulkan audit H7). Any later measured
-  Bubble offender follows section 1's optimisation gates; do not repeat the superseded pre-tile baseline/blanket
-  matrix. Extruded Bubble's independent remaining cost and optics work is 8.4.
-
 **Open work**
 
 - [ ] N5.1 Oscilloscope (registered on the route and offered on Vulkan). Python oracle:
@@ -1220,8 +1209,7 @@ Checklist
     `extruded_spectrum/orbit_save/20261129_after_*`.
 - [ ] N5.3 Extruded Spectrum and Sphere (meshes, lighting, N4.j's backdrop environment, N4.l's silhouette
   shadows; neither uses bloom; no compute). Both are native and registered on Vulkan; the Python renderers stay until
-  the modes' flip. Sphere's earlier 2713 of 2776
-  is gone on Display 1 (step 4: 4803 draws of 4805 publishes on Vulkan).
+  the modes' flip.
   - **Strictness (operator, 28 Nov):** lower for this port; see the proof guide's section 5, "Lower strictness for the
     last three ports". Match within reason, then improve fidelity and reactivity freely or keep a good baseline; never
     incomplete or broken. Extruded Spectrum's reactivity follows Spectrum's and keeps full weight.
@@ -1238,8 +1226,6 @@ Checklist
 
 **Context**
 
-- The background family (presenter, backdrop, all 28 transitions, N5.2a to N5.2h) is native on both APIs and its
-  Python route is deleted; the N5.2d, N5.2f and N5.2g designs are in git history and the R-252 / R-253 entries.
 - Standing rules from them: indirect draw needs no cull fallback (core Vulkan 1.0 and OpenGL 4.0; the core refuses
   with its reason if a device lacks it); D5.2 stands, so the core's output reaches the window as a texture and Qt's
   composite of the kept surface is the architecture's fixed share (about 0.030 ms at 4K, owner `composite.cpp`), named
@@ -1661,22 +1647,14 @@ Checklist
 
 **Context**
 
-- Settings control alignment rule (landed 5 Dec): every combo box and spin box sits left-aligned in its row like the
-  other controls, and each combo box is as wide as its longest item plus a small style padding, never clipped and
-  never oversized. One rule in the shared styled controls, not per tab; check every tab and the Studio at 100 % and
-  150 % DPI on full-resolution crops.
-- Reference: `tools/settings_border_experiment.py --controls` reruns the Settings capture (evidence
+- Settings control alignment rule (landed 5 Dec): every combo box and spin box sits left-aligned in its row, and each
+  combo box is as wide as its longest item plus a small style padding, never clipped, never oversized. One rule in the
+  shared styled controls, not per tab (no per-tab width constants, no minimum widths pinned in tests); the width follows
+  the model, with no timer or poll. Check every tab and the Studio at 100 % and 150 % DPI on full-resolution crops.
+  Reference: `tools/settings_border_experiment.py --controls` (evidence
   `.artifacts/evidence/settings/control_alignment/`); tests `tests/test_control_alignment.py`,
-  `tests/test_spin_columns.py`, `tests/test_studio_control_alignment.py`.
-
-- Dispatch gate (lead, 4 Dec): runs are the offscreen capture tool (seconds per page, stills only, no visible
-  window) and the focused tests a grep of the changed shared-control names finds. Later use: the tool gains a
-  page argument if it lacks one, so the same command is the before/after for any later control change. Cannot
-  judge: the Studio (QML) from the QWidget dialog capture (its own offscreen recipe, or reported as not covered),
-  and a popup's own width (a combo's list). Everyday check: the capture at 100 % and 150 %. Debt guard: one rule
-  in the shared styled controls, no per-tab width constants, no minimum widths pinned in tests, no layout change
-  to rows or labels. Pre-mortem: "width from the longest item" computed once at build time is wrong for combos
-  filled later (fonts, monitors, presets), so the rule must follow the model, without a timer or a poll.
+  `tests/test_spin_columns.py`, `tests/test_studio_control_alignment.py`. The offscreen capture cannot judge the Studio
+  (QML) or a popup's own width.
 
 - Backdrop rule (operator, 5 Dec): "Varied backgrounds for tests should use one of my wallpapers or two for light and
   dark, this is the same request made about the visualizer recording tool". Captures use a dark and a bright
@@ -1686,18 +1664,16 @@ Checklist
   judge value properly." Before/after captures sit over a varied backdrop (several hues and light and dark regions
   behind the window), never a flat colour, on at least one light and one dark theme; text contrast on the cards and
   controls is measured before and after so legibility is shown, not asserted.
-- Studio material density (operator, 5 Dec: "make the materialed areas about 30% less dense in material."): one
-  source, `MATERIAL_DENSITY = 0.70` in `ui/studio/theme.py`, for cards, controls, toolbar and title bar; the window
-  surface and opaque themes are untouched and the readable-alpha checks still run after it, so a theme whose text
-  needs a denser card keeps it. The cards, controls and header zone stay the most legible surfaces of the window.
-  Baseline: lowest text contrast 5.9 over white, black, red and blue backdrops on a light and a dark theme;
-  `.artifacts/evidence/studio/material_density/`; `tools/studio_material_capture.py` reruns it offscreen.
+- Studio material density (operator, 5 Dec: "make the materialed areas about 30% less dense in material."):
+  `MATERIAL_DENSITY = 0.70` in `ui/studio/theme.py` for cards, controls, toolbar and title bar; the window surface and
+  opaque themes are untouched and the readable-alpha checks still run after it. Rerun with
+  `tools/studio_material_capture.py` offscreen (`.artifacts/evidence/studio/material_density/`; lowest text contrast
+  5.9).
 - Studio test rules: a change to a Studio commit route runs the Studio drag, lifecycle and view files before merge,
   not only the new route's own tests. A run brief for the Studio test set must say the tests keep their own windows
   off screen and the environment is not to be changed (Qt's offscreen platform puts the native path on the software
   renderer and fails hundreds of tests that pass normally). The sphere test needs the compiled core, so it is checked
-  in the main checkout, not a worktree. Baseline of 5 Dec: the whole Studio set, each of the 59 files in its own
-  process, 1201 tests pass and every process exits.
+  in the main checkout, not a worktree.
 
 **Open work**
 
@@ -1753,7 +1729,7 @@ Checklist
   is absent, never a silent black. It is evidence presentation, not a pixel golden.
 
 - [ ] Bubble: outline thickness for the big and the small bubbles, each with a scaling control, in Bubble's Settings
-  and Studio (today only Outline Colour exists; the 22 Nov +0.25 px tweak is fixed in code).
+  and Studio (today only Outline Colour exists).
 - [ ] Guided Setup: the Ready summary lists the Borderless choice beside the other choices.
 - [ ] Guided Setup: the step label "Interaction" names both choices on its page (for example "Interaction and
   Borders").
