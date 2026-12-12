@@ -457,6 +457,10 @@ class WeatherPresentationModel(QObject):
     def is_active(self) -> bool:
         return self._active and not self._retired
 
+    def _admission_settled(self) -> bool:
+        """Whether the model shows a loaded state (content, empty or error), not its initial loading one: the admission stops the provider at the first such state (``ProviderWorkSuspension.admitted``)."""
+        return self._snapshot.view_state != "loading"
+
     def set_presentation_covered(self, covered: bool) -> bool:
         """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
         provider's cadence stops while suspended and refreshes once at resume if one fell due
@@ -486,7 +490,9 @@ class WeatherPresentationModel(QObject):
         if not service.start(immediate_refresh_on_miss=False):
             self.on_weather_error("Weather runtime service failed to start")
             return
-        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
+        self._work_suspension.admitted(
+            self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired, settled=self._admission_settled
+        )
 
     def retire(self) -> None:
         if self._retired:

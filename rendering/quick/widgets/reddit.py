@@ -546,6 +546,10 @@ class RedditPresentationModel(QObject):
             raise RuntimeError("cannot replace the active Reddit runtime service")
         self._runtime_service = runtime_service
 
+    def _admission_settled(self) -> bool:
+        """Whether the model shows a loaded state (content, empty or error), not its initial loading one: the admission stops the provider at the first such state (``ProviderWorkSuspension.admitted``)."""
+        return self._snapshot.view_state != "loading"
+
     def set_presentation_covered(self, covered: bool) -> bool:
         """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
         provider's cadence stops while suspended and refreshes once at resume if one fell due
@@ -572,7 +576,9 @@ class RedditPresentationModel(QObject):
             self._active = False
             service.detach_consumer(self)
             raise RuntimeError("Reddit runtime service failed to start")
-        self._work_suspension.admitted(self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired)
+        self._work_suspension.admitted(
+            self._runtime_service, self.stateChanged, active=lambda: self._active and not self._retired, settled=self._admission_settled
+        )
 
     def retire(self) -> None:
         if self._retired:

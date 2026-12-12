@@ -686,55 +686,106 @@ class _Counting:
         return True
 
 
-def test_a_family_admitted_while_suspended_stops_at_its_first_content_and_starts_at_the_lift():
-    suspension, service, signal, active = ProviderWorkSuspension("Test"), _Counting(), _Signal(), [True]
+class _Model:
+    """A model's states as the families name them: ``loading`` (initial), ``refreshing`` (a flag over whatever is
+    shown), then a loaded state (``ready``, ``empty``, ``error``)."""
+
+    LOADED = ("ready", "empty", "error")
+
+    def __init__(self) -> None:
+        self.state, self.refreshing, self.signal, self.active = "loading", False, _Signal(), True
+
+    def settled(self) -> bool:
+        return self.state in self.LOADED
+
+    def set(self, state: str | None = None, *, refreshing: bool | None = None) -> None:
+        self.state = state or self.state
+        self.refreshing = self.refreshing if refreshing is None else refreshing
+        self.signal.emit()
+
+
+def _admit(model: _Model, service: _Counting, *, settled=None) -> ProviderWorkSuspension:
+    suspension = ProviderWorkSuspension("Test")
     suspension.apply(True, service, active=False)                           # bound onto a suspended display
-    assert suspension.admitted(service, signal, active=lambda: active[0]) is True
+    suspension.admitted(service, model.signal, active=lambda: model.active,
+                        settled=settled or model.settled)
+    return suspension
+
+
+@pytest.mark.parametrize("loaded", _Model.LOADED)
+def test_a_family_admitted_while_suspended_stops_only_after_its_loaded_state_and_starts_at_the_lift(loaded):
+    service, model = _Counting(), _Model()
+    suspension = _admit(model, service)
     assert service.calls == []                                              # it renders: the admission runs it
-    signal.emit()                                                           # its first accepted content
-    assert service.calls == ["stop"] and signal.slots == []
-    signal.emit()
+    model.set(refreshing=True)                                              # a refreshing flag over loading
+    model.set("loading", refreshing=False)                                  # a loading state again
+    assert service.calls == [] and model.signal.slots                       # neither counts: still running
+    model.set(loaded)                                                       # the content-bearing state
+    assert service.calls == ["stop"] and model.signal.slots == []
+    model.set(loaded, refreshing=True)
     assert service.calls == ["stop"]                                        # once
     suspension.apply(False, service, active=True)
     assert service.calls == ["stop", "start"]
 
 
+def test_a_refresh_after_content_does_not_stop_a_second_time_nor_before_the_content():
+    service, model = _Counting(), _Model()
+    _admit(model, service)
+    model.set("ready")
+    model.set("ready", refreshing=True)
+    model.set("ready", refreshing=False)
+    assert service.calls == ["stop"]
+
+
+def test_negative_control_the_first_state_change_rule_stops_at_the_refreshing_flag():
+    """The superseded rule (stop at the first change) stops a family still showing its loading placeholder: the
+    widget would keep it until the lift. Same scenario, every state counted as settled."""
+    service, model = _Counting(), _Model()
+    _admit(model, service, settled=lambda: True)
+    model.set(refreshing=True)                                              # refreshing first
+    assert service.calls == ["stop"] and model.state == "loading"           # stopped with no content shown
+
+
 def test_admission_on_an_unsuspended_display_waits_for_nothing():
-    suspension, service, signal = ProviderWorkSuspension("Test"), _Counting(), _Signal()
-    assert suspension.admitted(service, signal, active=lambda: True) is False
-    assert signal.slots == []
+    suspension, service, model = ProviderWorkSuspension("Test"), _Counting(), _Model()
+    assert suspension.admitted(service, model.signal, active=lambda: True, settled=model.settled) is False
+    assert model.signal.slots == []
 
 
-def test_a_lift_or_a_retirement_before_the_first_content_cancels_the_stop():
-    suspension, service, signal, active = ProviderWorkSuspension("Test"), _Counting(), _Signal(), [True]
-    suspension.apply(True, service, active=False)
-    suspension.admitted(service, signal, active=lambda: active[0])
+def test_a_lift_or_a_retirement_before_the_loaded_state_cancels_the_stop():
+    service, model = _Counting(), _Model()
+    suspension = _admit(model, service)
     suspension.apply(False, service, active=True)                           # lifted first: the family just runs
-    assert signal.slots == [] and service.calls == []
+    assert model.signal.slots == [] and service.calls == []
+    model.set("ready")
+    assert service.calls == []
+    model.state = "loading"
     suspension.apply(True, service, active=False)
-    suspension.admitted(service, signal, active=lambda: active[0])
-    active[0] = False                                                       # retired before its content
-    signal.emit()
+    suspension.admitted(service, model.signal, active=lambda: model.active, settled=model.settled)
+    model.active = False                                                    # retired before its content
+    model.set("ready")
     assert service.calls == []
 
 
 def test_negative_control_without_the_admission_a_suspended_family_keeps_running():
-    suspension, service, signal = ProviderWorkSuspension("Test"), _Counting(), _Signal()
+    suspension, service, model = ProviderWorkSuspension("Test"), _Counting(), _Model()
     suspension.apply(True, service, active=False)                           # the cover edge arrives before activation
-    signal.emit()                                                           # content arrives; nothing stops it
+    model.set("ready")                                                      # content arrives; nothing stops it
     suspension.apply(False, service, active=True)
     assert service.calls == []                                              # it was never stopped: ran until the edge
 
 
-@pytest.mark.parametrize("family, attr", [
-    ("weather", "_runtime_service"), ("gmail", "_runtime_service"), ("feeds", "_runtime_service"),
-    ("reddit", "_runtime_service"), ("games_you_follow", "_runtime_service"), ("friend_pulse", "_runtime_service"),
-    ("system_stats", "_runtime_service"), ("abandonment_issues", "_runtime_service"),
-    ("achievement_pulse", "_achievement_runtime_service"),
+@pytest.mark.parametrize("family, attr, signal", [
+    ("weather", "_runtime_service", "stateChanged"), ("gmail", "_runtime_service", "stateChanged"),
+    ("feeds", "_runtime_service", "stateChanged"), ("reddit", "_runtime_service", "stateChanged"),
+    ("games_you_follow", "_runtime_service", "displayChanged"),
+    ("friend_pulse", "_runtime_service", "stateChanged"), ("system_stats", "_runtime_service", "sampleChanged"),
+    ("abandonment_issues", "_runtime_service", "stateChanged"),
+    ("achievement_pulse", "_achievement_runtime_service", "stateChanged"),
 ])
-def test_each_model_hands_its_service_to_the_admission(family, attr):
-    """Every family's activation reports its start to the suspension; without that call a family enabled while its
-    display is suspended keeps its cadence until the next edge."""
+def test_each_model_hands_its_service_signal_and_loaded_state_to_the_admission(family, attr, signal):
+    """Every family's activation reports its start to the suspension with its own change signal and its own loaded
+    state predicate; the signal must be one the model really declares."""
     import ast
 
     root = Path(__file__).resolve().parents[1]
@@ -743,4 +794,7 @@ def test_each_model_hands_its_service_to_the_admission(family, attr):
              and getattr(node.func, "attr", "") == "admitted"]
     assert len(calls) == 1
     assert ast.unparse(calls[0].args[0]) == f"self.{attr}"
-    assert ast.unparse(calls[0].args[1]) == "self.stateChanged"
+    assert ast.unparse(calls[0].args[1]) == f"self.{signal}"
+    assert {k.arg: ast.unparse(k.value) for k in calls[0].keywords}["settled"] == "self._admission_settled"
+    assert f"{signal} = Signal()" in source
+    assert "def _admission_settled(self) -> bool:" in source

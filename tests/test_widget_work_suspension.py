@@ -150,5 +150,5 @@ def test_each_provider_backed_family_binds_its_model_to_the_suspension_edge(fami
              and ast.unparse(node.args[0]) == "model.set_presentation_covered"]
     methods = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
                and node.name == "set_presentation_covered"
-               and "self._work_suspension.apply(covered, self._runtime_service" in ast.unparse(node)]
+               and f"self._work_suspension.apply(covered, self.{_SERVICE_ATTR.get(family, '_runtime_service')}" in ast.unparse(node)]
     assert len(binds) == 1 and len(methods) == 1

@@ -236,11 +236,12 @@ read of 11 Dec (file:line); recheck each before you build on it.
     activation-rule refresh with the cache's age advanced by the time spent stopped (none when still fresh). A cache
     load the stop dropped runs again and its content arrives as a content transition, never a bare swap; an
     activation fade the stop pre-empted is still owed and runs at resume.
-  - **Admitted while suspended** (step 13.5): a model activated on a suspended display starts its provider, because
-    it renders, and the provider stops at the model's first state change after that start (its first accepted
-    content), so it does not keep its cadence until the display's next edge. The next lift starts it again like any
-    other stopped provider. A lift or a repeated suspension before that content leaves it running or stops it by the
-    ordinary edge.
+  - **Admitted while suspended** (step 13.5; a Settings session's live edit included): a model activated on a
+    suspended display starts its provider, because it must show its real content, and the provider stops at the first
+    change after which the model shows a loaded state: content, empty or error (each family's `_admission_settled`).
+    An initial loading state or a refreshing flag alone does not count, and a failed fetch waits for the family's
+    error state. A lift, a repeated suspension or a retirement before that cancels the stop. The next lift starts the
+    stopped provider like any other.
 - **Not on the edge** (13.5 candidates):
   - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose.
 - **Measured** (`.artifacts/evidence/pause_owner/`; hidden D1 harness, Display 1 at 4K, `--noupdates`, main process,

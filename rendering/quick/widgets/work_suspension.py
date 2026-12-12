@@ -15,8 +15,8 @@ provider runtime binds ``ProviderWorkSuspension.apply`` through its model:
 
 Nothing is retired and no lease is released (operator, 7 Nov: the widgets underneath stay). Live Settings edits keep
 applying: appearance reprojects the accepted content locally. A family admitted while suspended starts its provider
-(it renders) and ``admitted`` stops it again at the model's first state change after that start, its first accepted
-content, so its cadence does not run until the display's next edge (step 13.5). Qt-free.
+(it renders) and ``admitted`` stops it again once the model shows a loaded state (content, empty or error; never a
+loading or refreshing one), so its cadence does not run until the display's next edge (step 13.5). Qt-free.
 """
 from __future__ import annotations
 
@@ -62,24 +62,34 @@ class ProviderWorkSuspension:
                 logger.warning("[WIDGET_WORK] %s provider did not restart at resume", self._family)
         return True
 
-    def admitted(self, service: Any, state_changed: Any, *, active: Callable[[], bool]) -> bool:
-        """The model just started ``service`` as its admission. On a suspended display the provider has no business
-        keeping its cadence until the next edge, but the family renders: the service is stopped at the model's first
-        state change after this call (``state_changed``, the model's change signal; ``active`` says whether the model
-        is still active then). Returns whether the stop is awaited."""
+    def admitted(
+        self, service: Any, changed: Any, *, active: Callable[[], bool], settled: Callable[[], bool]
+    ) -> bool:
+        """The model just started ``service`` as its admission. On a suspended display (a live edit during a Settings
+        session included) the family still renders its real content, but its provider has no business keeping its
+        cadence until the next edge: the service is stopped at the first ``changed`` signal after which ``settled()``
+        says the model shows a loaded state (content, empty or error; never its initial loading state, nor a
+        refreshing flag alone). A failed fetch settles at the family's error state. A lift, a repeated suspension or
+        a retirement before that cancels the stop. Returns whether the stop is awaited."""
 
         self._drop_admission_wait()
-        if not self._suspended or service is None or state_changed is None:
+        if not self._suspended or service is None or changed is None:
             return False
 
-        def _first_content() -> None:
+        def _on_change() -> None:
+            if not self._suspended or self._released or not active():
+                self._drop_admission_wait()
+                return
+            if not settled():
+                return
             self._drop_admission_wait()
-            if self._suspended and not self._released and active():
-                service.stop()
-                self._released = True
+            service.stop()
+            self._released = True
 
-        state_changed.connect(_first_content)
-        self._admit_connection = (state_changed, _first_content)
+        changed.connect(_on_change)
+        self._admit_connection = (changed, _on_change)
+        if settled():                       # already showing a loaded state (cache replayed synchronously)
+            _on_change()
         return True
 
     def _drop_admission_wait(self) -> None:
