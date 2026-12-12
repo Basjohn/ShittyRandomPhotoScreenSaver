@@ -64,10 +64,10 @@ git history). Visual/musical acceptance stays in `Current_Plan.md` §7.1.
 4. **Range-slider policy:** the design pack's control policy (§9) supersedes the 1 November "every pair is a range
    slider" rule for the authoring UI. Serialized `[low, high]` data is unchanged.
 5. **The Settings Custom body for Waveform** becomes the sparse Studio launcher (button + camera-save checkbox).
-6. **Opt-in Dynamic Zoom (operator request, 5 Nov)** supersedes "music never changes the lens" for that option
-   only: `WaveformDynamics` holds a sustained-level follower (2.5 s up / 4 s down) and a zoom state (1.2 s out /
-   7 s in, ±20%), frozen while `view_camera_operated`; `physical_view(zoom=)` scales the lens extents only. Off by
-   default in every preset; tests in `tests/test_waveform_dynamic_zoom.py`.
+6. **Opt-in Auto-Zoom (operator request, 5 Nov as Dynamic Zoom; one Choice since 11 Dec)** supersedes "music never
+   changes the lens" for that option only. The rule and its controls are owned under Camera below (§ Auto-Zoom);
+   `physical_view(zoom=)` scales the lens extents only, frozen while `view_camera_operated`. Off by default in every
+   preset; tests in `tests/test_waveform_dynamic_zoom.py`.
 7. **Travelling energy pulse replaces the standing elastic bend (operator, 5 Nov).** The operator judged R1/R2 motion
    "fundamentally wrong": reactions must feel like water waves, gentle but strong, always WITH the waveform's shape.
    Root cause in source: Bend inflated a fixed spatial sine the travelling ribbon slid through. Alternatives weighed
@@ -196,8 +196,9 @@ git history). Visual/musical acceptance stays in `Current_Plan.md` §7.1.
   yields); Static Height holds `STATIC_HEIGHT_LIFT` 1.5. At 1282x1005 the top sits far above every crest. A swell-gain
   bound that kept every trough clear was rejected: it cut peak kicks by up to a third. Gate:
   `tests/test_waveform_floor_first.py`.
-- **Dynamic Zoom** (opt-in, off by default): a sustained-level follower widens or narrows only the lens extents,
-  frozen while the user operates the camera.
+- **Auto-Zoom** (opt-in, Off by default; § Auto-Zoom under Camera): Follow Loudness widens or narrows only the lens
+  extents on a sustained-level follower, Follow Pulse narrows them toward the lit pulse section; both frozen while the
+  user operates the camera.
 
 Gates: `tests/test_waveform_energy_pulse.py`, `tests/test_waveform_reaction_modes.py`,
 `tests/test_waveform_pulse_coupling.py`, `tests/test_waveform_no_twitch.py`, `tests/test_waveform_trough_clearance.py`,
@@ -575,8 +576,45 @@ noise-floor Sensitivity (it reads the raw lanes ahead of the floor); its Sensiti
 These sit beside the Shape Tuner, which says *what* each source moves; these say *how* the music arrives.
 
 ### Camera (advanced, shared framed camera)
-- Camera Position (Existing: `SceneCameraPosition`), FOV, Auto Rotate with After and Speed. (The Projection
-  control was removed with Orthographic on 5 Nov 2026; Perspective is the only projection.)
+- Camera Position (Existing: `SceneCameraPosition`), FOV, Auto Rotate with After and Speed, Auto-Zoom with Zoom
+  Amount and Focus. (The Projection control was removed with Orthographic on 5 Nov 2026; Perspective is the only
+  projection.)
+
+#### Auto-Zoom (operator 11 Dec; built 12 Dec)
+One Choice, **Auto-Zoom** (`waveform_ribbon_dynamic_zoom`, Off / Follow Loudness / Follow Pulse, default Off), with
+**Zoom Amount** (`waveform_ribbon_zoom_amount`, 5-50 %, default 20 %, enabled for both options) and **Focus**
+(`waveform_ribbon_zoom_focus`, 10-100 %, default 70 %, enabled for Follow Pulse). The options are mutually exclusive by
+construction. The zoom is one logical scalar on `WaveformDynamics` (`zoom`, published on the snapshot): the lens extent
+scale `physical_view(zoom=)` applies, about the authored view's centre; the physical eye, pose and world never move.
+`core/settings/waveform_ribbon_camera.py` owns the modes, their admission and the `AutoZoom` the capture and the
+Studio pass to `advance(auto_zoom=)`.
+- **Follow Loudness** is the former Dynamic Zoom, byte for byte at the default amount: a sustained-level follower of
+  the passage (2.5 s up / 4 s down) places the target between 1 - Amount (soft or idle) and 1 + Amount (heavy
+  sustained passages) on a smoothstep, and the zoom follows it (1.2 s out / 7 s in), so single hits never pump the
+  camera.
+- **Follow Pulse** frames the lit pulse section: the published appearance field (`pulse_at`, what the rims light)
+  inside the card's visible span (`view_span`) gives the lit section (where the field is above about half its
+  in-view peak, smoothstep .25-.75 of the peak, so a section grows and shrinks continuously), its **reach** (how far
+  from the view's centre it extends, over the half view: 1 at the frame's edge) and its **lit** share (the in-view
+  peak over `ZOOM_LIT_LEVEL`). The target is 1 - Amount x lit x tanh(Focus x (1 - reach) / Amount): a section near
+  the centre draws the view in, one travelling toward the edge lets it back out, nothing lit returns it to 1. Since
+  tanh(y) <= y and Focus <= 1, the target is never below the reach: the lit section is never framed out, and Amount
+  bounds the depth softly (the tanh), so the zoom eases toward its bound rather than pinning on it. Higher Focus
+  frames the section more tightly. Two cascaded followers (`ZOOM_PULSE_EASE` each, both ways) make the zoom's speed
+  continuous, so a band born or fading changes it smoothly. Follow Pulse never widens past the authored framing (the
+  zoom stays in [1 - Amount, 1]), so it never reveals world the authored camera does not show.
+- **Unchanged:** the sustain follower runs in every option (as before), the pulse field, its dynamics and every other
+  response are only read. While the camera is operated (`view_camera_operated`) the zoom and its stage hold; switching
+  to Off eases back to 1 on the option's own followers, never a jump.
+- **Migration at the spec's single admission point:** the same key admits a stored bool (True becomes Follow Loudness,
+  False becomes Off; `auto_zoom_mode`, the Choice's normalizer), as Stream Speed's Range admits a stored scalar, so
+  stored profiles and presets keep their look without a rewrite. The camera bucket's keys are read every tick, as the
+  other camera controls are, so all three are live in Settings and the Studio; the Studio's preview orbit is not a
+  camera operation (no hold).
+- **The floor cache (8.W)** is on only while the zoom is exactly 1 (`waveform_native_schema.project`), so it stays
+  off whenever either option moves the zoom, as before.
+- Measured (12 Dec, default Preset 3, nine recorded songs back to back without a reset): see
+  `.artifacts/evidence/visualizers/waveform_ribbon/auto_zoom/`.
 
 #### Infinite floor and continuous world coverage
 
