@@ -167,10 +167,16 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - No timer, no per-frame work. If the decode path cannot give it cheaply, it is omitted.
 9. **AUTO-PAUSE (default OFF).**
    - One master toggle and three triggers, each with its minutes control shown only when the trigger is on.
-   - Time-based triggers are evaluated on the existing rotation tick (`screensaver_engine.py:1482-1505`), so no new
-     timer exists. They are accurate to one rotation interval, which is enough for minutes.
-   - Idle input uses a monotonic stamp per move, the cursor controller's pattern without its Halo condition, read at
-     the tick.
+   - Time-based triggers run on one single-shot deadline (the lead, 12 Dec, because the rotation interval reaches
+     3600 s: a trigger evaluated on the rotation tick would be late by up to an hour). One single-shot `QTimer`
+     (`ThreadManager.single_shot`) is armed at the nearest pending deadline, `started + auto_time` or
+     `last_move + auto_idle`, only while AUTO-PAUSE and at least one time trigger are on, nothing pending has fired,
+     the displays are on and Settings does not hold its pause. It is disarmed when AUTO-PAUSE or the trigger is
+     switched off, at display power off (re-armed at on), while Settings holds its pause (re-armed at its exit, with
+     the idle stamp taken there) and at cleanup. There is no rotation-tick check: one path.
+   - Idle input uses a monotonic stamp per move, the cursor controller's pattern without its Halo condition. A move only
+     stamps and never re-arms; when the timer fires it checks, and an idle deadline that has moved on is re-armed to the
+     new one, so the cost is at most one wake per idle period.
    - A display disconnection is the `screenRemoved` or topology-loss edge of the reconcile, which is Qt's own and
      works on Linux.
    - When AUTO-PAUSE is off nothing is evaluated.
@@ -262,24 +268,18 @@ read of 11 Dec (file:line); recheck each before you build on it.
   those reasons holds, else it is media Play/Pause; it never starts a pause.
 - **AUTO-PAUSE** (13.6, decision 9; `engine/auto_pause.py`, default OFF, `accessibility.pause.auto_*`): three triggers
   enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last input movement, both
-  checked on the engine's existing rotation tick (`_on_rotation_timer`); `auto_display`: a display disconnecting, on
+  on one single-shot deadline (below); `auto_display`: a display disconnecting, on
   `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float per
-  move (`pointer_moved`, from the runtime input's move handler). No timer exists; with the master switch off one store
-  read per edge is all that runs. The settings are read when evaluated (a live edit applies at once, group
+  move (`pointer_moved`, from the runtime input's move handler). With the master switch off nothing is armed and nothing is evaluated. The settings are read when evaluated (a live edit applies at once, group
   `AUTO_PAUSE_READ`). The time trigger fires once per run; the idle trigger is cleared by the next input move and re-arms
-  (decision 12); neither re-pauses on the tick after a manual resume. What ends each reason: `auto_idle` movement,
+  (decision 12); neither re-pauses after a manual resume. What ends each reason: `auto_idle` movement,
   `auto_time` and `auto_display` only a manual resume (decisions 11 and 12). The pause reads its keys from the store
   directly, as the other Accessibility readers do (`_apply_quick_dimming`, `_apply_quick_pixel_shift`): the
   `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's resumers, this box wires Space; the
-  context menu's Pause row and the overlay glyph are their own boxes. The checks ride the rotation tick, whose interval is
-  1 s to 3600 s (`IMAGE_INTERVAL_MAX_SECONDS`), so an idle or time trigger can be late by up to one picture interval (a
-  1-hour interval: up to an hour). No always-on engine tick of a minute or less exists (the usage sampler is opt-in
-  telemetry, the Clock's tick is a widget that suspends, the RSS refresh is hours): open for the lead, options: a
-  single deadline armed only while a time trigger is enabled and cancelled when off or paused (a new, demand-driven
-  timer), or accepting the lateness as documented. The rotation timer keeps running while paused (decision 2) and
-  stops only with the displays' power (no trigger can fire while the displays are off). While Settings holds its pause
-  neither time trigger runs: the idle clock restarts at the exit edge (`PauseOwner.observe`) and `auto_time` fires at
-  the first check after it. Boolean switches are read through `SettingsManager.to_bool` (a stored string "false" is
+  context menu's Pause row and the overlay glyph are their own boxes. The two time triggers run on one single-shot deadline (decision 9). The rotation timer keeps running while
+  paused (decision 2) and stops only with the displays' power; the deadline is disarmed with them. While Settings holds
+  its pause neither time trigger runs: the idle clock restarts at the exit edge (`PauseOwner.observe`), the deadline
+  re-arms there and `auto_time` fires at the first check after it. Boolean switches are read through `SettingsManager.to_bool` (a stored string "false" is
   off); the store's change connection is kept and dropped at cleanup.
 - **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`):
   text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous path, no seams), over

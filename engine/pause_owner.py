@@ -163,7 +163,11 @@ class PauseOwner:
         state = replace(self._state, display_power_on=bool(on), display_power_generation=int(generation))
         if state == self._state:
             return False
+        changed_power = state.display_power_on != self._state.display_power_on
         self._state = state
+        if changed_power:
+            for callback in tuple(self._observers):
+                callback("display_power", bool(on))
         return self._apply()
 
     def _apply(self) -> bool:

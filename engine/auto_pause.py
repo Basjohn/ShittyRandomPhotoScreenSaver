@@ -1,16 +1,21 @@
-"""AUTO-PAUSE (Current_Plan 13.6; ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decision 9): the saver pauses
-itself, through the one pause owner (``engine.pause_owner``), on one of three triggers. Default OFF.
+"""AUTO-PAUSE (Current_Plan 13.6; ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 9, 11 and 12): the
+saver pauses itself, through the one pause owner (``engine.pause_owner``), on one of three triggers. Default OFF.
 
-* ``auto_time``: N minutes after the saver started, evaluated on the engine's existing rotation tick;
-* ``auto_idle``: N minutes without input movement; movement clears it again (decision 12). The stamp is taken per move
-  (one float), the check rides the same rotation tick;
+* ``auto_time``: N minutes after the saver started;
+* ``auto_idle``: N minutes without input movement; movement clears it again (decision 12);
 * ``auto_display``: a display disconnecting, on the reconcile's ``screenRemoved`` and topology-loss edges.
 
-There is no timer here and nothing is evaluated while ``accessibility.pause.auto_enabled`` is off (a move still stamps,
-which costs one store). Each reason is cleared by a manual resume (``PauseOwner.manual_resume``, decision 11); a time
-trigger fires once per run, an idle trigger re-arms at the next movement, and no trigger re-pauses on the tick right
-after a resume. The settings are read from the store when evaluated, so a Settings edit applies at once. Qt-free; the
-clock is injectable.
+The two time triggers share ONE single-shot deadline (decision 9: the lead, 12 Dec, because the rotation interval reaches
+3600 s): ``schedule(delay_seconds, callback)`` (the engine's ``ThreadManager.single_shot``, a single-shot ``QTimer``)
+is armed at the nearest pending deadline, ``started + auto_time`` or ``last_move + auto_idle``, only while AUTO-PAUSE and
+at least one time trigger are on, nothing pending has fired, the displays are on and Settings does not hold its pause.
+A move only stamps (one float); when the timer fires it checks, and an idle deadline that has moved on is re-armed to the
+new one, so the cost is at most one wake per idle period. It is disarmed when AUTO-PAUSE or the trigger is switched off,
+at display power off (re-armed at on), while Settings holds its pause (re-armed at its exit, with the idle stamp taken
+there) and at ``close()``. Nothing is evaluated while off. Each reason is cleared by a manual resume
+(``PauseOwner.manual_resume``); a time trigger fires once per run and an idle trigger re-arms at the next movement.
+Settings are read from the store when evaluated, so an edit applies at once. Qt-free; the clock and the scheduler are
+injectable.
 """
 from __future__ import annotations
 
@@ -27,27 +32,35 @@ def _truthy(value: Any) -> bool:
 
     return SettingsManager.to_bool(value)
 
+
 logger = get_logger(__name__)
 
 _PREFIX = "accessibility.pause."
 
 
 class AutoPause:
-    def __init__(self, owner: PauseOwner, read: Callable[[str], Any], *, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        owner: PauseOwner,
+        read: Callable[[str], Any],
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        schedule: Callable[[float, Callable[[], None]], Any] | None = None,
+    ) -> None:
         self._owner = owner
         self._read = read
         self._clock = clock
+        self._schedule = schedule
         self._started = clock()
+        self._begun = False
         self._last_move = self._started
         self._time_fired = False
         self._idle_fired = False
+        self._handle: Any = None
+        self._closed = False
         owner.observe(self._on_reason_edge)
 
-    def _on_reason_edge(self, reason: str, active: bool) -> None:
-        """Settings' pause clearing restarts the idle clock at that edge (input inside the dialog never reached the saver)."""
-        if reason == PAUSE_SETTINGS_SESSION and not active:
-            self._last_move = self._clock()
-
+    # ------------------------------------------------------------------------------------------------ reading
     def _on(self, key: str) -> bool:
         try:
             return _truthy(self._read(_PREFIX + key))
@@ -57,30 +70,60 @@ class AutoPause:
     def _seconds(self, key: str) -> float:
         try:
             return max(1, int(self._read(_PREFIX + key))) * 60.0
-        except (TypeError, ValueError):
-            return float("inf")
         except Exception:
             return float("inf")
 
-    def note_move(self) -> None:
-        """One input move: the idle stamp. Movement ends the idle condition (decision 12): an idle pause clears through
-        the owner and the trigger re-arms. Nothing else is touched (``auto_time`` and ``auto_display`` stay)."""
-        self._last_move = self._clock()
-        if self._idle_fired:
-            self._idle_fired = False
-            self._owner.set_reason(PAUSE_AUTO_IDLE, False)
+    # ------------------------------------------------------------------------------------------------ the deadline
+    def _may_run(self) -> bool:
+        state = self._owner.state
+        return (not self._closed and state.display_power_on and PAUSE_SETTINGS_SESSION not in state.reasons
+                and self._on("auto_enabled"))
 
-    def on_rotation_tick(self) -> None:
-        """The existing rotation tick: the two time-based checks. Nothing is read when AUTO-PAUSE is off."""
-        if not self._on("auto_enabled"):
+    def _deadline(self) -> float | None:
+        """The nearest pending time-trigger deadline (monotonic seconds), or None when nothing is pending."""
+        deadlines = []
+        if not self._time_fired and self._on("auto_time_enabled"):
+            deadlines.append(self._started + self._seconds("auto_time_minutes"))
+        if not self._idle_fired and self._on("auto_idle_enabled"):
+            deadlines.append(self._last_move + self._seconds("auto_idle_minutes"))
+        finite = [value for value in deadlines if value != float("inf")]
+        return min(finite) if finite else None
+
+    def _cancel(self) -> None:
+        handle, self._handle = self._handle, None
+        if handle is not None:
+            try:
+                handle.cancel()
+            except Exception:
+                pass
+
+    def rearm(self) -> None:
+        """Arm the one deadline for the current state, or disarm it. Reads nothing while AUTO-PAUSE is off."""
+        self._cancel()
+        if self._schedule is None or not self._may_run():
+            return
+        deadline = self._deadline()
+        if deadline is None:
+            return
+        self._handle = self._schedule(max(0.0, deadline - self._clock()), self._on_deadline)
+
+    def begin_run(self) -> None:
+        """The engine's run starts (first call only fixes the start time): arm for the current state."""
+        if not self._begun:
+            self._begun = True
+            self._started = self._last_move = self._clock()
+        self.rearm()
+
+    def close(self) -> None:
+        """Cleanup: the timer stops and nothing arms again."""
+        self._closed = True
+        self._cancel()
+
+    def _on_deadline(self) -> None:
+        self._handle = None
+        if not self._may_run():
             return
         now = self._clock()
-        if PAUSE_SETTINGS_SESSION in self._owner.reasons:
-            # While Settings holds its pause neither time trigger runs: input inside the dialog never reaches the saver
-            # windows (the idle clock is held at now and restarts at the exit edge), and the time trigger waits and fires
-            # at the first check after the exit.
-            self._last_move = now
-            return
         if not self._time_fired and self._on("auto_time_enabled") and now - self._started >= self._seconds("auto_time_minutes"):
             self._time_fired = True
             logger.info("[AUTO_PAUSE] time trigger")
@@ -90,6 +133,30 @@ class AutoPause:
             self._idle_fired = True
             logger.info("[AUTO_PAUSE] idle trigger")
             self._owner.set_reason(PAUSE_AUTO_IDLE, True)
+        self.rearm()                    # an idle deadline that has moved on is re-armed to the new one
+
+    # ------------------------------------------------------------------------------------------------ edges
+    def _stamp(self) -> None:
+        self._last_move = self._clock()
+
+    def _on_reason_edge(self, reason: str, active: bool) -> None:
+        """The owner's edges: Settings' pause holding disarms the deadline; its clearing stamps the idle clock (input
+        inside the dialog never reached the saver) and re-arms; the displays' power does the same without the stamp."""
+        if reason == PAUSE_SETTINGS_SESSION:
+            if not active:
+                self._stamp()
+            self.rearm()
+        elif reason == "display_power":
+            self.rearm()
+
+    def note_move(self) -> None:
+        """One input move: the idle stamp, nothing else, unless an idle pause holds: movement ends that condition
+        (decision 12), the reason clears through the owner and the idle deadline arms again."""
+        self._stamp()
+        if self._idle_fired:
+            self._idle_fired = False
+            self._owner.set_reason(PAUSE_AUTO_IDLE, False)
+            self.rearm()
 
     _OFF_CLEARS = {
         "auto_enabled": (PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY),
@@ -99,12 +166,15 @@ class AutoPause:
     }
 
     def on_setting_changed(self, key: str, value: Any) -> None:
-        """A store edit: switching AUTO-PAUSE, or one trigger, off clears the auto reason it already holds, live. Other
-        reasons (a user pause) stay; the owner's own manual resume still ends the rest."""
-        if _truthy(value) or not str(key).startswith(_PREFIX):
+        """A store edit of an AUTO-PAUSE key: switching AUTO-PAUSE, or one trigger, off clears the auto reason it already
+        holds, live (a user pause stays); every edit re-arms the deadline (minutes, switches)."""
+        key = str(key)
+        if not key.startswith(_PREFIX + "auto_"):
             return
-        for reason in self._OFF_CLEARS.get(str(key)[len(_PREFIX):], ()):
-            self._owner.set_reason(reason, False)
+        if not _truthy(value) and key[len(_PREFIX):] in self._OFF_CLEARS:
+            for reason in self._OFF_CLEARS[key[len(_PREFIX):]]:
+                self._owner.set_reason(reason, False)
+        self.rearm()
 
     def on_display_lost(self) -> None:
         """A display disconnected (``screenRemoved`` or a topology-loss reconcile)."""

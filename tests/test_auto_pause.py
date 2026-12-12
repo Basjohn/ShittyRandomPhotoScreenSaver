@@ -1,6 +1,11 @@
-"""AUTO-PAUSE (Current_Plan 13.6; design decision 9): three triggers through the one pause owner, default OFF, no timer,
-nothing evaluated while off. An injected clock and injected edges prove each trigger; no real N-minute run."""
+"""AUTO-PAUSE (Current_Plan 13.6; design decisions 9, 11, 12): three triggers through the one pause owner, default OFF,
+the time triggers on ONE single-shot deadline (armed only while needed), nothing evaluated while off. An injected clock,
+an injected scheduler and injected edges prove each trigger; no real N-minute run."""
 from __future__ import annotations
+
+import pytest
+
+from types import SimpleNamespace
 
 from core.settings.default_contract import require_canonical_default
 from engine.auto_pause import AutoPause
@@ -18,23 +23,58 @@ class _Sink:
         return False
 
 
+class _Timer:
+    def __init__(self, due: float, callback) -> None:
+        self.due, self.callback, self.cancelled = due, callback, False
+
+    def cancel(self) -> bool:
+        self.cancelled = True
+        return True
+
+
 class _Rig:
-    def __init__(self, **values) -> None:
+    """The AutoPause on a manual clock and a manual single-shot scheduler: ``tick(minutes)`` moves time and fires the
+    deadlines that fall due, in order, exactly as the one timer would (no rotation tick exists any more)."""
+
+    def __init__(self, *, schedule_fires: bool = True, **values) -> None:
         self.now = 1000.0
         self.reads: list[str] = []
+        self.arms: list[float] = []
+        self.timers: list[_Timer] = []
+        self._fires = schedule_fires
         self.values = {key: require_canonical_default(f"accessibility.pause.{key}") for key in KEYS}
         self.values.update(values)
         self.owner = PauseOwner()
         self.owner.bind(_Sink())
-        self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now)
+        self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now, schedule=self._schedule)
+        self.auto.begin_run()
+
+    def _schedule(self, seconds: float, callback):
+        self.arms.append(seconds)
+        timer = _Timer(self.now + seconds, callback)
+        if self._fires:
+            self.timers.append(timer)
+        return timer
+
+    @property
+    def armed(self) -> bool:
+        return any(not timer.cancelled for timer in self.timers)
 
     def _read(self, key: str):
         self.reads.append(key)
         return self.values[key.rsplit(".", 1)[1]]
 
     def tick(self, advance_minutes: float = 0.0) -> None:
-        self.now += advance_minutes * 60.0
-        self.auto.on_rotation_tick()
+        target = self.now + advance_minutes * 60.0
+        while True:
+            due = [t for t in self.timers if not t.cancelled and t.due <= target]
+            if not due:
+                break
+            timer = min(due, key=lambda t: t.due)
+            self.now = max(self.now, timer.due)
+            timer.cancelled = True
+            timer.callback()
+        self.now = target
 
 
 def test_defaults_are_off():
@@ -50,10 +90,11 @@ def test_nothing_is_evaluated_while_off_beyond_the_master_switch():
     rig.tick(10_000)
     rig.auto.on_display_lost()
     assert rig.owner.reasons == frozenset()
-    assert set(rig.reads) == {"accessibility.pause.auto_enabled"}           # one read of the master per edge, no more
+    assert set(rig.reads) == {"accessibility.pause.auto_enabled"}           # only the master is ever read
+    assert rig.arms == []                                                   # and nothing is armed
 
 
-def test_time_trigger_fires_at_n_minutes_on_the_rotation_tick_once():
+def test_time_trigger_fires_at_n_minutes_once():
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=30)
     rig.tick(29.9)
     assert PAUSE_AUTO_TIME not in rig.owner.reasons
@@ -128,6 +169,7 @@ def test_the_settings_are_read_when_evaluated_so_an_edit_applies_at_once():
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=30)
     rig.tick(10)
     rig.values["auto_time_minutes"] = 5                                     # a live Settings edit
+    rig.auto.on_setting_changed("accessibility.pause.auto_time_minutes", 5)   # the store's signal re-arms
     rig.tick(0)
     assert PAUSE_AUTO_TIME in rig.owner.reasons
 
@@ -186,17 +228,23 @@ def test_the_topology_loss_reconcile_emits_display_lost_and_a_gain_or_no_change_
     assert same.display_lost.count == 0
 
 
-def test_the_engine_rotation_tick_runs_the_time_checks_before_anything_else():
+def test_the_rotation_tick_no_longer_carries_any_auto_pause_check():
     from engine.screensaver_engine import ScreensaverEngine
 
-    calls: list[str] = []
+    touched: list[str] = []
+
+    class _Probe:
+        def __getattr__(self, name):
+            touched.append(name)
+            raise AttributeError(name)
+
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
-    engine.auto_pause = SimpleNamespace(on_rotation_tick=lambda: calls.append("auto"))
+    engine.auto_pause = _Probe()
     try:
         ScreensaverEngine._on_rotation_timer(engine)
     except Exception:
         pass                                                                # the rest of the tick needs a live engine
-    assert calls == ["auto"]
+    assert touched == []                                                    # one path: the single-shot deadline
 
 
 def test_the_idle_clock_does_not_run_while_settings_holds_its_pause_and_restarts_at_the_exit():
@@ -326,8 +374,7 @@ def test_a_settings_session_shorter_than_the_interval_does_not_leave_a_stale_idl
 
 def test_negative_control_without_the_exit_stamp_the_short_session_pauses_early():
     rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
-    rig._owner_observers = rig.owner._observers[:]
-    rig.owner._observers.clear()                                            # the old rule: the next tick does the stamping
+    rig.auto._stamp = lambda: None                                          # the old rule: no stamp at the exit edge
     rig.tick(8)
     rig.owner.set_reason("settings_session", True)
     rig.now += 60
@@ -357,6 +404,7 @@ def test_a_historical_string_false_reads_as_off():
     rig.tick(10)
     assert rig.owner.reasons == frozenset()                                 # "false" master: off (bool("false") was True)
     rig.values["auto_enabled"] = "true"
+    rig.auto.on_setting_changed("accessibility.pause.auto_enabled", "true")
     rig.tick(0)
     assert PAUSE_AUTO_TIME in rig.owner.reasons
     rig.auto.on_setting_changed("accessibility.pause.auto_time_enabled", "false")   # an off edge arriving as a string
@@ -371,3 +419,148 @@ def test_the_paused_look_apply_answers_true_when_applied_and_false_for_a_closed_
     controller = unit.runtime.scene_controller
     controller._scene_root = None                                           # a closed admission
     assert manager._apply_quick_paused_look(unit) == [False]
+
+
+# ------------------------------------------------------------------------------ the single-shot deadline (decision 9)
+def test_a_five_minute_idle_trigger_fires_on_time_whatever_the_rotation_interval():
+    """The old path waited for the next rotation tick (up to 3600 s); the deadline fires at 5 minutes."""
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    rig.tick(4.9)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    rig.tick(0.2)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # at 5 minutes, no rotation tick involved
+
+
+def test_negative_control_without_a_deadline_the_idle_trigger_never_fires():
+    rig = _Rig(schedule_fires=False, auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    rig.tick(60)                                                            # an hour passes, no timer ever fires
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons and rig.arms == [300.0]  # armed for 5 minutes, and only that
+
+
+def test_the_deadline_is_the_nearest_of_the_two_triggers():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=30, auto_idle_enabled=True, auto_idle_minutes=5)
+    assert rig.arms == [300.0]
+    rig.tick(5)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons and PAUSE_AUTO_TIME not in rig.owner.reasons
+    assert rig.armed and rig.arms[-1] == 1500.0                             # then the time trigger's remaining 25 minutes
+    rig.tick(25)
+    assert PAUSE_AUTO_TIME in rig.owner.reasons and not rig.armed           # nothing pending: disarmed
+
+
+def test_disarmed_while_auto_pause_or_the_trigger_is_off_and_armed_when_on():
+    off = _Rig(auto_idle_enabled=True, auto_idle_minutes=5)                 # master off
+    assert not off.armed and off.arms == []
+    no_trigger = _Rig(auto_enabled=True)                                    # no time trigger on
+    assert not no_trigger.armed
+    on = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    assert on.armed                                                         # the control: armed when on
+    on.values["auto_idle_enabled"] = False
+    on.auto.on_setting_changed("accessibility.pause.auto_idle_enabled", False)
+    assert not on.armed                                                     # a live switch-off disarms
+    on.values["auto_enabled"] = False
+    on.values["auto_idle_enabled"] = True
+    on.auto.on_setting_changed("accessibility.pause.auto_idle_enabled", True)
+    assert not on.armed                                                     # trigger on but the master off
+
+
+def test_disarmed_while_settings_holds_its_pause_and_rearmed_at_its_exit():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    assert rig.armed
+    rig.owner.set_reason("settings_session", True)
+    assert not rig.armed                                                    # disarmed while Settings holds
+    rig.tick(60)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    rig.owner.set_reason("settings_session", False)
+    assert rig.armed and rig.arms[-1] == 300.0                              # re-armed at the exit, from the stamp taken there
+    rig.tick(5.1)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+
+
+def test_disarmed_while_the_displays_are_off_and_rearmed_when_they_come_back():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=5)
+    assert rig.armed
+    rig.owner.set_display_power(False)
+    assert not rig.armed                                                    # disarmed at display power off
+    rig.tick(60)
+    assert PAUSE_AUTO_TIME not in rig.owner.reasons
+    rig.owner.set_display_power(True)
+    assert rig.armed                                                        # re-armed at on: the passed deadline fires at once
+    rig.tick(0)
+    assert PAUSE_AUTO_TIME in rig.owner.reasons
+
+
+def test_negative_control_the_displays_staying_on_never_disarm():
+    rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=5)
+    rig.owner.set_display_power(True)                                       # no change of power: no edge, still armed
+    assert rig.armed
+
+
+def test_moves_push_the_deadline_back_without_re_arming_per_move():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    for _ in range(120):                                                    # a move every two seconds for four minutes
+        rig.tick(2 / 60)
+        rig.auto.note_move()
+    assert len(rig.arms) == 1                                               # only the initial arm: a move only stamps
+    rig.tick(1.5)                                                           # the old deadline (5 min) falls due: checked,
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons                         # not idle yet (the last move was 1 min ago)
+    assert len(rig.arms) == 2 and rig.arms[-1] == pytest.approx(4.0 * 60, abs=2)       # re-armed once to the new deadline (last move + 5 min)
+    rig.tick(3.6)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+    assert len(rig.arms) == 2                                               # one re-arm, one wake per idle period; no per-move cost
+
+
+def test_negative_control_a_per_move_rearm_would_cost_one_arm_per_move(monkeypatch):
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    original = AutoPause.note_move
+
+    def moving_rearm(self):
+        original(self)
+        self.rearm()
+
+    monkeypatch.setattr(AutoPause, "note_move", moving_rearm)
+    for _ in range(50):
+        rig.auto.note_move()
+    assert len(rig.arms) > 50
+
+
+def test_close_stops_the_timer_and_nothing_arms_again():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    assert rig.armed
+    rig.auto.close()
+    assert not rig.armed
+    rig.auto.on_setting_changed("accessibility.pause.auto_idle_minutes", 3)
+    rig.owner.set_reason("settings_session", True)
+    rig.owner.set_reason("settings_session", False)
+    assert not rig.armed                                                    # a closed AUTO-PAUSE never arms again
+    rig.tick(60)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+
+
+def test_negative_control_without_close_the_timer_fires():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
+    rig.tick(5.1)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+
+
+def test_the_engines_cleanup_stops_the_auto_pause_timer():
+    from engine.engine_lifecycle import cleanup
+
+    calls: list[str] = []
+    engine = SimpleNamespace(_disconnect_settings_bridge=lambda: calls.append("bridge"),
+                             _stop_auto_pause=lambda: calls.append("auto_pause"))
+    try:
+        cleanup(engine)
+    except Exception:
+        pass
+    assert calls[:2] == ["bridge", "auto_pause"]
+
+
+def test_the_engines_scheduler_is_a_single_shot_in_whole_milliseconds_and_none_without_a_thread_manager():
+    from engine.screensaver_engine import ScreensaverEngine
+
+    seen: list[tuple] = []
+    engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.thread_manager = SimpleNamespace(single_shot=lambda ms, cb: seen.append((ms, cb)) or "handle")
+    assert engine._schedule_auto_pause_deadline(300.0, print) == "handle" and seen == [(300_001, print)]
+    engine.thread_manager = None
+    assert engine._schedule_auto_pause_deadline(300.0, print) is None

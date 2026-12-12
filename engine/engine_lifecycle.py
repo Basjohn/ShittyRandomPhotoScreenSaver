@@ -757,6 +757,9 @@ def cleanup(engine: ScreensaverEngine) -> None:
     disconnect_bridge = getattr(engine, "_disconnect_settings_bridge", None)
     if callable(disconnect_bridge):
         disconnect_bridge()
+    stop_auto_pause = getattr(engine, "_stop_auto_pause", None)
+    if callable(stop_auto_pause):
+        stop_auto_pause()
 
     try:
         pending_barrier = getattr(
