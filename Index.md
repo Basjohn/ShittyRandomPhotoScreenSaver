@@ -2,25 +2,31 @@
 
 ## Start here
 
-- [Live order and temporary task checklists](Current_Plan.md) route all [task documents](Docs/Tasks/).
-  [Primitive dependency map](Docs/Tasks/Design/README.md) · [M4](Docs/Tasks/Design/M4_Appearance.md) · [Theme Studio](Docs/Tasks/Design/Theme_Studio.md).
-  Read only the relevant checklist. [Live plan policy](Docs/Guides/Documentation_Maintenance.md#live-plan-and-task-checklists) covers splitting, dispatch and retirement.
+- [Live order and temporary task checklists](Current_Plan.md) route all [task documents](Docs/Tasks/). [Primitive
+  dependency map](Docs/Tasks/Design/README.md) · [M4](Docs/Tasks/Design/M4_Appearance.md) · [Theme
+  Studio](Docs/Tasks/Design/Theme_Studio.md). Read only the relevant checklist. [Live plan
+  policy](Docs/Guides/Documentation_Maintenance.md#live-plan-and-task-checklists) covers splitting, dispatch and
+  retirement.
 
-- **Claude orchestration reference (optional for Codex):** [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging, and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
+- **Claude orchestration reference (optional for Codex):** [Orchestrator
+  Handbook](Docs/Guides/Orchestrator_Handbook.md): roles and roster, plan-first dispatch, the audit checklist, merging,
+  and what to do after a usage cut-off or a session change (`tools/agent_handover.py`, agents' progress journals). The
+  agents' side: [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md).
 
-- **Settings editing-path persistence:** [durable ownership contract](Docs/Architecture/Settings_Bucket_Persistence_Contract.md).
-  [Live Settings design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) distinguishes
-  implemented routes from open proof.
-  [Current route inventory](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-route-inventory-6-dec-source-audit)
-  maps profiles, Studios and nested editors to their existing owners.
-  [Paused commit architecture assessment](Docs/Future_Work/Live_Settings_L2_Readiness.md#paused-commit-architecture-assessment-6-dec)
-  separates the proposed pause presentation from widget replacement and records the viewport-regression evidence.
-  [Pause, overlay controls and hidden work](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md) (operator, 11 Dec)
-  owns the one pause owner, PAUSED's resource work, the overlay control glyphs, the PAUSED indicator's look,
-  Accessibility PAUSE with AUTO-PAUSE and the widget work under the fullscreen Visualizer (plan steps 13 and 11).
-  [Widget theme/card boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec)
-  maps retained theme inputs and their remaining fade proof.
-  [Remaining D1 validation](Docs/Tasks/Validation.md) and [release gates](Docs/Tasks/Watchlist.md) cover residual proof.
+- **Settings editing-path persistence:** [durable ownership
+  contract](Docs/Architecture/Settings_Bucket_Persistence_Contract.md). [Live Settings
+  design](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md) distinguishes implemented routes from open
+  proof. [Current route
+  inventory](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-route-inventory-6-dec-source-audit) maps profiles,
+  Studios and nested editors to their existing owners. [Paused commit architecture
+  assessment](Docs/Future_Work/Live_Settings_L2_Readiness.md#paused-commit-architecture-assessment-6-dec) separates the
+  proposed pause presentation from widget replacement and records the viewport-regression evidence. [Pause, overlay
+  controls and hidden work](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md) (operator, 11 Dec) owns the one pause
+  owner, PAUSED's resource work, the overlay control glyphs, the PAUSED indicator's look, Accessibility PAUSE with
+  AUTO-PAUSE and the widget work under the fullscreen Visualizer (plan steps 13 and 11). [Widget theme/card
+  boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec) maps
+  retained theme inputs and their remaining fade proof. [Remaining D1 validation](Docs/Tasks/Validation.md) and [release
+  gates](Docs/Tasks/Watchlist.md) cover residual proof.
 
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;
   `core/gmail/imap_credentials.py` owns IMAP worker persistence and Linux plaintext adoption/removal.
@@ -28,14 +34,21 @@
   and [Linux Plan](Linux_Plan.md) records remaining native keyring validation. The 5 Dec credential audit
   corrections (six fixes) are recorded in `Current_Plan.md` 1D.9.
 
-- **Names:** [Naming Reference](Docs/Reference/Naming.md) (generated, `tools/naming_reference.py --write`) maps every product name to its persisted id and every other spelling in code, with the grep hazards. Read it before searching for a mode, transition or widget by name: Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`.
+- **Names:** [Naming Reference](Docs/Reference/Naming.md) (generated, `tools/naming_reference.py --write`) maps every
+  product name to its persisted id and every other spelling in code, with the grep hazards. Read it before searching for
+  a mode, transition or widget by name: Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`.
 
-- **Tools and harnesses:** [Tooling](Docs/Reference/Tooling.md) lists scripts under `tools/`, `scripts/` and `native/core/python/`, plus historical P1 evidence, with their flags, owners and outputs; [Harness Index](Docs/Reference/Harness_Index.md) routes recurring acceptance commands and the core's bounded translucent proof.
-  [Scoped reactivity commands](Docs/Guides/Fast_Reactivity_Baselines.md#181-select-the-work-explicitly) plan or compare one affected case; the same guide owns when each proof runs (1.1), durable reference compatibility across driver, Windows and ABI updates, and re-baselining (9.2).
-  [Spectrum filter reproduction](Docs/Diagnostics/Spectrum_Filter_Reproduction.md) separates frozen-input response,
-  native visual diagnostics and outstanding perceived-latency acceptance.
+- **Tools and harnesses:** [Tooling](Docs/Reference/Tooling.md) lists scripts under `tools/`, `scripts/` and
+  `native/core/python/`, plus historical P1 evidence, with their flags, owners and outputs; [Harness
+  Index](Docs/Reference/Harness_Index.md) routes recurring acceptance commands and the core's bounded translucent proof.
+  [Scoped reactivity commands](Docs/Guides/Fast_Reactivity_Baselines.md#181-select-the-work-explicitly) plan or compare
+  one affected case; the same guide owns when each proof runs (1.1), durable reference compatibility across driver,
+  Windows and ABI updates, and re-baselining (9.2). [Spectrum filter
+  reproduction](Docs/Diagnostics/Spectrum_Filter_Reproduction.md) separates frozen-input response, native visual
+  diagnostics and outstanding perceived-latency acceptance.
 
-- **Test suite:** [Test Suite Guide](Docs/TestSuite.md) owns commands and gates (`tests/run_chunked.py --isolated [--changed]` at milestones (lead only), focused files per slice).
+- **Test suite:** [Test Suite Guide](Docs/TestSuite.md) owns commands and gates
+  (`tests/run_chunked.py --isolated [--changed]` at milestones (lead only), focused files per slice).
 
 ```text
 exact current source
@@ -45,15 +58,25 @@ exact current source
 -> tests + physical evidence for the claim
 ```
 
-`Current_Plan.md` owns current work admission and sequence. `Spec.md` owns durable product/architecture. `Docs/Historical_Bugs.md` is the sole historical index; incident narratives live in `Docs/Historical_Bugs/` (older audit snapshots elsewhere are not current authority) (the legacy `Docs/Fossils/` described outdated architecture and is retired; source control keeps it). Ordinary chronology and retired decompositions belong in source control rather than the live docs tree.
+`Current_Plan.md` owns current work admission and sequence. `Spec.md` owns durable product/architecture.
+`Docs/Historical_Bugs.md` is the sole historical index; incident narratives live in `Docs/Historical_Bugs/` (older audit
+snapshots elsewhere are not current authority) (the legacy `Docs/Fossils/` described outdated architecture and is
+retired; source control keeps it). Ordinary chronology and retired decompositions belong in source control rather than
+the live docs tree.
 
 ## Current product and regression references
 
-- `Current_Plan.md` contains the next actionable checklist; accepted Voxel Sphere (`sphere`) / Neon Lake (`shockwave_grid`) DSP and R151 cache/Settings work are not implementation queues.
-- `Docs/Reference/Steam_Games_You_Follow.md` and `Docs/Reference/System_Volume_OSD.md` describe the current product contracts. `Future_Work.md` routes deferred feature ideas, not completed products.
-- `Docs/Historical_Bugs/R-88_QtQuick_Custom_Edit_Paint_Role_Churn_And_False_Test_Oracles.md` records durable Edit paint/role and test-oracle failures; use the live source and targeted tests for any new defect.
+- `Current_Plan.md` contains the next actionable checklist; accepted Voxel Sphere (`sphere`) / Neon Lake
+  (`shockwave_grid`) DSP and R151 cache/Settings work are not implementation queues.
+- `Docs/Reference/Steam_Games_You_Follow.md` and `Docs/Reference/System_Volume_OSD.md` describe the current product
+  contracts. `Future_Work.md` routes deferred feature ideas, not completed products.
+- `Docs/Historical_Bugs/R-88_QtQuick_Custom_Edit_Paint_Role_Churn_And_False_Test_Oracles.md` records durable Edit
+  paint/role and test-oracle failures; use the live source and targeted tests for any new defect.
 
-Local-repo transition concept mock references currently used by the plan live under `tmp/mocks/` in the checked-out repository (for example `TBlockPuzzle.png`, `TVolu.png`, `TVHS.png`, `TLens.png`, `TMemb.png`, `TGroup.png`). They are visual review artifacts, not separate product authorities, and are intentionally not treated as normal GODZIP handoff payload.
+Local-repo transition concept mock references currently used by the plan live under `tmp/mocks/` in the checked-out
+repository (for example `TBlockPuzzle.png`, `TVolu.png`, `TVHS.png`, `TLens.png`, `TMemb.png`, `TGroup.png`). They are
+visual review artifacts, not separate product authorities, and are intentionally not treated as normal GODZIP handoff
+payload.
 
 ## Directory roles
 
@@ -67,9 +90,12 @@ Local-repo transition concept mock references currently used by the plan live un
 | `Docs/Audits/` | dated audit/decision snapshots and design packs; evidence only, never current authority (durable rules move to their owner; a routing row may cite one as the evidence behind a rule, never as the rule) |
 | `Docs/Future_Work/` | deferred concept briefs and packages routed from `Future_Work.md` |
 
-Keep the small routing authorities at `Docs/` root: project overview, current owner map, guardrail router, Historical Bugs router and TestSuite.
+Keep the small routing authorities at `Docs/` root: project overview, current owner map, guardrail router, Historical
+Bugs router and TestSuite.
 
-GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip/manifest.json` own them). They never dictate how the lead or agents work here: the guardrails, `Docs/Guardrails/Agent_Worktree_Rules.md` and the orchestrator handbook do.
+GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip/manifest.json` own them). They never
+dictate how the lead or agents work here: the guardrails, `Docs/Guardrails/Agent_Worktree_Rules.md` and the orchestrator
+handbook do.
 
 ## Current authority routing
 
@@ -222,13 +248,20 @@ GODZIP archives serve outside workflows only (`.godzip/workflow.md` and `.godzip
 | system master-volume OSD | `Docs/Reference/System_Volume_OSD.md` |
 
 - [Native parity and timing proof](Docs/Guides/Native_Parity_And_Timing_Proof.md): the four layers (logic, pixels,
-  timing, cost) every native port and optimisation passes, how much to run, the remaining ports and the long-term control.
+  timing, cost) every native port and optimisation passes, how much to run, the remaining ports and the long-term
+  control.
 
 ## Performance/freshness baseline
 
-CHK26 / repository commit `985b9d5306` is the current operator-accepted GOLDEN performance/freshness baseline. CHK23 is the immediately prior GOLDEN rollback/bisect landmark and CHK15 / `ce07b9919f` is the older pre-retained-background baseline.
+CHK26 / repository commit `985b9d5306` is the current operator-accepted GOLDEN performance/freshness baseline. CHK23 is
+the immediately prior GOLDEN rollback/bisect landmark and CHK15 / `ce07b9919f` is the older pre-retained-background
+baseline.
 
-The generic headroom campaign is closed. CHK27-CHK29 retained useful `--frame-trace` observability and proved that the largest remaining scheduler-shaped residuals are Qt frame/render-phase ownership or small distributed Bubble/driver costs rather than another obvious local hotspot. Reopen performance work only from a concrete reproduced symptom. The complete chronology and false trails live in `Docs/Historical_Bugs/R-87_QtQuick_HighRefresh_Freshness_And_Scheduler_Regression.md`.
+The generic headroom campaign is closed. CHK27-CHK29 retained useful `--frame-trace` observability and proved that the
+largest remaining scheduler-shaped residuals are Qt frame/render-phase ownership or small distributed Bubble/driver
+costs rather than another obvious local hotspot. Reopen performance work only from a concrete reproduced symptom. The
+complete chronology and false trails live in
+`Docs/Historical_Bugs/R-87_QtQuick_HighRefresh_Freshness_And_Scheduler_Regression.md`.
 
 ## Visualizer read order
 
@@ -238,14 +271,22 @@ For a new mode or meaningful reactivity change, read:
 2. `Docs/Guides/Visualizer_Reactivity_Authoring.md`;
 3. `Docs/Guides/Visualizer_Change_Checklist.md`;
 4. `Docs/Guardrails/Visualizer_Presentation.md`;
-5. `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` when Bubble/shared timing could be affected;
+5. `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` when Bubble/shared
+   timing could be affected;
 6. `Docs/Reference/Visualizer_Reference.md`;
 7. relevant Historical Bug negative controls.
 
-Any production change that touches Bubble reaction/timing requires active-music physical acceptance; idle-only evidence is not sufficient.
+Any production change that touches Bubble reaction/timing requires active-music physical acceptance; idle-only evidence
+is not sufficient.
 
 ## Documentation hygiene
 
-Do not add another inventory/changelog/history layer. Closed decompositions are consolidated into current contracts or Historical Bugs and then deleted from the live docs tree. Extensible catalogs are registry-owned: live docs and harnesses say "every registered mode" / "canonical transition registry" rather than freezing today's membership count into prose. Persisted-input compatibility bridges are documented as architecture in `Docs/Architecture/Persisted_Input_Compatibility.md` (user-data protection, horizon-gated — not a backlog); caller-dead residue is deleted outright, not tracked in a register. When paths move, update this router and all live cross-references in the same change.
+Do not add another inventory/changelog/history layer. Closed decompositions are consolidated into current contracts or
+Historical Bugs and then deleted from the live docs tree. Extensible catalogs are registry-owned: live docs and
+harnesses say "every registered mode" / "canonical transition registry" rather than freezing today's membership count
+into prose. Persisted-input compatibility bridges are documented as architecture in
+`Docs/Architecture/Persisted_Input_Compatibility.md` (user-data protection, horizon-gated — not a backlog); caller-dead
+residue is deleted outright, not tracked in a register. When paths move, update this router and all live
+cross-references in the same change.
 
 

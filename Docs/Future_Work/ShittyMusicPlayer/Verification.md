@@ -9,9 +9,9 @@ The SMP-specific names in §11 are proposals. Never infer a pass from a planned 
 
 Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in the handoff:
 
-- gate off (Standard, Dashboard without `--smp`): zero new modules on the common Quick import and on Settings open (import
-  scan); zero new QObjects, threads, COM objects, SQLite handles, audio devices, SMTC sessions; `overhead_baseline`
-  counts identical; the family absent from the catalog's available set.
+- gate off (Standard, Dashboard without `--smp`): zero new modules on the common Quick import and on Settings open
+  (import scan); zero new QObjects, threads, COM objects, SQLite handles, audio devices, SMTC sessions;
+  `overhead_baseline` counts identical; the family absent from the catalog's available set.
 - gate on but family OFF: the catalog row exists; no `LibraryRepository`, no DB open, no scan thread, no
   `PlaybackService` until a real consumer leases it; the SMP tab is absent when the family is inactive.
   Once activated, the tab builds lazily and opening it alone never leases a backend.
@@ -39,13 +39,12 @@ Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in th
 - Settings (M8) extends the accepted [shared session](Settings.md) with player-specific transactions.
   Test stale callbacks, retained presentation and required teardown independently.
 - [ ] **Visualizer during live Settings (operator, 7 Nov, binding):** with SMP's live Settings the Media widget and
-  playback stay visible and playing, and the Visualizer will usually have been on. While Settings is open the
-  Visualizer **pauses into dormancy**: parked, its capture/analysis lease released or idle, no ticks, no Visualizer GPU work, zero
+  playback stay visible and playing, and the Visualizer will usually have been on. While Settings is open the Visualizer
+  **pauses into dormancy**: parked, its capture/analysis lease released or idle, no ticks, no Visualizer GPU work, zero
   cost by the overhead benchmark. When Settings closes it **resumes successfully**: same mode, preset and camera, a
-  fade-in rather than a pop, no stale frame, the beat engine re-admitted. Exactly one Visualizer and one beat engine
-  may exist at every instant, including across the open/close edges; never a second instance for a Settings
-  preview. A setting changed in Settings that the Visualizer reads applies on resume through the normal reapply
-  path. Acceptance:
+  fade-in rather than a pop, no stale frame, the beat engine re-admitted. Exactly one Visualizer and one beat engine may
+  exist at every instant, including across the open/close edges; never a second instance for a Settings preview. A
+  setting changed in Settings that the Visualizer reads applies on resume through the normal reapply path. Acceptance:
   - repeated open/close cycles with music playing (Visualizer on, every mode family 2D and 3D) keep the media state;
   - a dormancy proof while Settings is open (overhead benchmark: Visualizer rendering/Python calls 0);
   - a resume-parity capture (the first frames after close match an uninterrupted run, within the mode's own replay
@@ -88,13 +87,21 @@ frames at equivalent audio positions, recording the intended discontinuity polic
 <a id="release"></a>
 **M9 | Release/product acceptance**
 
-- [ ] Standard and Dashboard source tests, SMP native tests, 4-run cold/warm/Settings/stop soaks, library migrations/backups, real hardware codecs, GPU load and idle footprint; test isolated and shared Dashboard/SMP concurrent DB.
-- [ ] Source-proven build payload reachability report and explicit dependency pins. Use the then-authorised product build and installer route for SMP, Dashboard and Standard; review actual Nuitka reports for added Qt/FFmpeg/metadata payload.
-- [ ] Update `Spec.md`, focused Docs/Reference and Docs/Contracts for actually accepted new owners, plus `Docs/TestSuite.md` and user-facing README. Do not keep stale parallel proposal assertions as destination authority.
-- [ ] **Gate M9:** usable standalone player, no screensaver/Dashboard contracts weakened, no two visualizer implementations, zero unverified performance/codec claims.
+- [ ] Standard and Dashboard source tests, SMP native tests, 4-run cold/warm/Settings/stop soaks, library
+      migrations/backups, real hardware codecs, GPU load and idle footprint; test isolated and shared Dashboard/SMP
+      concurrent DB.
+- [ ] Source-proven build payload reachability report and explicit dependency pins. Use the then-authorised product
+      build and installer route for SMP, Dashboard and Standard; review actual Nuitka reports for added
+      Qt/FFmpeg/metadata payload.
+- [ ] Update `Spec.md`, focused Docs/Reference and Docs/Contracts for actually accepted new owners, plus
+      `Docs/TestSuite.md` and user-facing README. Do not keep stale parallel proposal assertions as destination
+      authority.
+- [ ] **Gate M9:** usable standalone player, no screensaver/Dashboard contracts weakened, no two visualizer
+      implementations, zero unverified performance/codec claims.
 
-- [ ] First repeat the relevant [audio tests](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) and [storage recovery tests](Workspace.md) outside
-  packaging. Recheck device timing, exclusive-mode evidence and the 30-minute matrix independently.
+- [ ] First repeat the relevant [audio tests](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) and [storage recovery
+  tests](Workspace.md) outside packaging. Recheck device timing, exclusive-mode evidence and the 30-minute matrix
+  independently.
 - [ ] Record import and payload differences for Standard, Dashboard and standalone. Inspect the actual
   installed executable, native module path and identity, FFmpeg dependencies and available decoder set.
   A sibling DLL, an import probe or a source-only run cannot prove inclusion or reachability.
@@ -145,7 +152,12 @@ installer, audible playback or product changes.
 | Full mode layout | Generated edits tile without overlap or duplication, parity with Arrange and reversible folding | M7 |
 | Studio exchange | Gesture history, preview isolation, deterministic export and clean production reimport | M10 |
 
-**Operator-only physical items, minimized:** a small number of *irreducible* Windows outcomes: visually approving real expanded Media and SMP desktop/Pop Out layout; providing physical capture access when automated hardware probes cannot establish the output; checking Windows snapping, native SMTC keys and foreground toast behaviour. Most geometry, integrity, background work, provider arbitration and restart/save/restore must already be automated. Operator only runs frozen product/installer builds upon explicit choice. Document measured failures instead of asking for repeated exploratory manual tests.
+**Operator-only physical items, minimized:** a small number of *irreducible* Windows outcomes: visually approving real
+expanded Media and SMP desktop/Pop Out layout; providing physical capture access when automated hardware probes cannot
+establish the output; checking Windows snapping, native SMTC keys and foreground toast behaviour. Most geometry,
+integrity, background work, provider arbitration and restart/save/restore must already be automated. Operator only runs
+frozen product/installer builds upon explicit choice. Document measured failures instead of asking for repeated
+exploratory manual tests.
 
 <a id="handoff"></a>
 ## 12. Change-acceptance discipline and deferred risks
@@ -153,20 +165,34 @@ installer, audible playback or product changes.
 ### Required implementation handoff after each milestone
 
 1. Record the changed files, actual schema and descriptor owners, and the reason for each change.
-2. Repo commit/reference and focused tests **actually executed** with precise pass/fail; failed tests stay failed, do not mark `[x]` by inference.
-3. Ownership account: per-profile services/imports, per-display panes/QML roots, controller/DSP/audio lanes, pending tasks, audio output, Windows listeners, DB connections and GPU resources, before/after acceptance.
-4. Persistence account: which keys changed, which never change (other profile/visualizer presets/layout), write transaction vs live presentation, migration and rollback.
-5. Quantitative performance: GUI frame delivery, audio underruns, latency/source age, widget dormant costs, background scanning, QML retained item counts, DB scan throughput, cache bytes, present/absent GPU load.
-6. Open issues classified **blocking** vs **optional later**. Native operator test list only where physical evidence cannot be automatically supplied.
+2. Repo commit/reference and focused tests **actually executed** with precise pass/fail; failed tests stay failed, do
+   not mark `[x]` by inference.
+3. Ownership account: per-profile services/imports, per-display panes/QML roots, controller/DSP/audio lanes, pending
+   tasks, audio output, Windows listeners, DB connections and GPU resources, before/after acceptance.
+4. Persistence account: which keys changed, which never change (other profile/visualizer presets/layout), write
+   transaction vs live presentation, migration and rollback.
+5. Quantitative performance: GUI frame delivery, audio underruns, latency/source age, widget dormant costs, background
+   scanning, QML retained item counts, DB scan throughput, cache bytes, present/absent GPU load.
+6. Open issues classified **blocking** vs **optional later**. Native operator test list only where physical evidence
+   cannot be automatically supplied.
 
 ### Decisions that must stay evidence-gated
 
-- **Native audio engine is a decided architecture, not a trial:** M3 goes directly to native C++ decoding orchestration, PCM/DSP and WASAPI output behind `PlaybackService`. Evidence gates select implementation details (buffer period, device policy, codec support, DSP kernels) but cannot silently replace this with a temporary Qt Multimedia player. The decoder dependency remains replaceable; do not create a second Visualizer DSP/clock or bind real-time output to the GPU core.
-- **Library identity:** decide rename/move fingerprint reconciliation on real file fixtures before migration. Don't guess from filename alone.
-- **Wallpaper suspension:** if Plan 01 accepted only a narrower no-effect background contract, Dashboard Expanded Media inherits that exact accepted behaviour. It cannot promise stronger suspension without an additional E0/E1 proof.
-- **Database sharing:** isolated test roots and one multi-process write policy required before Dashboard and SMP concurrent access. Shared root != uncontrolled shared mutable service object.
-- **Expanded Media layouts:** should be responsive scene layout using existing Media data; naive uniform scale is explicitly insufficient for a large readable transport UI.
-- **Pop Out:** context-bound visualizer resource migration is difficult and optional for initial SMP unless tested cleanly; it is **not** a reason to ship second active renderers.
+- **Native audio engine is a decided architecture, not a trial:** M3 goes directly to native C++ decoding orchestration,
+  PCM/DSP and WASAPI output behind `PlaybackService`. Evidence gates select implementation details (buffer period,
+  device policy, codec support, DSP kernels) but cannot silently replace this with a temporary Qt Multimedia player. The
+  decoder dependency remains replaceable; do not create a second Visualizer DSP/clock or bind real-time output to the
+  GPU core.
+- **Library identity:** decide rename/move fingerprint reconciliation on real file fixtures before migration. Don't
+  guess from filename alone.
+- **Wallpaper suspension:** if Plan 01 accepted only a narrower no-effect background contract, Dashboard Expanded Media
+  inherits that exact accepted behaviour. It cannot promise stronger suspension without an additional E0/E1 proof.
+- **Database sharing:** isolated test roots and one multi-process write policy required before Dashboard and SMP
+  concurrent access. Shared root != uncontrolled shared mutable service object.
+- **Expanded Media layouts:** should be responsive scene layout using existing Media data; naive uniform scale is
+  explicitly insufficient for a large readable transport UI.
+- **Pop Out:** context-bound visualizer resource migration is difficult and optional for initial SMP unless tested
+  cleanly; it is **not** a reason to ship second active renderers.
 - **Live Settings.** Reuse accepted session policy. Admit only demonstrably reversible previews. Keep
   controlled and deferred work with the actual resource owner.
 - **Rendering.** Use the existing native QRhi backend policy. Temporal upscaling and frame generation need
@@ -174,4 +200,7 @@ installer, audible playback or product changes.
 
 ### Explicit non-goals
 
-No podcasts, no auto-lyrics scraping, no mandatory online artwork, no built-in account sync, no Spotify/music streaming decoder, no global audio player autostart in Standard SRPSS, no duplicate visualizer implementation, no forced media-provider takeover when SMP plays, no general-purpose compositor rewrite, no provider-specific UI fork, no speculative universal codec support.
+No podcasts, no auto-lyrics scraping, no mandatory online artwork, no built-in account sync, no Spotify/music streaming
+decoder, no global audio player autostart in Standard SRPSS, no duplicate visualizer implementation, no forced
+media-provider takeover when SMP plays, no general-purpose compositor rewrite, no provider-specific UI fork, no
+speculative universal codec support.

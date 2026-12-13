@@ -33,55 +33,90 @@ and Theme Studio independent of SMP. SMP M4 means library UX. SMP M10 extends th
 
 ## 10. Strict milestone ladder and completion criteria
 
-Each phase follows its predecessor. Apply [P1–P5 at their consumer](Reentry.md#prerequisites) and the
-[handoff requirements](Verification.md#handoff) at each exit. One repository, one canonical Visualizer,
-one process-owned player when activated. The first useful release slice is an offline library and editable
-playlists. Playback follows. Dashboard Expanded Media precedes the standalone player. The approved mock's
-[R1–R16 and P1–P8](04_Full_Player_Mock_2026-11-11.md) govern product shape. Proposals and unresolved questions remain separate.
+Each phase follows its predecessor. Apply [P1–P5 at their consumer](Reentry.md#prerequisites) and the [handoff
+requirements](Verification.md#handoff) at each exit. One repository, one canonical Visualizer, one process-owned player
+when activated. The first useful release slice is an offline library and editable playlists. Playback follows. Dashboard
+Expanded Media precedes the standalone player. The approved mock's [R1–R16 and P1–P8](04_Full_Player_Mock_2026-11-11.md)
+govern product shape. Proposals and unresolved questions remain separate.
 
 ## Original section routes
 
-- <a id="distant-consumer-boundaries-transferred-from-the-current-plan-6-dec"></a>[Re-entry boundaries](Reentry.md#distant-consumer-boundaries-transferred-from-the-current-plan-6-dec)
-- <a id="0a1-prerequisite-phases-from-the-architecture-checklist-mark-must-land-before-smp-work-starts"></a>[0A.1 · Prerequisites](Reentry.md#0a1-prerequisite-phases-from-the-architecture-checklist-mark-must-land-before-smp-work-starts)
-- <a id="0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich"></a>[0A.2 · Launch gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)
+- <a id="distant-consumer-boundaries-transferred-from-the-current-plan-6-dec"></a>[Re-entry
+  boundaries](Reentry.md#distant-consumer-boundaries-transferred-from-the-current-plan-6-dec)
+- <a id="0a1-prerequisite-phases-from-the-architecture-checklist-mark-must-land-before-smp-work-starts"></a>[0A.1 ·
+  Prerequisites](Reentry.md#0a1-prerequisite-phases-from-the-architecture-checklist-mark-must-land-before-smp-work-starts)
+- <a
+  id="0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich"></a>[0A.2
+  · Launch
+  gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)
 - <a id="0a4-ssot-owners"></a>[0A.4 · Intended owners](Reentry.md#0a4-ssot-owners)
-- <a id="0a5-dormancy-nothing-costs-anything-when-smp-is-off"></a>[0A.5 · Dormancy](Verification.md#0a5-dormancy-nothing-costs-anything-when-smp-is-off)
+- <a id="0a5-dormancy-nothing-costs-anything-when-smp-is-off"></a>[0A.5 ·
+  Dormancy](Verification.md#0a5-dormancy-nothing-costs-anything-when-smp-is-off)
 - <a id="0a6-lifecycle-contracts"></a>[0A.6 · Lifecycle](Verification.md#0a6-lifecycle-contracts)
 - <a id="0a7-performance-budgets"></a>[0A.7 · Budgets](Verification.md#0a7-performance-budgets)
 - <a id="0a8-risks"></a>[0A.8 · Risks](Verification.md#0a8-risks)
-- <a id="0-repo-audit-accepted-contracts-and-gaps"></a>[0 · Source audit](Reentry.md#0-repo-audit-accepted-contracts-and-gaps)
+- <a id="0-repo-audit-accepted-contracts-and-gaps"></a>[0 · Source
+  audit](Reentry.md#0-repo-audit-accepted-contracts-and-gaps)
 - <a id="1-product-invariants-not-negotiable"></a>[1 · Invariants](Reentry.md#1-product-invariants-not-negotiable)
-- <a id="2-target-ownership-map-one-application-many-presentations"></a>[2 · Ownership map](Reentry.md#2-target-ownership-map-one-application-many-presentations)
-- <a id="3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes"></a>[3 · Two panes](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes)
-- <a id="31-identityschema-decision-mandatory-preflight"></a>[3.1 · Identity](Workspace.md#31-identityschema-decision-mandatory-preflight)
-- <a id="32-initial-working-ui-with-no-music-engine-yet"></a>[3.2 · First usable UI](Workspace.md#32-initial-working-ui-with-no-music-engine-yet)
+- <a id="2-target-ownership-map-one-application-many-presentations"></a>[2 · Ownership
+  map](Reentry.md#2-target-ownership-map-one-application-many-presentations)
+- <a id="3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes"></a>[3 · Two
+  panes](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes)
+- <a id="31-identityschema-decision-mandatory-preflight"></a>[3.1 ·
+  Identity](Workspace.md#31-identityschema-decision-mandatory-preflight)
+- <a id="32-initial-working-ui-with-no-music-engine-yet"></a>[3.2 · First usable
+  UI](Workspace.md#32-initial-working-ui-with-no-music-engine-yet)
 - <a id="33-persistence-layout-and-initial-db"></a>[3.3 · Storage](Workspace.md#33-persistence-layout-and-initial-db)
-- <a id="4-playback-phase-only-after-libraryplaylist-model-acceptance"></a>[4 · Playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#4-playback-phase-only-after-libraryplaylist-model-acceptance)
-- <a id="41-servicequeue-contracts"></a>[4.1 · Service and queue](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#41-servicequeue-contracts)
-- <a id="42-source-and-media-provider-arbitration"></a>[4.2 · Source arbitration](Media.md#42-source-and-media-provider-arbitration)
-- <a id="5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving"></a>[5 · Library UX](Library.md#5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving)
-- <a id="51-first-class-favorites-groups-and-browse-modes"></a>[5.1 · Groups and browsing](Library.md#51-first-class-favorites-groups-and-browse-modes)
+- <a id="4-playback-phase-only-after-libraryplaylist-model-acceptance"></a>[4 ·
+  Playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#4-playback-phase-only-after-libraryplaylist-model-acceptance)
+- <a id="41-servicequeue-contracts"></a>[4.1 · Service and
+  queue](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#41-servicequeue-contracts)
+- <a id="42-source-and-media-provider-arbitration"></a>[4.2 · Source
+  arbitration](Media.md#42-source-and-media-provider-arbitration)
+- <a id="5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving"></a>[5 · Library
+  UX](Library.md#5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving)
+- <a id="51-first-class-favorites-groups-and-browse-modes"></a>[5.1 · Groups and
+  browsing](Library.md#51-first-class-favorites-groups-and-browse-modes)
 - <a id="52-artwork-and-metadata"></a>[5.2 · Metadata](Library.md#52-artwork-and-metadata)
-- <a id="53-storage-safety-and-partial-failure"></a>[5.3 · Partial failure](Library.md#53-storage-safety-and-partial-failure)
-- <a id="6-windows-playback-media-session-outbound-vs-inbound"></a>[6 · Windows sessions](Media.md#6-windows-playback-media-session-outbound-vs-inbound)
-- <a id="7-dashboard-expanded-media-complete-before-smp-profile-separation"></a>[7 · Expanded Media](Media.md#7-dashboard-expanded-media-complete-before-smp-profile-separation)
+- <a id="53-storage-safety-and-partial-failure"></a>[5.3 · Partial
+  failure](Library.md#53-storage-safety-and-partial-failure)
+- <a id="6-windows-playback-media-session-outbound-vs-inbound"></a>[6 · Windows
+  sessions](Media.md#6-windows-playback-media-session-outbound-vs-inbound)
+- <a id="7-dashboard-expanded-media-complete-before-smp-profile-separation"></a>[7 · Expanded
+  Media](Media.md#7-dashboard-expanded-media-complete-before-smp-profile-separation)
 - <a id="71-ui-modes-and-glyph-semantics"></a>[7.1 · Interaction](Media.md#71-ui-modes-and-glyph-semantics)
 - <a id="72-technical-and-lifecycle-gates"></a>[7.2 · Lifecycle](Media.md#72-technical-and-lifecycle-gates)
-- <a id="8-standalone-smp-product-native-host-not-a-renamed-screensaver"></a>[8 · Desktop host](Hosts.md#8-standalone-smp-product-native-host-not-a-renamed-screensaver)
-- <a id="81-profile--settingsstorage--packaging"></a>[8.1 · Profile and packaging](Hosts.md#81-profile--settingsstorage--packaging)
-- <a id="82-real-desktop-ui-and-pane-geometry"></a>[8.2 · Desktop geometry](Hosts.md#82-real-desktop-ui-and-pane-geometry)
-- <a id="82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov"></a>[8.2A · Style and motion](05_Theme_Skin_Studio.md#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
-- <a id="82b-skinning-boundaries-packages-and-future-visual-studio-operator-16-nov"></a>[8.2B · Skin boundaries](05_Theme_Skin_Studio.md#82b-skinning-boundaries-packages-and-future-visual-studio-operator-16-nov)
-- <a id="83-visualizer-pop-out-smp-only-product-feature"></a>[8.3 · Pop Out](Hosts.md#83-visualizer-pop-out-smp-only-product-feature)
+- <a id="8-standalone-smp-product-native-host-not-a-renamed-screensaver"></a>[8 · Desktop
+  host](Hosts.md#8-standalone-smp-product-native-host-not-a-renamed-screensaver)
+- <a id="81-profile--settingsstorage--packaging"></a>[8.1 · Profile and
+  packaging](Hosts.md#81-profile--settingsstorage--packaging)
+- <a id="82-real-desktop-ui-and-pane-geometry"></a>[8.2 · Desktop
+  geometry](Hosts.md#82-real-desktop-ui-and-pane-geometry)
+- <a id="82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov"></a>[8.2A · Style and
+  motion](05_Theme_Skin_Studio.md#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
+- <a id="82b-skinning-boundaries-packages-and-future-visual-studio-operator-16-nov"></a>[8.2B · Skin
+  boundaries](05_Theme_Skin_Studio.md#82b-skinning-boundaries-packages-and-future-visual-studio-operator-16-nov)
+- <a id="83-visualizer-pop-out-smp-only-product-feature"></a>[8.3 · Pop
+  Out](Hosts.md#83-visualizer-pop-out-smp-only-product-feature)
 - <a id="84-smp-only-toasts"></a>[8.4 · Toasts](Hosts.md#84-smp-only-toasts)
-- <a id="9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy"></a>[9 · Live policy](Settings.md#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy)
-- <a id="11-automated-testverification-matrix-names-below-are-planned"></a>[11 · Test matrix](Verification.md#11-automated-testverification-matrix-names-below-are-planned)
-- <a id="12-change-acceptance-discipline-and-deferred-risks"></a>[12 · Acceptance](Verification.md#12-change-acceptance-discipline-and-deferred-risks)
-- <a id="required-implementation-handoff-after-each-milestone"></a>[Handoff](Verification.md#required-implementation-handoff-after-each-milestone)
-- <a id="decisions-that-must-stay-evidence-gated"></a>[Open decisions](Verification.md#decisions-that-must-stay-evidence-gated)
+- <a id="9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy"></a>[9 · Live
+  policy](Settings.md#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy)
+- <a id="11-automated-testverification-matrix-names-below-are-planned"></a>[11 · Test
+  matrix](Verification.md#11-automated-testverification-matrix-names-below-are-planned)
+- <a id="12-change-acceptance-discipline-and-deferred-risks"></a>[12 ·
+  Acceptance](Verification.md#12-change-acceptance-discipline-and-deferred-risks)
+- <a
+  id="required-implementation-handoff-after-each-milestone"></a>[Handoff](Verification.md#required-implementation-handoff-after-each-milestone)
+- <a id="decisions-that-must-stay-evidence-gated"></a>[Open
+  decisions](Verification.md#decisions-that-must-stay-evidence-gated)
 - <a id="explicit-non-goals"></a>[Non-goals](Verification.md#explicit-non-goals)
-- <a id="13-audio-quality-on-par-with-or-beyond-musicbee-operator-box-item-live-target"></a>[13 · Audio quality](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#13-audio-quality-on-par-with-or-beyond-musicbee-operator-box-item-live-target)
-- <a id="14-the-smp-settings-tab-with-pills-operator-box-item-live-target"></a>[14 · Settings tab](Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)
-- <a id="15-smp-icon-and-artwork-rules-operator-box-item-live-target"></a>[15 · Icon and artwork](Library.md#15-smp-icon-and-artwork-rules-operator-box-item-live-target)
-- <a id="16-full-visual-rearrangement-every-widget-and-panel-on-par-with-our-app-and-beyond-musicbee-operator"></a>[16 · Rearrangement](Hosts.md#16-full-visual-rearrangement-every-widget-and-panel-on-par-with-our-app-and-beyond-musicbee-operator)
-- <a id="16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal"></a>[16A · Tiling proposal](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)
+- <a id="13-audio-quality-on-par-with-or-beyond-musicbee-operator-box-item-live-target"></a>[13 · Audio
+  quality](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#13-audio-quality-on-par-with-or-beyond-musicbee-operator-box-item-live-target)
+- <a id="14-the-smp-settings-tab-with-pills-operator-box-item-live-target"></a>[14 · Settings
+  tab](Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)
+- <a id="15-smp-icon-and-artwork-rules-operator-box-item-live-target"></a>[15 · Icon and
+  artwork](Library.md#15-smp-icon-and-artwork-rules-operator-box-item-live-target)
+- <a id="16-full-visual-rearrangement-every-widget-and-panel-on-par-with-our-app-and-beyond-musicbee-operator"></a>[16 ·
+  Rearrangement](Hosts.md#16-full-visual-rearrangement-every-widget-and-panel-on-par-with-our-app-and-beyond-musicbee-operator)
+- <a id="16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal"></a>[16A · Tiling
+  proposal](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)

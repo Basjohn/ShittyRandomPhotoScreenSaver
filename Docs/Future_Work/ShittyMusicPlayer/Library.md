@@ -1,15 +1,19 @@
 # M4 · Library maturity and artwork
 
-[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) · Deferred
+[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
+Deferred
 
-Start from the [M2 repository](Workspace.md). [Mock R2 and R7–R11](04_Full_Player_Mock_2026-11-11.md) supplies the visual requirements.
-This M4 is independent of the earlier current-product Appearance Theme milestone.
+Start from the [M2 repository](Workspace.md). [Mock R2 and R7–R11](04_Full_Player_Mock_2026-11-11.md) supplies the
+visual requirements. This M4 is independent of the earlier current-product Appearance Theme milestone.
 
 **M4 | Full Library UX / metadata / art / favorites / three-group contract**
 
-- [ ] All/Artists/Genres/Favorites/Groups, list and artwork grid; cached deterministic collages; manual tag edits; local covers; optional online lookup; portable group export; optional duplicate view.
-- [ ] Three memberships enforced under concurrent DB writes, favorites preserved across safe rescans, playlist distinction, bounded art/scan/GUI performance, file backups/undo limitations explained.
-- [ ] **Gate M4:** functional test corpus for MP3/FLAC/Ogg/Opus/MP4 metadata without damage; valid group and edit durability; large list/thumbnail benchmarks pass.
+- [ ] All/Artists/Genres/Favorites/Groups, list and artwork grid; cached deterministic collages; manual tag edits; local
+      covers; optional online lookup; portable group export; optional duplicate view.
+- [ ] Three memberships enforced under concurrent DB writes, favorites preserved across safe rescans, playlist
+      distinction, bounded art/scan/GUI performance, file backups/undo limitations explained.
+- [ ] **Gate M4:** functional test corpus for MP3/FLAC/Ogg/Opus/MP4 metadata without damage; valid group and edit
+      durability; large list/thumbnail benchmarks pass.
 
 - [ ] Prove durable track identity with a moved file, offline root and ambiguous pair before deriving favourites,
   bookmarks or groups. Race two writers starting at two memberships. Only one distinct new membership may commit.
@@ -23,36 +27,59 @@ This M4 is independent of the earlier current-product Appearance Theme milestone
 
 ### 5.1 First-class favorites, groups and browse modes
 
-- [ ] Favorites: durable boolean on canonical track ID, heart in Library/Playlist/Media details, cached filter; rescan/rename never erases it. No silent tag write.
-- [ ] Named personal groups: unlimited **catalogue** entries, but at most **three distinct memberships per track**. Transaction/DB enforcement (not UI-only). Group rename/reorder/delete; right-click Add to group / Create group / Remove, bulk-add bounded transaction; clear error upon fourth membership. Group is a dynamic collection/query, not an ordered playlist.
-- [ ] Explicit DB constraint (foreign keys + unique track/group; trigger or transaction-level enforced maximum with multi-writer tests). Concurrent Dashboard/SMP attempts to add fourth membership cannot slip through.
-- [ ] Browse **All / Artists / Genres / Favorites / Groups**, with dense list and cached artwork grid; selection and keyboard navigation stable across category switches. Display group mosaics, accurate counts, search, sorting and drill-down. No synchronous high-resolution art decode in GUI delegates.
-- [ ] Build 'Play group', 'Queue group', and 'Save as playlist' as explicit snapshot/queue operations. A group's playlist export must not silently sever future dynamic membership semantics; label snapshot vs dynamic clearly.
+- [ ] Favorites: durable boolean on canonical track ID, heart in Library/Playlist/Media details, cached filter;
+      rescan/rename never erases it. No silent tag write.
+- [ ] Named personal groups: unlimited **catalogue** entries, but at most **three distinct memberships per track**.
+      Transaction/DB enforcement (not UI-only). Group rename/reorder/delete; right-click Add to group / Create group /
+      Remove, bulk-add bounded transaction; clear error upon fourth membership. Group is a dynamic collection/query, not
+      an ordered playlist.
+- [ ] Explicit DB constraint (foreign keys + unique track/group; trigger or transaction-level enforced maximum with
+      multi-writer tests). Concurrent Dashboard/SMP attempts to add fourth membership cannot slip through.
+- [ ] Browse **All / Artists / Genres / Favorites / Groups**, with dense list and cached artwork grid; selection and
+      keyboard navigation stable across category switches. Display group mosaics, accurate counts, search, sorting and
+      drill-down. No synchronous high-resolution art decode in GUI delegates.
+- [ ] Build 'Play group', 'Queue group', and 'Save as playlist' as explicit snapshot/queue operations. A group's
+      playlist export must not silently sever future dynamic membership semantics; label snapshot vs dynamic clearly.
 - [ ] **One filter owner, two entry glyphs (full-player mock R7, R8):** the favourites filter above and the library
   filter drop-down are one filter owner over the same list. The favourites heart is the same control as the search
   glyph but applies the favourites filter; the search glyph opens the library filter drop-down. A filter stays
   applied until the user unselects it, and the glyph glows slightly while a filter is active. Neither glyph owns a
   second filtered copy of the list.
-- [ ] **Audiobooks as a Library special group (full-player mock R2, long-term goal):** the full-player navigation
-  shows AUDIOBOOKS where the concept image showed Podcasts, so §8.2's removal of Podcasts navigation stands and this
-  replaces it. Audiobooks are a special group in the Library, not a separate product area: the user can add and
-  remove audiobook items, save bookmarks at track points, and use chapter support and the like. Bookmarks and
-  chapters are Library data under §3.3 persistence (database rows keyed by canonical track ID, never tags or
-  `profile settings JSON`) and are bound by the same explicit-write and no-silent-tag-write rules as groups. This does not
-  admit podcasts (§1, §12).
+- [ ] **Audiobooks as a Library special group (full-player mock R2, long-term goal):** the full-player navigation shows
+  AUDIOBOOKS where the concept image showed Podcasts, so §8.2's removal of Podcasts navigation stands and this replaces
+  it. Audiobooks are a special group in the Library, not a separate product area: the user can add and remove audiobook
+  items, save bookmarks at track points, and use chapter support and the like. Bookmarks and chapters are Library data
+  under §3.3 persistence (database rows keyed by canonical track ID, never tags or `profile settings JSON`) and are
+  bound by the same explicit-write and no-silent-tag-write rules as groups. This does not admit podcasts (§1, §12).
 
 ### 5.2 Artwork and metadata
 
-Metadata and cover-art parsing are independent of the native playback engine; use a validated metadata parser
-(e.g. the §5.2 Mutagen candidate) on background workers. SMP does not instantiate Qt Multimedia merely to read tags or artwork.
+Metadata and cover-art parsing are independent of the native playback engine; use a validated metadata parser (e.g. the
+§5.2 Mutagen candidate) on background workers. SMP does not instantiate Qt Multimedia merely to read tags or artwork.
 
-- [ ] Art precedence: the operator's order in §15 (embedded, `artist.*`, `album.*`, `folder.*`, other images in the folder, opt-in fetch); explicit user override outranks auto discovery. Original assets untouched. Cache bounded variants (row, album tile, mosaic, detail) keyed by stable source identity/version. Verify dimension/file/decoder caps and error handling; never permit remote art to be a mandatory paint dependency.
-- [ ] Local tags: title, artist, album artist, album, track/disc numbers, year/date, genre, comments, composer, artwork and technical properties when format supports. Use a tested parser library candidate such as Mutagen only after source/build reachability is demonstrated. All reads off GUI/render.
-- [ ] **Tag writes are explicit user transactions** with before/after validation, format capability matrix, backup/recovery and tested interruption behaviour, unknown-tag preservation, bulk-edit field review, read-only/missing/corrupt-file errors, and DB rescan after successful write. Never rewrite audio on scanning, changing a group or selecting artwork.
-- [ ] Optional online metadata/art: user opt-in, MusicBrainz verified identity matching and Cover Art Archive art, at most one MusicBrainz API call per second with identifying User-Agent, finite retries/cache and source provenance. Present match confidence/alternatives and require confirmation before writing tags or replacing authoritative local art. Offline mode must work fully.
-- [ ] Portable personal groups are DB-first. Optional explicit export/import via safe namespaced custom format tags/sidecar where supported; never reinterpret standard `GENRE`/`COMMENT`/`GROUPING` by default, and never rewrite thousands of files upon group rename. A comments fallback requires deliberate warning/choice.
-- [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions. User can retain, ignore or explicitly remove after confirmation.
-- [ ] Optional local embedded unsynchronised lyrics and `.lrc` sidecars can be added after core library acceptance. Online lyrics require legal/provider validation, and remain non-blocking. **No podcasts.**
+- [ ] Art precedence: the operator's order in §15 (embedded, `artist.*`, `album.*`, `folder.*`, other images in the
+      folder, opt-in fetch); explicit user override outranks auto discovery. Original assets untouched. Cache bounded
+      variants (row, album tile, mosaic, detail) keyed by stable source identity/version. Verify dimension/file/decoder
+      caps and error handling; never permit remote art to be a mandatory paint dependency.
+- [ ] Local tags: title, artist, album artist, album, track/disc numbers, year/date, genre, comments, composer, artwork
+      and technical properties when format supports. Use a tested parser library candidate such as Mutagen only after
+      source/build reachability is demonstrated. All reads off GUI/render.
+- [ ] **Tag writes are explicit user transactions** with before/after validation, format capability matrix,
+      backup/recovery and tested interruption behaviour, unknown-tag preservation, bulk-edit field review,
+      read-only/missing/corrupt-file errors, and DB rescan after successful write. Never rewrite audio on scanning,
+      changing a group or selecting artwork.
+- [ ] Optional online metadata/art: user opt-in, MusicBrainz verified identity matching and Cover Art Archive art, at
+      most one MusicBrainz API call per second with identifying User-Agent, finite retries/cache and source provenance.
+      Present match confidence/alternatives and require confirmation before writing tags or replacing authoritative
+      local art. Offline mode must work fully.
+- [ ] Portable personal groups are DB-first. Optional explicit export/import via safe namespaced custom format
+      tags/sidecar where supported; never reinterpret standard `GENRE`/`COMMENT`/`GROUPING` by default, and never
+      rewrite thousands of files upon group rename. A comments fallback requires deliberate warning/choice.
+- [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and
+      similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
+      User can retain, ignore or explicitly remove after confirmation.
+- [ ] Optional local embedded unsynchronised lyrics and `.lrc` sidecars can be added after core library acceptance.
+      Online lyrics require legal/provider validation, and remain non-blocking. **No podcasts.**
 - [ ] **Library track menu (full-player mock R9):** a row's three-dot menu is the library track menu: Properties,
   Metadata Edit, Quick Tagging, Delete and Add To Group. Each entry is a front for the explicit transactions already
   described here and in §5.1 (tag writes as user transactions with backup, delete only after confirmation and
@@ -65,18 +92,22 @@ Metadata and cover-art parsing are independent of the native playback engine; us
 
 ### 5.3 Storage safety and partial failure
 
-- [ ] Deterministic schema version upgrades, backups before changes, restore testing and explicit library export; concurrent readers/writers protected by SQLite transactions/WAL/locks. Lock contentions never block GUI or audio.
-- [ ] Bounded artwork cache with LRU/byte ceiling, invalid-source negative caching, permission/source change invalidation, cancellation at scan retirement and no age-based deletion of user-authored group data.
-- [ ] Protected paths: a library folder is not an instruction to rewrite or delete audio files. Tag writes and deletes require explicit action and source-path revalidation immediately before commit.
-- [ ] Indexed but missing tracks show unavailable status, remain in playlists and keep favorites/groups until an explicit cleanup. A rescan never silently replaces the identity with a different recording of the same name.
+- [ ] Deterministic schema version upgrades, backups before changes, restore testing and explicit library export;
+      concurrent readers/writers protected by SQLite transactions/WAL/locks. Lock contentions never block GUI or audio.
+- [ ] Bounded artwork cache with LRU/byte ceiling, invalid-source negative caching, permission/source change
+      invalidation, cancellation at scan retirement and no age-based deletion of user-authored group data.
+- [ ] Protected paths: a library folder is not an instruction to rewrite or delete audio files. Tag writes and deletes
+      require explicit action and source-path revalidation immediately before commit.
+- [ ] Indexed but missing tracks show unavailable status, remain in playlists and keep favorites/groups until an
+      explicit cleanup. A rescan never silently replaces the identity with a different recording of the same name.
 
 <a id="15-smp-icon-and-artwork-rules-operator-box-item-live-target"></a>
 
 ## 15. SMP icon and artwork rules
 
-- [ ] **Icon:** `images/SMP.ico` is in the repo. It becomes `ShittyMusicPlayer.exe`'s icon in the build definition
-  (M7; follow the authorised build route at admission) and the Media card's provider glyph when the selected source is `smp` (M5), in the
-  existing glyph style and sizes, from the Qt resource pack like the other icons (regenerated by
+- [ ] **Icon:** `images/SMP.ico` is in the repo. It becomes `ShittyMusicPlayer.exe`'s icon in the build definition (M7;
+  follow the authorised build route at admission) and the Media card's provider glyph when the selected source is `smp`
+  (M5), in the existing glyph style and sizes, from the Qt resource pack like the other icons (regenerated by
   `tools/regen_qrc.py`; no runtime file read).
 - [ ] **Artwork precedence (operator's order; replaces §5.2's first bullet):** 1. tagged / embedded cover in the
   file's metadata; 2. `artist.jpg|png` in the track's folder; 3. `album.jpg|png`; 4. `folder.jpg|png`; 5. any other

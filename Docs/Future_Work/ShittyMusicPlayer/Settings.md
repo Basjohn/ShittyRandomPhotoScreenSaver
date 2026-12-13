@@ -1,21 +1,26 @@
 # M8 · Player-specific live Settings and earlier tab work
 
-[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) · Deferred
+[02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
+Deferred
 
-[Recheck shared Settings](Reentry.md) first. [Workspace](Workspace.md) introduces a single Library pill at M1.
-Extend only the admitted controls at each phase. The Appearance Theme and [skin](05_Theme_Skin_Studio.md) never own player state.
+[Recheck shared Settings](Reentry.md) first. [Workspace](Workspace.md) introduces a single Library pill at M1. Extend
+only the admitted controls at each phase. The Appearance Theme and [skin](05_Theme_Skin_Studio.md) never own player
+state.
 
 **M8 | Settings lifecycle adaptation and full cross-product regression**
 
-- [ ] Presentation-descriptor Settings priorities and reversible live changes; service/device reconfigure and renderer deferred rebuild; preserve all required retirement barriers.
-- [ ] **Gate M8:** repeated Settings/desktop mode/Pop Out/SMTC/window close cycles preserve media state and bounded Qt/COM/DB/GPU resources; no hidden writes.
+- [ ] Presentation-descriptor Settings priorities and reversible live changes; service/device reconfigure and renderer
+      deferred rebuild; preserve all required retirement barriers.
+- [ ] **Gate M8:** repeated Settings/desktop mode/Pop Out/SMTC/window close cycles preserve media state and bounded
+      Qt/COM/DB/GPU resources; no hidden writes.
 
 ## 9. Player-oriented Settings: preserve SRPSS dormancy, add safe live policy
 
 Start at `engine/engine_handlers.py::on_settings_requested`, `engine/settings_session.py` and
-`engine/settings_session_revert.py`. Preserve the accepted [session contract](../Live_Settings_Transactional_Runtime_2026-11-23.md)
-and secure-desktop restrictions in every product. Recheck the actual admission route for the new desktop host.
-A missing saver display manager in SMP must never force construction of the saver.
+`engine/settings_session_revert.py`. Preserve the accepted [session
+contract](../Live_Settings_Transactional_Runtime_2026-11-23.md) and secure-desktop restrictions in every product.
+Recheck the actual admission route for the new desktop host. A missing saver display manager in SMP must never force
+construction of the saver.
 
 - [ ] Classify each key by effect, owner, preview permission, commit point, rollback and stale-result fence.
   Exercise changed then reverted values, a failed second operation, late device replies and a closed dialog.
@@ -27,13 +32,27 @@ A missing saver display manager in SMP must never force construction of the save
 - [ ] Verify an output-device transaction can be refused without silently changing service identity or
   clearing queue history. Keep explicit scans, network requests and file writes outside reversible previews.
 
-- [ ] One `SettingsManager`/canonical schemas/preset and theme authorities. Three axes: application profile eligibility, Settings navigation/presentation descriptor, setting-specific live/recreate/defer policy. UI cannot declare a low-level unsafe change live.
-- [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders), Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains unchanged unless operator chooses otherwise.
-- [ ] Lazy Settings body admission: disabled/inactive family tab does not import backend, create QObject or mutate settings by merely opening dialog. Use current lazy body invalidation/`shiboken6.isValid` contract on retirement.
-- [ ] **Reversible live:** style, color, supported arrangement and volume; explicit source resolver and current model. **Controlled service transaction:** output device, active queue operations and folder indexing; commit/discard handling includes irreversible external side effects. **Deferred:** renderer backend/major Qt host rebuild requiring exact resource shutdown. **App restart:** packaging-level change only with clear notice.
-- [ ] Do not confuse `SettingsUndo` 30-gesture memory list with a durable Save/Cancel transaction. Define a scoped preview buffer, original committed values, preview side-effects, Commit, Cancel and rollback for the specific controllable settings. Native file edits / external network calls / library scan cannot claim magical rollback of side effects.
-- [ ] Opening/closing Settings with playback active must preserve decoder, audio device, queue, visualizer source and SMTC session unless user changed that exact resource. Qt presentation/GUI window is independent; late callbacks from closed Settings widgets must fail closed.
-- [ ] Test combined cross-profile resets, SST imports, themed live settings and background hydration, no hidden-tab write or Visualizer Custom surprise modification.
+- [ ] One `SettingsManager`/canonical schemas/preset and theme authorities. Three axes: application profile eligibility,
+      Settings navigation/presentation descriptor, setting-specific live/recreate/defer policy. UI cannot declare a
+      low-level unsafe change live.
+- [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders),
+      Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains
+      unchanged unless operator chooses otherwise.
+- [ ] Lazy Settings body admission: disabled/inactive family tab does not import backend, create QObject or mutate
+      settings by merely opening dialog. Use current lazy body invalidation/`shiboken6.isValid` contract on retirement.
+- [ ] **Reversible live:** style, color, supported arrangement and volume; explicit source resolver and current model.
+      **Controlled service transaction:** output device, active queue operations and folder indexing; commit/discard
+      handling includes irreversible external side effects. **Deferred:** renderer backend/major Qt host rebuild
+      requiring exact resource shutdown. **App restart:** packaging-level change only with clear notice.
+- [ ] Do not confuse `SettingsUndo` 30-gesture memory list with a durable Save/Cancel transaction. Define a scoped
+      preview buffer, original committed values, preview side-effects, Commit, Cancel and rollback for the specific
+      controllable settings. Native file edits / external network calls / library scan cannot claim magical rollback of
+      side effects.
+- [ ] Opening/closing Settings with playback active must preserve decoder, audio device, queue, visualizer source and
+      SMTC session unless user changed that exact resource. Qt presentation/GUI window is independent; late callbacks
+      from closed Settings widgets must fail closed.
+- [ ] Test combined cross-profile resets, SST imports, themed live settings and background hydration, no hidden-tab
+      write or Visualizer Custom surprise modification.
 
 <a id="14-the-smp-settings-tab-with-pills-operator-box-item-live-target"></a>
 
