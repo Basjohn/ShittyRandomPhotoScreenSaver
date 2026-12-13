@@ -2977,10 +2977,24 @@ class QuickSceneController(QObject):
             "pausedBorderOpacity": float(look.border_opacity),
             "pausedBorderRadiusPercent": float(look.border_radius), "pausedDimOpacity": float(look.dim_opacity),
             "pausedGlowStrength": float(look.resume_glow),
+            "pausedFloatEnabled": bool(look.float_enabled), "pausedFloatSpeed": int(look.float_speed),
+            "pausedFloatTrail": int(look.float_trail),
         }
         for name, value in values.items():
             if root.property(name) != value:
                 root.setProperty(name, value)
+        return True
+
+    def set_paused_float_power(self, on: bool) -> bool:
+        """The console displays' power for PAUSED Float (decision 15): off pauses its native tick (no frames while
+        dark), on lets it run again. Returns whether anything changed; a retired or closing scene changes nothing."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        if bool(root.property("pausedFloatPowerOn")) is bool(on):
+            return False
+        root.setProperty("pausedFloatPowerOn", bool(on))
         return True
 
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)

@@ -425,13 +425,17 @@ class QuickDisplayRuntime(QObject):
 
         Off snaps an in-flight transition to its authored destination once (the
         same live cancellation as ``clear_all``), so nothing is left mid-run to
-        jump on resume, then suspends native frame demand. The window stays
-        visible and bound: wake input must still reach it, and visibility and
-        topology keep their own pause owners. Returns whether demand changed.
+        jump on resume, then suspends native frame demand. PAUSED Float's tick
+        pauses with it. The window stays visible and bound: wake input must
+        still reach it, and visibility and topology keep their own pause
+        owners. Returns whether demand changed.
         """
 
         if self._phase in (QuickRuntimePhase.RETIRING, QuickRuntimePhase.RETIRED):
             return False
+        scene = self._scene
+        if scene is not None:
+            scene.set_paused_float_power(on)                  # PAUSED Float's tick pauses while dark (decision 15)
         pacer, transition = self._pacer, self._transition
         if pacer is None or transition is None:
             return False

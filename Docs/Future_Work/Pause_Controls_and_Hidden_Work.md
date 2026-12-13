@@ -240,6 +240,40 @@ read of 11 Dec (file:line); recheck each before you build on it.
       §14](ShittyMusicPlayer/Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
     - In the screensaver and Dashboard builds with SMP available, the overlay's Pause glyph is named "Pause Display",
       so it is not read as a music control.
+15. **PAUSED Float (operator, 13 Dec: an easter egg, built "only if it will be light").**
+    - What: with Float on, PAUSED and its border drift from the centre, where they faded in, toward the screen's
+      edges, ease to a stop at each edge and head back to the opposite one. The two axes move independently
+      (`x = Rx * (1 + sin px) / 2`, the same for y; R is the free room on that axis), so the path wanders over the
+      whole screen. Off by default.
+    - Settings (Accessibility, Pause, Indicator): Float, then Float Speed 1-10 (default 3) and Motion Trail 1-10
+      (default 3), spinboxes shown only while Float is on. Live, with the rest of the look (`HUD_PAUSE_LOOK`).
+    - Speed: the average speed on each axis is `speed * 0.6 %` of the display's height a second (on a 2160-high
+      display 13 device px/s at 1 and 130 at 10; an edge-to-edge crossing takes about 4 min at 1 and 23 s at 10). The
+      phase advances with elapsed time, so a live speed change alters the pace, never the position.
+    - Trail: that many fading copies of the label and border behind PAUSED, each a fixed phase behind the last, so the
+      spacing does not depend on the speed (copies bunch where PAUSED slows at an edge). The copies are plain items (a
+      border and a label each; the scene keeps no layer, per its compositor contract), placed only when PAUSED moves;
+      the glow is not copied.
+    - Fade, never vanish: a copy fades in as it leaves PAUSED and fades out when the trail shortens (the drawn count
+      eases at 2 copies a second). Float switched off while PAUSED shows glides PAUSED home to the centre over 1.5 s
+      while the copies fade; switched back on during the glide, PAUSED reaches the centre first and floats on from
+      there. A pause that ends fades PAUSED out where it is, trail and all, and the next pause starts at the centre.
+    - Cost bound (R-110): the one tick is a QML `FrameAnimation`, Qt Quick's native animation driver and the
+      wallpaper transition's own pattern. It runs only while Float is on and PAUSED shows, and it pauses while the
+      window is hidden or the console displays are off (`QuickRuntime.set_display_power`); the glide home and a trail
+      fade keep it running only until they finish. A tick moves PAUSED only
+      when its position changes on a grid of one 1080p pixel (`max(1, round(device height / 1080))` device pixels: 1
+      at 1080 and 1440, 2 at 2160), at most `min(display rate, 60)` times a second. The speed and the grid both
+      scale with the height, so a display draws the same frames a second whatever its resolution, and the motion
+      looks as it does at 1080p, on whole device pixels. Float off adds nothing. No Python per frame, no timer, no
+      change to the pacer, vsync or any cadence.
+    - The 10-minute repositioning (`Soak_Followups.md` section 2) does not run while Float is on.
+    - Measured (14 Dec, `.artifacts/evidence/pause_float/`: hidden D1 harness, the LG TV at 3840x2163, frozen profile,
+      Settings pause, windows without a rotation): Float off 0.36-0.44 % CPU and 18 Quick frames a minute, as before;
+      on at speed 1, 16-20 frames a second and 4.2-5.3 % CPU; at speed 10, 49-55 frames a second (the cap) and
+      9.2-10.7 % CPU. Before the grid, device-pixel moves drew 30-37 a second at speed 1. Each move is one ordinary
+      Quick frame (0.67 ms on the render thread); machine-wide GPU use was the same in every run (36-41 %, other
+      load). A rotation inside a pause draws its crossfade, as decision 2 keeps.
 
 ## 4. Proof
 

@@ -9,7 +9,7 @@ Provides accessibility-focused features:
 from typing import Optional
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QGroupBox, QCheckBox, QScrollArea,
+    QGroupBox, QCheckBox, QScrollArea, QSpinBox,
 )
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QColor, QFont
@@ -122,7 +122,8 @@ class AccessibilityTab(QWidget):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(scroll)
 
-        shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "COMBOBOX_STYLE")   # the Paused Font box
+        # The Paused Font box and the Float spinboxes wear the shared skins.
+        shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "COMBOBOX_STYLE", "SPINBOX_STYLE")
     
     @staticmethod
     def _section_layout(group: QGroupBox) -> QVBoxLayout:
@@ -252,6 +253,9 @@ class AccessibilityTab(QWidget):
         ("dim_opacity", "slider", "Paused Dim:", {"range": (0, 90), "suffix": "%"}, None),
         ("resume_glow_enabled", "check", "Pause Glow", {}, None),
         ("resume_glow_strength", "slider", "Glow Strength:", {"range": (5, 100), "suffix": "%"}, "glow"),
+        ("float_enabled", "check", "Float", {}, None),
+        ("float_speed", "spin", "Float Speed:", {"range": (1, 10)}, "float"),
+        ("float_trail", "spin", "Motion Trail:", {"range": (1, 10)}, "float"),
     )
 
     def _pause_key(self, leaf: str) -> str:
@@ -279,6 +283,10 @@ class AccessibilityTab(QWidget):
         "resume_glow_enabled": "One gentle glow on the PAUSED label and border once the pause has faded in, and again "
                                "just before it fades out.",
         "resume_glow_strength": "How strong the pause glow is. 50% is gentle; 100% is the strongest.",
+        "float_enabled": "PAUSED and its border drift slowly to the screen's edges and back while paused.",
+        "float_speed": "How fast PAUSED floats: at 1 it crosses the screen in about four minutes, at 10 in about "
+                       "twenty seconds.",
+        "float_trail": "How many fading copies of PAUSED follow it as it floats.",
     }
     _PAUSE_AUTO_LEAVES = frozenset({
         "auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
@@ -326,6 +334,14 @@ class AccessibilityTab(QWidget):
                     control.valueCommitted.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
                     content.addWidget(control, 1)
                     self._pause_value_labels[leaf] = self._add_value_label(content, f"{control.value()}{suffix}")
+                elif kind == "spin":
+                    low, high = options["range"]
+                    control = QSpinBox()
+                    control.setRange(low, high)
+                    control.setValue(int(self._canonical_default(key)))
+                    control.valueChanged.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
+                    content.addWidget(control)
+                    content.addStretch()
                 elif kind == "color":
                     control = ColorSwatchButton(QColor(*self._canonical_default(key)), title=label.rstrip(":"))
                     control.color_changed.connect(lambda c, k=key: self._on_pause_changed(k, list(c.getRgb())))
@@ -354,7 +370,8 @@ class AccessibilityTab(QWidget):
 
     def _update_pause_row_visibility(self) -> None:
         """Rows are hidden by their condition: a trigger's minutes only under its switch, the triggers only under the
-        master, the border rows only with the border, the fixed thickness only when the scaling is off."""
+        master, the border rows only with the border, the fixed thickness only when the scaling is off, Float's
+        spinboxes only with Float."""
         if not getattr(self, "_pause_rows", None):
             return
         master = self._pause_flag("auto_enabled")
@@ -367,6 +384,7 @@ class AccessibilityTab(QWidget):
             "border_enabled": border,
             "border_fixed": border and not self._pause_flag("border_scale_with_resolution"),
             "glow": self._pause_flag("resume_glow_enabled"),
+            "float": self._pause_flag("float_enabled"),
         }
         for leaf, _kind, _label, _options, shown_when in self._PAUSE_ROWS:
             self._pause_rows[leaf].setVisible(bool(visible[shown_when]))
@@ -387,6 +405,13 @@ class AccessibilityTab(QWidget):
                     number = int(self._canonical_default(key))
                 control.setValue(number)
                 self._pause_value_labels[leaf].setText(f"{number}{options['suffix']}")
+            elif kind == "spin":
+                low, high = options["range"]
+                try:
+                    number = max(low, min(high, int(value)))
+                except (TypeError, ValueError):
+                    number = int(self._canonical_default(key))
+                control.setValue(number)
             elif kind == "color":
                 try:
                     control.set_color(QColor(*[int(part) for part in value]))

@@ -286,13 +286,15 @@ def test_display_runtime_off_snaps_the_transition_and_suspends_its_frames():
 
     pacer, _window, _native = _pacer()
     pacer.set_transition_active(True)
-    cancelled = []
+    cancelled, float_power = [], []
     fake = SimpleNamespace(_phase=QuickRuntimePhase.VISIBLE, _pacer=pacer,
-                           _transition=SimpleNamespace(cancel_current=lambda *, reason: cancelled.append(reason)))
+                           _transition=SimpleNamespace(cancel_current=lambda *, reason: cancelled.append(reason)),
+                           _scene=SimpleNamespace(set_paused_float_power=float_power.append))
     assert QuickDisplayRuntime.set_display_power(fake, False) is True
     assert cancelled == ["display-power-off"] and not pacer.is_active()
     assert QuickDisplayRuntime.set_display_power(fake, True) is True
     assert cancelled == ["display-power-off"] and pacer.is_active()
+    assert float_power == [False, True]                    # PAUSED Float's tick follows the power (decision 15)
     fake._phase = QuickRuntimePhase.RETIRING
     assert QuickDisplayRuntime.set_display_power(fake, False) is False
 
@@ -446,7 +448,8 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     pacer, _window, _native = _pacer()
     pacer.set_transition_active(True)
     display_runtime = SimpleNamespace(_phase=QuickRuntimePhase.VISIBLE, _pacer=pacer,
-                                      _transition=SimpleNamespace(cancel_current=lambda *, reason: True))
+                                      _transition=SimpleNamespace(cancel_current=lambda *, reason: True),
+                                      _scene=SimpleNamespace(set_paused_float_power=lambda _on: True))
     display_runtime.set_display_power = lambda on: QuickDisplayRuntime.set_display_power(display_runtime, on)
     unit = QuickDisplayUnit.__new__(QuickDisplayUnit)
     unit._retired, unit._screen_index, unit._runtime = False, 0, display_runtime
