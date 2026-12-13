@@ -12,8 +12,9 @@ the whole project"). When every box is done, fold each durable rule into its own
   event and exists only while its state holds.
 - RAM stays where it is (steady state about 720 MB private while paused, 1.58 GB active). Image quality does not drop.
 - Before and after figures for anything on a shared path, relative and with conditions written down.
-- Docs first: the owner doc changes before the code. Focused tests, then the chunked suite
-  (`python tests/run_chunked.py --chunks 32 --jobs 2 --log`). Narrow commit and push per box.
+- Docs first: the owner doc changes before the code. Focused tests, then the relevant set
+  (`python tests/run_chunked.py --chunks 8 --jobs 2 --log <paths>`); the full chunked suite only once these boxes are
+  all done (operator, 13 Dec: it "should almost never be run"). Narrow commit and push per box.
 - Cadence, vsync, pacer and reactivity are untouched.
 
 ## 1. Image decode
@@ -82,10 +83,22 @@ worker (`core/process/workers/image_worker.py`) keeps Qt's 256 MB default, and 7
 
 ## 4. Display loss
 
-The soak's three "display losses" were the TV's HDMI re-handshake at power-on: Windows removed it and added it back
-5-6 s later (04:35:20, 14:00:42, 14:07:52), so the pause landed as the operator came back. While the TV was off it
-stayed enumerated, the GPU kept presenting (steady 90 fps) and it rejects DDC/CI (Watchlist, 6 Nov): the PC cannot
-see this TV switch off. The idle pause covers "TV off and away".
+SRPSS (`screenRemoved`) and the D1 runner (`tools/d1_run.py`, `len(displays) < 2`) both read Windows' display list.
+The Kernel-PnP log (`Microsoft-Windows-Kernel-PnP/Device Management`, read 13 Dec for the eight nights from 6 Dec)
+shows what that list sees on this machine:
+
+- The MSI G321Q on DisplayPort leaves the list at power-off and returns at power-on (8-9 h each night). The runs that
+  reported "Display 1 off" saw this: the count fell to one.
+- The LG TV on HDMI stays listed in standby. `QueryDisplayConfig` `targetAvailable`, WMI `WmiMonitorBasicDisplayParams`
+  `Active` and its HDMI audio endpoint are unchanged, the GPU kept presenting (steady 90 fps), and it rejects DDC/CI
+  (Watchlist, 6 Nov). Its only HDMI event is a removal and return 3-6 s apart at power-on. The soak's three "display
+  losses" were these (04:35:20 and 14:07:52 ended off-and-on cycles of 7 s and 22 s; 14:00:42 was the morning's
+  power-on), so the pause landed as the operator came back.
+- The TV's network presence does change. Windows' own DLNA device for it ("[LG] webOS TV UK6300PVB", class
+  `DigitalMediaDevices`, Model "LG TV", the same as the monitor's EDID name) is removed at standby, 2-6 s before the
+  MSI every night, and returns at power-on.
+
+The idle pause covers a display that gives no signal.
 
 - [ ] **Only displays SRPSS is shown on count.** An unselected display's loss (the MSI at 05:12, which paused the TV
   for 8 h 50 min) never pauses. Test: reconcile with an unselected display removed.
@@ -99,9 +112,14 @@ see this TV switch off. The idle pause covers "TV off and away".
   (`Docs/Guardrails/Presentation_Change_Preflight.md`); a written preflight comes before any code. Test: the
   generation number survives both cases in the hidden harness.
 
-Not a box: the TV's own power state over its network control API (LG webOS pushes power-state changes to a paired
-app) is the only signal for this TV. A feature, not a fix: proposed for `Future_Work.md`, for the operator to
-promote or not.
+- [ ] **A networked TV's standby is its loss (Decided, lead, 13 Dec).** A selected display whose monitor name matches
+  exactly one present Windows network media renderer (`DigitalMediaDevices`, Model or friendly name equal to the
+  EDID friendly name) is lost when that device is removed and returns with it; the two boxes above then apply. The
+  edge comes from the existing display-power notifier window (`core/windows/display_power_notifier.py`, a top-level
+  window, so it receives `WM_DEVICECHANGE`), one devnode lookup per matched display per change, no polling. No match
+  (network discovery off, a TV without DLNA, two candidates) keeps today's behaviour. Linux: an explicit inert path
+  (Current_Plan, Linux compatibility). No pairing: the webOS control API is not needed. Test: an injected devnode
+  probe drives loss and return for a matched display, and an unmatched or ambiguous one is ignored.
 
 ## 5. Feeds
 
