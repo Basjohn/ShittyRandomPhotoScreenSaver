@@ -133,7 +133,7 @@ On the card side, `OverlayCard` gains one inactive `Loader` (the only Normal-pat
 card, no scene-graph node); it loads `MaterialSurface` only when the card's material is not Normal and a source is
 bound. While loaded, the card's `Rectangle` keeps its border and drops its fill (the material paints the fill).
 
-### 3.2.1 Material border ring (proposed; Current_Plan.md 1B.8 M3 / 1.7b)
+### 3.2.1 Material border ring (proposed; `Docs/Tasks/Materials.md` 1.7b, `Docs/Tasks/Appearance.md` 1B.8 M3)
 
 **Proposed, not landed:** The current ordinary card still paints a plain
 `Rectangle` border over the existing single-pass material fill. `Current_Plan.md` §1A proposes deriving a

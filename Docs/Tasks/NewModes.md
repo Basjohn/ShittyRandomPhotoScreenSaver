@@ -14,6 +14,10 @@
 - A stage is done only with a same-scene low/high proof, measured cost, dormancy and retirement; the live-shape check
   under the calibrated game load (`tools/visualizer_live_check.py --load game60`, budgets in
   `Docs/Guides/Visualizer_Change_Checklist.md` 1C) runs once at mode acceptance, and the operator signs off only then.
+- Backends: existing-mode ports still obey every cross-backend parity and readiness rule. New post-flip Vulkan-only
+  modes use the N6.7 Vulkan capability and shader-admission rule instead of a manufactured OpenGL twin. Operator, 27
+  Nov: from the next completely new mode on, no OpenGL version is made; on an OpenGL run (chosen or fallback) the mode
+  is skipped in rotation and greyed in Settings and the Studio with its reason.
 
 ### 7.2 Reactive Liquid / Audio Melt Pool
 

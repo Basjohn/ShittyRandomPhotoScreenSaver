@@ -82,7 +82,7 @@ round-trips through the cache), both on the real dialog.
 
 ## Storage change boundary
 
-The planned proportional-persistence work in `Current_Plan.md` item 6 changes the storage implementation, not this
+Any storage change (`Docs/Tasks/Hygiene.md`, Settings persistence) changes the storage implementation, not this
 editing-path policy. `SettingsManager` remains the semantic and notification owner; `JsonSettingsStore` owns the
 shared in-memory state and revision, and `OrderedSettingsPersistence` owns ordered, coalesced durable writes and
 flush acknowledgements. The Visualizer section is nested in `widgets`; its Custom preset state must remain atomic

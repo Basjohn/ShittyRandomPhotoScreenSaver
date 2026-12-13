@@ -418,7 +418,8 @@ defaults, the installer script) are committed and pushed at once, silently.
   display 0 part of automated tests and use it rarely as possible"), through `tools/d1_run.py --allow-primary`, bounded,
   the reason in the run's label; never in a test, recipe or automated run; agents never take it. Bounded runs on Display
   1 are the lead's, through `tools/d1_run.py`; agents never show a window on a real screen.
-- Load runs (game60) only after the operator's yes, at most 10 minutes, lead only, with nothing else running.
+- Load runs (game60): lead only, at most 10 minutes in total, with nothing else running; when a take needs load and
+  none is running, the lead uses it without asking (operator, 12 Dec; `Docs/Guardrails.md` owns the rule).
 - Builds only through GitHub workflows (`tools/github_remote_build.py`), never on this machine's resources; agents never
   build. Local frozen builds, local installer compiles (Build Runner's Inno step) and the Reddit Helper's local build
   stay the operator's own to run.
@@ -500,7 +501,7 @@ defaults, the installer script) are committed and pushed at once, silently.
   what remains; root causes, harnesses, controls and evidence are never discarded. Stopping spend means parking, not
   deleting; a parked branch is never `-s ours` merged over or retired unmerged.
 
-## 8. Native core work (C++; `Current_Plan.md` item 8b)
+## 8. Native core work (C++; `Docs/Tasks/NativeCore.md`)
 
 Added 12 Nov 2026 with the native core's direction (`Docs/Future_Work/Native_Core_P3_Decisions.md`, D5 to D11).
 

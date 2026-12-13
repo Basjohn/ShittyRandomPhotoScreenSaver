@@ -33,11 +33,12 @@ The Qt Quick runtime is operator-accepted and is the sole production presentatio
 - Durable failed-method and regression history lives in `Docs/Historical_Bugs/`.
 - Superseded implementation decompositions are source-control history, not live documentation.
 
-Python 3.14 source and focused migration/audio/cache repair gates are accepted; expensive frozen builds belong to the
-operator, who provides logs/reports. Agents must not execute builds. Performance/freshness changes are evidence-gated
-and symptom-driven. Treat the accepted golden as a regression reference and use
-`Docs/Guardrails/Performance_Optimization_Contract.md` for the current admission criteria; checkpoint sequencing belongs
-in the active plan and handoff.
+Python 3.14 source and focused migration/audio/cache repair gates are accepted. Builds run only on GitHub
+(`Docs/Guides/GitHub_Remote_Build.md`) and only by the lead, never a subagent: native core modules as often as useful, a
+full frozen product or installer build only when the operator calls for one or the proof cannot be had otherwise. No
+local frozen builds. Performance/freshness changes are evidence-gated and symptom-driven. Treat the accepted golden as a
+regression reference and use `Docs/Guardrails/Performance_Optimization_Contract.md` for the current admission criteria;
+checkpoint sequencing belongs in the active plan.
 
 ## Current feature-extension boundary
 

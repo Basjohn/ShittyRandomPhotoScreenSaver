@@ -57,7 +57,8 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - Treat source-only validation as source evidence. Do not close an unverified functional or visual failure.
 - **No load runs by agents (operator, 7 Nov 2026).** `game60` / `tools/gpu_load_generator.py` / `--load` is the rare
   end-of-chain worst-case proof, never a baseline or a routine check ("it is hard on my entire system"). Only the lead
-  runs it, at most 10 minutes, after the operator's yes. Agents never start it.
+  runs it, at most 10 minutes in total. When a take needs load and none is running, the lead uses it without asking
+  (operator, 12 Dec: "if you need load when we don't have any remember we have --game60"). Agents never start it.
 - **Reactivity gain is memoryless (operator, 7 Nov 2026: "Adaptivity is the enemy").** No learned mean, peak, floor or
   ratio against recent history may size a response; attack/release followers, simulation history and event-admission
   thresholds remain valid (`Guides/Visualizer_Reactivity_Authoring.md` §2B). Proof replays preserve existing pipeline

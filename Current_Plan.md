@@ -70,8 +70,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ### Architecture checklist
 
-- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder and AC-14 to AC-16 are boxes in item 6. Nothing else
-  in it is admitted until it appears here.
+- `Docs/Reference/Architecture_Checklist.md`: the AC-13 remainder and AC-14 to AC-16 are boxes in
+  [Hygiene](Docs/Tasks/Hygiene.md). Nothing else in it is admitted until it appears here.
 
 ### Packaging
 
@@ -133,8 +133,9 @@ Use the [13.2t reproduction and validation checklist](Docs/Tasks/StudioLatency.m
 
 ## Related work by scope
 
-Use remaining capacity after the work above. Within the operator backlog, 1C precedes 1B. Follow the order
-inside each checklist. Section 6 shared architecture maps to item 8b (N3, N4 and N6).
+Use remaining capacity after the work above. Follow the order inside each checklist. Shared architecture: N3's
+leftovers are in [NativeCore](Docs/Tasks/NativeCore.md); N4 and N6 follow step 10's [dependency
+map](Docs/Tasks/Design/README.md).
 
 - [ ] [Resolve reported defects and expanded display gaps](Docs/Tasks/Product.md).
 - [ ] [Verify live display moves and Neon Lake editing](Docs/Tasks/Lake.md).

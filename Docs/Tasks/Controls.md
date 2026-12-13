@@ -2,19 +2,7 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
-### Item 9. After the native core: QoL, then new visualizers
-
-**Context**
-
-- Existing-mode ports still obey every cross-backend parity/readiness rule.
-- New post-flip Vulkan-only modes use the N6.7 Vulkan capability and shader-admission rule instead of a manufactured
-  OpenGL twin.
-- Operator, 27 Nov: from the next completely new mode on, no OpenGL version is made; on an OpenGL run (chosen or
-  fallback) the mode is skipped in rotation and greyed in Settings and the Studio with its reason.
-- The next mode (Reactive Liquid / Audio Melt Pool) is expected to generate its geometry, and texture effects where
-  needed, with mesh shaders (N6.7).
-- Still some way off.
-- Expanded Visualizer continues meanwhile (item 3; plan 01, whose section 0 holds the phase ladder and the 4K budgets).
+### Step 9. Studio controls and mode configuration
 
 **Open work**
 
@@ -24,11 +12,12 @@
   `widgets/spotify_visualizer/oscilloscope_frame_runtime.py` returns Phase points before smoothing.
   Check both axes together on recorded music. Preserve the phase relationship, immediate level
   response and exact zero-Calm output. Verify mode changes clear stale history and Trace and Ring
-  remain unchanged.
+  remain unchanged. A Phase Delay change must clear it too: the calm carry is keyed on (display, span) only, so today
+  it would carry the old figure across a delay change.
 - [ ] Studio camera saving has two buttons (operator, 28 Nov, later work): "I think there is duplication in save
   camera. The save camera button works well but there is a second button that claims to be involved with saving a
   camera (And tick mark glyph I think?) which is either useless or poorly explained." The second is the toolbar's
-  tick, `keepViewButton` ("Keep View", `StudioShell.qml` near line 3046, `controller.keep_view`). It commits the
+  tick, `keepViewButton` ("Keep View", `StudioShell.qml` `id: keepViewButton`, `controller.keep_view`). It commits the
   previewed lens (FOV) as an undoable edit, and the orbit only when the store's camera policy allows; dolly and pan
   stay previews. Save Camera (`saveCameraButton`, `controller.saveCamera`) writes the preset's starting camera.
   Decide one model: either fold Keep View into Save Camera, or give it a name and tooltip that say what it keeps and

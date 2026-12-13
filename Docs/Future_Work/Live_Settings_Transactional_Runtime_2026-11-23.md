@@ -23,10 +23,10 @@ player/audio-source/library work is admitted by these foundations.
 
 **Evidence limits:** hidden, focused tests on the real owners (offscreen displays, a real store, the real session), each
 against a fresh start's result with negative controls. No physical-display, native-lifetime or frozen-build acceptance
-yet: `Current_Plan.md` 1B.8 owns the native opening-before-first-reveal check, L5-j's GitHub-built frozen build and the
-lead's real-window pass. As built, route inventory and evidence: `Docs/Future_Work/Live_Settings_L2_Readiness.md`. The
-secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule remain binding: `Spec.md`, Live Settings
-(the one owner).
+yet: `Docs/Tasks/Validation.md` owns the native opening-before-first-reveal check and the lead's real-window pass, and
+`Docs/Tasks/Watchlist.md` owns L5-j's GitHub-built frozen build. As built, route inventory and evidence:
+`Docs/Future_Work/Live_Settings_L2_Readiness.md`. The secure/Winlogon/unknown-desktop policy and the retirement/rebuild
+barrier rule remain binding: `Spec.md`, Live Settings (the one owner).
 
 **Reading rule:** sections below retain the original target design and baseline inventory. Verify every
 "currently" statement against the live owner before implementation; the November destructive route is no longer

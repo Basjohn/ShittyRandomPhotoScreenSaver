@@ -105,7 +105,9 @@ already have in the plans for what to hide when running an SMP only build and ho
   §3](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes).
 - [ ] **Gate:** built at M1 with the `Library` pill only (the first visible deliverable needs it), extended per
   milestone (`Playback`/`Audio` at M3, `Artwork` at M4, `Integrations` at M5, `Mini Player` and `Layout` with the SMP
-  profile at M7); operator look at each extension.
+  profile at M7). The lead proves each extension with the registry test and a 3x contact sheet of the tab rendered
+  offscreen; the operator signs off only at the milestone's review in [plan
+  02](02_ShittyMusicPlayer_Implementation_Plan.md).
 
 - [ ] **M7 import scan.** Check the actual import closure from the standalone entry point through
   `ui/settings_tabs.py` before and after opening Settings. Move eager imports of unavailable tabs into

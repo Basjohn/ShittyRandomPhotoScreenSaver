@@ -535,10 +535,11 @@ explain any of G2 or G3.
     There is one feed cache delivery of 22 ms, and image-load and feed callbacks of 17-24 ms on the GUI thread.
   - The one slow garbage collection (81.1 ms, gen 2) is the designed barrier after the settings dialog closed
     (`event=settings`, 04:53:16), not during the visualizer.
-  - **Side defect, recorded only:** the heap frozen at the second reveal (04:53:19) has 242,531 objects against
-    190,067 at the first. **28,563 of them are `ui.settings_theme_spec.Rgba`.** The settings dialog's theme objects
-    outlive the dialog and are frozen into the permanent generation. That is memory retained per settings visit, not
-    frame time. The operator accepted it (30 Nov). It is now a QoL round box in `Current_Plan.md` item 9.
+  - **Side defect, recorded only:** the heap frozen at the second reveal (04:53:19) has 242,531 objects against 190,067
+    at the first. **28,563 of them are `ui.settings_theme_spec.Rgba`.** The settings dialog's theme objects outlive the
+    dialog and are frozen into the permanent generation. That is memory retained per settings visit, not frame time. The
+    operator accepted it (30 Nov). Resolved 5 Dec for Settings: a retained catalogue, not a leak, now released with the
+    dialog (`release_settings_theme_catalog`); the Widget theme catalogue's release is a box in `Docs/Tasks/QoL.md`.
 
 ### G6. What to do with this, ranked
 

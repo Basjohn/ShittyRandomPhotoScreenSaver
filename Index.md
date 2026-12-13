@@ -31,8 +31,8 @@
 - **Credential protection:** `core/windows/dpapi.py` owns Windows DPAPI and Linux Secret Service AES-GCM;
   `core/gmail/imap_credentials.py` owns IMAP worker persistence and Linux plaintext adoption/removal.
   [input compatibility](Docs/Architecture/Persisted_Input_Compatibility.md) owns legacy-token admission,
-  and [Linux Plan](Linux_Plan.md) records remaining native keyring validation. The 5 Dec credential audit
-  corrections (six fixes) are recorded in `Current_Plan.md` 1D.9.
+  and [Linux Plan](Linux_Plan.md) records remaining native keyring validation. The Linux credential port's open
+  leftovers are boxes in [Audit](Docs/Tasks/Audit.md).
 
 - **Names:** [Naming Reference](Docs/Reference/Naming.md) (generated, `tools/naming_reference.py --write`) maps every
   product name to its persisted id and every other spelling in code, with the grep hazards. Read it before searching for
@@ -48,7 +48,8 @@
   diagnostics and outstanding perceived-latency acceptance.
 
 - **Test suite:** [Test Suite Guide](Docs/TestSuite.md) owns commands and gates
-  (`tests/run_chunked.py --isolated [--changed]` at milestones (lead only), focused files per slice).
+  (focused files per slice; batched runs `tests/run_chunked.py --chunks 32 --jobs 2 --log`; `--isolated` only to find a
+  hang or a contaminating file, never the whole suite: it takes hours).
 
 ```text
 exact current source
@@ -142,7 +143,7 @@ handbook do.
 | native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guides/Native_Parity_And_Timing_Proof.md` |
 | native Bubble owner parity: reproduced residual, component controls, statistics and eliminated explanations | `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` |
 | native core P3 decisions, history (drafts, superseded text, round-by-round evidence, answered questions; not instructions) | `Docs/Future_Work/Native_Core_P3_Decisions_History.md` |
-| the native core module `_srpss_native_core` (what it holds, its ABI (`EXPECTED_ABI` in `rendering/native/loader.py`), mesh-shader readiness in the device facts, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Current_Plan.md` item 8b |
+| the native core module `_srpss_native_core` (what it holds, its ABI (`EXPECTED_ABI` in `rendering/native/loader.py`), mesh-shader readiness in the device facts, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Docs/Tasks/NativeCore.md` |
 | the Visualizer's native route (every mode draws through it: per-mode settings, program variants, resources, held history and overflow), and its offscreen capture (`NativeFrameCapture`) | `rendering/quick/visualizer/native_route.py`; `rendering/quick/visualizer/native_capture.py`; `Docs/Guides/Native_Port_Playbook.md` |
 | per-mode native record schemas and shader packs (Extruded Bubble, Extruded Spectrum, Neon Lake, Sphere; bake or check the packs) | `core/visualizer_engine/*_native_schema.py`; `tools/eb_native_shaders.py`, `tools/es_native_shaders.py`, `tools/neon_native_shaders.py`, `tools/sphere_native_shaders.py`; `Docs/Reference/Tooling.md` |
 | graphics backend: the start-up fallback (Vulkan start fails, OpenGL next start, never mid-run), the Settings → Display → Graphics Backend row on `display.render_backend_mode` | `rendering/quick/bootstrap.py`; `core/settings/render_backend.py`; `ui/tabs/display_tab.py`; `Spec.md` → Accepted runtime presentation; `Current_Plan.md` item N5 |
@@ -211,10 +212,10 @@ handbook do.
 | Framed 3D control hints, hover visit, global glyph/hint preferences and RCC artwork | `Docs/Reference/Visualizer_Reference.md` → framed hints; `ui/assets/widgets/visualizer/control_hint.png` |
 | Framed preset starting views, Save Preset As and camera validation | `Docs/Reference/Visualizer_Reference.md` → Framed preset starting views; `core/settings/visualizer_view_orbit.py` |
 | Preset Repair control coverage, migrations, atomic replacement and safe Undo | `Docs/Reference/Visualizer_Preset_Repair.md`; `tools/visualizer_preset_repair.py` |
-| Shared G1 attachments, G3A transparent layering, G2 shadow-map and selective G3B optics proof | `Docs/Reference/Scene3D_Resources.md`; `Docs/Reference/Primitives.md`; `Current_Plan.md` item 8b (N3, N4, N6) |
+| Shared G1 attachments, G3A transparent layering, G2 shadow-map and selective G3B optics proof | `Docs/Reference/Scene3D_Resources.md`; `Docs/Reference/Primitives.md`; `Docs/Tasks/Design/README.md` (N4, N6); `Docs/Tasks/NativeCore.md` (N3) |
 | Usu character authoring source and static review renders | local checkout `assets/usu/README.md` (excluded from normal Godzip) |
 | shared 3D resource ownership, DSA, immutable storage and state restoration | `Docs/Reference/Scene3D_Resources.md` |
-| rendering primitives and shared services catalogue (existing, native-core services, planned N6; consumers, harnesses, potential class, portability, native status per entry) | `Docs/Reference/Primitives.md`; `Current_Plan.md` item 8b |
+| rendering primitives and shared services catalogue (existing, native-core services, planned N6; consumers, harnesses, potential class, portability, native status per entry) | `Docs/Reference/Primitives.md`; `Docs/Tasks/Design/README.md` (step 10) |
 | native port playbook (the port checklist, the standard proof, and per primitive its native contract, audit-found traps and proof; port briefs cite its sections) | `Docs/Guides/Native_Port_Playbook.md`; catalogue `Docs/Reference/Primitives.md` |
 | runtime audit 2026-09-22 outcomes and rejected ideas (closed) | `Docs/Guardrails/Performance_Optimization_Contract.md` |
 | FEEDS architecture, terminal failure/queued settlement, bundle admission and open physical acceptance | `Docs/Reference/Feeds.md`; `Docs/TestSuite.md` → FEEDS |

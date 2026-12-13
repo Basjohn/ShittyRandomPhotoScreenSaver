@@ -16,9 +16,10 @@
   scalar, choice or colour becomes a range; 12 Dec), with unchanged serialized data unless a migration is justified.
 - Accepted looks/behaviour (the stored references, presets, timings) must not change.
 
-- [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware: visible window,
-  native Settings hide/restore, exit timing via `[STUDIO] retire` logs, per-monitor DPI), then extract any remaining
-  Waveform-shaped assumptions.
+- [ ] Finish Waveform Studio acceptance first (remaining mock parity; real-window checks on hardware through the hidden
+  [Studio harness](../Reference/Harness_Index.md#studio-harness-toolsstudio_harnesspy-plan-step-7)
+  (`tools/studio_harness.py --hidden`, never a visible window): native Settings hide/restore, exit timing via
+  `[STUDIO] retire` logs, D1's per-monitor DPI), then extract any remaining Waveform-shaped assumptions.
 - [ ] Adapters in order of authoring pain (Extruded Bubble, Bubble, Spectrum/Rainbow Ghost, Extruded Spectrum and Neon
   Lake (`shockwave_grid`) built, Spline Curve (`devcurve`) and Oscilloscope built below):
   - [ ] Neon Lake awaits the lead's acceptance review on its rendered Studio frames (evidence

@@ -54,18 +54,18 @@ keep the generation and apply at the next start; the full rebuild re-read the ca
 changed, as the in-place source rebuild at the close still does (the queue history and the cache's budget and
 concurrency). The dialog says so from the same set (`core/settings/session_changes.py`): the Graphics Backend row's
 note, and Import Settings' result when an import changed one. Exhaust safe local recovery before escalating to
-generation replacement. L1 to L7 are implemented, with the remaining validation owned only by `Current_Plan.md` 1B.8.
-This is partial implementation, not physical or frozen-build acceptance. Diagnostic, restricted/unknown desktops and
-missing runtimes retain the existing route; CONFIG has no display generation. The common design is in
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. SMP remains deferred: no
-player/audio-source/library work is admitted by these foundations. Resolved Widget theme changes commit at Settings
-close through the existing typography, family and card owners; metadata-only changes do no presentation work. The
-display generation and the Visualizer engine remain retained; the exit's renewal rebuilds the family instances and their
-provider leases. Frame/shadow changes use the same scoped card refresh. Selection resolution or scoped-apply failure
-logs its reason and uses the existing barrier recovery. The current boundary and remaining fade proof are documented in
-`Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme boundary". The
-secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule: `Spec.md`, Live Settings (the one
-owner).
+generation replacement. L1 to L7 are implemented, with the remaining validation owned only by `Docs/Tasks/Validation.md`
+(Live Settings natively) and `Docs/Tasks/Watchlist.md` (L5-j). This is partial implementation, not physical or
+frozen-build acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain the existing route; CONFIG
+has no display generation. The common design is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`.
+SMP remains deferred: no player/audio-source/library work is admitted by these foundations. Resolved Widget theme
+changes commit at Settings close through the existing typography, family and card owners; metadata-only changes do no
+presentation work. The display generation and the Visualizer engine remain retained; the exit's renewal rebuilds the
+family instances and their provider leases. Frame/shadow changes use the same scoped card refresh. Selection resolution
+or scoped-apply failure logs its reason and uses the existing barrier recovery. The current boundary and remaining fade
+proof are documented in `Docs/Future_Work/Live_Settings_L2_Readiness.md`, "Current fade ownership and Widget theme
+boundary". The secure/Winlogon/unknown-desktop policy and the retirement/rebuild barrier rule: `Spec.md`, Live Settings
+(the one owner).
 
 | Concern | Destination owner |
 | --- | --- |

@@ -110,11 +110,10 @@ Keep these deferred unless new evidence or an explicit request promotes them:
   deliberate compatibility mappings, goldens, geometry/state oracles, architecture-negative bars and wording contracts;
   do not turn the advisory queues into a standing release blocker or a project-wide rewrite campaign.
 
-### EB composition-lab clean. Clean up scratch and no longer needed files related to labs unless they explicitly help a future visualizer lab implementation.
+### EB composition-lab clean
 
-
-Current-product Live Settings is already promoted in `Current_Plan.md` 1B.8. Its implementation and remaining
-acceptance are independent of distant player work; future consumer extensions belong in plan 02 below.
+Clean up scratch and no longer needed files related to labs unless they explicitly help a future visualizer lab
+implementation.
 
 ### 2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov 2026)
 
@@ -122,6 +121,10 @@ SMP requires **renewed operator instruction** after native parity and the flip, 
 substantial QoL review, Melt Pool and Concrete Rain. Completing a prerequisite never starts M0 automatically.
 Keep all SMP implementation deferred, including `--smp`, player services, audio adapters, library, desktop profile,
 SMTC and skin packages. The [live order](Current_Plan.md) governs current-product work.
+
+Current-product Live Settings is built (L1 to L7, [shared
+session](Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md), reviewed 7 Dec) and independent of
+distant player work; future player extensions belong in plan 02 below.
 
 - Start with [plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) for milestone
   order and [M0 re-entry](Docs/Future_Work/ShittyMusicPlayer/Reentry.md) for a new source and evidence inventory.
@@ -219,7 +222,7 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   swap: at 1.0x it saves little (MSAA's cost is traffic and resolve, not shading); the gain is the lower render scale,
   which is lossy (stills to the operator), and FSR 1 (spatial only) needs anti-aliased input. Neon Lake's 8.3 exact
   cuts come first.
-- Studio shape instrument extras (operator's call, 1B.4): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
+- Studio shape instrument extras (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
 - `tools/flicker_test.py`'s Widgets-tab `setup_ui_only_*` modes patch `widgets_tab_media.build_visualizers_ui`, which no
   longer exists, so they fail at `getattr` before measuring.
