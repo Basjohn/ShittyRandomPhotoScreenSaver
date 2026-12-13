@@ -119,6 +119,20 @@ Item {
     property real pausedFloatPhaseX: 0.0
     property real pausedFloatPhaseY: 0.0
     property real pausedFloatTrailLevel: 0.0     // the drawn Motion Trail count, eased; written only while it eases
+    // PAUSED's burn-in move (decision 16 of the pause doc): its spot (0 the centre, 1-4 the quadrant centres) and its
+    // own opacity during a move's dip, both written by the display manager's move; the dim keeps the overlay's.
+    property int pausedSpot: 0
+    property real pausedIndicatorOpacity: 1.0
+
+    // A spot's offset from the centre in logical pixels, on whole device pixels: the centre, then the quadrant centres
+    // top left, top right, bottom right and bottom left (axis 0 is x, 1 is y). PAUSED (``box`` long on that axis) stays
+    // ``margin`` inside the display: a large one moves only as far as it fits.
+    function pausedSpotOffset(spot, axis, size, box, margin, scale) {
+        const spots = [[0.0, 0.0], [-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]]
+        const room = Math.max(0.0, (size - box) / 2 - margin)
+        const want = spots[Math.max(0, Math.min(4, spot))][axis] * size
+        return Math.round(Math.max(-room, Math.min(room, want)) * scale) / scale
+    }
 
     // One 1080p pixel in device pixels, at least 1: 1 at 1080 and 1440, 2 at 2160.
     function pausedFloatGrid(deviceHeight) {
@@ -360,7 +374,9 @@ Item {
     FrameAnimation {
         id: pausedFloatAnimation
         objectName: "pausedFloatAnimation"
+        // Float starts at the centre only: switched on away from it, the manager's move brings PAUSED home first.
         running: (displayScene.pausedFloatEnabled || displayScene.pausedFloatActive) && settingsPausedOverlay.visible
+                 && displayScene.pausedSpot === 0
         paused: !displayScene.pausedFloatPowerOn || !displayScene.pausedFloatWindowVisible
 
         onRunningChanged: {
@@ -668,6 +684,11 @@ Item {
                 24, Math.round(displayScene.pausedFontSize * deviceHeight / 1080 / devicePixelScale))
             readonly property real padding: labelPixelSize * 0.45
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: displayScene.pausedSpotOffset(
+                displayScene.pausedSpot, 0, settingsPausedOverlay.width, width, padding, devicePixelScale)
+            anchors.verticalCenterOffset: displayScene.pausedSpotOffset(
+                displayScene.pausedSpot, 1, settingsPausedOverlay.height, height, padding, devicePixelScale)
+            opacity: displayScene.pausedIndicatorOpacity
             width: pausedLabel.implicitWidth + 2 * padding + 2 * borderWidthLogical
             height: pausedLabel.implicitHeight + 1.2 * padding + 2 * borderWidthLogical
             // Float (decision 15) moves the drawn PAUSED to whole device pixels; off, nothing is translated.

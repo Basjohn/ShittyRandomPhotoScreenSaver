@@ -169,7 +169,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     **{f"accessibility.pause.{leaf}": HUD_PAUSE_LOOK for leaf in (
         "border_color", "border_enabled", "border_opacity", "border_radius", "border_scale_with_resolution",
         "border_thickness", "dim_opacity", "float_enabled", "float_speed", "float_trail", "font_family", "font_size",
-        "resume_glow_enabled", "resume_glow_strength", "text_color", "text_opacity")},
+        "move_enabled", "resume_glow_enabled", "resume_glow_strength", "text_color", "text_opacity")},
     **{f"accessibility.pause.{leaf}": AUTO_PAUSE_READ for leaf in (
         "auto_display_enabled", "auto_enabled", "auto_idle_enabled", "auto_idle_minutes", "auto_time_enabled",
         "auto_time_minutes")},

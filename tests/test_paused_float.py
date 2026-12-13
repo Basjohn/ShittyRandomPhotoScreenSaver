@@ -1,4 +1,4 @@
-"""PAUSED Float (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decision 15; ``Soak_Followups.md`` section 2):
+"""PAUSED Float (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decision 15):
 an opt-in drift of PAUSED and its border from the centre to the screen's edges and back on both axes, with an optional
 fading trail. Its one tick is a native ``FrameAnimation`` gated to whole device-pixel moves; Float off adds nothing."""
 from __future__ import annotations

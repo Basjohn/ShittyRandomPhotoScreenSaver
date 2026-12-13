@@ -2985,6 +2985,23 @@ class QuickSceneController(QObject):
                 root.setProperty(name, value)
         return True
 
+    def set_paused_spot(self, spot: int, opacity: float) -> bool:
+        """PAUSED's burn-in spot on this display (0 the centre, 1-4 the quadrant centres; decision 16 of
+        ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``) and its own opacity 0-1 during a move's dip; the dim
+        keeps the overlay's. Only a changed property is written. Returns whether anything changed; a retired or closing
+        scene changes nothing."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        changed = False
+        for name, value in (("pausedSpot", max(0, min(4, int(spot)))),
+                            ("pausedIndicatorOpacity", max(0.0, min(1.0, float(opacity))))):
+            if root.property(name) != value:
+                root.setProperty(name, value)
+                changed = True
+        return changed
+
     def set_paused_float_power(self, on: bool) -> bool:
         """The console displays' power for PAUSED Float (decision 15): off pauses its native tick (no frames while
         dark), on lets it run again. Returns whether anything changed; a retired or closing scene changes nothing."""

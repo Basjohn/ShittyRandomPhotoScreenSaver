@@ -26,6 +26,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                              'float_trail': 3,
                              'font_family': 'Jost',
                              'font_size': 76,
+                             'move_enabled': False,
                              'resume_glow_enabled': True,
                              'resume_glow_strength': 50,
                              'text_color': [255, 255, 255, 255],

@@ -180,7 +180,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - A display disconnection is the `screenRemoved` or topology-loss edge of the reconcile, which is Qt's own and
      works on Linux.
    - When AUTO-PAUSE is off nothing is evaluated.
-10. **Accessibility PAUSE section.**
+10. **Accessibility PAUSE section** (the tab's second, after Background Dimming and before Widget Pixel Shift;
+    operator, 14 Dec).
     - Border: on/off; thickness with "Scale With Resolution" (on: the rule above, off: a fixed px slider); colour;
       opacity; corner radius.
     - Text: font, font size, colour.
@@ -189,9 +190,14 @@ read of 11 Dec (file:line); recheck each before you build on it.
       import (`core/settings/legacy_setting_aliases.fold_paused_opacity`), so no profile's look jumps.
     - Paused Dim: how dark the picture goes behind PAUSED, 0-90 % (default 45 %, the dim before it was a setting;
       operator, 12 Dec). The ceiling keeps the Settings session's live edits judgeable through it.
-    - Pause Glow and its strength (decision 13).
+        - Pause Glow and its strength (decision 13).
+    - Move Every 10 Minutes (burn-in; decision 16): off by default (operator, 14 Dec: opt-in),
+      hidden while Float is on, which moves PAUSED already. Switched off away from the centre, PAUSED makes one move
+      home.
+    - Float, Float Speed and Motion Trail (decision 15).
     - AUTO-PAUSE (section 3, item 9).
-    - Hidden by condition (border off hides its rows; scaling on hides the fixed thickness).
+    - Hidden by condition (border off hides its rows; scaling on hides the fixed thickness; Float on hides Move Every 10
+      Minutes).
     - Defaults are the look above. Through the spec owner (`core/settings/default_contract.py` and the Settings tab
       builders), never a hand-placed widget.
 11. **Manual unpausing (operator, 12 Dec: "manual unpausing only applies to auto or manual pause never settings
@@ -268,13 +274,37 @@ read of 11 Dec (file:line); recheck each before you build on it.
       scale with the height, so a display draws the same frames a second whatever its resolution, and the motion
       looks as it does at 1080p, on whole device pixels. Float off adds nothing. No Python per frame, no timer, no
       change to the pacer, vsync or any cadence.
-    - The 10-minute repositioning (`Soak_Followups.md` section 2) does not run while Float is on.
+    - The 10-minute moves (decision 16) do not run while Float is on.
     - Measured (14 Dec, `.artifacts/evidence/pause_float/`: hidden D1 harness, the LG TV at 3840x2163, frozen profile,
       Settings pause, windows without a rotation): Float off 0.36-0.44 % CPU and 18 Quick frames a minute, as before;
       on at speed 1, 16-20 frames a second and 4.2-5.3 % CPU; at speed 10, 49-55 frames a second (the cap) and
       9.2-10.7 % CPU. Before the grid, device-pixel moves drew 30-37 a second at speed 1. Each move is one ordinary
       Quick frame (0.67 ms on the render thread); machine-wide GPU use was the same in every run (36-41 %, other
       load). A rotation inside a pause draws its crossfade, as decision 2 keeps.
+
+16. **PAUSED moves (burn-in; operator, 13 Dec: "move to a different screen quadrant every 10 minutes or so"; opt-in,
+    operator 14 Dec; landed 14 Dec, the operator's acceptance pending).**
+    - Why: PAUSED and its border sit outside the pixel-shift layer, so a long pause (the soak's 8 h 50 min) held them in
+      one place. Pixel Shift is off by default and moves 4 px at most, so tying PAUSED to it would protect nobody.
+    - What: every 10 minutes while PAUSED is fully shown, PAUSED's own opacity dips out and back in (the dim stays) and
+      it reappears at the next spot: the centre, then the quadrant centres top left, top right, bottom right, bottom
+      left (+-25 % of the width and height from the centre, on whole device pixels), then the centre again. A PAUSED
+      too large for a quadrant moves only as far as it stays inside the display, its padding in from the edge. Every
+      pause starts at the centre: the spot resets once the overlay has faded out.
+    - Setting: Move Every 10 Minutes (decision 10), off by default, live with the look (`HUD_PAUSE_LOOK`); hidden and
+      inert while Float (decision 15) is on. Switched off, or Float switched on, away from the centre, PAUSED makes one
+      move home first, and Float's tick waits for the centre, so nothing jumps.
+    - Owner: the display manager, beside the glow's pulse. One single-shot deadline (`PAUSED_MOVE_INTERVAL_MS`, 10 min,
+      the ThreadManager's generation-owned `single_shot`) is armed when the overlay is fully in, the move is on and
+      Float is off, and disarmed on the pause edge, the move or Float switched, and retirement. Due, one move runs on
+      the start-up reveal's coordinator (`PAUSED_MOVE_MS`, 2.4 s, no delay): opacity `(1 + cos 2 pi v) / 2`, the spot
+      changed at the bottom of the dip, the next deadline armed when it ends. The scene takes `pausedSpot` and
+      `pausedIndicatorOpacity` (`QuickSceneController.set_paused_spot`) and places PAUSED by its anchors' offsets.
+    - Cost: one timer wake every 10 minutes and 2.4 s of frames per move; nothing per frame in between, no thread, no
+      polling, no change to any cadence.
+    - Proof: `tests/test_paused_move.py` (the spots and the clamp, the deadline's arm and disarm, the dip without a
+      cut, the five-move cycle, the reset, the Float handover, the opt-in, the tab row and order); a contact sheet of
+      the spots over the operator's wallpapers (`.artifacts/evidence/pause_move/contact_sheet/`).
 
 ## 4. Proof
 

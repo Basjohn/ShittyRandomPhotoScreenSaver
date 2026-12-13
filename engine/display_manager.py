@@ -289,6 +289,13 @@ SETTINGS_PAUSED_FADE_MS = 600
 #: The PAUSED glow's one gentle pulse (design decision 13): after the dim's fade in when pausing, before its fade out
 #: when resuming (the resume's fade holds for it). The start-up reveal's coordinator and easing, sin-shaped.
 PAUSED_GLOW_PULSE_MS = 1100        # operator, 12 Dec: 300 ms gentler and slower than the first 800
+#: PAUSED moves (burn-in; decision 16 of Docs/Future_Work/Pause_Controls_and_Hidden_Work.md; opt-in,
+#: ``accessibility.pause.move_enabled``): every 10 minutes while the overlay is fully in and Float is off, one move
+#: dips PAUSED's own opacity out and back in, changing its spot at the bottom (the dim stays). The spots (the centre,
+#: then the four quadrant centres) are the scene's (``DisplayScene.qml``, ``pausedSpotOffset``).
+PAUSED_MOVE_INTERVAL_MS = 600_000
+PAUSED_MOVE_MS = 2400
+PAUSED_SPOT_COUNT = 5
 #: The Settings exit's reveal is the start-up's (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups,
 #: nice and very gentle"): one shared scalar opens every renewed widget and the Visualizer behind the held PAUSED dim,
 #: held after the unpark, then the start-up's easing over its length.
@@ -399,6 +406,10 @@ class DisplayManager(QObject):
     _settings_paused_opacity = 0.0
     _settings_paused_fade = None
     _paused_glow_pulse = None
+    _paused_move = None             # PAUSED's burn-in move (QuickStartupRevealCoordinator) while it runs
+    _paused_move_deadline = None    # the next move's single-shot deadline (SingleShotHandle) while armed
+    _paused_spot = 0                # PAUSED's spot: 0 the centre, 1-4 the quadrant centres
+    _paused_indicator_opacity = 1.0  # PAUSED's own opacity: below 1 only inside a move's dip
     _settings_paused_faded = None
     _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
     _settings_exit_fade_out = None  # the close's fade-out of the old layer (QuickStartupRevealCoordinator)
@@ -1699,7 +1710,11 @@ class DisplayManager(QObject):
         except Exception:
             theme = None
         look = resolve_paused_look(settings.get, theme=theme)
-        return [bool(unit.runtime.scene_controller.set_paused_look(look))]
+        applied = [bool(unit.runtime.scene_controller.set_paused_look(look))]
+        # A display built mid-pause joins the spot; one mid-move keeps the dip (a look edit never pops PAUSED in).
+        unit.runtime.scene_controller.set_paused_spot(self._paused_spot, self._paused_indicator_opacity)
+        self._sync_paused_move()                                                 # Float on or off decides the moves
+        return applied
 
     def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
         settings = self.settings_manager
@@ -3852,6 +3867,7 @@ class DisplayManager(QObject):
         paused = state.paused
         if paused == (previous.paused if previous is not None else False):
             return False        # display power only, or the reasons changed while paused (Settings during a user pause)
+        self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
         if not self._retired:
             if paused:
                 self._cancel_settings_exit_fade_out(restore=True)
@@ -3935,6 +3951,7 @@ class DisplayManager(QObject):
         # dialog is built (its modal loop keeps the pulse's animation running).
         if self._pause_state.paused and self._settings_paused_opacity >= 1.0 and not self._retired:
             self._start_paused_glow_pulse()
+        self._sync_paused_move()
         try:
             if on_faded is not None:
                 on_faded()          # the session builds and shows its modal dialog: it holds the displays from here
@@ -4009,6 +4026,119 @@ class DisplayManager(QObject):
         pulse.deleteLater()
         self._project_paused_glow(0.0)
 
+    def _paused_moves_wanted(self) -> bool:
+        """Move Every 10 Minutes is on (opt-in) and Float, which moves PAUSED already, is off."""
+        settings = self.settings_manager
+        if settings is None:
+            return False
+        try:
+            return bool(settings.get_bool("accessibility.pause.move_enabled")) and not bool(
+                settings.get_bool("accessibility.pause.float_enabled"))
+        except Exception:
+            return False
+
+    def _sync_paused_move(self) -> None:
+        """PAUSED's burn-in moves (decision 16) follow the overlay, their setting and Float. Fully in,
+        the move on and Float off: the next move's deadline is armed (a running move arms it when it ends). The move off
+        or Float on: no deadline, and PAUSED away from the centre makes one move home (Float's tick waits for the
+        centre). Not fully in: no deadline; the spot returns to the centre once the overlay has faded out
+        (``_project_settings_paused_opacity``)."""
+
+        shown = (not self._retired and self._pause_state.paused and self._settings_paused_opacity >= 1.0
+                 and bool(self._live_quick_units()))
+        if not shown:
+            self._disarm_paused_move()
+            return
+        if self._paused_move is not None:
+            return
+        if not self._paused_moves_wanted():
+            self._disarm_paused_move()
+            if self._paused_spot != 0:
+                self._start_paused_move(0)
+            return
+        deadline = self._paused_move_deadline
+        if deadline is not None and deadline.active:
+            return
+        generation = int(self._runtime_generation or 0)
+        manager_ref = weakref.ref(self)
+
+        def _due() -> None:
+            manager = manager_ref()
+            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
+                return
+            manager._paused_move_deadline = None
+            manager._on_paused_move_due()
+
+        _due._srpss_runtime_generation = self._runtime_generation
+        from core.threading.manager import ThreadManager
+
+        scheduler = self._thread_manager or ThreadManager
+        self._paused_move_deadline = scheduler.single_shot(PAUSED_MOVE_INTERVAL_MS, _due)
+
+    def _disarm_paused_move(self) -> None:
+        deadline, self._paused_move_deadline = self._paused_move_deadline, None
+        if deadline is not None:
+            deadline.cancel()
+
+    def _on_paused_move_due(self) -> None:
+        shown = not self._retired and self._pause_state.paused and self._settings_paused_opacity >= 1.0
+        if not shown or self._paused_move is not None or not self._paused_moves_wanted():
+            self._sync_paused_move()
+            return
+        self._start_paused_move((self._paused_spot + 1) % PAUSED_SPOT_COUNT)
+
+    def _start_paused_move(self, spot: int) -> None:
+        """One move to ``spot``: the start-up reveal's coordinator over ``PAUSED_MOVE_MS``, PAUSED's own opacity
+        ``(1 + cos 2 pi v) / 2`` (out and back in), the spot changed at the bottom of the dip."""
+
+        generation = int(self._runtime_generation or 0)
+        manager_ref = weakref.ref(self)
+
+        def _move_sink(value: float) -> int:
+            manager = manager_ref()
+            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
+                return 0
+            shown_spot = spot if value >= 0.5 else manager._paused_spot
+            return manager._project_paused_spot(shown_spot, 0.5 * (1.0 + math.cos(2.0 * math.pi * value)))
+
+        coordinator = QuickStartupRevealCoordinator(
+            runtime_generation=generation,
+            opacity_sink=_move_sink,
+            duration_ms=PAUSED_MOVE_MS,
+            delay_ms=0,
+            parent=self,
+        )
+        coordinator.completed.connect(self._on_paused_move_finished)
+        self._paused_move = coordinator
+        coordinator.start()
+        logger.info("[PAUSE] PAUSED moves spot=%d->%d", self._paused_spot, spot)
+
+    def _on_paused_move_finished(self, _generation: int) -> None:
+        move, self._paused_move = self._paused_move, None
+        if move is not None:
+            move.deleteLater()
+        self._project_paused_spot(self._paused_spot, 1.0)
+        self._sync_paused_move()
+
+    def _cancel_paused_move(self) -> None:
+        move, self._paused_move = self._paused_move, None
+        if move is not None:
+            move.cancel()
+            move.deleteLater()
+
+    def _project_paused_spot(self, spot: int, opacity: float) -> int:
+        self._paused_spot = int(spot)
+        self._paused_indicator_opacity = max(0.0, min(1.0, float(opacity)))
+        changed = 0
+        for unit in self._live_quick_units():
+            setter = getattr(unit.runtime.scene_controller, "set_paused_spot", None)
+            if callable(setter):
+                try:
+                    changed += int(bool(setter(self._paused_spot, self._paused_indicator_opacity)))
+                except Exception:
+                    logger.debug("[PAUSE] Spot projection failed screen=%s", unit.screen_index, exc_info=True)
+        return max(changed, 1)
+
     def _project_paused_glow(self, factor: float) -> int:
         changed = 0
         for unit in self._live_quick_units():
@@ -4040,6 +4170,10 @@ class DisplayManager(QObject):
 
     def _project_settings_paused_opacity(self, opacity: float) -> None:
         self._settings_paused_opacity = max(0.0, min(1.0, float(opacity)))
+        if self._settings_paused_opacity <= 0.0 and (self._paused_spot != 0 or self._paused_move is not None):
+            self._disarm_paused_move()          # faded out: the next pause starts at the centre
+            self._cancel_paused_move()
+            self._project_paused_spot(0, 1.0)
         for unit in self._live_quick_units():
             setter = getattr(unit.runtime.scene_controller, "set_settings_paused_opacity", None)
             if not callable(setter):
@@ -7043,6 +7177,9 @@ class DisplayManager(QObject):
         # belong to, and so does the pause glow's pulse.
         self._cancel_settings_paused_fade()
         self._cancel_paused_glow_pulse()
+        self._disarm_paused_move()
+        self._cancel_paused_move()
+        self._paused_spot = 0
         self._cancel_settings_exit_fade_out(restore=False)
         self._cancel_settings_exit_reveal(open_gates=False)
         self._display_startup_generation += 1

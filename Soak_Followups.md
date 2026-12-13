@@ -19,13 +19,9 @@ the whole project"). When every box is done, fold each durable rule into its own
 
 ## 2. PAUSED
 
-- [ ] **PAUSED moves (burn-in).** The PAUSED label and border sit outside the pixel-shift layer
-  (`rendering/quick/qml/DisplayScene.qml`), so they stayed in one place for the soak's 8 h 50 min pause. Pixel Shift is
-  off by default and moves 4 px at most, so tying PAUSED to it would protect nobody by default. Instead (the operator's
-  first idea, 13 Dec): about every 10 minutes while a pause holds, PAUSED fades out, moves to the next position (centre,
-  then the four quadrant centres in turn) and fades in. The dim stays. One single-shot deadline, armed only while PAUSED
-  shows, and not while Float (decision 15 of `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`) is on. Tests: the
-  position cycle and the deadline's arm and disarm; a contact sheet of the positions.
+- [~] **PAUSED moves (burn-in).** Landed 14 Dec as decision 16 of `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`,
+  opt-in (Accessibility, Pause, Indicator, "Move Every 10 Minutes", off by default). Awaiting the operator's acceptance;
+  on it, this box leaves.
 - [ ] **Clicking PAUSED resumes.** The bordered PAUSED box takes a click while a user or AUTO-PAUSE reason holds and
   calls the one manual resume (`PauseOwner.manual_resume`, the same as Space). It does nothing during the Settings
   pause, the click is consumed, and the cursor is a pointing hand while it can resume. No per-frame work. Test:

@@ -106,12 +106,12 @@ class AccessibilityTab(QWidget):
         dimming_group = self._create_dimming_group()
         layout.addWidget(dimming_group)
         
+        # PAUSE group (AUTO-PAUSE and the PAUSED look): second (operator, 14 Dec)
+        layout.addWidget(self._create_pause_group())
+
         # Widget Pixel Shift group
         shift_group = self._create_pixel_shift_group()
         layout.addWidget(shift_group)
-        
-        # PAUSE group (AUTO-PAUSE and the PAUSED look)
-        layout.addWidget(self._create_pause_group())
 
         layout.addStretch()
         
@@ -253,6 +253,7 @@ class AccessibilityTab(QWidget):
         ("dim_opacity", "slider", "Paused Dim:", {"range": (0, 90), "suffix": "%"}, None),
         ("resume_glow_enabled", "check", "Pause Glow", {}, None),
         ("resume_glow_strength", "slider", "Glow Strength:", {"range": (5, 100), "suffix": "%"}, "glow"),
+        ("move_enabled", "check", "Move Every 10 Minutes", {}, "no_float"),
         ("float_enabled", "check", "Float", {}, None),
         ("float_speed", "spin", "Float Speed:", {"range": (1, 10)}, "float"),
         ("float_trail", "spin", "Motion Trail:", {"range": (1, 10)}, "float"),
@@ -283,6 +284,8 @@ class AccessibilityTab(QWidget):
         "resume_glow_enabled": "One gentle glow on the PAUSED label and border once the pause has faded in, and again "
                                "just before it fades out.",
         "resume_glow_strength": "How strong the pause glow is. 50% is gentle; 100% is the strongest.",
+        "move_enabled": "Against burn-in: every 10 minutes PAUSED fades out and back in at the next spot, the centre "
+                        "and then each quarter of the screen. Hidden while Float is on, which moves it already.",
         "float_enabled": "PAUSED and its border drift slowly to the screen's edges and back while paused.",
         "float_speed": "How fast PAUSED floats: at 1 it crosses the screen in about four minutes, at 10 in about "
                        "twenty seconds.",
@@ -371,7 +374,7 @@ class AccessibilityTab(QWidget):
     def _update_pause_row_visibility(self) -> None:
         """Rows are hidden by their condition: a trigger's minutes only under its switch, the triggers only under the
         master, the border rows only with the border, the fixed thickness only when the scaling is off, Float's
-        spinboxes only with Float."""
+        spinboxes only with Float, Move Every 10 Minutes only without it."""
         if not getattr(self, "_pause_rows", None):
             return
         master = self._pause_flag("auto_enabled")
@@ -385,6 +388,7 @@ class AccessibilityTab(QWidget):
             "border_fixed": border and not self._pause_flag("border_scale_with_resolution"),
             "glow": self._pause_flag("resume_glow_enabled"),
             "float": self._pause_flag("float_enabled"),
+            "no_float": not self._pause_flag("float_enabled"),
         }
         for leaf, _kind, _label, _options, shown_when in self._PAUSE_ROWS:
             self._pause_rows[leaf].setVisible(bool(visible[shown_when]))
