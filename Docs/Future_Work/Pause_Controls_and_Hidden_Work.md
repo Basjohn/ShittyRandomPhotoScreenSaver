@@ -230,6 +230,17 @@ read of 11 Dec (file:line); recheck each before you build on it.
       paused or unpaused. Known edge: a reason that clears during the exit's lift (the lift started while it held)
       resumes without a pulse. Sized in device pixels, scaled with the display's height like the border.
 
+14. **Playback and the SMP profile (operator-approved, 13 Dec).**
+    - Media playback is never an effect of the pause owner, in any build and for any reason: a pause stops
+      presentation work, never music. Play/Pause stays the media control (Space while unpaused, the Media card,
+      media keys).
+    - In the SMP profile, which has no compositor, every reason parks only the Visualizer. The player window and the
+      mini player never pause, dim or stop taking input. The Visualizer's section shows a quiet paused state in its own
+      rectangle instead of the PAUSED overlay, and Settings there is non-modal ([SMP Settings
+      §14](ShittyMusicPlayer/Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
+    - In the screensaver and Dashboard builds with SMP available, the overlay's Pause glyph is named "Pause Display",
+      so it is not read as a music control.
+
 ## 4. Proof
 
 - **Resource effect.** Measured on the hidden harnesses, before and after, with no visible windows on D0:

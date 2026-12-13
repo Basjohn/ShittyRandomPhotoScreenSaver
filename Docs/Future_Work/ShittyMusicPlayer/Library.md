@@ -54,20 +54,21 @@ visual requirements. This M4 is independent of the earlier current-product Appea
 
 ### 5.2 Artwork and metadata
 
-Metadata and cover-art parsing are independent of the native playback engine; use a validated metadata parser (e.g. the
-§5.2 Mutagen candidate) on background workers. SMP does not instantiate Qt Multimedia merely to read tags or artwork.
+Metadata and cover art are read by MC's native media probe
+([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)) on its own workers, independent of
+playback. There is no Python tag parser (Mutagen is dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted,
+TagLib is the writer, linked into the same core.
 
 - [ ] Art precedence: the operator's order in §15 (embedded, `artist.*`, `album.*`, `folder.*`, other images in the
       folder, opt-in fetch); explicit user override outranks auto discovery. Original assets untouched. Cache bounded
       variants (row, album tile, mosaic, detail) keyed by stable source identity/version. Verify dimension/file/decoder
       caps and error handling; never permit remote art to be a mandatory paint dependency.
 - [ ] Local tags: title, artist, album artist, album, track/disc numbers, year/date, genre, comments, composer, artwork
-      and technical properties when format supports. Use a tested parser library candidate such as Mutagen only after
-      source/build reachability is demonstrated. All reads off GUI/render.
-- [ ] **Tag writes are explicit user transactions** with before/after validation, format capability matrix,
-      backup/recovery and tested interruption behaviour, unknown-tag preservation, bulk-edit field review,
-      read-only/missing/corrupt-file errors, and DB rescan after successful write. Never rewrite audio on scanning,
-      changing a group or selecting artwork.
+      and technical properties when format supports, read through MC's probe. All reads off GUI/render.
+- [ ] **Tag writes are explicit user transactions** through TagLib (above) with before/after validation, format
+      capability matrix, backup/recovery and tested interruption behaviour, unknown-tag preservation, bulk-edit field
+      review, read-only/missing/corrupt-file errors, and DB rescan after successful write. Never rewrite audio on
+      scanning, changing a group or selecting artwork.
 - [ ] Optional online metadata/art: user opt-in, MusicBrainz verified identity matching and Cover Art Archive art, at
       most one MusicBrainz API call per second with identifying User-Agent, finite retries/cache and source provenance.
       Present match confidence/alternatives and require confirmation before writing tags or replacing authoritative

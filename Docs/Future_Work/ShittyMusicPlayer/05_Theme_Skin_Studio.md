@@ -64,6 +64,10 @@ Skin application is an explicit appearance context, NOT the name of the current 
 follows the base theme unless the manifest explicitly supports `ordinary_media` AND the user turns it on for that
 profile. Profile-specific choices cannot mutate the user's selected global theme or another profile's skin settings.
 
+**Optional artwork accent (operator-approved, 13 Dec).** An opt-in accent colour taken from the current track's
+artwork, computed once per track off the GUI thread and applied through the semantic theme roles, never as a
+hard-coded colour. Off, the theme's own accent applies; it never mutates the selected theme.
+
 ## 4. `.srskin` is a safe, self-contained ZIP
 
 **Decision:** an `.srskin` file is a standard ZIP with a versioned `skin.json` manifest and optional `assets/`

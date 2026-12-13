@@ -81,19 +81,31 @@ already have in the plans for what to hide when running an SMP only build and ho
   opening the tab (lazy body admission, §9); every control a canonical default and a Reset per bucket.
 - [ ] **SMP-only build: what is hidden and how.** Hiding is declarative, by `available(profile)` on each descriptor
   and by family availability in the catalog, never `QWidget.hide()` or a build-time file prune:
+  - tabs present, in order (operator-approved, 13 Dec): `SMP`, `Visualizers` (unchanged bodies and Studios),
+    `3D Quality` (`scene3d`), `Themes`, `Accessibility`, `About`;
   - tabs absent in the SMP profile: `Sources`, `Display` (saver display routing; the SMP host has its own window
-    placement under `Playback`/`Advanced`), `Transitions`, saver-only layout tools (SMP's
-    Arrange section remains available, §16), `Quick Start` (replaced by an SMP first-run inside `Library`);
-  - tabs present: `SMP` (first), `Visualizers` (unchanged bodies and Studios), `Widgets` reduced by family
-    availability to Media and the music workspace (Clocks/Weather/Reddit/Feeds/Gmail/Steam/System Stats/OSD families
-    unavailable in the SMP profile; their settings keep their values, inert), `Scene3D`, `Accessibility`, `Themes`,
-    `About`;
-  - the Settings dialog in the SMP profile is the live-policy dialog of §9 over the running host;
+    placement under `Playback`/`Advanced`), `Transitions`, `Widgets`, `Layout` and `Quick Start`. Their SMP-relevant
+    bodies move into the SMP tab as two pills that exist only in this profile, through the navigation descriptor:
+    `Mini Player` (the Widgets tab's Media body, the same builder) and `Layout` (SMP's Arrange, [Hosts
+    §16A](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). Unavailable families
+    keep their values, inert;
+  - first run is Guided Setup's SMP flow ([Guided Setup](../../Reference/Guided_Setup.md)), opened when no library
+    root exists, with its manual rerun in the `Library` pill in place of Quick Start;
+  - Accessibility's PAUSE text is profile-aware: in the SMP profile it says that pausing parks the Visualizer (decision
+    14 of the [pause owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec));
+  - the Settings dialog in the SMP profile is the live-policy dialog of §9 over the running host, and it is
+    non-modal: the player stays usable while it is open;
   - **Regression bar:** AC-01's registry test with `profile=smp`: the hidden tabs are absent from the button row and
     the stack; the remembered tab survives; no saver module is imported by opening Settings in the SMP profile
     (import scan).
+- [ ] **In the screensaver and Dashboard builds (operator-approved, 13 Dec)** the tab follows the family live: it
+  appears when the music workspace family is turned on, without reopening Settings. Turning the family off while the
+  SMP tab is open keeps the tab until Settings closes, so the view never jumps. The Widgets tab's Library & Playlists
+  row says that enabling it adds the SMP tab. Music playing when the family turns off follows [Workspace
+  §3](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes).
 - [ ] **Gate:** built at M1 with the `Library` pill only (the first visible deliverable needs it), extended per
-  milestone (`Playback`/`Audio` at M3, `Artwork` at M4, `Integrations` at M5); operator look at each extension.
+  milestone (`Playback`/`Audio` at M3, `Artwork` at M4, `Integrations` at M5, `Mini Player` and `Layout` with the SMP
+  profile at M7); operator look at each extension.
 
 - [ ] **M7 import scan.** Check the actual import closure from the standalone entry point through
   `ui/settings_tabs.py` before and after opening Settings. Move eager imports of unavailable tabs into

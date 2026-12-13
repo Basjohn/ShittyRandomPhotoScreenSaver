@@ -10,7 +10,8 @@ The SMP-specific names in §11 are proposals. Never infer a pass from a planned 
 Prove at every milestone (`test_smp_cross_product_dormancy.py`) and record in the handoff:
 
 - gate off (Standard, Dashboard without `--smp`): zero new modules on the common Quick import and on Settings open
-  (import scan); zero new QObjects, threads, COM objects, SQLite handles, audio devices, SMTC sessions;
+  (import scan), and `_srpss_audio_core` never loaded; zero new QObjects, threads, COM objects, SQLite handles, audio
+  devices, SMTC sessions;
   `overhead_baseline` counts identical; the family absent from the catalog's available set.
 - gate on but family OFF: the catalog row exists; no `LibraryRepository`, no DB open, no scan thread, no
   `PlaybackService` until a real consumer leases it; the SMP tab is absent when the family is inactive.
@@ -123,12 +124,15 @@ installer, audible playback or product changes.
 
 | Proposed test/harness | Required assertions | Gate |
 | --- | --- | --- |
+| `tools/smp_audio_core_check.py` + `test_smp_audio_core.py` | Headless: shared output counts underruns and a stalled GUI causes none; decode and probe (tags, duration, art, format) match references; packet hash stable across rename and retag; R128 matches the EBU test signals; peaks; a stalled ring reader never blocks the render thread; MMCSS registered; state wakes Python by OS event with no polling timer; lazy load | MC |
 | `test_music_workspace_family.py` | Exactly one family/one Settings entry/two pane descriptors, independent visible/size/route, disabled import dormant | M1 |
 | `test_music_workspace_qml_native.py` | Two independent Quick rectangles and hit/Edit mapping, mixed DPR, drag/resize/slot/undo, hidden restoration, no binding warnings | M1 |
 | `test_music_workspace_storage.py` | DB outside JSON settings, isolated root, migration/restore, WAL concurrent writes/readers, no GUI I/O | M2 |
 | `test_music_library_scanner.py` | Bounded scan, duplicate roots/symlink/permissions, cancellation/generation, missing/rename identity, no song writes | M2 |
 | `test_music_playlists.py` | Create/rename/reorder/delete, stable IDs and ordering, queue vs playlist independent, missing entries and restart | M2/M3 |
 | `test_music_playback_service.py` | App ownership, exactly one service, play/pause/seek/device/shutdown, lifecycle and event revisions | M3 |
+| `test_smp_single_player.py` | Two processes: the first activator owns service, queue and DB writer; the other is a client over the versioned pipe with shared-memory PCM; the screensaver build never owns; owner exit fades, saves queue and position, and the next activator restores them without auto-play; never two outputs | M3/M7 |
+| `test_pause_never_pauses_playback.py` | Every pause reason in every build leaves playback, queue and position untouched; SMP profile: only the Visualizer parks, its quiet state replaces the PAUSED overlay, Settings is non-modal | M3/M8 |
 | `test_music_pcm_visualizer_source.py` | Single source/PCM timestamp/epoch, source switch, no double loopback, latest-state and inherited reactivity numerical parity | M3 |
 | `tools/music_backend_native_smoke.py` | Supported Windows codec matrix, seeks/duration/output device, visual latency, audible continuity across UI destruction | M3 |
 | `test_music_groups_and_favorites.py` | Track identity, three-group maximum incl simultaneous fourth, rename, bulk edit, favorite preservation | M4 |
@@ -142,6 +146,11 @@ installer, audible playback or product changes.
 | `test_smp_profile_defaults.py` | Explicit third-profile default/settings/data-root + test isolation, reset/import/export, no Normal/Dashboard corruption | M7 |
 | `test_smp_desktop_hosts.py` | Compact/full/immersive focus/snapping geometry model, separate panes, no screensaver engine; one native Visualizer host | M7 |
 | `test_smp_popout_transfer.py` | Separate QQuickWindow lifetime, context-local resource recreation, never two current renderers, clean re-dock/Alt+Tab/hotplug | M7 optional |
+| `test_visualizer_surface_item.py` | The one surface item in every host; one live host per controller at every instant; the Studio's own instance unaffected; attach, quiesce and detach owned by the item | M7 (P3) |
+| `test_smp_environment_source.py` | Per-monitor wallpaper and fit; the change event re-reads with no polling; artwork crossfade; Theme fallback; Live Desktop offered only when windowed; no compositor or photo engine constructed | M7 |
+| `test_smp_mini_player.py` | The Media card body, edge and taskbar snapping, always-on-top toggle, idle fade, tray; no pause reason dims or stops it | M7 |
+| `test_smp_power_requests.py` | System-required only while playing; display-required only for immersive fullscreen while playing; the mini player alone never blocks the screensaver; cleared on stop and exit; Linux inhibitors match | M7 |
+| `test_smp_desktop_files.py` | Single instance forwards files; Explorer verbs; drag and drop; resume without auto-play; M3U8/PLS/XSPF round trip; MusicBee import | M7/M9 |
 | `test_smp_live_settings.py` | Preview/Cancel/Apply side-effects, no hidden tab instantiation, continued music, resource fence, scoped rollback | M8 |
 | `test_smp_cross_product_dormancy.py` | Fresh Standard/Dashboard import startup: zero SMP backend/DB/audio SMTC work; repeated generations/resources bounded | Every milestone |
 | `tools/visualizer_live_check.py` + accepted replay and the stored references | Active-gaming/source/render frame freshness and gold reactivity with SMP PCM and external WASAPI | M3/M6/M9 |
@@ -178,11 +187,12 @@ exploratory manual tests.
 
 ### Decisions that must stay evidence-gated
 
-- **Native audio engine is a decided architecture, not a trial:** M3 goes directly to native C++ decoding orchestration,
-  PCM/DSP and WASAPI output behind `PlaybackService`. Evidence gates select implementation details (buffer period,
-  device policy, codec support, DSP kernels) but cannot silently replace this with a temporary Qt Multimedia player. The
-  decoder dependency remains replaceable; do not create a second Visualizer DSP/clock or bind real-time output to the
-  GPU core.
+- **Native audio engine is a decided architecture, not a trial:** MC builds its core first, headless
+  ([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)), and M3 integrates native C++ decoding
+  orchestration, PCM/DSP and WASAPI output behind `PlaybackService`. Evidence gates select implementation details
+  (buffer period, device policy, codec support, DSP kernels) but cannot silently replace this with a temporary Qt
+  Multimedia player. The decoder dependency remains replaceable; do not create a second Visualizer DSP/clock or bind
+  real-time output to the GPU core.
 - **Library identity:** decide rename/move fingerprint reconciliation on real file fixtures before migration. Don't
   guess from filename alone.
 - **Wallpaper suspension:** if Plan 01 accepted only a narrower no-effect background contract, Dashboard Expanded Media

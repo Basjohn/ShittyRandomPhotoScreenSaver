@@ -92,6 +92,12 @@ Deferred
   every window size, not only in full screen. On the screensaver and Dashboard builds neither mode needs to leave the
   compositor: Small mode is the Media widget where it is today and Full mode is a display-wide presentation on one
   display, as the fullscreen Visualizer is (document 04 sections 8.2, 8.3 and 8.7: one implementation, two hosts).
+- [ ] **Mini player (SMP profile; operator-approved, 13 Dec):** Small mode is one Media card component in two hosts, the
+  card in the compositor builds and a frameless desktop window here, with `images/SMP.ico` as its provider glyph
+  ([Library §15](Library.md#15-smp-icon-and-artwork-rules)). The window snaps to screen edges and the taskbar and has an
+  always-on-top toggle, an optional idle fade, a tray icon and the DWM backdrop material. It may hold the Visualizer as
+  a thin strip (§8.5). It never pauses: no pause reason dims, stops or blocks it (decision 14 of the [pause
+  owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)).
 - [ ] **Arrange's SMP section (operator, 11 Nov 2026):** Arrange gains a section for SMP in which the Full mode
   section tree is rearranged with Arrange's precision; it is the main section of Arrange on the SMP profile build.
   It edits the same record through the same owner as SMP Edit, under the Edit / Arrange parity rule (document 04
@@ -127,7 +133,7 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
       can require releasing/recreating *context-local GPU resources*; don't assume reparenting a QSGRenderNode or
       QQuickItem across contexts is free/safe. Fence old root destruction, then construct/attach destination with
       current immutable presentation/source state. No double active renderer interval.
-- [ ] Preserve selected mode, preset, camera semantic view, wallpaper/scene environment policy where applicable,
+- [ ] Preserve selected mode, preset, camera semantic view, the environment source (§8.6) where applicable,
       activation epoch/source freshness and authored state; renderer-only context objects may rebuild without restarting
       playback or analysis.
 - [ ] Pop-out always-on-top is user-toggleable and must behave sanely when an unrelated game enters fullscreen, when
@@ -146,6 +152,56 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
       generation.
 - [ ] Theme/media semantics, event-driven show/hide, deduped events, click-through when hidden; suppress duplicate
       Windows SMTC notifications or immersive HUD when applicable.
+
+<a id="85-one-visualizer-surface-many-hosts"></a>
+
+### 8.5 One Visualizer surface, many hosts (operator-approved, 13 Dec)
+
+Without the compositor the Visualizer still draws through the production native route; nothing renders a compositor
+to host it. The precedent exists: the Studio's `NativeStudioViewport` (`ui/studio/native_viewport.py`) draws the
+production route in its own core-hosted Qt Quick window.
+
+- [ ] One host-neutral Visualizer surface item carries the native route, its packet reader and the viewport. Every
+  host places that item: the display scene, Expanded, the Studio (its own instance, as today), SMP docked, SMP
+  immersive, Pop Out and the mini player's strip. The item, not the host, owns attach, quiesce and detach.
+- [ ] One live host at a time for the one controller, by §8.3's transfer rules; the Studio keeps its separate
+  instance. Hosts differ only in rectangle, environment source (§8.6) and input. No host adds drawing, a DSP or a
+  clock.
+- [ ] This item is P3's deliverable ([Reentry 0A.1](Reentry.md#prerequisites)), closed before M7.
+
+<a id="86-environment-source-for-backgrounds-and-reflections"></a>
+
+### 8.6 Environment source for backgrounds and reflections (operator-approved, 13 Dec)
+
+Modes that show or reflect a background read it from one environment source per host, through the existing
+backdrop/reflection owner (`widgets/spotify_visualizer/backdrop.py`) and the card blur pyramid
+([Card_Surface_Materials.md](../../Architecture/Card_Surface_Materials.md)). The SMP profile builds no compositor or
+photo engine to supply it. The screensaver and Dashboard builds keep the photo as their source.
+
+- [ ] **Sources, chosen per host in the SMP tab:**
+  - **Desktop Wallpaper**, the default: each monitor's wallpaper and its fit, re-read on the system's change event
+    (Windows `WM_SETTINGCHANGE` with `SPI_SETDESKWALLPAPER`), never polled. Linux reads the GNOME or KDE wallpaper
+    on its change signal and otherwise falls back to Theme.
+  - **Album Artwork**, blurred, changing through the existing crossfade.
+  - **Theme**: the theme's background role.
+  - **Live Desktop**, offered for windowed hosts only. Materials use the DWM system backdrop (the native core's
+    translucent round) and reflections fall back to the wallpaper. A fullscreen host is never see-through.
+- [ ] **Modes that read it:** Sphere and Extruded Spectrum (frameless, reflecting), and Spectrum, Oscilloscope, Bubble
+  and Spline Curve whenever their card material is not plain. Neon Lake, Extruded Bubble and Waveform paint their own
+  sky and floor and read no source.
+
+<a id="87-power-single-instance-and-files"></a>
+
+### 8.7 Power, single instance and files (SMP profile; operator-approved, 13 Dec)
+
+- [ ] **Power.** Playing keeps the system awake (`ES_SYSTEM_REQUIRED`), not the display. The immersive fullscreen
+  Visualizer while playing also keeps the display on (`ES_DISPLAY_REQUIRED`). The mini player alone never blocks the
+  screensaver. Requests are set and cleared on playback and host events, never re-armed by a timer. Linux: a logind
+  sleep inhibitor while playing and an `org.freedesktop.ScreenSaver` inhibit for the immersive case.
+- [ ] **Single instance.** A second launch forwards its files to the running instance and exits.
+- [ ] **Files.** Explorer verbs "Play with SMP" and "Add to SMP queue", registered by the installer; drag and drop onto
+  the queue; M3U8, PLS and XSPF import and export; a one-time MusicBee import of play counts and ratings.
+- [ ] **Resume.** The last queue and position are restored at start, never auto-playing.
 
 ## 16. Full visual rearrangement: every widget and panel, on par with our app and beyond MusicBee (operator)
 
@@ -251,7 +307,8 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 **Settings → Layout gets two pills: Widgets and SMP.**
 - Dashboard builds show both and auto-select the one that matters now: SMP when SMP is fullscreen or was last edited,
   else Widgets.
-- SMP builds show only SMP's Arrange for its fullscreen elements.
+- SMP builds have no Layout tab: SMP's Arrange is the SMP tab's Layout pill
+  ([Settings §14](Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
 - The pills follow the existing Settings bucket/pill patterns (one open at a time, short names).
 
 **Regression bar (planned):** `test_smp_fullscreen_layout.py`.

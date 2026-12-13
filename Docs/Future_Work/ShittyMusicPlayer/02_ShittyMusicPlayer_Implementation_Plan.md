@@ -20,9 +20,10 @@ and Theme Studio independent of SMP. SMP M4 means library UX. SMP M10 extends th
 | Order | Open this chapter | Evidence to leave the phase | Review |
 | --- | --- | --- | --- |
 | M0 | [Re-entry and constraints](Reentry.md) | Rechecked owner map, two-member family test, isolated DB plan, dormant baselines. No feature code. | Lead |
+| MC | [Native media core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) | Headless `_srpss_audio_core`: shared WASAPI output, FFmpeg decode, media probe, packet hash, R128, peaks, thumbnails, analysis ring, PipeWire. Harness-proven, no consumer yet. | Lead |
 | M1 | [Workspace](Workspace.md) and [appearance](05_Theme_Skin_Studio.md) | Launch gate, one family and Settings entry, two independently restorable panes on different displays, styled from first paint. | Agent |
-| M2 | [Offline library and playlists](Workspace.md#33-persistence-layout-and-initial-db) | SQLite/FTS5, durable edits, migration and concurrency, 5k/50k/250k evidence. No audio file changes. | Lead |
-| M3 | [Playback, queue and analysis](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) | Native C++ FFmpeg/WASAPI, codecs, gapless, exclusive, DSP, calibrated output and one Visualizer analysis lane. | Lead |
+| M2 | [Offline library and playlists](Workspace.md#33-persistence-layout-and-initial-db) | SQLite/FTS5, durable edits, migration and concurrency, 5k/50k/250k evidence. Tags, art and identity through MC's probe. No audio file changes. | Lead |
+| M3 | [Playback, queue and analysis](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) | MC integrated as the player: codecs, gapless, exclusive, DSP, calibrated output and one Visualizer analysis lane. | Lead |
 | M4 | [Library maturity](Library.md) | Groups, favourites, metadata, artwork, bounded caches and file recovery. | Agent |
 | M5 | [Media and Windows sessions](Media.md) | Independent provider selection, one command recipient, no self-discovery. | Agent |
 | M6 | [Dashboard Expanded Media](Media.md#dashboard) | Installed, reversible two-display takeover. Standalone separation waits for acceptance. | Operator |
@@ -34,8 +35,10 @@ and Theme Studio independent of SMP. SMP M4 means library UX. SMP M10 extends th
 ## 10. Strict milestone ladder and completion criteria
 
 Each phase follows its predecessor. Apply [P1–P5 at their consumer](Reentry.md#prerequisites) and the [handoff
-requirements](Verification.md#handoff) at each exit. One repository, one canonical Visualizer, one process-owned player
-when activated. The first useful release slice is an offline library and editable playlists. Playback follows. Dashboard
+requirements](Verification.md#handoff) at each exit. One repository, one canonical Visualizer, one player per user
+session ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)). MC builds the native media core first, headless, so
+no later milestone ports to it. The first useful release slice is an offline library and editable playlists. Playback
+follows. Dashboard
 Expanded Media precedes the standalone player. The approved mock's [R1–R16 and P1–P8](04_Full_Player_Mock_2026-11-11.md)
 govern product shape. Proposals and unresolved questions remain separate.
 

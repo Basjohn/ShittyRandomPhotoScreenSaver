@@ -1,13 +1,14 @@
 <a id="smp--existing-p2-worker-and-future-p3-native-core-integration-seams"></a>
 
-# 03 · M3 playback, analysis and the native renderer
+# 03 · MC native media core, M3 playback, analysis and the native renderer
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 
-The filename and dates preserve earlier links. This is a deferred design after [M2](Workspace.md).
-The operator chose C++ audio from the first audible slice on 16 November 2026. Qt Multimedia period-size
-or metadata experiments elsewhere are historical research. No player dependency follows from them.
+The filename and dates preserve earlier links. This is a deferred design: [MC](#mc-native-media-core) follows M0 and
+precedes M1; M3 follows [M2](Workspace.md). The operator chose C++ audio from the first audible slice on 16 November
+2026, and on 13 December placed the core first so nothing is ported later. Qt Multimedia period-size or metadata
+experiments elsewhere are historical research. No player dependency follows from them.
 
 ## 1. What already exists, and what must stay independent
 
@@ -21,10 +22,47 @@ or metadata experiments elsewhere are historical research. No player dependency 
 Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now. At M3 identify
 the exact consumer for any extra source identity or timing field before changing a versioned protocol.
 
+<a id="mc-native-media-core"></a>
+
+## MC · Native media core, built first (operator, 13 Dec 2026)
+
+Operator: a native C++ audio core "to avoid thread contention, relying on python and so on like we do for
+Vulkan/OpenGL", placed first "so we don't waste time porting it". MC sits between M0 and M1 in [plan
+02](02_ShittyMusicPlayer_Implementation_Plan.md). It is headless: harnesses prove it, and no UI, Settings or Visualizer
+consumes it before its milestone. Every audio, probe and analysis primitive the library and player need is native from
+its first line, so M2 and M3 integrate it rather than port to it.
+
+**MC | Headless native media core**
+
+- [ ] **Module.** `_srpss_audio_core`, an extension of its own with its own ABI version, built by the GitHub native
+  route like `_srpss_native_core` and sharing its build, trace and teardown conventions (§4), never its threads, device
+  or failure domain. It loads lazily, on first use by an activated SMP feature; a dormant profile never imports it
+  ([§0A.5](Verification.md#0a5-dormancy-nothing-costs-anything-when-smp-is-off)).
+- [ ] **Scope.**
+  - Shared event-driven WASAPI output with underrun counters (slice 1 below).
+  - FFmpeg decode (slice 2).
+  - The media probe: tags, duration, embedded art and technical format. M2's scanner reads through it, and no Python
+    tag parser exists ([Library §5.2](Library.md#52-artwork-and-metadata)).
+  - An audio-packet hash: the content identity M2 and M4 use to follow a moved, renamed or retagged file.
+  - EBU R128 loudness per track and album, from which §13's ReplayGain is computed for untagged files.
+  - Seek-bar waveform peaks and artwork thumbnail decode, off every GUI thread.
+  - The analysis tap's producer: a non-blocking shared-memory SPSC ring, proven at MC with a test reader. M3 connects
+    it to the existing Visualizer worker through §2's source transaction; MC changes no reactivity.
+  - Linux: PipeWire shared output behind the same output seam. Exclusive mode is shown as unavailable on Linux.
+- [ ] **Threads.** The render thread registers with MMCSS "Pro Audio". PCM moves through preallocated lock-free SPSC
+  rings. State reaches Python through an OS event wrapped in `QWinEventNotifier` (Linux: `QSocketNotifier` on an
+  eventfd); the latest value wins, and no `QTimer` polls.
+- [ ] **Not admitted:** moving the saver's system loopback capture onto this core. Reactivity is closed; that would need
+  byte-identical replay proof and the operator's yes.
+- [ ] **Gate MC:** the [MC rows](Verification.md#11-automated-testverification-matrix-names-below-are-planned) pass
+  headless: a stalled GUI never causes an underrun and a stalled decoder's are counted, probe and hash agree with
+  references, R128 matches the EBU test signals, a stalled ring reader never blocks the render thread, and no Python
+  runs on any audio thread.
+
 **M3 | Independent PlaybackService + Queue + decoded-PCM Visualizer adapter**
 
-- [ ] Permanent native C++ decoder/PCM/DSP/WASAPI engine brought up through measured M3 slices (shared PCM -> FFmpeg
-      formats -> gapless queue -> exclusive output -> DSP -> calibrated analysis tap); ordered queue,
+- [ ] The MC core integrated as the player engine through measured M3 slices (gapless queue -> exclusive output -> DSP
+      -> calibrated analysis tap, on MC's shared output and decoder); ordered queue,
       seek/device/repeat/shuffle, latest-source freshness and exactly-once retirement. Library/playlist actions now
       play/queue through one `PlaybackService`, with no Qt Multimedia player in any phase.
 - [ ] Native callback isolation proven (no Python/GIL, Qt, QRhi or decoder dependency while servicing a hardware
@@ -51,7 +89,7 @@ the exact consumer for any extra source identity or timing field before changing
    converted signal. Explain every quantisation change before reporting transparency.
 6. **Analysis.** Tap the resulting post-DSP stream once. Prove the source transaction below, calibration and
    [production response](../../Guides/Native_Parity_And_Timing_Proof.md). Killing or parking a consumer must
-   drop analysis work without blocking delivery. No second FFT. All six slices belong to M3.
+   drop analysis work without blocking delivery. No second FFT. Slices 1 and 2 belong to MC, 3 to 6 to M3.
 
 ### Output-device hotplug
 
@@ -124,9 +162,9 @@ from window and display lifetime.
 
 - [ ] Begin with local file play/pause/stop/seek/volume, one player-owned stream, one queue and one persisted player
       state. If media missing/unsupported, fail action with visible reason while preserving queue and library.
-- [ ] **One permanent native audio path, no throwaway Qt prototype:** start with native WAV/PCM to event-driven WASAPI
-      shared playback, then add directly linked FFmpeg decoding, gapless queue scheduling, exclusive output, DSP and the
-      Visualizer PCM tap as successive M3 vertical slices. Every slice extends the same shipped-intent engine; probes
+- [ ] **One permanent native audio path, no throwaway Qt prototype:** MC brings up native WAV/PCM to event-driven WASAPI
+      shared playback and directly linked FFmpeg decoding; M3 adds gapless queue scheduling, exclusive output, DSP and
+      the Visualizer PCM tap as successive vertical slices. Every slice extends the same shipped-intent engine; probes
       verify that engine rather than creating a parallel player.
 - [ ] **Decoding is delegated, not rewritten:** call pinned, audited FFmpeg libraries (`libavformat`/`libavcodec` and
       needed format conversion) directly from C++ decode workers. No Python `subprocess` player, Python-side PCM pump or
@@ -140,8 +178,8 @@ from window and display lifetime.
       versioned/generation-fenced transactions; publish underruns and device timing as diagnostics.
 - [ ] **Native output:** implement event-driven WASAPI shared and exclusive backends with format/device negotiation,
       output buffer accounting, hot-unplug/reopen recovery and an explicit bit-transparent bypass route. The player
-      persists through all UI/display/QRhi lifecycle changes. Keep output API seams narrow enough for a later Linux
-      backend without introducing a second audio engine.
+      persists through all UI/display/QRhi lifecycle changes. The output seam stays narrow enough for MC's PipeWire
+      backend, so Linux adds no second audio engine.
 - [ ] **Actual codec evidence:** run `tools/music_backend_native_smoke.py` on legal MP3, FLAC, Ogg/Vorbis, Opus, WAV and
       AAC fixtures for decode, audible play, seek, rate, duration, repeat, gapless and device behaviour. Declare
       unsupported formats honestly. No production acceptance based solely on mock PCM or an isolated codec benchmark.
@@ -217,18 +255,18 @@ must report device, driver, negotiated route, sample counters, capture point and
 
 ## 13. Audio quality: on par with or beyond MusicBee
 
-Operator: "aim for quality, compatible and adjustable audio as on par or beyond with apps like Music Bee as possible.
-Do not shy away from custom work when it will improve quality/performance/ux." The bar is measured, not promised.
-**Implementation choice is settled before M3:** build one native C++ SMP audio engine directly, not a Qt
-Multimedia test player followed by migration. FFmpeg's native libraries supply decoding; SMP owns native PCM
-buffering, sample-clock/queue scheduling, DSP and event-driven WASAPI shared/exclusive output. The existing
-`utils/audio_capture.py` handles *capture*, not audio output, and its device/format negotiation is only
-reference evidence. Learn from SRPSS's QRhi Native Core: reuse proven C++ extension packaging, ownership,
-telemetry, teardown and performance-testing patterns, but keep audio threads, clock, lifecycle and recovery
-independent of GPU resources or GUI/display generations. Python owns library/queue policy, settings and
-commands; it never feeds individual audio buffers or runs the real-time callback. No second DSP engine for
-the Visualizer: the bounded post-DSP PCM analysis tap feeds its existing worker and is never allowed to
-backpressure playback. Native implementation is incremental, but every increment is the final architecture.
+Operator: "aim for quality, compatible and adjustable audio as on par or beyond with apps like Music Bee as possible. Do
+not shy away from custom work when it will improve quality/performance/ux." The bar is measured, not promised.
+**Implementation choice is settled before M3:** build one native C++ SMP audio engine directly, first and headless at
+[MC](#mc-native-media-core), not a Qt Multimedia test player followed by migration. FFmpeg's native libraries supply
+decoding; SMP owns native PCM buffering, sample-clock/queue scheduling, DSP and event-driven WASAPI shared/exclusive
+output. The existing `utils/audio_capture.py` handles *capture*, not audio output, and its device/format negotiation is
+only reference evidence. Learn from SRPSS's QRhi Native Core: reuse proven C++ extension packaging, ownership,
+telemetry, teardown and performance-testing patterns, but keep audio threads, clock, lifecycle and recovery independent
+of GPU resources or GUI/display generations. Python owns library/queue policy, settings and commands; it never feeds
+individual audio buffers or runs the real-time callback. No second DSP engine for the Visualizer: the bounded post-DSP
+PCM analysis tap feeds its existing worker and is never allowed to backpressure playback. Native implementation is
+incremental, but every increment is the final architecture.
 
 - [ ] **Output modes:** WASAPI shared and **exclusive** (bit-perfect target in compatible bypass, event-driven),
   selectable output device with hot-unplug recovery, sample rate follows the source in exclusive mode (44.1 / 48 / 88.2
@@ -236,7 +274,8 @@ backpressure playback. Native implementation is incremental, but every increment
   per device. **Evidence:** compare native decoder PCM with the exact samples submitted to WASAPI in format-compatible,
   DSP-bypassed exclusive mode; require bit-exact internal PCM-path equality. Where hardware/driver permits, use a
   suitable digital-output capture to verify the external path. Ordinary WASAPI loopback captures shared-mode audio and
-  cannot validate exclusive-mode output. Record supported and refused device formats.
+  cannot validate exclusive-mode output. Record supported and refused device formats. Linux output is PipeWire shared
+  only; exclusive is shown as unavailable there, never silently substituted.
 - [ ] **Gapless playback** across tracks of the same stream format (0 ms gap, measured on a recorded loopback of a
   known gapless album), with LAME/iTunes encoder delay and padding honoured for MP3/AAC; **crossfade** (0-12 s,
   equal-power, optional auto-only-between-albums) as an alternative; pre-buffered next track.

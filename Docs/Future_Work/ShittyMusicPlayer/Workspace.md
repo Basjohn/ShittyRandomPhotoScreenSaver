@@ -73,8 +73,9 @@ canonical mapping once and test it through both schema and retained Quick projec
       playlist; resizing playlist does not reflow library except through intentionally selected global automatic stack
       policy. Preset/click/edit semantics remain coherent across separate displays.
 - [ ] When a pane is hidden, release only its per-display view/adapters; retain one database/index owner when another
-      pane or active playback needs it. Master family OFF retires both panes, but application-owned playback can
-      continue if active.
+      pane or active playback needs it. Master family OFF retires both panes. If this process owns playing music
+      ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)), it fades out and the queue and position are saved
+      for the next start (operator-approved, 13 Dec).
 - [ ] When both panes hidden and no playback/library background jobs are authorized, the library owner can close/idle
       connections; avoid persistent IO threads solely for a toolbar label.
 - [ ] In SMP desktop host these same pane IDs are separate dockable/splittable regions, not SRPSS CUSTOM editor
@@ -84,7 +85,9 @@ canonical mapping once and test it through both schema and retained Quick projec
 
 **M2 | Offline indexed Library + editable saved Playlists [FIRST USEFUL BEHAVIOUR]**
 
-- [ ] Shared-root SQLite DB with isolated test root, transactional migrations/backups and safe scanner. Implement
+- [ ] Shared-root SQLite DB with isolated test root, transactional migrations/backups and a safe scanner that reads
+      tags, art and the packet-hash identity through MC's probe
+      ([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)). Implement
       section 3.3 identity/provenance, mandatory FTS5, query indexes, paged immutable models and bounded write
       transactions from the first schema version. Indexed list, search, sort, track status, playlist
       create/rename/reorder/add/remove; no playback dependency.

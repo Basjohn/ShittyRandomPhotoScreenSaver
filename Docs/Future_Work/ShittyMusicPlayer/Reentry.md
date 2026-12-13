@@ -26,7 +26,8 @@ justify reuse here; they do not allocate player implementation. On renewed admis
 
 Assess the architecture checklist at M0. Close actual P1 and P2 gaps before M1,
 P4 before M3, P3 before M7 and P5 before M8. No item is a current assignment. The [architecture
-checklist](../../Reference/Architecture_Checklist.md) supplies historical intent.
+checklist](../../Reference/Architecture_Checklist.md) supplies historical intent. P3's named deliverable is the
+host-neutral Visualizer surface item ([Hosts §8.5](Hosts.md#85-one-visualizer-surface-many-hosts)).
 
 ## 0. Repo audit: accepted contracts and gaps
 
@@ -71,6 +72,10 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
       player lifetime above Dashboard display barrier. Define the versioned semantic SMP appearance and motion roles
       (section 8.2A) before pane QML is authored. Baseline Standard+Dashboard idle import/service/thread/widget counts
       and existing external Media/Visualizer replay.
+- [ ] Design the [§2A](#2a-one-player-per-user-session) owner and client protocol (owner discovery, the versioned
+      command pipe, shared-memory PCM for a client's Visualizer worker, owner exit) and the [environment
+      source](Hosts.md#86-environment-source-for-backgrounds-and-reflections) read path on Windows and Linux. Recheck
+      both against the live code before MC.
 - [ ] **Gate M0:** no undocumented changes to shared physical/lifecycle contract. Follow
       [02](02_ShittyMusicPlayer_Implementation_Plan.md) for order.
 
@@ -126,7 +131,8 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] Shared library/playlist/database state is not ordinary widget lifetime. Hide or close either pane, enter Expanded
       Media, open Settings, switch visualizer modes or pop out a renderer without stopping playback, clearing queue,
       closing shared DB mid-write or losing metadata.
-- [ ] One playback service and one queue authority per process that explicitly activates it. No dual command ownership
+- [ ] One playback service and one queue authority per user session, in the owning process
+      ([§2A](#2a-one-player-per-user-session)). No dual command ownership
       via Media, playlist pane, SMTC or external GSMTC. These are control adapters to the service.
 - [ ] Audio output and visualizer analysis are distinct: actual audio can play with no visualizer; external-provider
       Media can be selected while SMP keeps playing; source choice is explicit and never feeds an internal track both
@@ -164,7 +170,7 @@ SRPSS Standard / Dashboard / future SMP entry point (profile + host selection)
   |            +-- music_playlists pane [its own rect/edit/route/visibility]
   |     +-- one Settings entry 'Library & Playlists' (two internal geometry groups)
   |
-  +-- Optional PlaybackService [one process owner, independent of panes]
+  +-- Optional PlaybackService [one owner per user session (§2A), independent of panes]
   |     +-- QueueController and PlaybackState publication
   |     +-- native SMP audio engine (FFmpeg decoder workers, PCM/DSP, WASAPI output)
   |     +-- internal PCM -> M3 source transaction at existing Visualizer input
@@ -185,3 +191,17 @@ Names are illustrative: align with current descriptor/adapter conventions. **Pla
 constructing the Library QML, nor is LibraryRepository a singleton in a shared import.** Application-owned service
 lifecycle uses explicit creation/retirement and real consumer/cardinality semantics; loose process-global singletons
 that survive shutdown are forbidden.
+
+<a id="2a-one-player-per-user-session"></a>
+
+### 2A. One player per user session (operator-approved, 13 Dec 2026)
+
+- [ ] The first long-lived process to activate SMP in a user session, the Dashboard or the SMP app, is the owner. It
+  holds the one `PlaybackService`, the queue and the library DB's single writer
+  ([§0A.6](Verification.md#0a6-lifecycle-contracts)).
+- [ ] Every other process is a client. It sends commands over a versioned local pipe, and its own Visualizer worker
+  reads the owner's PCM from shared memory. A client never decodes, outputs or writes the DB.
+- [ ] The screensaver build is never the owner, because it exits on any input. It can show and control a playing
+  owner as a client.
+- [ ] When the owner exits, playback fades out and the queue and position are saved. The next process to activate SMP
+  becomes the owner and restores them without auto-play.

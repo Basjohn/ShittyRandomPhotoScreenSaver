@@ -55,6 +55,8 @@ boundary, leaving all existing external IDs/behaviour intact.
       and report that optional integration unavailable.
 - [ ] Test Media keys while selected external player remains active; no doubled global keys, no program hijacking
       another provider's session, no duplicate notification/OSD.
+- [ ] **Linux (operator-approved, 13 Dec):** the outbound publisher is MPRIS (`org.mpris.MediaPlayer2` on the session
+      bus) at this milestone, with the same single command owner, generation fencing and self-exclusion as SMTC above.
 
 <a id="dashboard"></a>
 **M6 | Expanded Media in Dashboard [MANDATORY PRE-PROFILE]**
