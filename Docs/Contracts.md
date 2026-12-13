@@ -1001,7 +1001,9 @@ polling, clearing valid derivatives, or resetting lookahead depth.
 `engine.image_pipeline.build_image_prefetcher` is the single construction authority for engine bootstrap and source
 reinitialisation. `ImagePrefetcher` owns bounded per-source derivative intents, generation fencing and the
 post-transition cooldown. Each admitted source batch decodes once in the existing `IMAGE_PREFETCH` worker role and
-computes all planned derivatives there, byte-identical to the foreground branch for the same resolved request. Smooth
+computes all planned derivatives there, byte-identical to the foreground branch for the same resolved request. Both
+requests carry every selected display's target (`cover_targets`), so an over-cap JPEG reduces the same way in both
+roles; `rendering/image_decode.py` owns the decode cap, that reduction and EXIF orientation. Smooth
 without sharpening uses `AsyncImageProcessor` in both roles; Hamming, Lanczos and sharpened requests use shared
 opaque-RGB Pillow mechanics in `rendering/image_quality.py`. Its source image retires at batch end. The foreground
 `IMAGE` worker retains its separate requested-image queue; the speculative process remains lower priority. Selected

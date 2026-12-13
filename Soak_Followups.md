@@ -17,42 +17,6 @@ the whole project"). When every box is done, fold each durable rule into its own
   all done (operator, 13 Dec: it "should almost never be run"). Narrow commit and push per box.
 - Cadence, vsync, pacer and reactivity are untouched.
 
-## 1. Image decode
-
-Measured 13 Dec, each run in a fresh process, final derivative 3840x2160 fill:
-
-| File | Full decode (1 GB limit) | Reduced decode (1/2) |
-|---|---|---|
-| 769085.jpg 9919x6985 | 383-447 ms, 309 MB peak | 242-248 ms, 173 MB |
-| 789452.jpg 15000x10800 | 1110-1159 ms, 664 MB | 634-636 ms, 200 MB |
-| 839766.png 8186x5788 | 390-420 ms, 406 MB | 472 ms, 410 MB (no gain: Qt decodes a PNG whole) |
-
-Cause of the soak's failures: `main.py:1221` raises Qt's decode limit to 1 GB in the main process only; the image
-worker (`core/process/workers/image_worker.py`) keeps Qt's 256 MB default, and 769085.jpg needs 264 MB.
-
-- [ ] **One decode-limit owner, 512 MB (operator, 13 Dec: refuse an image whose decode would take more than
-  512 MB).** One shared function sets Qt's limit and the Pillow ceiling; `main.py` and every image worker call it.
-  History (checked 13 Dec, operator recalled a move to 256 MB for performance): no commit ever set 256 MB. The worker
-  never set a limit, so it always had Qt's 256 MB default; the main process has had 1 GB since `b1a0bbc91` (Nov 2025).
-  The limit is a ceiling checked per decode, not a reservation: no image that decodes today costs more. Derivatives
-  reach the main process display-sized, so its memory does not change. Proof: the worker's working set before, at
-  peak and after the largest accepted decode returns to its baseline; the main process's steady state is unchanged.
-  Test: a unit test that each process entry calls it; a synthetic over-cap file is refused in both paths.
-- [ ] **Reduced JPEG decode.** Pick the largest libjpeg factor (1/2, 1/4, 1/8) whose output still covers every
-  requested derivative for its mode (fill covers, fit and shrink contain), and decode at that size: Qt path through
-  `QImageReader.setScaledSize`, Pillow path through `Image.draft` (as `core/feeds/artwork.py` already does). Factor
-  1 decodes exactly as today. The cap applies to the reduced decode, so both soak files load. Tests: factor choice
-  for each mode and for several derivatives; pixel comparison of the final derivative, full versus reduced, on the
-  six JPEGs of the library that reach factor 2 (PSNR floor recorded in the test); before and after time and peak
-  memory on the two failing files.
-- [ ] **EXIF orientation (side defect).** Neither wallpaper path applies it (`QImage(path)` ignores it; Pillow's
-  `decode_image` too), so a rotated phone photo shows sideways. Apply it in both paths, with the factor chosen from
-  the rotated size. None of the operator's 326 JPEGs carry a rotation, so nothing changes for this library. Test: a
-  synthetic orientation-6 JPEG through both paths.
-- [ ] **Remember undecodable files.** A refused or failed decode is logged once at WARNING and remembered for the
-  session (path, size, modification time); prefetch and the queue skip it. In the soak the worker decoded 769085.jpg
-  seven times in twelve minutes. Test: a failing path is requested once.
-
 ## 2. PAUSED
 
 - [ ] **PAUSED moves (burn-in).** The PAUSED label and border sit outside the pixel-shift layer

@@ -43,7 +43,8 @@ from core.process.workers.image_worker import (
 from engine.image_pipeline import derive_prefetch_via_worker, load_image_via_worker
 from rendering.display_modes import DisplayMode
 from rendering.image_processor_async import AsyncImageProcessor
-from rendering.image_quality import RESAMPLE_FILTERS, decode_image, process_image
+from rendering.image_decode import decode_cover, decode_pil, decode_qimage
+from rendering.image_quality import RESAMPLE_FILTERS, process_image
 import sys as _sys  # noqa: E402
 from pathlib import Path as _Path  # noqa: E402
 if str(_Path(__file__).resolve().parents[1]) not in _sys.path:
@@ -193,8 +194,13 @@ def _expected_prefetch_bytes(
     if len(signatures) != 1:
         raise ValueError("prefetch parity requires one resolved quality signature")
     resample_filter, sharpen = next(iter(signatures))
+    # The same decode the worker makes for this batch (rendering/image_decode.py).
+    cover = decode_cover(
+        tuple(tuple(target) for target in requests[0].get("cover_targets", ())),
+        tuple((int(r["width"]), int(r["height"]), r["display_mode"].value) for r in requests),
+    )
     if resample_filter != "smooth" or sharpen:
-        source = decode_image(str(source_path))
+        source, source_size = decode_pil(str(source_path), cover)
         expected: dict[str, bytes] = {}
         for request in requests:
             result = process_image(
@@ -203,13 +209,12 @@ def _expected_prefetch_bytes(
                 request["display_mode"].value,
                 resample_filter,
                 sharpen,
+                source_size=source_size,
             )
             expected[str(request["cache_key"])] = result.convert("RGBA").tobytes("raw", "RGBA")
         return expected
 
-    source = QImage(str(source_path))
-    if source.isNull():
-        raise RuntimeError(f"Qt could not decode parity source {source_path}")
+    source, _source_size = decode_qimage(str(source_path), cover)
     try:
         expected: dict[str, bytes] = {}
         for request in requests:

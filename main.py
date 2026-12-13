@@ -52,7 +52,6 @@ if not importing_parents_main(__name__):
 
     from PySide6.QtWidgets import QApplication
     from PySide6.QtCore import QEvent, Qt, QTimer
-    from PySide6.QtGui import QImageReader
     from core.logging.logger import (
         clear_logs_for_fresh_start,
         flush_and_close_logging,
@@ -1215,11 +1214,12 @@ def main(*, entrypoint: str = "main"):
     except Exception:
         logger.warning("[ICON] Failed to set the application icon", exc_info=True)
 
-    # Increase Qt image allocation limit from 256MB to 1GB for high-res images
-    # This is per-image when loaded, not total memory for all images
-    # Images are loaded on-demand, not all at startup (ImageQueue stores metadata only)
-    QImageReader.setAllocationLimit(1024)  # 1GB in MB
-    logger.info("Qt image allocation limit: 1GB (supports 8K+ images, per-image on-demand)")
+    # One per-decode ceiling for every process (Docs/Reference/Image_Quality.md, Decoding). Wallpapers decode in the
+    # image workers; this process decodes only icons, artwork and feed images.
+    from rendering.image_decode import DECODE_CAP_MB, configure_qt_decode_cap
+
+    configure_qt_decode_cap()
+    logger.info("Qt image decode cap: %d MB per image", DECODE_CAP_MB)
     
     # Qt's private image pool must keep its threads: recreating them every
     # rotation leaks GL-driver per-thread state (R-97).

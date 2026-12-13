@@ -110,7 +110,7 @@ def test_rejected_display_candidate_uses_bounded_queue_replacement(monkeypatch):
     )
     attempted = []
 
-    def _process(_engine, _display, display_index, meta, _lanczos, _sharpen, perf_trace=None):
+    def _process(_engine, _display, display_index, meta, _lanczos, _sharpen, perf_trace=None, cover_targets=()):
         attempted.append((display_index, str(meta.local_path)))
         if meta is bad:
             return None
@@ -146,7 +146,7 @@ def test_same_image_replacement_stays_atomic_across_displays(monkeypatch):
     )
     attempted = []
 
-    def _process(_engine, _display, display_index, meta, _lanczos, _sharpen, perf_trace=None):
+    def _process(_engine, _display, display_index, meta, _lanczos, _sharpen, perf_trace=None, cover_targets=()):
         attempted.append((display_index, str(meta.local_path)))
         if meta is bad and display_index == 1:
             return None
@@ -195,7 +195,7 @@ def test_same_image_reuses_identical_transform_processing(monkeypatch):
     calls = []
     shared_result = {"path": str(meta.local_path)}
 
-    def _process(_engine, _display, display_index, _meta, _lanczos, _sharpen, perf_trace=None):
+    def _process(_engine, _display, display_index, _meta, _lanczos, _sharpen, perf_trace=None, cover_targets=()):
         calls.append(display_index)
         return shared_result
 
@@ -232,7 +232,7 @@ def test_same_image_does_not_reuse_different_dpr_processing(monkeypatch):
     ]
     calls = []
 
-    def _process(_engine, _display, display_index, _meta, _lanczos, _sharpen, perf_trace=None):
+    def _process(_engine, _display, display_index, _meta, _lanczos, _sharpen, perf_trace=None, cover_targets=()):
         calls.append(display_index)
         return {"path": str(meta.local_path), "display": display_index}
 
@@ -269,7 +269,7 @@ def test_previous_image_reuses_exact_source_transform_processing(monkeypatch):
     calls = []
     shared_result = {"path": str(shared.local_path)}
 
-    def _process(_engine, _display, display_index, _meta, _lanczos, _sharpen, perf_trace=None):
+    def _process(_engine, _display, display_index, _meta, _lanczos, _sharpen, perf_trace=None, cover_targets=()):
         calls.append(display_index)
         return shared_result
 
@@ -304,7 +304,7 @@ def test_previous_image_keeps_different_source_or_dpr_processing_separate(monkey
     ]
     calls = []
 
-    def _process(_engine, _display, display_index, meta, _lanczos, _sharpen, perf_trace=None):
+    def _process(_engine, _display, display_index, meta, _lanczos, _sharpen, perf_trace=None, cover_targets=()):
         calls.append((display_index, str(meta.local_path)))
         return {"path": str(meta.local_path), "display": display_index}
 
@@ -1381,3 +1381,113 @@ def test_image_pipeline_does_not_use_direct_qtimer_single_shot():
     import engine.image_pipeline as image_pipeline
 
     assert "QTimer.singleShot" not in inspect.getsource(image_pipeline)
+
+
+def test_cover_targets_are_every_selected_display_sorted_and_deduplicated():
+    """Both workers receive the same set, whatever the display order (Image_Quality.md, Decoding)."""
+    from engine.image_pipeline import _cover_targets
+
+    four_k = SimpleNamespace(get_target_size=lambda: QSize(3840, 2160), display_mode=DisplayMode.FILL)
+    hd = SimpleNamespace(get_target_size=lambda: QSize(1920, 1080), display_mode=DisplayMode.FIT)
+    twin = SimpleNamespace(get_target_size=lambda: QSize(3840, 2160), display_mode=DisplayMode.FILL)
+    expected = ((1920, 1080, "fit"), (3840, 2160, "fill"))
+    assert _cover_targets(_processing_targets(four_k, hd, twin)) == expected
+    assert _cover_targets(_processing_targets(hd, four_k)) == expected
+    # A display that cannot describe itself turns the reduction off.
+    assert _cover_targets([four_k, SimpleNamespace()]) == ()
+
+
+def test_prefetch_requests_and_batch_carry_the_selected_displays():
+    from engine.image_pipeline import _build_prefetch_scaled_requests, derive_prefetch_via_worker
+    from core.process.types import MessageType, WorkerType
+
+    four_k = SimpleNamespace(get_target_size=lambda: QSize(3840, 2160), display_mode=DisplayMode.FILL)
+    hd = SimpleNamespace(get_target_size=lambda: QSize(1920, 1080), display_mode=DisplayMode.FIT)
+    engine = SimpleNamespace(
+        _image_cache=SimpleNamespace(contains=lambda _key: False),
+        display_manager=SimpleNamespace(snapshot_processing_descriptors=lambda: _processing_targets(four_k, hd)),
+        settings_manager=_prefetch_settings(),
+        _cache_runtime_stats={},
+    )
+    requests = _build_prefetch_scaled_requests(engine, [r"C:\wall\one.jpg"])
+    assert requests
+    assert {req["cover_targets"] for req in requests} == {((1920, 1080, "fit"), (3840, 2160, "fill"))}
+
+    sent = {}
+
+    def _send_message(worker_type, msg_type, payload):
+        sent.update(worker_type=worker_type, msg_type=msg_type, payload=payload)
+        return "corr"
+
+    engine._process_supervisor = SimpleNamespace(
+        is_running=lambda _worker: True,
+        send_message=_send_message,
+        register_response_callback=lambda *_args, **_kwargs: True,
+        abandon_response=lambda *_args, **_kwargs: None,
+    )
+    engine._runtime_generation = 1
+    derive_prefetch_via_worker(engine, r"C:\wall\one.jpg", requests, 1, lambda *_args: None)
+    assert sent["worker_type"] == WorkerType.IMAGE_PREFETCH
+    assert sent["msg_type"] == MessageType.IMAGE_PREFETCH_BATCH
+    assert sent["payload"]["cover_targets"] == [[1920, 1080, "fit"], [3840, 2160, "fill"]]
+
+
+def test_foreground_request_carries_cover_targets_and_forgets_undecodable_sources(caplog):
+    from engine.image_pipeline import load_image_via_worker
+    from core.process.types import MessageType, WorkerResponse
+
+    sent = {}
+    removed = []
+
+    def _send(_worker_type, _msg_type, *, payload, timeout_ms):
+        sent.update(payload)
+        return WorkerResponse(
+            msg_type=MessageType.IMAGE_RESULT,
+            seq_no=1,
+            correlation_id="c",
+            success=False,
+            error="over the 512 MB cap",
+            payload={"undecodable": True},
+        )
+
+    display_manager = object()
+    engine = SimpleNamespace(
+        _process_supervisor=SimpleNamespace(
+            is_running=lambda _worker: True,
+            send_request_and_await_response=_send,
+            dispose_response=lambda *_args, **_kwargs: None,
+        ),
+        _runtime_generation=3,
+        _shutting_down=False,
+        display_manager=display_manager,
+        image_queue=SimpleNamespace(remove_image=lambda path: removed.append(path) or True),
+    )
+    with caplog.at_level(logging.WARNING):
+        result = load_image_via_worker(
+            engine,
+            r"C:\wall\huge.jpg",
+            3840,
+            2160,
+            display_mode="fill",
+            resample_filter="smooth",
+            sharpen=False,
+            cover_targets=((3840, 2160, "fill"),),
+        )
+    assert result is None
+    assert sent["cover_targets"] == [[3840, 2160, "fill"]]
+    assert removed == [r"C:\wall\huge.jpg"]
+    assert "Skipping undecodable image for this session" in caplog.text
+
+    # An ordinary rejection (no ``undecodable`` mark) stays retryable: the queue keeps the path.
+    removed.clear()
+
+    def _plain(_worker_type, _msg_type, *, payload, timeout_ms):
+        return WorkerResponse(
+            msg_type=MessageType.IMAGE_RESULT, seq_no=2, correlation_id="d", success=False, error="File not found",
+        )
+
+    engine._process_supervisor.send_request_and_await_response = _plain
+    assert load_image_via_worker(
+        engine, r"C:\wall\gone.jpg", 3840, 2160, display_mode="fill", resample_filter="smooth", sharpen=False,
+    ) is None
+    assert removed == []

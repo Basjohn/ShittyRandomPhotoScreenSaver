@@ -133,6 +133,8 @@ def _stop_worker(
 def _run_batch(
     path: str,
     derivatives: list[dict[str, object]],
+    *,
+    cover_targets: list[list[object]] | None = None,
 ) -> tuple[WorkerResponse, bytes, SharedMemoryDescriptor | None]:
     context = multiprocessing.get_context("spawn")
     request_queue = context.Queue()
@@ -156,6 +158,7 @@ def _run_batch(
                     "path": path,
                     "generation": 37,
                     "derivatives": _resolved_derivatives(derivatives),
+                    **({"cover_targets": cover_targets} if cover_targets is not None else {}),
                 },
             ).to_dict()
         )
@@ -348,9 +351,9 @@ def test_batch_decodes_the_source_once_for_all_derivatives(tmp_path: Path, monke
     decoded_paths: list[str] = []
     original_decode = worker._decode_qimage
 
-    def _spy_decode(path: str) -> QImage:
+    def _spy_decode(path: str, cover_targets=()):
         decoded_paths.append(path)
-        return original_decode(path)
+        return original_decode(path, cover_targets)
 
     monkeypatch.setattr(worker, "_decode_qimage", _spy_decode)
     try:
@@ -432,6 +435,126 @@ def test_spawned_batch_is_byte_identical_to_foreground_derivative(
         foreground._cleanup()
 
 
+@pytest.mark.parametrize(
+    ("resample_filter", "sharpen"),
+    [(name, sharpen) for name in ("smooth", "hamming", "lanczos") for sharpen in (False, True)],
+)
+def test_reduced_jpeg_batch_is_byte_identical_to_foreground_derivative(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    resample_filter: str,
+    sharpen: bool,
+) -> None:
+    """Both workers derive the same over-cap reduction from the same selected displays (Image_Quality.md)."""
+    import rendering.image_decode as image_decode
+    from rendering.image_decode import reduction_factor
+
+    source_path = tmp_path / "reduced.jpg"
+    _write_gradient_source(source_path.with_suffix(".png"), (400, 300), transparent=False)
+    Image.open(source_path.with_suffix(".png")).convert("RGB").save(source_path, quality=92)
+    # 400x300 whole is 0.46 MB; under a 0.2 MB cap only a reduction fits (half: 200x150, 0.11 MB).
+    monkeypatch.setattr(image_decode, "DECODE_CAP_MB", 0.2)
+    derivatives = [
+        {"cache_key": "fill", "width": 96, "height": 54, "mode": "fill"},
+        {"cache_key": "fit", "width": 64, "height": 64, "mode": "fit"},
+    ]
+    cover = [[96, 54, "fill"], [64, 64, "fit"], [80, 80, "shrink"]]
+    cover_tuples = tuple(tuple(t) for t in cover)
+    assert reduction_factor((400, 300), cover_tuples) == 2
+
+    batch_worker = ImageWorker(_MemoryQueue(), _MemoryQueue())
+    foreground = ImageWorker(_MemoryQueue(), _MemoryQueue())
+    try:
+        response = batch_worker.handle_message(
+            WorkerMessage(
+                msg_type=MessageType.IMAGE_PREFETCH_BATCH,
+                seq_no=1,
+                correlation_id="reduced-batch",
+                worker_type=WorkerType.IMAGE,
+                payload={
+                    "path": str(source_path),
+                    "generation": 1,
+                    "derivatives": _resolved_derivatives(
+                        derivatives, resample_filter=resample_filter, sharpen=sharpen,
+                    ),
+                    "cover_targets": cover,
+                },
+            )
+        )
+        assert response is not None and response.success
+        assert response.payload["decode_count"] == 1
+        transferred, _descriptor = _consume_batch_payload(response.payload)
+        cursor = 0
+        for request, entry in zip(derivatives, response.payload["derivatives"], strict=True):
+            expected, width, height, original = foreground._prescale_rgba(
+                str(source_path),
+                int(request["width"]),
+                int(request["height"]),
+                str(request["mode"]),
+                resample_filter,
+                sharpen,
+                cover_targets=cover_tuples,
+            )
+            assert (width, height) == (request["width"], request["height"])
+            assert original == (400, 300)
+            size = int(entry["size"])
+            assert transferred[cursor:cursor + size] == expected
+            cursor += size
+        assert cursor == len(transferred)
+    finally:
+        batch_worker._cleanup()
+        foreground._cleanup()
+
+
+def test_undecodable_sources_are_marked_for_the_engine(tmp_path: Path) -> None:
+    """Unreadable or over-cap sources return a rejection marked ``undecodable``, never a contract error."""
+    broken = tmp_path / "broken.jpg"
+    broken.write_bytes(b"not an image")
+    worker = ImageWorker(_MemoryQueue(), _MemoryQueue())
+    try:
+        for resample_filter in ("smooth", "lanczos"):
+            batch = worker.handle_message(
+                WorkerMessage(
+                    msg_type=MessageType.IMAGE_PREFETCH_BATCH,
+                    seq_no=1,
+                    correlation_id=f"broken-batch-{resample_filter}",
+                    worker_type=WorkerType.IMAGE,
+                    payload={
+                        "path": str(broken),
+                        "generation": 1,
+                        "derivatives": _resolved_derivatives(
+                            [{"cache_key": "fill", "width": 32, "height": 32, "mode": "fill"}],
+                            resample_filter=resample_filter,
+                        ),
+                    },
+                )
+            )
+            assert batch is not None and not batch.success
+            assert batch.msg_type == MessageType.IMAGE_RESULT
+            assert batch.payload == {"undecodable": True}
+            prescale = worker.handle_message(
+                WorkerMessage(
+                    msg_type=MessageType.IMAGE_PRESCALE,
+                    seq_no=2,
+                    correlation_id=f"broken-prescale-{resample_filter}",
+                    worker_type=WorkerType.IMAGE,
+                    payload={
+                        "path": str(broken),
+                        "target_width": 32,
+                        "target_height": 32,
+                        "mode": "fill",
+                        "resample_filter": resample_filter,
+                        "sharpen": False,
+                    },
+                )
+            )
+            assert prescale is not None and not prescale.success
+            assert prescale.msg_type == MessageType.IMAGE_RESULT
+            assert prescale.payload == {"undecodable": True}
+    finally:
+        worker._cleanup()
+
+
 def test_quality_batch_decodes_one_pillow_source_for_all_derivatives(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -440,13 +563,13 @@ def test_quality_batch_decodes_one_pillow_source_for_all_derivatives(
     _write_gradient_source(source_path, (64, 41), transparent=False)
     worker = ImageWorker(_MemoryQueue(), _MemoryQueue())
     decoded_paths: list[str] = []
-    original_decode = image_worker_module.decode_image
+    original_decode = image_worker_module.decode_pil
 
-    def _spy_decode(path: str):
+    def _spy_decode(path: str, cover_targets=()):
         decoded_paths.append(path)
-        return original_decode(path)
+        return original_decode(path, cover_targets)
 
-    monkeypatch.setattr(image_worker_module, "decode_image", _spy_decode)
+    monkeypatch.setattr(image_worker_module, "decode_pil", _spy_decode)
     try:
         response = worker.handle_message(
             WorkerMessage(
@@ -480,7 +603,7 @@ def test_worker_rejects_mixed_quality_batch_before_source_decode(
     worker = ImageWorker(_MemoryQueue(), _MemoryQueue())
     decoded_paths: list[str] = []
 
-    def _unexpected_decode(path: str) -> QImage:
+    def _unexpected_decode(path: str, cover_targets=()) -> QImage:
         decoded_paths.append(path)
         raise AssertionError("mixed quality must be rejected before a source decode")
 

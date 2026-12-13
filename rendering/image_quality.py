@@ -24,21 +24,18 @@ def opaque_rgb(image: Any) -> Any:
 
 
 def decode_image(path: str) -> Any:
-    """Decode one wallpaper into an owned opaque RGB Pillow image.
+    """Decode one wallpaper, whole, into an owned upright opaque RGB Pillow image.
 
     Wallpaper presentation is opaque.  Transparency is composited over black
     before resampling so both workers produce the same pixels for FILL crops
     and FIT/SHRINK bars, while ordinary opaque sources never pay for an RGBA
-    resize.
+    resize.  The decode itself (cap, orientation, reduced JPEG decode) is
+    ``rendering/image_decode.decode_pil``; the workers call it with their
+    cover targets.
     """
-    from PIL import Image
+    from rendering.image_decode import decode_pil
 
-    with Image.open(path) as opened:
-        opened.load()
-        image = opaque_rgb(opened)
-        # load() owns the pixels; the context closes the file, not that storage.
-        # Copying a fully decoded RGB image here would duplicate the whole source.
-        return image
+    return decode_pil(path)[0]
 
 
 def process_image(
@@ -47,8 +44,14 @@ def process_image(
     mode: str,
     resample_filter: str,
     sharpen: bool,
+    *,
+    source_size: tuple[int, int] | None = None,
 ) -> Any:
-    """Return the exact opaque RGB canvas for one resolved display request."""
+    """Return the exact opaque RGB canvas for one resolved display request.
+
+    ``source_size`` is the full source size when ``image`` was decoded reduced: sharpening decides from the true
+    reduction, so a reduced decode sharpens as the whole one did.
+    """
     from PIL import Image, ImageFilter
 
     if resample_filter not in RESAMPLE_FILTERS:
@@ -88,9 +91,10 @@ def process_image(
         # source at severe downscale ratios. 3.0 retains fine resampling quality.
         result = image.resize(output_size, resample, box=box, reducing_gap=3.0)
         if sharpen:
+            basis = source_size or original_size
             scale_factor = min(
-                scaled_size[0] / original_size[0],
-                scaled_size[1] / original_size[1],
+                scaled_size[0] / basis[0],
+                scaled_size[1] / basis[1],
             )
             if scale_factor < SHARPEN_THRESHOLD:
                 result = result.filter(

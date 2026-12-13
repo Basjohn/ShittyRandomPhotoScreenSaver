@@ -33,6 +33,37 @@ The one-way bridge is `core/settings/resample_filter_input_compat.py`.
   shutdown retirement remain authoritative in `Docs/Contracts.md`. No new cache, worker role, timer or fallback
   is introduced. A failed selected filter is an error, never an implicit switch to Smooth.
 
+## Decoding
+
+`rendering/image_decode.py` owns three rules both workers and both quality paths share.
+
+- **The cap (operator, 13 Dec).** A source whose decode would take more than 512 MB (width x height x 4 bytes) is
+  refused unless the reduction below fits it. `configure_qt_decode_cap()` sets Qt's allocation limit to the same
+  value: `main.py` calls it at start, and `decode_qimage` calls it before every Qt decode, so an image worker loads
+  Qt's GUI library only when it first decodes with Qt (an idle worker stays Qt-GUI-free,
+  `tests/test_visualizer_engine_frozen_spawn.py`). The workers had kept Qt's 256 MB default while
+  the main process allowed 1 GB, so the soak's 9919x6985 photo (264 MB) failed in the worker. The cap is a ceiling
+  per decode, not a reservation, and the main process decodes no wallpapers (feed images are right-sized with Pillow
+  on download), so its lower ceiling changes nothing there.
+- **Only an oversized JPEG decodes reduced.** A source that fits the cap decodes whole, as before. Reducing every
+  large JPEG that still covers its display was measured and rejected (13 Dec, the six library JPEGs a 4K fill could
+  halve): the default Smooth path kept 0.50-1.03 of the whole decode's sharpness (Laplacian variance), Lanczos
+  0.81-0.92; even Pillow's own 2x headroom rule left Smooth at 0.81-0.93. An over-cap JPEG decodes at the smallest
+  libjpeg scale (1/2, 1/4, 1/8) that fits the cap and still covers every selected display (fill covers, fit and
+  shrink contain); if none does, it is refused. Both workers receive the same `cover_targets` and derive the same
+  scale, so batch and foreground bytes stay identical and a batch still decodes once. Other formats cannot reduce
+  and are refused over the cap. Sharpening decides from the true source size. Measured on the real worker at a 4K
+  fill: the 15000x10800 photo (618 MB whole) now shows at 1/2 in 656 ms with a 265 MB peak, 48.8 dB (Smooth) and
+  52.1 dB (Lanczos) from an uncapped whole decode; the 9919x6985 photo decodes whole in 461 ms with a 394 MB
+  peak. The worker returned to 44 MB after each (37 MB before its first decode).
+- **EXIF orientation** applies in both paths (Qt through the reader's auto-transform, Pillow through the same eight
+  transposes), and the reduction uses the upright size. Pillow refuses sources above its own bomb guard (about
+  179 MP).
+- **Undecodable sources.** A refused or corrupt source comes back as a rejection marked `undecodable`; the engine
+  logs it once at WARNING and removes it from the image queue for the session, so neither prefetch nor rotation
+  retries it (the soak's worker decoded the refused photo seven times in twelve minutes). A missing or locked
+  file is not marked: a drive may come back.
+
 ## Bounded processing measurements
 
 Measured on the development machine with installed Pillow, three samples per case, median wall time, source
@@ -47,12 +78,16 @@ make them indicative, not latency guarantees.
 | Same PNG → 512×288 | 224 ms | 151 ms | 139 ms |
 | Synthetic 1200×4000 portrait JPEG → 1920×1080 | 239 ms | 68 ms | — |
 
-The portrait previously resized 1920×6400 pixels before discarding most of them. The optimized path resizes the
-visible 1920×1080 region. RGB resampling and bounded FILL work address processing cost separately from restoring
-lookahead. Ordinary-use transition freshness still needs observation; these numbers do not establish loaded-desktop tails.
+The portrait previously resized 1920×6400 pixels before discarding most of them. The optimized path resizes the visible
+1920×1080 region. RGB resampling and bounded FILL work address processing cost separately from restoring lookahead.
+Ordinary-use transition freshness still needs observation; these numbers do not establish loaded-desktop tails.
 
 ## Regression routes
 
+`test_image_decode.py` covers the cap and its single owner, the over-cap reduction for each mode and for several
+displays, orientation in both decoders, and refused versus missing files. `test_image_worker_prefetch_batch.py` also
+checks reduced batch-to-foreground byte identity for every filter and the `undecodable` mark; `test_image_pipeline.py`
+checks that both requests carry the same displays and that the engine forgets only marked sources.
 `test_image_quality.py` compares visible FILL sampling to full-resize/crop, bounds severe-reduction detail error,
 checks opaque decoding/file retirement and catches offscreen-sized allocations. `test_image_worker_prefetch_batch.py`
 compares spawned batch bytes to foreground for all filters/sharpen combinations and checks one decode/batch bounds.
@@ -63,6 +98,6 @@ commands live in `Docs/Reference/Harness_Index.md`. The reported source passed t
 consumer path at 3840×2160 and 2560×1440 with Lanczos+sharpen and Hamming, including in-flight shutdown retirement.
 
 Pillow's [filter comparison](https://pillow.readthedocs.io/en/stable/handbook/concepts.html#filters) explains the
-quality/cost tradeoffs; its [resize API](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.resize)
-documents the reduction stage. [scalepix](https://morgan3d.github.io/quadplay/tools/scalepix.html) documents HQ2x's
-pixel-art use case.
+quality/cost tradeoffs; its [resize
+API](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.resize) documents the reduction stage.
+[scalepix](https://morgan3d.github.io/quadplay/tools/scalepix.html) documents HQ2x's pixel-art use case.

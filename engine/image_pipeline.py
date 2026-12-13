@@ -11,7 +11,7 @@ import logging
 import math
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Callable, Dict, Iterable, List, Optional, TYPE_CHECKING
 import time
 
 from PySide6.QtCore import QSize
@@ -30,6 +30,7 @@ from core.process.types import WorkerType, MessageType
 from core.settings import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from rendering.display_modes import DisplayMode
+from rendering.image_decode import MAX_COVER_TARGETS
 from rendering.quick.display_processing import DisplayProcessingDescriptor
 from rendering.quick.display_image_route import presentation_image_from_processed_qimage
 from rendering.quick.image_state import PresentationImage
@@ -508,6 +509,9 @@ def _build_prefetch_scaled_requests(
         return []
 
     resample_filter, sharpen = _get_display_quality_settings(engine)
+    cover_targets = _cover_targets(
+        _snapshot_display_processing_targets(getattr(engine, "display_manager", None))
+    )
     requests: List[Dict[str, Any]] = []
     seen_keys: set[str] = set()
     for path, spec in _get_prefetch_request_plan(engine, paths):
@@ -533,6 +537,7 @@ def _build_prefetch_scaled_requests(
                 "display_mode": spec["display_mode"],
                 "resample_filter": resample_filter,
                 "sharpen": sharpen,
+                "cover_targets": cover_targets,
             }
         )
     if requests:
@@ -667,6 +672,7 @@ def load_image_via_worker(
     resample_filter: str,
     sharpen: bool,
     timeout_ms: int = 500,
+    cover_targets: tuple[tuple[int, int, str], ...] = (),
 ) -> Optional[QImage]:
     """
     Load and prescale image using ImageWorker process.
@@ -709,6 +715,8 @@ def load_image_via_worker(
         "resample_filter": resample_filter,
         "sharpen": sharpen,
     }
+    if cover_targets:
+        payload["cover_targets"] = [list(target) for target in cover_targets]
     try:
         response = supervisor.send_request_and_await_response(
             WorkerType.IMAGE,
@@ -738,12 +746,16 @@ def load_image_via_worker(
 
         if not response.success:
             error = response.error or "Unknown error"
+            undecodable = bool(response.payload.get("undecodable"))
             supervisor.dispose_response(response, reason="worker_error")
             if response.msg_type == MessageType.IMAGE_RESULT:
                 # The worker itself is alive and authoritatively classified this
                 # candidate as unusable. Preserve bounded queue replacement, but
                 # never perform parent-process decode/scale.
-                logger.warning("%s ImageWorker rejected candidate: %s", TAG_WORKER, error)
+                if undecodable:
+                    _forget_undecodable_source(engine, image_path)
+                else:
+                    logger.warning("%s ImageWorker rejected candidate: %s", TAG_WORKER, error)
                 return None
             message = f"ImageWorker contract failure: {error}"
             logger.error("%s %s", TAG_WORKER, message)
@@ -882,7 +894,9 @@ def derive_prefetch_via_worker(
             }
             for request in requests
         ]
-    except (KeyError, TypeError, ValueError) as exc:
+        # Every request of one source carries the same selected displays (``_build_prefetch_scaled_requests``).
+        cover_targets = [list(target) for target in requests[0].get("cover_targets", ())]
+    except (KeyError, TypeError, ValueError, IndexError) as exc:
         complete({}, ImageProcessingInfrastructureError(f"Invalid prefetch request: {exc}"))
         return lambda: None
 
@@ -944,13 +958,17 @@ def derive_prefetch_via_worker(
                     "Prefetch response belongs to a retired runtime"
                 )
             if not response.success:
+                undecodable = bool(response.payload.get("undecodable"))
                 supervisor.dispose_response(response, reason="prefetch_source_rejected")
                 if response.msg_type == MessageType.IMAGE_RESULT:
-                    logger.warning(
-                        "[PREFETCH] ImageWorker rejected source %s: %s",
-                        image_path,
-                        response.error,
-                    )
+                    if undecodable:
+                        _forget_undecodable_source(engine, image_path)
+                    else:
+                        logger.warning(
+                            "[PREFETCH] ImageWorker rejected source %s: %s",
+                            image_path,
+                            response.error,
+                        )
                 else:
                     raise ImageProcessingInfrastructureError(
                         f"Prefetch worker contract failure: {response.error}"
@@ -1069,6 +1087,7 @@ def derive_prefetch_via_worker(
             "path": image_path,
             "generation": generation,
             "derivatives": derivatives,
+            "cover_targets": cover_targets,
         },
     )
     if not correlation_id:
@@ -1194,6 +1213,39 @@ def _snapshot_display_processing_targets(
     return targets
 
 
+def _cover_targets(displays: Iterable[Any]) -> tuple[tuple[int, int, str], ...]:
+    """Every selected display's derivative size and mode, so an over-cap JPEG decodes reduced only while it still
+    covers all of them.
+
+    The foreground and speculative requests both carry this same set, so both workers pick the same reduction
+    and their bytes stay identical (``Docs/Reference/Image_Quality.md``, Decoding). Sorted, so display order
+    never changes it.
+    """
+    targets: set[tuple[int, int, str]] = set()
+    for display in displays:
+        try:
+            size = display.get_target_size()
+            width, height = int(size.width()), int(size.height())
+            mode = _normalize_display_mode(display.display_mode).value
+        except Exception:
+            # A display that cannot describe itself turns the reduction off rather than risking an enlargement.
+            return ()
+        if width > 0 and height > 0:
+            targets.add((width, height, mode))
+    if len(targets) > MAX_COVER_TARGETS:
+        return ()
+    return tuple(sorted(targets))
+
+
+def _forget_undecodable_source(engine: "ScreensaverEngine", image_path: str) -> None:
+    """A worker refused this source for good (corrupt, or over the decode cap): skip it for the session."""
+    queue = getattr(engine, "image_queue", None)
+    remove = getattr(queue, "remove_image", None)
+    removed = bool(remove(image_path)) if callable(remove) else False
+    if removed:
+        logger.warning("%s Skipping undecodable image for this session: %s", TAG_WORKER, image_path)
+
+
 def _image_meta_path(meta: Optional[ImageMetadata]) -> str:
     if meta is None:
         return ""
@@ -1240,6 +1292,7 @@ def _process_display_image_candidate(
     sharpen: bool,
     *,
     perf_trace: "ImageChangePerfTrace | None" = None,
+    cover_targets: tuple[tuple[int, int, str], ...] = (),
 ) -> Optional[_ProcessedDisplayImage]:
     """Load/prescale and detach one candidate into Quick presentation state."""
     from pathlib import Path
@@ -1307,6 +1360,7 @@ def _process_display_image_candidate(
                 resample_filter=resample_filter,
                 sharpen=sharpen,
                 timeout_ms=3000,
+                cover_targets=cover_targets,
             )
         except ImageProcessingInfrastructureError:
             # Count authoritative worker/transport failures separately from
@@ -1379,6 +1433,7 @@ def _process_display_with_replacements(
     source_queue: object | None,
     max_replacements: int = _DISPLAY_IMAGE_REPLACEMENT_LIMIT,
     perf_trace: "ImageChangePerfTrace | None" = None,
+    cover_targets: tuple[tuple[int, int, str], ...] = (),
 ) -> tuple[Optional[_ProcessedDisplayImage | Dict[str, Any]], Optional[ImageMetadata]]:
     """Process one display, advancing the queue after bounded candidate failures."""
     candidate = initial_meta
@@ -1393,6 +1448,7 @@ def _process_display_with_replacements(
             resample_filter,
             sharpen,
             perf_trace=perf_trace,
+            cover_targets=cover_targets,
         )
         if result is not None:
             if replacement_index:
@@ -1453,6 +1509,7 @@ def _process_same_image_with_replacements(
     source_queue: object | None,
     max_replacements: int = _DISPLAY_IMAGE_REPLACEMENT_LIMIT,
     perf_trace: "ImageChangePerfTrace | None" = None,
+    cover_targets: tuple[tuple[int, int, str], ...] = (),
 ) -> tuple[Dict[int, _ProcessedDisplayImage | Dict[str, Any]], Optional[ImageMetadata]]:
     """Keep same-image mode atomic while replacing a candidate rejected by any display."""
     candidate = initial_meta
@@ -1473,6 +1530,7 @@ def _process_same_image_with_replacements(
                     resample_filter,
                     sharpen,
                     perf_trace=perf_trace,
+                    cover_targets=cover_targets,
                 )
                 if result is not None:
                     processed_by_transform[transform_key] = result
@@ -1516,6 +1574,7 @@ def _process_previous_images_with_exact_reuse(
     sharpen: bool,
 ) -> Dict[int, _ProcessedDisplayImage | Dict[str, Any]]:
     """Process previous-image targets once per exact source/transform identity."""
+    cover_targets = _cover_targets(displays)
 
     processed: Dict[int, _ProcessedDisplayImage | Dict[str, Any]] = {}
     processed_by_identity: Dict[
@@ -1543,6 +1602,7 @@ def _process_previous_images_with_exact_reuse(
                 meta,
                 resample_filter,
                 sharpen,
+                cover_targets=cover_targets,
             )
             if result is not None:
                 processed_by_identity[reuse_key] = result
@@ -1665,6 +1725,7 @@ def load_and_display_image_async(
                 return None
 
             resample_filter, sharpen = _get_display_quality_settings(engine)
+            cover_targets = _cover_targets(display_list)
 
             if same_image:
                 processed_images, selected_meta = _process_same_image_with_replacements(
@@ -1675,6 +1736,7 @@ def load_and_display_image_async(
                     sharpen,
                     source_queue=source_queue,
                     perf_trace=perf_trace,
+                    cover_targets=cover_targets,
                 )
                 if not processed_images or selected_meta is None:
                     return None
@@ -1696,6 +1758,7 @@ def load_and_display_image_async(
                         sharpen,
                         source_queue=source_queue,
                         perf_trace=perf_trace,
+                        cover_targets=cover_targets,
                     )
                     if processed is None or selected_meta is None:
                         continue

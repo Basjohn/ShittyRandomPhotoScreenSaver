@@ -33,7 +33,15 @@ from core.process.shared_memory_transport import (
     wait_for_shared_memory_attachment,
 )
 from core.process.workers.base import BaseWorker
-from rendering.image_quality import RESAMPLE_FILTERS, decode_image, process_image
+from rendering.image_decode import (
+    DecodeRefused,
+    check_decode_cap,
+    decode_cover,
+    decode_pil,
+    decode_qimage,
+    normalized_cover_targets,
+)
+from rendering.image_quality import RESAMPLE_FILTERS, process_image
 
 try:
     from PIL import Image
@@ -120,6 +128,7 @@ class ImageWorker(BaseWorker):
         start = time.time()
         try:
             img = Image.open(path)
+            check_decode_cap(img.size[0], img.size[1], path)
             img.load()  # Force decode
             
             # Convert to RGBA for consistent handling
@@ -204,6 +213,17 @@ class ImageWorker(BaseWorker):
                 error=f"Invalid IMAGE_PRESCALE target: {target_width}x{target_height}",
             )
         
+        try:
+            cover_targets = normalized_cover_targets(msg.payload.get("cover_targets"))
+        except ValueError as exc:
+            return WorkerResponse(
+                msg_type=MessageType.ERROR,
+                seq_no=msg.seq_no,
+                correlation_id=msg.correlation_id,
+                success=False,
+                error=f"Invalid IMAGE_PRESCALE cover_targets: {exc}",
+            )
+
         if not path:
             return WorkerResponse(
                 msg_type=MessageType.ERROR,
@@ -212,7 +232,7 @@ class ImageWorker(BaseWorker):
                 success=False,
                 error="Missing 'path' in payload",
             )
-        
+
         if not os.path.exists(path):
             return WorkerResponse(
                 msg_type=MessageType.IMAGE_RESULT,
@@ -221,7 +241,7 @@ class ImageWorker(BaseWorker):
                 success=False,
                 error=f"File not found: {path}",
             )
-        
+
         if target_width <= 0 or target_height <= 0:
             return WorkerResponse(
                 msg_type=MessageType.ERROR,
@@ -237,7 +257,8 @@ class ImageWorker(BaseWorker):
         start = time.time()
         try:
             rgba_data, width, height, original_size = self._prescale_rgba(
-                path, target_width, target_height, mode, resample_filter, sharpen
+                path, target_width, target_height, mode, resample_filter, sharpen,
+                cover_targets=cover_targets,
             )
             data_size = len(rgba_data)
 
@@ -310,6 +331,9 @@ class ImageWorker(BaseWorker):
                 processing_time_ms=prescale_ms,
             )
             
+        except DecodeRefused as refused:
+            self._send_idle_notification(msg.correlation_id)
+            return self._undecodable_response(msg, refused)
         except Exception as e:
             # Send WORKER_IDLE even on error to resume heartbeat monitoring
             self._send_idle_notification(msg.correlation_id)
@@ -347,11 +371,25 @@ class ImageWorker(BaseWorker):
         )
 
     @staticmethod
-    def _decode_qimage(path: str) -> Any:
-        """Decode one batch-local source without creating a GUI application."""
-        from PySide6.QtGui import QImage
+    def _decode_qimage(
+        path: str,
+        cover_targets: tuple[tuple[int, int, str], ...] = (),
+    ) -> tuple[Any, tuple[int, int]]:
+        """Decode one batch-local source without creating a GUI application (``rendering/image_decode.py``)."""
+        return decode_qimage(path, cover_targets)
 
-        return QImage(path)
+    def _undecodable_response(self, msg: WorkerMessage, refused: DecodeRefused) -> WorkerResponse:
+        """A source no retry can fix (corrupt, or over the decode cap): the engine forgets it for the session."""
+        if self._logger:
+            self._logger.warning("[IMAGE] Undecodable source: %s", refused)
+        return WorkerResponse(
+            msg_type=MessageType.IMAGE_RESULT,
+            seq_no=msg.seq_no,
+            correlation_id=msg.correlation_id,
+            success=False,
+            error=str(refused),
+            payload={"undecodable": True},
+        )
 
     def _prefetch_batch_error(
         self,
@@ -369,12 +407,16 @@ class ImageWorker(BaseWorker):
     def _validated_prefetch_batch(
         self,
         msg: WorkerMessage,
-    ) -> tuple[str, int, list[dict[str, Any]]] | WorkerResponse:
+    ) -> tuple[str, int, list[dict[str, Any]], tuple[tuple[int, int, str], ...]] | WorkerResponse:
         """Validate the whole request before it can acquire a source decode."""
         payload = msg.payload
         path = payload.get("path")
         generation = payload.get("generation")
         derivatives = payload.get("derivatives")
+        try:
+            cover_targets = normalized_cover_targets(payload.get("cover_targets"))
+        except ValueError as exc:
+            return self._prefetch_batch_error(msg, f"IMAGE_PREFETCH_BATCH cover_targets: {exc}")
         if not isinstance(path, str) or not path:
             return self._prefetch_batch_error(msg, "IMAGE_PREFETCH_BATCH requires a path")
         if not isinstance(generation, int) or isinstance(generation, bool):
@@ -461,14 +503,14 @@ class ImageWorker(BaseWorker):
                 msg,
                 "IMAGE_PREFETCH_BATCH derivatives must share one resolved resample filter and sharpen value",
             )
-        return path, generation, normalized
+        return path, generation, normalized, cover_targets
 
     def _handle_prefetch_batch(self, msg: WorkerMessage) -> WorkerResponse:
         """Decode one speculative source once and return its resolved derivatives together."""
         validated = self._validated_prefetch_batch(msg)
         if isinstance(validated, WorkerResponse):
             return validated
-        path, generation, requested_derivatives = validated
+        path, generation, requested_derivatives, cover_targets = validated
         if not os.path.exists(path):
             return WorkerResponse(
                 msg_type=MessageType.IMAGE_RESULT,
@@ -486,19 +528,18 @@ class ImageWorker(BaseWorker):
                 requested_derivatives[0]["resample_filter"] != "smooth"
                 or requested_derivatives[0]["sharpen"]
             )
-            if quality_batch:
-                source = decode_image(path)
-            else:
-                source = self._decode_qimage(path)
+            cover = decode_cover(
+                cover_targets,
+                tuple((d["width"], d["height"], d["mode"]) for d in requested_derivatives),
+            )
+            try:
+                if quality_batch:
+                    source, source_size = decode_pil(path, cover)
+                else:
+                    source, source_size = self._decode_qimage(path, cover)
+            except DecodeRefused as refused:
+                return self._undecodable_response(msg, refused)
             decode_finished_ns = time.perf_counter_ns()
-            if not quality_batch and source.isNull():
-                return WorkerResponse(
-                    msg_type=MessageType.IMAGE_RESULT,
-                    seq_no=msg.seq_no,
-                    correlation_id=msg.correlation_id,
-                    success=False,
-                    error=f"Qt could not decode {path}",
-                )
             self._decode_count += 1
 
             packed = bytearray()
@@ -512,6 +553,7 @@ class ImageWorker(BaseWorker):
                         derivative["mode"],
                         derivative["resample_filter"],
                         derivative["sharpen"],
+                        source_size=source_size,
                     )
                     rgba_data = result.convert("RGBA").tobytes("raw", "RGBA")
                     width, height = result.size
@@ -612,17 +654,18 @@ class ImageWorker(BaseWorker):
         mode: str,
         resample_filter: str,
         sharpen: bool,
+        *,
+        cover_targets: tuple[tuple[int, int, str], ...] = (),
     ) -> Tuple[bytes, int, int, Tuple[int, int]]:
-        """Foreground derivative through the matching Qt or Pillow branch."""
+        """Foreground derivative through the matching Qt or Pillow branch. Raises ``DecodeRefused``."""
+        cover = decode_cover(cover_targets, ((target_width, target_height, mode),))
         if resample_filter == "smooth" and not sharpen:
             from PySide6.QtCore import QSize
 
             from rendering.display_modes import DisplayMode
             from rendering.image_processor_async import AsyncImageProcessor
 
-            source = self._decode_qimage(path)
-            if source.isNull():
-                raise ValueError(f"Qt could not decode {path}")
+            source, original_size = self._decode_qimage(path, cover)
             result = AsyncImageProcessor.process_qimage(
                 source,
                 QSize(target_width, target_height),
@@ -631,16 +674,16 @@ class ImageWorker(BaseWorker):
                 sharpen=False,
             )
             rgba_data, width, height = self._packed_rgba8888(result)
-            return rgba_data, width, height, (source.width(), source.height())
+            return rgba_data, width, height, original_size
 
-        source = decode_image(path)
-        original_size = source.size
+        source, original_size = decode_pil(path, cover)
         final_image = process_image(
             source,
             (target_width, target_height),
             mode,
             resample_filter,
             sharpen,
+            source_size=original_size,
         )
         width, height = final_image.size
         return final_image.convert("RGBA").tobytes("raw", "RGBA"), width, height, original_size
@@ -734,6 +777,7 @@ def _run_image_worker(
             sys.stderr.write(f"{label} Worker FATAL: PIL/Pillow not available\n")
             sys.stderr.flush()
             raise RuntimeError("PIL/Pillow is required for image workers")
+        # No Qt here: an idle worker stays free of Qt's GUI library; decode_qimage sets the decode cap itself.
 
         sys.stderr.write(f"{label} Worker: Creating worker instance...\n")
         sys.stderr.flush()
