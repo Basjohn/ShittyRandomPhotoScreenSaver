@@ -3,9 +3,10 @@
 Status: implemented 6 Nov 2026 (operator item "Widget card surfaces"), awaiting the lead's live check under game load
 and the operator's eyes. Captures, cadence and cost: `.artifacts/evidence/widgets/surfaces/20261106_surfaces/` (local
 evidence); code: `rendering/quick/render/native_surface_backdrop.py`, `rendering/quick/surface_backdrop_owner.py`,
-`rendering/quick/widgets/surface_material.py`, `rendering/quick/qml/MaterialSurface.qml` and its shaders. This decision **supersedes** the 2 Sep 2026 rejection of runtime card
-materials (`Docs/Contracts.md` "Runtime card surfaces", `Spec.md` Widget Themes, `Docs/Guides/10_WIDGET_GUIDELINES.md`,
-`Docs/Guides/Custom_Style_Implementation.md`). The rejection record stays in git history
+`rendering/quick/widgets/surface_material.py`, `rendering/quick/qml/MaterialSurface.qml` and its shaders. This decision
+**supersedes** the 2 Sep 2026 rejection of runtime card materials (`Docs/Contracts.md` "Runtime card surfaces",
+`Spec.md` Widget Themes, `Docs/Guides/10_WIDGET_GUIDELINES.md`, `Docs/Guides/Custom_Style_Implementation.md`). The
+rejection record stays in git history
 (`a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`) and is summarised in section 1
 because its lessons bind this design.
 
@@ -90,7 +91,12 @@ scene in the in-order alpha pass), and draws nothing into the window. The backgr
   the price of never resampling the Visualizer or any card content; with the materials' tint it reads as a frosted
   panel, not a hole.
 
-**Fullscreen Now Playing (19 Nov 2026):** this backdrop deliberately omits the live Visualizer foreground. The fullscreen Now Playing optional card and transport bar therefore use Normal, theme-semantic RGBA fills composited directly over those foreground pixels, with independent neutral-zero fill-opacity adjustments from `widgets.spotify_visualizer.fullscreen_overlays.now_playing`. They do not activate a false-glass material just to show a bar. The ordinary Media widget and its bar retain their actual shared-backdrop material behaviour. This does not alter the separate evidence-based Context Menu decision or add a second backdrop owner.
+**Fullscreen Now Playing (19 Nov 2026):** this backdrop deliberately omits the live Visualizer foreground. The
+fullscreen Now Playing optional card and transport bar therefore use Normal, theme-semantic RGBA fills composited
+directly over those foreground pixels, with independent neutral-zero fill-opacity adjustments from
+`widgets.spotify_visualizer.fullscreen_overlays.now_playing`. They do not activate a false-glass material just to show a
+bar. The ordinary Media widget and its bar retain their actual shared-backdrop material behaviour. This does not alter
+the separate evidence-based Context Menu decision or add a second backdrop owner.
 
 ### 3.1 Cadence
 
@@ -139,7 +145,13 @@ and card shader for the ring, without acquiring another sampler owner. Preserve 
 border colour/width, anti-aliasing and silhouette; do not introduce another backdrop source or per-border blur.
 This is a candidate, not a measured performance improvement or evidence that material borders already ship.
 
-**Future M4 theme ownership (operator, 16 Nov):** after the shared material-border ring lands under 1B.8 M3/1.7b, M4 makes **surface transparency bias**, separate **border-surface transparency bias**, **border thickness**, and **border curvature** (including four corners and concentric inner edge) first-class properties in the unified Appearance Theme. Settings and Widget may author different values under one selected theme. User Style Overrides remain relative to the theme's authored baseline; neutral 0 must not erase authored bias. Do not confuse this plan with an already-shipped border ring, add a second capture/blur pass or make an SMP-only border renderer. The later SMP skin layer may override admitted presentation roles but cannot replace the global material owner. Details: SMP document 05.
+**Future M4 theme ownership (operator, 16 Nov):** after the shared material-border ring lands under 1B.8 M3/1.7b, M4
+makes **surface transparency bias**, separate **border-surface transparency bias**, **border thickness**, and **border
+curvature** (including four corners and concentric inner edge) first-class properties in the unified Appearance Theme.
+Settings and Widget may author different values under one selected theme. User Style Overrides remain relative to the
+theme's authored baseline; neutral 0 must not erase authored bias. Do not confuse this plan with an already-shipped
+border ring, add a second capture/blur pass or make an SMP-only border renderer. The later SMP skin layer may override
+admitted presentation roles but cannot replace the global material owner. Details: SMP document 05.
 
 
 ### 3.3 Legibility
@@ -151,20 +163,21 @@ then applies the least polarity-preserving adjustment that meets it. Acrylic/Fro
 textless children are calibrated separately; the accepted Glass/Frosted volume treatment stays independent of
 the text-bearing card panel. Glass's refraction is reduced; its edge highlight sits at the real border (M2 below).
 
-`Widgets -> General -> Style Overrides` adds `Settings Opacity Adjust` and `Widget Opacity Adjust`, each -1..1.
-Zero leaves the calibrated theme/material recipe in control. Negative values remove that fraction of a surface's
-density; positive values fill that fraction of its remaining transparency. These are persisted global overrides,
-never edits to theme files. The shared resolver in `core/settings/surface_opacity.py` owns admission and mapping.
-They affect surface fills/tints, never text, borders, shadow or whole-widget fade; material legibility remains the
-final floor. Widget adjustment reaches ordinary cards, material children, the Visualizer card and Context Menu.
-Endpoints express maximum transparency/density subject to legibility, not whole-card fade. `SurfaceContrast.js`
-derives each panel's reference ratio from its steady ink RGB/effective alpha at style edges, with headroom for grain
-and chromatic compositing; it does no per-frame/per-fragment search. Every card conservatively admits faint themed ink;
-no family supplies its own legibility ink (Gmail's timestamp ink was retired on 20 Nov 2026 and Media's playback-state ink
-on 21 Nov 2026: each gave its card a denser panel on one theme polarity than Feeds, Reddit and Weather).
-Text-bearing child controls use their full icon/text ink; textless volume surfaces omit the panel entirely. The former
-fixed 7:1 encoded-RGB calculation is historical evidence, not the current shader ratio. Settings resolves a combined surface-density target, then corrects actual semantic ink with small-text
-antialiasing headroom; its ink guard does not restore panel density. Pixel bars still enforce 4.5:1 for Gmail/Media faint runs.
+`Widgets -> General -> Style Overrides` adds `Settings Opacity Adjust` and `Widget Opacity Adjust`, each -1..1. Zero
+leaves the calibrated theme/material recipe in control. Negative values remove that fraction of a surface's density;
+positive values fill that fraction of its remaining transparency. These are persisted global overrides, never edits to
+theme files. The shared resolver in `core/settings/surface_opacity.py` owns admission and mapping. They affect surface
+fills/tints, never text, borders, shadow or whole-widget fade; material legibility remains the final floor. Widget
+adjustment reaches ordinary cards, material children, the Visualizer card and Context Menu. Endpoints express maximum
+transparency/density subject to legibility, not whole-card fade. `SurfaceContrast.js` derives each panel's reference
+ratio from its steady ink RGB/effective alpha at style edges, with headroom for grain and chromatic compositing; it does
+no per-frame/per-fragment search. Every card conservatively admits faint themed ink; no family supplies its own
+legibility ink (Gmail's timestamp ink was retired on 20 Nov 2026 and Media's playback-state ink on 21 Nov 2026: each
+gave its card a denser panel on one theme polarity than Feeds, Reddit and Weather). Text-bearing child controls use
+their full icon/text ink; textless volume surfaces omit the panel entirely. The former fixed 7:1 encoded-RGB calculation
+is historical evidence, not the current shader ratio. Settings resolves a combined surface-density target, then corrects
+actual semantic ink with small-text antialiasing headroom; its ink guard does not restore panel density. Pixel bars
+still enforce 4.5:1 for Gmail/Media faint runs.
 
 **One panel per card (acceptance pass, 7 Nov; supersedes the per-line rows and per-run plates of 6 Nov).** The
 operator, on a Glass desktop: Media's darker section "should go up and slightly above the header and slightly below
@@ -180,11 +193,11 @@ block):
   (`plate = 1`). The 7 Nov geometry (a panel 2.5-3 px inside the border with concentric corners and a 2 px soft step)
   left a contrasting rim of bare material inside the border that read as a second, inset rectangle; the operator
   asked for it gone ("removing the inset while keeping the material on all themes"). Content padding is unchanged;
-- it composes a polarity-matched density anchor with material relief (Glass/Frosted 20%, Acrylic/Mica/Smoked 30%),
-  then a separate linear-light contrast guard applies the minimum further correction required by its steady ink.
-  `SurfaceContrast.js` derives that guard at ink/style edges, with 4.5:1 small-text acceptance checked in rendered pixels.
-  The backdrop is heavily blurred, so correction stays smooth; dark-text light themes lift toward white rather than
-  darkening beneath their own text, but only as far as the bounded surface below. Tint, haze, luminosity and smoke
+- it composes a polarity-matched density anchor with material relief (Glass/Frosted 20%, Acrylic/Mica/Smoked 30%), then
+  a separate linear-light contrast guard applies the minimum further correction required by its steady ink.
+  `SurfaceContrast.js` derives that guard at ink/style edges, with 4.5:1 small-text acceptance checked in rendered
+  pixels. The backdrop is heavily blurred, so correction stays smooth; dark-text light themes lift toward white rather
+  than darkening beneath their own text, but only as far as the bounded surface below. Tint, haze, luminosity and smoke
   density are calibrated independently of textless children: Glass/Frosted volume keeps its accepted recipe,
   Acrylic/Mica/Smoked volume removes 20% density.
 
@@ -241,15 +254,15 @@ with corrected ink. Steady GPU over Normal, five cards on the bright wallpaper, 
 (`tools/surface_material_capture.py` cost method, control-relative): +0.016-0.028 ms after (two runs) against
 +0.046-0.072 ms before; the guard's pow path now runs only where the surface is under the reachable limit.
 
-Nothing else darkens the card itself: no `LegibilityRow` sits on a card (Media, Reddit, Gmail, Feed list lines,
-Weather, the Abandonment and Achievement shelves lost theirs), and `ShadowedText` loads no plate of its own (the
-`surfacePlateEnabled` opt-out is gone with it) except the dark-ink plate above, for a run its ink cannot rescue. A `LegibilityRow` remains only where text sits on a control's own
-further fill (Feed grid tiles, Friend Pulse rows and tiles, Games You Follow story tiles, System Stats metric panels,
-Achievement capsules): it passes that fill as `underlayColor` (the floor is measured against what the text sits on),
-sits 2 px inside that panel's border and takes the panel's radius minus that inset (never under 2 px), so it follows
-the same rounded, concentric rule. It evaluates the identical surface, so where the card's panel already meets the
-floor for its colours it draws nothing: no double darkening. Bars: `tests/test_surface_material_style.py`,
-`tests/test_card_surface_panels.py`.
+Nothing else darkens the card itself: no `LegibilityRow` sits on a card (Media, Reddit, Gmail, Feed list lines, Weather,
+the Abandonment and Achievement shelves lost theirs), and `ShadowedText` loads no plate of its own (the
+`surfacePlateEnabled` opt-out is gone with it) except the dark-ink plate above, for a run its ink cannot rescue. A
+`LegibilityRow` remains only where text sits on a control's own further fill (Feed grid tiles, Friend Pulse rows and
+tiles, Games You Follow story tiles, System Stats metric panels, Achievement capsules): it passes that fill as
+`underlayColor` (the floor is measured against what the text sits on), sits 2 px inside that panel's border and takes
+the panel's radius minus that inset (never under 2 px), so it follows the same rounded, concentric rule. It evaluates
+the identical surface, so where the card's panel already meets the floor for its colours it draws nothing: no double
+darkening. Bars: `tests/test_surface_material_style.py`, `tests/test_card_surface_panels.py`.
 
 *A run on such a fill is judged where it sits (12 Nov, 1B.8 follow-up).* The fill names its row to the runs on it
 (`readonly property Item textLegibilityRow: <row>` on the fill or the item that holds fill and runs); `ShadowedText`
@@ -260,11 +273,12 @@ authored colour; before, every run was judged on the bare card panel, so Midnigh
 (#668cff on their dark metric panel, 4.95:1 where they sit) were lightened to #7e9eff, and runs on a light tile fill
 could pass on the panel while the tile itself was the harder surface. The run's ink plate takes the same fill.
 
-**Historical faint-run measurement (7 Nov, encoded-RGB floor; superseded by the actual-ink guard above).** Runs drawn at 55-76 % of their colour (Gmail's dates and menu glyph,
-Media's PLAYING, Feed sources and ages, System Stats' notes) have no plate of their own, so the panel's floor must
-carry them. Measured on Glass (Default Dark [Single], PERSONALSET 859804, 656207 and 670483; the run's colour
-composited at its effective opacity over the glyph-hidden frame, WCAG, 5th percentile over the glyph pixels; worst
-small faint run across Media, Gmail, Reddit, World News, Weather and System Stats):
+**Historical faint-run measurement (7 Nov, encoded-RGB floor; superseded by the actual-ink guard above).** Runs drawn at
+55-76 % of their colour (Gmail's dates and menu glyph, Media's PLAYING, Feed sources and ages, System Stats' notes) have
+no plate of their own, so the panel's floor must carry them. Measured on Glass (Default Dark [Single], PERSONALSET
+859804, 656207 and 670483; the run's colour composited at its effective opacity over the glyph-hidden frame, WCAG, 5th
+percentile over the glyph pixels; worst small faint run across Media, Gmail, Reddit, World News, Weather and System
+Stats):
 
 | Design | Worst faint small run | Where |
 | --- | ---: | --- |
@@ -332,33 +346,34 @@ hairline inside the light-tinted mute button and volume level) and the ink plate
 interiors are unchanged (at most 1 level). Steady GPU over Normal (two themes, control-relative, bimodal with the
 GPU clock state): within each clock state after is no higher than before (`gpu_cost.json`).
 
-**One ink rule on every theme (1B.8 M2b, 11-12 Nov).** The corrected-ink rule above now runs on dark (light-ink)
-themes too: a run that misses its ratio over the composed panel's black and white poles corrects its own ink (authored
-where it reads, else more alpha, else toward white keeping its hue); the dark panel gets no denser, and a run that reads
-keeps its authored colour byte for byte (`OverlayCard.surfaceInkSolution` returns null). Text runs only
-(`ShadowedText`); bars, dividers, fills and icons keep the authored accent. The light-ink white pole takes the face's
-sheen before the legibility guard and the grain after it, as the shader does. A run solves its ink at its steady
-opacity (`ShadowedText.inkOpacity`, the resting value for RefreshStateGlyph's crossfade twins) and loads no plate at
-opacity 0. Before, `tools/theme_legibility.py --card-materials` found `widget.accent` under 4.5:1 over a white
-wallpaper pole on 46 of the 98 material mirrors, all dark (worst Royal Orchard 1.44); after, no card role of any
-material mirror is under 4.5:1 (58 dark mirrors' accent changes; light mirrors unchanged). In rendered pixels (six worst
-dark mirrors plus Default Dark and Midnight Cobalt, main and list cards, both wallpapers) small runs under 4.5:1 on the
-material go from 3-10 per frame to 0, and no pixel changes outside the changed runs. Runs between 4.5 and the solver's
-4.8 headroom got a few percent more alpha (27 groups; since 12 Nov a run at or above 4.5 is left exactly as authored and
-the headroom is only the target of a run the solver corrects); System Stats labels on their own metric fill were judged against the card
-panel, not the fill (Midnight Cobalt's moved lighter although they read at 4.95 on the fill; since the 12 Nov
-follow-up above a run on a fill is judged on that fill and its row). The accents of Royal
-Orchard and Smoke Quartz lose most of their hue toward the card text (Royal Orchard keeps 48 % of its chroma).
-Evidence `.artifacts/evidence/materials/20261111_m2b/ink_rule/` (`OPEN_FIRST_*`, `accent_collapse_candidates_3x.png`,
-`tables/`). Default Dark [Single] on Normal keeps its 8-10 faint small runs at 3.89-4.27 on the bright wallpaper:
-Normal is outside the material rule.
+**One ink rule on every theme (1B.8 M2b, 11-12 Nov).** The corrected-ink rule above now runs on dark (light-ink) themes
+too: a run that misses its ratio over the composed panel's black and white poles corrects its own ink (authored where it
+reads, else more alpha, else toward white keeping its hue); the dark panel gets no denser, and a run that reads keeps
+its authored colour byte for byte (`OverlayCard.surfaceInkSolution` returns null). Text runs only (`ShadowedText`);
+bars, dividers, fills and icons keep the authored accent. The light-ink white pole takes the face's sheen before the
+legibility guard and the grain after it, as the shader does. A run solves its ink at its steady opacity
+(`ShadowedText.inkOpacity`, the resting value for RefreshStateGlyph's crossfade twins) and loads no plate at opacity 0.
+Before, `tools/theme_legibility.py --card-materials` found `widget.accent` under 4.5:1 over a white wallpaper pole on 46
+of the 98 material mirrors, all dark (worst Royal Orchard 1.44); after, no card role of any material mirror is under
+4.5:1 (58 dark mirrors' accent changes; light mirrors unchanged). In rendered pixels (six worst dark mirrors plus
+Default Dark and Midnight Cobalt, main and list cards, both wallpapers) small runs under 4.5:1 on the material go from
+3-10 per frame to 0, and no pixel changes outside the changed runs. Runs between 4.5 and the solver's 4.8 headroom got a
+few percent more alpha (27 groups; since 12 Nov a run at or above 4.5 is left exactly as authored and the headroom is
+only the target of a run the solver corrects); System Stats labels on their own metric fill were judged against the card
+panel, not the fill (Midnight Cobalt's moved lighter although they read at 4.95 on the fill; since the 12 Nov follow-up
+above a run on a fill is judged on that fill and its row). The accents of Royal Orchard and Smoke Quartz lose most of
+their hue toward the card text (Royal Orchard keeps 48 % of its chroma). Evidence
+`.artifacts/evidence/materials/20261111_m2b/ink_rule/` (`OPEN_FIRST_*`, `accent_collapse_candidates_3x.png`, `tables/`).
+Default Dark [Single] on Normal keeps its 8-10 faint small runs at 3.89-4.27 on the bright wallpaper: Normal is outside
+the material rule.
 
 *Context Menu submenu arrows (12 Nov follow-up).* The Context Menu's labels are drawn in the menu's text ink, which its
 material panel carries; the submenu arrow ("▸") had its own tone, the theme's `context.menu.arrow` role (by default the
 menu border), and read 1.7-3.6:1 on Polished Chrome and Pearl Blush (2.3-3.0 on Normal too). The arrow is part of its
-row's label and now takes the label's ink on every theme and material (10.4-13.2:1 there; dark themes unchanged where the
-two were equal). The `context.menu.arrow` role is retired from the theme schema (same day): a theme file that still
-carries it loads and drops it (Persisted_Input_Compatibility.md, "Retired Widget Theme colour roles"). Evidence `.artifacts/evidence/materials/20261112_followups/box3_menu_arrow/`.
+row's label and now takes the label's ink on every theme and material (10.4-13.2:1 there; dark themes unchanged where
+the two were equal). The `context.menu.arrow` role is retired from the theme schema (same day): a theme file that still
+carries it loads and drops it (Persisted_Input_Compatibility.md, "Retired Widget Theme colour roles"). Evidence
+`.artifacts/evidence/materials/20261112_followups/box3_menu_arrow/`.
 
 **Style sweep fixes outside the materials (6 Nov evening; they change Normal pixels on purpose, nowhere else):**
 
@@ -444,26 +459,26 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   the strict loader (`ui/widget_theme_io.py`) accepts the key or its absence and rejects anything but a real
   material; the writer emits it only when set, so every older theme round-trips byte for byte. The Foundry editor
   (`tools/widget_theme_foundry.py`) shows and saves it; the Custom theme (a `replace` of the active spec) keeps it.
-- **A pair's material has one owner: the mirror (AC-17, operator 7 Nov 2026: "[Glass]" and "[Acrylic]" themes give
-  Glass and Acrylic cards).** A linked Widget mirror carries its Settings theme's backdrop material:
-  `widget_counterpart_for_settings_theme` (`tools/generate_widget_theme_mirrors.py`, the one authority pack
-  generation, the Theme Foundry and the Theme Sorter call) projects `backdrop.mode` once (each material to the
-  same card material, `off` -> none; since 8 Nov 2026 the Settings window also takes Frosted, Mica and Smoked, so a
-  pair keeps one material for the window and the cards) through `surface_material_for_settings_theme`. The runtime resolver never
-  reads the Settings theme; under Keep Synced the selected mirror simply names the material, and
-  `resolve_global_surface_material` / `theme_surface_material` read it as for any theme. So the canonical default
-  pair (`Default Dark [Single] [Glass]`, Keep Synced) draws Glass cards on a fresh profile (accepted), and Style
-  Overrides set to anything but Theme still win. The shipped mirrors got the key by a **one-key fill**
+- **A pair's material has one owner: the mirror (AC-17, operator 7 Nov 2026: "[Glass]" and "[Acrylic]" themes give Glass
+  and Acrylic cards).** A linked Widget mirror carries its Settings theme's backdrop material:
+  `widget_counterpart_for_settings_theme` (`tools/generate_widget_theme_mirrors.py`, the one authority pack generation,
+  the Theme Foundry and the Theme Sorter call) projects `backdrop.mode` once (each material to the same card material,
+  `off` -> none; since 8 Nov 2026 the Settings window also takes Frosted, Mica and Smoked, so a pair keeps one material
+  for the window and the cards) through `surface_material_for_settings_theme`. The runtime resolver never reads the
+  Settings theme; under Keep Synced the selected mirror simply names the material, and `resolve_global_surface_material`
+  / `theme_surface_material` read it as for any theme. So the canonical default pair (`Default Dark [Single] [Glass]`,
+  Keep Synced) draws Glass cards on a fresh profile (accepted), and Style Overrides set to anything but Theme still win.
+  The shipped mirrors got the key by a **one-key fill**
   (`python tools/generate_widget_theme_mirrors.py --fill-materials`, like the preset repair fill), never by
   regeneration: ten mirrors carry hand-authored colour roles (for example `media.volume.fill`) that the wholesale
-  generator would erase, and it would also delete every unlinked theme in the folder (so it now refuses both unless
-  a flag names each intent; with no arguments the script changes nothing). The fill refuses a file the canonical
-  writer would not reproduce byte for byte. Two pairs name none: `Matte Graphite [Single]` (backdrop
-  `off`) and the built-in Default Dark, whose Widget half is the compiled `DEFAULT_DARK_WIDGET_THEME`: the
-  unconditional fallback and the process's initial active theme, kept Normal so the error path and an un-themed
-  start stay dormant (its Settings half draws an Acrylic window, but its name carries no tag). The Themes tab tags
-  a Widget theme's list label with its material (`Name [Glass]`); file names and stored ids are unchanged.
-  Regression bar: `tests/test_theme_pair_surface_material.py`.
+  generator would erase, and it would also delete every unlinked theme in the folder (so it now refuses both unless a
+  flag names each intent; with no arguments the script changes nothing). The fill refuses a file the canonical writer
+  would not reproduce byte for byte. Two pairs name none: `Matte Graphite [Single]` (backdrop `off`) and the built-in
+  Default Dark, whose Widget half is the compiled `DEFAULT_DARK_WIDGET_THEME`: the unconditional fallback and the
+  process's initial active theme, kept Normal so the error path and an un-themed start stay dormant (its Settings half
+  draws an Acrylic window, but its name carries no tag). The Themes tab tags a Widget theme's list label with its
+  material (`Name [Glass]`); file names and stored ids are unchanged. Regression bar:
+  `tests/test_theme_pair_surface_material.py`.
 - **Material themes.** Fifteen material themes (6 Nov, three per material,
   unlinked, `theme_id` `widget:material:*`) cover the hues the first 100 rarely use (chartreuse, green, yellow,
   violet, blue and magenta borders/accents; light cards; green/magenta, yellow/blue, violet/gold, blue/lime
@@ -477,11 +492,12 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   the theme names none (`resolve_global_surface_material` / `theme_surface_material` in
   `rendering/quick/widgets/surface_material.py`). The explicit materials override the theme. Every ordinary card
   and the Context Menu inherit the baseline; an explicit per-widget value beats it.
-- **Stored values.** The feature had not shipped when the default changed, but a stored `widgets.global.surface_material:
-  "normal"` cannot be told apart from a choice: page saves write the whole `global` section, defaults included. So
-  there is **no bridge**: a stored `normal` stays an explicit Normal override (`theme` and an absent value follow the
-  theme), recorded in `Docs/Architecture/Persisted_Input_Compatibility.md`. A profile saved today with the old
-  default needs one switch to Theme. The projection is one
+- **Stored values.** The feature had not shipped when the default changed, but a stored
+  `widgets.global.surface_material:
+  "normal"` cannot be told apart from a choice: page saves write the whole `global` section, defaults included. So there
+  is **no bridge**: a stored `normal` stays an explicit Normal override (`theme` and an absent value follow the theme),
+  recorded in `Docs/Architecture/Persisted_Input_Compatibility.md`. A profile saved today with the old default needs one
+  switch to Theme. The projection is one
 seam: `family_binder` passes every ordinary family's style through `with_surface_material` (and Games You Follow's
 visual style), which also resolves the active Widget Theme's `card.text` as the legibility reference.
 
@@ -590,9 +606,9 @@ shadows hidden), 5th percentile over the glyph pixels, worst run over three wall
 
 Large text stays at 4.0 or better everywhere (floor 3:1).
 
-**Rows (style pass, 6 Nov evening; superseded 7 Nov by the one card panel, 3.3).** Same measurement, now over nine cards (Weather, Media, Reddit, System Stats,
-Clock; then Gmail, World News feed, Friend Pulse, System Stats) and three wallpapers (busy 859804, mixed 670483, light
-656207); worst run per cell, before (per-run chips) → after (rows):
+**Rows (style pass, 6 Nov evening; superseded 7 Nov by the one card panel, 3.3).** Same measurement, now over nine cards
+(Weather, Media, Reddit, System Stats, Clock; then Gmail, World News feed, Friend Pulse, System Stats) and three
+wallpapers (busy 859804, mixed 670483, light 656207); worst run per cell, before (per-run chips) → after (rows):
 
 | Theme, text | Normal | Acrylic | Glass | Frosted | Mica | Smoked |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -601,10 +617,10 @@ Clock; then Gmail, World News feed, Friend Pulse, System Stats) and three wallpa
 | Dark, small | 5.24 → 5.24 | 4.68 → 4.86 | 4.91 → 4.92 | 4.60 → 4.83 | 5.19 → 5.02 | 4.91 → 4.93 |
 | Dark, large | 6.64 → 6.64 | 3.77 → 6.84 | 3.31 → 5.73 | 3.73 → 6.83 | 5.94 → 7.08 | 4.43 → 6.98 |
 
-(The Normal 4.27 is the light theme's own muted System Stats label on its panel; Normal is not touched.) Crops at 1x
-and 3x, busy/flat/mid-transition, dark and light: `.artifacts/evidence/widgets/surfaces_style/20261106_surfaces_style/`. Normal frames differ from before only by the renderer's
-run-to-run jitter (at most 2 levels on about 1,200 pixels, the same signature as two runs of identical code); dark
-material frames are unchanged outside the text runs.
+(The Normal 4.27 is the light theme's own muted System Stats label on its panel; Normal is not touched.) Crops at 1x and
+3x, busy/flat/mid-transition, dark and light: `.artifacts/evidence/widgets/surfaces_style/20261106_surfaces_style/`.
+Normal frames differ from before only by the renderer's run-to-run jitter (at most 2 levels on about 1,200 pixels, the
+same signature as two runs of identical code); dark material frames are unchanged outside the text runs.
 
 **Dormancy.** The full overhead benchmark against `2026-11-06_90f65ee9` (baseline `2026-11-06_e61647f5.json`) shows
 every transition and Visualizer case unchanged in GL and Python calls except Shockwave Grid and Extruded Bubble. Their

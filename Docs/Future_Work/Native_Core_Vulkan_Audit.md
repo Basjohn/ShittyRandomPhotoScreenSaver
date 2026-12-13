@@ -6,8 +6,8 @@ why does Extruded Bubble expanded at 4K hold the GPU at 69-88 % on Vulkan (the n
 
 Evidence: `.artifacts/evidence/performance/native_audit/` in the audit's worktree (agent-ae00d0a4591115061; the lead
 copies it to the main checkout). The full triage table, the per-unit medians, and the pass-by-pass parity table are in
-`20261130_summary/triage_and_parity.md`. The audit's tools are in `20261130_tools/`: `make_deliveries.py`, `native_paced.py`, and
-`python_gl_cost.py`.
+`20261130_summary/triage_and_parity.md`. The audit's tools are in `20261130_tools/`: `make_deliveries.py`,
+`native_paced.py`, and `python_gl_cost.py`.
 
 ## Answer in one paragraph
 
@@ -228,16 +228,17 @@ approval.
 - **By nvidia-smi, Vulkan matches OpenGL on every mode,** within a few points of utilisation at similar clocks. PDH
   again reads OpenGL low on every row: 0.49 against 0.88 ms on Spectrum, 3.63 against 7.24 on Waveform. **Section C's
   "Vulkan is 1.4-2.5x OpenGL on light modes" (C item 4, E item 4) is the same counter artifact, not a Vulkan cost.**
-- **These rows still cannot be read at 90 Hz.** From the first retake on, the swap gap sat at ~15.6 ms (about 64
-  fps cap), exactly as in section C's pass. The cadence check at 05:19 (`spectrum/live_check/*_cadence_check_spectrum_vulkan`)
-  read the same 15.63 ms. Qt then listed the screens as **MSI G321Q at 164.8 Hz** (1707x960 logical) and **LG TV at
-  60 Hz, 2560x1440**. That is not the 4K 90 Hz layout the other takes used. So between 05:10:36 (Bubble OpenGL, 11.16
-  ms) and 05:12:20 (Spectrum Vulkan, 15.59 ms) Display 1 changed mode. In both passes this struck about 3-4 minutes
-  into an unattended run. A display idle timeout or the TV's input handling is the likely cause. Diagnosis only (CORE
-  RULE): this is the machine's display state, not the saver's. **Corrected 12 Dec:** 15.6 ms is Windows' default
-  timer tick, not a display rate (Display 1 is 60 Hz, 16.67 ms). Windows withdrew the hidden saver's 1 ms timer
-  resolution a few minutes into these runs, so Qt Quick's 5 ms update timer fired on 15.6 ms ticks; `main.py` now
-  opts out of that throttling (the A/B: `devcurve/live_check/20261212_20261212_timer_{unkept,kept2}_d1`).
+- **These rows still cannot be read at 90 Hz.** From the first retake on, the swap gap sat at ~15.6 ms (about 64 fps
+  cap), exactly as in section C's pass. The cadence check at 05:19
+  (`spectrum/live_check/*_cadence_check_spectrum_vulkan`) read the same 15.63 ms. Qt then listed the screens as **MSI
+  G321Q at 164.8 Hz** (1707x960 logical) and **LG TV at 60 Hz, 2560x1440**. That is not the 4K 90 Hz layout the other
+  takes used. So between 05:10:36 (Bubble OpenGL, 11.16 ms) and 05:12:20 (Spectrum Vulkan, 15.59 ms) Display 1 changed
+  mode. In both passes this struck about 3-4 minutes into an unattended run. A display idle timeout or the TV's input
+  handling is the likely cause. Diagnosis only (CORE RULE): this is the machine's display state, not the saver's.
+  **Corrected 12 Dec:** 15.6 ms is Windows' default timer tick, not a display rate (Display 1 is 60 Hz, 16.67 ms).
+  Windows withdrew the hidden saver's 1 ms timer resolution a few minutes into these runs, so Qt Quick's 5 ms update
+  timer fired on 15.6 ms ticks; `main.py` now opts out of that throttling (the A/B:
+  `devcurve/live_check/20261212_20261212_timer_{unkept,kept2}_d1`).
 - What the rows still show, because both APIs saw the same display: **Waveform Ribbon at ~40 fps and Shockwave Grid at
   ~48 fps on both APIs**, with nvidia-smi only at 19-21 %. So neither is GPU-bound. Both are short on the CPU side,
   which matches the operator session's Waveform finding (G3d).
@@ -447,10 +448,10 @@ present. "Swap gap" is the time between consecutive swaps.
 There are 121 swap gaps over 25 ms in the session (`stall_map.txt`). They cluster at the operator's double-clicks.
 Each switch produces the same three-part sequence, and each part's caller is in `gui_stall_stacks.log`:
 
-1. **~130-145 ms GUI block at the click.** Stack: `_semantic_double_click_hit_test` → `handles_semantic_double_click_at` →
-   `_cycle_mode` → `_cycle_quick_visualizer_mode`, reached through `expanded_display_coordinator.mode_cycle_requested`.
-   The time is the settings copy: `_to_plain_value` and `deepcopy` of the settings tree. Seen at every switch: 145.7,
-   145.0, 134.9, 135.9, 138.1 and 140.4 ms on the first lap.
+1. **~130-145 ms GUI block at the click.** Stack: `_semantic_double_click_hit_test` → `handles_semantic_double_click_at`
+   → `_cycle_mode` → `_cycle_quick_visualizer_mode`, reached through
+   `expanded_display_coordinator.mode_cycle_requested`. The time is the settings copy: `_to_plain_value` and `deepcopy`
+   of the settings tree. Seen at every switch: 145.7, 145.0, 134.9, 135.9, 138.1 and 140.4 ms on the first lap.
 2. **A 100-750 ms swap gap while the new mode's first frame arrives.** Stack: `_deliver_reply` → `committed` →
    `_on_worker_committed`, then `sync_present` → `_sync_present_transaction` → `sync_latest` →
    `_request_retained_present` and `_apply_resolved_presentation`. The largest are the switches **into Waveform Ribbon
@@ -777,23 +778,27 @@ Traps, each learned the hard way today:
    share.
 7. **20 s is enough.** Steady-state values settle within ~10 s. Do not run 50-60 s takes or repeat passes unless a
    result is borderline. The operator needs the machine.
-8. **Hidden runs on Display 1 do not include DWM's composition of the visible window.** Spectrum hidden: the saver's
-   3D share was 5.10 % on Vulkan against 5.00 % on OpenGL, but **dwm.exe's 3D share was 0.80 % on Vulkan only** and
-   absent on OpenGL (`D:/Temp/Scratch/SRPSS/gpu_attr_{vulkan,opengl}.txt`; evidence
-   `display/d1_run/20261130_attr_spectrum_{vulkan,opengl}/`). So the Vulkan window costs DWM work even hidden. A
-   visible window will cost more. This is why the visible pair is owed (E, item 3). The all-modes pass's own process samples read dwm at 0.0-0.12 % (C, item 8), so this is not settled.
+8. **Hidden runs on Display 1 do not include DWM's composition of the visible window.** Spectrum hidden: the saver's 3D
+   share was 5.10 % on Vulkan against 5.00 % on OpenGL, but **dwm.exe's 3D share was 0.80 % on Vulkan only** and absent
+   on OpenGL (`D:/Temp/Scratch/SRPSS/gpu_attr_{vulkan,opengl}.txt`; evidence
+   `display/d1_run/20261130_attr_spectrum_{vulkan,opengl}/`). So the Vulkan window costs DWM work even hidden. A visible
+   window will cost more. This is why the visible pair is owed (E, item 3). The all-modes pass's own process samples
+   read dwm at 0.0-0.12 % (C, item 8), so this is not settled.
 9. **WPA was not needed for the answer and is not installed.** The frame trace's bins give CPU phases, not GPU engine
    time per queue. The elevated `wpr -start GPU` trace (Spectrum Vulkan then OpenGL, 3.9 GB) was deleted unparsed on
    30 Nov: reading it needed WPA (a download), and the frame timer plus the tree's process samples answered the
    question. Take a fresh one only if E item 3 points at DWM or the present path.
 
-Frame-timer readings for Spectrum, quiet, hidden (`visualizers/spectrum/live_check/20261130_gpuframe_spectrum_{vulkan,opengl}/`):
-Vulkan **0.90 ms** a frame, OpenGL **1.25 ms**. Vulkan is cheaper inside the window on a light mode.
+Frame-timer readings for Spectrum, quiet, hidden
+(`visualizers/spectrum/live_check/20261130_gpuframe_spectrum_{vulkan,opengl}/`): Vulkan **0.90 ms** a frame, OpenGL
+**1.25 ms**. Vulkan is cheaper inside the window on a light mode.
 
-Bubble, quiet, hidden, before the merge (`visualizers/bubble/live_check/20261130_quiet_bubble_{main_pygl,del_nativegl}/`):
-Python OpenGL 1.63 ms a frame at 2775 MHz, 90.4 fps. Native OpenGL 6.48 ms at **1395 MHz**, 89.0 fps. Normalised to
-2775 MHz that is ~3.3 ms, still about 2x Python. The frame timers read 9.6 and 10.1 ms, close to the 11.1 ms interval,
-which is trap 3. C's table does not repeat this. Merged main's native OpenGL Bubble is 2.44 ms at 1365 MHz, at or below Python's, so this reading is unexplained and set aside. **Vulkan** Bubble is the outlier (C, item 3).
+Bubble, quiet, hidden, before the merge
+(`visualizers/bubble/live_check/20261130_quiet_bubble_{main_pygl,del_nativegl}/`): Python OpenGL 1.63 ms a frame at 2775
+MHz, 90.4 fps. Native OpenGL 6.48 ms at **1395 MHz**, 89.0 fps. Normalised to 2775 MHz that is ~3.3 ms, still about 2x
+Python. The frame timers read 9.6 and 10.1 ms, close to the 11.1 ms interval, which is trap 3. C's table does not repeat
+this. Merged main's native OpenGL Bubble is 2.44 ms at 1365 MHz, at or below Python's, so this reading is unexplained
+and set aside. **Vulkan** Bubble is the outlier (C, item 3).
 
 Waveform Ribbon, Python OpenGL before the merge: 2.47 ms at 1890 MHz, 90 fps
 (`visualizers/waveform_ribbon/live_check/20261130_quiet_waveform_ribbon_main_pygl/`). The native take
@@ -834,11 +839,11 @@ C's table.
      - **Both APIs spend ~99.7 % of the frame's elapsed time inside Bubble's one surface draw:** ~10 ms on each, the
        same size. The gap between elapsed and busy is inside that draw, on both APIs, so it is not Vulkan-only.
      - **Candidate 1, the likeliest.** `widgets/spotify_visualizer/shaders/bubble.frag` loops per fragment over up to
-       192 bubbles (`:348`, `:441`, `:495`). It indexes ~15.6 KB of std140 uniform data at runtime: `u_bubbles_pos[192]`,
-       `u_bubbles_extra[192]` and `u_bubbles_trail[576]` (`:54-60`). On Vulkan that block is in the shared
-       host-visible block buffer (`mesh_buffers.cpp:780`), bound at a moving offset (`mode_content.cpp:6261`). On
-       OpenGL it is plain uniforms in the driver's storage. Dynamically indexed uniform reads of that size can cost
-       differently per API and driver. No other mode reads this much per fragment.
+       192 bubbles (`:348`, `:441`, `:495`). It indexes ~15.6 KB of std140 uniform data at runtime:
+       `u_bubbles_pos[192]`, `u_bubbles_extra[192]` and `u_bubbles_trail[576]` (`:54-60`). On Vulkan that block is in
+       the shared host-visible block buffer (`mesh_buffers.cpp:780`), bound at a moving offset
+       (`mode_content.cpp:6261`). On OpenGL it is plain uniforms in the driver's storage. Dynamically indexed uniform
+       reads of that size can cost differently per API and driver. No other mode reads this much per fragment.
      - **Candidate 2.** The busy counter may count the two APIs differently. Elapsed is the same on both, while
        elapsed minus busy is 3.9 ms on Vulkan against 7.5 ms on OpenGL.
      - **Confirm when the displays are back:**
@@ -1235,8 +1240,8 @@ the operator's logs below replace it. Evidence:
 - **8.10 [EB-only as measured; every 4x mode]: 2x MSAA instead of 4x.** It scales the scene run's sample work,
   glass_resolve's per-sample pass and the defocus sprites onto SCENE. Lossy: the operator judges the stills of 2x
   against 4x. 3a showed the resolves themselves are not where the time is.
-- **8.9 [EB-only]: per-pixel cuts in the backdrop or defocus.** Not justified by these figures. The mode is not over budget
-  against Python.
+- **8.9 [EB-only]: per-pixel cuts in the backdrop or defocus.** Not justified by these figures. The mode is not over
+  budget against Python.
 
 ## Links to existing items
 

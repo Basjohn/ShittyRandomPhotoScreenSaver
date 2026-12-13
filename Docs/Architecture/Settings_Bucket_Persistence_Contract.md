@@ -61,9 +61,19 @@ its pill vocabulary there; nothing else in the dialog names it.
   private ThreadManagers; they look up the app-shared one (`ThreadManager.require_app_shared`). Under a runtime that
   is the engine's; a Settings-only (CONFIG) session's dialog registers one helper manager for its lifetime and
   releases it when destroyed.
-- **Enforcement is layered, not single-owner:** the startup projection and the leave retirement are not alone in keeping one path open; each tab's own retirement on a pill or tab change and the per-mode hydration enforce the same contract, so removing one layer does not break the real-dialog scenarios. A denied leave (display route, Quick Start Arrange, no sources on close) and a failed lazy target build never clear the active path. A full reload deliberately returns the Visualizers tab to Setup with every disclosure closed.
-- **Keys compare ids, not display names:** a Transition's Advanced bucket never survived reopen while the projection compared the pill's display name with its section id (23 Oct 2026).
-- **A bucket body is created hidden, placed in its parent layout, then revealed:** an expanded body shown before it has a parent is exposed by Qt as a temporary top-level window (the tiny flashing window at Settings open). Bars: `test_initially_open_bucket_is_parented_before_any_show`, `test_shared_bucket_builder_does_not_expose_unparented_widgets`; probe `tools/settings_window_probe.py` (zero extra top-level windows across opens and tabs on 24 Oct 2026; the originally reported flash stayed unreproduced and unattributed, and the ordering fix is kept as hardening).
+- **Enforcement is layered, not single-owner:** the startup projection and the leave retirement are not alone in keeping
+  one path open; each tab's own retirement on a pill or tab change and the per-mode hydration enforce the same contract,
+  so removing one layer does not break the real-dialog scenarios. A denied leave (display route, Quick Start Arrange, no
+  sources on close) and a failed lazy target build never clear the active path. A full reload deliberately returns the
+  Visualizers tab to Setup with every disclosure closed.
+- **Keys compare ids, not display names:** a Transition's Advanced bucket never survived reopen while the projection
+  compared the pill's display name with its section id (23 Oct 2026).
+- **A bucket body is created hidden, placed in its parent layout, then revealed:** an expanded body shown before it has
+  a parent is exposed by Qt as a temporary top-level window (the tiny flashing window at Settings open). Bars:
+  `test_initially_open_bucket_is_parented_before_any_show`,
+  `test_shared_bucket_builder_does_not_expose_unparented_widgets`; probe `tools/settings_window_probe.py` (zero extra
+  top-level windows across opens and tabs on 24 Oct 2026; the originally reported flash stayed unreproduced and
+  unattributed, and the ordering fix is kept as hardening).
 
 Regression coverage: `tests/test_settings_tab_registry_real_dialog.py` (registry derivation, pill agreement and
 projection round trip per tab, profile gating, remembered tab, CONFIG helper manager) and
@@ -134,9 +144,10 @@ redo record on the existing writer thread. Authority chain unchanged:
 | `visualizer` | `settings_v3.visualizer.json` | `widgets.spotify_visualizer` (the section inside the `widgets` root) and the root `visualizer_custom_presets` (`visualizer_presets.py:59`), except the carved leaves of the next row |
 | `terrain` | `settings_v3.terrain.json` | the carved leaves (slice 5, 5 Dec): exact leaf paths in the one carved-leaf table beside `owner_of` (`change_set.py`). Today two rows: the Shockwave Grid heightmap in the section, `widgets.spotify_visualizer.shockwave_grid_terrain`, and the same leaf in that mode's Custom cache entry, `visualizer_custom_presets.shockwave_grid.shockwave_grid_terrain` (mode id `shockwave_grid`; the Custom cache is `visualizer_custom_presets.<mode>.<key>` with bare keys). Another large leaf later is one more row, not a new mechanism |
 
-- Envelope, every owner file: `{version: 3, profile, snapshot}`; `visualizer` adds `owner: "visualizer"` and `terrain` adds `owner: "terrain"`; only `main` has
-  `metadata` (store-level dict, one owner: schema marks, choice stamp). No revision field in either file: today's
-  file has none (`persistence.py:408-413`), `state_revision` stays in memory and is the only revision source.
+- Envelope, every owner file: `{version: 3, profile, snapshot}`; `visualizer` adds `owner: "visualizer"` and `terrain`
+  adds `owner: "terrain"`; only `main` has `metadata` (store-level dict, one owner: schema marks, choice stamp). No
+  revision field in either file: today's file has none (`persistence.py:408-413`), `state_revision` stays in memory and
+  is the only revision source.
 - The `widgets` root is stored split at write time and re-joined at load; the store, the manager and every key name
   stay as they are. The writer derives the dirty owner set from the store's structural sharing
   (`stored_values.py:57`, `share_unchanged` keeps unchanged sub-values identical); when in doubt it marks the owner
@@ -180,10 +191,10 @@ replace (`:445-499`, existing retries). Cross-owner (C), record `settings_v3.com
   them and removes the record (C6). Load itself writes nothing, so the writer stays the only file writer.
 - Failed flush: a failure at S2/S3 or C2/C3 changes no owner file (S3/C3 are atomic replaces); at C4/C5 the record is
   durable and files may be mixed until replay. In every failure the ticket reports `success=False` with the error
-  (`persistence.py:377-378`), the store stays dirty and keeps the owner set (`json_store.py:291-316`), `[SETTINGS_PERSIST]`
-  is logged. The next `sync()` submits the full latest state with the retained owner set; a leftover own record is
-  superseded by that commit's own C3 (it names every owner this process left unfinished). C6 failure is logged, not a
-  ticket failure (the commit is complete at C5).
+  (`persistence.py:377-378`), the store stays dirty and keeps the owner set (`json_store.py:291-316`),
+  `[SETTINGS_PERSIST]` is logged. The next `sync()` submits the full latest state with the retained owner set; a
+  leftover own record is superseded by that commit's own C3 (it names every owner this process left unfinished). C6
+  failure is logged, not a ticket failure (the commit is complete at C5).
 - Coalescing: the request is a full snapshot (`persistence.py:177-187`), so the newer pending request supersedes
   the older. Rule: the merged request's owner set is the union of the owner sets, tickets are shared (existing
   behaviour), so pending {visualizer} followed by {main, visualizer} writes once, as a cross-owner commit. An in-flight
@@ -333,13 +344,13 @@ set its Visualizer file aside).
   lets the join put the leaf back. The two copies (section, Custom
   cache) are stored as two leaves: no reference or de-duplication encoding, which would be a second storage shape to
   keep correct for ever to save 268 KB on a write that happens only when the terrain is sculpted.
-- **Dirty rule (by value, not by key).** The writer's owner set is the store's dirty owner set. `terrain` is owed a write
-  only when a carved leaf's stored value changed (`same_stored_value`) since the store last owed it, whatever key the
-  caller named (the Custom cache is written as a whole root, the section as one child). `visualizer` is owed by the
+- **Dirty rule (by value, not by key).** The writer's owner set is the store's dirty owner set. `terrain` is owed a
+  write only when a carved leaf's stored value changed (`same_stored_value`) since the store last owed it, whatever key
+  the caller named (the Custom cache is written as a whole root, the section as one child). `visualizer` is owed by the
   keys as before, except that a change the carved leaves alone account for owes it nothing: a Visualizer write that
-  leaves the carved leaves alone never touches the terrain file, and a terrain-only change never touches the
-  Visualizer file. When in doubt the owner is marked (over-write, never under-write). The change set's `keys` and
-  `owners` are unchanged (named by the key, so `visualizer`); only the writer's dirty set learns the value rule.
+  leaves the carved leaves alone never touches the terrain file, and a terrain-only change never touches the Visualizer
+  file. When in doubt the owner is marked (over-write, never under-write). The change set's `keys` and `owners` are
+  unchanged (named by the key, so `visualizer`); only the writer's dirty set learns the value rule.
 - **Commit.** The existing record discipline with up to three owners, in `OWNERS` order `main`, `visualizer`,
   `terrain`; one owner changed is the single-owner path (S1..S3), two or three are one cross-owner commit (C1..C6, the
   record naming every owner owed, C4/C5 generalised to "each owner file in turn"). C0 precedes every commit, as now.
@@ -408,10 +419,10 @@ of teaching a local patch around the invariant.
 
 ## Scoped camera saves and notice readers
 
-Curated preset saves replace the affected catalogue entry through `replace_preset_from_saved_payload`; whole-mode
-reload remains the existing recovery route when an exact entry replacement cannot be made. Studio view-only commits
-use `write_visualizer_view` through the canonical Visualizer settings store. These are existing owner entries, not parallel persistence paths. The current preset file
-remains operator-authored.
+Curated preset saves replace the affected catalogue entry through `replace_preset_from_saved_payload`; whole-mode reload
+remains the existing recovery route when an exact entry replacement cannot be made. Studio view-only commits use
+`write_visualizer_view` through the canonical Visualizer settings store. These are existing owner entries, not parallel
+persistence paths. The current preset file remains operator-authored.
 
 Settings dialog and Themes-tab listeners use `core/settings/notice_keys.py` (`notice_touches`) to read affected leaves,
 rather than copying the entire widgets root for each notice. Preserve one committed change set and exact notice keys
