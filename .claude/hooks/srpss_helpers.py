@@ -7,23 +7,26 @@ Modes:
            (Agent) that omits a costly rule is denied with the fix; the rest get a short reminder. A work brief also
            needs a fresh Haiku rules check of the digest first (marker [rules-checked]); [rules-ok] overrides.
   digest   rebuild srpss_digest.md (the memory files' rules) and srpss_plan_toc.md (the plan's outline).
-  push     PostToolUse(Bash|PowerShell): silent unless the command was a git push
-           from the main checkout and the unsynced range on origin/main holds a
-           deleted or renamed file, or BATCH counted commits (not "Docs sync",
-           not only the three kept docs); then one line naming the range for
-           the doc-keeper helper (Sonnet). A smaller range waits; the next
-           compaction line flushes it.
+  push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
+           enabled and the command was a git push from the main checkout and the unsynced range on origin/main
+           holds a deleted or renamed file, or BATCH counted commits (not "Docs sync", not only the three kept
+           docs); then one line naming the range for the doc-keeper helper (Sonnet). A smaller range waits; the
+           next compaction line flushes it (only while the keeper is enabled).
   substop  SubagentStop: a helper ending its turn only to wait on a run (a short final text about waiting) is
            blocked once with how to wait in the foreground instead; every helper stop wakes the lead's far larger
            context (operator, 12 Dec: "It is costing us usage. Keep us lean"). stop_hook_active lets the next stop
            through, so it can never loop.
+  enable doc_keeper           turn the doc keeper on and arm it at origin/main (then merge the push hook, below).
+  disable doc_keeper          turn it off: no push or compaction line names it (operator, 13 Dec: off by default).
   set doc_keeper <agent_id>   record the spawned keeper's id.
   clear doc_keeper            forget it (retired or dead).
   init     set the synced sha to origin/main (arm after setup or a gap).
   show     print the state.
 
-Rules live in Docs/Guides/Orchestrator_Handbook.md section 1b. Wiring: .claude/hooks/hooks.settings.json
-(merge its "hooks" into .claude/settings.local.json). State, digest and plan outline: ~/.claude/hooks/.
+Rules live in Docs/Guides/Orchestrator_Handbook.md section 1b. Wiring: .claude/hooks/hooks.settings.json (merge its
+"hooks" into .claude/settings.local.json); the doc keeper's push hook is the separate
+.claude/hooks/doc_keeper.hooks.settings.json, merged only while the keeper is enabled. State, digest and plan outline:
+~/.claude/hooks/.
 """
 import json
 import os
@@ -40,8 +43,10 @@ ROTATE_AFTER = 8
 BATCH = 6  # counted commits that make a push fire the keeper without a structural change
 KEPT_DOCS = {"Index.md", "Docs/Contracts.md", "Current_Plan.md"}
 PUSH_RE = re.compile(r"\bgit\b(?:\s+-C\s+\S+)?(?:\s+-c\s+\S+)*\s+push\b")
-DEFAULT = {"doc_keeper": {"agent_id": None, "uses": 0},
+# The doc keeper is off unless explicitly enabled (operator, 13 Dec: switched off, kept ready to turn back on).
+DEFAULT = {"doc_keeper": {"agent_id": None, "uses": 0, "enabled": False},
            "synced_sha": None, "last_push_check": None}
+KEEPER_HOOKS = ".claude/hooks/doc_keeper.hooks.settings.json"
 # The script is versioned in the repo (.claude/hooks); its state and generated files stay outside it, per user.
 HERE = os.path.join(os.path.expanduser("~"), ".claude", "hooks")
 os.makedirs(HERE, exist_ok=True)
@@ -285,6 +290,10 @@ def mode_compact(state):
                              f"hand: <one line>. Also name, with line numbers, the plan boxes and sections that "
                              f"bear on it.").replace("at most 6 lines", "at most 12 lines")
             + f" Reread what it names yourself ({HANDBOOK}).")
+    if not keeper_enabled(state):  # keeper off: no flush, and the synced sha is left alone until `enable`
+        save(state)
+        emit("SessionStart", text)
+        return
     got = pending(state)  # a compaction flushes whatever range is still below the batch size
     if got is not None and got[2]:
         old, new, counted, _ = got
@@ -344,7 +353,13 @@ def keeper_line(state, old, new, counted, why):
     return text
 
 
+def keeper_enabled(state):
+    return bool(state["doc_keeper"].get("enabled"))
+
+
 def mode_push(state, payload):
+    if not keeper_enabled(state):
+        return
     cmd = str((payload.get("tool_input") or {}).get("command") or "")
     if not PUSH_RE.search(cmd):
         return
@@ -433,13 +448,24 @@ def main(argv):
             return 0
         mode_push(state, payload)
     elif mode == "set" and len(argv) == 4 and argv[2] == "doc_keeper":
-        state[argv[2]] = {"agent_id": argv[3], "uses": 0}
+        state[argv[2]].update(agent_id=argv[3], uses=0)  # keeps the on/off switch
         save(state)
         print(f"{argv[2]} = {argv[3]}")
     elif mode == "clear" and len(argv) == 3 and argv[2] == "doc_keeper":
-        state[argv[2]] = {"agent_id": None, "uses": 0}
+        state[argv[2]].update(agent_id=None, uses=0)
         save(state)
         print(f"{argv[2]} cleared")
+    elif mode == "enable" and len(argv) == 3 and argv[2] == "doc_keeper":
+        state["doc_keeper"]["enabled"] = True
+        state["synced_sha"] = git("rev-parse", "refs/remotes/origin/main")  # start clean, never a stale backlog
+        save(state)
+        print(f"doc_keeper enabled, armed at {state['synced_sha']}. Merge the \"hooks\" of {KEEPER_HOOKS} into "
+              f".claude/settings.local.json so pushes reach it ({HANDBOOK}).")
+    elif mode == "disable" and len(argv) == 3 and argv[2] == "doc_keeper":
+        state["doc_keeper"]["enabled"] = False
+        save(state)
+        print(f"doc_keeper disabled. Remove the PostToolUse block of {KEEPER_HOOKS} from "
+              f".claude/settings.local.json if it is merged ({HANDBOOK}).")
     elif mode == "init":
         state["synced_sha"] = git("rev-parse", "refs/remotes/origin/main")
         save(state)

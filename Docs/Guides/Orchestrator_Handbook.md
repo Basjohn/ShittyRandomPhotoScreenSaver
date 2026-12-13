@@ -104,22 +104,25 @@ ceremony.
 Two helpers stand outside the roster cap on one condition: idle, they cost nothing. Neither runs unless a hook names
 it, and a hook spends no model tokens: it is a local script that adds one line to the lead's context. Each trigger
 costs one helper turn. If the lead measures either as wasteful or untrustworthy, both are dropped (operator's rule)
-and this section records why.
+and this section records why. **The doc keeper is switched off (operator, 13 Dec: no delegation beyond the Haiku
+helper; kept ready to turn back on, see its entry below).** The Haiku plan reminder and the rules check stay.
 
-- **Wiring (durable since 12 Dec).** The script is versioned in this repo: `.claude/hooks/srpss_helpers.py`. Its
-  hooks block is `.claude/hooks/hooks.settings.json`; merge its `"hooks"` into this repo's `.claude/settings.local.json`
-  (gitignored, per machine). The script keeps its state (`srpss_helpers.json`: the keeper's id and use count, the last
-  synced sha) and its generated files in `~/.claude/hooks/`, outside the repo, and creates that folder on first run.
-  To restore on a new machine or after a lost settings file: merge the block, then run `srpss_helpers.py init` (arm at
-  `origin/main`) and `digest`. The hooks:
+- **Wiring (durable since 12 Dec).** The script is versioned in this repo: `.claude/hooks/srpss_helpers.py`. Its hooks
+  block is `.claude/hooks/hooks.settings.json`; merge its `"hooks"` into this repo's `.claude/settings.local.json`
+  (gitignored, per machine). The script keeps its state (`srpss_helpers.json`: the keeper's on/off switch, id and use
+  count, the last synced sha) and its generated files in `~/.claude/hooks/`, outside the repo, and creates that folder
+  on first run. To restore on a new machine or after a lost settings file: merge the block, then run
+  `srpss_helpers.py init` (arm at `origin/main`) and `digest`. The hooks:
   - SessionStart with matcher `compact` runs `compact`.
   - PreToolUse on Agent|SendMessage|Bash|PowerShell runs `check`.
-  - PostToolUse on Bash|PowerShell runs `push`.
+  - PostToolUse on Bash|PowerShell runs `push`, only while the doc keeper is on: that block is the separate
+    `.claude/hooks/doc_keeper.hooks.settings.json`, merged when the keeper is enabled and removed when it is not.
   - SubagentStop runs `substop` (a helper that ends its turn only to wait on a run is told once to wait in the
     foreground instead: every helper stop wakes the lead's far larger context).
 
-  The script's docstring lists its commands: `digest`, `set doc_keeper <agent id>`, `clear doc_keeper`, `init` (re-arm
-  at `origin/main` after a gap) and `show`. An edit to the script is committed like any tool.
+  The script's docstring lists its commands: `digest`, `enable doc_keeper` / `disable doc_keeper`, `set doc_keeper
+  <agent id>`, `clear doc_keeper`, `init` (re-arm at `origin/main` after a gap) and `show`. An edit to the script is
+  committed like any tool.
 - **Rules digest (12 Dec).** `srpss_digest.md` and `srpss_plan_toc.md` sit beside the script and are generated, never
   edited by hand.
   - The digest lists each memory file with its description and the bold labels of its rules (about 10 KB).
@@ -152,18 +155,24 @@ and this section records why.
   tokens a call. It reads the digest, the plan outline and the memory files that bear on the task in hand, greps the
   plan for the task's terms, and replies in at most 12 lines: the rules and the plan boxes and sections, with line
   numbers. Its answer is a pointer: the lead still rereads the sections it names.
-- **Doc keeper.** Sonnet 5.5, effort medium, general-purpose, `isolation: "worktree"`. Triggered as above.
-  Spawn brief: "You keep `Index.md`, `Docs/Contracts.md` and `Current_Plan.md` free of staleness after the lead's
-  pushes. Each request names a range `old..new` on main. Per request: `git merge --ff-only main` in your worktree
-  (your merged commits are already in main); `git log --stat` and `git diff` the range; grep the three docs for every
-  path, section, box, symbol and term the range touches and read only the hits' surroundings (never the docs whole).
-  Fix only plain staleness the range causes: a pointer to a moved, renamed or deleted file or section, a landed box
-  still open or a done paragraph left behind, a figure or fact the diff contradicts. No new rules, no rewording, no
-  design or priority calls: each of those is one line in your reply. Follow `Docs/Guardrails/Agent_Worktree_Rules.md`.
-  One pathspec commit `Docs sync old..new: <what>`, never push. Reply in at most 10 lines: the sha and what changed,
-  or 'no staleness' and no commit." The lead merges it with `git merge --no-ff` (section 6; a fast-forward or a
-  cherry-pick leaves no merge commit, and `agent_handover.py --retire` then refuses the worktree) and pushes it with
-  its next batch. The hook counts neither merge commits nor `Docs sync` ones, so there is no loop.
+- **Doc keeper: off since 13 Dec (operator).** Its switch lives in the script's state (`enabled`, default off), so
+  neither a push nor a compaction line names it, and its push hook is unwired. To turn it back on: merge the
+  `"hooks"` of `.claude/hooks/doc_keeper.hooks.settings.json` into `.claude/settings.local.json`, then run
+  `srpss_helpers.py enable doc_keeper` (it re-arms at `origin/main`, so no stale backlog fires). `disable doc_keeper`
+  and removing that block turn it off again. While it is off, the lead keeps `Index.md`, `Docs/Contracts.md` and
+  `Current_Plan.md` current in its own commits.
+- **Doc keeper (when enabled).** Sonnet 5.5, effort medium, general-purpose, `isolation: "worktree"`. Triggered as
+  above. Spawn brief: "You keep `Index.md`, `Docs/Contracts.md` and `Current_Plan.md` free of staleness after the lead's
+  pushes. Each request names a range `old..new` on main. Per request: `git merge --ff-only main` in your worktree (your
+  merged commits are already in main); `git log --stat` and `git diff` the range; grep the three docs for every path,
+  section, box, symbol and term the range touches and read only the hits' surroundings (never the docs whole). Fix only
+  plain staleness the range causes: a pointer to a moved, renamed or deleted file or section, a landed box still open or
+  a done paragraph left behind, a figure or fact the diff contradicts. No new rules, no rewording, no design or priority
+  calls: each of those is one line in your reply. Follow `Docs/Guardrails/Agent_Worktree_Rules.md`. One pathspec commit
+  `Docs sync old..new: <what>`, never push. Reply in at most 10 lines: the sha and what changed, or 'no staleness' and
+  no commit." The lead merges it with `git merge --no-ff` (section 6; a fast-forward or a cherry-pick leaves no merge
+  commit, and `agent_handover.py --retire` then refuses the worktree) and pushes it with its next batch. The hook counts
+  neither merge commits nor `Docs sync` ones, so there is no loop.
 - **Rotation.** The hook says when a helper has served eight triggers: retire it after that answer, `clear` its role,
   and the next trigger spawns a fresh one (the keeper's worktree goes through `tools/agent_handover.py --retire`;
   never remove a worktree holding a junction). A helper that reports about 150k context is retired the same way.
@@ -185,20 +194,21 @@ and this section records why.
 
 ## 3. The cycle, step by step
 
-1. **Plan first.** The live plan admits the task. Its owning checklist carries one box per step, starting with a root-cause box
-   (the cause proved on the real product path, with a negative control), then the contract, the fix at the owner, the
-   guard test, the evidence, the docs. Commit and push the plan before dispatching. A defect under about one agent-hour
-   needs one box, no more. A box holds its verdict and evidence path; figures go in commits and evidence, never into the
-   plan.
-2. **Brief.** Short: "read `Docs/Guardrails/Agent_Worktree_Rules.md`, then `Current_Plan.md` item X and its linked section Y", plus only what the item cannot say (the review point where it must stop, files another agent is
-   in, anything the operator said that day). Never restate the environment rules. Never narrow or rewrite a
-   proof in the brief from memory: before writing one, open the owning checklist for the change's kind (a port:
+1. **Plan first.** The live plan admits the task. Its owning checklist carries one box per step, starting with a
+   root-cause box (the cause proved on the real product path, with a negative control), then the contract, the fix at
+   the owner, the guard test, the evidence, the docs. Commit and push the plan before dispatching. A defect under about
+   one agent-hour needs one box, no more. A box holds its verdict and evidence path; figures go in commits and evidence,
+   never into the plan.
+2. **Brief.** Short: "read `Docs/Guardrails/Agent_Worktree_Rules.md`, then `Current_Plan.md` item X and its linked
+   section Y", plus only what the item cannot say (the review point where it must stop, files another agent is in,
+   anything the operator said that day). Never restate the environment rules. Never narrow or rewrite a proof in the
+   brief from memory: before writing one, open the owning checklist for the change's kind (a port:
    `Native_Port_Playbook.md` sections 1, 2 and each section 3 primitive it uses, and `Native_Parity_And_Timing_Proof.md`
-   section 3's "A port" list (or "A transition port") and its section 5 row; an optimisation or core change: section
-   3's table and regression-guard rule) and name it in the brief ("its proof is
-   that list, every bullet"), so the agent reads the documented list, not the lead's summary of it.
-   The plan box (or the brief, where the box cannot) must also carry these, because the agent never sees the lead's
-   memory (22 Nov: all four were missing from the N5.2f hitch brief and the Extruded Bubble defect briefs):
+   section 3's "A port" list (or "A transition port") and its section 5 row; an optimisation or core change: section 3's
+   table and regression-guard rule) and name it in the brief ("its proof is that list, every bullet"), so the agent
+   reads the documented list, not the lead's summary of it. The plan box (or the brief, where the box cannot) must also
+   carry these, because the agent never sees the lead's memory (22 Nov: all four were missing from the N5.2f hitch brief
+   and the Extruded Bubble defect briefs):
    - **The operator's defect, restated plainly** (no need to quote exactly; operator, 28 Nov), keeping its key nouns,
      how they see it (preset, camera, music, what they do: "orbit Preset 9 with music", the flickering starfish of
      emission) and how much it matters. Never reduce it to a search the agent can satisfy without seeing it.
