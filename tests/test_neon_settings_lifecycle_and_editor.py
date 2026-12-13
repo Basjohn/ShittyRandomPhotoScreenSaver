@@ -101,21 +101,22 @@ def test_quick_runtime_callbacks_do_not_retain_retired_display_unit(monkeypatch)
         def _route_quick_media_transport(self, _display, key):
             events.append(key)
 
-        def __getattr__(self, name):
-            if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested"):
+        def __getattr__(self, _name):
+            # A signal the connector re-emits (``*_requested``, ``*_moved``: a new one needs no edit), else a method.
+            if _name.endswith(("_requested", "_moved")):
                 return SimpleNamespace(emit=lambda *_args: None)
             return lambda *_args, **_kwargs: None
 
     manager = Manager()
     runtime = unit.runtime
     _quick_connect_function()(manager, unit, startup_generation=0)
-    runtime.play_pause_requested.emit()
+    runtime.home_play_pause_requested.emit()          # Home plays media; Space is the pause toggle now
     assert events == ['play']
     ref = weakref.ref(unit)
     del unit
     gc.collect()
     assert ref() is None, 'a connected Python signal callback strongly retained the display unit'
-    runtime.play_pause_requested.emit()
+    runtime.home_play_pause_requested.emit()          # Home plays media; Space is the pause toggle now
     assert events == ['play'], 'an orphan runtime signal must be inert'
 
 

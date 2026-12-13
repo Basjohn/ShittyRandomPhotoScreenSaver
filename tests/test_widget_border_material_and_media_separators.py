@@ -1,7 +1,7 @@
 """Contracts for proposed widget-border material and shared Media transport dividers.
 
 These source checks run without Qt. They do not replace the Qt 6.12 shader bake,
-backend validation, pixel comparisons or GPU measurements in Current_Plan 1.7b.
+backend validation, pixel comparisons or GPU measurements in 1.7b (``Docs/Tasks/Materials.md``).
 """
 
 from pathlib import Path
@@ -122,14 +122,13 @@ def test_media_bar_separators_share_single_outline_ink_and_touch_inside_border()
 
 
 def test_plan_explicitly_gates_qsb_disabled_state_and_incremental_cost() -> None:
-    plan = source("Current_Plan.md")
-    scope = plan.split("### 1.7b Material-aware widget border", 1)[1].split("### 1.8", 1)[0]
+    # 1.7b moved to its task doc in the 12 Dec plan trim (6a448161e); the gates are the same, condensed.
+    plan = " ".join(source("Docs/Tasks/Materials.md").split())
+    scope = plan.split("### 1.7b Material-aware widget border", 1)[1].split("### ", 1)[0]
     for required in (
-        # Plan scope audit part 5 (1da3dc809) folded the cost proof into one bullet.
-        "Shader bake and binary admission", "Disabled/compatibility proof",
-        "Shader and visual proof", "Measure incremental material-border overhead",
-        "border ring off against on", "shared-backdrop dormancy", "4K/90 Hz", "Normal",
-        "no QML layer/extra capture",
+        "Shader bake and binary admission (BLOCKING)", "Compatibility proof", "Visual proof",
+        "Measure the incremental overhead", "ring off against on", "4K/90 Hz", "Normal",
+        "no second capture/blur", "do not mark the feature complete on source checks alone",
     ):
         assert required in scope
-    assert "3 px eligibility gate" in scope  # explicitly rejected, not enforced
+    assert "not a 3 px gate" in scope  # explicitly rejected, not enforced

@@ -125,6 +125,9 @@ def test_only_preexisting_local_image_multieffects_remain() -> None:
         # Expanded Visualizer M3b: Now Playing's artwork takes the same local
         # rounded-mask artwork-frame contract (Contracts: rounded artwork frames).
         "ExpandedVisualizerOverlays.qml",
+        # d36f0950a: the pause glow (Pause_Controls decision 13) blurs PAUSED's
+        # own label and border in place; no backdrop, card or captured frame.
+        "DisplayScene.qml",
     }
     found = set()
     for path in QML.glob("*.qml"):

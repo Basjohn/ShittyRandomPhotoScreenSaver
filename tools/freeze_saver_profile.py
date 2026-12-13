@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,10 +35,10 @@ APPLICATIONS = (("Screensaver", "SRPSS"), ("Dashboard", "SRPSS_Dashboard"))
 def write_profile(destination: Path) -> list[Path]:
     """Write the frozen profile into ``destination`` (replaced) through the real ``SettingsManager``."""
     from core.settings import SettingsManager
+    from tools.artifact_paths import scratch
     from tools.profile_copy import PROFILE_FILES
 
-    with tempfile.TemporaryDirectory(prefix="srpss_frozen_profile_", dir=ROOT / ".artifacts") as scratch:
-        base = Path(scratch)
+    with scratch("freeze_saver_profile") as base:
         for application, _folder in APPLICATIONS:
             manager = SettingsManager(application=application, storage_base_dir=base)
             for key, value in FIXED:

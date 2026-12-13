@@ -16,8 +16,9 @@ Writes ``<config>.csv``, ``summary.json`` and ``<config>_layers_vs_music.png`` (
 ``digest``: the engine output a frame hands the native route, hashed per song: every program member, count and instance
 stream of ``rendering.native.extruded_bubble_values.state_values``, the drift steps by named field (a checkout whose
 steps carry one shared travel is read as both layers'), the knot decisions and the live drift families. Run it once
-per checkout (``--root`` an extracted checkout, e.g. ``git archive``) and compare the JSON files: equal digests are
-byte-identical engine output.
+per checkout (``--root`` an extracted checkout, e.g. ``git archive``: its product packages, with this checkout's replay
+harness) and compare the JSON files: equal digests are byte-identical engine output. ``--out`` lies in the evidence
+layout (``tools/artifact_paths.py``); a run writes into owner scratch and publishes there when it succeeds.
 
     python -m tools.visualizer_replay.extruded_bubble_layer_speed measure --out DIR [--songs a b] [--seconds 120]
     python tools/visualizer_replay/extruded_bubble_layer_speed.py digest --out FILE.json [--root CHECKOUT]
@@ -49,9 +50,17 @@ COLUMNS = ("t", "song", "playing", "rms_db", "bass_db", "passage", *LAYERS)
 GAP = 0.5     # seconds of clock between two songs (the runtime never sees the clock go back)
 
 
+#: The product's packages: ``--root`` imports them from the checkout it names (the replay harness stays this one's).
+_PRODUCT_PACKAGES = frozenset({"core", "engine", "rendering", "ui", "widgets"})
+
+
 def _setup(root: Path | None) -> None:
     here = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root.resolve() if root is not None else here))
+    if root is not None:
+        # The output check reads the visualizer registry from this checkout; the product comes from ``root``.
+        for name in [name for name in sys.modules if name.split(".")[0] in _PRODUCT_PACKAGES]:
+            del sys.modules[name]
 
 
 def default_values(overrides: dict) -> dict:
@@ -312,19 +321,32 @@ def _assignment(text: str):
 
 
 def main() -> int:
+    here = Path(__file__).resolve().parents[2]
+    if str(here) not in sys.path:
+        sys.path.insert(0, str(here))
+    from tools import artifact_paths, evidence_media
+
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("measure", "digest"))
-    parser.add_argument("--out", type=Path, required=True, help="measure: a folder; digest: a JSON file")
+    parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True,
+                        help="measure: a folder; digest: a JSON file (inside .artifacts/evidence)")
     parser.add_argument("--root", type=Path, default=None, help="digest: the checkout to import the product from")
     parser.add_argument("--songs", nargs="+", default=list(SONGS))
     parser.add_argument("--seconds", type=float, default=120.0, help="seconds of each song")
     parser.add_argument("--configs", nargs="+", default=None, choices=tuple(CONFIGS))
     parser.add_argument("--set", action="append", default=[], type=_assignment, metavar="KEY=JSON")
     args = parser.parse_args()
-    _setup(args.root)
     if not math.isfinite(args.seconds) or args.seconds <= 0:
         parser.error("--seconds must be positive")
-    return run_measure(args) if args.command == "measure" else run_digest(args)
+    # The csv, json and PNG charts are written into owner scratch and published to --out when the run succeeds.
+    evidence_media.redirect_output(args, "out", "extruded_bubble_layer_speed")
+    _setup(args.root)
+    try:
+        code = run_measure(args) if args.command == "measure" else run_digest(args)
+    except BaseException:
+        evidence_media.finish(1)
+        raise
+    return evidence_media.finish(code)
 
 
 if __name__ == "__main__":

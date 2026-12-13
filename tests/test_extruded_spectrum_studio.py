@@ -221,18 +221,27 @@ def test_coverage_check_detects_a_missing_control_negative_control():
 
 
 def test_unavailable_controls_follow_settings_availability(monkeypatch):
-    """A control Settings disables (its capability flag off) is not offered; the same registry flag on, it is."""
+    """A control Settings disables (its capability flag off) stays in the Studio, disabled, its reason as the tooltip
+    (f4bfc5b7a: unavailable controls are retained and explained in place); the same registry flag on, it is editable."""
     from core.settings import visualizer_mode_registry
-    flagged = {c.key: c.availability[0] for c in spec().body_controls if c.availability}
+    flagged = {c.key: c.availability for c in spec().body_controls if c.availability}
     if not flagged:
         pytest.skip("no Extruded Spectrum control declares an availability flag")
-    hidden = unavailable_keys()
-    assert hidden.isdisjoint(build_schema().keys)
-    for path in set(flagged.values()):
+
+    def rows(schema, key):
+        found = [prop for prop in schema.properties if prop.path[0] == key]
+        assert found, key
+        return found
+
+    schema = build_schema()
+    for key in unavailable_keys():
+        assert all(not prop.enabled and prop.tooltip == flagged[key][1] for prop in rows(schema, key)), key
+    for path in {availability[0] for availability in flagged.values()}:
         module, _, name = path.partition(":")
         assert module == visualizer_mode_registry.__name__
         monkeypatch.setattr(visualizer_mode_registry, name, True)
-    assert set(flagged) <= build_schema().keys
+    schema = build_schema()
+    assert all(prop.enabled for key in flagged for prop in rows(schema, key))
 
 
 def test_instruments_bounds_choices_and_conditions_come_from_the_registry():

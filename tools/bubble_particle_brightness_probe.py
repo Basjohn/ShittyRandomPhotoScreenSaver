@@ -294,6 +294,7 @@ def run(out: Path, *, backend: str = "opengl", size: int = 512, neutral: bool = 
 
 
 def main(argv=None):
+    from tools import evidence_media
     from tools.artifact_paths import evidence_arg
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -307,8 +308,17 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if sum((args.preset is not None, args.loud_walk, args.roundtrip)) > 1:
         parser.error("--preset, --loud-walk and --roundtrip are mutually exclusive")
-    report = run(args.out, backend=args.backend, neutral=args.neutral, gain=args.gain, preset=args.preset, loud_walk=args.loud_walk, roundtrip=args.roundtrip)
-    print(json.dumps({"out": str(args.out), "cases": len(report["cases"])}))
+    destination = args.out
+    # The stills (PNG) and the report are written into owner scratch and published to --out when the run succeeds.
+    evidence_media.redirect_output(args, "out", "bubble_particle_brightness_probe")
+    try:
+        report = run(args.out, backend=args.backend, neutral=args.neutral, gain=args.gain, preset=args.preset,
+                     loud_walk=args.loud_walk, roundtrip=args.roundtrip)
+    except BaseException:
+        evidence_media.finish(1)
+        raise
+    evidence_media.finish(0)
+    print(json.dumps({"out": str(destination), "cases": len(report["cases"])}))
     return 0
 
 

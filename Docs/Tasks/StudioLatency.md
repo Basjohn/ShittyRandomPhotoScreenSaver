@@ -2,6 +2,13 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist
 
+- [ ] **Side defect (13 Dec full suite, reproduced alone): Studio replays while playing regressed.**
+  `tests/test_studio_change_while_playing.py` fails for all six modes ("the preview was still frozen after 275
+  frames": a re-analysed clip landing 6 s into a pass leaves the preview frozen past the lead-in bound), and
+  `tests/test_waveform_studio_replay_budget.py` fails twice (under a budget a commit no longer shows live frames before
+  the exact replay lands; a gesture release no longer keeps the last live frame). The product regressed or the tests'
+  drive did: candidates since 12 Dec include `3bd19108f` (recordings discovered once per mode session), `f4bfc5b7a`
+  and `68120d7e5`. Bisect on a detached checkout (never a worktree with a junction), fix at the owner; the tests stay.
 - [ ] 13.2t. Repeat the same hidden D1 recipe under recorded load. Compare against
   `.artifacts/evidence/studio/harness/20261212_s132t_calm_*`. Measure open to visible (1.8 s), first frame (0.75 s),
   worst preview gap (0.8 s), and stalls (10–12). Preserve frame-budgeted replay and background warm-up.
@@ -30,9 +37,9 @@
     the same Pulse Speed edit. A private-profile control without subscribers took 66.71 → 45.10 ms
     after removing the second normalization (12 interleaved pairs, identical notices and revision counts,
     `.artifacts/evidence/studio/commit/20261212_prepared/`). Require live timing before claiming that gain.
-  - [ ] **On hold by operator request.** Measure standalone Settings preview cadence only on resumption. Only RUN requests 1 ms timer resolution in `main.py`.
-    The Studio harness runs under `/s` and the drag profiler manually pumps frames. Neither establishes
-    whether standalone `/c` swaps fall to 15.6 ms ticks.
+  - [ ] **On hold by operator request.** Measure standalone Settings preview cadence only on resumption. Only RUN
+    requests 1 ms timer resolution in `main.py`. The Studio harness runs under `/s` and the drag profiler manually pumps
+    frames. Neither establishes whether standalone `/c` swaps fall to 15.6 ms ticks.
     - [ ] Arm the real Settings dialog on CONFIG show in a fresh child with an isolated frozen profile.
       Use `tools/hidden_window_region.py` before show, focus suppression and the parent visibility
       watchdog. Reuse the OPEN STUDIO route and timestamp `frameSwapped` at emission during active preview

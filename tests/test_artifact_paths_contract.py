@@ -45,6 +45,7 @@ NOT_EVIDENCE = {
     "tools/github_remote_build.py": "GitHub Remote release builds (release/, logs/) and the runner's build manifest "
                                     "in its workspace root, which the workflow uploads",
     "tools/freeze_visualizer_settings.py": "a committed settings fixture",
+    "tools/freeze_saver_profile.py": "a committed settings fixture (tests/fixtures/saver_frozen_profile)",
     "tools/onboarding_preview_foundry.py": "product onboarding preview assets",
     "tools/onboarding_sheet_previews.py": "product onboarding sheet assets",
     "tools/visualizer_replay/record.py": "the operator's recordings (logs/visualizer_recordings)",

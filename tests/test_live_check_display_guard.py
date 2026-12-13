@@ -237,8 +237,10 @@ class _FakeDialog:
     def setWindowFlag(self, *_args):
         pass
 
+    handle = 0x51D                                                          # a native handle: the region guard's input
+
     def winId(self):
-        return 0
+        return self.handle
 
     def setVisible(self, visible):                                          # the product's show: where it lands
         type(self).shown_at.append(self.geometry())
@@ -267,6 +269,10 @@ def _installed(monkeypatch, display, aborted):
     from ui.styled_popup import StyledPopup
 
     monkeypatch.setattr(StyledPopup, "exec", StyledPopup.exec)               # restored after the test
+    # The empty region itself is proved on real handles in tests/test_hidden_window_region.py; here it is recorded,
+    # with the dialog's placement at that moment, so the order (placed, clipped, shown) is asserted.
+    _FakeDialog.clipped = []
+    monkeypatch.setattr("tools.hidden_window_region.set_empty_region", lambda hwnd: _FakeDialog.clipped.append(hwnd))
     _FakeDialog.shown_at = []
     _FakeStudio.shown = 0
     dialog_class = type("Dialog", (_FakeDialog,), {})
@@ -284,6 +290,7 @@ def test_the_session_drivers_dialog_is_on_the_named_screen_when_the_product_show
     dialog_class().setVisible(True)
     (at_show,) = dialog_class.shown_at
     assert other.geometry().contains(at_show) and not primary.geometry().intersects(at_show)
+    assert dialog_class.clipped == [_FakeDialog.handle]                     # clipped before the product's show
     assert aborted == []
 
 

@@ -164,7 +164,8 @@ def test_studio_draft_config_writes_the_custom_cache_inside_one_change_set(manag
     mode = "shockwave_grid"
     seen_revisions = []
 
-    def merge(widgets, _section, *, hydrated):
+    def merge(widgets, _section, *, hydrated, prepare_for_write=True):
+        assert prepare_for_write is False                    # a draft is read, never prepared for a write
         manager.set(VISUALIZER_CUSTOM_STORAGE_KEY, {mode: {"marker": 1}})
         manager.set(SECTION, {"mode": mode, "marker": 2})
         return {"mode": mode}, mode, 0

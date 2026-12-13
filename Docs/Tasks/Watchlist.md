@@ -33,6 +33,8 @@
 - `test_bubble_reactivity.py::TestBubblePlateauGuardrails::test_sustained_hot_section_does_not_pin_big_bubbles_near_ceiling`:
   28 big bubbles near the ceiling against 24 in batch 30 of the 7 Dec chunked run (log 20261207_151121); it passes alone
   and in that batch's order.
+- `test_qtquick_visualizer_roundtrip_lifetime.py::test_visualizer_custom_transfer_retargets_same_owner_publication`:
+  "deferred deletion" in batch 24 of the 13 Dec chunked run (log 20261213_232101_a7c059ac); it passes alone.
 
 #### UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56, Extruded Bubble, Wine Ice Acrylic)
 

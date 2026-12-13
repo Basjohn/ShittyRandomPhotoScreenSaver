@@ -444,6 +444,18 @@ def _forget_runtime_pointer_suppression():
 
 
 @pytest.fixture(autouse=True)
+def _reopen_network_admission():
+    """Network admission closes one way at process exit (``core.network.bounded_dns.close_network_admission``), and a
+    test that shuts a real engine down calls it: every later lookup in the process was refused with "network admission
+    closed for process exit" (``test_feed_dns_stall`` after an engine test in its batch, 13 Dec). A test's close ends
+    with it."""
+    yield
+    module = sys.modules.get("core.network.bounded_dns")
+    if module is not None:
+        module._admission_closed.clear()
+
+
+@pytest.fixture(autouse=True)
 def _forget_active_widget_theme():
     """The active Widget Theme (``ui.widget_theme_active``) is one process-local authority: a test that builds
     Settings or applies a theme selection leaves its theme active for every later test in the process, whose

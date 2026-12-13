@@ -119,6 +119,9 @@ def test_shape_check_rejects_the_former_sorted_full_section_rewrite():
     """Negative control: the old rewrite (sorted keys, section replaced by the sanitized block) is caught."""
     mode = "waveform_ribbon"
     stripped, removed = _strip_controls(_first_curated(mode), mode)
+    # Presets are mutable: a re-saved one may already be sorted, so the control sets an unsorted order of its own.
+    section = _section(stripped)
+    stripped["snapshot"]["widgets"]["spotify_visualizer"] = dict(sorted(section.items(), reverse=True))
     cleaned, _stats = repair._sanitize_settings(mode, stripped)
     legacy = json.loads(json.dumps(stripped))
     legacy["snapshot"]["widgets"]["spotify_visualizer"] = dict(cleaned)

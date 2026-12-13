@@ -95,6 +95,7 @@
         "bubble_particle_direction_mode": "same",
         "bubble_particle_drift": false,
         "bubble_particle_glow": false,
+        "bubble_particle_glow_brightness": 1.0,
         "bubble_particle_glow_intensity": 0.9,
         "bubble_particle_glow_reactivity": 1.35,
         "bubble_particle_glow_release_ms": 160,

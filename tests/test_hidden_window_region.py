@@ -5,6 +5,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
+from tests._invisible_windows import keep_off_screen
 from tools import hidden_window_region as regions
 
 
@@ -112,6 +113,12 @@ def fake_windows(monkeypatch):
         def winId(self):
             return 123
 
+        def setWindowOpacity(self, _opacity):                    # keep_off_screen's route: a fake has no pixels
+            pass
+
+        def setWindowFlag(self, *_args):
+            pass
+
         def _queue_meta_call(self, method):
             calls.append(("queued", method))
 
@@ -138,6 +145,7 @@ def test_display_region_failure_prevents_queued_show_after_placement(monkeypatch
                          assign=0 if failure == "assign" else 1)
     live.install_invisible_windows({1})
     window = Window()
+    keep_off_screen(window)
     if failure == "null":
         window.winId = lambda: 0
     with pytest.raises((OSError, RuntimeError)):
@@ -154,11 +162,12 @@ def test_display_success_guards_queue_and_leaves_unselected_displays_and_hide_un
     api_calls = fake_apis(monkeypatch)
     live.install_invisible_windows({1})
     window = Window()
+    keep_off_screen(window)
     window.show_on_screen()
     assert calls[-2:] == [("placed", 1), ("queued", "show")]
     assert [name for name, _ in api_calls] == ["create", "assign"]
     api_calls.clear()
-    Window(0).show_on_screen()
+    keep_off_screen(Window(0)).show_on_screen()
     window._queue_meta_call("hide")
     assert api_calls == [] and calls[-1] == ("queued", "hide")
 
