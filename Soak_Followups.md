@@ -20,22 +20,12 @@ the whole project"). When every box is done, fold each durable rule into its own
 ## 2. PAUSED
 
 - [ ] **PAUSED moves (burn-in).** The PAUSED label and border sit outside the pixel-shift layer
-  (`rendering/quick/qml/DisplayScene.qml`), so they stayed in one place for the soak's 8 h 50 min pause. Pixel Shift
-  is off by default and moves 4 px at most, so tying PAUSED to it would protect nobody by default. Instead (the
-  operator's first idea, 13 Dec): about every 10 minutes while a pause holds, PAUSED fades out, moves to the next
-  position (centre, then the four quadrant centres in turn) and fades in. The dim stays. One single-shot deadline,
-  armed only while PAUSED shows, and not while Float (below) is on. Tests: the position cycle and the deadline's arm
-  and disarm; a contact sheet of the positions.
-- [~] **Float (operator, 13 Dec; built 14 Dec, awaiting the operator).** Decision 15 in
-  `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`: a Float check with Float Speed and Motion Trail spinboxes
-  (1-10), PAUSED easing edge to edge on both axes, one native `FrameAnimation` gated to moves of one 1080p pixel. Tests:
-  the motion and trail functions (start at the centre, reach each edge, a speed change keeps the position), the gate (no
-  move without a pixel change, at most the rate cap), the tick stopped with Float off, hidden or displays off; copies
-  that fade in and out and a glide home when Float is switched off; the rows, defaults and live group
-  (`tests/test_paused_float.py`). Measured on the 4K TV (decision 15): Float off unchanged (0.4 % CPU, 18 frames a
-  minute); on, 4-5 % CPU at speed 1 and 9-11 % at speed 10, one frame per 1080p-pixel move. Contact sheet of the trail
-  over the three PERSONALSET wallpapers in the default, a light and a low-contrast look:
-  `.artifacts/evidence/pause_float/contact_sheet/`.
+  (`rendering/quick/qml/DisplayScene.qml`), so they stayed in one place for the soak's 8 h 50 min pause. Pixel Shift is
+  off by default and moves 4 px at most, so tying PAUSED to it would protect nobody by default. Instead (the operator's
+  first idea, 13 Dec): about every 10 minutes while a pause holds, PAUSED fades out, moves to the next position (centre,
+  then the four quadrant centres in turn) and fades in. The dim stays. One single-shot deadline, armed only while PAUSED
+  shows, and not while Float (decision 15 of `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`) is on. Tests: the
+  position cycle and the deadline's arm and disarm; a contact sheet of the positions.
 - [ ] **Clicking PAUSED resumes.** The bordered PAUSED box takes a click while a user or AUTO-PAUSE reason holds and
   calls the one manual resume (`PauseOwner.manual_resume`, the same as Space). It does nothing during the Settings
   pause, the click is consumed, and the cursor is a pointing hand while it can resume. No per-frame work. Test:

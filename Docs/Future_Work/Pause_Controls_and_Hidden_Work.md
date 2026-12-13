@@ -240,7 +240,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
       §14](ShittyMusicPlayer/Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
     - In the screensaver and Dashboard builds with SMP available, the overlay's Pause glyph is named "Pause Display",
       so it is not read as a music control.
-15. **PAUSED Float (operator, 13 Dec: an easter egg, built "only if it will be light").**
+15. **PAUSED Float (operator, 13 Dec: an easter egg, built "only if it will be light"; shipped `f50cb81fe`, cost
+    accepted by the operator 14 Dec).**
     - What: with Float on, PAUSED and its border drift from the centre, where they faded in, toward the screen's
       edges, ease to a stop at each edge and head back to the opposite one. The two axes move independently
       (`x = Rx * (1 + sin px) / 2`, the same for y; R is the free room on that axis), so the path wanders over the
