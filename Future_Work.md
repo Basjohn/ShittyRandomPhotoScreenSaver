@@ -3,9 +3,12 @@
 The single router for **deferred** work. `Current_Plan.md` owns active sequencing. Implemented capability belongs in
 `Spec.md` / Architecture / Guardrail / Guide / Reference documents; rejected mechanisms belong in Historical Bugs.
 
-Nothing in this file is automatically admitted. The operator or `Current_Plan.md` must promote an item before implementation.
+Nothing in this file is automatically admitted. The operator or `Current_Plan.md` must promote an item before
+implementation.
 
-The Settings PAUSED presentation (former live Settings L4-g) is implemented (`Spec.md`, `Docs/Contracts.md`). The one pause owner, PAUSED's resource work, the overlay control glyphs and AUTO-PAUSE are promoted (operator, 11 Dec): `Current_Plan.md` steps 13 and 11, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
+The Settings PAUSED presentation (former live Settings L4-g) is implemented (`Spec.md`, `Docs/Contracts.md`). The one
+pause owner, PAUSED's resource work, the overlay control glyphs and AUTO-PAUSE are promoted (operator, 11 Dec):
+`Current_Plan.md` steps 13 and 11, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
 
 ## 1. Admission rules
 
@@ -19,34 +22,33 @@ For any deferred feature that becomes active:
 - prove real Quick rendering, lifecycle and measured CPU/GPU/resource cost, not only an offline preview;
 - remove rejected experiments cleanly rather than retaining dormant fallback architecture.
 
-Transition and Visualizer membership is deliberately **count-neutral** here. Source registries own the current catalog; future
-docs should not encode a cardinality that becomes stale when another effect is registered.
+Transition and Visualizer membership is deliberately **count-neutral** here. Source registries own the current catalog;
+future docs should not encode a cardinality that becomes stale when another effect is registered.
 
 ## 2. Graphics API horizon.
 
-The [graphics decision](Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md) records the original
-trade-offs. Vulkan is the default and OpenGL remains selectable. Follow the
-[live order](Current_Plan.md) for optimisation and the [performance contract](Docs/Guardrails/Performance_Optimization_Contract.md)
-for any upscaling proposal. Player admission is separate (§2.5).
+The [graphics decision](Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md) records the original trade-offs.
+Vulkan is the default and OpenGL remains selectable. Follow the [live order](Current_Plan.md) for optimisation and the
+[performance contract](Docs/Guardrails/Performance_Optimization_Contract.md) for any upscaling proposal. Player
+admission is separate (§2.5).
 
 ## 3. Visual concepts
 
 Accepted transition membership belongs to the canonical registry and `Docs/Reference/Transitions.md`.
 
-The [live plan](Current_Plan.md) routes [Waveform](Docs/Tasks/Waveform.md), [shared primitives](Docs/Tasks/Design/README.md)
-and [new modes](Docs/Tasks/NewModes.md). Reactive Liquid / Audio Melt Pool and Concrete Rain precede SMP.
-Usu Moonscape remains a separate long-term concept with no bearing on SMP entry.
-Expanded Visualizer is already accepted. The cross-backend port-readiness rules remain binding on legacy
-mode ports; N6.7 governs explicitly Vulkan-only new content. Their contracts:
-`Docs/Future_Work/Waveform_Ribbon.md`, `Docs/Future_Work/Melt_Pool.md`, `Docs/Future_Work/Concrete_Rain.md`,
-`Docs/Future_Work/Usu_Moonscape.md` (with `Usu_Blender_Work.md`). **23 Nov 2026 implementation refinement:**
-existing modes retain OpenGL/native-Vulkan port parity; the first two *new* modes after the Vulkan-default flip,
-Melt Pool then Concrete Rain, may be Vulkan-only and use the N6.7 mesh-shader route without a forced OpenGL twin.
-N6.7 itself is proved first in a focused native harness. Melt Pool is the preferred first production/artistic
-consumer; optional Kelp Cathedral in accepted Extruded Bubble may consume the same service later or opportunistically
-earlier if independently scheduled, but it is not the mesh-shader foundation or a prerequisite for Melt. Other mode
-concepts were dropped on 2026-10-25; the architecture they called for is the shared step in
-`Current_Plan.md` §6.
+The [live plan](Current_Plan.md) routes [Waveform](Docs/Tasks/Waveform.md), [shared
+primitives](Docs/Tasks/Design/README.md) and [new modes](Docs/Tasks/NewModes.md). Reactive Liquid / Audio Melt Pool and
+Concrete Rain precede SMP. Usu Moonscape remains a separate long-term concept with no bearing on SMP entry. Expanded
+Visualizer is already accepted. The cross-backend port-readiness rules remain binding on legacy mode ports; N6.7 governs
+explicitly Vulkan-only new content. Their contracts: `Docs/Future_Work/Waveform_Ribbon.md`,
+`Docs/Future_Work/Melt_Pool.md`, `Docs/Future_Work/Concrete_Rain.md`, `Docs/Future_Work/Usu_Moonscape.md` (with
+`Usu_Blender_Work.md`). **23 Nov 2026 implementation refinement:** existing modes retain OpenGL/native-Vulkan port
+parity; the first two *new* modes after the Vulkan-default flip, Melt Pool then Concrete Rain, may be Vulkan-only and
+use the N6.7 mesh-shader route without a forced OpenGL twin. N6.7 itself is proved first in a focused native harness.
+Melt Pool is the preferred first production/artistic consumer; optional Kelp Cathedral in accepted Extruded Bubble may
+consume the same service later or opportunistically earlier if independently scheduled, but it is not the mesh-shader
+foundation or a prerequisite for Melt. Other mode concepts were dropped on 2026-10-25; the architecture they called for
+is the shared step in `Current_Plan.md` §6.
 
 ### Usu Moonscape: character/world foundations (deferred until §7.4)
 
@@ -91,19 +93,22 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 - surface-preference SSOT cleanup and narrowing broad Qt-test slot-miss suppression;
 - Spectrum extreme-viewport smoothness where physical evidence demonstrates a defect;
 - installed archive Foundry Windows-diff acceptance;
-- wallpaper-feed consolidation only where shared normalization simplifies code without merging cache/scheduling authorities;
-  the Settings resume path already uses the strict runtime/dialog destruction barriers.
+- wallpaper-feed consolidation only where shared normalization simplifies code without merging cache/scheduling
+  authorities; the Settings resume path already uses the strict runtime/dialog destruction barriers.
 - shared HTTP all-phase cancellation: `requests.get` can remain inside status/header parsing while a peer trickles
   bytes, despite per-socket timeouts. Body `read1` cancellation does not solve that phase. Prove it with a bounded local
   server before admitting a transport-level correction; retain strict runtime destruction barriers and refuse source
-  cache-writer overlap. Do not add private socket cancellation, weaken retirement or claim a hard deadline from read timeouts;
-- Steam asset-cache/catalog reconciliation if missing-image requests recur: the 2026-10-07 loaded RUN received HTTP 404 for
-  asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before changing asset admission;
-- bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer path.
+  cache-writer overlap. Do not add private socket cancellation, weaken retirement or claim a hard deadline from read
+  timeouts;
+- Steam asset-cache/catalog reconciliation if missing-image requests recur: the 2026-10-07 loaded RUN received HTTP 404
+  for asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before
+  changing asset admission;
+- bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer
+  path.
 - optional long-tail test-oracle cleanup from the completed durability tranche: manually review remaining default-pin,
-  source-string and exact-UI-copy advisory candidates only when touched or when they obscure a real contract. Preserve deliberate
-  compatibility mappings, goldens, geometry/state oracles, architecture-negative bars and wording contracts; do not turn the
-  advisory queues into a standing release blocker or a project-wide rewrite campaign.
+  source-string and exact-UI-copy advisory candidates only when touched or when they obscure a real contract. Preserve
+  deliberate compatibility mappings, goldens, geometry/state oracles, architecture-negative bars and wording contracts;
+  do not turn the advisory queues into a standing release blocker or a project-wide rewrite campaign.
 
 ### EB composition-lab clean. Clean up scratch and no longer needed files related to labs unless they explicitly help a future visualizer lab implementation.
 
@@ -123,9 +128,10 @@ SMTC and skin packages. The [live order](Current_Plan.md) governs current-produc
   Use the Dashboard first. Prove Expanded Media before separating the player profile in this repository.
 - Consult [native audio and PCM](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)
   for playback and output-device changes. Endpoint controls alone establish no decoded audio path.
-- Keep [the full-player brief and unresolved choices](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md)
-  with the operator’s original references. The [future skin extension](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md)
-  builds on the current-product Theme Studio. Its scope does not enter today’s M4 work.
+- Keep [the full-player brief and unresolved
+  choices](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md) with the operator’s original
+  references. The [future skin extension](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) builds on the
+  current-product Theme Studio. Its scope does not enter today’s M4 work.
 - Today’s [presentation preflight](Docs/Guardrails/Presentation_Change_Preflight.md) protects reusable Media,
   Visualizer, Edit and native host boundaries. Add no speculative player machinery to meet it. Keep current
   capture checks in [D1 validation](Docs/Tasks/Validation.md).
@@ -143,19 +149,23 @@ visual acceptance; do not claim a visual regression from source alone. Admission
 
 ## 5. Boundary
 
-This is not a changelog or a completed-work register. When a deferred item lands, move its durable contract to the appropriate
-current authority and remove it from this file. Retired/rejected work is routed through Historical Bugs and source control, not
-kept here as a museum list.
+This is not a changelog or a completed-work register. When a deferred item lands, move its durable contract to the
+appropriate current authority and remove it from this file. Retired/rejected work is routed through Historical Bugs and
+source control, not kept here as a museum list.
 
 ### Shared widget glyph reveal / developer captures: R38 follow-up (not closed)
 
-The physical action-handoff watch item lives in `Current_Plan.md` §5 (R38). The global Edit-only glyph handoff (existing session first, then existing command) remains required across all families; no new edit model or repaint/polling service. Diagnostic `\` capture is source/diagnostic only and requires native evidence of custom GL pixels before treating it as an accepted substitute for Snipping Tool. The UI presentation transition is not acceptance.
+The physical action-handoff watch item lives in `Current_Plan.md` §5 (R38). The global Edit-only glyph handoff (existing
+session first, then existing command) remains required across all families; no new edit model or repaint/polling
+service. Diagnostic `\` capture is source/diagnostic only and requires native evidence of custom GL pixels before
+treating it as an accepted substitute for Snipping Tool. The UI presentation transition is not acceptance.
 
 ### Release catalogue/showcase work — explicit request only
 
 Deferred by the operator on 28 October: animated catalogue reconciliation, visualizer showcases and catalogue
-loop/metadata proof (formerly RM1–RM3), plus the Blinds Flat publication endpoint investigation (SC2). Do not maintain or regenerate these automatically after graphics changes.
-Reopen only on an explicit request. Guided-setup stills are maintained per `Docs/Reference/Guided_Setup.md` (audited 2026-10-31).
+loop/metadata proof (formerly RM1–RM3), plus the Blinds Flat publication endpoint investigation (SC2). Do not maintain
+or regenerate these automatically after graphics changes. Reopen only on an explicit request. Guided-setup stills are
+maintained per `Docs/Reference/Guided_Setup.md` (audited 2026-10-31).
 
 ### EB vectorised logical simulation (deferred by the operator, 2026-10-31)
 

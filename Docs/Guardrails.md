@@ -1,14 +1,32 @@
 # SRPSS Guardrails
 
-This is the **short preflight**, not a second documentation authority. Use the focused owners below before changing their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
+This is the **short preflight**, not a second documentation authority. Use the focused owners below before changing
+their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 
 ## Non-negotiable boundaries
 
-- Work from the operator-provided tree; never reset or overwrite unrelated changes, authored presets, themes or mutable Settings.
-- **Mutable authored content is never a test golden.** Test functionality, code-owned contracts, schema, SSOT, test-owned inputs and round-trips, never current authored values; code-owned geometry may warrant exact checks. No routine GUI/style tests for subjective side tools.
-- Physical display owns one standalone `QQuickWindow` and retained Qt Quick scene; **Settings is Qt Widgets**. The only Qt Quick window opened from Settings is the Visualizer Studio, which saves through Settings' canonical preset/Custom authority and always restores the same Settings window ([Visualizer Studio](Reference/Visualizer_Studio.md)). No retired presenter fallback, duplicated scene authority or new presentation polling loop.
-- **PySide tree walks and delayed callbacks (R-270, AC-10):** `findChildren`/`findChild` are not read-only: they re-parent every wrapper they return under the walked one, so never walk a whole tree with them from a long-lived root or while a child awaits `deleteLater`; use `engine.runtime_destruction.qobject_descendants`. Likewise `.screen()` gives the one shared `QScreen` wrapper to its caller, so Settings, popups and the Studio find screens with `ui.widget_screen` (R-278). A window a live Settings session owns is owned through `ui.settings_owner.own_window`, which places it in its owner's real z-order band before its native window exists: an owner set after the native window leaves it under topmost display windows (R-279). The session's display band moves only through its hold/release pair in `engine/settings_session.py`, never per call site. A delayed runtime callback fenced by a token is also cancelled where the token changes (a Settings exit renews widgets inside one generation, so the generation's cancel edge never runs), and a closure over an owner is never stored on that owner's own child (hold it weakly). Raw `QTimer.singleShot` is for 0 ms deferrals only. `tests/test_lifecycle_hygiene_guards.py` enforces the scans, with reasoned allowlists.
-- Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime. No unnecessary dormant work or GUI blocking.
+- Work from the operator-provided tree; never reset or overwrite unrelated changes, authored presets, themes or mutable
+  Settings.
+- **Mutable authored content is never a test golden.** Test functionality, code-owned contracts, schema, SSOT,
+  test-owned inputs and round-trips, never current authored values; code-owned geometry may warrant exact checks. No
+  routine GUI/style tests for subjective side tools.
+- Physical display owns one standalone `QQuickWindow` and retained Qt Quick scene; **Settings is Qt Widgets**. The only
+  Qt Quick window opened from Settings is the Visualizer Studio, which saves through Settings' canonical preset/Custom
+  authority and always restores the same Settings window ([Visualizer Studio](Reference/Visualizer_Studio.md)). No
+  retired presenter fallback, duplicated scene authority or new presentation polling loop.
+- **PySide tree walks and delayed callbacks (R-270, AC-10):** `findChildren`/`findChild` are not read-only: they
+  re-parent every wrapper they return under the walked one, so never walk a whole tree with them from a long-lived root
+  or while a child awaits `deleteLater`; use `engine.runtime_destruction.qobject_descendants`. Likewise `.screen()`
+  gives the one shared `QScreen` wrapper to its caller, so Settings, popups and the Studio find screens with
+  `ui.widget_screen` (R-278). A window a live Settings session owns is owned through `ui.settings_owner.own_window`,
+  which places it in its owner's real z-order band before its native window exists: an owner set after the native window
+  leaves it under topmost display windows (R-279). The session's display band moves only through its hold/release pair
+  in `engine/settings_session.py`, never per call site. A delayed runtime callback fenced by a token is also cancelled
+  where the token changes (a Settings exit renews widgets inside one generation, so the generation's cancel edge never
+  runs), and a closure over an owner is never stored on that owner's own child (hold it weakly). Raw `QTimer.singleShot`
+  is for 0 ms deferrals only. `tests/test_lifecycle_hygiene_guards.py` enforces the scans, with reasoned allowlists.
+- Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
+  No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.
 - Windows must remain independently buildable and runnable at every Linux merge/checkpoint, even on
   interruption. Follow [Linux Compatibility](Guardrails/Linux_Compatibility.md) for platform/build/WSL
@@ -19,17 +37,23 @@ This is the **short preflight**, not a second documentation authority. Use the f
   control. Automatic fallbacks warn/error with their reason; capacity violations never fall back.
   One owner of logical state: never keep a main-side engine or tick copy beside the worker, never block the
   GUI on a worker reply, and keep the worker importing QtCore only ([Contracts](Contracts.md) "Process path").
-- **Graphics backend (decided 5 Nov 2026, [decision](Future_Work/Graphics_Backend_Decision_2026-11-05.md); on 12 Nov 2026
-  the native core was admitted as `Current_Plan.md` item 8b, Vulkan the default and OpenGL selectable, see the
-  decision's addendum and `Future_Work/Native_Core_P3_Decisions.md`):** Vulkan (or any non-GL API) is a **native (compiled) render core that renders into targets it owns and reaches the window through a scene-graph texture
-  node with a material of its own (not a `QSGRenderNode`), hosted by Qt Quick on its RHI backend**: that is better than today (no GIL on the render thread; DLSS/FSR via the RHI native handles). A
-  Python-driven Vulkan/D3D port is forbidden: far more API calls per frame, each fighting for the GIL, so it is worse
-  than today's GL. The operator withdrew the DLSS/FSR ban on 1 Dec now that Vulkan is in use; the current
-  [performance contract](Guardrails/Performance_Optimization_Contract.md) owns eligibility and proof. Investigate
-  waste, churn and Vulkan-specific costs before upscaling. New GPU code follows the port-readiness rules in the
-  backend decision.
-- Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings values and presets remain freely editable.
-- Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature switches, A/B, exports into the operator's shell); setting a spawned child process's own environment for isolation or rendering (offscreen QPA, QT_QPA_FONTDIR, PYTHONDONTWRITEBYTECODE) is allowed. No local frozen builds.** Prefer agent-executable verification: the lead verifies (frozen GitHub builds, real-product runs on Display 1, renders), and the operator gives only final sign-off.
+- **Graphics backend (decided 5 Nov 2026, [decision](Future_Work/Graphics_Backend_Decision_2026-11-05.md); on 12 Nov
+  2026 the native core was admitted as `Current_Plan.md` item 8b, Vulkan the default and OpenGL selectable, see the
+  decision's addendum and `Future_Work/Native_Core_P3_Decisions.md`):** Vulkan (or any non-GL API) is a **native
+  (compiled) render core that renders into targets it owns and reaches the window through a scene-graph texture node
+  with a material of its own (not a `QSGRenderNode`), hosted by Qt Quick on its RHI backend**: that is better than today
+  (no GIL on the render thread; DLSS/FSR via the RHI native handles). A Python-driven Vulkan/D3D port is forbidden: far
+  more API calls per frame, each fighting for the GIL, so it is worse than today's GL. The operator withdrew the
+  DLSS/FSR ban on 1 Dec now that Vulkan is in use; the current [performance
+  contract](Guardrails/Performance_Optimization_Contract.md) owns eligibility and proof. Investigate waste, churn and
+  Vulkan-specific costs before upscaling. New GPU code follows the port-readiness rules in the backend decision.
+- Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings
+  values and presets remain freely editable.
+- Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature
+  switches, A/B, exports into the operator's shell); setting a spawned child process's own environment for isolation or
+  rendering (offscreen QPA, QT_QPA_FONTDIR, PYTHONDONTWRITEBYTECODE) is allowed. No local frozen builds.** Prefer
+  agent-executable verification: the lead verifies (frozen GitHub builds, real-product runs on Display 1, renders), and
+  the operator gives only final sign-off.
 - Treat source-only validation as source evidence. Do not close an unverified functional or visual failure.
 - **No load runs by agents (operator, 7 Nov 2026).** `game60` / `tools/gpu_load_generator.py` / `--load` is the rare
   end-of-chain worst-case proof, never a baseline or a routine check ("it is hard on my entire system"). Only the lead
@@ -65,17 +89,26 @@ This is the **short preflight**, not a second documentation authority. Use the f
   - Delete your own throwaway scripts, temporary worktrees and `tmp/` items before reporting; a step's raw frames
     and work folders stay until the lead approves the step (`Docs/Guardrails/Agent_Worktree_Rules.md`, Evidence).
   - Never touch the operator's recordings (`logs/visualizer_recordings`), `release/` or `.venv`.
-  - Listing of the 7 Nov conversion: `.artifacts/evidence/architecture/frame_webps/20261107_conversion/frame_webps_20261107.md`.
+  - Listing of the 7 Nov conversion:
+    `.artifacts/evidence/architecture/frame_webps/20261107_conversion/frame_webps_20261107.md`.
 
 ## Focused owners (read the relevant ones)
 
-- [Contracts](Contracts.md): service owners, network/TLS, persisted capabilities, cache retention, callback retirement, system audio.
-- [Visualizer Presentation](Guardrails/Visualizer_Presentation.md): Quick architecture, texture lifetime, multi-display, geometry and preset/DSP ownership.
-- [Performance Optimization Contract](Guardrails/Performance_Optimization_Contract.md): scheduling, memory, frame pacing, priorities and rejected optimizations.
-- [Presentation Change Preflight](Guardrails/Presentation_Change_Preflight.md): blockers, accepted evidence, fallback discipline.
-- [CUSTOM Child Geometry](Guides/Custom_Child_Geometry.md), [Widget Guidelines](Guides/10_WIDGET_GUIDELINES.md): Edit, reflow, containment and nested ownership.
-- [Documentation Maintenance](Guides/Documentation_Maintenance.md): source discipline, document roles and build delegation.
-- [Test Durability](Guides/Test_Durability.md) and [Test Suite](TestSuite.md): exact-value limits, prohibited tests and suite inventory.
+- [Contracts](Contracts.md): service owners, network/TLS, persisted capabilities, cache retention, callback retirement,
+  system audio.
+- [Visualizer Presentation](Guardrails/Visualizer_Presentation.md): Quick architecture, texture lifetime, multi-display,
+  geometry and preset/DSP ownership.
+- [Performance Optimization Contract](Guardrails/Performance_Optimization_Contract.md): scheduling, memory, frame
+  pacing, priorities and rejected optimizations.
+- [Presentation Change Preflight](Guardrails/Presentation_Change_Preflight.md): blockers, accepted evidence, fallback
+  discipline.
+- [CUSTOM Child Geometry](Guides/Custom_Child_Geometry.md), [Widget Guidelines](Guides/10_WIDGET_GUIDELINES.md): Edit,
+  reflow, containment and nested ownership.
+- [Documentation Maintenance](Guides/Documentation_Maintenance.md): source discipline, document roles and build
+  delegation.
+- [Test Durability](Guides/Test_Durability.md) and [Test Suite](TestSuite.md): exact-value limits, prohibited tests and
+  suite inventory.
 - [Logging Guide](Guides/Logging_Guide.md): diagnostic captures and evidence logging.
-- [Linux Compatibility](Guardrails/Linux_Compatibility.md): platform branching, the single path-root owner, marked dependencies, loud unavailability and Linux evidence limits.
+- [Linux Compatibility](Guardrails/Linux_Compatibility.md): platform branching, the single path-root owner, marked
+  dependencies, loud unavailability and Linux evidence limits.
 - [Settings Bucket Persistence](Architecture/Settings_Bucket_Persistence_Contract.md): active editing-path ownership.

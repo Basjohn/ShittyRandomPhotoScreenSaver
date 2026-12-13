@@ -100,10 +100,11 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 - [ ] **9 — Studio controls and acceptance.** [Resolve Studio controls and mode configuration](Docs/Tasks/Controls.md).
   Start with Oscilloscope Phase calming, then review camera saving.
   In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first for Studio acceptance.
-- [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md).
-  Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md).
-  Close N6.2 validation and cost checks. Require host parity and Studio acceptance before artistic integration.
-  Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for step 12.
+- [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive
+  checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof
+  presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2 validation and cost checks. Require host parity and Studio
+  acceptance before artistic integration. Include N6.1 and meet the N6.8 ice mock goal before closing. Reserve N6.7 for
+  step 12.
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost
   in [8.V and 8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside
   affected work. Controls and primitives take priority.
@@ -116,9 +117,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Do not gate controls, Vulkan work or isolated primitive proofs on these measurements.
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
-- [ ] **14 — Appearance.** [Verify material density, borders and corners](Docs/Tasks/Materials.md), then
-  [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move Style Overrides, include Guided Setup and integrate overlay roles.
-  Launch [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN STUDIO**.
+- [ ] **14 — Appearance.** [Verify material density, borders and corners](Docs/Tasks/Materials.md), then [Complete
+  material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). Move Style Overrides, include Guided Setup and
+  integrate overlay roles. Launch [Theme Studio](Docs/Tasks/Design/Theme_Studio.md) from the theme section with **OPEN
+  STUDIO**.
 - [ ] **12 — New modes.** Prove [N6.7](Docs/Tasks/Design/N6_7_Mesh.md) first, then
   [Develop Melt Pool and Concrete Rain](Docs/Tasks/NewModes.md) in that order.
 
@@ -150,7 +152,8 @@ inside each checklist. Section 6 shared architecture maps to item 8b (N3, N4 and
 
 ## Conditional work
 
-- [Reopen only on matching evidence](Docs/Tasks/Watchlist.md). Includes physical topology, secure desktop and scheduled release verification.
+- [Reopen only on matching evidence](Docs/Tasks/Watchlist.md). Includes physical topology, secure desktop and scheduled
+  release verification.
 - [Reassess parked native and test findings only on admission](Docs/Tasks/Parked.md).
 
 ## Operator execution and evidence rules
