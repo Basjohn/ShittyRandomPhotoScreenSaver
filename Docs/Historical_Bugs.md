@@ -1,16 +1,29 @@
 # Historical Bugs — single archive index
 
-**Updated:** 2026-12-07. **One canonical navigation/status authority:** this file. There is no Historical Bugs folder README.
+**Updated:** 2026-12-07. **One canonical navigation/status authority:** this file. There is no Historical Bugs folder
+README.
 
-**Admission bar:** retain costly, elusive, multi-tool investigations and architectural, resource, timing, scheduling or performance failures. A quickly fixed one-off UI/test/routing defect is not archival merely because it happened. Historical data records what was true *then*, never an instruction to revive retired QWidget/GL infrastructure. Current behavior is in `Spec.md`, `Docs/Contracts.md`, current reference/guardrail documents and tests. `Current_Plan.md` owns actual remaining work.
+**Admission bar:** retain costly, elusive, multi-tool investigations and architectural, resource, timing, scheduling or
+performance failures. A quickly fixed one-off UI/test/routing defect is not archival merely because it happened.
+Historical data records what was true *then*, never an instruction to revive retired QWidget/GL infrastructure. Current
+behavior is in `Spec.md`, `Docs/Contracts.md`, current reference/guardrail documents and tests. `Current_Plan.md` owns
+actual remaining work.
 
-**Retention flag:** reports marked `STRONG RETENTION VALUE DOCUMENT` contain particularly hard-won evidence. The marker protects diagnostic reasoning, not an unchangeable design. After archival consolidation, old identifiers may appear in Git history, but removed documents are no longer active navigation targets.
+**Retention flag:** reports marked `STRONG RETENTION VALUE DOCUMENT` contain particularly hard-won evidence. The marker
+protects diagnostic reasoning, not an unchangeable design. After archival consolidation, old identifiers may appear in
+Git history, but removed documents are no longer active navigation targets.
 
-**Known current corrections:** Ban Image is operator-accepted in Screensaver and Dashboard. Diagnostic frame-trace binaries are restored. Sphere and Shockwave audio paths are physically accepted. Bubble small-radius judder is a deferred watchlist only; dual-display catastrophic slowdown recovered after reboot with unproved OS root cause. Python 3.14 migration focused gates are accepted. R154 terminal-generation display-retirement fix remains dependent on any later physical lifecycle evidence. Do not infer a fresh build or test request from this index.
+**Known current corrections:** Ban Image is operator-accepted in Screensaver and Dashboard. Diagnostic frame-trace
+binaries are restored. Sphere and Shockwave audio paths are physically accepted. Bubble small-radius judder is a
+deferred watchlist only; dual-display catastrophic slowdown recovered after reboot with unproved OS root cause. Python
+3.14 migration focused gates are accepted. R154 terminal-generation display-retirement fix remains dependent on any
+later physical lifecycle evidence. Do not infer a fresh build or test request from this index.
 
 ## Consolidated significant incidents
 
-The September 10 Sphere acoustic-admission and cohort-motion incident merges five linked investigations without inventing additional guardrail files; see its entry below. Detailed current behavior lives in [Sphere reference](Reference/Sphere_Visualizer.md).
+The September 10 Sphere acoustic-admission and cohort-motion incident merges five linked investigations without
+inventing additional guardrail files; see its entry below. Detailed current behavior lives in [Sphere
+reference](Reference/Sphere_Visualizer.md).
 
 ## Incident catalogue (one link per surviving document)
 
@@ -169,7 +182,7 @@ The September 10 Sphere acoustic-admission and cohort-motion incident merges fiv
 | [R-272 / Deadlines fenced by a token but never cancelled stayed pending, one more QTimer per Settings exit (the partial rebuild renews widgets inside generation 0, whose cancel edge never runs)](Historical_Bugs/R-272_Fenced_Deadlines_Stayed_Pending_One_More_Per_Settings_Exit.md) | Fixed (Reddit, Friend Pulse and Weather keep and cancel their handles; AC-10 "cancel, never only fence"; tests and tests/test_lifecycle_hygiene_guards.py) | Standard |
 | [R-273 / The pixel-shift hold listener closed over its runtime on the runtime's own child, so retired runtimes outlived their destruction barrier](Historical_Bugs/R-273_Pixel_Shift_Hold_Listener_Closed_Over_Its_Runtime.md) | Fixed (weak links, no teardown step; tests/test_qtquick_auxiliary.py and tests/test_quick_backend_owner.py) | Standard |
 | [R-277 / Debian 13 refused the native core through two load checks (the ELF check refused Mesa's shared version-definition chain; the mapped-library check refused the QML JIT's executable memory file)](Historical_Bugs/R-277_Debian_13_Refused_The_Native_Core_Through_Two_Load_Checks.md) | Fixed (a shared chain parses once; an anonymous executable file is judged by its bytes; tests in test_native_core_elf_check.py and test_linux_native_dependency_origins.py) | Standard |
-| [R-290 / A pause kept the Visualizer (its native route, engine session and drawn frame stayed for the whole pause), and its resume's first frame carried pre-pause audio (the fence admitted a frame committed after the unpark but analysed from samples retained before it: `[LATENCY] lag_ms` equal to the parked time). Every pause now releases it, keeping its still, and the pause's end admits a fresh one on a new engine session](Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md) | Fixed 14 Dec (the soak-scale paused memory awaits the next soak) |
+| [R-290 / A pause kept the Visualizer (its native route, engine session and drawn frame stayed for the whole pause), and its resume's first frame carried pre-pause audio (the fence admitted a frame committed after the unpark but analysed from samples retained before it: `[LATENCY] lag_ms` equal to the parked time). Every pause now releases it, keeping its still, and the pause's end admits a fresh one on a new engine session](Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md) | Open: the first fix was reverted 14 Dec; 6B-1 is being built |
 | [R-289 / The reveal's GC freeze walked the heap on a visible frame (the frozen count, ~33 ms over an ~816k-object heap, and with `--frame-trace` a heap census before and after, ~0.3 s: a 341-352 ms Visualizer stall at the end of every Settings exit's unpause). The boundary is `gc.freeze()` and the thresholds; count and census at the thaw](Historical_Bugs/R-289_The_Reveal_Freeze_Walked_The_Heap_On_A_Visible_Frame.md) | Fixed 12 Dec |
 | [R-288 / A Studio preset save rebuilt the whole display at the Settings exit (every preset write's outside-store note refused the partial rebuild, though the renewed Visualizer reads the same in-process catalogue a rebuilt one would). Notes say whether the renewal carries them](Historical_Bugs/R-288_A_Studio_Preset_Save_Rebuilt_The_Whole_Display_At_The_Settings_Exit.md) | Fixed 12 Dec |
 | [R-287 / Waveform's first draw read its shader packs and decoded its floor maps on the GUI thread (0.39 s: `_shader_pack` read ~35 files every call, `floor_images` decoded at the send; step 6's reservation started only at activation requests and kept nothing). Prepared once per process on the pool, kept, taken without work](Historical_Bugs/R-287_Waveform_First_Draw_Read_Shader_Packs_And_Decoded_Floor_Maps_On_The_GUI_Thread.md) | Fixed 12 Dec |
@@ -234,4 +247,8 @@ The September 10 Sphere acoustic-admission and cohort-motion incident merges fiv
 
 ## Document ownership
 
-Do not add another index inside `Docs/Historical_Bugs/`. Significant new incident histories must meet the admission bar above and should be linked once here. Put accepted behavior, test-oracle policy and negative controls into their existing topic-specific guides; [Guardrails](Guardrails.md) routes to the right owner. R-240 has operator-verified cached-history recovery, with live unlock and playtime fallback awaiting validation; all other source-change work is owned elsewhere.
+Do not add another index inside `Docs/Historical_Bugs/`. Significant new incident histories must meet the admission bar
+above and should be linked once here. Put accepted behavior, test-oracle policy and negative controls into their
+existing topic-specific guides; [Guardrails](Guardrails.md) routes to the right owner. R-240 has operator-verified
+cached-history recovery, with live unlock and playtime fallback awaiting validation; all other source-change work is
+owned elsewhere.

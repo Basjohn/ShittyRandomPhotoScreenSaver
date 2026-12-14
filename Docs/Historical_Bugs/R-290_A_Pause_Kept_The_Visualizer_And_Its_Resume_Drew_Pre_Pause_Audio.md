@@ -1,6 +1,6 @@
 # R-290: A pause kept the Visualizer, and its resume's first frame carried pre-pause audio
 
-Status: Fixed 14 Dec.
+Status: Open. The first fix (below) landed and was reverted 14 Dec; the fix being built is 6B-1.
 
 ## Symptom
 
@@ -27,6 +27,12 @@ before the pause, because no post-resume audio existed yet. The latency check cl
 `stale_source` only after a media playback edge, so the park's gap was reported as `severity=high`.
 
 ## Fix
+
+Superseded 14 Dec: the fix below was reverted (its code and tests; `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`
+decision 2 keeps it as the withdrawn form, with the reason). The cause above stands. The fix being built is 6B-1
+(decision 2, operator 14 Dec): a pause parks the Visualizer, frozen and visible, and ends its engine session; every
+pause's end rebuilds it on a fresh session with a gentle fade (`Soak_Followups.md`, the plan box). As first built:
+
 
 `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` decision 2 (operator, 14 Dec: "All pauses release visualizer
 resources (keeping the still frame capture of it)" and "Auto-pauses rebuild the visualizer to prevent first frame

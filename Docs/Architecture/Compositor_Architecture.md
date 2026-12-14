@@ -340,13 +340,10 @@ older ones. No timer, polling or environment flag.
   destination once (`cancel_current`) and suspends `QuickFramePacer` demand (`power_suspended`, independent of the
   visibility pause, so neither can restart the other's frames); a run admitted while off finishes on its own deadline
   timer without frames;
-- Visualizer: released (operator, 14 Dec; this supersedes the warm park, which held the drawn owner until power on).
-  `QuickDisplayVisualizerOwner.set_display_power(False)` first parks the sole logical runtime (its thread blocks on an
-  event with no timeout; the call returns once no step is in flight), drops the unread publication and releases the
-  owner's engine reference (the last one stops capture and analysis). The park request lives on the
-  `VisualizerRuntimeController`, so a runtime started while off (activation, restart) starts parked; then the owner
-  retires and every display's native route closes, with no still (nothing is drawn while off). No Visualizer is admitted
-  while off;
+- Visualizer: `QuickDisplayVisualizerOwner.set_display_power(False)` parks the sole logical runtime (its thread blocks
+  on an event with no timeout; the call returns once no step is in flight), drops the unread publication and releases
+  the owner's engine reference (the last one stops capture and analysis). The park request lives on the
+  `VisualizerRuntimeController`, so a runtime started while off (activation, restart) starts parked;
 - Clock: `GlobalClockTicker` stops, so no 1 Hz frame of the whole scene (heavy Visualizer included) is rendered.
 
 **Keeps running:** windows stay shown and bound (wake input must reach them; hiding would expose the desktop and churn
@@ -370,21 +367,18 @@ of that design); the rest
 of the transactional live Settings milestone keeps its place after M4,
 Theme Studio and the post-Concrete-Rain phase.
 
-**On resumes:** a fresh Visualizer is admitted unless a pause holds (14 Dec, operator: a proper generation, never a
-first frame from pre-off audio); nothing of the pre-off owner survives. The warm re-entry it replaced is the park
-reasons' contract still, reached by neither display power nor a pause since: the engine reference and capture return,
-`arm_reentry_fresh_frame_fence` keeps a retained pre-off audio frame from being the first reactive result,
-`rebase_logical_clocks_after_park` resets every logical last-step clock (tick state plus each mode state's
-`rebase_clock()`) so the first resumed step integrates no parked gap while all simulation state stays warm, and the
-runtime resumes on a fresh deadline sequence (the parked interval is not counted as skipped deadlines). The clock ticks
-at once, then every second; rotation restarts from a full interval (a fresh hold, never a catch-up). Pure wall-time
-functions (Auto Rotate pose, shader time) simply read the current time.
+**On resumes:** the engine reference and capture return, `arm_reentry_fresh_frame_fence` keeps a retained pre-off
+audio frame from being the first reactive result, `rebase_logical_clocks_after_park` resets every logical last-step
+clock (tick state plus each mode state's `rebase_clock()`) so the first resumed step integrates no parked gap while all
+simulation state stays warm, and the runtime resumes on a fresh deadline sequence (the parked interval is not counted as
+skipped deadlines). The clock ticks at once, then every second; rotation restarts from a full interval (a fresh hold,
+never a catch-up). Pure wall-time functions (Auto Rotate pose, shader time) simply read the current time.
 
 **Interactions.** A generation built while off (topology rebuild, a Settings rebuild) inherits the state: new units
-suspend their pacer, no Visualizer is admitted until power on (before 14 Dec its owner parked before `start`), and
-`engine.start()` leaves rotation waiting. The Settings exit's renewal admits no Visualizer while off or paused; the
-displays' return or the pause's end does (`tests/test_settings_exit_renewal.py`). Exit while off retires normally
-(`stop()` releases a parked loop). Dashboard (windowed) and the secure-desktop run use the same engine path.
+suspend their pacer, the Visualizer owner parks before `start`, and `engine.start()` leaves rotation waiting. The
+Settings exit's renewal does the same for the owners it admits into the kept generation: a renewed Visualizer owner
+inherits the power park and stays parked until power on (`tests/test_settings_exit_renewal.py`). Exit while off retires
+normally (`stop()` releases a parked loop). Dashboard (windowed) and the secure-desktop run use the same engine path.
 
 **Limit.** Windows exposes the console (session) display state, not per-monitor power. A monitor switched off at its own
 button over DisplayPort usually leaves the topology and already pauses through binding loss; an HDMI panel switched off
