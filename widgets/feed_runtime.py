@@ -60,6 +60,9 @@ class _SourceState:
     # A persisted failure backoff is a floor, never pulled early to share a
     # wake-up with other sources.
     due_is_backoff: bool = False
+    # An orchestration failure's retry floor (``_complete``). Recomputing the same result's due time keeps it; the
+    # next real result clears it.
+    failure_hold_until: float = 0.0
     artwork_attempted_at: float | None = None
     # Leading stories covered by the last artwork job (see _artwork_limit).
     artwork_item_limit: int = 0
@@ -847,7 +850,8 @@ class _FeedFamilyOwner:
                              failure=failure, changed=False) if previous is not None else FeedRefreshResult(
                                  "unavailable", None, FeedHealth(), failure=failure)
             if not artwork_only:
-                state.due_at = max(self._now() + 60.0, state.due_at if state.due_is_backoff else 0.0)
+                state.failure_hold_until = self._now() + 60.0
+                state.due_at = max(state.failure_hold_until, state.due_at if state.due_is_backoff else 0.0)
             state.presentation_settled = True
             if result.snapshot is not None:
                 state.artwork_attempted_at = result.snapshot.fetched_at
@@ -879,6 +883,7 @@ class _FeedFamilyOwner:
                 else:
                     state.artwork_attempted_at = None
             if not terminal and not artwork_only:
+                state.failure_hold_until = 0.0
                 self._update_due(state, result)
 
             # Settlement belongs to the whole source bundle, not each callback.
@@ -943,20 +948,17 @@ class _FeedFamilyOwner:
             state.due_at = now
             return
         success = health.last_success_at
-        if success is not None:
-            if float(success) + state.refresh_minutes * 60.0 <= now:
-                # A whole interval has passed (a resume, an old cache at start): catch up at once. The refresh's
-                # own success then lands this source on its slot, so the catch-up train dissolves in one interval.
-                state.due_at = now
-            else:
-                state.due_at = max(now, self._slot_due(state, float(success)))
-            return
-        # Cache-first startup with no accepted snapshot must proceed directly to
-        # one bounded network refresh. Real network/parse failures are persisted
-        # by FeedSource with an explicit backoff_until above, so immediate here
-        # cannot spin and avoids leaving a brand-new feed blank for one whole
-        # refresh interval.
-        state.due_at = now
+        if success is not None and float(success) + state.refresh_minutes * 60.0 > now:
+            due = max(now, self._slot_due(state, float(success)))
+        else:
+            # A whole interval has passed (a resume, an old cache at start): catch up at once. The refresh's own
+            # success then lands this source on its slot, so the catch-up train dissolves in one interval.
+            # Cache-first startup with no accepted snapshot must proceed directly to one bounded network refresh.
+            # Real network/parse failures are persisted by FeedSource with an explicit backoff_until above, so
+            # immediate here cannot spin and avoids leaving a brand-new feed blank for one whole refresh interval.
+            due = now
+        # An orchestration failure's hold outlives a recomputation (an activation edge's respread, a cadence change).
+        state.due_at = max(due, state.failure_hold_until)
 
     def _log_refresh(self, state: _SourceState, previous: object, result: FeedRefreshResult,
                      publish_ms: float) -> None:

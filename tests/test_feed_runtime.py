@@ -880,6 +880,46 @@ def test_each_network_refresh_logs_one_line_naming_its_source_and_new_stories(mo
     lease.retire()
 
 
+def test_a_failed_refresh_keeps_its_hold_when_another_source_joins(monkeypatch):
+    # Audit, 14 Dec: a failed refresh holds its source for a minute, but an activation edge (another source joining)
+    # re-derived every settled source's slot and dropped the hold, so the failed source was due again at once.
+    class _Failing(_Source):
+        def refresh(self, *, force=False):
+            self.refresh_calls += 1
+            raise RuntimeError("worker crashed")
+
+    now = time.time()
+    failing, fresh = _Failing(_result(now - 3 * 3600.0)), _Source(_result(now))
+    sources = {"failing.example": failing, "fresh.example": fresh}
+
+    def source_for(_owner, state):
+        state.source = sources[state.spec.url.split("/")[2]]
+        return state.source
+
+    monkeypatch.setattr(feed_runtime._FeedFamilyOwner, "_source_for", source_for)
+    manager, leases = _Manager(), []
+    for slot, host in (("feeds_custom_1", "failing.example"), ("feeds_custom_2", "fresh.example")):
+        config = CustomFeedConfig.from_mapping(slot, {"enabled": True, "name": host,
+                                                      "feed_url": f"https://{host}/feed.xml"})
+        lease = FeedRuntimeLease(
+            config=FeedRuntimeConfig.from_custom(config, 15), generation=51, manager=manager,
+            ui_dispatch=lambda fn: fn(), schedule=lambda _ms, _fn: (lambda: None), task_priority=0,
+        )
+        lease.attach_consumer(_Consumer(51))
+        leases.append(lease)
+    assert leases[0].start()
+    owner = leases[0]._owner
+    state = next(iter(owner._states.values()))
+    assert failing.refresh_calls == 1 and state.last_result.failure == "worker_failed"
+    held = state.due_at
+    assert held >= now + 59.0
+    assert leases[1].start()                           # the activation edge: the family's sources change
+    assert leases[1]._owner is owner and len(owner._slot_keys) == 2
+    assert state.due_at == held and failing.refresh_calls == 1
+    for lease in leases:
+        lease.retire()
+
+
 def test_the_refresh_gate_logs_its_waits_and_resumes_only_at_debug(caplog):
     import logging
 

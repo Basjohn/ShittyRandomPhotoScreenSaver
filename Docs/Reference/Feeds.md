@@ -78,11 +78,13 @@ work or row publication.
 or GUI dispatch as a terminal outcome, retaining last-good stories/local artwork and provider health. Infrastructure
 failure never becomes a fabricated successful refresh or persisted provider backoff. Cache failure still answers NEWS
 cache admission and family startup; optional artwork failure settles that attempt without pulling healthy text
-acquisition earlier. Cancellation retains provider health and cannot publish a canceled generation. Each completion is
-source/token fenced; duplicate or late callbacks cannot close a newer transport/bundle or release its gate claim.
-Consumer exceptions are loud and isolated so other leases and terminal accounting still complete. Dispatch recovery uses
-the canonical GUI owner once; if no legal dispatcher remains, the gate closes and retirement owns cleanup, with no
-publication/transition callback on IO.
+acquisition earlier. A failed refresh or cache attempt holds its source for one minute before it retries (no persisted
+backoff, no spin); re-deriving its slot when the family's sources change, or its cadence, keeps that hold (audit, 14
+Dec). Cancellation retains provider health and cannot publish a canceled generation. Each completion is source/token
+fenced; duplicate or late callbacks cannot close a newer transport/bundle or release its gate claim. Consumer exceptions
+are loud and isolated so other leases and terminal accounting still complete. Dispatch recovery uses the canonical GUI
+owner once; if no legal dispatcher remains, the gate closes and retirement owns cleanup, with no publication/transition
+callback on IO.
 
 Busy starts at accepted manual intent, including family/gate/backoff queue time. NEWS stages every selected publisher's
 intent before admission; settlement includes queued intent even when no usable stories exist. A source's

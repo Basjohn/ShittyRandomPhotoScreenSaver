@@ -104,9 +104,11 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   the 10-minute deadline fires in the dark and runs a 2.4 s reveal. Fix: gate both on `_display_power_on` and call
   `_sync_paused_move()` from `set_display_power`. Test: a power-off disarms the deadline and cancels a running move;
   power-on rearms it.
-- [ ] **`_respread_slots` drops a failure's 60 s hold (confirmed by reading).** After an orchestration failure
-  `due_at = max(now + 60, ...)` without `_update_due`; an activation edge then recomputes it to now or a slot. Fix:
-  keep the later of the hold and the slot. Test: a held source keeps its hold across an activation edge.
+- [~] **`_respread_slots` drops a failure's 60 s hold (confirmed by reading; fixed 14 Dec,
+  `test_a_failed_refresh_keeps_its_hold_when_another_source_joins`, Feeds.md's terminal outcomes).** After an
+  orchestration failure `due_at = max(now + 60, ...)` without `_update_due`; an activation edge then recomputes it to
+  now or a slot. Fix: keep the later of the hold and the slot. Test: a held source keeps its hold across an activation
+  edge.
 - [ ] **Serial-less screen keys carry geometry (plausible).** `get_screen_signature` keys a display with no EDID serial
   by geometry, and the unit keeps the key from its creation, so a survivor whose geometry shifts reads as lost and a
   display back elsewhere never clears `auto_display`. Fix: compare keys without the `geom:` part in
