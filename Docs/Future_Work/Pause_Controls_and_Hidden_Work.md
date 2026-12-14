@@ -312,7 +312,9 @@ frame-time jitter never flips it. The frames between return at once. A working t
       to 104 render-thread ms a second. At speed 10: process 27.4 to 17.7 %, render thread 17.9 to 8.2 %; Float-only
       time 56 to 30 frames a second (63 to 37 render ms a second); a paused crossfade 163 to 107 frames a second.
       Machine-wide GPU use was 38-48 % in every run (other load; 2.2-2.8 GHz). The crossfade's remaining frames are the
-      pacer's own transition demand, which mixed refresh rates keep as it is (R-86).
+      pacer's own transition demand, which mixed refresh rates keep as it is (R-86). Float's whole paused cost at Motion
+      Trail 10 (14 Dec, `performance/pause_memory/20261214_float_off` against `_float_trail10`, the usage sampler over
+      14 paused samples): CPU 4.5 to 8.2 %, dedicated VRAM +15 MB, main-process private memory unchanged.
 
 16. **PAUSED moves (burn-in; operator, 13 Dec: "move to a different screen quadrant every 10 minutes or so"; opt-in,
     operator 14 Dec; landed 14 Dec, the operator's acceptance pending).**

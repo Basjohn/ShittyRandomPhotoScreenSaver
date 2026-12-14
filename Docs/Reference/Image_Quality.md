@@ -38,13 +38,18 @@ The one-way bridge is `core/settings/resample_filter_input_compat.py`.
 `rendering/image_decode.py` owns three rules both workers and both quality paths share.
 
 - **The cap (operator, 13 Dec).** A source whose decode would take more than 512 MB (width x height x 4 bytes) is
-  refused unless the reduction below fits it. `configure_qt_decode_cap()` sets Qt's allocation limit to the same
-  value: `main.py` calls it at start, and `decode_qimage` calls it before every Qt decode, so an image worker loads
-  Qt's GUI library only when it first decodes with Qt (an idle worker stays Qt-GUI-free,
-  `tests/test_visualizer_engine_frozen_spawn.py`). The workers had kept Qt's 256 MB default while
-  the main process allowed 1 GB, so the soak's 9919x6985 photo (264 MB) failed in the worker. The cap is a ceiling
-  per decode, not a reservation, and the main process decodes no wallpapers (feed images are right-sized with Pillow
-  on download), so its lower ceiling changes nothing there.
+  refused unless the reduction below fits it. `configure_qt_decode_cap()` sets Qt's allocation limit to the same value:
+  `main.py` calls it at start, and `decode_qimage` calls it before every Qt decode, so an image worker loads Qt's GUI
+  library only when it first decodes with Qt (an idle worker stays Qt-GUI-free,
+  `tests/test_visualizer_engine_frozen_spawn.py`). The workers had kept Qt's 256 MB default while the main process
+  allowed 1 GB, so the soak's 9919x6985 photo (264 MB) failed in the worker. The cap is a ceiling per decode, not a
+  reservation, and the main process decodes no wallpapers (feed images are right-sized with Pillow on download), so its
+  lower ceiling changes nothing there. History (traced 14 Dec): the 1 GB came in 8 Nov 2025 (`b1a0bbc91`), when the main
+  process decoded wallpapers, to fix "Large image fallbacks (Qt limit too low)": it let large photos through, it guarded
+  no memory. The workers' 256 MB was never chosen: no commit set a limit there, and they inherited Qt's default when
+  decoding moved to them, which brought that same failure back. No bug record credits either ceiling with preventing
+  anything. The operator's second soak (14 Dec) held about 370 MB more main-process private memory while paused than the
+  first; that was the Visualizer's drawn frame, not the cap (`Soak_Followups.md`, section 7).
 - **Only an oversized JPEG decodes reduced.** A source that fits the cap decodes whole, as before. Reducing every
   large JPEG that still covers its display was measured and rejected (13 Dec, the six library JPEGs a 4K fill could
   halve): the default Smooth path kept 0.50-1.03 of the whole decode's sharpness (Laplacian variance), Lanczos

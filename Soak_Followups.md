@@ -10,9 +10,10 @@ the whole project"). When every box is done, fold each durable rule into its own
 
 - No new recurring work: no polling, no loops, no raw timers. A single-shot deadline only where it is armed by an
   event and exists only while its state holds.
-- RAM stays where it is (steady state 1.58 GB active; while paused the first soak's main process held 721 MB resident,
-  1200 MB private (1311 MB with its workers) and 551 MB dedicated VRAM; corrected 14 Dec: the 720 MB recorded here was
-  the resident set, not private memory). Image quality does not drop.
+- RAM stays where it is. Both soaks ran at about 1570 MB main-process private and 875 MB dedicated VRAM; a pause after
+  running holds that (the Visualizer's drawn frame stays under PAUSED), while a generation born paused holds about 1200
+  MB and 551 MB (the Visualizer never drew; section 7). Corrected 14 Dec: the paused figure recorded here (720 MB, the
+  first soak's resident set) came from a born-paused generation. Image quality does not drop.
 - Before and after figures for anything on a shared path, relative and with conditions written down.
 - Docs first: the owner doc changes before the code. Focused tests, then the relevant set
   (`python tests/run_chunked.py --chunks 8 --jobs 2 --log <paths>`); the full chunked suite only once these boxes are
@@ -171,15 +172,14 @@ The operator's overnight soak of `75666ae20` (`logs/evidence_chest/logs75666ae20
 pause on the TV with PAUSED Float at Motion Trail 10, 172 paused crossfades, no errors, faults, hangs or stalls while
 paused.
 
-- [ ] **Paused memory rose since the first soak.** Medians while paused (first soak 09:00-13:00, second 09:00-14:00,
-  the same TV): main process private 1200 to 1570 MB, resident 721 to 839 MB, dedicated VRAM 551 to 852 MB; the image
-  workers' private memory 111 to 116 MB (resident 28 to 45 MB each). Flat all night in both runs: a higher level, not
-  a leak. Operator, 14 Dec, on the decode caps `903593ad0` changed: "The 1GB and 256mb caps existed for good reason";
-  restoring them is the operator's call. The figures do not point at the caps: a cap is a per-decode limit that holds
-  no memory, the workers (which take the 512 MB cap in place of Qt's 256 MB) barely moved, and the main process's
-  limit went down (1 GB to 512 MB) while it decodes only icons, artwork and feed images. What differs between the
-  runs: Float with Motion Trail 10 (new since the first soak), how the pause began (a monitor's power-off against
-  idle) and the 13-14 Dec commits. Test: hidden D1 runs on display 1, frozen profile, paused by AUTO-PAUSE, reading
-  main-process private memory and dedicated VRAM from the usage log; first Float off against Motion Trail 10 (one
-  variable); if Float is not it, the same paused run at `65ceb852ed` against `75666ae20` in a worktree, then halving
-  the commits between.
+- [~] **Paused memory rose since the first soak: attributed 14 Dec, no regression.** Medians while paused: main process
+  private 1200 to 1570 MB, dedicated VRAM 551 to 852 MB, image workers 111 to 116 MB. The first soak's long pause began
+  when the MSI's removal (05:12:47) rebuilt the saver: the new generation was born paused, so its Visualizer never drew.
+  The operator's resume at 14:02:40 took it from 1202 to 1568 MB private and 558 to 877 MB VRAM, the second soak's
+  level. The second soak paused after running, and an idle pause holds the Visualizer's drawn frame under PAUSED by
+  design (`quick_display_visualizer_owner.py`: only display power drops it). Not Float: the hidden A/B
+  (`performance/pause_memory/20261214_float_off` against `_float_trail10`, frozen profile, the TV, paused at 1 min, 14
+  samples each) gave main private 960 against 953 MB, VRAM 556 against 571 MB, CPU 4.5 against 8.2 %. Not the decode
+  caps (operator, 14 Dec: "The 1GB and 256mb caps existed for good reason"): a cap holds no memory, the workers barely
+  moved, and their history shows no protective role (`Docs/Reference/Image_Quality.md`, Decoding). Awaiting the
+  operator's acceptance; on it, this box leaves.
