@@ -895,6 +895,94 @@ def test_display_manager_menu_routes_one_quick_custom_owner(qt_app) -> None:
         qt_app.processEvents()
 
 
+def _menu_offers(unit, action_id: str) -> bool:
+    return any(entry["actionId"] == action_id for entry in unit.runtime.context_menu_model.entries)
+
+
+@pytest.mark.parametrize("pre_fix", [False, "no_close", "cancel_refuses"])
+@pytest.mark.parametrize("phase", ["idle", "fading_out"])
+@pytest.mark.parametrize("edge", ["auto_idle", "user", "displays_off"])
+def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refuse_it_until_the_end(
+        qt_app, monkeypatch, edge, phase, pre_fix) -> None:
+    """Pause_Controls_and_Hidden_Work.md decision 2 (operator, 14 Dec: "Pause cancels edit", "No Edit while paused").
+
+    The real manager, Edit session, pause owner and menu: the pause (or the displays going off) cancels the open Edit
+    through its own Cancel before the Visualizer's park, nothing saved and the moved widget back at its saved place,
+    also while a Visualizer mode change is under way (Cancel alone refuses then). While paused or dark the menu offers
+    no Edit row, the Edit request and a direct gesture are refused; the pause's end offers Edit again. Negative
+    controls: without the close the pause leaves Edit open; with Cancel's activation refusal kept, a pause during a
+    mode change leaves it open."""
+    from engine.pause_owner import PAUSE_AUTO_IDLE, PAUSE_USER
+    from tests._display_manager_doubles import bound_pause_owner
+
+    widgets = _clock_widgets()
+    settings = _Settings(widgets)
+    unit, factory = _clock_unit(qt_app, widgets, generation=816)
+    manager = DisplayManager(settings_manager=settings, runtime_generation=816)
+    manager.displays = [unit]
+    owner = manager._quick_custom_layout_owner
+    events: list[str] = []
+    if pre_fix == "no_close":
+        monkeypatch.setattr(DisplayManager, "_close_edit_for_pause", lambda self, what: None)
+    if pre_fix == "cancel_refuses":
+        real_cancel = QuickCustomLayoutOwner.cancel
+        monkeypatch.setattr(QuickCustomLayoutOwner, "cancel", lambda self, *, closing=False: real_cancel(self))
+    real_visualizer_pause = DisplayManager._apply_visualizer_pause
+    monkeypatch.setattr(DisplayManager, "_apply_visualizer_pause", lambda self, state: (
+        events.append("edit open at the park" if owner.is_active else "park"), real_visualizer_pause(self, state))[1])
+    gestures: list[str] = []
+    monkeypatch.setattr(owner, "begin_direct_visualizer_gesture", lambda: gestures.append("begin") or False)
+    pause = bound_pause_owner(manager)
+    try:
+        assert manager._handle_quick_context_action(unit, "edit_layout", "") is True
+        assert owner.is_active is True
+        session = owner.session
+        item = session.items()[0]
+        saved_rect = QRect(item.current_global_rect)
+        moved = QRect(saved_rect)
+        moved.translate(40, 30)
+        item.set_geometry(moved, size_payload={"font_size": 64})
+        session.notify_item_changed(item)
+        # A Visualizer mode change under way: Edit's own Cancel refuses then (its hidden target is not coherent).
+        activation = SimpleNamespace(_mode_transition_phase=phase)
+        monkeypatch.setattr(owner, "_visualizer_provider", lambda: (activation, None))
+        if phase != "idle":
+            assert owner.cancel() is False and owner.is_active is True
+
+        if edge == "displays_off":
+            pause.set_display_power(False, generation=1)
+        else:
+            pause.set_reason(PAUSE_AUTO_IDLE if edge == "auto_idle" else PAUSE_USER, True)
+
+        if pre_fix == "no_close" or (pre_fix == "cancel_refuses" and phase != "idle"):
+            assert owner.is_active is True                  # the negative control: Edit stays open through the park
+            assert events[-1:] == ["edit open at the park"]
+            return
+        assert owner.is_active is False and owner.session is None
+        assert events[-1:] == ["park"]                      # closed before the Visualizer parked
+        assert item.current_global_rect == saved_rect       # the baseline restored, nothing saved
+        assert settings.save_calls == 0 and settings.widgets == widgets
+        assert not _menu_offers(unit, "edit_layout")
+        assert manager._handle_quick_context_action(unit, "edit_layout", "") is False   # refused: nothing opens
+        assert owner.is_active is False
+        assert manager._begin_quick_visualizer_gesture() is False and gestures == []
+
+        if edge == "displays_off":
+            pause.set_display_power(True, generation=2)
+        else:
+            pause.set_reason(PAUSE_AUTO_IDLE if edge == "auto_idle" else PAUSE_USER, False)
+        assert _menu_offers(unit, "edit_layout")
+        assert manager._begin_quick_visualizer_gesture() is False and gestures == ["begin"]
+        assert manager._handle_quick_context_action(unit, "edit_layout", "") is True
+        assert owner.is_active is True
+    finally:
+        manager.displays = []
+        manager.retire_runtime()
+        unit.retire()
+        factory.deleteLater()
+        qt_app.processEvents()
+
+
 def test_disable_only_ordinary_presence_change_can_live_commit_without_reload() -> None:
     def _item(model: str, *, current_enabled: bool, removed: bool = False):
         return SimpleNamespace(

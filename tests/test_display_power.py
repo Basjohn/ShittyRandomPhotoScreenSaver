@@ -394,6 +394,15 @@ def test_the_settings_session_park_is_warm_released_and_resumed_fenced_and_rebas
                      lambda owner: owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False), ends_session=False)
 
 
+def _idle_layout_owner():
+    """A real ``QuickCustomLayoutOwner`` with no session open (the edge's Edit close, ``_close_edit_for_pause``, finds
+    nothing to cancel; its own behaviour is ``test_qtquick_custom_layout_owner.py``'s)."""
+    from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
+
+    return QuickCustomLayoutOwner(settings_manager=None, participants_provider=lambda: (),
+                                  visualizer_provider=lambda: (None, None), reload_request=lambda _kind: None)
+
+
 def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
     from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
@@ -408,11 +417,13 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
     manager = bare_display_manager(
         _retired=False, displays=[unit, SimpleNamespace()], _display_power_on=True, _display_power_generation=0,
         _quick_visualizer_owner=visualizer_owner_double(
-            None, set_display_power=lambda on: calls.append(("owner", on))))
+            None, set_display_power=lambda on: calls.append(("owner", on))),
+        _quick_custom_layout_owner=_idle_layout_owner(),
+        _refresh_all_quick_context_menus=lambda: calls.append(("menus",)))     # no Edit row while dark
     assert DisplayManager.set_display_power(manager, False, generation=2) == 1
-    assert calls == [("runtime", False), ("owner", False)] and manager.display_power_on is False
+    assert calls == [("runtime", False), ("owner", False), ("menus",)] and manager.display_power_on is False
     assert DisplayManager.set_display_power(manager, True, generation=1) == 0   # stale edge
-    assert calls == [("runtime", False), ("owner", False)] and manager.display_power_on is False
+    assert calls == [("runtime", False), ("owner", False), ("menus",)] and manager.display_power_on is False
 
 
 def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypatch):
@@ -488,7 +499,9 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
 
     try:            # from the logical runtime's start: a failing setup must still stop its thread (else the run hangs)
         manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_owner=owner,
-                                       _display_power_on=True, _display_power_generation=0)
+                                       _display_power_on=True, _display_power_generation=0,
+                                       _quick_custom_layout_owner=_idle_layout_owner(),
+                                       _refresh_all_quick_context_menus=lambda: None)
         engine = ScreensaverEngine.__new__(ScreensaverEngine)
         engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager
         engine.pause_owner = bound_pause_owner(manager)

@@ -109,12 +109,14 @@ class _Rig:
         "_start_fullscreen_overlay_edit", "_save_quick_custom_layout", "cancel_custom_layout_session",
         "_fullscreen_edit_holds_draft", "_handle_quick_context_action", "_refresh_quick_context_menu",
         "_quick_context_transition_state", "_interaction_mode_enabled", "_route_hover_edit_glyph",
+        "_layout_edit_refused",
     )
 
     def __init__(self, qt_app, display, settings, *, view_index: int = 1, plain: bool = False) -> None:
         """``plain``: the Visualizer's display is a second real clock display too (no expanded card drawn), for the
         global ordinary Edit both displays join."""
         from engine.display_manager import DisplayManager
+        from engine.pause_owner import PauseState
         from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
         from tests.test_qtquick_custom_layout_owner import _clock_unit
         from widgets.spotify_visualizer.expanded_display_coordinator import (
@@ -162,7 +164,8 @@ class _Rig:
         host = SimpleNamespace(
             _quick_custom_layout_owner=self.owner, _quick_visualizer_unit=self.view,
             _quick_visualizer_owner=self.visualizer, settings_manager=settings, displays=list(self.units),
-            _retired=False, authored_calls=[], published=[], settings_emits=[])
+            _retired=False, authored_calls=[], published=[], settings_emits=[],
+            _pause_state=PauseState(), _display_power_on=True)      # running: Edit is admitted
         host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
         host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
         host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))

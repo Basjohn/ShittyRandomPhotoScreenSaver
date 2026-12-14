@@ -149,10 +149,15 @@ read of 11 Dec (file:line); recheck each before you build on it.
      displays' return rebuilds it from hidden unless a pause holds.
    - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused"): the shortcut does nothing and the
      context menu offers no Edit Widget Layout. Settings' open ends an open Edit first through Edit's own Cancel. A
-     pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park (operator,
-     14 Dec: "Pause cancels edit"), closing it as the teardown does (the saved layout restored), also during a
-     Visualizer mode change, whose activation the pause's rebuild renews. Withdrawn 14 Dec: an auto-pause that left
-     Edit open and released the Visualizer at Edit's end (the lead's choice; it left a warm resume on that path).
+     pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park (operator, 14
+     Dec: "Pause cancels edit"), closing it as the teardown does (the saved layout restored), also during a Visualizer
+     mode change, whose activation the pause's rebuild renews. As built (14 Dec): `DisplayManager._close_edit_for_pause`
+     runs Edit's own Cancel at the paused edge and at the displays' off edge, before the Visualizer parks
+     (`QuickCustomLayoutOwner.cancel(closing=True)` admits it during an activation, as the terminal `retire` does).
+     Nothing is saved: a direct gesture (Alt drag or wheel, hover Rotate) is cancelled, not committed, and Fullscreen
+     Edit's draft is discarded. While paused or dark, Edit and direct gestures are refused (`_layout_edit_refused`), and
+     the menus are refreshed at each pause edge. Withdrawn 14 Dec: an auto-pause that left Edit open and released the
+     Visualizer at Edit's end (the lead's choice; it left a warm resume on that path).
 3. **The fullscreen Visualizer's cover uses the same edge** for the covered display.
    - Every family that ticks or animates binds a cover handler.
    - A provider whose only consumers are covered suspends its cadence and refreshes once when uncovered.

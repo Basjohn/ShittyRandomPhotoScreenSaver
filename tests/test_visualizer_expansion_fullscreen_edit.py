@@ -577,6 +577,7 @@ class _VisualizerOwner:
 def _manager_host(display, settings):
     """A display manager stand-in carrying the real Edit entry, Save/Cancel and context-menu routes."""
     from engine.display_manager import DisplayManager
+    from engine.pause_owner import PauseState
     from widgets.spotify_visualizer.expanded_display_coordinator import (
         ExpandedDisplayCoordinator,
         ExpandedDisplayServices,
@@ -586,7 +587,8 @@ def _manager_host(display, settings):
     visualizer = _VisualizerOwner()
     host = SimpleNamespace(
         _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, settings_manager=settings,
-        authored_calls=[], menu_refreshes=[], published=[], settings_emits=[])
+        authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
+        _pause_state=PauseState(), _display_power_on=True)      # running: Edit is admitted
     host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
     host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
     host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))
@@ -596,7 +598,8 @@ def _manager_host(display, settings):
     host._publish_expanded_overlays = lambda: host.published.append(1)
     host.settings_requested = SimpleNamespace(emit=lambda: host.settings_emits.append(1))
     for name in ("_start_quick_custom_layout_session", "_start_fullscreen_overlay_edit", "_save_quick_custom_layout",
-                 "cancel_custom_layout_session", "_fullscreen_edit_holds_draft", "_handle_quick_context_action"):
+                 "cancel_custom_layout_session", "_fullscreen_edit_holds_draft", "_handle_quick_context_action",
+                 "_layout_edit_refused"):
         setattr(host, name, getattr(DisplayManager, name).__get__(host))
     host._expanded_display_coordinator = ExpandedDisplayCoordinator(ExpandedDisplayServices(
         admitted_owner=lambda: visualizer,

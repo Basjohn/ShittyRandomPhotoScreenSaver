@@ -816,7 +816,13 @@ class QuickCustomLayoutOwner:
             self.clear_child_content_extent(previous)
         self._selected_child_edit_item = selected
 
-    def cancel(self) -> bool:
+    def cancel(self, *, closing: bool = False) -> bool:
+        """Restore the saved baseline and close the session (Edit's, or a direct gesture's): nothing is saved.
+
+        ``closing``: a pause or the displays going off closes the session whatever the Visualizer is doing
+        (Pause_Controls_and_Hidden_Work.md decision 2), as the terminal ``retire`` does. The Visualizer's session ends
+        at that park (6B-1), so no hidden target is left to project through, and its renewal re-places it at the
+        restored layout."""
         if not self._active or self._session is None:
             return False
         # Cancel cannot project the saved baseline through a renderer whose
@@ -824,7 +830,7 @@ class QuickCustomLayoutOwner:
         # session in place until the existing activation completion edge.
         owner, _unit = self._visualizer_provider()
         phase = getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle"
-        if phase != "idle":
+        if phase != "idle" and not closing:
             logger.warning(
                 "[CUSTOM_LAYOUT] Refused Cancel during Visualizer activation "
                 "phase=%s; session remains active", phase,

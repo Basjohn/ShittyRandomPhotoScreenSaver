@@ -1528,7 +1528,9 @@ class DisplayManager(QObject):
         owner = self._quick_custom_layout_owner
         if owner.is_direct:
             return True
-        if owner.is_active or _takeover_blocks_layout(self):
+        if owner.is_active or _takeover_blocks_layout(self) or self._layout_edit_refused():
+            # Paused or dark: the Visualizer's session is ended (6B-1), so a gesture's Save would refuse until the
+            # pause's end; the pause closes any open one (``_close_edit_for_pause``).
             return False
         self._set_quick_authored_layout_enabled(False, restore_base=False)
         try:
@@ -2390,7 +2392,7 @@ class DisplayManager(QObject):
             # Per display (plan 1B.1): a display the open Edit does not edit offers Edit Layout (entering Edit there
             # edits it), never the other session's Save/Cancel.
             edit_mode_active=_edit_open_on(self, unit),
-            layout_actions_available=self._quick_custom_layout_owner.can_start(),
+            layout_actions_available=self._quick_custom_layout_owner.can_start() and not self._layout_edit_refused(),
             # Fullscreen Edit (M3c): Settings waits for its unsaved draft (Save or Cancel first); the overlays have
             # no authored layout to reset to.
             settings_available=not _fullscreen_draft_pending(self),
@@ -3518,6 +3520,11 @@ class DisplayManager(QObject):
         session's own Save or Cancel (never discarded or saved implicitly).
         """
 
+        if self._layout_edit_refused():
+            # No Edit while paused or with the displays off (operator, 14 Dec; Pause_Controls_and_Hidden_Work.md
+            # decision 2): the pause closes Edit (``_close_edit_for_pause``), and the menus offer no Edit row.
+            logger.info("[CUSTOM_LAYOUT] Edit refused: %s", "paused" if self._pause_state.paused else "displays off")
+            return False
         layout = self._quick_custom_layout_owner
         if layout.is_direct:
             self._finish_quick_visualizer_gesture()
@@ -3616,11 +3623,12 @@ class DisplayManager(QObject):
                 self._publish_expanded_overlays()
         return saved
 
-    def cancel_custom_layout_session(self) -> bool:
-        """Cancel CUSTOM and restore authored layout only when globally eligible."""
+    def cancel_custom_layout_session(self, *, closing: bool = False) -> bool:
+        """Cancel CUSTOM and restore authored layout only when globally eligible. ``closing``: the pause's close
+        (``_close_edit_for_pause``; ``QuickCustomLayoutOwner.cancel``)."""
 
         fullscreen = _fullscreen_edit_open(self)
-        cancelled = self._quick_custom_layout_owner.cancel()
+        cancelled = self._quick_custom_layout_owner.cancel(closing=closing)
         if cancelled:
             # Fullscreen Edit never quiesced the authored layout, so there is nothing to restore there.
             if not fullscreen and self._authored_layout_allowed_by_settings():
@@ -3632,6 +3640,22 @@ class DisplayManager(QObject):
                 # The overlays return to the committed value (the pre-Edit geometry, exactly).
                 self._publish_expanded_overlays()
         return cancelled
+
+    def _layout_edit_refused(self) -> bool:
+        """No Edit or direct Visualizer gesture while paused (any reason) or with the displays off."""
+        return bool(self._pause_state.paused) or not self._display_power_on
+
+    def _close_edit_for_pause(self, what: str) -> None:
+        """A pause or the displays going off cancels an open Edit or direct gesture before the Visualizer parks
+        (operator, 14 Dec: "the pause cancelling edit"; Pause_Controls_and_Hidden_Work.md decision 2): its own Cancel,
+        nothing saved (Fullscreen Edit's draft included), also during a Visualizer activation, which the park ends
+        (``QuickCustomLayoutOwner.cancel(closing=True)``)."""
+        if self._retired or not self._quick_custom_layout_owner.is_active:
+            return
+        if self.cancel_custom_layout_session(closing=True):
+            logger.info("[CUSTOM_LAYOUT] Edit cancelled: %s", what)
+        else:
+            logger.warning("[CUSTOM_LAYOUT] Edit could not be cancelled: %s", what)
 
     def _save_layout_slot(self, slot_id: str) -> bool:
         """Persist one source-free layout slot through SettingsManager."""
@@ -3817,6 +3841,8 @@ class DisplayManager(QObject):
         self._display_power_on = on
         if self._retired:
             return 0
+        if not on:
+            self._close_edit_for_pause("displays off")       # before the park, as a pause's
         changed = 0
         for unit in tuple(self.displays):
             if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
@@ -3833,6 +3859,10 @@ class DisplayManager(QObject):
             except Exception:
                 logger.exception("[DISPLAY_POWER] Visualizer power edge failed")
         self._sync_paused_move()        # dark displays get no burn-in moves (decision 16)
+        try:
+            self._refresh_all_quick_context_menus()     # no Edit while dark: the menus' Edit row
+        except Exception:
+            logger.exception("[DISPLAY_POWER] Context menu refresh failed on=%s", on)
         logger.info("[DISPLAY_POWER] Displays %s applied generation=%d consumers_changed=%d",
                     "ON" if on else "OFF", generation, changed)
         return changed
@@ -3939,6 +3969,7 @@ class DisplayManager(QObject):
         self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
         if not self._retired:
             if paused:
+                self._close_edit_for_pause("paused")             # before the park
                 self._cancel_settings_exit_fade_out(restore=True)
                 self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
                 opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
@@ -3952,6 +3983,10 @@ class DisplayManager(QObject):
                         setter(paused)
                     except Exception:
                         logger.exception("[PAUSE] Widget work edge failed screen=%s", unit.screen_index)
+            try:
+                self._refresh_all_quick_context_menus()     # no Edit while paused: the menus' Edit row
+            except Exception:
+                logger.exception("[PAUSE] Context menu refresh failed paused=%s", paused)
         logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",
                     ",".join(sorted(state.reasons)) or "-")
         return self._apply_visualizer_pause(state)

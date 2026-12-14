@@ -259,10 +259,13 @@ paused.
      and the close's renewal replaces the owner on the kept helper (one helper across both Settings sessions in
      `logsb27fcd8b78.zip`). In process: the park ends the engine's session (`BeatEngine.end_session`, re-added) and the
      resume binds its new activation (to verify).
-  4. Pause cancels Edit: Edit refused while paused (re-added); a pause or display power off cancels an open Edit or
-     direct gesture before the park. During a mode change Cancel refuses today: the pause closes Edit as the
-     teardown does (restore the saved layout and close), safe because the resume renews the activation at the
-     committed layout (to verify: the parked owner re-places its held frame at the restored layout).
+  4. [~] Built 14 Dec (as built: `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5, Edit). Pause cancels
+     Edit: Edit refused while paused (re-added); a pause or display power off cancels an open Edit or direct gesture
+     before the park. During a mode change Cancel refuses today: the pause closes Edit as the teardown does (restore the
+     saved layout and close), safe because the resume renews the activation at the committed layout (to verify: the
+     parked owner re-places its held frame at the restored layout). Side defect (14 Dec, not built): the hover Edit
+     glyphs (close, restore, lock, the transfer arrows, the expanded view's Rotate) still show while paused or dark, and
+     their click now does nothing (each opens Edit, which is refused); hiding them there is a new scene projection.
   5. Withdrawn with step 0. Only if step 0 shows it pays: ABI 64, the held item frees its content and keeps its target
      (GitHub build). A freed content can no longer redraw the held frame after a layout change.
   6. Tests with negative controls, the related set, hidden D1 runs (idle pause and resume with the clip: no
