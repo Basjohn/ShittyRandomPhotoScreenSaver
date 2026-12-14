@@ -2,18 +2,21 @@
 saver pauses itself, through the one pause owner (``engine.pause_owner``), on one of three triggers. Default OFF.
 
 * ``auto_time``: N minutes after the saver started;
-* ``auto_idle``: N minutes without input movement; movement clears it again (decision 12);
+* ``auto_idle``: N minutes without activity on the PC (decision 18); it holds until a manual resume, which restarts
+  the idle clock (decision 12, revised 13 Dec);
 * ``auto_display``: a display disconnecting, on the reconcile's ``screenRemoved`` and topology-loss edges.
 
 The two time triggers share ONE single-shot deadline (decision 9: the lead, 12 Dec, because the rotation interval reaches
 3600 s): ``schedule(delay_seconds, callback)`` (the engine's ``ThreadManager.single_shot``, a single-shot ``QTimer``)
 is armed at the nearest pending deadline, ``started + auto_time`` or ``last_move + auto_idle``, only while AUTO-PAUSE and
 at least one time trigger are on, nothing pending has fired, the displays are on and Settings does not hold its pause.
-A move only stamps (one float); when the timer fires it checks, and an idle deadline that has moved on is re-armed to the
-new one, so the cost is at most one wake per idle period. It is disarmed when AUTO-PAUSE or the trigger is switched off,
+A move only stamps (one float); when the timer fires it asks the platform for the PC's idle time (``activity``,
+``core.user_activity.system_idle_seconds``; activity elsewhere, or an app holding the display on, moves the stamp) and
+checks, and an idle deadline that has moved on is re-armed to the new one, so the cost is at most one wake per idle
+period. It is disarmed when AUTO-PAUSE or the trigger is switched off,
 at display power off (re-armed at on), while Settings holds its pause (re-armed at its exit, with the idle stamp taken
 there) and at ``close()``. Nothing is evaluated while off. Each reason is cleared by a manual resume
-(``PauseOwner.manual_resume``); a time trigger fires once per run and an idle trigger re-arms at the next movement.
+(``PauseOwner.manual_resume``); a time trigger fires once per run and an idle trigger re-arms at the resume.
 Settings are read from the store when evaluated, so an edit applies at once. Qt-free; the clock and the scheduler are
 injectable.
 """
@@ -48,11 +51,13 @@ class AutoPause:
         *,
         clock: Callable[[], float] = time.monotonic,
         schedule: Callable[[float, Callable[[], None]], Any] | None = None,
+        activity: Callable[[], float | None] | None = None,
     ) -> None:
         self._owner = owner
         self._read = read
         self._clock = clock
         self._schedule = schedule
+        self._activity = activity       # seconds the PC has been idle, or None; asked at the idle deadline only
         self._started = clock()
         self._begun = False
         self._last_move = self._started
@@ -128,12 +133,14 @@ class AutoPause:
         if not self._may_run():
             return
         now = self._clock()
+        idle_pending = not self._idle_fired and self._on("auto_idle_enabled")
+        if idle_pending and now - self._last_move >= self._seconds("auto_idle_minutes"):
+            self._take_platform_activity(now)
         if not self._time_fired and self._on("auto_time_enabled") and now - self._started >= self._seconds("auto_time_minutes"):
             self._time_fired = True
             logger.info("[AUTO_PAUSE] time trigger")
             self._owner.set_reason(PAUSE_AUTO_TIME, True)
-        if (not self._idle_fired and self._on("auto_idle_enabled")
-                and now - self._last_move >= self._seconds("auto_idle_minutes")):
+        if idle_pending and now - self._last_move >= self._seconds("auto_idle_minutes"):
             self._idle_fired = True
             logger.info("[AUTO_PAUSE] idle trigger")
             self._owner.set_reason(PAUSE_AUTO_IDLE, True)
@@ -143,10 +150,29 @@ class AutoPause:
     def _stamp(self) -> None:
         self._last_move = self._clock()
 
+    def _take_platform_activity(self, now: float) -> None:
+        """At a due idle deadline only: activity elsewhere on the PC (or an app holding the display on) that is newer
+        than the saver's own stamp moves it. No answer, or a failed probe, keeps the stamp."""
+        if self._activity is None:
+            return
+        try:
+            idle = self._activity()
+        except Exception:
+            logger.debug("[AUTO_PAUSE] activity probe failed", exc_info=True)
+            return
+        if idle is not None:
+            self._last_move = max(self._last_move, now - max(0.0, float(idle)))
+
     def _on_reason_edge(self, reason: str, active: bool) -> None:
         """The owner's edges: Settings' pause holding disarms the deadline; its clearing stamps the idle clock (input
-        inside the dialog never reached the saver) and re-arms; the displays' power does the same without the stamp."""
-        if reason == PAUSE_SETTINGS_SESSION:
+        inside the dialog never reached the saver) and re-arms; the displays' power does the same without the stamp.
+        The idle reason clearing (a manual resume, or the trigger switched off) restarts the idle clock and re-arms."""
+        if reason == PAUSE_AUTO_IDLE:
+            if not active and self._idle_fired:
+                self._idle_fired = False
+                self._stamp()
+                self.rearm()
+        elif reason == PAUSE_SETTINGS_SESSION:
             if not active:
                 self._stamp()
             self.rearm()
@@ -154,13 +180,9 @@ class AutoPause:
             self.rearm()
 
     def note_move(self) -> None:
-        """One input move: the idle stamp, nothing else, unless an idle pause holds: movement ends that condition
-        (decision 12), the reason clears through the owner and the idle deadline arms again."""
+        """One input move: the idle stamp, nothing else. An idle pause holds until a manual resume (decision 12, revised
+        by the operator, 13 Dec)."""
         self._stamp()
-        if self._idle_fired:
-            self._idle_fired = False
-            self._owner.set_reason(PAUSE_AUTO_IDLE, False)
-            self.rearm()
 
     _OFF_CLEARS = {
         "auto_enabled": (PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY),

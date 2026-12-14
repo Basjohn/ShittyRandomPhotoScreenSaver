@@ -290,11 +290,13 @@ class ScreensaverEngine(QObject):
         self.pause_owner = PauseOwner()
         self._settings_bridge = None        # (signal, slot) of the store's change connection, kept to disconnect at cleanup
         # AUTO-PAUSE (13.6): its three triggers enter through the owner; the settings manager is read when evaluated.
+        from core.user_activity import system_idle_seconds
         from engine.auto_pause import AutoPause
 
         self.auto_pause = AutoPause(
             self.pause_owner, lambda key: self.settings_manager.get(key),
             schedule=self._schedule_auto_pause_deadline,
+            activity=system_idle_seconds,       # the PC's own idle time, asked at the idle deadline (decision 18)
         )
         # The application-service tier (core.application_services): created in
         # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,

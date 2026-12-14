@@ -174,9 +174,10 @@ read of 11 Dec (file:line); recheck each before you build on it.
      the displays are on and Settings does not hold its pause. It is disarmed when AUTO-PAUSE or the trigger is
      switched off, at display power off (re-armed at on), while Settings holds its pause (re-armed at its exit, with
      the idle stamp taken there) and at cleanup. There is no rotation-tick check: one path.
-   - Idle input uses a monotonic stamp per move, the cursor controller's pattern without its Halo condition. A move only
-     stamps and never re-arms; when the timer fires it checks, and an idle deadline that has moved on is re-armed to the
-     new one, so the cost is at most one wake per idle period.
+   - Idle input uses a monotonic stamp per move, the cursor controller's pattern without its Halo condition, and at the
+     deadline the PC's own last activity (decision 18). A move only stamps and never re-arms; when the timer fires it
+     checks, and an idle deadline that has moved on is re-armed to the new one, so the cost is at most one wake per idle
+     period.
    - A display disconnection is the `screenRemoved` or topology-loss edge of the reconcile, which is Qt's own and
      works on Linux.
    - When AUTO-PAUSE is off nothing is evaluated.
@@ -212,9 +213,10 @@ read of 11 Dec (file:line); recheck each before you build on it.
       Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
 12. **What ends each AUTO-PAUSE reason (lead, 12 Dec, revisitable).**
-    - `auto_idle` is the condition "N minutes without input movement", so input movement ends it: the same input edge
-      that stamps the idle time clears the reason through the owner (no timer, no poll). It then re-arms for the next
-      idle period. A `user` pause beside it stays.
+    - `auto_idle` holds until a manual resume (operator, 13 Dec, revising the lead's 12 Dec rule that input movement
+      ended it). Movement only stamps the idle clock; the resume clears the reason and restarts the idle clock there
+      (the owner's edge, `PauseOwner.observe`), so the next idle period pauses again. A "Resume On Movement" option is
+      not built unless the operator asks. A `user` pause beside it stays.
     - `auto_time` holds until a manual resume (decision 11); movement never clears it.
     - `auto_display` holds until a manual resume; a display coming back does not clear it.
 
@@ -327,6 +329,25 @@ read of 11 Dec (file:line); recheck each before you build on it.
       input); the scene's signal through the real manager (a user and an auto pause resume, the Settings pause
       stays).
 
+
+18. **Idle counts activity anywhere on the PC (Soak_Followups.md; landed 14 Dec, the operator's acceptance pending).**
+    - Why: the idle clock saw only movement over the saver's own windows, so a person working on another display, or
+      playing with a controller, was idle to SRPSS.
+    - What: at the idle deadline (decision 9), and only then, the platform says how long the user has been idle
+      (`core.user_activity.system_idle_seconds`). On Windows that is the session's last keyboard or mouse input
+      (`GetLastInputInfo`), or none while any app holds the display on (the display flag of
+      `CallNtPowerInformation(SystemExecutionState)`; games and video players hold it, which covers controller play).
+      Newer activity moves the idle stamp and the deadline re-arms from it. The saver-window movement stamp stays: the
+      newer of the two counts.
+    - SRPSS never holds a display request itself (a static test guards it); `tools/visualizer_live_check.py` and
+      `tools/display_control.py` do, so runs under them never idle-pause.
+    - Other platforms: an explicit inert path (no answer), keeping the saver-window stamp until they get their own probe
+      (Current_Plan, Linux compatibility).
+    - Cost: two system calls (about 10 us) per idle deadline; nothing runs between deadlines.
+    - Proof: `tests/test_auto_pause.py` with an injected probe (activity elsewhere moves the deadline, a held display
+      keeps it moving, no answer keeps the stamp, a failing probe changes nothing, no probe call before the deadline),
+      the Windows probe itself (a held display reads as active) and the static guard.
+
 ## 4. Proof
 
 - **Resource effect.** Measured on the hidden harnesses, before and after, with no visible windows on D0:
@@ -377,14 +398,15 @@ read of 11 Dec (file:line); recheck each before you build on it.
   its sink (`attach_pause_owner`). Space on the display manager (`_route_space`) resumes and is consumed while one of
   those reasons holds, else it is media Play/Pause; it never starts a pause.
 - **AUTO-PAUSE** (13.6, decision 9; `engine/auto_pause.py`, default OFF, `accessibility.pause.auto_*`): three triggers
-  enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last input movement,
-  both on one single-shot deadline (below); `auto_display`: a display disconnecting, on `DisplayManager.display_lost`
-  (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float per move (`pointer_moved`, from
-  the runtime input's move handler). With the master switch off nothing is armed and nothing is evaluated. The settings
-  are read when evaluated (a live edit applies at once, group `AUTO_PAUSE_READ`). The time trigger fires once per run;
-  the idle trigger is cleared by the next input move and re-arms (decision 12); neither re-pauses after a manual resume.
-  What ends each reason: `auto_idle` movement, `auto_time` and `auto_display` only a manual resume (decisions 11 and
-  12). The pause reads its keys from the store directly, as the other Accessibility readers do (`_apply_quick_dimming`,
+  enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last activity on the PC
+  (decision 18), both on one single-shot deadline (below); `auto_display`: a display disconnecting, on
+  `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float
+  per move (`pointer_moved`, from the runtime input's move handler). With the master switch off nothing is armed and
+  nothing is evaluated. The settings are read when evaluated (a live edit applies at once, group `AUTO_PAUSE_READ`). The
+  time trigger fires once per run and does not re-pause after a manual resume; the idle trigger holds until a manual
+  resume, which restarts the idle clock (decision 12). What ends each reason: only a manual resume (decisions 11 and
+  12); `manual_resume` reports each reason it clears to the owner's observers, as `set_reason` does. The pause reads its
+  keys from the store directly, as the other Accessibility readers do (`_apply_quick_dimming`,
   `_apply_quick_pixel_shift`): the `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's
   resumers, this box wires Space; the context menu's Pause row and the overlay glyph are their own boxes. The two time
   triggers run on one single-shot deadline (decision 9). The rotation timer keeps running while paused (decision 2) and

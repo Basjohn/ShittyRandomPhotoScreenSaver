@@ -28,17 +28,10 @@ the whole project"). When every box is done, fold each durable rule into its own
 
 ## 3. Idle pause
 
-- [ ] **Idle counts activity anywhere on the PC.** At the existing idle deadline, ask the platform for the user's
-  last activity: on Windows the last keyboard or mouse input (`GetLastInputInfo`, 0.8 us) and whether any app holds
-  the display on (`CallNtPowerInformation(SystemExecutionState)` display flag, 7.5 us; games and video players hold
-  it, which covers controller play). If either is newer, re-arm from it. Other platforms keep the saver-window
-  movement stamp until they get their own probe. SRPSS must never hold a display request itself (the
-  `tools/visualizer_live_check.py` tool does, so runs under it never idle-pause). Tests: unit tests with an injected
-  probe; nothing runs between deadlines.
-- [ ] **Idle pause holds until a manual resume (operator, 13 Dec).** Movement no longer clears it (revises decision
-  12 in `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`). Space, a click on PAUSED, and later the context menu
-  resume it; the idle clock restarts at the resume. A "Resume On Movement" option is not built unless the operator
-  asks. Test: movement leaves the idle pause; a manual resume clears it and re-arms.
+- [~] **Idle counts activity anywhere on the PC.** Landed 14 Dec as decision 18 of
+  `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. Awaiting the operator's acceptance; on it, this box leaves.
+- [~] **Idle pause holds until a manual resume (operator, 13 Dec).** Landed 14 Dec as decision 12's revision (the
+  same doc); the idle clock restarts at the resume. Awaiting the operator's acceptance; on it, this box leaves.
 
 ## 4. Display loss
 

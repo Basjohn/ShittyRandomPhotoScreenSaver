@@ -1,6 +1,7 @@
-"""AUTO-PAUSE (Current_Plan 13.6; design decisions 9, 11, 12): three triggers through the one pause owner, default OFF,
-the time triggers on ONE single-shot deadline (armed only while needed), nothing evaluated while off. An injected clock,
-an injected scheduler and injected edges prove each trigger; no real N-minute run."""
+"""AUTO-PAUSE (Current_Plan 13.6; design decisions 9, 11, 12, 18): three triggers through the one pause owner, default
+OFF, the time triggers on ONE single-shot deadline (armed only while needed), nothing evaluated while off. An injected
+clock, an injected scheduler, an injected PC activity probe and injected edges prove each trigger; no real N-minute
+run."""
 from __future__ import annotations
 
 import pytest
@@ -36,7 +37,7 @@ class _Rig:
     """The AutoPause on a manual clock and a manual single-shot scheduler: ``tick(minutes)`` moves time and fires the
     deadlines that fall due, in order, exactly as the one timer would (no rotation tick exists any more)."""
 
-    def __init__(self, *, schedule_fires: bool = True, **values) -> None:
+    def __init__(self, *, schedule_fires: bool = True, activity=None, **values) -> None:
         self.now = 1000.0
         self.reads: list[str] = []
         self.arms: list[float] = []
@@ -46,7 +47,8 @@ class _Rig:
         self.values.update(values)
         self.owner = PauseOwner()
         self.owner.bind(_Sink())
-        self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now, schedule=self._schedule)
+        self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now, schedule=self._schedule,
+                              activity=activity)
         self.auto.begin_run()
 
     def _schedule(self, seconds: float, callback):
@@ -111,7 +113,7 @@ def test_negative_control_time_trigger_off_never_fires():
     assert PAUSE_AUTO_TIME not in rig.owner.reasons
 
 
-def test_idle_trigger_counts_from_the_last_move_and_rearms_on_the_next():
+def test_idle_trigger_counts_from_the_last_move_and_restarts_at_the_resume():
     rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
     rig.tick(6)
     rig.auto.note_move()                                                    # the stamp, per move
@@ -119,24 +121,41 @@ def test_idle_trigger_counts_from_the_last_move_and_rearms_on_the_next():
     assert PAUSE_AUTO_IDLE not in rig.owner.reasons                         # 9.5 minutes since the move
     rig.tick(0.6)
     assert PAUSE_AUTO_IDLE in rig.owner.reasons
-    rig.owner.manual_resume()
     rig.tick(30)
-    assert PAUSE_AUTO_IDLE not in rig.owner.reasons                         # no move yet: no re-pause
-    rig.auto.note_move()
-    rig.tick(10.5)
-    assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # a move re-armed it
+    rig.owner.manual_resume()                                               # the idle clock restarts here
+    rig.tick(9.9)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    rig.tick(0.2)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # one idle period after the resume
 
 
-def test_movement_ends_an_idle_pause_and_leaves_a_user_pause_beside_it():
+def test_movement_leaves_an_idle_pause_and_a_manual_resume_clears_and_rearms_it():
+    """Operator, 13 Dec: the idle pause holds until someone resumes it (decision 12 revised)."""
     rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
     rig.tick(11)
     rig.owner.set_reason("user", True)
     assert PAUSE_AUTO_IDLE in rig.owner.reasons
     rig.auto.note_move()                                                    # input returns
-    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
-    assert "user" in rig.owner.reasons                                      # the user's own pause stays
+    rig.tick(30)
+    rig.auto.note_move()
+    assert {PAUSE_AUTO_IDLE, "user"} <= rig.owner.reasons                   # movement resumes nothing
+    rig.owner.manual_resume()
+    assert rig.owner.reasons == frozenset()
+    rig.tick(10.1)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # re-armed at the resume
+
+
+def test_switching_idle_off_and_on_again_arms_it_again():
+    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10)
     rig.tick(11)
-    assert PAUSE_AUTO_IDLE in rig.owner.reasons                             # re-armed: the next idle period pauses again
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+    rig.values["auto_idle_enabled"] = False
+    rig.auto.on_setting_changed("accessibility.pause.auto_idle_enabled", False)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    rig.values["auto_idle_enabled"] = True
+    rig.auto.on_setting_changed("accessibility.pause.auto_idle_enabled", True)
+    rig.tick(10.1)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
 
 
 def test_negative_control_movement_does_not_clear_auto_time_or_auto_display():
@@ -174,16 +193,151 @@ def test_the_settings_are_read_when_evaluated_so_an_edit_applies_at_once():
     assert PAUSE_AUTO_TIME in rig.owner.reasons
 
 
-def test_a_manual_resume_clears_every_auto_reason_and_the_triggers_stay_quiet():
+def test_a_manual_resume_clears_every_auto_reason_time_and_display_stay_quiet_and_idle_restarts():
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_idle_enabled=True, auto_display_enabled=True,
-               auto_time_minutes=1, auto_idle_minutes=1)
-    rig.tick(2)
+               auto_time_minutes=1, auto_idle_minutes=10)
+    rig.tick(11)
     rig.auto.on_display_lost()
     assert {PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons
     rig.owner.manual_resume()
     assert rig.owner.reasons == frozenset()
+    rig.tick(9.9)
+    assert rig.owner.reasons == frozenset()                                 # the time trigger fired once per run
+    rig.tick(0.2)
+    assert rig.owner.reasons == {PAUSE_AUTO_IDLE}                           # the idle clock ran from the resume
+
+
+def test_a_manual_resume_reports_each_cleared_reason_to_the_observers():
+    owner = PauseOwner()
+    owner.bind(_Sink())
+    edges = []
+    owner.observe(lambda reason, active: edges.append((reason, active)))
+    for reason in ("user", PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, "settings_session"):
+        owner.set_reason(reason, True)
+    edges.clear()
+    owner.manual_resume()
+    assert edges == [(PAUSE_AUTO_IDLE, False), (PAUSE_AUTO_TIME, False), ("user", False)]   # never Settings'
+    owner.manual_resume()
+    assert len(edges) == 3                                                  # nothing held: no edge
+
+
+# ------------------------------------------------------------------------ activity anywhere on the PC (decision 18)
+class _Pc:
+    """The platform's answer: seconds since the PC's last activity, from the rig's clock (``None``: no answer)."""
+
+    def __init__(self) -> None:
+        self.rig = None
+        self.last: float | None = None
+        self.calls = 0
+        self.display_held = False
+        self.fails = False
+
+    def __call__(self):
+        self.calls += 1
+        if self.fails:
+            raise OSError("probe failed")
+        if self.display_held:
+            return 0.0
+        return None if self.last is None else self.rig.now - self.last
+
+
+def _pc_rig(**values):
+    pc = _Pc()
+    rig = _Rig(activity=pc, auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=10, **values)
+    pc.rig = rig
+    pc.last = rig.now
+    return rig, pc
+
+
+def test_activity_elsewhere_on_the_pc_moves_the_idle_deadline():
+    rig, pc = _pc_rig()
+    rig.tick(7)
+    pc.last = rig.now                                                       # typing on another display
+    rig.tick(3.1)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons and pc.calls == 1       # asked once, at the deadline
+    rig.tick(6.8)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    rig.tick(0.2)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons and pc.calls == 2           # ten minutes after that activity
+
+
+def test_an_app_holding_the_display_on_keeps_the_idle_pause_away_with_one_wake_per_period():
+    rig, pc = _pc_rig()
+    pc.display_held = True                                                  # a game or a video
+    rig.tick(60.5)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    assert pc.calls == 6 and len(rig.arms) == 7                             # begin_run's arm and one per period
+    pc.display_held = False
+    rig.tick(10)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+
+
+def test_no_answer_or_a_failing_probe_keeps_the_saver_stamp():
+    for configure in (lambda pc: setattr(pc, "last", None), lambda pc: setattr(pc, "fails", True)):
+        rig, pc = _pc_rig()
+        configure(pc)
+        rig.tick(10.1)
+        assert PAUSE_AUTO_IDLE in rig.owner.reasons and pc.calls == 1
+
+
+def test_older_pc_activity_never_moves_the_stamp_back():
+    rig, pc = _pc_rig()
+    pc.last = rig.now - 3600.0                                              # an hour old: the saver's own move is newer
     rig.tick(5)
-    assert rig.owner.reasons == frozenset()
+    rig.auto.note_move()
+    rig.tick(9.9)
+    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
+    rig.tick(0.2)
+    assert PAUSE_AUTO_IDLE in rig.owner.reasons
+
+
+def test_the_probe_is_asked_only_at_a_due_idle_deadline():
+    rig, pc = _pc_rig(auto_time_enabled=True, auto_time_minutes=3)
+    for _ in range(9):
+        rig.tick(1)
+        rig.auto.note_move()                                                # moves never ask
+    assert PAUSE_AUTO_TIME in rig.owner.reasons and pc.calls == 0           # the time trigger's deadline never asks
+    idle_off, idle_pc = _pc_rig(auto_time_enabled=True, auto_time_minutes=3)
+    idle_off.values["auto_idle_enabled"] = False
+    idle_off.tick(30)
+    assert idle_pc.calls == 0
+
+
+def test_the_windows_probe_reads_a_held_display_as_activity():
+    import ctypes
+    import math
+    import os
+
+    if os.name != "nt":
+        pytest.skip("the Windows probe")
+    from core import user_activity
+
+    idle = user_activity.system_idle_seconds()
+    assert idle is not None and math.isfinite(idle) and idle >= 0.0
+    es_continuous = 0x80000000
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.SetThreadExecutionState.restype = ctypes.c_uint
+    kernel32.SetThreadExecutionState(es_continuous | user_activity.ES_DISPLAY_REQUIRED)
+    try:
+        assert user_activity.system_idle_seconds() == 0.0
+    finally:
+        kernel32.SetThreadExecutionState(es_continuous)
+
+
+def test_srpss_never_holds_a_display_request_itself():
+    """Decision 18: a request SRPSS held would read as activity and the idle pause could never fire. Only tools hold
+    one (tools/visualizer_live_check.py, tools/display_control.py)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    product = [root / name for name in ("main.py", "main_dashboard.py", "main_diagnostic.py", "versioning.py")]
+    for folder in ("core", "engine", "rendering", "ui", "widgets", "sources", "utils", "utilities", "helpers",
+                   "weather"):
+        product.extend((root / folder).rglob("*.py"))
+    holds = ("SetThreadExecutionState", "PowerSetRequest", "PowerCreateRequest")
+    found = [f"{path.relative_to(root)}: {token}" for path in product if path.is_file()
+             for token in holds if token in path.read_text(encoding="utf-8", errors="replace")]
+    assert found == []
 
 
 # ------------------------------------------------------------------------------ the injected display edges

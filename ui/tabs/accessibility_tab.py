@@ -265,9 +265,9 @@ class AccessibilityTab(QWidget):
     _PAUSE_TIPS = {
         "auto_enabled": "Lets the saver pause itself on the triggers below. Off by default; nothing is checked while off.",
         "auto_time_enabled": "Pauses once, this long after the saver started. Space resumes it, and it stays resumed for the run.",
-        "auto_time_minutes": "Minutes after the saver starts. Checked on the picture rotation, so it can be late by one interval.",
-        "auto_idle_enabled": "Pauses after a period with no mouse movement; moving the mouse resumes it. Time spent in Settings does not count.",
-        "auto_idle_minutes": "Minutes without mouse movement. Checked on the picture rotation, so it can be late by one interval.",
+        "auto_time_minutes": "Minutes after the saver starts.",
+        "auto_idle_enabled": "Pauses after a period with no keyboard or mouse use anywhere on the PC (a game or video keeping the display on counts as use), and stays paused until you resume it. Time spent in Settings does not count.",
+        "auto_idle_minutes": "Minutes without keyboard or mouse use on the PC.",
         "auto_display_enabled": "Pauses when a monitor disconnects, so nothing runs on a changed layout. Space resumes it.",
         "border_enabled": "Draws a rounded border around the PAUSED label.",
         "border_scale_with_resolution": "Keeps the border the same apparent thickness on every display: 6 px at 1080, 8 at 1440, 12 at 2160.",

@@ -86,8 +86,9 @@ class PauseOwner:
         self._observers: list = []                   # callbacks (reason, active) after a reason edge
 
     def observe(self, callback) -> None:
-        """Register ``callback(reason, active)``, called after every reason edge ``set_reason`` makes (AUTO-PAUSE stamps its
-        idle clock at Settings' exit this way). The owner outlives generations; so do its observers."""
+        """Register ``callback(reason, active)``, called after every reason edge ``set_reason`` or ``manual_resume``
+        makes (AUTO-PAUSE restarts its idle clock at Settings' exit and at a manual resume this way). The owner outlives
+        generations; so do its observers."""
         if callback not in self._observers:
             self._observers.append(callback)
 
@@ -162,6 +163,9 @@ class PauseOwner:
         self._state = replace(self._state, reasons=self._state.reasons - held)
         logger.info("[PAUSE] manual resume cleared=%s reasons=%s", ",".join(sorted(held)),
                     ",".join(sorted(self._state.reasons)) or "-")
+        for reason in sorted(held):         # one edge for the sink; each cleared reason for the observers
+            for callback in tuple(self._observers):
+                self._notify(callback, reason, False)
         self._apply()
         return True
 
