@@ -470,10 +470,23 @@ frame-time jitter never flips it. The frames between return at once. A working t
   park, the readied PAUSED fade the session starts, and the timings are unchanged. A rebuild close clears it after
   the old generation unbinds, so the new generation starts unpaused.
 - **The paused edge** (`apply_pause_state`):
-  - the Visualizer owner's `paused` park reason (`VisualizerHostBinding.apply_paused`; an owner built while paused
-    starts parked). As built before 14 Dec: the release with a still that replaced it (R-290 as first built) was
-    reverted on 14 Dec (decision 2's withdrawn form); 6B-1's session end and rebuild are being built
-    (`Soak_Followups.md`, the plan box);
+  - the Visualizer owner's park reasons (`VisualizerHostBinding.apply_paused`; an owner built while paused starts
+    parked): `settings_session` for the Settings session's pause, `paused` for every other reason. 6B-1, built 14 Dec
+    and awaiting acceptance (`quick_display_visualizer_owner.py`, `SESSION_ENDING_PARK_REASONS`):
+    - `paused` and `display_power` end the session. The first of them (`_end_session_for_park`) keeps the newest frame
+      on screen, frozen (nothing while the displays are off, A7-L3), and begins the recovery phase: no mode or preset
+      request is admitted while paused, and its deadline is armed only at the renewal. On the engine worker the link
+      retires (`VIS_STOP`: capture, compute lane and mapping released, the helper exits with its last lease) with the
+      frame completion's wallpaper; in process the logical side parks and `BeatEngine.end_session` resets the analysis
+      with a new activation.
+    - The session stays ended while any reason holds. The last reason's end renews it (`_renew_session`): on the worker
+      a new session is configured and started (never counted as a failure), in process the logical side unparks on the
+      engine's new activation. The held frame fades out on the new session's own frames, then the new session fades in
+      (0.25 s each, a mode change's half); with nothing held it is revealed from hidden.
+    - `settings_session` and `covered` park warm (`_apply_park`): the session is kept, and the Settings close's
+      presentation renewal replaces the owner on the kept helper.
+    - Tests: `tests/test_visualizer_pause_session_renewal.py` (the real owner on both paths, negative controls),
+      `tests/test_settings_session_l1.py` (the composition), `tests/test_display_power.py`;
   - the PAUSED fade (started at once for every reason but the session's open);
   - every display's `QuickSceneController.set_ordinary_widgets_paused`, which joins the Expanded cover in the ordinary
     host's one suspension edge (`work_suspended` = covered or paused; nothing is hidden by a pause);

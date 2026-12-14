@@ -183,6 +183,8 @@ class LatestStateMailbox:
         # ``_consumed`` is the newest revision the GUI took (a bank is reused only after it).
         self._geometry: Any = None
         self._consumed = 0
+        # The newest publication a take handed out, as the engine worker's reader keeps it (``last_taken``).
+        self._last_taken: Optional[LogicalPublication] = None
 
     def _geometry_for(self, state: Any) -> Any:
         """The in-process arena, made once a frame carries drift families (no work for any other mode)."""
@@ -303,6 +305,7 @@ class LatestStateMailbox:
             self._publication = None
             if publication is not None:
                 self._consumed = publication.revision
+                self._last_taken = publication
             return publication
 
     def take_for_generation(self, generation: int) -> Optional[LogicalPublication]:
@@ -320,7 +323,15 @@ class LatestStateMailbox:
                 self._publication = None
                 return None
             self._publication = None
+            self._last_taken = publication
             return publication
+
+    @property
+    def last_taken(self) -> Optional[LogicalPublication]:
+        """The newest publication a take handed out, or None: the owner holds it while a parked session is renewed
+        (Pause_Controls_and_Hidden_Work.md decision 2, 6B-1), as the engine worker's reader's."""
+        with self._lock:
+            return self._last_taken
 
     @property
     def revision(self) -> int:

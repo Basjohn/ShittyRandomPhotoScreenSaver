@@ -17,6 +17,11 @@ import pytest
 
 from tests.test_visualizer_owner_engine_worker import _InProcessSupervisor, _Log, _pump
 from tools.visualizer_replay import owner_worker_gate as gate
+from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
+
+#: The warm park, the one parking edge sent to the worker's session (6B-1: a pause and the displays' power end the
+#: session instead, ``_end_session_for_park``): the Settings session's.
+PARK = PARK_REASON_SETTINGS_SESSION
 
 #: One frame at 60 Hz: the GUI-thread bound for any control edge (slice 5.5's gate).
 FRAME_S = 1.0 / 60.0
@@ -151,7 +156,7 @@ def test_a_full_wake_pipe_never_blocks_the_worker_tick(monkeypatch):
 @pytest.mark.qt
 def test_control_edges_never_wait_on_a_hung_worker_and_the_heartbeat_ends_it(qt_app, pcm):
     # A7-M4: a hung-but-alive worker (its process suspended) answers nothing; every edge returns within one frame
-    # (sent, never awaited: Media's play edge, display power, a 30-step view drag, a mode request), and the
+    # (sent, never awaited: Media's play edge, the warm park, a 30-step view drag, a mode request), and the
     # supervisor's heartbeat (bounded: a few missed beats, then the stop's bound and termination) ends the worker,
     # which fails the session by an event: the owner reconfigures once onto a fresh worker and recovers there.
     # Before 5.5 the first edge blocked the GUI for the edge timeout (measured: 21.9 s with the production heartbeat).
@@ -175,8 +180,8 @@ def test_control_edges_never_wait_on_a_hung_worker_and_the_heartbeat_ends_it(qt_
             try:
                 controller = owner.controller
                 _timed(times, "set_playing", lambda: owner.set_playing(False))
-                _timed(times, "set_display_power", lambda: owner.set_display_power(False))
-                _timed(times, "set_display_power", lambda: owner.set_display_power(True))
+                _timed(times, "set_park_reason", lambda: owner.set_park_reason(PARK, True))
+                _timed(times, "set_park_reason", lambda: owner.set_park_reason(PARK, False))
                 for step in range(30):
                     _timed(times, "view", lambda s=step: controller.set_custom_viewport_override(
                         (800.0 + s, 400.0), {"spectrum": 0}))
@@ -565,16 +570,17 @@ def test_a_replacement_that_fails_before_it_starts_leaves_the_in_process_identit
 @pytest.mark.qt
 @pytest.mark.parametrize("pre_fix", (False, True))
 def test_a_failure_while_parked_presents_no_pre_park_frame_at_the_unpark(qt_app, pcm, monkeypatch, pre_fix):
-    # A7-L3: the session fails while the displays are off; nothing pre-park is held, so at the unpark the replacement
-    # reveals from hidden and the hours-old frame is never presented. Negative control (the pre-fix hold, which ignored
-    # display power): the pre-park frame is presented again after the unpark.
+    # A7-L3: the session fails while parked warm (the Settings session's park: since 6B-1 the displays' power ends the
+    # session itself); nothing pre-park is held, so at the unpark the replacement reveals from hidden and the old frame
+    # is never presented. Negative control (the pre-fix hold, which ignored the park): the pre-park frame is presented
+    # again after the unpark.
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
     if pre_fix:
-        def old_hold(self, link):
+        def old_hold(self, mailbox):
             if self._worker_recovery is not None or self._recovery_held is not None:
                 return
-            held = link.mailbox.last_taken if link.mailbox is not None else None
+            held = mailbox.last_taken if mailbox is not None else None
             if held is not None:
                 self._recovery_held = (held, float(self._mode_transition_fade))
 
@@ -592,13 +598,13 @@ def test_a_failure_while_parked_presents_no_pre_park_frame_at_the_unpark(qt_app,
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
         _pump(rig, 1.6)
-        owner.set_display_power(False)
+        owner.set_park_reason(PARK, True)
         rig.settle()
         pre_park = owner._worker.mailbox.last_taken.state
         _fail_session_behind_the_owners_back(stand_in)
         _pump(rig, 0.5)
         mark = len(rig.published)
-        owner.set_display_power(True)
+        owner.set_park_reason(PARK, False)
         _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "idle" and owner._worker is not None)
         assert owner._mode_transition_phase == "idle"
         shown_again = any(logical is pre_park for logical in rig.published[mark:])
@@ -630,7 +636,7 @@ def test_the_worker_path_logs_playback_edges_and_logs_a_park_only_once_applied(q
             raise RuntimeError("the park failed")
 
         monkeypatch.setattr(EngineSession, "set_display_power", refuse)
-        owner.set_display_power(False)
+        owner.set_park_reason(PARK, True)            # the warm park: its edge is the session's display power
         rig.settle()
         assert not any("Visualizer parked" in message for _level, message in log.records), log.records
     finally:
@@ -673,7 +679,7 @@ def test_a_park_reply_that_lands_after_the_unpark_never_clears_the_reader(qt_app
             clear()
 
         mailbox.clear = recording_clear
-        assert owner.set_display_power(False) and owner.set_display_power(True)   # both sent before either reply
+        assert owner.set_park_reason(PARK, True) and owner.set_park_reason(PARK, False)  # both sent before a reply
         rig.settle()
         assert cleared_while_on == ([True] if pre_fix else []), cleared_while_on
     finally:

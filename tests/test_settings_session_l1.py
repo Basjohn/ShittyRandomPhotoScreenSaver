@@ -16,23 +16,30 @@ from widgets.spotify_visualizer.quick_display_visualizer_owner import (
     PARK_REASON_COVERED,
     PARK_REASON_DISPLAY_POWER,
     PARK_REASON_PAUSED,
+    PARK_REASON_SETTINGS_SESSION,
     PARK_REASONS,
+    SESSION_ENDING_PARK_REASONS,
 )
 
-REASONS = (PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER, PARK_REASON_COVERED)
+REASONS = (PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER, PARK_REASON_COVERED, PARK_REASON_SETTINGS_SESSION)
 
 
 def _parked(owner) -> bool:
     return not owner.display_power_on
 
 
-def test_the_reasons_are_exactly_the_three_ruled_ones():
-    assert set(PARK_REASONS) == {"paused", "display_power", "covered"}
+def test_the_reasons_are_exactly_the_ruled_ones_and_the_pauses_and_power_end_the_session():
+    # 6B-1 (Pause_Controls_and_Hidden_Work.md decision 2): a pause and the displays' power end the session; the Settings
+    # session parks warm (its close renews the Visualizer with everything else) and so does a covered display.
+    assert set(PARK_REASONS) == {"paused", "display_power", "covered", "settings_session"}
+    assert SESSION_ENDING_PARK_REASONS == {"paused", "display_power"}
 
 
 @pytest.mark.parametrize("order", list(itertools.permutations(REASONS)))
 def test_reasons_compose_in_every_add_and_clear_order(order):
-    """Parked exactly while any reason is present; resumed only when the last one clears, in any order."""
+    """Parked exactly while any reason is present; resumed only when the last one clears, in any order. Capture is
+    released once and the session ended once (at the first session-ending reason, whatever came before it), and both
+    are renewed once, at the last clear."""
     for clear_order in itertools.permutations(REASONS):
         engine = _Engine()
         owner, controller = _owner(engine)
@@ -40,15 +47,33 @@ def test_reasons_compose_in_every_add_and_clear_order(order):
             for index, reason in enumerate(order):
                 owner.set_park_reason(reason, True)
                 assert _parked(owner), (order, index)
+                assert owner._session_ended == bool(set(order[:index + 1]) & SESSION_ENDING_PARK_REASONS)
             assert owner.park_reasons == frozenset(REASONS)
-            assert engine.refs == 0                                  # capture released once, whatever the count
+            assert engine.refs == 0 and engine.events.count("release") == 1
+            assert engine.events.count("end_session") == 1
             for index, reason in enumerate(clear_order):
                 owner.set_park_reason(reason, False)
-                assert _parked(owner) == (index < len(clear_order) - 1), (order, clear_order, index)
+                last = index == len(clear_order) - 1
+                assert _parked(owner) == (not last), (order, clear_order, index)
+                assert owner._session_ended == (not last), (order, clear_order, index)
             assert owner.park_reasons == frozenset()
-            assert engine.refs == 1                                  # re-acquired exactly once on the last clear
+            assert engine.refs == 1 and engine.events.count("acquire") == 2    # re-acquired once, on the last clear
+            assert engine.events.count("end_session") == 1
         finally:
             controller.stop_logical_runtime()
+
+
+@pytest.mark.parametrize("reason", [PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED])
+def test_a_warm_reason_alone_parks_and_resumes_without_ending_the_session(reason):
+    engine = _Engine()
+    owner, controller = _owner(engine)
+    try:
+        assert owner.set_park_reason(reason, True) is True
+        assert _parked(owner) and engine.refs == 0 and not owner._session_ended
+        assert owner.set_park_reason(reason, False) is True
+        assert not _parked(owner) and engine.refs == 1 and "end_session" not in engine.events
+    finally:
+        controller.stop_logical_runtime()
 
 
 def test_adding_a_present_reason_and_clearing_an_absent_one_change_nothing():
@@ -58,15 +83,16 @@ def test_adding_a_present_reason_and_clearing_an_absent_one_change_nothing():
         assert owner.set_park_reason(PARK_REASON_PAUSED, False) is False       # absent: nothing
         assert owner.set_park_reason(PARK_REASON_PAUSED, True) is True
         events = list(engine.events)
+        assert events[-2:] == ["release", "end_session"]
         assert owner.set_park_reason(PARK_REASON_PAUSED, True) is False        # present: nothing
         assert engine.events == events and engine.refs == 0
-        assert owner.set_park_reason(PARK_REASON_DISPLAY_POWER, True) is False           # a second reason: no 2nd release
+        assert owner.set_park_reason(PARK_REASON_DISPLAY_POWER, True) is False   # a second reason: no 2nd release or end
         assert owner.park_reasons == frozenset({PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER})
         assert engine.events == events
-        assert owner.set_park_reason(PARK_REASON_PAUSED, False) is False       # still parked by power
-        assert _parked(owner) and engine.refs == 0
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False) is False       # still parked (and ended) by power
+        assert _parked(owner) and engine.refs == 0 and owner._session_ended
         assert owner.set_park_reason(PARK_REASON_DISPLAY_POWER, False) is True
-        assert not _parked(owner) and engine.refs == 1
+        assert not _parked(owner) and engine.refs == 1 and not owner._session_ended
     finally:
         controller.stop_logical_runtime()
 
@@ -87,12 +113,14 @@ def test_closing_settings_does_not_resume_displays_that_are_off():
     engine = _Engine()
     owner, controller = _owner(engine)
     try:
-        owner.set_park_reason(PARK_REASON_PAUSED, True)
+        owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
         owner.set_display_power(False)                       # the console displays go off while Settings is open
-        owner.set_park_reason(PARK_REASON_PAUSED, False)
-        assert _parked(owner) and engine.refs == 0           # composed: still parked for display power
+        assert owner._session_ended and engine.events.count("end_session") == 1
+        owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False)
+        assert _parked(owner) and engine.refs == 0           # composed: still parked (and ended) for display power
+        assert owner._session_ended
         owner.set_display_power(True)
-        assert not _parked(owner) and engine.refs == 1
+        assert not _parked(owner) and engine.refs == 1 and not owner._session_ended
     finally:
         controller.stop_logical_runtime()
 
@@ -103,8 +131,8 @@ def test_display_power_edges_and_the_settings_reason_share_one_set():
     try:
         owner.set_display_power(False)
         assert owner.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER})
-        owner.set_park_reason(PARK_REASON_PAUSED, True)
-        assert owner.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED})
+        owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
+        assert owner.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_SETTINGS_SESSION})
     finally:
         controller.stop_logical_runtime()
 

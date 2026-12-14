@@ -5,8 +5,10 @@ The production Quick owner and the engine worker's session run the same control 
 (``widgets/spotify_visualizer/logical_edges.py``). The same edge script goes through each host's own real path on two
 recording engines and controllers: the construction (the owner: the host binding's own ``construct``, which resolves
 the activation from the Settings section and runs the owner's ``configure`` with it, its bind, Media's ``set_playing``,
-display power when built while the displays are off, then ``start``; the session: ``_configure``, display power, then
-its start), play edges, display power and activations. Both hosts start the cadence through
+the warm park when built parked, then ``start``; the session: ``_configure``, display power, then its start), play
+edges, the warm park and activations. The warm park is the owner's Settings session park, the session's display power
+edge (since 6B-1 the owner's own display power and pauses end the session, renewed as a new one). Both hosts start the
+cadence through
 ``logical_edges.start_logical_cadence`` (the controller's ``start_logical_runtime`` is recorded, never a thread): the
 owner's real ``_start_logical_runtime`` and a worker-paced session's ``_start_cadence`` (slice 5.1), at start and after
 every activation (checkpoint audit 6, A6-L4). The call logs and the logical state must be identical: a change to the
@@ -216,7 +218,8 @@ class _OwnerHost:
 
     def construct(self, mode: str, preset: int, playing: bool, display_on: bool) -> None:
         """The host binding's ``construct`` on a stub host, the Settings section naming ``mode`` and ``preset``:
-        Media ``playing`` or paused, the displays on or off."""
+        Media ``playing`` or paused, parked warm or not (``display_on`` False: built while the Settings session parks it,
+        the warm park the session's display power edge is; 6B-1)."""
         from dataclasses import asdict, replace
         from unittest import mock
 
@@ -230,7 +233,7 @@ class _OwnerHost:
         caller.widgets["spotify_visualizer"] = {"enabled": True, "visualizers_enabled": True, "mode": mode,
                                                 f"preset_{mode}": preset}
         services = replace(
-            caller.services(), thread_manager=lambda: _THREAD_MANAGER, display_power_on=lambda: display_on,
+            caller.services(), thread_manager=lambda: _THREAD_MANAGER, settings_session_paused=lambda: not display_on,
             presentation_kwargs=lambda model, _mode: asdict(model),
             media_model_for=lambda _unit: SimpleNamespace(playbackState="playing" if playing else "paused"))
         self.binding_inputs = {}
@@ -249,7 +252,9 @@ class _OwnerHost:
         self.owner.set_playing(active)
 
     def display(self, on: bool) -> None:
-        self.owner.set_display_power(on)
+        # The owner's warm park, the session's display power edge (6B-1: the owner's own display power and pauses end
+        # the session instead, renewed as a new session's configure, which ``_end_session_for_park`` owns).
+        self.owner.set_park_reason(quick_display_visualizer_owner.PARK_REASON_SETTINGS_SESSION, not on)
 
     def activate(self, mode: str, preset: int) -> None:
         kind = "preset" if mode == self.controller.mode_id else "mode"

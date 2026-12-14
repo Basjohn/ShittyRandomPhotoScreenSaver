@@ -188,7 +188,8 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         thread_manager=lambda: _live()._thread_manager,
         process_supervisor=lambda: _live()._process_supervisor,
         display_power_on=lambda: _live()._display_power_on,
-        paused=lambda: _live()._pause_state.paused,
+        paused=lambda: bool(_live()._pause_state.reasons - {PAUSE_SETTINGS_SESSION}),
+        settings_session_paused=lambda: PAUSE_SETTINGS_SESSION in _live()._pause_state.reasons,
         set_construct_outcome=lambda *args: _live()._set_quick_visualizer_construct_outcome(*args),
         committed_layout_profile_resolver=lambda target: (
             _live()._resolve_quick_visualizer_layout_profile(target)
@@ -3798,8 +3799,9 @@ class DisplayManager(QObject):
 
         The engine's ``core.display_power`` authority is the only caller. Each
         live Quick runtime snaps an in-flight transition to its destination and
-        suspends transition frames; the Visualizer owner parks its logical
-        runtime and releases capture (and resumes both warm). Topology stays
+        suspends transition frames; the Visualizer owner parks and ends its
+        session (6B-1), renewed at the return unless a pause still holds it
+        (``QuickDisplayVisualizerOwner.set_display_power``). Topology stays
         with the monitor reconciler: this neither hides, rebinds nor rebuilds
         anything, and a unit or owner built while off inherits the state.
         Returns how many consumers changed.
@@ -3911,7 +3913,9 @@ class DisplayManager(QObject):
         Display power keeps its own effects (``set_display_power``). Paused (any pause reason), as one edge however
         many reasons compose it, so clearing one never unparks another:
 
-        * the Visualizer parks (its ``paused`` reason; its last frame stays on screen);
+        * the Visualizer parks with its last frame on screen, frozen (``_apply_visualizer_pause``): a user, AUTO-PAUSE
+          or Minimize pause also ends its session and the pause's end renews it gently (6B-1); the Settings session's
+          pause parks it warm and the session's close renews it with everything else;
         * every display's draw-only widget work and provider cadences stop through the widget hosts' suspension edge
           (``QuickSceneController.set_ordinary_widgets_paused``); nothing is hidden or retired, and live edits still
           apply and render;
@@ -3929,7 +3933,9 @@ class DisplayManager(QObject):
             self.set_display_power(state.display_power_on, generation=state.display_power_generation)
         paused = state.paused
         if paused == (previous.paused if previous is not None else False):
-            return False        # display power only, or the reasons changed while paused (Settings during a user pause)
+            # Display power only, or the reasons changed while paused (Settings during a user pause): only the
+            # Visualizer's own split may move (6B-1: a pause reason other than the Settings session's ends its session).
+            return self._apply_visualizer_pause(state)
         self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
         if not self._retired:
             if paused:
@@ -3948,12 +3954,23 @@ class DisplayManager(QObject):
                         logger.exception("[PAUSE] Widget work edge failed screen=%s", unit.screen_index)
         logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",
                     ",".join(sorted(state.reasons)) or "-")
+        return self._apply_visualizer_pause(state)
+
+    def _apply_visualizer_pause(self, state: PauseState) -> bool:
+        """The Visualizer's part of the pause state (Pause_Controls_and_Hidden_Work.md decision 2, 6B-1): the
+        Settings session's pause parks it warm (the session's close renews it with everything else); any other pause
+        reason (the user's, AUTO-PAUSE's, Minimize) parks it with its frame on screen, frozen, and ends its session, and
+        that pause's end renews it with a gentle fade out then in (``VisualizerHostBinding.apply_paused``). Whether the
+        Visualizer's park changed (False: no owner, a retired manager, or no change)."""
         if self._quick_visualizer_owner is None or self._retired:
             return False
+        settings_session = PAUSE_SETTINGS_SESSION in state.reasons
+        paused = bool(state.reasons - {PAUSE_SETTINGS_SESSION})
         try:
-            return _visualizer_host_binding(self).apply_paused(paused)
+            return _visualizer_host_binding(self).apply_paused(paused, settings_session=settings_session)
         except Exception:
-            logger.exception("[PAUSE] Visualizer park edge failed paused=%s", paused)
+            logger.exception("[PAUSE] Visualizer park edge failed paused=%s settings_session=%s", paused,
+                             settings_session)
             return False
 
     def _fade_settings_paused(self, target: float, *, start: bool) -> None:

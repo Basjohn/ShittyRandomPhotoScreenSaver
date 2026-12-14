@@ -223,23 +223,42 @@ paused.
   the revert, 6B-1, "Then the pause cancelling edit". The grab and the route close were the wrong architecture
   (operator: "The whole grab was a waste"); 6B-1: a pause parks the Visualizer as before 14 Dec and ends its engine
   session; the resume starts a fresh one.
+  Where it stands (14 Dec): steps 1 and 3 committed locally, not pushed. The push waits for the related set: its batch
+  15 has a test-order red the revert uncovered
+  (`test_qtquick_visualizer_roundtrip_lifetime.py::test_visualizer_custom_transfer_retargets_same_owner_publication`
+  fails after `test_qtquick_runtime_reality.py` or `test_qtquick_custom_layout_owner.py` with a deleted `QScreen`; it
+  passes alone and passed with R-290's code). Step 3's notes, for the audit and the operator:
+  - Display power off during a user pause keeps the frame held at the pause (it stays on screen anyway) and fades it out
+    at the return; display power off alone holds nothing and the return reveals from hidden.
+  - Mode and preset requests are refused while paused (the recovery phase).
+  - An owner built paused on the worker (a Settings close during a user pause) configures a session and stops it at
+    once: one helper start spent. Not yet measured.
+  - The renewal's bound is the recovery deadline (6 s), which includes a cold helper start; past it the owner falls back
+    in process, counted for the run. The D1 runs measure the start.
+  - In process, Extruded Bubble's arena banks may be reused under the held frame during the 0.25 s fade-out (the
+    worker's held frame is a decoded copy). In process is the fallback path.
+  - Seen in reading, not reproduced: a mode request on a warm-parked owner waits for a frame the parked runtime never
+    publishes, until the transaction deadline. Settings defers its mode changes to the close, so no path is known to
+    reach it.
   0. Withdrawn (operator, 14 Dec). Measure first, on `51a39a383`: one hidden run cycling Waveform, Neon Lake, Extruded
      Bubble and Bubble, then paused (routes closed), against the same run after step 1 (parked): whether freeing the
      native content is worth an ABI step, and whether the 6.6 h soak's +300 MB VRAM is the Visualizer's at all (run B:
      about 3 MB, one mode).
-  1. Revert `51a39a383`'s code and tests only (it reverts cleanly; every doc path stays at HEAD and is superseded in
-     step 2). The related set green, then commit and push: main is this morning's state, the poison open again.
-     The dead-code box above is then withdrawn (that code is live again).
+  1. Committed locally 14 Dec (`2f3f5bbbc`), pushed with step 3. Revert `51a39a383`'s code and tests only (it reverts
+     cleanly; every doc path stays at HEAD and is superseded in step 2). The related set green, then commit and push:
+     main is this morning's state, the poison open again. The dead-code box above is then withdrawn (that code is live
+     again).
   2. Docs first: decision 2 superseded (withdrawn 14 Dec, reason), R-290's Fix superseded, the as-built texts to
      6B-1.
-  3. 6B-1 on the worker: a session renewal factored out of failure recovery (`_on_engine_worker_failed`), so a pause
-     is never counted as a failure nor spends the run's recovery budget. A user pause, auto-pause or display power
-     off parks the owner and ends its session (VIS_STOP: capture, compute lane, mapping); its end opens a fresh
-     session (new generation and activation id) and reveals it (displays off: nothing held, A7-L3). The helper
-     process through such a pause is point 1's choice (hold its lease, or let it exit). The Settings pause stays as
-     before 14 Dec: parked warm, and the close's renewal replaces the owner on the kept helper (one helper across
-     both Settings sessions in `logsb27fcd8b78.zip`). In process: the park ends the engine's session
-     (`BeatEngine.end_session`, re-added) and the resume binds its new activation (to verify).
+  3. [~] Built 14 Dec (as built: `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` section 5, the paused edge).
+     6B-1 on the worker: a session renewal factored out of failure recovery (`_on_engine_worker_failed`), so a pause is
+     never counted as a failure nor spends the run's recovery budget. A user pause, auto-pause or display power off
+     parks the owner and ends its session (VIS_STOP: capture, compute lane, mapping); its end opens a fresh session (new
+     generation and activation id) and reveals it (displays off: nothing held, A7-L3). The helper process through such a
+     pause is point 1's choice (hold its lease, or let it exit). The Settings pause stays as before 14 Dec: parked warm,
+     and the close's renewal replaces the owner on the kept helper (one helper across both Settings sessions in
+     `logsb27fcd8b78.zip`). In process: the park ends the engine's session (`BeatEngine.end_session`, re-added) and the
+     resume binds its new activation (to verify).
   4. Pause cancels Edit: Edit refused while paused (re-added); a pause or display power off cancels an open Edit or
      direct gesture before the park. During a mode change Cancel refuses today: the pause closes Edit as the
      teardown does (restore the saved layout and close), safe because the resume renews the activation at the

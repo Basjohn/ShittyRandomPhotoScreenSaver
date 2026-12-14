@@ -198,8 +198,10 @@ class _Rig:
         monkeypatch.setattr(h, "AnimationManager", _Animations)
         monkeypatch.setattr(h, "_record_diagnostic_stage", lambda *a, **k: None)
         monkeypatch.setattr(h, "_retire_settings_service_leases", lambda eng, gen: rig.calls.append(("leases", gen)))
-        monkeypatch.setattr(s.ThreadManager, "single_shot",
-                            staticmethod(lambda delay, cb: rig.delays.append(delay) or rig.queue.append(cb)))
+        # The real signature (``single_shot(delay_ms, func, *args, **kwargs)``): a shot with arguments queues them bound.
+        monkeypatch.setattr(s.ThreadManager, "single_shot", staticmethod(
+            lambda delay, cb, *args, **kwargs: rig.delays.append(delay) or rig.queue.append(
+                partial(cb, *args, **kwargs) if args or kwargs else cb)))
         monkeypatch.setattr(s.ThreadManager, "cancel_scheduled_single_shots",
                             staticmethod(lambda gen: rig.calls.append(("cancel", gen))))
         from ui import settings_owner

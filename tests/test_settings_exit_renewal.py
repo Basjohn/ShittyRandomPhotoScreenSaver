@@ -23,7 +23,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine import settings_session as s
-from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_PAUSED
+from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_family_presence_l3a import (  # noqa: F401  (fixtures)
     REBUILD,
@@ -638,11 +638,9 @@ def test_each_exit_replaces_the_visualizer_owner_built_parked_and_resumed(vrig):
     real_park = owner_class.set_park_reason
 
     def park(self, reason, active):
-        if reason != PARK_REASON_PAUSED:
-            return real_park(self, reason, active)
-        parks.setdefault(id(self), []).append(bool(active))
-        self.session_parked = bool(active)
-        return True
+        if reason == PARK_REASON_SETTINGS_SESSION:
+            parks.setdefault(id(self), []).append(bool(active))
+        return real_park(self, reason, active)
 
     m.monkeypatch.setattr(owner_class, "set_park_reason", park)
     seen = [first]

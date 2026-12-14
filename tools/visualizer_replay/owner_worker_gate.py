@@ -16,9 +16,9 @@ it too and takes the same PCM through ``RecordedCaptureBackend``.
   ``_SpotifyBeatEngine`` fed the same recorded PCM in the production read order (the tick's own step consumes the newest
   block and reads the previous commit; the analysis is held until the tick returns, then settled, as
   ``EngineSession(order="production")``). The worker side's session is input-paced (one ``VIS_INPUT`` per frame through
-  the link's test control); every edge is the owner's own (``set_playing``, ``set_display_power``,
+  the link's test control); every edge is the owner's own (``set_playing``, ``set_park_reason``,
   ``request_mode_change`` and its crossfade commit, ``start``, ``retire``). Script: configure and start, play, a warm
-  pause/resume, a park/unpark (A6-L8's reader clear), a mode switch through the owner's crossfade. Gate: the logical
+  pause/resume, a warm park/unpark (the Settings session's; A6-L8's reader clear), a mode switch through the owner's crossfade. Gate: the logical
   frames the owner publishes to its render bridge are identical, frame for frame (digest of the frame's ``repr``), and
   the worker path stayed on the worker throughout (no fallback).
 - **realtime** (per mode): the owner on the worker-paced session (the worker's own cadence, the clip's PCM paced on
@@ -488,6 +488,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
     from core.visualizer_engine.recorded_capture import CaptureHistoryStream
     from widgets.spotify_visualizer import engine_worker_link, extruded_bubble_drift_log
     from widgets.spotify_visualizer.feature_replay import REPLAY_SEED
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
 
     clock = [0.0]
     first = next(value for kind, value in script if kind == "input")
@@ -546,7 +547,10 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     rig.settle()
                     inputs += 1
                 elif kind == "display":
-                    owner.set_display_power(bool(value))
+                    # The warm park and unpark (A6-L8's reader clear): the Settings session's park since 6B-1
+                    # (Pause_Controls_and_Hidden_Work.md decision 2); display power and the other pauses end the session
+                    # instead, renewed at their end, which the owner's own tests cover.
+                    owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, not bool(value))
                     rig.settle()
                 elif kind == "mode":
                     if not owner.request_mode_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation)):

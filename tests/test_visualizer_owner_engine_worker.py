@@ -326,10 +326,14 @@ def test_the_wake_listener_drains_while_the_gui_thread_is_blocked(qt_app, superv
 def test_the_park_clears_the_reader_after_the_park_reply_never_before(qt_app, pcm, monkeypatch):
     # A6-L8: the worker's last pre-park publish lands before the park reply (here forced: one more tick inside the
     # park edge); the owner clears its reader after the reply, so that frame is dropped and nothing pre-park is
-    # presented later. Negative controls: clearing before the edge leaves it; never clearing leaves it.
+    # presented later. Negative controls: clearing before the edge leaves it; never clearing leaves it. The warm park
+    # is the Settings session's since 6B-1 (a pause and display power end the session instead).
     from core.visualizer_engine.engine_worker import EngineSession
     from widgets.spotify_visualizer import engine_worker_link
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import (
+        PARK_REASON_SETTINGS_SESSION,
+        QuickDisplayVisualizerOwner,
+    )
     from widgets.spotify_visualizer.tick_pipeline import logical_tick
 
     park = EngineSession.set_display_power
@@ -369,7 +373,8 @@ def test_the_park_clears_the_reader_after_the_park_reply_never_before(qt_app, pc
             # drops it with any later one.
             owner._publication_wake.request()
             owner._publication_wake.close()
-            assert owner.set_display_power(False)
+            assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
+            assert owner._worker is not None             # warm: the session is kept
             rig.settle()                                 # the park's reply (an event: the owner never waits)
             unread[name] = owner.controller.logical_mailbox.peek()
         finally:

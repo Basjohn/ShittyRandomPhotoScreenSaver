@@ -76,12 +76,18 @@ def _owner_class(constructed: list):
         def set_display_power(self, _on) -> None:
             return None
 
-        session_parked = False
+        park_reasons = frozenset()
+
+        @property
+        def session_parked(self) -> bool:
+            """The Settings session's warm park (6B-1: a pause other than Settings ends the session instead)."""
+            return "settings_session" in self.park_reasons
 
         def set_park_reason(self, reason, active) -> bool:
-            assert reason == "paused"
-            self.session_parked = bool(active)
-            return True
+            assert reason in ("paused", "settings_session"), reason
+            before = self.park_reasons
+            self.park_reasons = before | {reason} if active else before - {reason}
+            return self.park_reasons != before
 
         def start(self) -> None:
             self.is_started = True

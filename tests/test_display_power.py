@@ -326,6 +326,9 @@ class _Engine:
     def get_authoritative_frame_commit_seq(self):
         return 77
 
+    def end_session(self):
+        self.events.append("end_session")
+
 
 def _owner(engine):
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
@@ -337,12 +340,18 @@ def _owner(engine):
     owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
     owner._retired, owner._started, owner._controller = False, True, controller
     owner._display_power_on, owner._engine_released_for_display_power = True, False
+    # Unbound (no render admission): a session's end holds and reveals nothing, so only the logical side is exercised.
+    owner._bound, owner._mode_transition_phase = False, "idle"
     engine.acquire()
     owner._engine_acquired = True
     return owner, controller
 
 
-def test_visualizer_off_parks_and_releases_capture_and_on_resumes_warm_fenced_and_rebased():
+def _park_and_resume(park, unpark, *, ends_session):
+    """In process, through one park reason: the park releases capture and clears the reader once; the resume
+    reacquires, arms the fresh-frame fence and rebases the clocks. ``ends_session``: the engine's session ends at the
+    park (6B-1: display power and the pauses, ``BeatEngine.end_session`` after the release), or not (the Settings
+    session's warm park)."""
     engine = _Engine()
     owner, controller = _owner(engine)
     steps = []
@@ -353,18 +362,36 @@ def test_visualizer_off_parks_and_releases_capture_and_on_resumes_warm_fenced_an
         while not steps and time.monotonic() < deadline:
             time.sleep(0.005)
         controller.logical_mailbox.publish(object(), generation=0)
-        assert owner.set_display_power(False) is True
+        assert park(owner) is True
         assert runtime.is_parked() and controller.logical_mailbox.peek() is None
-        assert engine.refs == 0 and engine.events[-1] == "release"
-        assert owner.set_display_power(False) is False          # idempotent: no double release
+        assert engine.refs == 0
+        assert engine.events[-2:] == (["release", "end_session"] if ends_session else ["acquire", "release"])
+        assert owner._session_ended is ends_session
+        events = list(engine.events)
+        assert park(owner) is False                             # idempotent: no double release, no second end
+        assert engine.events == events
         state._last_update_ts = 99.0
-        assert owner.set_display_power(True) is True
+        assert unpark(owner) is True
         assert engine.refs == 1 and engine.events[-2:] == ["acquire", "ensure_started"]
+        assert engine.events.count("end_session") == (1 if ends_session else 0)
         assert state._waiting_for_fresh_engine_frame is True and state._pending_engine_frame_epoch == 77
         assert state._last_update_ts == -1.0                    # rebased while parked
         assert not runtime.park_requested and controller.logical_runtime is runtime
+        assert owner._session_ended is False and owner.display_power_on
     finally:
         controller.stop_logical_runtime()
+
+
+def test_visualizer_off_ends_the_session_and_on_renews_it_fenced_and_rebased():
+    _park_and_resume(lambda owner: owner.set_display_power(False), lambda owner: owner.set_display_power(True),
+                     ends_session=True)
+
+
+def test_the_settings_session_park_is_warm_released_and_resumed_fenced_and_rebased():
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
+
+    _park_and_resume(lambda owner: owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True),
+                     lambda owner: owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False), ends_session=False)
 
 
 def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
@@ -472,12 +499,14 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
         assert pacer.is_active() and not logical.is_parked()      # nothing acts inside the delivering call
         qt_app.processEvents()
         assert not pacer.is_active() and logical.is_parked() and engine_source.refs == 0
+        assert engine_source.events[-2:] == ["release", "end_session"] and owner._session_ended   # 6B-1
         parked_steps = len(steps)
         time.sleep(0.05)
         assert len(steps) == parked_steps
         authority.deliver_console_state(1)
         qt_app.processEvents()
         assert pacer.is_active() and not logical.park_requested and engine_source.refs == 1
+        assert not owner._session_ended                          # renewed
         deadline = time.monotonic() + 2.0
         while len(steps) == parked_steps and time.monotonic() < deadline:
             time.sleep(0.005)
