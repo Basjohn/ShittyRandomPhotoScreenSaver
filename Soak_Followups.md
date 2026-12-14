@@ -349,9 +349,21 @@ paused.
      exists in `engine/pause_owner.py`; nothing sets it yet). The glyph set is per product (selective drawing, design
      decision 7): the Screensaver's role draws Pause, Settings and Exit, and the Dashboard's adds Minimize. The tray is
      created only in Interaction Mode (`main.py`, `ui/system_tray.py`), so Minimize is drawn only where the tray exists.
-     Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact sheet of the corner on the operator's
-     wallpapers, dark and bright. d. Mode and preset requests refused while paused: investigate whether they should wait
-     for the renewal; with them a preset request caught by a pause in its `fading_out` (dropped, as at a failure) and
-     the view controls while paused (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over all of it
-     (step 6's list), with the cold helper start measured against the 6 s recovery deadline; then a second audit and
-     push.
+     Found 14 Dec, the build's owners: the look is a new `rendering/quick/overlay_controls.py` copying
+     `rendering/quick/paused_look.py` (`_themed` through `ui.widget_visual_roles.resolve_widget_visual_color`, the
+     canonical defaults; roles `overlay.control.glyph` and `overlay.control.button`), applied per display beside
+     `DisplayManager._apply_quick_paused_look` through a new scene-controller setter (the pattern of `set_paused_look`
+     and `set_paused_resumable`); the glyph set comes from the display window policy's role (`rendering/quick/state.py`
+     `QuickWindowRole`: `SCREENSAVER` draws pause, settings, exit; the two Dashboard roles add minimize). The clicks
+     reuse the context menu's routes in `DisplayManager._handle_quick_context_action` (`settings`: the Fullscreen draft
+     check, Edit's cancel, `settings_requested`; `exit`: `_on_exit_requested`); Pause is
+     `PauseOwner.set_reason(PAUSE_USER, True)` and Resume `manual_resume` (`_route_paused_click` is the model). The QML
+     lane goes in `rendering/quick/qml/DisplayScene.qml` as a root sibling at z 260 (`ContextMenu` is z 300, PAUSED's
+     layer z 250), its signal wired as `pausedResumeClicked` is (`scene_controller.py` 610, `display_manager.py` 2994).
+     The tray (`ui/system_tray.py`, made in `main.py` 806-810 only in Interaction Mode) gains Restore and its double
+     click. Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact sheet of the corner on the
+     operator's wallpapers, dark and bright. d. Mode and preset requests refused while paused: investigate whether they
+     should wait for the renewal; with them a preset request caught by a pause in its `fading_out` (dropped, as at a
+     failure) and the view controls while paused (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over
+     all of it (step 6's list), with the cold helper start measured against the 6 s recovery deadline; then a second
+     audit and push.
