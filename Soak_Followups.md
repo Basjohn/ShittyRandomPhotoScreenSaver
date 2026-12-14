@@ -366,9 +366,13 @@ paused.
      `test_cursor_halo_uses_native_cursor_and_cached_semantic_input`: the scene's one HoverHandler is PAUSED's, so the
      pointer never dirties the scene) widens to admit the reveal region's handler, which reads `hovered` only (an enter
      or leave edge, never a position), and the glyphs' cursor hover (objectName, enabled, cursorShape only), with a
-     check that no handler's point is read. Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact
-     sheet of the corner on the operator's wallpapers, dark and bright. d. Mode and preset requests refused while
-     paused: investigate whether they should wait for the renewal; with them a preset request caught by a pause in its
-     `fading_out` (dropped, as at a failure) and the view controls while paused (the scene-view pan and scroll, the
-     orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against the 6 s
-     recovery deadline; then a second audit and push.
+     check that no handler's point is read. Build decisions (lead, 14 Dec): the Pause glyph shows Resume while the
+     scene's `pausedResumable` holds (the same answer as PAUSED's click), and the manager asks the owner again on the
+     click; Settings and Exit go through `_handle_quick_context_action` (the same arming and checks as the menu).
+     Minimize must not fight the runtime's visibility owner (`QuickDisplayWindow._desired_visible`): read it before
+     wiring `showMinimized`, and test it on real windows kept off screen. Edit-touching parts go through the
+     Edit/Arrange parity harness; a 3x contact sheet of the corner on the operator's wallpapers, dark and bright. d.
+     Mode and preset requests refused while paused: investigate whether they should wait for the renewal; with them a
+     preset request caught by a pause in its `fading_out` (dropped, as at a failure) and the view controls while paused
+     (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold
+     helper start measured against the 6 s recovery deadline; then a second audit and push.

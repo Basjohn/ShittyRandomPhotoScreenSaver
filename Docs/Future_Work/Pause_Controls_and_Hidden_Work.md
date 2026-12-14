@@ -180,6 +180,10 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - Each role's default is the value above, so no theme file needs an edit.
    - M4 later carries these roles into the unified Appearance Theme with the others.
    - Precedence: the user's Accessibility PAUSE values, then the theme role, then the default.
+   - Decided (lead, 14 Dec): only `overlay.control.glyph` is registered (`ui/widget_visual_roles.py`, beside
+     `overlay.paused.*`), because the glyphs draw no button surface. `overlay.control.button` would colour nothing, so
+     M4 seeds it when a button surface is drawn. The opacity, the 4K size and the font are the lane's constants
+     (`rendering/quick/overlay_controls.py`), with no settings key, since nothing edits them yet.
 7. **The overlay glyph lane.**
    - It is hosted like the OSD: a retained presentation outside the Expanded cover, so it works over the fullscreen
      Visualizer.
