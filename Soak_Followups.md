@@ -92,8 +92,9 @@ everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:0
 
 Resume here (14 Dec): section 5's four boxes landed (`b87677a80`, `6311d4f2c`, `f34ca834b`, `f43796500`). A Sonnet
 (high) audit of today's work (`82d832e42..6311d4f2c`; leaks, lifecycles, waste, churn) was running at the 85 %
-checkpoint. It reported (below); the same agent then received `f34ca834b` and `f43796500`. Fix the audit's boxes
-first, most severe first, then the boxes after them.
+checkpoint. It reported (below); the same agent then received `f34ca834b` and `f43796500`. Every audit box is fixed and
+awaits acceptance (`1f69d64f2` to `d4da11a75`); the cursor contract `e1200ce15` left red is fixed (`0649ae645`; the 124
+contract and guard files pass). Next: the boxes after the audit's.
 
 Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
 
