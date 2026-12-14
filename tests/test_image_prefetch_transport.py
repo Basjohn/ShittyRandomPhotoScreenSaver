@@ -251,6 +251,29 @@ def test_bad_response_reclaims_shared_memory_and_never_publishes(mutate):
         supervisor.shutdown()
 
 
+def test_a_batch_for_a_retired_runtime_is_dropped_at_info_not_error(caplog):
+    # Soak, 13 Dec: a rebuild retiring the runtime mid-prefetch logged "Worker batch aborted" at ERROR.
+    import logging
+
+    supervisor = _DeliverySupervisor()
+    delivered = []
+    engine = _engine(supervisor)
+    producer, response = _response(supervisor)
+    try:
+        derive_prefetch_via_worker(engine, "photo.png", [_request("large", 2), _request("small", 1)], 7,
+                                   lambda images, error: delivered.append((images, error)))
+        engine._runtime_generation = 1                  # the rebuild
+        with caplog.at_level(logging.INFO):
+            supervisor.callback(response)
+        assert delivered[0][0] == {} and isinstance(delivered[0][1], ImageProcessingStaleRuntimeError)
+        lines = [record for record in caplog.records if "[PREFETCH] Worker batch" in record.getMessage()]
+        assert [record.levelno for record in lines] == [logging.INFO]
+        assert supervisor.get_shared_memory_accounting_snapshot()["segments_live"] == 0
+    finally:
+        close_producer_shared_memory(producer, attached=True)
+        supervisor.shutdown()
+
+
 def test_manifest_rejection_reports_expected_and_actual_geometry(caplog):
     from core.logging.logger import ColoredFormatter
 

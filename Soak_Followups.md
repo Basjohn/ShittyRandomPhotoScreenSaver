@@ -149,8 +149,10 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
     (admission is still released). Guard it.
   - A live view switch under the pointer can leave the pointing hand until the next move (low).
 
-- [ ] Handled conditions are not ERROR: `[QUICK_SCREEN_BINDING_LOST]` (`rendering/quick/window.py:949`) and the
-  retired-runtime prefetch rejection go to WARNING or INFO.
+- [~] (Landed 14 Dec: both INFO, a real prefetch failure stays ERROR; Logging_Guide.md;
+  `test_a_batch_for_a_retired_runtime_is_dropped_at_info_not_error`, the window test's level check.) Handled conditions
+  are not ERROR: `[QUICK_SCREEN_BINDING_LOST]` (`rendering/quick/window.py:949`) and the retired-runtime prefetch
+  rejection go to WARNING or INFO.
 - [ ] Pillow's logger to INFO (1,033 of 13,859 verbose lines were its PNG chunk messages).
 - [ ] Usage log and frame trace keep the run's first file as well as the newest, so the active start of a long run
   survives rotation (the soak kept only the last 5.6 h of each).

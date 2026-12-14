@@ -1070,7 +1070,10 @@ def derive_prefetch_via_worker(
                     )
         except Exception as exc:
             supervisor.dispose_response(response, reason="prefetch_response_rejected")
-            logger.error("[PREFETCH] Worker batch aborted\n  path: %s\n  reason: %s", image_path, exc)
+            if isinstance(exc, ImageProcessingStaleRuntimeError):   # handled: a rebuild retired its runtime
+                logger.info("[PREFETCH] Worker batch dropped: its runtime retired path=%s", image_path)
+            else:
+                logger.error("[PREFETCH] Worker batch aborted\n  path: %s\n  reason: %s", image_path, exc)
             if not isinstance(exc, ImageProcessingAbortError):
                 completion_error = ImageProcessingInfrastructureError(
                     f"Prefetch transport/consume failure: {exc}"

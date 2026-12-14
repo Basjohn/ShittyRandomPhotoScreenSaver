@@ -945,7 +945,7 @@ class QuickDisplayWindow(QQuickWindow):
             observed_screen_key=observed_screen_key,
             observed_screen_name=observed_screen_name,
         )
-        logger.error(
+        logger.info(        # handled: the generation rebuilds (Logging_Guide.md)
             "[QUICK_SCREEN_BINDING_LOST] screen=%d generation=%s visible=%s "
             "desired_visible=%s geometry=%s expected=%s observed=%s",
             self._screen_index, self._runtime_generation, self.isVisible(),

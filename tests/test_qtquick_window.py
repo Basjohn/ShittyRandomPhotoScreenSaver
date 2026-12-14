@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 from types import SimpleNamespace
 
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.mark.parametrize("platform", ["linux", "win32"])
 def test_linux_places_window_before_native_host_without_weakening_screen_loss(
-    qt_app, monkeypatch, platform,
+    qt_app, monkeypatch, platform, caplog,
 ):
     import rendering.quick.window as owner
 
@@ -60,8 +61,11 @@ def test_linux_places_window_before_native_host_without_weakening_screen_loss(
     try:
         losses = []
         window.binding_lost.connect(losses.append)
-        window._on_window_screen_changed(None)
+        with caplog.at_level(logging.INFO):
+            window._on_window_screen_changed(None)
         assert len(losses) == 1
+        lost = [record for record in caplog.records if "[QUICK_SCREEN_BINDING_LOST]" in record.getMessage()]
+        assert [record.levelno for record in lost] == [logging.INFO]      # handled, not ERROR (soak, 13 Dec)
         assert window.binding_loss is losses[0]
         keep_off_screen(window)
         with pytest.raises(RuntimeError, match="topology-displaced"):

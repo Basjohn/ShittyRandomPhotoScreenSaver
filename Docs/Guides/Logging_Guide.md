@@ -28,13 +28,15 @@ the matching sidecar is disabled, the central stream keeps the record so evidenc
 never silently discarded. Genuine WARNING degradation is not marked sidecar-only and
 therefore remains central. Sidecars retain the compact canonical machine-oriented format.
 
-`[PERF]` threshold notices are perf-mode diagnostics, not degradation: a slow GUI callback
-(`[PERF][UI_CALLBACK]`, 16 ms or more), a slow feed delivery (`[PERF][FEED_GUI_DELIVERY]`), a timer gap
-(`[PERF] [TIMER] Large gap`) and the GC slow-collection summary (`[PERF][GC_POLICY]`) carry
-`core.logging.tags.PERF_NOTICE_EXTRA` (the perf family, sidecar-only), so they are in `screensaver_perf.log` and
-not in main or on the console (operator, 7 Dec: every run's main log was these cards while everything worked). A
-callback that raised stays central. Worker missed heartbeats and thread stalls stay central: they can precede a
-restart or a hang.
+`[PERF]` threshold notices are perf-mode diagnostics, not degradation: a slow GUI callback (`[PERF][UI_CALLBACK]`, 16 ms
+or more), a slow feed delivery (`[PERF][FEED_GUI_DELIVERY]`), a timer gap (`[PERF] [TIMER] Large gap`) and the GC
+slow-collection summary (`[PERF][GC_POLICY]`) carry `core.logging.tags.PERF_NOTICE_EXTRA` (the perf family,
+sidecar-only), so they are in `screensaver_perf.log` and not in main or on the console (operator, 7 Dec: every run's
+main log was these cards while everything worked). A callback that raised stays central. Handled conditions are not
+ERROR (soak, 13 Dec): a display window losing its screen (`[QUICK_SCREEN_BINDING_LOST]`; the generation rebuilds) and a
+prefetch batch whose runtime retired before it finished (`[PREFETCH] Worker batch dropped`) are INFO. A prefetch
+transport or contract failure stays ERROR (`[PREFETCH] Worker batch aborted`). Worker missed heartbeats and thread
+stalls stay central: they can precede a restart or a hang.
 
 `screensaver_verbose.log` remains the broad debug fallback, not the place agents should
 read first when a dedicated sidecar exists.
