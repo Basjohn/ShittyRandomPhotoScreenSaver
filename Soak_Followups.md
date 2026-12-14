@@ -379,12 +379,13 @@ paused.
      caught. Reddit checked: its reservoir merge always writes (`core/reddit_preparation.py` 374-375) and it fetched on
      no resume. (1) [~] built: Gmail fetches on every resume (11 times, 4.5-6 s each, none due at its 300 s cadence;
      section 5 of the pause design says a resume refreshes once only when one fell due), and Steam retries the same
-     failing asset around resumes (`widgets/gmail_runtime.py`, the Steam asset path). (2) After each Settings close the
-     held frame draws through the 800 ms fade, then the Visualizer draws nothing for 0.4-0.56 s before the renewed
-     session: check it fades rather than vanishes. (3) Closed, no defect (operator, 14 Dec): the paused frames are the
-     dual refresh rate and the hover glyphs' frames when the pointer rests on a widget. The hidden frozen run paused at
-     0.3 Quick frames a second, as designed (the harness's own window starts before the pause; count from the pause
-     event). (4) Point 1, decided by the operator (above): a user or auto pause keeps ending the helper (children 108 to
-     53 MB; each resume respawns it, about 0.7 s to a fresh frame); nothing to build. (5) Feeds: their due refresh fell
-     inside an Expanded session, waited for the cover's lift, queued behind Gmail's fetch, and the layout slot load 5 s
-     later dropped it; after that load three anime feeds refreshed twice, 27 s apart (trigger unknown).
+     failing asset around resumes (`widgets/gmail_runtime.py`, the Steam asset path). (2) Left (operator, 14 Dec),
+     unproven, nothing built: after each Settings close the held frame draws through the 800 ms fade, then the
+     Visualizer draws nothing for 0.4-0.56 s before the renewed session: check it fades rather than vanishes. (3)
+     Closed, no defect (operator, 14 Dec): the paused frames are the dual refresh rate and the hover glyphs' frames when
+     the pointer rests on a widget. The hidden frozen run paused at 0.3 Quick frames a second, as designed (the
+     harness's own window starts before the pause; count from the pause event). (4) Point 1, decided by the operator
+     (above): a user or auto pause keeps ending the helper (children 108 to 53 MB; each resume respawns it, about 0.7 s
+     to a fresh frame); nothing to build. (5) Feeds: their due refresh fell inside an Expanded session, waited for the
+     cover's lift, queued behind Gmail's fetch, and the layout slot load 5 s later dropped it; after that load three
+     anime feeds refreshed twice, 27 s apart (trigger unknown).
