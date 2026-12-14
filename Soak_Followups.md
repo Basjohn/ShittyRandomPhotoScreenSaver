@@ -356,11 +356,10 @@ paused.
      pins it); Rotate's click gate and the hold's 1200 ms fade-out fixed; the test gaps closed (a TapHandler beneath,
      the pointer guard, the theme colour through the manager, a card admitted while paused, the Visualizer through the
      real controller). Tests: `tests/test_overlay_controls.py` (29); 23 negative controls caught; related set (301
-     files) green. Look: `.artifacts/evidence/overlay_glyphs/contact_3x.png`. d. Mode and preset requests refused while
-     paused: investigate whether they should wait for the renewal; with them a preset request caught by a pause in its
-     `fading_out` (dropped, as at a failure) and the view controls while paused (the scene-view pan and scroll, the
-     orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against the 6 s
-     recovery deadline; then a second audit and push. f. The operator's mini-soak log
+     files) green. Look: `.artifacts/evidence/overlay_glyphs/contact_3x.png`. d. Dropped (operator, 14 Dec): "We don't
+     change modes or presets, it's fucking paused." A paused saver changes nothing, so mode, preset and view requests
+     while paused are not handled. e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured
+     against the 6 s recovery deadline; then a second audit and push. f. The operator's mini-soak log
      (`logs/evidence_chest/logse3bf67a3ac.zip`, 14 Dec 22:36-22:55, assessed read-only): no poison or stale frame, all
      12 pauses (6 user, 3 auto idle, 3 Settings) renewed with no fallback, deadline or failure counted, handles flat,
      pause-edge gaps down from 76-80 ms to about 44 ms. Go-ahead (operator, 14 Dec): "defects need to be solved. Short
