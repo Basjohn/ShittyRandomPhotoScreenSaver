@@ -123,6 +123,13 @@ Item {
     // own opacity during a move's dip, both written by the display manager's move; the dim keeps the overlay's.
     property int pausedSpot: 0
     property real pausedIndicatorOpacity: 1.0
+    // Clicking PAUSED resumes (Soak_Followups.md, "Clicking PAUSED resumes"): the manager says whether a click would
+    // resume (a user or AUTO-PAUSE reason holds, Settings' does not), the input state whether clicks reach the scene
+    // at all (interaction mode or Ctrl, the widgets' own gate). Both are written on their edges; nothing per frame.
+    property bool pausedResumable: false
+    property bool pausedInputAdmitted: false
+    readonly property bool pausedClickResumes: pausedResumable && pausedInputAdmitted
+    signal pausedResumeClicked()
 
     // A spot's offset from the centre in logical pixels, on whole device pixels: the centre, then the quadrant centres
     // top left, top right, bottom right and bottom left (axis 0 is x, 1 is y). PAUSED (``box`` long on that axis) stays
@@ -609,7 +616,7 @@ Item {
         anchors.fill: parent
         opacity: displayScene.settingsPausedOpacity
         visible: opacity > 0.0
-        enabled: false
+        enabled: displayScene.pausedClickResumes     // only PAUSED's own handlers take input, and only then
         z: 250
 
         Rectangle {
@@ -760,6 +767,21 @@ Item {
                 font.letterSpacing: labelPixelSize * 0.12
                 style: Text.Raised
                 styleColor: "#66000000"
+            }
+
+            // The widgets' click pattern on the PAUSED box: the pointing hand while a click resumes, and a tap that
+            // takes the press for itself (an exclusive grab), so nothing beneath also acts on it.
+            HoverHandler {
+                objectName: "pausedResumeHover"
+                enabled: displayScene.pausedClickResumes
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                objectName: "pausedResumeTap"
+                enabled: displayScene.pausedClickResumes
+                acceptedButtons: Qt.LeftButton
+                gesturePolicy: TapHandler.WithinBounds
+                onTapped: displayScene.pausedResumeClicked()
             }
         }
     }

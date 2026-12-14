@@ -28,7 +28,7 @@ from core.settings.capability_activation import (
 from core.settings.defaults import get_default_setting
 from core.settings.default_contract import require_canonical_default
 from core.constants.timing import TRANSITION_STAGGER_MS
-from engine.pause_owner import PAUSE_SETTINGS_SESSION, PauseState
+from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PauseState
 from rendering.display_modes import DisplayMode
 from rendering.transition_registry import (
     canonicalize_transition_name,
@@ -410,6 +410,7 @@ class DisplayManager(QObject):
     _paused_move_deadline = None    # the next move's single-shot deadline (SingleShotHandle) while armed
     _paused_spot = 0                # PAUSED's spot: 0 the centre, 1-4 the quadrant centres
     _paused_indicator_opacity = 1.0  # PAUSED's own opacity: below 1 only inside a move's dip
+    _paused_resumable = False       # what the live displays were last told about a click on PAUSED
     _settings_paused_faded = None
     _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
     _settings_exit_fade_out = None  # the close's fade-out of the old layer (QuickStartupRevealCoordinator)
@@ -1713,6 +1714,7 @@ class DisplayManager(QObject):
         applied = [bool(unit.runtime.scene_controller.set_paused_look(look))]
         # A display built mid-pause joins the spot; one mid-move keeps the dip (a look edit never pops PAUSED in).
         unit.runtime.scene_controller.set_paused_spot(self._paused_spot, self._paused_indicator_opacity)
+        unit.runtime.scene_controller.set_paused_resumable(self._paused_click_resumes())
         self._sync_paused_move()                                                 # Float on or off decides the moves
         return applied
 
@@ -2959,6 +2961,7 @@ class DisplayManager(QObject):
                 lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
             )
         )
+        runtime.scene_controller.paused_resume_clicked.connect(lambda: live_unit_route(self._route_paused_click))
         runtime.scene_controller.visualizer_preset_step_requested.connect(
             lambda direction: live_unit_route(
                 lambda display, step: self._route_quick_visualizer_input(
@@ -3832,6 +3835,37 @@ class DisplayManager(QObject):
         """The pause owner binding this generation hands itself over, for the manual resume (``_route_space``)."""
         self._pause_owner = owner
 
+    def _paused_click_resumes(self) -> bool:
+        """Clicking PAUSED resumes while a user or AUTO-PAUSE reason holds and the Settings session's does not (the
+        session's pause is never resumed by hand; Soak_Followups.md, "Clicking PAUSED resumes")."""
+        reasons = self._pause_state.reasons
+        return (not self._retired and PAUSE_SETTINGS_SESSION not in reasons
+                and any(reason in reasons for reason in MANUAL_RESUME_REASONS))
+
+    def _project_paused_resumable(self) -> None:
+        """Tells the live displays when whether a click resumes changes (a display built later reads it in its PAUSED
+        look's apply); a display power edge or an unchanged answer writes nothing."""
+        resumable = self._paused_click_resumes()
+        if resumable == self._paused_resumable:
+            return
+        self._paused_resumable = resumable
+        for unit in self._live_quick_units():
+            setter = getattr(unit.runtime.scene_controller, "set_paused_resumable", None)
+            if callable(setter):
+                try:
+                    setter(resumable)
+                except Exception:
+                    logger.debug("[PAUSE] Resumable projection failed screen=%s", unit.screen_index, exc_info=True)
+
+    def _route_paused_click(self, display: object) -> None:
+        """A click on PAUSED: the one manual resume, like Space, only while a click resumes (a late click after the
+        Settings session took over, or after the pause ended, changes nothing)."""
+        del display
+        owner = getattr(self, "_pause_owner", None)
+        if owner is not None and self._paused_click_resumes() and owner.manually_resumable:
+            logger.info("[PAUSE] PAUSED clicked: manual resume")
+            owner.manual_resume()
+
     def _route_space(self, display: object) -> None:
         """Space (design decision 11): while a user or AUTO-PAUSE reason holds it resumes through the one owner call and
         is consumed; otherwise it is media Play/Pause. It never starts a pause and never clears Settings' pause."""
@@ -3860,6 +3894,7 @@ class DisplayManager(QObject):
 
         Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
         self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
+        self._project_paused_resumable()    # every reason change, edge or not (Settings opened during a user pause)
         power = (state.display_power_on, state.display_power_generation)
         if previous is None and not state.display_power_on or previous is not None and power != (
                 previous.display_power_on, previous.display_power_generation):
@@ -7180,6 +7215,7 @@ class DisplayManager(QObject):
         self._disarm_paused_move()
         self._cancel_paused_move()
         self._paused_spot = 0
+        self._paused_resumable = False
         self._cancel_settings_exit_fade_out(restore=False)
         self._cancel_settings_exit_reveal(open_gates=False)
         self._display_startup_generation += 1

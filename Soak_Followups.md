@@ -22,10 +22,9 @@ the whole project"). When every box is done, fold each durable rule into its own
 - [~] **PAUSED moves (burn-in).** Landed 14 Dec as decision 16 of `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`,
   opt-in (Accessibility, Pause, Indicator, "Move Every 10 Minutes", off by default). Awaiting the operator's acceptance;
   on it, this box leaves.
-- [ ] **Clicking PAUSED resumes.** The bordered PAUSED box takes a click while a user or AUTO-PAUSE reason holds and
-  calls the one manual resume (`PauseOwner.manual_resume`, the same as Space). It does nothing during the Settings
-  pause, the click is consumed, and the cursor is a pointing hand while it can resume. No per-frame work. Test:
-  through the hidden harness, a click resumes a user and an auto pause and leaves the Settings pause.
+- [~] **Clicking PAUSED resumes.** Landed 14 Dec as decision 17 of `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`,
+  in interaction mode or with Ctrl held (elsewhere a click exits the saver, as before). Awaiting the operator's
+  acceptance; on it, this box leaves.
 
 ## 3. Idle pause
 

@@ -459,15 +459,15 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     logical = controller.start_logical_runtime(step=steps.append, interval_s=0.005)
     from tests._display_manager_doubles import bare_display_manager, bound_pause_owner
 
-    manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_owner=owner,
-                                   _display_power_on=True, _display_power_generation=0)
-    engine = ScreensaverEngine.__new__(ScreensaverEngine)
-    engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager
-    engine.pause_owner = bound_pause_owner(manager)
-    engine._display_power = authority
-    engine._display_selection_suspended = lambda: False
-    authority.power_changed.connect(engine._on_display_power_changed)
-    try:
+    try:            # from the logical runtime's start: a failing setup must still stop its thread (else the run hangs)
+        manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_owner=owner,
+                                       _display_power_on=True, _display_power_generation=0)
+        engine = ScreensaverEngine.__new__(ScreensaverEngine)
+        engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager
+        engine.pause_owner = bound_pause_owner(manager)
+        engine._display_power = authority
+        engine._display_selection_suspended = lambda: False
+        authority.power_changed.connect(engine._on_display_power_changed)
         authority.deliver_console_state(0)
         assert pacer.is_active() and not logical.is_parked()      # nothing acts inside the delivering call
         qt_app.processEvents()

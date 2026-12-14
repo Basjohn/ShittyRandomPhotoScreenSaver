@@ -202,8 +202,9 @@ read of 11 Dec (file:line); recheck each before you build on it.
       builders), never a hand-placed widget.
 11. **Manual unpausing (operator, 12 Dec: "manual unpausing only applies to auto or manual pause never settings
     pause. Unpausing can be done with spacebar, context menu with Pause ... and the eventual glyph").**
-    - What resumes: Space, the context menu's Pause row (the Layout → Context Menu builder's QoL box) and the overlay
-      Pause glyph. Each clears the `user` reason and every `auto_*` reason through the owner, one call.
+    - What resumes: Space, the context menu's Pause row (the Layout → Context Menu builder's QoL box), the overlay Pause
+      glyph and a click on PAUSED (decision 17). Each clears the `user` reason and every `auto_*` reason through the
+      owner, one call.
     - What never resumes that way: `settings_session` (only the session's close clears it), `minimized`, display power
       and the per-display cover. While Settings holds, a manual resume clears the user and auto reasons and the
       display stays paused for the session.
@@ -305,6 +306,26 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Proof: `tests/test_paused_move.py` (the spots and the clamp, the deadline's arm and disarm, the dip without a
       cut, the five-move cycle, the reset, the Float handover, the opt-in, the tab row and order); a contact sheet of
       the spots over the operator's wallpapers (`.artifacts/evidence/pause_move/contact_sheet/`).
+17. **Clicking PAUSED resumes (Soak_Followups.md; landed 14 Dec, the operator's acceptance pending).**
+    - What: while a user or `auto_*` reason holds and the Settings session's does not, a left click on the PAUSED box
+      is the one manual resume (decision 11), the same as Space, and the cursor over it is a pointing hand. During the
+      Settings pause it does nothing and the click passes to what lies beneath, as before.
+    - Where a click reaches it: only where clicks reach the scene at all, in interaction mode or with Ctrl held, under
+      the widgets' gate (admission open, not exiting, no context menu open; the scene controller's
+      `apply_input_state`). Elsewhere a click exits the saver as it always did: PAUSED is no exception to Exit on Click.
+    - Owner: the display manager writes `pausedResumable` (`QuickSceneController.set_paused_resumable`) when the
+      answer changes (a reason change; a display power edge writes nothing), and a display built later reads it in its
+      PAUSED look's apply. The PAUSED box (`pausedIndicator`, so it follows Float and the moves) carries the widgets'
+      `HoverHandler` and a `TapHandler` with an exclusive grab (the click goes no further); the overlay is enabled only
+      while a click resumes. The tap emits the scene's `pausedResumeClicked`, routed through `live_unit_route` to
+      `_route_paused_click`, which asks again and checks the owner's `manually_resumable` (a late click changes
+      nothing).
+    - Cost: nothing per frame; one property write per display when the answer changes.
+    - Proof: `tests/test_paused_click_resume.py`: who may resume, the write on change only, the route, the input gate,
+      the QML structure; a real QTest click on the scene's own handler text in a window shown through
+      `keep_off_screen` (never on screen; a never-shown display window and the native hidden host deliver no pointer
+      input); the scene's signal through the real manager (a user and an auto pause resume, the Settings pause
+      stays).
 
 ## 4. Proof
 

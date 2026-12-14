@@ -426,6 +426,7 @@ class QuickSceneController(QObject):
     """The sole creator/retirement owner for one display's runtime Quick items."""
 
     readiness_changed = Signal(object)
+    paused_resume_clicked = Signal()      # the PAUSED box was clicked while a click resumes
     jedi_mode_requested = Signal(str, str)
     hover_edit_glyph_requested = Signal(str, str)
     #: The pointer entered (True) or left (False) a hover transfer arrow ("transfer_left" / "transfer_right", 1C.2).
@@ -606,6 +607,11 @@ class QuickSceneController(QObject):
         self._context = context
         self._scene_root = root
         root.destroyed.connect(self._on_scene_root_destroyed)
+        resume_clicked = getattr(root, "pausedResumeClicked", None)
+        if resume_clicked is not None and hasattr(resume_clicked, "connect"):
+            resume_clicked.connect(self.paused_resume_clicked.emit)
+        if self._input_state is not None:              # an input state admitted before the root was bound
+            self._apply_paused_input_state(self._input_state)
         self._visualizer_loader = root.findChild(
             QQuickItem,
             "visualizerPresentationLoader",
@@ -803,7 +809,25 @@ class QuickSceneController(QObject):
             return False
         self._input_state = input_state
         ordinary_changed = self.ordinary_widget_host.apply_input_state(input_state)
-        return self._apply_visualizer_input_state(input_state) or ordinary_changed
+        paused_changed = self._apply_paused_input_state(input_state)
+        return self._apply_visualizer_input_state(input_state) or ordinary_changed or paused_changed
+
+    def _apply_paused_input_state(self, input_state: QuickInputState) -> bool:
+        """Whether clicks reach the scene at all, for PAUSED's click to resume: the widgets' own gate."""
+
+        root = self._scene_root
+        if root is None or not _qobject_is_alive(root):
+            return False
+        admitted = bool(
+            input_state.admission_open
+            and not input_state.exiting
+            and not input_state.context_menu_active
+            and (input_state.interaction_mode_enabled or input_state.ctrl_held)
+        )
+        if root.property("pausedInputAdmitted") == admitted:
+            return False
+        root.setProperty("pausedInputAdmitted", admitted)
+        return True
 
     def _apply_visualizer_input_state(self, input_state: QuickInputState) -> bool:
         """Project one cached input snapshot onto the optional retained Visualizer."""
@@ -2983,6 +3007,19 @@ class QuickSceneController(QObject):
         for name, value in values.items():
             if root.property(name) != value:
                 root.setProperty(name, value)
+        return True
+
+    def set_paused_resumable(self, resumable: bool) -> bool:
+        """Whether clicking PAUSED would resume (a user or AUTO-PAUSE reason holds and Settings' does not); written by
+        the display manager on every pause edge and reason change. Returns whether it changed."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        value = bool(resumable)
+        if root.property("pausedResumable") == value:
+            return False
+        root.setProperty("pausedResumable", value)
         return True
 
     def set_paused_spot(self, spot: int, opacity: float) -> bool:
