@@ -90,6 +90,10 @@ everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:0
 
 ## 6. Logs, diagnostics and small fixes
 
+Resume here (14 Dec): section 5's four boxes landed (`b87677a80`, `6311d4f2c`, `f34ca834b`, `f43796500`). A Sonnet
+(high) audit of today's work (`82d832e42..6311d4f2c`; leaks, lifecycles, waste, churn) was running at the 85 %
+checkpoint: give the same agent `f34ca834b` and `f43796500` too, act on what survives verification, then these boxes.
+
 - [ ] Handled conditions are not ERROR: `[QUICK_SCREEN_BINDING_LOST]` (`rendering/quick/window.py:949`) and the
   retired-runtime prefetch rejection go to WARNING or INFO.
 - [ ] Pillow's logger to INFO (1,033 of 13,859 verbose lines were its PNG chunk messages).
