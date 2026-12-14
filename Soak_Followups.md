@@ -52,13 +52,9 @@ shows what that list sees on this machine:
 
 The idle pause covers a display that gives no signal.
 
-- [ ] **Only displays SRPSS is shown on count.** An unselected display's loss (the MSI at 05:12, which paused the TV
-  for 8 h 50 min) never pauses. Test: reconcile with an unselected display removed.
-- [ ] **The same display returning resumes (operator, 13 Dec).** `auto_display` clears when the display it fired for
-  comes back (matched by identity), with the resume glow; a different display does not clear it; other reasons stay.
-  Revises decision 12. Test: remove then add the same identity, and a different one.
-- [ ] **A short drop and return is a power-on, not a loss.** A selected display's removal arms one single-shot grace
-  of about 15 s; the same display back within it gives no pause. Test: remove and add within and past the grace.
+- [~] **Only displays SRPSS is shown on count; the same display returning resumes (operator, 13 Dec); a short drop
+  and return is a power-on, not a loss.** Landed 14 Dec as decision 19 of
+  `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. Awaiting the operator's acceptance; on it, this box leaves.
 - [ ] **No rebuild for a power-on or for an unselected display's change (preflight first).** The handshake and the
   MSI's add or remove each rebuilt the TV's whole generation. Retarget the live window instead
   (`Docs/Guardrails/Presentation_Change_Preflight.md`); a written preflight comes before any code. Test: the

@@ -4,7 +4,9 @@ saver pauses itself, through the one pause owner (``engine.pause_owner``), on on
 * ``auto_time``: N minutes after the saver started;
 * ``auto_idle``: N minutes without activity on the PC (decision 18); it holds until a manual resume, which restarts
   the idle clock (decision 12, revised 13 Dec);
-* ``auto_display``: a display disconnecting, on the reconcile's ``screenRemoved`` and topology-loss edges.
+* ``auto_display``: a display SRPSS is shown on disconnecting, on the ``screenRemoved`` and reconcile topology-loss
+  edges, after a grace that a power-on's drop and return never outlasts; it ends when every display it fired for
+  is back (decision 19).
 
 The two time triggers share ONE single-shot deadline (decision 9: the lead, 12 Dec, because the rotation interval reaches
 3600 s): ``schedule(delay_seconds, callback)`` (the engine's ``ThreadManager.single_shot``, a single-shot ``QTimer``)
@@ -42,6 +44,10 @@ _MAX_DELAY_SECONDS = 2147483647 / 1000.0  # 2**31 - 1 ms, the longest interval a
 
 _PREFIX = "accessibility.pause."
 
+#: A selected display's removal waits this long before it pauses: the TV's power-on handshake removes and returns it
+#: 3-6 s apart (decision 19).
+DISPLAY_LOSS_GRACE_S = 15.0
+
 
 class AutoPause:
     def __init__(
@@ -52,12 +58,16 @@ class AutoPause:
         clock: Callable[[], float] = time.monotonic,
         schedule: Callable[[float, Callable[[], None]], Any] | None = None,
         activity: Callable[[], float | None] | None = None,
+        present: Callable[[str], bool] | None = None,
     ) -> None:
         self._owner = owner
         self._read = read
         self._clock = clock
         self._schedule = schedule
         self._activity = activity       # seconds the PC has been idle, or None; asked at the idle deadline only
+        self._present = present         # is the display with this screen key in the screen list? (decision 19)
+        self._lost: set[str] = set()    # the displays a pending grace or a held auto_display waits for
+        self._grace: Any = None
         self._started = clock()
         self._begun = False
         self._last_move = self._started
@@ -124,9 +134,10 @@ class AutoPause:
         self.rearm()
 
     def close(self) -> None:
-        """Cleanup: the timer stops and nothing arms again."""
+        """Cleanup: the timers stop and nothing arms again."""
         self._closed = True
         self._cancel()
+        self._forget_lost()
 
     def _on_deadline(self) -> None:
         self._handle = None
@@ -167,7 +178,10 @@ class AutoPause:
         """The owner's edges: Settings' pause holding disarms the deadline; its clearing stamps the idle clock (input
         inside the dialog never reached the saver) and re-arms; the displays' power does the same without the stamp.
         The idle reason clearing (a manual resume, or the trigger switched off) restarts the idle clock and re-arms."""
-        if reason == PAUSE_AUTO_IDLE:
+        if reason == PAUSE_AUTO_DISPLAY:
+            if not active:
+                self._forget_lost()     # a manual resume, the switch-off, or the display's return
+        elif reason == PAUSE_AUTO_IDLE:
             if not active and self._idle_fired:
                 self._idle_fired = False
                 self._stamp()
@@ -200,13 +214,66 @@ class AutoPause:
         if not _truthy(value) and key[len(_PREFIX):] in self._OFF_CLEARS:
             for reason in self._OFF_CLEARS[key[len(_PREFIX):]]:
                 self._owner.set_reason(reason, False)
+            if PAUSE_AUTO_DISPLAY in self._OFF_CLEARS[key[len(_PREFIX):]]:
+                self._forget_lost()     # a grace still pending ends too
         self.rearm()
 
-    def on_display_lost(self) -> None:
-        """A display disconnected (``screenRemoved`` or a topology-loss reconcile)."""
-        if self._on("auto_enabled") and self._on("auto_display_enabled"):
-            logger.info("[AUTO_PAUSE] display trigger")
+    def on_display_lost(self, key: str) -> None:
+        """A display SRPSS is shown on disconnected (its screen key; ``screenRemoved`` or a topology-loss reconcile).
+        The first loss arms the one grace; a loss while the grace runs or the pause holds joins the displays waited
+        for."""
+        if self._closed or not (self._on("auto_enabled") and self._on("auto_display_enabled")):
+            return
+        self._lost.add(str(key))
+        if self._grace is not None or PAUSE_AUTO_DISPLAY in self._owner.state.reasons:
+            return
+        logger.info("[AUTO_PAUSE] display lost key=%s: %.0f s grace", key, DISPLAY_LOSS_GRACE_S)
+        self._grace = None if self._schedule is None else self._schedule(DISPLAY_LOSS_GRACE_S, self._on_display_grace)
+        if self._grace is None:
+            self._on_display_grace()    # no scheduler (teardown): decide now
+
+    def _on_display_grace(self) -> None:
+        """The grace's end: one look at the screen list. A display back gives no pause; one still gone pauses."""
+        self._grace = None
+        if self._closed:
+            return
+        self._lost = {key for key in self._lost if not self._is_present(key)}
+        if not self._lost:
+            logger.info("[AUTO_PAUSE] display back within the grace: no pause")
+        elif self._on("auto_enabled") and self._on("auto_display_enabled"):
+            logger.info("[AUTO_PAUSE] display trigger keys=%s", ",".join(sorted(self._lost)))
             self._owner.set_reason(PAUSE_AUTO_DISPLAY, True)
+        else:
+            self._lost.clear()
+
+    def on_displays_changed(self) -> None:
+        """A settled topology change or a generation's ready edge: when every display waited for is back, a pending
+        grace ends and a held ``auto_display`` clears (the resume glow plays); a different display does nothing."""
+        if self._closed or not self._lost or not all(self._is_present(key) for key in self._lost):
+            return
+        held = PAUSE_AUTO_DISPLAY in self._owner.state.reasons
+        logger.info("[AUTO_PAUSE] display back keys=%s%s", ",".join(sorted(self._lost)), ": resume" if held else "")
+        self._forget_lost()
+        if held:
+            self._owner.set_reason(PAUSE_AUTO_DISPLAY, False)
+
+    def _is_present(self, key: str) -> bool:
+        if self._present is None:
+            return False                # no screen list: a loss holds until a manual resume
+        try:
+            return bool(self._present(key))
+        except Exception:
+            logger.debug("[AUTO_PAUSE] screen list read failed", exc_info=True)
+            return False
+
+    def _forget_lost(self) -> None:
+        self._lost.clear()
+        grace, self._grace = self._grace, None
+        if grace is not None:
+            try:
+                grace.cancel()
+            except Exception:
+                pass
 
 
-__all__ = ["AutoPause"]
+__all__ = ["AutoPause", "DISPLAY_LOSS_GRACE_S"]

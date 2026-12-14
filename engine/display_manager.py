@@ -368,7 +368,7 @@ class DisplayManager(QObject):
     exit_requested = Signal()
     monitors_changed = Signal(int)  # new monitor count
     pointer_moved = Signal()  # one pointer move on any display (AUTO-PAUSE's idle stamp)
-    display_lost = Signal()  # a display disconnected: screenRemoved or a topology-loss reconcile (AUTO-PAUSE)
+    display_lost = Signal(str)  # a display SRPSS is shown on disconnected (its screen key; AUTO-PAUSE, decision 19)
     # Not retired until retire_runtime; __init__ owns the instance value (a class default, like the owner's
     # display-power defaults, so a route reached on a manager built without __init__ reads it too).
     _retired = False
@@ -944,8 +944,9 @@ class DisplayManager(QObject):
             logger.debug("[DISPLAY_MANAGER] Monitor reconcile no-op reason=%s count=%d", reason, new_count)
             return
 
-        if new_count < old_count:
-            self.display_lost.emit()        # the topology-loss edge (the reconcile's own, beside screenRemoved)
+        if new_count < old_count:           # the topology-loss edge (the reconcile's own, beside screenRemoved)
+            for key in sorted(self._live_screen_keys() - self._present_screen_keys()):
+                self.display_lost.emit(key)
         self.screen_count = new_count
         self._screen_signature = new_signature
         logger.info(
@@ -1042,9 +1043,32 @@ class DisplayManager(QObject):
     def _on_screen_removed(self, screen: QScreen) -> None:
         """Handle screen removed event."""
         logger.info("Screen removed: %s" % screen.name())
-        self.display_lost.emit()
+        from rendering.custom_layout_contract import get_screen_signature
+
+        key = get_screen_signature(screen)
+        if key in self._live_screen_keys():     # only a display SRPSS is shown on counts (decision 19)
+            self.display_lost.emit(key)
         self._disconnect_monitor_screen(screen)
         self._schedule_monitor_reconcile("screenRemoved")
+
+    def _live_screen_keys(self) -> set[str]:
+        """The stable screen keys (``get_screen_signature``, the CUSTOM layout's) of the displays SRPSS is shown on."""
+        keys = set()
+        for unit in self._live_quick_units():
+            try:
+                keys.add(str(unit.runtime.display_identity.screen_key))
+            except Exception:
+                logger.debug("[DISPLAY_MANAGER] No screen key screen=%s", unit.screen_index, exc_info=True)
+        return keys
+
+    def _present_screen_keys(self) -> set[str]:
+        from rendering.custom_layout_contract import get_screen_signature
+
+        try:
+            return {get_screen_signature(screen) for screen in QGuiApplication.screens()}
+        except Exception:
+            logger.debug("[DISPLAY_MANAGER] Failed to read the screen keys", exc_info=True)
+            return set()
 
     def _quick_window_policy(self) -> QuickWindowPolicy:
         """Resolve the production top-level role without importing QWidget policy."""

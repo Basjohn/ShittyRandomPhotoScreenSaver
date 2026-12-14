@@ -58,7 +58,7 @@ def _fake_display_manager_class():
         exit_requested = Signal()
         monitors_changed = Signal(int)
         pointer_moved = Signal()
-        display_lost = Signal()
+        display_lost = Signal(str)
         displays_ready = Signal(int)
         no_display_shown = Signal(int)
         authoritative_first_frames_ready = Signal(int)

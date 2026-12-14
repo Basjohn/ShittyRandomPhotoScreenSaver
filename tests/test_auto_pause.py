@@ -9,7 +9,7 @@ import pytest
 from types import SimpleNamespace
 
 from core.settings.default_contract import require_canonical_default
-from engine.auto_pause import AutoPause
+from engine.auto_pause import DISPLAY_LOSS_GRACE_S, AutoPause
 from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PauseOwner
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -38,6 +38,7 @@ class _Rig:
     deadlines that fall due, in order, exactly as the one timer would (no rotation tick exists any more)."""
 
     def __init__(self, *, schedule_fires: bool = True, activity=None, **values) -> None:
+        self.screens: set[str] = set()                  # the screen keys in the screen list (decision 19)
         self.now = 1000.0
         self.reads: list[str] = []
         self.arms: list[float] = []
@@ -48,7 +49,7 @@ class _Rig:
         self.owner = PauseOwner()
         self.owner.bind(_Sink())
         self.auto = AutoPause(self.owner, self._read, clock=lambda: self.now, schedule=self._schedule,
-                              activity=activity)
+                              activity=activity, present=lambda key: key in self.screens)
         self.auto.begin_run()
 
     def _schedule(self, seconds: float, callback):
@@ -65,6 +66,17 @@ class _Rig:
     def _read(self, key: str):
         self.reads.append(key)
         return self.values[key.rsplit(".", 1)[1]]
+
+    def lose(self, key: str = "tv") -> None:
+        """A selected display leaves the screen list and stays gone past the grace."""
+        self.screens.discard(key)
+        self.auto.on_display_lost(key)
+        self.tick(DISPLAY_LOSS_GRACE_S / 60.0 + 0.01)
+
+    def back(self, key: str = "tv") -> None:
+        """The display returns: a settled topology change."""
+        self.screens.add(key)
+        self.auto.on_displays_changed()
 
     def tick(self, advance_minutes: float = 0.0) -> None:
         target = self.now + advance_minutes * 60.0
@@ -83,14 +95,14 @@ def test_defaults_are_off():
     rig = _Rig()
     assert rig.values["auto_enabled"] is False and not rig.values["auto_time_enabled"]
     rig.tick(10_000)
-    rig.auto.on_display_lost()
+    rig.lose()
     assert rig.owner.reasons == frozenset()
 
 
 def test_nothing_is_evaluated_while_off_beyond_the_master_switch():
     rig = _Rig(auto_time_enabled=True, auto_idle_enabled=True, auto_display_enabled=True)   # master still off
     rig.tick(10_000)
-    rig.auto.on_display_lost()
+    rig.lose()
     assert rig.owner.reasons == frozenset()
     assert set(rig.reads) == {"accessibility.pause.auto_enabled"}           # only the master is ever read
     assert rig.arms == []                                                   # and nothing is armed
@@ -161,7 +173,7 @@ def test_switching_idle_off_and_on_again_arms_it_again():
 def test_negative_control_movement_does_not_clear_auto_time_or_auto_display():
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=5, auto_display_enabled=True)
     rig.tick(6)
-    rig.auto.on_display_lost()
+    rig.lose()
     assert {PAUSE_AUTO_TIME, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons
     rig.auto.note_move()
     assert {PAUSE_AUTO_TIME, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons       # only a manual resume ends them
@@ -177,11 +189,90 @@ def test_display_trigger_fires_on_a_lost_display_edge_only_when_enabled():
     rig = _Rig(auto_enabled=True, auto_display_enabled=True)
     rig.tick(1)
     assert PAUSE_AUTO_DISPLAY not in rig.owner.reasons                      # time passing is not an edge
-    rig.auto.on_display_lost()
+    rig.lose()
     assert PAUSE_AUTO_DISPLAY in rig.owner.reasons
     off = _Rig(auto_enabled=True, auto_display_enabled=False)
-    off.auto.on_display_lost()
-    assert PAUSE_AUTO_DISPLAY not in off.owner.reasons
+    off.lose()
+    assert PAUSE_AUTO_DISPLAY not in off.owner.reasons and off.arms == []    # no grace armed either
+
+
+# ------------------------------------------------------------------------------ display loss (decision 19)
+def _tv_rig(**values):
+    rig = _Rig(auto_enabled=True, auto_display_enabled=True, **values)
+    rig.screens.update({"tv", "monitor"})
+    return rig
+
+
+def test_a_drop_and_return_within_the_grace_is_a_power_on_not_a_loss():
+    rig = _tv_rig()
+    rig.screens.discard("tv")
+    rig.auto.on_display_lost("tv")
+    rig.tick(5 / 60)
+    rig.back()                                                              # the TV's handshake: back 5 s later
+    rig.tick(1)
+    assert rig.owner.reasons == frozenset() and not rig.armed               # the grace ended with the return
+    quiet = _tv_rig()                                                       # back, but no change edge reached us:
+    quiet.screens.discard("tv")
+    quiet.auto.on_display_lost("tv")
+    quiet.tick(5 / 60)
+    quiet.screens.add("tv")
+    quiet.tick(1)
+    assert quiet.owner.reasons == frozenset()                               # the grace's own look finds it back
+
+
+def test_a_loss_past_the_grace_pauses_and_the_same_display_returning_resumes():
+    rig = _tv_rig()
+    rig.screens.discard("tv")
+    rig.auto.on_display_lost("tv")
+    rig.tick(DISPLAY_LOSS_GRACE_S / 60 - 0.01)
+    assert PAUSE_AUTO_DISPLAY not in rig.owner.reasons                      # still inside the grace
+    rig.tick(0.02)
+    assert PAUSE_AUTO_DISPLAY in rig.owner.reasons
+    rig.owner.set_reason("user", True)
+    rig.back("monitor")                                                     # a different display: nothing
+    assert PAUSE_AUTO_DISPLAY in rig.owner.reasons
+    rig.back("tv")
+    assert rig.owner.reasons == frozenset({"user"})                         # the user's own pause stays
+
+
+def test_every_display_it_fired_for_must_return():
+    rig = _tv_rig()
+    rig.lose("tv")
+    rig.lose("monitor")                                                     # lost while the pause holds
+    rig.back("tv")
+    assert PAUSE_AUTO_DISPLAY in rig.owner.reasons
+    rig.back("monitor")
+    assert rig.owner.reasons == frozenset()
+
+
+def test_a_manual_resume_or_the_switch_off_forgets_the_lost_displays():
+    rig = _tv_rig()
+    rig.lose()
+    rig.owner.manual_resume()
+    rig.owner.set_reason("user", True)
+    rig.back()                                                              # nothing waits for it any more
+    assert rig.owner.reasons == frozenset({"user"})
+    off = _tv_rig()
+    off.screens.discard("tv")
+    off.auto.on_display_lost("tv")                                          # the grace runs
+    off.values["auto_display_enabled"] = False
+    off.auto.on_setting_changed("accessibility.pause.auto_display_enabled", False)
+    assert not off.armed
+    off.tick(1)
+    assert off.owner.reasons == frozenset()
+    again = _tv_rig()                                                       # after a resume a new loss starts afresh
+    again.lose()
+    again.owner.manual_resume()
+    again.lose()
+    assert PAUSE_AUTO_DISPLAY in again.owner.reasons
+
+
+def test_without_a_screen_list_a_loss_holds_until_a_manual_resume():
+    rig = _tv_rig()
+    rig.auto._present = None
+    rig.lose()
+    rig.back()
+    assert PAUSE_AUTO_DISPLAY in rig.owner.reasons
 
 
 def test_the_settings_are_read_when_evaluated_so_an_edit_applies_at_once():
@@ -197,7 +288,7 @@ def test_a_manual_resume_clears_every_auto_reason_time_and_display_stay_quiet_an
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_idle_enabled=True, auto_display_enabled=True,
                auto_time_minutes=1, auto_idle_minutes=10)
     rig.tick(11)
-    rig.auto.on_display_lost()
+    rig.lose()
     assert {PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY} <= rig.owner.reasons
     rig.owner.manual_resume()
     assert rig.owner.reasons == frozenset()
@@ -349,37 +440,77 @@ from engine.display_manager import DisplayManager  # noqa: E402
 class _Emit:
     def __init__(self) -> None:
         self.count = 0
+        self.args: list = []
 
     def emit(self, *args) -> None:
         self.count += 1
+        self.args.append(args)
 
 
-def _manager(old_signature, new_signature):
+def _manager(old_signature, new_signature, *, shown=("a", "b")):
+    """``shown``: the screen keys of the displays SRPSS is shown on; the screen list's keys follow the new signature."""
     return SimpleNamespace(
         _monitor_detection_connected=True, _sync_monitor_screen_connections=lambda: None,
         screen_count=len(old_signature), _screen_signature=old_signature,
         _current_screen_signature=lambda: new_signature, displays=[],
+        _live_screen_keys=lambda: set(shown), _present_screen_keys=lambda: set(new_signature),
         monitors_changed=_Emit(), display_lost=_Emit(),
         _revalidate_quick_display_geometry_after_resume=lambda: None,
         _disconnect_monitor_screen=lambda screen: None, _schedule_monitor_reconcile=lambda reason: None)
 
 
-def test_the_screen_removed_edge_emits_display_lost():
-    manager = _manager(("a", "b"), ("a",))
-    DisplayManager._on_screen_removed(manager, SimpleNamespace(name=lambda: "b"))
-    assert manager.display_lost.count == 1
+def _screen(key: str):
+    return SimpleNamespace(name=lambda: key, serialNumber=lambda: key, manufacturer=lambda: "", model=lambda: "")
 
 
-def test_the_topology_loss_reconcile_emits_display_lost_and_a_gain_or_no_change_does_not():
+def test_the_screen_removed_edge_emits_display_lost_for_a_shown_display_only():
+    from rendering.custom_layout_contract import get_screen_signature
+
+    key = get_screen_signature(_screen("b"))
+    manager = _manager(("a", "b"), ("a",), shown=("a", key))
+    DisplayManager._on_screen_removed(manager, _screen("b"))
+    assert manager.display_lost.args == [(key,)]
+    unshown = _manager(("a", "b"), ("a",), shown=("a",))                    # the MSI at 05:12: not shown on
+    DisplayManager._on_screen_removed(unshown, _screen("b"))
+    assert unshown.display_lost.count == 0
+
+
+def test_the_topology_loss_reconcile_emits_each_shown_display_gone_and_nothing_else():
     lost = _manager(("a", "b"), ("a",))
     DisplayManager._reconcile_monitor_topology(lost, "test")
-    assert lost.display_lost.count == 1 and lost.monitors_changed.count == 1
+    assert lost.display_lost.args == [("b",)] and lost.monitors_changed.count == 1
+    unshown = _manager(("a", "b"), ("a",), shown=("a",))
+    DisplayManager._reconcile_monitor_topology(unshown, "test")
+    assert unshown.display_lost.count == 0 and unshown.monitors_changed.count == 1
     gained = _manager(("a",), ("a", "b"))
     DisplayManager._reconcile_monitor_topology(gained, "test")
     assert gained.display_lost.count == 0 and gained.monitors_changed.count == 1      # negative control
     same = _manager(("a", "b"), ("a", "b"))
     DisplayManager._reconcile_monitor_topology(same, "test")
     assert same.display_lost.count == 0
+
+
+def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(qt_app):
+    from engine.screensaver_engine import ScreensaverEngine
+
+    calls = []
+    auto = SimpleNamespace(note_move=lambda: calls.append("move"), on_display_lost=lambda key: calls.append(key),
+                           on_displays_changed=lambda: calls.append("changed"))
+    engine = SimpleNamespace(auto_pause=auto)
+    routes = dict(ScreensaverEngine._auto_pause_routes(engine))
+    assert set(routes) == {"pointer_moved", "display_lost", "monitors_changed"}
+    assert all(hasattr(DisplayManager, name) for name in routes)
+    routes["display_lost"]("tv")
+    routes["monitors_changed"](2)
+    engine = SimpleNamespace(auto_pause=auto, _display_initializing=True, display_manager=None, _runtime_generation=0)
+    ScreensaverEngine._on_displays_ready(engine, 1)
+    assert calls == ["tv", "changed", "changed"]
+    from PySide6.QtGui import QGuiApplication
+
+    from rendering.custom_layout_contract import get_screen_signature
+
+    assert ScreensaverEngine._screen_key_present(get_screen_signature(QGuiApplication.primaryScreen()))
+    assert not ScreensaverEngine._screen_key_present("serial:no-such-display")
 
 
 def test_the_rotation_tick_no_longer_carries_any_auto_pause_check():
@@ -424,7 +555,7 @@ def test_switching_a_trigger_or_auto_pause_off_clears_its_own_reasons_and_keeps_
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=1, auto_idle_enabled=True,
                auto_idle_minutes=1, auto_display_enabled=True)
     rig.tick(2)
-    rig.auto.on_display_lost()
+    rig.lose()
     rig.owner.set_reason("user", True)
     assert {PAUSE_AUTO_TIME, PAUSE_AUTO_IDLE, PAUSE_AUTO_DISPLAY, "user"} <= rig.owner.reasons
     rig.auto.on_setting_changed("accessibility.pause.auto_time_enabled", False)
@@ -437,7 +568,7 @@ def test_switching_a_trigger_or_auto_pause_off_clears_its_own_reasons_and_keeps_
 def test_switching_the_master_off_clears_every_auto_reason_and_an_unrelated_or_on_edit_clears_nothing():
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=1, auto_display_enabled=True)
     rig.tick(2)
-    rig.auto.on_display_lost()
+    rig.lose()
     rig.auto.on_setting_changed("accessibility.pause.auto_time_enabled", True)      # an ON edit
     rig.auto.on_setting_changed("accessibility.pause.border_enabled", False)        # not an auto key
     rig.auto.on_setting_changed("widgets.clock.enabled", False)

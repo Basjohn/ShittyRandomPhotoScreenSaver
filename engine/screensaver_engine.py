@@ -25,7 +25,7 @@ import weakref
 import random
 from enum import Enum, auto
 from pathlib import Path
-from typing import Optional, List, Dict, Tuple
+from typing import Callable, Optional, List, Dict, Tuple
 from PySide6.QtCore import QObject, Signal, QTimer
 from PySide6.QtGui import QImage
 
@@ -297,6 +297,7 @@ class ScreensaverEngine(QObject):
             self.pause_owner, lambda key: self.settings_manager.get(key),
             schedule=self._schedule_auto_pause_deadline,
             activity=system_idle_seconds,       # the PC's own idle time, asked at the idle deadline (decision 18)
+            present=self._screen_key_present,   # a lost display's return (decision 19)
         )
         # The application-service tier (core.application_services): created in
         # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,
@@ -1187,8 +1188,8 @@ class ScreensaverEngine(QObject):
                 self._on_jedi_mode_requested,
             )
             _connect_runtime_signal("monitors_changed", self._on_monitors_changed)
-            _connect_runtime_signal("pointer_moved", self.auto_pause.note_move)
-            _connect_runtime_signal("display_lost", self.auto_pause.on_display_lost)
+            for signal_name, callback in self._auto_pause_routes():
+                _connect_runtime_signal(signal_name, callback)
             runtime_generation = int(getattr(self, "_runtime_generation", 0))
             _connect_runtime_signal(
                 "displays_ready",
@@ -1295,6 +1296,7 @@ class ScreensaverEngine(QObject):
             if not self._is_runtime_identity_current(runtime_generation, display_manager):
                 self._record_stale_runtime_callback("displays_ready", runtime_generation)
                 return
+        self.auto_pause.on_displays_changed()   # a lost display back during the rebuild (decision 19)
 
         if getattr(self, "_display_initializing", False):
             pending_runtime = (
@@ -1744,6 +1746,25 @@ class ScreensaverEngine(QObject):
         """Delegates to engine.engine_lifecycle."""
         from engine.engine_lifecycle import stop_qtimer_safe
         stop_qtimer_safe(self, timer, description=description)
+
+    def _auto_pause_routes(self) -> tuple[tuple[str, Callable[..., None]], ...]:
+        """AUTO-PAUSE's edges from one display generation (connected with it, retired with it): the idle stamp, a
+        selected display's loss, and a lost display's return at each settled topology change. The return is also asked
+        at each generation's ready edge (``_on_displays_ready``): one back during a rebuild is already in the new
+        generation's first screen list, so no change edge follows (decision 19)."""
+        auto = self.auto_pause
+        return (("pointer_moved", auto.note_move),
+                ("display_lost", auto.on_display_lost),
+                ("monitors_changed", lambda _count: auto.on_displays_changed()))
+
+    @staticmethod
+    def _screen_key_present(key: str) -> bool:
+        """Whether a screen with this stable key (``get_screen_signature``) is in the screen list now."""
+        from PySide6.QtGui import QGuiApplication
+
+        from rendering.custom_layout_contract import get_screen_signature
+
+        return any(get_screen_signature(screen) == key for screen in QGuiApplication.screens())
 
     def _schedule_auto_pause_deadline(self, seconds: float, callback):
         """AUTO-PAUSE's one single-shot deadline (a ``QTimer`` through the ThreadManager); +1 ms so a coarse timer that

@@ -218,7 +218,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
       (the owner's edge, `PauseOwner.observe`), so the next idle period pauses again. A "Resume On Movement" option is
       not built unless the operator asks. A `user` pause beside it stays.
     - `auto_time` holds until a manual resume (decision 11); movement never clears it.
-    - `auto_display` holds until a manual resume; a display coming back does not clear it.
+    - `auto_display` ends when every display it fired for comes back, or at a manual resume (operator, 13 Dec, revising
+      the lead's 12 Dec rule that a display coming back did not clear it; decision 19).
 
 13. **The pause glow (operator, 12 Dec).**
     - When: one gentle pulse at each pause edge, placed around the darkening layer's fade (operator: "Glow should
@@ -348,6 +349,29 @@ read of 11 Dec (file:line); recheck each before you build on it.
       keeps it moving, no answer keeps the stamp, a failing probe changes nothing, no probe call before the deadline),
       the Windows probe itself (a held display reads as active) and the static guard.
 
+
+19. **Display loss: selected displays only, a grace for a power-on, and the same display's return (Soak_Followups.md;
+    the return is the operator's, 13 Dec; landed 14 Dec, the operator's acceptance pending).**
+    - Why: the soak's display losses were the TV's power-on handshake (a removal and return 3-6 s apart) and an
+      unselected monitor's power-off (the MSI at 05:12, which paused the TV for 8 h 50 min).
+    - Which displays: only one SRPSS is shown on, matched by the stable screen key the CUSTOM layout binds to
+      (`get_screen_signature`; serial-backed where the monitor reports a serial). The display manager emits
+      `display_lost(key)` on `screenRemoved` for a live display's screen and on the reconcile's count loss for each live
+      display whose screen is gone. An unselected display's change emits nothing.
+    - Grace: a loss arms one single-shot grace (`DISPLAY_LOSS_GRACE_S`, 15 s, on AUTO-PAUSE's scheduler). At its end
+      AUTO-PAUSE looks once at the screen list: a lost display that is back gives no pause; one still gone sets
+      `auto_display`.
+    - Return: at every settled topology change (`monitors_changed`) and each generation's ready edge (a display back
+      during a rebuild is in the new generation's first screen list), AUTO-PAUSE looks again. When every display it
+      fired for is back, `auto_display` clears, with the resume glow (decision 13), and a pending grace ends. A
+      different display does nothing; other reasons stay. A manual resume, or the trigger switched off, forgets the
+      lost displays.
+    - Cost: nothing between edges; one screen-list read per edge, and only while a loss is pending or held.
+    - Proof: `tests/test_auto_pause.py`: the manager's edges (a selected display's removal and count loss emit its key,
+      an unselected one's nothing), the grace (back within it: no pause; past it: the pause), the return (the same
+      display clears it, a different one does not, a user pause stays), the forgetting at a manual resume and the
+      trigger's switch-off, the ready edge.
+
 ## 4. Proof
 
 - **Resource effect.** Measured on the hidden harnesses, before and after, with no visible windows on D0:
@@ -400,20 +424,21 @@ read of 11 Dec (file:line); recheck each before you build on it.
 - **AUTO-PAUSE** (13.6, decision 9; `engine/auto_pause.py`, default OFF, `accessibility.pause.auto_*`): three triggers
   enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last activity on the PC
   (decision 18), both on one single-shot deadline (below); `auto_display`: a display disconnecting, on
-  `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss). The idle stamp is one float
-  per move (`pointer_moved`, from the runtime input's move handler). With the master switch off nothing is armed and
-  nothing is evaluated. The settings are read when evaluated (a live edit applies at once, group `AUTO_PAUSE_READ`). The
-  time trigger fires once per run and does not re-pause after a manual resume; the idle trigger holds until a manual
-  resume, which restarts the idle clock (decision 12). What ends each reason: only a manual resume (decisions 11 and
-  12); `manual_resume` reports each reason it clears to the owner's observers, as `set_reason` does. The pause reads its
-  keys from the store directly, as the other Accessibility readers do (`_apply_quick_dimming`,
-  `_apply_quick_pixel_shift`): the `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's
-  resumers, this box wires Space; the context menu's Pause row and the overlay glyph are their own boxes. The two time
-  triggers run on one single-shot deadline (decision 9). The rotation timer keeps running while paused (decision 2) and
-  stops only with the displays' power; the deadline is disarmed with them. While Settings holds its pause neither time
-  trigger runs: the idle clock restarts at the exit edge (`PauseOwner.observe`), the deadline re-arms there and
-  `auto_time` fires at the first check after it. Boolean switches are read through `SettingsManager.to_bool` (a stored
-  string "false" is off); the store's change connection is kept and dropped at cleanup.
+  `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss, for a display SRPSS is shown
+  on, after a grace; decision 19). The idle stamp is one float per move (`pointer_moved`, from the runtime input's move
+  handler). With the master switch off nothing is armed and nothing is evaluated. The settings are read when evaluated
+  (a live edit applies at once, group `AUTO_PAUSE_READ`). The time trigger fires once per run and does not re-pause
+  after a manual resume; the idle trigger holds until a manual resume, which restarts the idle clock (decision 12). What
+  ends each reason: a manual resume, and for `auto_display` also the lost display's return (decisions 11, 12 and 19);
+  `manual_resume` reports each reason it clears to the owner's observers, as `set_reason` does. The pause reads its keys
+  from the store directly, as the other Accessibility readers do (`_apply_quick_dimming`, `_apply_quick_pixel_shift`):
+  the `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's resumers, this box wires Space; the
+  context menu's Pause row and the overlay glyph are their own boxes. The two time triggers run on one single-shot
+  deadline (decision 9). The rotation timer keeps running while paused (decision 2) and stops only with the displays'
+  power; the deadline is disarmed with them. While Settings holds its pause neither time trigger runs: the idle clock
+  restarts at the exit edge (`PauseOwner.observe`), the deadline re-arms there and `auto_time` fires at the first check
+  after it. Boolean switches are read through `SettingsManager.to_bool` (a stored string "false" is off); the store's
+  change connection is kept and dropped at cleanup.
 - **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml`
   `pausedIndicator`): text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous
   path, no seams), over the Paused Dim (default 45 %). The border is `clamp(round(device height / 180), 6, 12)` device
