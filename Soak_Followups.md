@@ -119,8 +119,9 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   `test_a_manual_refresh_of_many_publishers_is_not_a_catch_up`, Feeds.md's barrier paragraph).** `request_refresh` makes
   every provider of a card due at once, so the barrier reopens and logs "Catch-up". Fix: count only candidates without
   `force_refresh_pending`.
-- [ ] **Slots stretch one interval once.** After an off-slot success the wait is between interval less one spacing
-  and twice the interval less one spacing (0.75x to 1.75x for a single source). Say so in `Docs/Reference/Feeds.md`.
+- [~] **Slots stretch one interval once (said in Feeds.md's cadence paragraph, 14 Dec).** After an off-slot success the
+  wait is between interval less one spacing and twice the interval less one spacing (0.75x to 1.75x for a single
+  source). Say so in `Docs/Reference/Feeds.md`.
 - [ ] **Churn and small side defects.**
   - `engine/image_pipeline.py` `_build_prefetch_scaled_requests` takes a second
     `snapshot_processing_descriptors()`: reuse the first.

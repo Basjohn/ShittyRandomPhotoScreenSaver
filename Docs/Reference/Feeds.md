@@ -437,23 +437,25 @@ Retained cards hold lightweight leases. The whole family refreshes on one cadenc
 **each source refreshes on its own slot**: the family's active sources (sorted by cache key) divide the interval evenly
 on wall-clock time (about 64 s apart for 14 sources at 15 minutes; the slots survive a restart), and a source's next
 refresh is the first of its slots no sooner than one slot spacing (at most a quarter interval) before a full interval
-after its last success. A source never moves toward another publisher's time, only to its own slot. Remote work is
-family-serialized: one source owns its HTTP refresh, isolated child-process document examination and optional artwork
-follow-on as one bundle, then a 2.5-second event-driven cooldown separates the next source admission. This prevents
-simultaneous publisher refreshes from bunching into one burst. A source whose whole interval has passed (a resume, an
-old cache at start) is due at once, so a catch-up runs as one serialized train, and each source's next refresh then
-lands on its own slot: the train dissolves within one interval. (Before slots, the last success plus the interval kept
-14 sources in a 45-second train every 15 minutes: soak, 13 Dec.) The parser process is a single lazy family resource,
-not another scheduler: it starts only on real remote document examination, admits one parse at a time, and is closed
-when the final active FEEDS lease becomes dormant/retired. A parser failure never falls back to the main-process parser.
-A source in persisted failure backoff remains an absolute floor. Manual refresh queues behind an occupied source bundle
-instead of bypassing the lane. Cache-first local publication reconstructs validated cached artwork bindings and does not
-construct network transport or parser machinery until refresh is actually due. Fetches run on the shared IO pool at LOW
-priority; serialization is admission policy, not a poll, recurring timer or sleep loop. Parsing/normalization is bounded
-to the rows a card can actually consume: CUSTOM and each NEWS provider use `max(12, item_limit)` rather than the
-historical fixed 40-item normalization ceiling. The owner deduplicates CUSTOM acquisition by endpoint fingerprint, so
-the same feed used on multiple displays or future CUSTOM slots shares last-good state and network cadence while each
-card keeps independent presentation settings.
+after its last success. So a success off its slot (start-up, a catch-up) is followed by one longer or shorter wait,
+between a full interval less one spacing and twice it less one spacing (0.75 to 1.75 intervals for a lone source); from
+its slot on, each wait is one interval. A source never moves toward another publisher's time, only to its own slot.
+Remote work is family-serialized: one source owns its HTTP refresh, isolated child-process document examination and
+optional artwork follow-on as one bundle, then a 2.5-second event-driven cooldown separates the next source admission.
+This prevents simultaneous publisher refreshes from bunching into one burst. A source whose whole interval has passed (a
+resume, an old cache at start) is due at once, so a catch-up runs as one serialized train, and each source's next
+refresh then lands on its own slot: the train dissolves within one interval. (Before slots, the last success plus the
+interval kept 14 sources in a 45-second train every 15 minutes: soak, 13 Dec.) The parser process is a single lazy
+family resource, not another scheduler: it starts only on real remote document examination, admits one parse at a time,
+and is closed when the final active FEEDS lease becomes dormant/retired. A parser failure never falls back to the
+main-process parser. A source in persisted failure backoff remains an absolute floor. Manual refresh queues behind an
+occupied source bundle instead of bypassing the lane. Cache-first local publication reconstructs validated cached
+artwork bindings and does not construct network transport or parser machinery until refresh is actually due. Fetches run
+on the shared IO pool at LOW priority; serialization is admission policy, not a poll, recurring timer or sleep loop.
+Parsing/normalization is bounded to the rows a card can actually consume: CUSTOM and each NEWS provider use
+`max(12, item_limit)` rather than the historical fixed 40-item normalization ceiling. The owner deduplicates CUSTOM
+acquisition by endpoint fingerprint, so the same feed used on multiple displays or future CUSTOM slots shares last-good
+state and network cadence while each card keeps independent presentation settings.
 
 Cadence is projected from **currently active** leases; retiring a short fast lease cannot permanently ratchet the shared
 source. An idle source releases its HTTP transport state while retaining the immutable accepted result. Reactivation
