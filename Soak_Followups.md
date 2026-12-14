@@ -92,7 +92,36 @@ everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:0
 
 Resume here (14 Dec): section 5's four boxes landed (`b87677a80`, `6311d4f2c`, `f34ca834b`, `f43796500`). A Sonnet
 (high) audit of today's work (`82d832e42..6311d4f2c`; leaks, lifecycles, waste, churn) was running at the 85 %
-checkpoint: give the same agent `f34ca834b` and `f43796500` too, act on what survives verification, then these boxes.
+checkpoint. It reported (below); the same agent then received `f34ca834b` and `f43796500`. Fix the audit's boxes
+first, most severe first, then the boxes after them.
+
+Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
+
+- [ ] **PAUSED Move runs while the displays are off (confirmed).** `_sync_paused_move` and `_on_paused_move_due`
+  (`engine/display_manager.py`) never read `_display_power_on`; `apply_pause_state` returns before `_sync_paused_move`
+  on a power-only edge and `set_display_power` never calls it, so the 10-minute deadline fires in the dark and runs a
+  2.4 s reveal. Fix: gate both on `_display_power_on` and call `_sync_paused_move()` from `set_display_power`. Test: a
+  power-off disarms the deadline and cancels a running move; power-on rearms it.
+- [ ] **`_respread_slots` drops a failure's 60 s hold (confirmed by reading).** After an orchestration failure
+  `due_at = max(now + 60, ...)` without `_update_due`; an activation edge then recomputes it to now or a slot. Fix:
+  keep the later of the hold and the slot. Test: a held source keeps its hold across an activation edge.
+- [ ] **Serial-less screen keys carry geometry (plausible).** `get_screen_signature` keys a display with no EDID serial
+  by geometry, and the unit keeps the key from its creation, so a survivor whose geometry shifts reads as lost and a
+  display back elsewhere never clears `auto_display`. Fix: compare keys without the `geom:` part in
+  `_live_screen_keys`, `_present_screen_keys` and `_screen_key_present`. Test: both cases with serial-less screens.
+- [ ] **A manual NEWS refresh reads as a catch-up (plausible).** `request_refresh` makes every provider of a card due
+  at once, so the barrier reopens and logs "Catch-up". Fix: count only candidates without `force_refresh_pending`.
+- [ ] **Slots stretch one interval once.** After an off-slot success the wait is between interval less one spacing
+  and twice the interval less one spacing (0.75x to 1.75x for a single source). Say so in `Docs/Reference/Feeds.md`.
+- [ ] **Churn and small side defects.**
+  - `engine/image_pipeline.py` `_build_prefetch_scaled_requests` takes a second
+    `snapshot_processing_descriptors()`: reuse the first.
+  - "Is Float on" has two owners (`_paused_moves_wanted` reads the setting; the look uses `resolve_paused_look`).
+  - `core/process/workers/image_worker.py` `_handle_decode`: the broad `except` turns `DecodeRefused` into "Decode
+    failed" without its `undecodable` payload, and its `Image.open` is never closed (pre-existing).
+  - `f2273c8eb` edited 8 shipped Bubble presets for `tests/test_visualizer_preset_repair_preserves_shape.py`, which
+    still reads shipped presets (lines 78-121, `_first_curated`): give it a synthetic fixture (presets are mutable).
+  - `pointer_moved` calls `note_move` (a clock read) on every pointer move even with AUTO-PAUSE off (pre-existing).
 
 - [ ] Handled conditions are not ERROR: `[QUICK_SCREEN_BINDING_LOST]` (`rendering/quick/window.py:949`) and the
   retired-runtime prefetch rejection go to WARNING or INFO.
