@@ -43,8 +43,16 @@ about 28 ms headless instead of about 50 ms.
 2. To check what a model change builds, count the builds during the change (Loader `loaded`), not what exists after
    it.
 
-## Not fixed
+## Follow-up (14 Dec)
 
-Each delegate shell outside capacity still costs about 0.2 to 0.4 ms to build headless, in both views (the hidden
-view keeps shells too). A 40-story replacement is about 15 ms of shells. It is a candidate if article commits still
-show on the frame path.
+Each delegate shell outside capacity cost about 0.2 to 0.4 ms to build headless, in both views: the hidden view kept a
+shell for every row too. The hidden view now builds none. Each view's `Repeater` has the row model only while that
+view is active, so a 12-story card (the default item limit) no longer builds 12 hidden twins on every article commit
+(about 2.4 to 4.8 ms headless). A view switch builds the new view's shells once and releases the old view's. Regression
+bars: `test_feed_builds_content_only_for_rows_the_active_view_shows` counts both views' shells, and
+`test_a_view_switch_moves_the_shells_to_the_new_view`.
+
+Still built: the active view's shells past its capacity (12 stories against the 4 to 8 a card shows, about 0.2 to
+0.4 ms each). Removing them needs a row window inside `FeedRowsModel`, whose narrow identity-keeping diff would then
+have to re-check the window's edge on every insert and move. That risk outweighs the 1 to 2 ms it would save. Revisit
+only if article commits show on the frame path.

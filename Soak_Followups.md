@@ -77,8 +77,10 @@ everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:0
 - [~] **One commit after a catch-up.** Landed 14 Dec: two or more sources due at once reopens the family barrier
   (`Docs/Reference/Feeds.md`, settlement). Test: `test_a_catch_up_after_a_resume_commits_each_card_once`. Awaiting the
   operator's acceptance; on it, this box leaves.
-- [ ] **R-267's leftover.** No delegate shells for rows past a card's capacity (0.2-0.4 ms each). Test: the R-267
-  shell count.
+- [~] **R-267's leftover.** Landed 14 Dec for the hidden view, which now builds no shells (12 per commit at the
+  default item limit). The active view's few shells past its capacity stay, with the reason in R-267's record
+  (follow-up). Tests: `test_feed_builds_content_only_for_rows_the_active_view_shows` (both views' shell counts),
+  `test_a_view_switch_moves_the_shells_to_the_new_view`. Awaiting the operator's acceptance; on it, this box leaves.
 - [ ] **One log line per refresh.** Source, new items and commit time in one line; the anonymous `[REFRESH_GATE]`
   lines go to DEBUG.
 

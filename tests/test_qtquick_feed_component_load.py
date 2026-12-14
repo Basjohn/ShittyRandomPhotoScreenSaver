@@ -549,12 +549,67 @@ def test_feed_builds_content_only_for_rows_the_active_view_shows(qt_app, view_mo
         capacity = int(root.property(capacity_name))
         assert 0 < capacity < stories
         hidden = "list" if view_mode == "grid" else "grid"
-        # Every row keeps its delegate shell, so identities survive a resize.
-        shell = "feedGridCard" if view_mode == "grid" else "feedListHoverFrame"
-        assert all(_item(root, f"{shell}{i}") is not None for i in range(stories))
+        # Every row keeps its delegate shell in the active view, so identities survive a resize; the hidden view
+        # builds none (R-267's follow-up: 0.2-0.4 ms per shell on every article commit).
+        assert _shell_count(root, view_mode) == stories
+        assert _shell_count(root, hidden) == 0
         built = _built_content_rows(root)
         assert built[view_mode] == set(range(capacity))
         assert built[hidden] == set()
+    finally:
+        root.deleteLater()
+        qt_app.processEvents()
+        del root, engine
+
+
+def _shell_count(root, view_mode) -> int:
+    """Delegate shells one view holds (a List row's hover frame, a Grid card), shown or not."""
+    prefix = "feedGridCard" if view_mode == "grid" else "feedListHoverFrame"
+    count = 0
+
+    def walk(item):
+        nonlocal count
+        name = item.objectName()
+        if name.startswith(prefix) and name[len(prefix):].isdigit():
+            count += 1
+        for child in item.childItems():
+            walk(child)
+
+    walk(root)
+    return count
+
+
+def test_a_view_switch_moves_the_shells_to_the_new_view(qt_app):
+    """A live List -> Grid edit builds Grid's shells once and releases List's (and back)."""
+    from core.feeds.models import FeedDocument, FeedItem
+    from rendering.quick.widgets.feeds import FeedPresentationConfig
+
+    stories = 12
+    document = FeedDocument("Publisher Title", "https://example.test", "rss20", tuple(
+        FeedItem(str(i), f"Story {i}", f"https://example.test/{i}", summary="Summary " * 6)
+        for i in range(stories)))
+    engine, model, root, _publish = _headless_feed({"view_mode": "list", "item_limit": stories}, document)
+
+    def switch(view_mode):
+        config = FeedPresentationConfig.from_widgets_mapping(
+            {"feeds_custom_1": {"enabled": True, "feed_url": "https://example.test/feed.xml",
+                                "view_mode": view_mode, "item_limit": stories}},
+            widget_id="feeds_custom_1",
+        )
+        assert model.apply_config(config) is True
+        qt_app.processEvents()
+
+    try:
+        qt_app.processEvents()
+        assert (_shell_count(root, "list"), _shell_count(root, "grid")) == (stories, 0)
+        switch("grid")
+        assert (_shell_count(root, "list"), _shell_count(root, "grid")) == (0, stories)
+        capacity = int(root.property("visibleCapacity"))
+        assert _built_content_rows(root) == {"list": set(), "grid": set(range(capacity))}
+        switch("list")
+        assert (_shell_count(root, "list"), _shell_count(root, "grid")) == (stories, 0)
+        assert _built_content_rows(root) == {"list": set(range(int(root.property("listCapacity")))),
+                                             "grid": set()}
     finally:
         root.deleteLater()
         qt_app.processEvents()

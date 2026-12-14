@@ -423,7 +423,9 @@ OverlayWidget {
             visible: feedRoot.feedModel.viewMode !== "grid"
 
             Repeater {
-                model: feedRoot.feedModel.rowModel
+                // Only the active view builds delegate shells: the hidden view's twin of every row cost
+                // 0.2-0.4 ms each on every article commit (R-267's follow-up). A view switch builds them once.
+                model: feedRoot.feedModel.viewMode !== "grid" ? feedRoot.feedModel.rowModel : null
 
                 delegate: Item {
                     id: listRow
@@ -664,7 +666,8 @@ OverlayWidget {
             layoutDirection: feedRoot.headerFlipped ? Qt.RightToLeft : Qt.LeftToRight
 
             Repeater {
-                model: feedRoot.feedModel.rowModel
+                // Only while Grid is the active view (the List Repeater says why).
+                model: feedRoot.feedModel.viewMode === "grid" ? feedRoot.feedModel.rowModel : null
                 delegate: Rectangle {
                     id: gridCard
                     objectName: "feedGridCard" + index
