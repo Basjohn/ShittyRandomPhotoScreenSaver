@@ -420,8 +420,10 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
     assert len(constructed) == 1
 
 
-def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_reaches_it(constructed) -> None:
-    """The park is recorded on the manager (like ``_display_power_on``), so an owner admitted later inherits it."""
+def test_an_admission_during_a_settings_session_is_refused_and_the_close_admits_it_fresh(constructed) -> None:
+    """The pause is recorded on the manager (like ``_display_power_on``): an admission while it holds is refused
+    before any construct (Pause_Controls_and_Hidden_Work.md decision 2, 14 Dec), and the close's unpause admits a fresh
+    owner, never parked."""
     from tests.test_visualizer_custom_route_contract import _manager
 
     manager = _manager("Center")
@@ -439,11 +441,11 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
     assert manager._quick_visualizer_owner is None
     pause = bound_pause_owner(manager)
     assert pause.set_reason(PAUSE_SETTINGS_SESSION, True) is False  # no owner yet: nothing changes, the state is recorded
-    assert manager._admit_quick_visualizer([display]) is True
+    assert manager._admit_quick_visualizer([display]) is False and constructed == []
+    assert manager._quick_visualizer_construct_reject_reason == "released_while_paused"
+    assert pause.set_reason(PAUSE_SETTINGS_SESSION, False) is True  # the close's unpause admits it
     (owner,) = constructed
-    assert owner.session_parked is True                            # born parked (manager record -> service -> binding)
-    assert pause.set_reason(PAUSE_SETTINGS_SESSION, False) is True  # the close's unpause reaches the new owner
-    assert owner.session_parked is False
+    assert manager._quick_visualizer_owner is owner and owner.session_parked is False
     assert manager._pause_state.paused is False
 
 
@@ -799,3 +801,25 @@ def test_arrange_and_the_saver_place_the_visualizer_through_one_policy(monkeypat
     beside_media = shown.y + shown.height <= media.y  # Bottom Left Media: docked above it
     assert beside_media is docked
     assert (host.presenter.observer is not None) is docked
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_a_release_retirement_keeps_the_stacking_reservation_and_an_ordinary_one_drops_it(constructed, keep) -> None:
+    """``retire(keep_stack_reservation=True)`` (a pause's release, Pause_Controls_and_Hidden_Work.md decision 2: the
+    card's still holds its place) leaves the presenter's obstacles where they are; the ordinary retirement (the negative
+    control, ``keep`` False) drops them, which reflows the widgets stacked around the card. Both drop the docking
+    observer, and ``stack_reservation_holder`` names the presenter while the owner is admitted."""
+    from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
+
+    host = _StubHost(3)
+    caller = _Caller([host])
+    binding = VisualizerHostBinding(caller.services())
+    assert binding.stack_reservation_holder() is None
+    assert binding.construct(host) is True
+    assert binding.stack_reservation_holder() is host.presenter
+    host.presenter.obstacles = ("card",)
+    host.presenter.observer = object()
+    assert binding.retire(keep_stack_reservation=keep) is True
+    assert host.presenter.obstacles == (("card",) if keep else None)
+    assert host.presenter.observer is None and (caller.owner, caller.unit) == (None, None)
+    assert binding.stack_reservation_holder() is None

@@ -431,7 +431,7 @@ def _display_owner_window(manager):
 
 def _stall_heartbeat(engine: ScreensaverEngine, session: SettingsSession):
     """Attribution runs only (``--frame-trace --gui-stall-stacks``, Current_Plan 13.2t): a GUI-thread heartbeat for
-    this session, which parks the Visualizer whose wakes feed the stall sampler. It ends itself at the first beat
+    this session, which releases the Visualizer whose wakes feed the stall sampler. It ends itself at the first beat
     after the session is no longer the engine's (every close path), never kept alive by either."""
     import weakref
 
@@ -500,10 +500,11 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
         removed = engine.settings_manager.observe_store_changes(session.record)
         session._remove_observer = removed
         session.observed = removed is not None
-        # Pause (the pause owner's settings_session reason: the Visualizer parks, widget work and provider cadences
-        # stop, transitions become the Crossfade), then the displays' PAUSED overlay fades in FIRST (operator, 6 Dec:
-        # "The pause fade can be first"): the dialog is built and shown once it is up, so its construction never
-        # shares the GUI thread with the fade. A manager without the fade (or nothing to fade) builds at once.
+        # Pause (the pause owner's settings_session reason: the Visualizer is released, its still kept, widget work and
+        # provider cadences stop, transitions become the Crossfade), then the displays' PAUSED overlay fades in FIRST
+        # (operator, 6 Dec: "The pause fade can be first"): the dialog is built and shown once it is up, so its
+        # construction never shares the GUI thread with the fade. A manager without the fade (or nothing to fade) builds
+        # at once.
         _set_session_pause(engine, True)
         fade_in = getattr(manager, "fade_in_settings_paused", None)
         if not (callable(fade_in) and fade_in(partial(_build_after_the_pause_fade, engine, session))):
@@ -515,7 +516,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
 
 def _set_session_pause(engine: ScreensaverEngine, active: bool) -> bool:
     """The session's one pause entry: the engine's pause owner's ``settings_session`` reason. Whether the live
-    generation's Visualizer park changed (another reason still present keeps it parked)."""
+    generation's Visualizer was released or admitted (another reason still present keeps it released)."""
     return bool(engine.pause_owner.set_reason(PAUSE_SETTINGS_SESSION, bool(active)))
 
 
@@ -677,6 +678,7 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     engine._settings_session = None
     engine._settings_dialog_active = False
     replay_deferred_monitor_change(engine)
+    replay_deferred_runtime_reload(engine)
 
 
 def replay_deferred_settings_request(engine: ScreensaverEngine) -> None:
@@ -707,6 +709,18 @@ def replay_deferred_monitor_change(engine: ScreensaverEngine) -> None:
     ThreadManager.single_shot(0, partial(engine._on_monitors_changed, count))
 
 
+def replay_deferred_runtime_reload(engine: ScreensaverEngine) -> None:
+    """A failure's runtime reconstruction asked for during the session (``engine_handlers.SETTINGS_DEFERRED_RELOAD_KINDS``:
+    the released Visualizer's rebuild raised, or its owner refused the release) is asked for again now, once, through
+    the ordinary request, which fences it to the generation that asked and queues it."""
+    request = getattr(engine, "_deferred_runtime_reload", None)
+    engine._deferred_runtime_reload = None
+    if request is None or getattr(engine, "_settings_session", None) is not None:
+        return
+    from engine import engine_handlers as h
+    h.on_custom_layout_reload_requested(engine, *request)
+
+
 def abort_session(engine: ScreensaverEngine) -> None:
     """The process is exiting: the session ends without a close decision (``engine_lifecycle.stop(exit_app=True)``)."""
     session = getattr(engine, "_settings_session", None)
@@ -722,6 +736,7 @@ def abort_session(engine: ScreensaverEngine) -> None:
     # the dialog right after this call (its closeEvent can flush a sources save, which must still be deferred) and then
     # clears both.
     engine._deferred_monitor_count = None       # the process is exiting: no rebuild follows
+    engine._deferred_runtime_reload = None
     drop_deferred_settings_request(engine, "the process is exiting")
     _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
@@ -1083,13 +1098,13 @@ def _thaw_for_the_renewal(engine) -> bool:
 def _apply_appearance_in_place(engine, session: SettingsSession):
     """The kept close (L2-b), the Settings exit's gentle partial rebuild (operator, 6 Dec): ONE apply call on the kept
     generation (``engine.settings_live_apply.apply_live_appearance`` with ``renew``), which replaces every family
-    instance and the Visualizer from the store while the Visualizer is parked, then unparks at its own point in the
-    order. The frozen heap is thawed first and the close's one collection runs after the retirements (the caller
-    freezes again once the session is gone). ``(collect_ms, resumed, thawed)`` when it all applied; None when anything
-    refused or failed (logged once, with the reason): the caller then takes the full rebuild, which replaces whatever
-    the apply had already presented.
+    instance from the store while the Visualizer is released, then unparks at its own point in the order, which admits a
+    fresh Visualizer. The frozen heap is thawed first and the close's one collection runs after the retirements (the
+    caller freezes again once the session is gone). ``(collect_ms, resumed, thawed)`` when it all applied; None when
+    anything refused or failed (logged once, with the reason): the caller then takes the full rebuild, which replaces
+    whatever the apply had already presented.
 
-    L3-c: a plan with ``SOURCES`` rebuilds the engine's image sources first, while the Visualizer is still parked (the
+    L3-c: a plan with ``SOURCES`` rebuilds the engine's image sources first, while the Visualizer is still released (the
     sources touch no display state; the next rotation draws from the new queue)."""
     from engine.settings_live_apply import SOURCES, apply_live_appearance
 
@@ -1116,8 +1131,8 @@ def _apply_appearance_in_place(engine, session: SettingsSession):
         logger.warning("[SETTINGS_SESSION] Appearance not applied in place serial=%s keys=%s: %s; full rebuild",
                        session.serial, list(plan.keys)[:12], reason)
         if resumed["ran"]:
-            # The ordinary changed close stops with the Visualizer parked: the fallback rebuild starts from that state,
-            # not from an unparked (possibly mid-activation) owner.
+            # The ordinary changed close stops with the Visualizer released: the fallback rebuild starts from that
+            # state, not from a freshly admitted (possibly mid-activation) owner.
             try:
                 _set_session_pause(engine, True)
             except Exception:
@@ -1241,6 +1256,7 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
         # Today's full-stop route, unchanged: the session ends first so the replacement generation freezes normally.
         engine._settings_session = None
         engine._deferred_monitor_count = None      # the rebuild reads the current topology itself
+        engine._deferred_runtime_reload = None     # the rebuild is the reconstruction
         # The full-stop rebuild refuses Settings requests until its replacement runs (``request_settings_requested``).
         drop_deferred_settings_request(engine, "the close rebuilds the display generation")
         from core.diagnostics import lifecycle_window
@@ -1279,6 +1295,7 @@ def _after_dialog_destroyed(engine: ScreensaverEngine, serial: int, exec_ms: flo
     finally:
         engine._settings_session = None
         engine._settings_dialog_active = False
+    replay_deferred_runtime_reload(engine)
     # When the renewal thawed the generation, or this session made the reveal's freeze return early (the engine records
     # it at that early return): once, at the renewed layer's reveal end. Never a blanket call at every kept close.
     if thawed or getattr(engine, "_reveal_freeze_skipped_for_session", False):

@@ -222,7 +222,8 @@ def test_turning_the_visualizer_off_retires_it_and_keeps_the_generation(vrig):
     m = vrig
     owner = _admit_at_start(m)
     _session(m, False)
-    assert _running(m) is owner                     # nothing retires while the dialog is open
+    # The session's pause released it at the open (Pause_Controls_and_Hidden_Work.md decision 2, 14 Dec).
+    assert _running(m) is None and owner.is_retired and owner.retire_calls == 1
     _close(m.rig)
     assert owner.is_retired and owner.retire_calls == 1
     _assert_the_store_runs(m)
@@ -321,10 +322,13 @@ def test_a_refused_retirement_is_a_logged_rebuild(vrig, caplog):
 
 
 def test_negative_control_a_swallowed_refusal_keeps_the_owner_under_a_store_that_names_none(vrig, monkeypatch):
+    """The refusal is raised twice at the close: the open's release (``finish_live_presence``) and the renewal's
+    retirement; swallowed at both, the refusing owner stays under a store that names none."""
     m = vrig
     owner = _admit_at_start(m)
     _unretirable(owner)
-    real = type(m.manager).renew_live_presentation
+    manager_type = type(m.manager)
+    real, real_finish = manager_type.renew_live_presentation, manager_type.finish_live_presence
 
     def _swallowing(self):
         try:
@@ -332,7 +336,14 @@ def test_negative_control_a_swallowed_refusal_keeps_the_owner_under_a_store_that
         except RuntimeError:
             return ()
 
-    monkeypatch.setattr(type(m.manager), "renew_live_presentation", _swallowing)
+    def _finish_swallowing(self, admitted):
+        try:
+            return real_finish(self, admitted)
+        except RuntimeError:
+            return None
+
+    monkeypatch.setattr(manager_type, "renew_live_presentation", _swallowing)
+    monkeypatch.setattr(manager_type, "finish_live_presence", _finish_swallowing)
     _session(m, False)
     _close(m.rig)
     assert m.rig.stops == [] and _running(m) is owner and m.rig.manager.get(_SWITCH) is False
@@ -522,7 +533,9 @@ def test_s1_on_the_live_route_it_is_the_labelled_rebuild_with_the_unit_released(
         _session(m, True)
         _close(m.rig)
     assert m.rig.stops == REBUILD
-    assert "presentation renewal: RuntimeError: synthetic failure" in caplog.text
+    # The unpark's fresh admission raised (the renewal admits none while paused): the presence step raises it.
+    assert "presence after the unpark: RuntimeError: the Visualizer's admission at the unpark raised" in caplog.text
+    assert f"synthetic failure at {point}" in caplog.text
     assert _attached(m) == [] and all(_unit_retire_would_succeed(unit) for unit in m.manager.displays)
     assert m.manager._quick_visualizer_construct_result == "exception"
 
@@ -581,8 +594,6 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
 
     m = real_owner_rig
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
-    pause = bound_pause_owner(m.manager)
-    pause.set_reason(PAUSE_SETTINGS_SESSION, True)
 
     def original_failure(*_args, **_kwargs):
         raise RuntimeError("original construct failure")
@@ -590,31 +601,45 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
     def refuse(*_args, **_kwargs):
         raise RuntimeError("injected cleanup failure")
 
-    try:
-        with monkeypatch.context() as patch:
-            patch.setattr(m.manager, "_refresh_all_quick_context_menus", original_failure)
-            if failure == "retirement":
-                patch.setattr(QuickDisplayVisualizerOwner, "retire", refuse)
-            else:
-                patch.setattr(QuickDisplayUnit, "detach_visualizer_owner", refuse)
-            with pytest.raises(RuntimeError, match="^original construct failure$"):
-                m.manager._admit_quick_visualizer(list(m.manager._live_quick_units()))
-        owner, unit = m.manager._quick_visualizer_owner, m.manager._quick_visualizer_unit
-        assert type(owner) is QuickDisplayVisualizerOwner
-        assert unit is not None and unit.visualizer_owner is owner
-        assert owner.is_retired == (failure == "detach")
-        if recovery == "live":
-            assert m.manager._commit_quick_visualizer_presence(False) is True
+    # Admitted unpaused: no owner is constructed while paused (decision 2: the admission refuses).
+    with monkeypatch.context() as patch:
+        patch.setattr(m.manager, "_refresh_all_quick_context_menus", original_failure)
+        if failure == "retirement":
+            patch.setattr(QuickDisplayVisualizerOwner, "retire", refuse)
         else:
-            m.manager.cleanup()
-            qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
-            assert m.manager.displays == []
-            assert unit.is_retired
-            assert m.manager._retiring_quick_units == {}
-        assert owner.is_retired and unit.visualizer_owner is None
-        assert m.manager._quick_visualizer_owner is None and m.manager._quick_visualizer_unit is None
+            patch.setattr(QuickDisplayUnit, "detach_visualizer_owner", refuse)
+        with pytest.raises(RuntimeError, match="^original construct failure$"):
+            m.manager._admit_quick_visualizer(list(m.manager._live_quick_units()))
+    owner, unit = m.manager._quick_visualizer_owner, m.manager._quick_visualizer_unit
+    assert type(owner) is QuickDisplayVisualizerOwner
+    assert unit is not None and unit.visualizer_owner is owner
+    assert owner.is_retired == (failure == "detach")
+    if recovery == "live":
+        assert m.manager._commit_quick_visualizer_presence(False) is True
+    else:
+        m.manager.cleanup()
+        qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
+        assert m.manager.displays == []
+        assert unit.is_retired
+        assert m.manager._retiring_quick_units == {}
+    assert owner.is_retired and unit.visualizer_owner is None
+    assert m.manager._quick_visualizer_owner is None and m.manager._quick_visualizer_unit is None
+
+
+def test_no_owner_is_constructed_while_paused(real_owner_rig):
+    """Decision 2: an admission while paused is refused before any construct (``released_while_paused``); the
+    pause's end admits it."""
+    m = real_owner_rig
+    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    pause = bound_pause_owner(m.manager)
+    pause.set_reason(PAUSE_SETTINGS_SESSION, True)
+    try:
+        assert m.manager._admit_quick_visualizer(list(m.manager._live_quick_units())) is False
+        assert m.manager._quick_visualizer_construct_reject_reason == "released_while_paused"
+        assert m.manager._quick_visualizer_owner is None and _attached(m) == []
     finally:
         pause.set_reason(PAUSE_SETTINGS_SESSION, False)
+    assert _running(m) is not None                    # the pause's end admitted it fresh
 
 
 def test_negative_control_s5_a_unit_that_keeps_the_detached_real_owner_keeps_it(real_owner_rig, monkeypatch):
@@ -657,21 +682,24 @@ def _record_order(m, events: list):
     manager_type = type(m.manager)
     real_commit = manager_type._commit_quick_visualizer_presence
     m.monkeypatch.setattr(manager_type, "_commit_quick_visualizer_presence",
-                          lambda self, enabled: events.append("retire") or real_commit(self, enabled))
+                          lambda self, enabled, **kw: events.append("retire") or real_commit(self, enabled, **kw))
     _record_paused_edges(m, events)
 
 
 def test_s2_a_presence_close_thaws_first_collects_once_after_the_retire_and_freezes_last(vrig):
+    """The Visualizer's retirement is the open's release now (decision 2, 14 Dec), so it precedes the close's one
+    collection; the close thaws first, collects once before the unpark and freezes last."""
     m = vrig
     _admit_at_start(m)
     events: list = []
     _record_order(m, events)
     _session(m, False)
+    assert events.index(("park", True)) < events.index("retire")       # released at the open
     del events[:]
     _close(m.rig)
     assert m.rig.stops == []
-    assert events.count("collect") == 1
-    assert events.index("thaw") < events.index("retire") < events.index("collect") < events.index(("park", False))
+    assert events.count("collect") == 1 and "retire" not in events       # nothing left to retire at the close
+    assert events.index("thaw") < events.index("collect") < events.index(("park", False))
     assert events[-1] == "freeze" and events.count("freeze") == 1       # the renewed owners are frozen after the close
 
 
@@ -688,7 +716,7 @@ def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, m
     _session(m, False)
     del events[:]
     _close(m.rig)
-    assert events.index("collect") < events.index("retire")
+    assert events[0] == "collect" and "thaw" not in events     # the positive test's thaw-first order is broken
 
 
 # --- S4: the remaining mutations no test caught -------------------------------------------------------------------------
@@ -715,15 +743,21 @@ def test_s4e_the_expanded_display_is_evaluated_after_the_unpark(vrig):
     assert events.index(("park", False)) < events.index("expanded ready")
 
 
-def test_negative_control_s4e_without_the_finish_the_expanded_display_is_never_evaluated(vrig, monkeypatch):
+def test_negative_control_s4e_without_the_admissions_own_evaluation_the_expanded_display_is_never_evaluated(
+        vrig, monkeypatch):
+    """The unpark's fresh admission evaluates the expanded display itself (``_rebuild_quick_visualizer``: not
+    deferred); deferred, as the renewal's admission was, nothing evaluates it."""
     m = vrig
     _start_off(m)
     events: list = []
     _record_presence_order(m, events)
-    monkeypatch.setattr(type(m.manager), "finish_live_presence", lambda self, admitted: None)
+    manager_type = type(m.manager)
+    real_admit = manager_type._admit_quick_visualizer
+    monkeypatch.setattr(manager_type, "_admit_quick_visualizer",
+                        lambda self, units, **_k: real_admit(self, units, defer_expanded_ready=True))
     _session(m, True)
     _close(m.rig)
-    assert "expanded ready" not in events
+    assert _running(m) is not None and "expanded ready" not in events
 
 
 def test_s4f_the_presence_stage_runs_before_the_unpark(vrig):
@@ -788,7 +822,7 @@ def test_s4_no_unit_chosen_ends_with_no_owner_as_a_fresh_start_would(vrig, monke
     assert m.rig.manager.get(_SWITCH) is True and _running(m) is None and m.owners == []
     assert _fresh_start_refuses(m)
     _assert_the_store_runs(m)
-    assert "Live Visualizer admission: requested_display_not_participating" in caplog.text
+    assert "[PAUSE] Visualizer rebuilt: requested_display_not_participating" in caplog.text     # at the unpark
 
 
 def test_s4_family_not_effective_ends_with_no_owner_as_a_fresh_start_would(vrig, display_log):
@@ -804,7 +838,7 @@ def test_s4_family_not_effective_ends_with_no_owner_as_a_fresh_start_would(vrig,
     assert m.rig.stops == [] and _running(m) is None and m.owners == []
     assert _fresh_start_refuses(m)
     _assert_the_store_runs(m)
-    assert "Live Visualizer admission: visualizer_capability_not_effective" in caplog.text
+    assert "[PAUSE] Visualizer rebuilt: visualizer_capability_not_effective" in caplog.text     # at the unpark
 
 
 def test_negative_control_s4_an_admission_past_the_family_gate_builds_an_owner_the_store_refuses(vrig, monkeypatch):
@@ -832,14 +866,16 @@ def test_the_overlay_config_at_a_kept_close_is_what_a_fresh_bind_publishes(vrig)
 
     m = vrig
     owner = _admit_at_start(m)
+    unit = m.manager._quick_visualizer_unit
     key = f"{_SECTION}.fullscreen_overlays.font_size"
     m.rig.open()
     m.rig.manager.set(key, int(require_canonical_default(key)) + 6)
     _deliver()
-    scene = m.manager._quick_visualizer_unit.runtime.scene_controller
+    scene = unit.runtime.scene_controller          # released at the open: the unit is no longer recorded
     stale = dict(scene._visualizer_overlay_config)
     _close(m.rig)
     assert m.rig.stops == [] and owner.is_retired and _running(m) is not owner
+    assert m.manager._quick_visualizer_unit is unit
     section = m.rig.manager.get(_SECTION)
     assert dict(scene._visualizer_overlay_config) == dict(resolve_expanded_overlay_config(section))
     assert dict(scene._visualizer_overlay_config) != stale
@@ -885,3 +921,42 @@ def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_
     assert renewed is not None and renewed is not first
     assert renewed is m.manager._resolve_quick_visualizer_media_model(m.manager._quick_visualizer_unit)
     assert _reaches_the_owner(m, renewed) and not _reaches_the_owner(m, first)       # control: the live route reaches
+
+
+@pytest.mark.parametrize("replayed", [True, False])
+def test_a_failed_rebuild_at_an_abandoned_open_is_reconstructed_once_the_session_ends(vrig, caplog, replayed):
+    """An open whose dialog cannot be built is abandoned: its unpark admits the released Visualizer fresh, while the
+    session still holds the dialog gate. An admission that raises asks for the runtime's reconstruction, which the
+    engine keeps for the session's end and asks for again once the gate is down (``replay_deferred_runtime_reload``),
+    so the displays never stay without a Visualizer. The negative control (``replayed`` False: the replay taken out)
+    leaves it kept and never asked for."""
+    from engine import engine_handlers, settings_session
+
+    m = vrig
+    _admit_at_start(m)
+    m.monkeypatch.setattr(m.rig.engine, "_display_initialized", True, raising=False)     # a live engine's displays
+    m.manager.custom_layout_reload_requested.connect(
+        lambda kind, generation, identity: engine_handlers.on_custom_layout_reload_requested(
+            m.rig.engine, kind, generation, identity))
+    if not replayed:
+        m.monkeypatch.setattr(settings_session, "replay_deferred_runtime_reload", lambda _engine: None)
+    _raise_at(m, "authored layout")             # the unpark's admission raises (the open only releases)
+
+    def _boom(_rig):
+        raise RuntimeError("constructor failed")
+    m.rig.dialog_hook = _boom
+    try:
+        with caplog.at_level(logging.INFO):
+            m.rig.open()
+        assert m.rig.engine._settings_session is None and not m.rig.engine._settings_dialog_active
+        assert m.reloads == ["visualizer_rebuild_failed"] and m.manager._quick_visualizer_owner is None
+        assert "Runtime reconstruction visualizer_rebuild_failed deferred until the Settings session closes" in caplog.text
+        pending = getattr(m.rig.engine, "_pending_custom_layout_reload_intent", None)
+        if replayed:
+            assert pending is not None and pending.request_kind == "visualizer_rebuild_failed"
+            assert m.rig.engine._deferred_runtime_reload is None
+        else:
+            assert pending is None and m.rig.engine._deferred_runtime_reload is not None
+    finally:
+        m.rig.engine._pending_custom_layout_reload_intent = None       # its queued admission is then superseded
+        m.rig.engine._deferred_runtime_reload = None

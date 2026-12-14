@@ -11,9 +11,10 @@ the whole project"). When every box is done, fold each durable rule into its own
 - No new recurring work: no polling, no loops, no raw timers. A single-shot deadline only where it is armed by an
   event and exists only while its state holds.
 - RAM stays where it is. Both soaks ran at about 1570 MB main-process private and 875 MB dedicated VRAM; a pause after
-  running holds that (the Visualizer's drawn frame stays under PAUSED), while a generation born paused holds about 1200
-  MB and 551 MB (the Visualizer never drew; section 7). Corrected 14 Dec: the paused figure recorded here (720 MB, the
-  first soak's resident set) came from a born-paused generation. Image quality does not drop.
+  running held that until 14 Dec (the Visualizer's drawn frame stayed under PAUSED; since then every pause releases it,
+  R-290), while a generation born paused holds about 1200 MB and 551 MB (the Visualizer never drew; section 7).
+  Corrected 14 Dec: the paused figure recorded here (720 MB, the first soak's resident set) came from a born-paused
+  generation. Image quality does not drop.
 - Before and after figures for anything on a shared path, relative and with conditions written down.
 - Docs first: the owner doc changes before the code. Focused tests, then the relevant set
   (`python tests/run_chunked.py --chunks 8 --jobs 2 --log <paths>`); the full chunked suite only once these boxes are
@@ -181,18 +182,37 @@ paused.
   (`performance/pause_memory/20261214_float_off` against `_float_trail10`, frozen profile, the TV, paused at 1 min, 14
   samples each) gave main private 960 against 953 MB, VRAM 556 against 571 MB, CPU 4.5 against 8.2 %. Not the decode
   caps (operator, 14 Dec: "The 1GB and 256mb caps existed for good reason"): a cap holds no memory, the workers barely
-  moved, and their history shows no protective role (`Docs/Reference/Image_Quality.md`, Decoding). Awaiting the
-  operator's acceptance; on it, this box leaves.
-- [ ] **A warm resume's first Visualizer frame can carry pre-pause audio (plausible; found 14 Dec in the operator's
+  moved, and their history shows no protective role (`Docs/Reference/Image_Quality.md`, Decoding). Since 14 Dec every
+  pause releases the Visualizer (R-290, decision 2 of `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`). The same
+  hidden A/B with the release (`performance/pause_memory/20261214_release_float_off`, paused medians, 15 samples,
+  against `_float_off`): main private 969 against 961 MB, VRAM 553 against 556 MB, the child processes 54 against 111 MB
+  (the engine worker ends), CPU 0.7 against 5.1 %, GPU busy 0.0 against 2.4 %, threads 56 against 67, handles 1912
+  against 2132. The hidden run's running level (545 MB VRAM) is already the born-paused level, so it cannot show the
+  soaks' 300 MB VRAM and 370 MB private gap: the operator's next soak's paused medians are the test (Watchlist).
+  Awaiting the operator's acceptance; on it, this box leaves.
+- [~] **A warm resume's first Visualizer frame can carry pre-pause audio (plausible; found 14 Dec in the operator's
   short log `logs/evidence_chest/logsb27fcd8b78.zip`, both canaries, the engine worker).** At both idle-pause resumes
-  the order was: `Runtime unparked`; a `[SPOTIFY_VIS][LATENCY]` warning whose lag is the parked time
-  (`lag_ms=67286.1` Extruded Bubble after 67.3 s, `lag_ms=28229.2` Bubble after 28.2 s); the fence's "Engine
-  delivered fresh frame ... after reset" 11-12 ms later; and only then the loopback stream reopening (16-30 ms after
-  the unpark). The fence (`arm_reentry_fresh_frame_fence`) admits a frame committed after the unpark, but that frame
-  was committed before any post-resume audio existed, so it can only hold retained pre-pause samples; Bubble's first
-  reactive sample came from it (`raw_energy o=0.505 b=0.394`). Fresh audio reaches the engine about 30-45 ms after the
-  unpark. Side defect in the same place: the latency check classifies a carried frame as `stale_source` only after a
-  media playback edge, so a PAUSE park's gap is reported as `severity=high`. Settings exits (a fresh admission) show
-  neither. Not fixed: the operator's call. Test: a fake engine that commits a frame from retained samples between the
-  unpark and the capture's restart; the first reactive result must come from audio captured after the unpark, and a
-  park's gap is never a high latency.
+  the order was: `Runtime unparked`; a `[SPOTIFY_VIS][LATENCY]` warning whose lag is the parked time (`lag_ms=67286.1`
+  Extruded Bubble after 67.3 s, `lag_ms=28229.2` Bubble after 28.2 s); the fence's "Engine delivered fresh frame ...
+  after reset" 11-12 ms later; and only then the loopback stream reopening (16-30 ms after the unpark). The fence
+  (`arm_reentry_fresh_frame_fence`) admits a frame committed after the unpark, but that frame was committed before any
+  post-resume audio existed, so it can only hold retained pre-pause samples; Bubble's first reactive sample came from it
+  (`raw_energy o=0.505 b=0.394`). Fresh audio reaches the engine about 30-45 ms after the unpark. Side defect in the
+  same place: the latency check classifies a carried frame as `stale_source` only after a media playback edge, so a
+  PAUSE park's gap is reported as `severity=high`. Settings exits (a fresh admission) show neither. Landed 14 Dec as
+  decision 2's release and rebuild (R-290; operator, 14 Dec: "Auto-pauses rebuild the visualizer to prevent first frame
+  poison"): a pause's end admits a fresh owner on a new engine session (in process, the retired owner ends its session:
+  `BeatEngine.end_session`). The hidden D1 run with recorded music (`display/d1_run/20261214_pause_release_functional`):
+  at the resume a new worker opened capture 0.8 s later and started its runtime only then, and no `[LATENCY]` warning
+  was logged. Left: an Edit session or direct gesture still holds its owner parked through a pause that ends first, and
+  that owner resumes warm; the fence and the latency classification there are as before (the side defect stands for that
+  path only). Awaiting the operator's acceptance.
+- [ ] **Two surface-material guards are red since `75666ae20` (found 14 Dec in the pause work's related set; side
+  defect).** PAUSED Float's Motion Trail put a `ShaderEffectSource` into `rendering/quick/qml/DisplayScene.qml` (line
+  789), and
+  `test_widget_theme_no_material_contract::test_display_background_is_direct_and_has_no_material_capture_layer` and
+  `test_surface_materials::test_background_stays_directly_composited_and_the_backdrop_sits_between_dimming_and_cards`
+  refuse any capture layer in the display scene's text. The trail captures the PAUSED glyph, not the background. The
+  operator's call: narrow the guards to the background they protect (with a negative control that puts a capture over
+  the background), or move the trail. Re-read `Settings_Theme_Architecture.md`, `Card_Surface_Materials.md` and
+  `Contracts.md` first.

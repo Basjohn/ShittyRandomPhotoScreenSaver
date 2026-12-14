@@ -116,7 +116,23 @@ read of 11 Dec (file:line); recheck each before you build on it.
    Every trigger enters and leaves through the owner; no trigger writes an effect itself. The Settings session's
    existing park and fade become the owner's `settings_session` reason; behaviour and timings do not change.
 2. **Effects while paused (any pause reason):**
-   - **Visualizer:** parked, as today.
+      - **Visualizer:** released, its still kept (operator, 14 Dec: "All pauses release visualizer resources (keeping
+     the still frame capture of it)"; this supersedes "parked, as today", which held the drawn owner and resumed it
+     warm). The pause's edge parks the owner at once and grabs its card as drawn into a still on its display; with the
+     still shown, the owner retires (engine session, logical runtime, capture) and every display's native route closes
+     (the core's items, with their programs, meshes, textures and targets; the light QML card shell stays). No
+     Visualizer is admitted while paused. The pause's end admits a fresh one (operator: "Auto-pauses rebuild the
+     visualizer to prevent first frame poison and to get us a proper generation after that memory/resource was freed"),
+     which fades in over the still; the still goes when that fade completes. A still not yet taken when the pause ends
+     is withdrawn, never shown over the live card. The widgets stacked around the card keep their places while the still
+     holds its rect; the fresh admission takes the place over with no reflow between, and only an admission that
+     reserves nothing there lets them reflow. The Settings exit reaches the same admission at its unpark, behind its
+     renewal's closed gates; its fade-out took the still out with the old layer, so its reveal shows the fresh card
+     alone. A window that is not exposed (minimized) releases without a still. A fresh admission that raises, or an
+     owner that refuses its release, ends in the generation's runtime reconstruction (during a Settings session, at its
+     end; a Settings close takes its full rebuild); a refused owner is never resumed. The first frame is fresh on both
+     engine paths: the engine worker's session is new, and the in-process engine's session ends with its owner's
+     retirement (a display-power park only releases it: its warm re-entry is the fresh-frame fence's, on both paths).
    - **Image rotation:** keeps its interval, but every transition becomes the crossfade. The imposed crossfade is
      given a frame only once its blend has moved half an 8-bit level (operator, 14 Dec: "lower their costs without
      making them jarring"; `IMPOSED_CROSSFADE_FRAME_STEP`, carried by the run's request as `frame_step` and gated in
@@ -128,7 +144,15 @@ read of 11 Dec (file:line); recheck each before you build on it.
      binds a cover handler, not only the Clock. Live Settings edits still apply and render their frame.
    - **Provider fetches:** suspended while paused; one refresh at resume.
    - **PAUSED overlay:** shown for every pause reason.
-   - **Display power:** keeps its existing effects (rotation stopped, transitions snapped).
+      - **Display power:** keeps its existing effects (rotation stopped, transitions snapped). It releases the
+     Visualizer too, with no still (operator, 14 Dec: nothing is drawn while the displays are off), and the
+     displays' return admits a fresh one unless a pause holds.
+   - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused"): the shortcut does nothing and the
+     context menu offers no Edit Widget Layout. Settings' open ends an open Edit first through Edit's own Cancel. An
+     auto-pause that begins during Edit, or during a direct Visualizer gesture, does not end it (as built 14 Dec, the
+     lead's choice, awaiting the operator's decision): the session's owner parks, as before 14 Dec, and is released when
+     the session ends (Save, Cancel, a layout slot's save or the gesture's finish). If the pause ends first, the owner
+     resumes warm, so this one corner can still show a first frame from before the pause.
 3. **The fullscreen Visualizer's cover uses the same edge** for the covered display.
    - Every family that ticks or animates binds a cover handler.
    - A provider whose only consumers are covered suspends its cadence and refreshes once when uncovered.
@@ -446,8 +470,21 @@ frame-time jitter never flips it. The frames between return at once. A working t
   park, the readied PAUSED fade the session starts, and the timings are unchanged. A rebuild close clears it after
   the old generation unbinds, so the new generation starts unpaused.
 - **The paused edge** (`apply_pause_state`):
-  - the Visualizer owner's `paused` park reason (`VisualizerHostBinding.apply_paused`; an owner built while paused
-    starts parked);
+    - the Visualizer's release (decision 2, 14 Dec): `DisplayManager._release_quick_visualizer` parks the owner
+    (`VisualizerHostBinding.apply_paused`), asks its display's scene for the still
+    (`QuickSceneController.capture_visualizer_still`: the card's `grabToImage` into `DisplayScene.qml`'s
+    `visualizerStill`), then retires the owner and closes every display's native route
+    (`release_visualizer_native_content`). The retirement is `_retire_visualizer_for_release`: it keeps the card's
+    stacking reservation (`VisualizerHostBinding.retire(keep_stack_reservation=True)`), and an owner that refuses asks
+    for the reconstruction `visualizer_release_refused` and is never asked again. `_admit_quick_visualizer` admits
+    nothing while paused or while the displays are off; the end's fresh admission is `_rebuild_quick_visualizer`, which
+    hands the kept reservation over to the admission's (`QuickDisplayPresenter.external_stack_obstacles`), keeps the
+    still only where it was taken and the fresh card is drawn, and none under the Settings exit's reveal. A failure's
+    reconstruction asked for during a Settings session is kept by the engine
+    (`engine_handlers.SETTINGS_DEFERRED_RELOAD_KINDS`) and asked for again at the session's end
+    (`settings_session.replay_deferred_runtime_reload`); a close that rebuilds drops it. The owner's retirement ends the
+    in-process engine's session (`BeatEngine.end_session` after its `release`: the reset contract,
+    `reset_smoothing_state` and `reset_floor_state`, once no host holds it), as the worker's ends at its link's retire;
   - the PAUSED fade (started at once for every reason but the session's open);
   - every display's `QuickSceneController.set_ordinary_widgets_paused`, which joins the Expanded cover in the ordinary
     host's one suspension edge (`work_suspended` = covered or paused; nothing is hidden by a pause);

@@ -134,7 +134,8 @@ def _overlay_session(m):
     target = _other_style(start)
     m.rig.manager.set(_OVERLAYS, {**overlays, "display_style": target, "font_size": int(overlays["font_size"]) + 3})
     _deliver()
-    assert m.manager._quick_visualizer_owner is m.owner and m.owner.session_parked      # held while parked
+    # Released at the open (Pause_Controls_and_Hidden_Work.md decision 2, 14 Dec): no owner while the session holds.
+    assert m.manager._quick_visualizer_owner is None and m.owner.is_retired
     _close(m.rig)
     return start, target
 
@@ -178,7 +179,34 @@ def test_negative_control_without_any_overlays_publish_the_scene_keeps_the_old_c
     assert not new.styles
 
 
-def test_negative_control_an_overlays_publish_before_the_unpark_styles_a_parked_owner(rrig, monkeypatch):
+def test_negative_control_without_the_release_an_overlays_publish_before_the_unpark_styles_a_parked_owner(
+        rrig, monkeypatch):
+    """Before decision 2 an owner was parked through the session and the renewal admitted one born parked, so a
+    publish moved before the unpark styled a parked owner. The release made that unreachable (no owner exists before
+    the unpark); with the release and the paused refusal gone (``_visualizer_held_reason``) it is seen again."""
+    m = rrig
+    manager_type = type(m.manager)
+    real_renew = manager_type.renew_live_presentation
+
+    def early(manager_):
+        admitted = real_renew(manager_)
+        manager_._publish_expanded_overlays()                                # before the close's unpark
+        return admitted
+
+    monkeypatch.setattr(manager_type, "_visualizer_held_reason", lambda self: None)
+    monkeypatch.setattr(manager_type, "renew_live_presentation", early)
+    m.rig.open()
+    overlays = dict(m.rig.manager.get(_OVERLAYS))
+    m.rig.manager.set(_OVERLAYS, {**overlays, "font_size": int(overlays["font_size"]) + 3})
+    _deliver()
+    _close(m.rig)
+    new = m.manager._quick_visualizer_owner
+    assert new is not m.owner and new.styles and new.styles[0][1] is True    # the style reached a parked owner
+
+
+def test_with_the_release_an_overlays_publish_before_the_unpark_styles_nothing(rrig, monkeypatch):
+    """The same early publish under decision 2: no owner exists before the unpark, so it styles nothing, and the
+    fresh owner is only ever styled unparked."""
     m = rrig
     real_renew = type(m.manager).renew_live_presentation
 
@@ -190,7 +218,7 @@ def test_negative_control_an_overlays_publish_before_the_unpark_styles_a_parked_
     monkeypatch.setattr(type(m.manager), "renew_live_presentation", early)
     _overlay_session(m)
     new = m.manager._quick_visualizer_owner
-    assert new.styles and new.styles[0][1] is True                           # the style reached a parked owner
+    assert new is not m.owner and new.styles and all(parked is False for _style, parked in new.styles)
 
 
 @pytest.mark.parametrize("key", [_OVERLAYS, _SECTION, "widgets"])

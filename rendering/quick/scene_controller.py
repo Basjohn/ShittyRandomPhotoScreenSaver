@@ -10,7 +10,7 @@ import time
 import weakref
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QPoint, QRectF, QUrl, Signal, Qt, SIGNAL
+from PySide6.QtCore import QObject, QPoint, QRectF, QSize, QUrl, Signal, Qt, SIGNAL
 from PySide6.QtGui import QColor
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine
 from PySide6.QtQuick import QQuickItem
@@ -510,6 +510,11 @@ class QuickSceneController(QObject):
         self._visualizer_loader: QQuickItem | None = None
         self._visualizer_root: QQuickItem | None = None
         self._visualizer_startup_reveal_opacity = 1.0
+        # A released Visualizer (Pause_Controls_and_Hidden_Work.md decision 2): the still's pending answer (its serial
+        # and the asker's callable, held weakly), and whether this display's native route was closed, so the next
+        # admission attaches a fresh one.
+        self._visualizer_still_answer: tuple[int, Callable[[], Any]] | None = None
+        self._visualizer_route_released = False
         self._visualizer_camera_reset_available = False
         self._visualizer_studio_glyph_available = False
         self._visualizer_content_rotate_glyph_available = False
@@ -610,6 +615,9 @@ class QuickSceneController(QObject):
         resume_clicked = getattr(root, "pausedResumeClicked", None)
         if resume_clicked is not None and hasattr(resume_clicked, "connect"):
             resume_clicked.connect(self.paused_resume_clicked.emit)
+        still_captured = getattr(root, "visualizerStillCaptured", None)
+        if still_captured is not None and hasattr(still_captured, "connect"):
+            still_captured.connect(self._on_visualizer_still_captured)
         if self._input_state is not None:              # an input state admitted before the root was bound
             self._apply_paused_input_state(self._input_state)
         self._visualizer_loader = root.findChild(
@@ -3400,6 +3408,67 @@ class QuickSceneController(QObject):
         self._project_visualizer_scene_opacity()
         return True
 
+    def capture_visualizer_still(self, serial: int, answer: Callable[[int, bool], Any]) -> bool:
+        """Ask this display's scene for the Visualizer card's still (Pause_Controls_and_Hidden_Work.md decision 2:
+        ``DisplayScene.qml``'s ``visualizerStill``): the card's own subtree as drawn now, one grabbed pixel per device
+        pixel, shown where the card is once taken. ``answer(serial, captured)`` is called once the grab has answered
+        (it may be before this returns, when the scene cannot start it); a later request or ``clear_visualizer_still``
+        withdraws it. False, and nothing asked, when there is no shown card or the window is not exposed (a minimized
+        window may never render the grab)."""
+
+        root = self._scene_root
+        card = self._visualizer_root
+        loader = self._visualizer_loader
+        if (root is None or card is None or loader is None or not _qobject_is_alive(root)
+                or not _qobject_is_alive(card) or not card.isVisible()):
+            return False
+        window = card.window()
+        if window is None or not window.isExposed():
+            return False
+        dpr = float(window.devicePixelRatio()) or 1.0
+        width = int(math.ceil(loader.width() * dpr - 1e-6))
+        height = int(math.ceil(loader.height() * dpr - 1e-6))
+        if width <= 0 or height <= 0:
+            return False
+        self._visualizer_still_answer = (int(serial), weakref.WeakMethod(answer) if hasattr(answer, "__self__")
+                                         else (lambda: answer))
+        root.setProperty("visualizerStillTargetSize", QSize(width, height))
+        root.setProperty("visualizerStillRequest", int(serial))
+        return True
+
+    def _on_visualizer_still_captured(self, serial: int, captured: bool) -> None:
+        """The scene's answer to ``capture_visualizer_still`` (a plain bound method: a QML signal's handler)."""
+
+        pending = self._visualizer_still_answer
+        if pending is None or pending[0] != int(serial):
+            return
+        self._visualizer_still_answer = None
+        answer = pending[1]()
+        if answer is not None:
+            answer(int(serial), bool(captured))
+
+    def clear_visualizer_still(self) -> None:
+        """Withdraw a pending still and take down a shown one (idempotent)."""
+
+        self._visualizer_still_answer = None
+        root = self._scene_root
+        if root is not None and _qobject_is_alive(root):
+            root.setProperty("visualizerStillRequest", 0)
+
+    def release_visualizer_native_content(self) -> bool:
+        """A released Visualizer (Pause_Controls_and_Hidden_Work.md decision 2), once its owner has retired: this
+        display's native route closes (``VisualizerRenderItem.release_native_route``: the core's items with their
+        programs, meshes, textures and targets). The item and the QML card shell stay, as after any retirement; the
+        display's next admission attaches a fresh route (``_ensure_visualizer_items``). Whether a route was closed."""
+
+        item = self._visualizer_item
+        if item is None or not _qobject_is_alive(item):
+            return False
+        released = item.release_native_route()
+        if released:
+            self._visualizer_route_released = True
+        return released
+
     def _project_visualizer_scene_opacity(self) -> None:
         """Hand the Visualizer item the scene opacity its presentation root resolves (``sceneOpacity``: the authored
         scene fade times the startup reveal gate). The root's chrome fades with it in its own layers; the content host
@@ -3413,8 +3482,19 @@ class QuickSceneController(QObject):
         item.set_scene_opacity(1.0 if value is None else float(value))
 
     def _ensure_visualizer_items(self) -> VisualizerRenderItem:
-        if self._visualizer_item is not None:
-            return self._visualizer_item
+        item = self._visualizer_item
+        if item is not None:
+            if self._visualizer_route_released:
+                # The display's route was closed by a release (``release_visualizer_native_content``): a fresh one for
+                # the admission now binding, before any render source (the route's own rule).
+                self._visualizer_route_released = False
+                root = self._visualizer_root
+                content_host = None if root is None else root.findChild(QQuickItem, "visualizerContentHost")
+                if content_host is not None:
+                    from rendering.quick.visualizer.native_route import attach_native_route
+
+                    attach_native_route(item, content_host)
+            return item
         loader = self._visualizer_loader
         if loader is None:
             raise RuntimeError("visualizer loader has retired")

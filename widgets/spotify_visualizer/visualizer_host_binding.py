@@ -765,11 +765,20 @@ class VisualizerHostBinding:
 
     # ----------------------------------------------------- release / retire
 
-    def release_routes(self, unit: Any | None = None) -> bool:
+    def stack_reservation_holder(self) -> Any | None:
+        """The presenter holding the admitted owner's stacking reservation (its ordinary display's), or None."""
+
+        owner = self._services.admitted_owner()
+        ordinary = None if owner is None else self._ordinary_unit(owner)
+        return None if ordinary is None else ordinary.presenter
+
+    def release_routes(self, unit: Any | None = None, *, keep_stack_reservation: bool = False) -> bool:
         """Drop the routing references; the admitted unit owns retirement.
 
         Clears the Media route, the presenter's docking observer and stacking
-        reservation and the unit's input admissions, then the routing record.
+        reservation (kept with ``keep_stack_reservation``: a released
+        Visualizer's still holds its place, ``DisplayManager._retire_visualizer_for_release``)
+        and the unit's input admissions, then the routing record.
         """
 
         services = self._services
@@ -779,7 +788,8 @@ class VisualizerHostBinding:
         ordinary = self._ordinary_unit(services.admitted_owner())
         if ordinary is not None:
             ordinary.presenter.set_layout_observer(None)
-            ordinary.presenter.set_external_stack_obstacles(None)
+            if not keep_stack_reservation:
+                ordinary.presenter.set_external_stack_obstacles(None)
         host = services.admitted_unit()
         if host is not None:
             clear_visualizer_input_admissions(host)
@@ -789,13 +799,15 @@ class VisualizerHostBinding:
         services.publish_view_orbit_admission()
         return True
 
-    def retire(self) -> bool | None:
+    def retire(self, *, keep_stack_reservation: bool = False) -> bool | None:
         """Retire the admitted owner and release its host (CUSTOM Edit disable).
 
         Returns ``None`` when nothing is admitted, ``False`` when retirement
         failed or is unconfirmed (ownership is retained for the runtime
         destruction barrier to retry) and ``True`` once the owner is retired,
-        detached and its routes released.
+        detached and its routes released. ``keep_stack_reservation`` leaves the
+        ordinary widgets stacked around the card where they are
+        (``release_routes``).
         """
 
         services = self._services
@@ -807,7 +819,8 @@ class VisualizerHostBinding:
         ordinary = self._ordinary_unit(owner)
         if ordinary is not None:
             ordinary.presenter.set_layout_observer(None)
-            ordinary.presenter.set_external_stack_obstacles(None)
+            if not keep_stack_reservation:
+                ordinary.presenter.set_external_stack_obstacles(None)
         scene = host.runtime.scene_controller
         clear_visualizer_input_admissions(host)
         try:
@@ -821,7 +834,7 @@ class VisualizerHostBinding:
             logger.warning("[SPOTIFY_VIS] Visualizer retirement unconfirmed; retaining ownership")
             return False
         host.detach_visualizer_owner(owner)
-        self.release_routes(host)
+        self.release_routes(host, keep_stack_reservation=keep_stack_reservation)
         scene.discard_unowned_visualizer_admission()
         services.refresh_context_menus()
         return True

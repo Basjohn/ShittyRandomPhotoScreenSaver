@@ -16,11 +16,11 @@ Pause reasons (any present: paused):
 * ``auto_time``, ``auto_idle``, ``auto_display``: AUTO-PAUSE's triggers (step 11).
 * ``minimized``: the overlay Minimize glyph (step 11).
 
-What paused means is the sink's (the Visualizer parked, every image transition a Crossfade, draw-only widget work
-and provider cadences suspended through the widget hosts' suspension edge, the PAUSED overlay shown). Display power
-keeps its own stronger effects (rotation stopped by the engine, transitions snapped, the Visualizer parked); the
-Expanded Visualizer's per-display cover keeps its own fact (the takeover coordinator's covered unit) and the same
-suspension edge, and meets the pause in ``PauseState.crossfade_screens``.
+What paused means is the sink's (the Visualizer released with its still kept, Edit refused, every image transition a
+Crossfade, draw-only widget work and provider cadences suspended through the widget hosts' suspension edge, the PAUSED
+overlay shown). Display power keeps its own stronger effects (rotation stopped by the engine, transitions snapped, the
+Visualizer released with no still); the Expanded Visualizer's per-display cover keeps its own fact (the takeover
+coordinator's covered unit) and the same suspension edge, and meets the pause in ``PauseState.crossfade_screens``.
 
 The owner outlives display generations: a generation binds at construction (and is brought to the current state at
 once, as a generation built while the displays are off always was) and unbinds at its retirement. Qt-free.
@@ -73,7 +73,7 @@ class PauseState:
 class PauseSink(Protocol):
     def apply_pause_state(self, state: PauseState, previous: PauseState | None) -> bool:
         """Apply ``state`` (``previous`` is what the sink last applied, None right after it is bound); whether the
-        Visualizer's park changed."""
+        Visualizer was released or admitted."""
 
 
 class PauseOwner:
@@ -125,8 +125,8 @@ class PauseOwner:
             self._applied = None
 
     def set_reason(self, reason: str, active: bool) -> bool:
-        """Add or clear one pause reason. Adding a present reason or clearing an absent one changes nothing; an
-        unknown reason is refused (``ValueError``). Returns whether the bound sink's Visualizer park changed."""
+        """Add or clear one pause reason. Adding a present reason or clearing an absent one changes nothing; an unknown
+        reason is refused (``ValueError``). Returns whether the bound sink's Visualizer was released or admitted."""
         if reason not in PAUSE_REASONS:
             raise ValueError(f"unknown pause reason {reason!r}; known: {PAUSE_REASONS}")
         reasons = set(self._state.reasons)
@@ -171,7 +171,7 @@ class PauseOwner:
 
     def set_display_power(self, on: bool, *, generation: int = 0) -> bool:
         """The console display power edge (``core.display_power`` through the engine): registered here and applied by
-        the sink with its own effects. Returns whether the bound sink's Visualizer park changed."""
+        the sink with its own effects. Returns whether the bound sink's Visualizer was released or admitted."""
         state = replace(self._state, display_power_on=bool(on), display_power_generation=int(generation))
         if state == self._state:
             return False

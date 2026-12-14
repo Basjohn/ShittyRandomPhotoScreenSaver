@@ -374,7 +374,10 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
     calls = []
     unit = QuickDisplayUnit.__new__(QuickDisplayUnit)
     unit._retired, unit._screen_index = False, 1
-    unit._runtime = SimpleNamespace(set_display_power=lambda on: calls.append(("runtime", on)) or True)
+    unit._runtime = SimpleNamespace(
+        set_display_power=lambda on: calls.append(("runtime", on)) or True,
+        scene_controller=SimpleNamespace(release_visualizer_native_content=lambda: calls.append(("route",)) or True,
+                                         clear_visualizer_still=lambda: None))
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
 
     # The bare SimpleNamespace() display is deliberate: a display entry that is not a unit must be skipped.
@@ -382,10 +385,14 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
         _retired=False, displays=[unit, SimpleNamespace()], _display_power_on=True, _display_power_generation=0,
         _quick_visualizer_owner=visualizer_owner_double(
             None, set_display_power=lambda on: calls.append(("owner", on))))
-    assert DisplayManager.set_display_power(manager, False, generation=2) == 1
-    assert calls == [("runtime", False), ("owner", False)] and manager.display_power_on is False
+    # Off: the runtime, the owner's park, then the Visualizer's release with no still (Pause_Controls_and_Hidden_Work
+    # decision 2): the owner retires (nothing admitted through the binding here) and every display's route closes.
+    assert DisplayManager.set_display_power(manager, False, generation=2) == 2
+    assert calls == [("runtime", False), ("owner", False), ("route",)] and manager.display_power_on is False
+    assert manager._visualizer_released is True and manager._visualizer_still_serial == 0
     assert DisplayManager.set_display_power(manager, True, generation=1) == 0   # stale edge
-    assert calls == [("runtime", False), ("owner", False)] and manager.display_power_on is False
+    assert calls == [("runtime", False), ("owner", False), ("route",)] and manager.display_power_on is False
+    assert manager._visualizer_released is True                                 # no rebuild on a stale edge
 
 
 def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypatch):
@@ -433,7 +440,12 @@ def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypa
 
 
 def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, monkeypatch):
-    """Authority -> engine -> DisplayManager -> display runtime + Visualizer owner, through production methods."""
+    """Authority -> engine -> DisplayManager -> display runtime + Visualizer owner, through production methods.
+
+    Off parks the owner (its logical runtime and engine reference) and then releases it (decision 2, 14 Dec); on
+    resumes the display runtime and admits a fresh Visualizer: the released owner never resumes warm. The owner's
+    retirement through the binding (``_commit_quick_visualizer_presence``) and the admission are the seams: their
+    own behaviour is covered by the binding's and the release's tests."""
     from engine.display_manager import DisplayManager
     from engine.screensaver_engine import EngineState, ScreensaverEngine
     from rendering.quick.display_unit import QuickDisplayUnit
@@ -447,9 +459,13 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     authority, _edges, _ = _authority(qt_app)
     pacer, _window, _native = _pacer()
     pacer.set_transition_active(True)
+    routes_closed = []
     display_runtime = SimpleNamespace(_phase=QuickRuntimePhase.VISIBLE, _pacer=pacer,
                                       _transition=SimpleNamespace(cancel_current=lambda *, reason: True),
-                                      _scene=SimpleNamespace(set_paused_float_power=lambda _on: True))
+                                      _scene=SimpleNamespace(set_paused_float_power=lambda _on: True),
+                                      scene_controller=SimpleNamespace(
+                                          release_visualizer_native_content=lambda: routes_closed.append(1) or True,
+                                          clear_visualizer_still=lambda: None))
     display_runtime.set_display_power = lambda on: QuickDisplayRuntime.set_display_power(display_runtime, on)
     unit = QuickDisplayUnit.__new__(QuickDisplayUnit)
     unit._retired, unit._screen_index, unit._runtime = False, 0, display_runtime
@@ -462,6 +478,16 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     try:            # from the logical runtime's start: a failing setup must still stop its thread (else the run hangs)
         manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_owner=owner,
                                        _display_power_on=True, _display_power_generation=0)
+        retired, admissions = [], []
+
+        def _retire(enabled, *, keep_stack_reservation=False):     # the binding's retire: the owner is detached
+            assert enabled is False and keep_stack_reservation is True   # the release keeps the card's place
+            retired.append(manager._quick_visualizer_owner)
+            manager._quick_visualizer_owner = None
+            return True
+
+        monkeypatch.setattr(manager, "_commit_quick_visualizer_presence", _retire)
+        monkeypatch.setattr(manager, "_admit_quick_visualizer", lambda units: admissions.append(list(units)) or False)
         engine = ScreensaverEngine.__new__(ScreensaverEngine)
         engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager
         engine.pause_owner = bound_pause_owner(manager)
@@ -472,16 +498,16 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
         assert pacer.is_active() and not logical.is_parked()      # nothing acts inside the delivering call
         qt_app.processEvents()
         assert not pacer.is_active() and logical.is_parked() and engine_source.refs == 0
+        assert retired == [owner] and routes_closed == [1] and admissions == []      # released, nothing admitted
         parked_steps = len(steps)
         time.sleep(0.05)
         assert len(steps) == parked_steps
         authority.deliver_console_state(1)
         qt_app.processEvents()
-        assert pacer.is_active() and not logical.park_requested and engine_source.refs == 1
-        deadline = time.monotonic() + 2.0
-        while len(steps) == parked_steps and time.monotonic() < deadline:
-            time.sleep(0.005)
-        assert len(steps) > parked_steps
+        assert pacer.is_active() and admissions == [[unit]]                          # a fresh admission
+        assert logical.park_requested and engine_source.refs == 0                    # never the old owner, warm
+        time.sleep(0.05)
+        assert len(steps) == parked_steps
     finally:
         controller.stop_logical_runtime()
         authority.retire()

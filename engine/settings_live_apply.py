@@ -14,14 +14,13 @@ Two parts, one owner of each:
   ``classify_changes`` answers no plan and the close takes the full rebuild with the reason logged (a flat key is judged
   by its name alone). One unknown among known ones is a rebuild too. Every default leaf is held to the table by
   ``tests/test_settings_live_every_leaf_l7a.py``.
-* ``apply_live_appearance``: the one apply the session's close calls, always with ``renew`` (operator, 6 Dec: the
-  gentle partial rebuild). It swaps in a new widgets snapshot (a fresh projection of the store, never an edit of the
-  held one), runs the scene-level stages the plan names
-  (theme typography, chrome, stacking, Interaction Mode), the renewal (``manager.renew_live_presentation``, the
-  Visualizer still parked) and the retained geometry, then the unpark, the presence finish (the Expanded takeover's
-  readiness), the Visualizer HUD, the HUD presentation and the transition menu. It returns None when everything applied
-  and the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds.
-  Nothing is retained across the call.
+* ``apply_live_appearance``: the one apply the session's close calls, always with ``renew`` (operator, 6 Dec: the gentle
+  partial rebuild). It swaps in a new widgets snapshot (a fresh projection of the store, never an edit of the held one),
+  runs the scene-level stages the plan names (theme typography, chrome, stacking, Interaction Mode), the renewal
+  (``manager.renew_live_presentation``, the Visualizer still released) and the retained geometry, then the unpark (which
+  admits a fresh Visualizer), the presence finish (the Expanded takeover's readiness), the Visualizer HUD, the HUD
+  presentation and the transition menu. It returns None when everything applied and the reason when anything did not (an
+  exception, a refusing owner): the caller then logs it once and rebuilds. Nothing is retained across the call.
 
 L2-c calls the same two parts per committed edit while the dialog is open (``engine.settings_live_edit``), without
 ``renew`` and without the groups held for the close (``HELD_FOR_CLOSE_GROUPS``: those that need the running or a renewed
@@ -369,11 +368,12 @@ def classify_changes(changes: Mapping[str, tuple[Any, Any]]) -> tuple[LiveApplyP
 
 
 #: L2-c: groups whose entries need the RUNNING Visualizer (the same-mode activation and the mode request; the expanded
-#: overlays, whose display-style retarget starts a fade-through on the owner's transition clock, which does not run while
-#: parked). While the Settings session parks the Visualizer they are not applied per edit; their leaves stay unpresented
-#: until the close, where the renewal's new owner carries the look and the mode (``RENEWED_GROUPS``) and the overlays
-#: (``VISUALIZER_HUD``) are applied after the unpark. Every other group's entry is a scene or controller setter the close
-#: calls before the unpark (chrome, frame, shadow) or that touches no Visualizer state (HUD).
+#: overlays, whose display-style retarget starts a fade-through on the owner's transition clock, which does not run
+#: while parked). While the Settings session holds the Visualizer released (no owner) they are not applied per edit;
+#: their leaves stay unpresented until the close, where the renewal's new owner carries the look and the mode
+#: (``RENEWED_GROUPS``) and the overlays (``VISUALIZER_HUD``) are applied after the unpark. Every other group's entry is
+#: a scene or controller setter the close calls before the unpark (chrome, frame, shadow) or that touches no Visualizer
+#: state (HUD).
 PARKED_DEFERRED_GROUPS = frozenset({VISUALIZER_LOOK, VISUALIZER_MODE, VISUALIZER_HUD})
 #: What the per-edit drain holds for the close: the parked groups; the image sources (L3-c: one rebuild of the sources
 #: and the queue for the session's net change, as the engine's own source route defers while Settings is open, not one
@@ -533,8 +533,8 @@ APPEARANCE_TABLE["widgets.monitor_bindings"] = {
 }
 del _descriptor
 
-#: Groups that turn an owner on or off. Applied at the close only, before the unpark (a new owner is built parked, so
-#: the session's resume reaches it); while the dialog is open a presence change blocks the per-edit path like a refused
+#: Groups that turn an owner on or off. Applied at the close only, before the unpark (no owner is admitted while paused:
+#: the session's resume admits it); while the dialog is open a presence change blocks the per-edit path like a refused
 #: key (``engine.settings_live_edit``), so no snapshot swap carries an admission the display does not show.
 PRESENCE_GROUPS = frozenset({VISUALIZER_PRESENCE, FAMILY_PRESENCE})
 #: Groups an owner built by the presence step already carries (it is constructed from the store): not issued again.
@@ -627,8 +627,9 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
                           renew: bool = False) -> str | None:
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
-    ``resume`` unparks the Visualizer: called once, after the scene, family, renewal and geometry entries and before
-    ``finish_live_presence``, the overlays and the HUD (not at all when an earlier stage fails: the caller rebuilds).
+    ``resume`` unparks (and so admits a fresh Visualizer): called once, after the scene, family, renewal and geometry
+    entries and before ``finish_live_presence``, the overlays and the HUD (not at all when an earlier stage fails: the
+    caller rebuilds).
 
     ``renew`` (the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits everything but the compositor
     with a gentle fade in"; the close always passes it): every family instance and the Visualizer are replaced from the

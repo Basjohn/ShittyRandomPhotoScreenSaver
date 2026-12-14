@@ -586,7 +586,11 @@ def _manager_host(display, settings):
     visualizer = _VisualizerOwner()
     host = SimpleNamespace(
         _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, settings_manager=settings,
-        authored_calls=[], menu_refreshes=[], published=[], settings_emits=[])
+        authored_calls=[], menu_refreshes=[], published=[], settings_emits=[], reconciles=[])
+    # Unpaused (Edit is refused while paused); each session end reconciles a release it held (decision 2).
+    from engine.pause_owner import PauseState
+    host._pause_state = PauseState()
+    host._reconcile_visualizer_release = lambda: host.reconciles.append(1)
     host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
     host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
     host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))

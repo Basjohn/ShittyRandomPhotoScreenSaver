@@ -356,11 +356,12 @@ def _open(m):
 # --- gate 1: a mode-only session keeps its generation and the close admits a fresh owner running the new mode ----------
 
 def _renewal_close(m, writes):
-    """A session whose edits ``writes`` makes; nothing is replaced while it is open."""
+    """A session whose edits ``writes`` makes; nothing is admitted while it is open (the open released the owner,
+    Pause_Controls_and_Hidden_Work.md decision 2)."""
     m.rig.open()
     writes()
     _deliver()
-    assert m.manager._quick_visualizer_owner is m.owner and not m.owner.is_retired      # nothing switches while open
+    assert m.manager._quick_visualizer_owner is None and m.owner.is_retired      # released at the open, none admitted
     _close(m.rig)
 
 
@@ -552,16 +553,31 @@ def test_negative_control_without_the_mirror_entries_a_mirror_change_rebuilds(re
 
 # --- refusals: the labelled rebuild ---------------------------------------------------------------------------------------
 
-def test_a_refused_renewal_is_a_logged_rebuild_from_the_parked_state(rrig, caplog):
+def test_a_refused_release_is_a_logged_rebuild_from_the_parked_state(rrig, caplog):
+    """An owner whose retirement is unconfirmed refuses the open's release (Pause_Controls_and_Hidden_Work.md decision
+    2): it stays parked, the runtime's reconstruction is asked for and the engine keeps it for the session's end, and
+    the close takes the logged full rebuild, which is that reconstruction (the kept request is dropped)."""
+    from engine.engine_handlers import on_custom_layout_reload_requested
+
     m = rrig
+    m.manager.custom_layout_reload_requested.connect(
+        lambda kind, generation, identity: on_custom_layout_reload_requested(
+            m.rig.engine, kind, generation, identity))
     m.owner.retire = lambda: None                             # the retirement is unconfirmed: the binding keeps ownership
-    with caplog.at_level(logging.WARNING):
-        _mode_only_close(m)
+    with caplog.at_level(logging.INFO):
+        m.rig.open()
+        m.rig.manager.set(_MODE, m.target)
+        _deliver()
+        assert m.manager._quick_visualizer_owner is m.owner and m.owner.session_parked      # kept, parked, not resumed
+        assert m.reloads == ["visualizer_release_refused"] and m.rig.stops == []
+        assert m.rig.engine._deferred_runtime_reload[0] == "visualizer_release_refused"
+        _close(m.rig)
     assert m.rig.stops == REBUILD
+    assert any("refused its release" in r.getMessage() for r in caplog.records)
     assert any("presentation renewal" in r.getMessage() and "refused its retirement" in r.getMessage()
                for r in caplog.records)
     assert m.owner.session_parked and m.owner.controller.mode_id == m.running       # parked, as the fallback starts from
-    assert m.rig.engine._settings_session is None
+    assert m.rig.engine._settings_session is None and m.rig.engine._deferred_runtime_reload is None
 
 
 # --- a held failed owner is renewed, not rebuilt --------------------------------------------------------------------------
