@@ -230,12 +230,18 @@ paused.
   Still reachable, rare, not dead: the renewal's retirement of an owner whose release was refused (the close rebuilds
   either way), and the owner's own display-power resume (`resume_engine_after_park`) for an owner an Edit session
   holds through a display-power cycle. Their tests stand until the code goes.
-- [ ] **Plan: revert R-290's code, then 6B-1 (operator, 14 Dec: "6B-1"; "Research and plan"; awaiting the go on
-  this plan).** The grab and the route close were the wrong architecture (operator: "The whole grab was a waste");
-  6B-1: a pause parks the Visualizer as before 14 Dec and ends its engine session; the resume starts a fresh one.
-  0. Measure first, on `51a39a383`: one hidden run cycling Waveform, Neon Lake, Extruded Bubble and Bubble, then
-     paused (routes closed), against the same run after step 1 (parked): whether freeing the native content is worth
-     an ABI step, and whether the 6.6 h soak's +300 MB VRAM is the Visualizer's at all (run B: about 3 MB, one mode).
+- [ ] **Plan: revert R-290's code, then 6B-1 (operator, 14 Dec: "6B-1"; "Research and plan"; awaiting the go on this
+  plan).** Go given 14 Dec, with: no step 0 ("We figured this shit out already. Revert."); the Visualizer "visible but
+  frozen during pause and does not take up memory", so the session ends and the helper process exits (point 1: 1C); it
+  "always rebuilds when leaving pause": the Settings pause "does it with everything else" (the close's renewal), an
+  auto-pause rebuilds the Visualizer alone, "gently visually either a crossfade or a fade out and fade in"; the order is
+  the revert, 6B-1, "Then the pause cancelling edit". The grab and the route close were the wrong architecture
+  (operator: "The whole grab was a waste"); 6B-1: a pause parks the Visualizer as before 14 Dec and ends its engine
+  session; the resume starts a fresh one.
+  0. Withdrawn (operator, 14 Dec). Measure first, on `51a39a383`: one hidden run cycling Waveform, Neon Lake, Extruded
+     Bubble and Bubble, then paused (routes closed), against the same run after step 1 (parked): whether freeing the
+     native content is worth an ABI step, and whether the 6.6 h soak's +300 MB VRAM is the Visualizer's at all (run B:
+     about 3 MB, one mode).
   1. Revert `51a39a383`'s code and tests only (it reverts cleanly; every doc path stays at HEAD and is superseded in
      step 2). The related set green, then commit and push: main is this morning's state, the poison open again.
      The dead-code box above is then withdrawn (that code is live again).
@@ -253,8 +259,8 @@ paused.
      direct gesture before the park. During a mode change Cancel refuses today: the pause closes Edit as the
      teardown does (restore the saved layout and close), safe because the resume renews the activation at the
      committed layout (to verify: the parked owner re-places its held frame at the restored layout).
-  5. Only if step 0 shows it pays: ABI 64, the held item frees its content and keeps its target (GitHub build). A
-     freed content can no longer redraw the held frame after a layout change.
+  5. Withdrawn with step 0. Only if step 0 shows it pays: ABI 64, the held item frees its content and keeps its target
+     (GitHub build). A freed content can no longer redraw the held frame after a layout change.
   6. Tests with negative controls, the related set, hidden D1 runs (idle pause and resume with the clip: no
      `[LATENCY]`, a fresh identity, the held frame through the pause, a clean handover on a contact sheet; Settings
      open and close: one helper; a display power cycle), paused CPU and memory against runs A and B, then a Sonnet
