@@ -207,12 +207,10 @@ paused.
   was logged. Left: an Edit session or direct gesture still holds its owner parked through a pause that ends first, and
   that owner resumes warm; the fence and the latency classification there are as before (the side defect stands for that
   path only). Awaiting the operator's acceptance.
-- [ ] **Two surface-material guards are red since `75666ae20` (found 14 Dec in the pause work's related set; side
-  defect).** PAUSED Float's Motion Trail put a `ShaderEffectSource` into `rendering/quick/qml/DisplayScene.qml` (line
-  789), and
-  `test_widget_theme_no_material_contract::test_display_background_is_direct_and_has_no_material_capture_layer` and
-  `test_surface_materials::test_background_stays_directly_composited_and_the_backdrop_sits_between_dimming_and_cards`
-  refuse any capture layer in the display scene's text. The trail captures the PAUSED glyph, not the background. The
-  operator's call: narrow the guards to the background they protect (with a negative control that puts a capture over
-  the background), or move the trail. Re-read `Settings_Theme_Architecture.md`, `Card_Surface_Materials.md` and
-  `Contracts.md` first.
+- [~] **Two surface-material guards were red since `75666ae20` (found 14 Dec in the pause work's related set; side
+      defect).** PAUSED Float's Motion Trail put a `ShaderEffectSource` into `rendering/quick/qml/DisplayScene.qml`, and
+      both guards refused the word anywhere in the scene. Landed 14 Dec (operator: "Obviously narrow"):
+      `tests/_display_scene_captures.py` admits the trail's capture of its own blurred border and text by name and
+      refuses any other capture, a layer-backed item, the blur pointed elsewhere or the art widened
+      (`test_control_the_capture_guard_refuses_any_capture_but_the_paused_trails_own_art`, five controls); the rule is
+      stated in `Docs/Guides/10_WIDGET_GUIDELINES.md` (Card surface contract).

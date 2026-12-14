@@ -65,9 +65,11 @@ def test_background_stays_directly_composited_and_the_backdrop_sits_between_dimm
     scene = (QML / "DisplayScene.qml").read_text(encoding="utf-8")
     controller = (ROOT / "rendering" / "quick" / "scene_controller.py").read_text(encoding="utf-8")
     owner = (ROOT / "rendering" / "quick" / "surface_backdrop_owner.py").read_text(encoding="utf-8")
-    code = re.sub(r"//.*?$", "", scene, flags=re.MULTILINE)
-    for forbidden in ("ShaderEffectSource", "layer.enabled", "layer.effect"):
-        assert forbidden not in code
+    from tests._display_scene_captures import scene_capture_violations
+
+    # No layer and no capture of the background or the cards; the PAUSED Motion Trail's capture of its own blurred
+    # border and text is the one admitted (``tests/_display_scene_captures.py``, 10_WIDGET_GUIDELINES.md).
+    assert scene_capture_violations(scene) == []
     assert "BackgroundRenderItem(\n            root," in controller
     assert "self._background_item.setZ(0.0)" in controller
     from rendering.quick.surface_backdrop_owner import BACKDROP_Z
@@ -309,3 +311,25 @@ def test_per_family_row_round_trips_and_a_page_save_keeps_unbuilt_values(qt_app,
         tab.deleteLater()
         qt_app.processEvents()
 
+
+@pytest.mark.parametrize("mutation", ["capture_the_dimming", "capture_the_cards", "layer_the_background",
+                                      "blur_the_cards", "widen_the_art"])
+def test_control_the_capture_guard_refuses_any_capture_but_the_paused_trails_own_art(mutation) -> None:
+    """Negative controls for the narrowed guard: a capture of anything but the PAUSED art, a layer-backed item, the
+    admitted blur pointed elsewhere, or the art widened to hold an image, is refused."""
+    from tests._display_scene_captures import scene_capture_violations
+
+    scene = (QML / "DisplayScene.qml").read_text(encoding="utf-8")
+    assert scene_capture_violations(scene) == []
+    if mutation == "capture_the_dimming":
+        scene = scene.replace("ShaderEffectSource {", "ShaderEffectSource { sourceItem: backgroundDimming }\n"
+                              "ShaderEffectSource {", 1)
+    elif mutation == "capture_the_cards":
+        scene = scene.replace("sourceItem: pausedTrailBlur", "sourceItem: pixelShiftLayer", 1)
+    elif mutation == "layer_the_background":
+        scene = scene.replace("id: backgroundDimming", "id: backgroundDimming\n        layer.enabled: true", 1)
+    elif mutation == "blur_the_cards":
+        scene = scene.replace("source: pausedTrailArt", "source: pixelShiftLayer", 1)
+    else:
+        scene = scene.replace("id: pausedTrailArt", "id: pausedTrailArt\n                    Image { }", 1)
+    assert scene_capture_violations(scene)

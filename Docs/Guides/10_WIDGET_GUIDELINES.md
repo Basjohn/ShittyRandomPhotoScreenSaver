@@ -616,7 +616,10 @@ Normal cards use the ordinary retained Qt Quick RGBA surface/border/shadow path.
 explicit family overrides remain higher precedence. The abandoned Sep 2026 Glass/Acrylic backdrop experiments must not
 return: no `ShaderEffectSource`, `MultiEffect` or layer-backed background, no per-card material mask tree, capture FBO
 or material Loader, no material cadence callback, worker, timer or poller. The wallpaper/transition render node remains
-directly composited.
+directly composited. The ban is on capturing the background or the cards: the PAUSED indicator's Motion Trail captures
+only its own blurred border and text (`DisplayScene.qml`: `pausedTrailImage` over `pausedTrailBlur` of
+`pausedTrailArt`), once, for its trail copies to share, and the guards (`tests/_display_scene_captures.py`) admit that
+one capture by name and nothing else.
 
 Superseded decision (6 Nov 2026): non-Normal surface materials exist through
 `Docs/Architecture/Card_Surface_Materials.md` only. A card gains one inactive `Loader` (`overlayCardSurfaceMaterial`)

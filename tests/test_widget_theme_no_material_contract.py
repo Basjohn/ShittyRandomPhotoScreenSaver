@@ -38,10 +38,13 @@ def test_display_background_is_direct_and_has_no_material_capture_layer() -> Non
         "CardMaterial",
         "materialBackdrop",
         "materialConsumer",
-        "ShaderEffectSource",
         "backgroundPresentationHost",
     ):
         assert forbidden not in scene
+    # No capture of the background or the cards: the PAUSED Motion Trail's capture of its own art is the one admitted.
+    from tests._display_scene_captures import scene_capture_violations
+
+    assert scene_capture_violations(scene) == []
     assert "BackgroundRenderItem(\n            root," in controller
     assert "set_card_material_mode" not in controller
     assert "describe_card_material_state" not in controller
