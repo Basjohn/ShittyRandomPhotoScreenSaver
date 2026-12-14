@@ -363,14 +363,19 @@ paused.
      recovery deadline; then a second audit and push. f. The operator's mini-soak log
      (`logs/evidence_chest/logse3bf67a3ac.zip`, 14 Dec 22:36-22:55, assessed read-only): no poison or stale frame, all
      12 pauses (6 user, 3 auto idle, 3 Settings) renewed with no fallback, deadline or failure counted, handles flat,
-     pause-edge gaps down from 76-80 ms to about 44 ms. Open, awaiting the operator's go-ahead: (1) Gmail fetches on
-     every resume (11 times, 4.5-6 s each, none due at its 300 s cadence; section 5 of the pause design says a resume
-     refreshes once only when one fell due), and Steam retries the same failing asset around resumes
-     (`widgets/gmail_runtime.py`, the Steam asset path). (2) After each Settings close the held frame draws through the
-     800 ms fade, then the Visualizer draws nothing for 0.4-0.56 s before the renewed session: check it fades rather
-     than vanishes. (3) 15 frame cycles a second while paused in spectrum (not PAUSED Float; the design measured 18 a
-     minute): find the source. (4) Point 1, the operator's choice: a user or auto pause ends the helper (children 108 to
-     53 MB), so each resume respawns it (about 0.7 s to a fresh frame); hold it instead (Settings-like resume, about 55
-     MB held), or hold it briefly (a timeout). (5) Feeds: their due refresh fell inside an Expanded session, waited for
-     the cover's lift, queued behind Gmail's fetch, and the layout slot load 5 s later dropped it; after that load three
-     anime feeds refreshed twice, 27 s apart (trigger unknown).
+     pause-edge gaps down from 76-80 ms to about 44 ms. Go-ahead (operator, 14 Dec): "defects need to be solved. Short
+     pauses are a stupid thing to think about. Pauses are not short by nature, they are short because I am stress
+     testing. The less machinery working while a pause is going on is generally the better to make it close to a real
+     pause. The goal is economical efficiency while paused, no added poison/latency and smooth accurate return." Order:
+     (1), (3), (2), then (5)'s duplicate refresh. Start points: Gmail logs `[GMAIL] Loaded N cached emails`
+     (`widgets/gmail_runtime.py` 562) before each fetch; its `refresh` is at 624 and 1432; find which resume edge calls
+     it and gate it on due. (1) Gmail fetches on every resume (11 times, 4.5-6 s each, none due at its 300 s cadence;
+     section 5 of the pause design says a resume refreshes once only when one fell due), and Steam retries the same
+     failing asset around resumes (`widgets/gmail_runtime.py`, the Steam asset path). (2) After each Settings close the
+     held frame draws through the 800 ms fade, then the Visualizer draws nothing for 0.4-0.56 s before the renewed
+     session: check it fades rather than vanishes. (3) 15 frame cycles a second while paused in spectrum (not PAUSED
+     Float; the design measured 18 a minute): find the source. (4) Point 1, decided by the operator (above): a user or
+     auto pause keeps ending the helper (children 108 to 53 MB; each resume respawns it, about 0.7 s to a fresh frame);
+     nothing to build. (5) Feeds: their due refresh fell inside an Expanded session, waited for the cover's lift, queued
+     behind Gmail's fetch, and the layout slot load 5 s later dropped it; after that load three anime feeds refreshed
+     twice, 27 s apart (trigger unknown).
