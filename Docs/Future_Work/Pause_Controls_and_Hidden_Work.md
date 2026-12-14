@@ -117,7 +117,11 @@ read of 11 Dec (file:line); recheck each before you build on it.
    existing park and fade become the owner's `settings_session` reason; behaviour and timings do not change.
 2. **Effects while paused (any pause reason):**
    - **Visualizer:** parked, as today.
-   - **Image rotation:** keeps its interval, but every transition becomes the crossfade.
+   - **Image rotation:** keeps its interval, but every transition becomes the crossfade. The imposed crossfade is
+     given a frame only once its blend has moved half an 8-bit level (operator, 14 Dec: "lower their costs without
+     making them jarring"; `IMPOSED_CROSSFADE_FRAME_STEP`, carried by the run's request as `frame_step` and gated in
+     the native layer's `tick`). Every frame shown is within half a level of the frame the display's rate would draw,
+     so it looks the same; the run's end is exact. A crossfade the operator chose keeps every frame.
      `_crossfade_only_screens` returns every selected screen while the owner is paused. A batch already running
      finishes with its authored effect, by the existing snapshot rule.
    - **Draw-only widget work:** suspended through the cover edge on every display. Each ticking or animating family
@@ -131,7 +135,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - Shared providers keep their cadence for the uncovered consumers.
    - Nothing is retired; the operator's 7 Nov rule holds.
 4. **Cadence untouched.** The crossfade rides the existing pacer demand. Nothing changes refresh, vsync, swap interval
-   or the Visualizer's cadence.
+   or the Visualizer's cadence. The imposed crossfade's half-level gate (decision 2) skips only frames that would look
+   the same; its clock still ticks at the display's rate.
 5. **The PAUSED indicator's look, by resolution.**
    - Text opacity 0.8.
    - A rounded white border at opacity 0.8. Its thickness is a QML binding on the display's height, evaluated only
@@ -256,35 +261,56 @@ read of 11 Dec (file:line); recheck each before you build on it.
       edges, ease to a stop at each edge and head back to the opposite one. The two axes move independently
       (`x = Rx * (1 + sin px) / 2`, the same for y; R is the free room on that axis), so the path wanders over the
       whole screen. Off by default.
-    - Settings (Accessibility, Pause, Indicator): Float, then Float Speed 1-10 (default 3) and Motion Trail 1-10
-      (default 3), spinboxes shown only while Float is on. Live, with the rest of the look (`HUD_PAUSE_LOOK`).
-    - Speed: the average speed on each axis is `speed * 0.6 %` of the display's height a second (on a 2160-high
-      display 13 device px/s at 1 and 130 at 10; an edge-to-edge crossing takes about 4 min at 1 and 23 s at 10). The
-      phase advances with elapsed time, so a live speed change alters the pace, never the position.
-    - Trail: that many fading copies of the label and border behind PAUSED, each a fixed phase behind the last, so the
-      spacing does not depend on the speed (copies bunch where PAUSED slows at an edge). The copies are plain items (a
-      border and a label each; the scene keeps no layer, per its compositor contract), placed only when PAUSED moves;
-      the glow is not copied.
+    - Settings (Accessibility, Pause, Indicator): Float, then Float Speed 1-10 (default 3) and Motion Trail 0-10
+      (default 3; 0 shows as Off and draws no trail; operator, 14 Dec), spinboxes shown only while Float is on. Live,
+      with the rest of the look (`HUD_PAUSE_LOOK`).
+    - Speed: the average speed on each axis is `speed * 0.3 %` of the display's height a second (operator, 14 Dec: "1
+      should be half the speed"; it was 0.6 %, so every step is half what it was): on a 2160-high display 6.5 device
+      px/s at 1 and 65 at 10; an edge-to-edge crossing takes about 8 min at 1 and 45 s at 10. The phase advances with
+      elapsed time, so a live speed change alters the pace, never the position.
+    - Trail: that many fading, blurred copies of the label and border behind PAUSED (operator, 14 Dec: "Motion Trail
+      should be blurred"), each a fixed path distance behind the last, so the spacing does not depend on the speed
+      (copies bunch where PAUSED slows at an edge). The distance is 20 % of the label's height up to 3 copies and packs
+      tighter above (operator, 14 Dec, twice: "packed
+tighter at higher numbers", "must still be tighter"): `0.2 * (3 / n)^0.8` for n copies, so 10 copies sit 7.6 % apart and
+the trail is under 1.3 times as long as at 3. The copies are one image: the label and border drawn once, out of sight,
+blurred once
+      by a `MultiEffect` (about 20 px at 1080, scaled with the height; operator, 14 Dec: "more blurred") into one
+      texture that every copy draws as a plain textured quad. The image is made again only when the look or the
+      display's size changes, never per move, and exists only while a trail shows (a `Loader`; Float off or Motion Trail
+      0 builds none). This is no layer under the scene's transition renderer: it sits in the PAUSED overlay, as the
+      glow's effects do. The glow is not copied.
     - Fade, never vanish: a copy fades in as it leaves PAUSED and fades out when the trail shortens (the drawn count
       eases at 2 copies a second). Float switched off while PAUSED shows glides PAUSED home to the centre over 1.5 s
       while the copies fade; switched back on during the glide, PAUSED reaches the centre first and floats on from
       there. A pause that ends fades PAUSED out where it is, trail and all, and the next pause starts at the centre.
-    - Cost bound (R-110): the one tick is a QML `FrameAnimation`, Qt Quick's native animation driver and the
-      wallpaper transition's own pattern. It runs only while Float is on and PAUSED shows, and it pauses while the
-      window is hidden or the console displays are off (`QuickRuntime.set_display_power`); the glide home and a trail
-      fade keep it running only until they finish. A tick moves PAUSED only
-      when its position changes on a grid of one 1080p pixel (`max(1, round(device height / 1080))` device pixels: 1
-      at 1080 and 1440, 2 at 2160), at most `min(display rate, 60)` times a second. The speed and the grid both
-      scale with the height, so a display draws the same frames a second whatever its resolution, and the motion
-      looks as it does at 1080p, on whole device pixels. Float off adds nothing. No Python per frame, no timer, no
-      change to the pacer, vsync or any cadence.
+    - Cost bound (R-110): the one tick is a QML `FrameAnimation`, Qt Quick's native animation driver and the wallpaper
+      transition's own pattern. It runs only while Float is on and PAUSED shows, and it pauses while the window is
+      hidden or the console displays are off (`QuickRuntime.set_display_power`); the glide home and a trail fade keep it
+      running only until they finish. Float's own rate is about 30 a second (operator, 14 Dec: "You can limit the fps
+      for it (and only it) if you can keep it smooth"): the tick works only on every Nth frame of its own animation, so
+      its moves are evenly spaced and never more than 30 a
+second at any rate (operator, 14 Dec: "We should try to be smooth at any hz, smooth, slow and cheap"): `N = max(1,
+ceil(rate / 30 - 0.25))` (60 Hz every 2nd frame, 144 every 5th, 165 every 6th). The rate is the animation's measured one
+(`smoothFrameTime`), not the display's: Qt's animation driver can tick at another display's rate (the 60 Hz TV's ticks
+follow the 165 Hz monitor's). N changes only at 37.5, 67.5, 97.5, 127.5 and 157.5 Hz, away from every common rate, so
+frame-time jitter never flips it. The frames between return at once. A working tick moves PAUSED only once it has
+      travelled a quarter of a 1080p pixel on either axis (the grid: `max(1, round(device height / 1080))` device
+      pixels, 1 at 1080 and 1440, 2 at 2160), and then on both axes together, to its exact place: a fractional position
+      the scene draws between pixels. Whole-pixel moves on each axis at its own time drew a staircase, the wobble the
+      operator saw (14 Dec). Slow Float therefore draws fewer frames than 30 a second (about 16 at speed 1 on the 4K
+      TV). The speed and the grid both scale with the height, so a display draws the same frames a second whatever its
+      resolution. Float off adds nothing. No Python per frame, no timer, no change to the pacer, vsync or any cadence.
     - The 10-minute moves (decision 16) do not run while Float is on.
-    - Measured (14 Dec, `.artifacts/evidence/pause_float/`: hidden D1 harness, the LG TV at 3840x2163, frozen profile,
-      Settings pause, windows without a rotation): Float off 0.36-0.44 % CPU and 18 Quick frames a minute, as before;
-      on at speed 1, 16-20 frames a second and 4.2-5.3 % CPU; at speed 10, 49-55 frames a second (the cap) and
-      9.2-10.7 % CPU. Before the grid, device-pixel moves drew 30-37 a second at speed 1. Each move is one ordinary
-      Quick frame (0.67 ms on the render thread); machine-wide GPU use was the same in every run (36-41 %, other
-      load). A rotation inside a pause draws its crossfade, as decision 2 keeps.
+    - Measured (14 Dec, `performance/pause_float/20261214_before_s1` against `_after2_s1`, and the same at speed 10:
+      hidden D1 harness, display 1 (the LG TV, 3840x2160 at 60 Hz; Qt's animation driver ticks there at the 165 Hz
+      monitor's rate), frozen profile, AUTO-PAUSE at 1 min, Motion Trail 3, CPU by thread over 80-140 s after the
+      reveal, each window holding two paused crossfades). At speed 1: process 23.8 to 13.6 % of a core, render thread
+      13.4 to 5.4 %; Float-only time 17.0 to 16.1 frames a second; a paused crossfade 163 to 108 frames a second and 199
+      to 104 render-thread ms a second. At speed 10: process 27.4 to 17.7 %, render thread 17.9 to 8.2 %; Float-only
+      time 56 to 30 frames a second (63 to 37 render ms a second); a paused crossfade 163 to 107 frames a second.
+      Machine-wide GPU use was 38-48 % in every run (other load; 2.2-2.8 GHz). The crossfade's remaining frames are the
+      pacer's own transition demand, which mixed refresh rates keep as it is (R-86).
 
 16. **PAUSED moves (burn-in; operator, 13 Dec: "move to a different screen quadrant every 10 minutes or so"; opt-in,
     operator 14 Dec; landed 14 Dec, the operator's acceptance pending).**

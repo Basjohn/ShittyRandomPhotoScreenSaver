@@ -256,7 +256,7 @@ class AccessibilityTab(QWidget):
         ("move_enabled", "check", "Move Every 10 Minutes", {}, "no_float"),
         ("float_enabled", "check", "Float", {}, None),
         ("float_speed", "spin", "Float Speed:", {"range": (1, 10)}, "float"),
-        ("float_trail", "spin", "Motion Trail:", {"range": (1, 10)}, "float"),
+        ("float_trail", "spin", "Motion Trail:", {"range": (0, 10), "special": "Off"}, "float"),
     )
 
     def _pause_key(self, leaf: str) -> str:
@@ -287,9 +287,10 @@ class AccessibilityTab(QWidget):
         "move_enabled": "Against burn-in: every 10 minutes PAUSED fades out and back in at the next spot, the centre "
                         "and then each quarter of the screen. Hidden while Float is on, which moves it already.",
         "float_enabled": "PAUSED and its border drift slowly to the screen's edges and back while paused.",
-        "float_speed": "How fast PAUSED floats: at 1 it crosses the screen in about four minutes, at 10 in about "
-                       "twenty seconds.",
-        "float_trail": "How many fading copies of PAUSED follow it as it floats.",
+        "float_speed": "How fast PAUSED floats: at 1 it crosses the screen in about eight minutes, at 10 in about "
+                       "forty-five seconds.",
+        "float_trail": "How many soft, fading copies of PAUSED follow it as it floats; more copies sit closer together. "
+                       "Off draws none.",
     }
     _PAUSE_AUTO_LEAVES = frozenset({
         "auto_enabled", "auto_time_enabled", "auto_time_minutes", "auto_idle_enabled", "auto_idle_minutes",
@@ -341,6 +342,8 @@ class AccessibilityTab(QWidget):
                     low, high = options["range"]
                     control = QSpinBox()
                     control.setRange(low, high)
+                    if options.get("special"):
+                        control.setSpecialValueText(options["special"])     # shown at the minimum (0: Off)
                     control.setValue(int(self._canonical_default(key)))
                     control.valueChanged.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
                     content.addWidget(control)

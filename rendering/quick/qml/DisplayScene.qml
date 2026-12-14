@@ -98,9 +98,9 @@ Item {
     property real pausedGlowFactor: 0.0
     // PAUSED Float (decision 15): the switch, speed and Motion Trail come with the look (set_paused_look), the power
     // from QuickRuntime.set_display_power. The one native tick (pausedFloatAnimation) runs only while Float is on (or
-    // gliding home after it) and PAUSED shows, paused while the window is hidden or the displays are off, and writes a
-    // position only when its rounded device pixel changes, at most min(refresh, 60) times a second. Off, PAUSED stays
-    // centred.
+    // gliding home after it) and PAUSED shows, paused while the window is hidden or the displays are off. It works on
+    // every Nth frame only (about 30 a second, evenly spaced: Float's own rate) and writes a position only once PAUSED
+    // has travelled a quarter of a grid step. Off, PAUSED stays centred.
     property bool pausedFloatEnabled: false
     property int pausedFloatSpeed: 3
     property int pausedFloatTrail: 3
@@ -108,9 +108,10 @@ Item {
     readonly property bool pausedFloatWindowVisible: Window.window ? Window.window.visible : false
     property bool pausedFloatActive: false       // from the first tick until the pause ends or PAUSED is home
     property var pausedFloatState: null          // the step's own state; nothing binds to it
-    // Float moves on a grid of one 1080p pixel (pausedFloatGrid): the room and the step's positions are in grid steps,
-    // so a display draws the same frames a second whatever its resolution. Written only on a move: the device-pixel
-    // position in the free room, the room (grid steps) and the phases the trail reads.
+    // Float measures in a grid of one 1080p pixel (pausedFloatGrid): the room and the step's positions are in grid
+    // steps (fractional: PAUSED is drawn between pixels), so a display draws the same frames a second whatever its
+    // resolution. Written only on a move: the device-pixel position in the free room, the room (grid steps) and the
+    // phases the trail reads.
     readonly property int pausedFloatGridPx: pausedFloatGrid(pausedIndicator.deviceHeight)
     property real pausedFloatXPx: 0.0
     property real pausedFloatYPx: 0.0
@@ -146,31 +147,46 @@ Item {
         return Math.max(1, Math.round(deviceHeight / 1080.0))
     }
 
+    // Float's own rate (decision 15; operator, 14 Dec: "You can limit the fps for it (and only it)"): its tick works
+    // on every Nth frame of its own animation, evenly spaced and never more than 30 a second (60 Hz: 2, 144: 5,
+    // 165: 6). The rate is the animation's measured one, not the display's: Qt's animation driver can run at another
+    // display's rate (the 60 Hz TV ticks at the 165 Hz monitor's). N changes only at 37.5, 67.5, 97.5, 127.5 and
+    // 157.5 Hz, away from every common rate, so frame-time jitter never flips it.
+    function pausedFloatTickDivisor(tickHz) {
+        return Math.max(1, Math.ceil(tickHz / 30.0 - 0.25))
+    }
+
     // Float's motion (decision 15), pure so tests run it in a JS engine: each axis eases edge to edge on its own,
-    // x = room * (1 + sin phase) / 2, in whole grid steps; it starts at the centre, where PAUSED faded in.
+    // x = room * (1 + sin phase) / 2 in grid steps, fractional; it starts at the centre, where PAUSED faded in.
     function pausedFloatOffset(phase, room) {
-        return Math.round(room * (1.0 + Math.sin(phase)) / 2.0)
+        return room * (1.0 + Math.sin(phase)) / 2.0
     }
 
     function pausedFloatStart(roomX, roomY) {
-        return { px: 0.0, py: 0.0, x: pausedFloatOffset(0.0, roomX), y: pausedFloatOffset(0.0, roomY),
-                 sinceMoveS: 0.0, move: false }
+        return { px: 0.0, py: 0.0, x: pausedFloatOffset(0.0, roomX), y: pausedFloatOffset(0.0, roomY), move: false }
     }
 
-    // One tick of frameS seconds (a stalled frame counts at most 0.1 s). The phases advance with elapsed time at the
-    // average speed, speed * 0.6 % of the display's height (in the room's units) a second on each axis, so a speed
-    // change alters the pace and never the position. A move happens only to a new step, at most capHz times a second.
-    function pausedFloatStep(state, frameS, speed, roomX, roomY, height, capHz) {
+    // One working tick of frameS seconds (a stalled frame counts at most 0.1 s). The phases advance with elapsed time
+    // at the average speed, speed * 0.3 % of the display's height (in the room's units) a second on each axis, so a
+    // speed change alters the pace and never the position. PAUSED moves only once it has travelled minStep on either
+    // axis, and then on both together to its exact place: whole-pixel moves on each axis at its own time drew a
+    // staircase, the wobble (operator, 14 Dec).
+    function pausedFloatStep(state, frameS, speed, roomX, roomY, height, minStep) {
         const dt = Math.max(0.0, Math.min(0.1, frameS))
-        const speedPx = Math.max(1, Math.min(10, speed)) * 0.006 * height
+        const speedPx = Math.max(1, Math.min(10, speed)) * 0.003 * height
         const px = state.px + (roomX > 0 ? Math.PI * speedPx * dt / roomX : 0.0)
         const py = state.py + (roomY > 0 ? Math.PI * speedPx * dt / roomY : 0.0)
         const x = pausedFloatOffset(px, roomX)
         const y = pausedFloatOffset(py, roomY)
-        const since = state.sinceMoveS + dt
-        const move = since >= 1.0 / Math.max(1.0, capHz) - 1e-9 && (x !== state.x || y !== state.y)
-        return { px: px, py: py, x: move ? x : state.x, y: move ? y : state.y,
-                 sinceMoveS: move ? 0.0 : since, move: move }
+        const move = Math.max(Math.abs(x - state.x), Math.abs(y - state.y)) >= minStep - 1e-9
+        return { px: px, py: py, x: move ? x : state.x, y: move ? y : state.y, move: move }
+    }
+
+    // The trail's spacing in label heights (decision 15; operator, 14 Dec, twice: "packed tighter at higher numbers",
+    // "must still be tighter"): 20 % up to 3 copies, then 0.2 * (3 / n)^0.8, so 10 copies sit 7.6 % apart and the
+    // trail grows to under 1.3 times its length at 3.
+    function pausedFloatTrailSpacing(count) {
+        return 0.2 * Math.pow(3.0 / Math.max(3, count), 0.8)
     }
 
     // A Motion Trail copy, step copies behind PAUSED by spacingPx (room units) of average travel each, as phase: the
@@ -198,8 +214,9 @@ Item {
     }
 
     // Float switched off while PAUSED shows: PAUSED glides from where it is to the centre over 1.5 s (a smoothstep),
-    // on the same pixel gate; the phases hold, so the copies stay put while they fade. Home once it is at the centre.
-    function pausedFloatHomeStep(state, frameS, roomX, roomY, capHz) {
+    // on the same minStep gate and exactly to the centre at the end; the phases hold, so the copies stay put while they
+    // fade. Home once it is at the centre.
+    function pausedFloatHomeStep(state, frameS, roomX, roomY, minStep) {
         const dt = Math.max(0.0, Math.min(0.1, frameS))
         const homing = state.homing === true
         const fromX = homing ? state.fromX : state.x
@@ -209,20 +226,21 @@ Item {
         const ease = t * t * (3.0 - 2.0 * t)
         const homeX = pausedFloatOffset(0.0, roomX)
         const homeY = pausedFloatOffset(0.0, roomY)
-        const x = Math.round(fromX + (homeX - fromX) * ease)
-        const y = Math.round(fromY + (homeY - fromY) * ease)
-        const since = state.sinceMoveS + dt
-        const move = since >= 1.0 / Math.max(1.0, capHz) - 1e-9 && (x !== state.x || y !== state.y)
+        const arrived = t >= 1.0
+        const x = arrived ? homeX : fromX + (homeX - fromX) * ease
+        const y = arrived ? homeY : fromY + (homeY - fromY) * ease
+        const move = arrived ? (x !== state.x || y !== state.y)
+                             : Math.max(Math.abs(x - state.x), Math.abs(y - state.y)) >= minStep - 1e-9
         const nextX = move ? x : state.x
         const nextY = move ? y : state.y
-        return { px: state.px, py: state.py, x: nextX, y: nextY, sinceMoveS: move ? 0.0 : since, move: move,
+        return { px: state.px, py: state.py, x: nextX, y: nextY, move: move,
                  homing: true, fromX: fromX, fromY: fromY, homeS: homeS,
-                 home: t >= 1.0 && nextX === homeX && nextY === homeY }
+                 home: arrived && nextX === homeX && nextY === homeY }
     }
 
-    // The tick's work (pausedFloatAnimation; tests call it directly): advance Float by frameS seconds, or glide PAUSED
-    // home once Float is off, and write the position only when it moved or the room changed (the label's size or the
-    // display), the trail's count only while it eases. Home with no copies left, Float ends (pausedFloatActive false,
+    // A working tick (pausedFloatAnimation; tests call it directly): advance Float by frameS seconds, or glide PAUSED
+    // home once Float is off, and write the position only when it moved (a quarter of a grid step) or the room changed
+    // (the label's size or the display), the trail's count only while it eases. Home with no copies left, Float ends (pausedFloatActive false,
     // which stops the tick) or, switched back on meanwhile, floats on from the centre.
     function advancePausedFloat(frameS) {
         if (!settingsPausedOverlay.visible || (!pausedFloatEnabled && !pausedFloatActive))
@@ -233,15 +251,15 @@ Item {
         const roomY = Math.max(0, Math.floor((settingsPausedOverlay.height - pausedIndicator.height) * scale / grid))
         const fresh = pausedFloatState === null
         const state = fresh ? pausedFloatStart(roomX, roomY) : pausedFloatState
-        const capHz = Math.min(60.0, transitionFrameTargetHz)
+        const minStep = 0.25
         let next
         let reroom = false
         if (!pausedFloatEnabled || state.homing === true) {
-            next = pausedFloatHomeStep(state, frameS, roomX, roomY, capHz)
+            next = pausedFloatHomeStep(state, frameS, roomX, roomY, minStep)
         } else {
             reroom = fresh || roomX !== pausedFloatRoomX || roomY !== pausedFloatRoomY
             next = pausedFloatStep(state, frameS, pausedFloatSpeed, roomX, roomY, pausedIndicator.deviceHeight / grid,
-                                   capHz)
+                                   minStep)
             if (reroom) {
                 next.x = pausedFloatOffset(next.px, roomX)
                 next.y = pausedFloatOffset(next.py, roomY)
@@ -377,10 +395,13 @@ Item {
 
     // PAUSED Float's one tick (decision 15): Qt Quick's native animation driver, the transition's own pattern. It runs
     // only while Float is on, or until PAUSED is home after it, and PAUSED shows, and is paused while the window is
-    // hidden or the displays are off. A start or an end puts PAUSED back at the centre with no copies.
+    // hidden or the displays are off. A start or an end puts PAUSED back at the centre with no copies. Only every
+    // Nth frame works (pausedFloatTickDivisor of its smoothed frame rate: Float's own rate); the frames between return
+    // at once.
     FrameAnimation {
         id: pausedFloatAnimation
         objectName: "pausedFloatAnimation"
+        property real workedS: 0.0                   // elapsedTime at the last working frame
         // Float starts at the centre only: switched on away from it, the manager's move brings PAUSED home first.
         running: (displayScene.pausedFloatEnabled || displayScene.pausedFloatActive) && settingsPausedOverlay.visible
                  && displayScene.pausedSpot === 0
@@ -390,9 +411,16 @@ Item {
             displayScene.pausedFloatActive = false
             displayScene.pausedFloatState = null
             displayScene.pausedFloatTrailLevel = 0.0
+            workedS = 0.0
         }
 
-        onTriggered: displayScene.advancePausedFloat(frameTime)
+        onTriggered: {
+            if (currentFrame % displayScene.pausedFloatTickDivisor(smoothFrameTime > 0.0 ? 1.0 / smoothFrameTime
+                                                                                       : 60.0) !== 0)
+                return
+            displayScene.advancePausedFloat(elapsedTime - workedS)
+            workedS = elapsedTime
+        }
     }
 
     // Restored healthy background topology: BackgroundRenderItem is parented
@@ -625,51 +653,100 @@ Item {
             opacity: displayScene.pausedDimOpacity   // capped at 0.9: live edits stay judgeable behind it (L2-c)
         }
 
-        // The Motion Trail (decision 15): fading copies of the label and border, each a fixed path distance further
-        // behind a floating PAUSED, beneath it. Plain copies (the scene keeps no layer), moved only when PAUSED
-        // moves; the glow is not copied. The count follows the eased level, so a copy is made and dropped faded out.
-        Repeater {
-            model: displayScene.pausedFloatActive ? Math.ceil(displayScene.pausedFloatTrailLevel) : 0
+        // The Motion Trail (decision 15): fading, blurred copies of the label and border, each a fixed path distance
+        // further behind a floating PAUSED, beneath it, packed tighter above 3 copies (pausedFloatTrailSpacing). One
+        // image serves every copy: the label and border drawn out of sight and blurred once by a MultiEffect into one
+        // texture (pausedTrailImage), made again only when the look or the label's size changes. Each copy is a plain
+        // textured quad, moved only when PAUSED moves. Built only while copies show; the glow is not copied.
+        Loader {
+            objectName: "pausedFloatTrail"
+            anchors.fill: parent
+            active: displayScene.pausedFloatActive && displayScene.pausedFloatTrailLevel > 0.0
 
-            delegate: Item {
-                required property int index
-                readonly property int step: index + 1
-                // The spacing in grid steps (the room's units): 35 % of the label's height.
-                readonly property real spacing: pausedIndicator.height * pausedIndicator.devicePixelScale * 0.35
+            sourceComponent: Item {
+                id: pausedTrail
+                // The blur, about 20 px at 1080 scaled with the height (logical px; operator, 14 Dec: "more
+                // blurred"), and the margin that holds it.
+                readonly property real blurPx: 20.0 * pausedIndicator.deviceHeight / 1080.0
+                                               / pausedIndicator.devicePixelScale
+                readonly property real margin: Math.ceil(2.0 * blurPx)
+                // The spacing in grid steps (the room's units).
+                readonly property real spacing: pausedIndicator.height * pausedIndicator.devicePixelScale
+                                                * displayScene.pausedFloatTrailSpacing(displayScene.pausedFloatTrail)
                                                 / displayScene.pausedFloatGridPx
                 readonly property real gridToLogical: displayScene.pausedFloatGridPx / pausedIndicator.devicePixelScale
-                objectName: "pausedFloatTrailCopy"
-                width: pausedIndicator.width
-                height: pausedIndicator.height
-                x: displayScene.pausedFloatTrailOffset(displayScene.pausedFloatPhaseX, displayScene.pausedFloatRoomX,
-                                                       step, spacing) * gridToLogical
-                y: displayScene.pausedFloatTrailOffset(displayScene.pausedFloatPhaseY, displayScene.pausedFloatRoomY,
-                                                       step, spacing) * gridToLogical
-                opacity: displayScene.pausedFloatTrailOpacity(step, displayScene.pausedFloatTrailLevel,
-                                                              displayScene.pausedFloatPhaseX,
-                                                              displayScene.pausedFloatRoomX,
-                                                              displayScene.pausedFloatPhaseY,
-                                                              displayScene.pausedFloatRoomY, spacing)
 
-                Rectangle {
-                    anchors.fill: parent
-                    visible: displayScene.pausedBorderEnabled
-                    color: "transparent"
-                    radius: pausedBorderRect.radius
-                    border.width: pausedIndicator.borderWidthLogical
-                    border.color: displayScene.pausedBorderColor
-                    opacity: displayScene.pausedBorderOpacity
-                    antialiasing: true
+                Item {
+                    id: pausedTrailArt
+                    visible: false
+                    width: pausedIndicator.width + 2 * pausedTrail.margin
+                    height: pausedIndicator.height + 2 * pausedTrail.margin
+
+                    Rectangle {
+                        x: pausedTrail.margin
+                        y: pausedTrail.margin
+                        width: pausedIndicator.width
+                        height: pausedIndicator.height
+                        visible: displayScene.pausedBorderEnabled
+                        color: "transparent"
+                        radius: pausedBorderRect.radius
+                        border.width: pausedIndicator.borderWidthLogical
+                        border.color: displayScene.pausedBorderColor
+                        opacity: displayScene.pausedBorderOpacity
+                        antialiasing: true
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: pausedLabel.text
+                        color: displayScene.pausedTextColor
+                        opacity: displayScene.pausedTextOpacity
+                        font: pausedLabel.font
+                        style: Text.Raised
+                        styleColor: "#66000000"
+                    }
                 }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: pausedLabel.text
-                    color: displayScene.pausedTextColor
-                    opacity: displayScene.pausedTextOpacity
-                    font: pausedLabel.font
-                    style: Text.Raised
-                    styleColor: "#66000000"
+                MultiEffect {
+                    id: pausedTrailBlur
+                    visible: false
+                    source: pausedTrailArt
+                    width: pausedTrailArt.width
+                    height: pausedTrailArt.height
+                    blurEnabled: true
+                    blurMax: 64
+                    blur: Math.min(1.0, pausedTrail.blurPx / 64.0)
+                }
+
+                ShaderEffectSource {
+                    id: pausedTrailImage
+                    objectName: "pausedTrailImage"
+                    visible: false
+                    sourceItem: pausedTrailBlur
+                }
+
+                Repeater {
+                    model: Math.ceil(displayScene.pausedFloatTrailLevel)
+
+                    delegate: ShaderEffect {
+                        required property int index
+                        readonly property int step: index + 1
+                        readonly property var source: pausedTrailImage
+                        objectName: "pausedFloatTrailCopy"
+                        width: pausedTrailArt.width
+                        height: pausedTrailArt.height
+                        x: displayScene.pausedFloatTrailOffset(displayScene.pausedFloatPhaseX,
+                                                               displayScene.pausedFloatRoomX, step, pausedTrail.spacing)
+                           * pausedTrail.gridToLogical - pausedTrail.margin
+                        y: displayScene.pausedFloatTrailOffset(displayScene.pausedFloatPhaseY,
+                                                               displayScene.pausedFloatRoomY, step, pausedTrail.spacing)
+                           * pausedTrail.gridToLogical - pausedTrail.margin
+                        opacity: displayScene.pausedFloatTrailOpacity(step, displayScene.pausedFloatTrailLevel,
+                                                                      displayScene.pausedFloatPhaseX,
+                                                                      displayScene.pausedFloatRoomX,
+                                                                      displayScene.pausedFloatPhaseY,
+                                                                      displayScene.pausedFloatRoomY, pausedTrail.spacing)
+                    }
                 }
             }
         }
@@ -698,7 +775,7 @@ Item {
             opacity: displayScene.pausedIndicatorOpacity
             width: pausedLabel.implicitWidth + 2 * padding + 2 * borderWidthLogical
             height: pausedLabel.implicitHeight + 1.2 * padding + 2 * borderWidthLogical
-            // Float (decision 15) moves the drawn PAUSED to whole device pixels; off, nothing is translated.
+            // Float (decision 15) moves the drawn PAUSED, between pixels; off, nothing is translated.
             transform: Translate {
                 x: displayScene.pausedFloatActive
                    ? displayScene.pausedFloatXPx / pausedIndicator.devicePixelScale - pausedIndicator.x : 0.0

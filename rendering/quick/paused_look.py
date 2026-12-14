@@ -14,8 +14,8 @@ The border thickness is resolution-scaled by default: ``clamp(round(height / 180
 at 1440, 12 at 2160), the one rule the QML binding evaluates on the display's height (``DisplayScene.qml``,
 ``pausedBorderWidthPx``); ``thickness_for_height`` is that rule for tests and tools.
 
-Float (decision 15) rides with the look: its switch, speed and Motion Trail (each 1-10) are plain values the scene's one
-native tick reads. Qt-free.
+Float (decision 15) rides with the look: its switch, speed (1-10) and Motion Trail (0-10, 0 draws none) are plain
+values the scene's one native tick reads. Qt-free.
 """
 from __future__ import annotations
 
@@ -30,9 +30,10 @@ THICKNESS_MIN_PX = 6
 THICKNESS_MAX_PX = 12
 #: The text size's reference height: ``font_size`` is device pixels at this display height and scales with it.
 FONT_REFERENCE_HEIGHT = 1080
-#: Float Speed and Motion Trail run 1 to 10 (decision 15).
+#: Float Speed runs 1 to 10 and Motion Trail 0 to 10, 0 for no trail (decision 15).
 FLOAT_STEP_MIN = 1
 FLOAT_STEP_MAX = 10
+FLOAT_TRAIL_MIN = 0
 
 _PREFIX = "accessibility.pause."
 _TEXT_ROLE = "overlay.paused.text"
@@ -61,8 +62,8 @@ class PausedLook:
     dim_opacity: float            # the Paused Dim behind PAUSED, 0-0.9
     resume_glow: float            # the pause glow's strength 0-1 (0 when the glow is off)
     float_enabled: bool = False   # PAUSED drifts edge to edge while it shows (decision 15)
-    float_speed: int = 3          # 1-10: the average speed on each axis is speed * 0.6 % of the height a second
-    float_trail: int = 3          # 1-10 fading copies behind PAUSED while it floats
+    float_speed: int = 3          # 1-10: the average speed on each axis is speed * 0.3 % of the height a second
+    float_trail: int = 3          # 0-10 fading, blurred copies behind PAUSED while it floats (0: none)
     move_enabled: bool = False    # Move Every 10 Minutes (decision 16); the display manager's moves read it here
 
 
@@ -127,10 +128,10 @@ def resolve_paused_look(get: Callable[[str], Any], *, theme: Any = None) -> Paus
                      if bool(stored("resume_glow_enabled")) else 0.0),
         float_enabled=bool(stored("float_enabled")),
         float_speed=_int(stored("float_speed"), _canonical("float_speed"), FLOAT_STEP_MIN, FLOAT_STEP_MAX),
-        float_trail=_int(stored("float_trail"), _canonical("float_trail"), FLOAT_STEP_MIN, FLOAT_STEP_MAX),
+        float_trail=_int(stored("float_trail"), _canonical("float_trail"), FLOAT_TRAIL_MIN, FLOAT_STEP_MAX),
         move_enabled=bool(stored("move_enabled")),
     )
 
 
-__all__ = ["FLOAT_STEP_MAX", "FLOAT_STEP_MIN", "FONT_REFERENCE_HEIGHT", "PausedLook", "THICKNESS_DIVISOR",
+__all__ = ["FLOAT_STEP_MAX", "FLOAT_STEP_MIN", "FLOAT_TRAIL_MIN", "FONT_REFERENCE_HEIGHT", "PausedLook", "THICKNESS_DIVISOR",
            "THICKNESS_MAX_PX", "THICKNESS_MIN_PX", "resolve_paused_look", "thickness_for_height"]
