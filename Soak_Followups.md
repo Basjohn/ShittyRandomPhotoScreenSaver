@@ -154,6 +154,3 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
 - [ ] Pillow's logger to INFO (1,033 of 13,859 verbose lines were its PNG chunk messages).
 - [ ] Usage log and frame trace keep the run's first file as well as the newest, so the active start of a long run
   survives rotation (the soak kept only the last 5.6 h of each).
-- [ ] Extruded Bubble's first draw imports its modules on the GUI thread (59.6 ms stall at 03:40:34, the R-287
-  pattern): import them in the idle warm-up.
-- [ ] `Current_Plan.md` line 41's "5% remaining" stop rule contradicts the 75 % / 85 % usage rule: align it.

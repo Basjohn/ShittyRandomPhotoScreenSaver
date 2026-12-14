@@ -88,10 +88,10 @@
 #### Engine worker and platform (reopen only on evidence; no simple test exists)
 
 - Linux engine-worker verification from the admitted port is recorded in [`Linux_Plan.md`
-  §2](../../Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up): Debian WSL2 transport/worker, packaged identity
-  and software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the engine
-  worker here only on new product evidence. `--viz-in-process` remains the diagnostic escape. No duplicate Watchlist
-  dispatch.
+  §2](../../Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up): Debian WSL2 transport/worker, packaged
+  identity and software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the
+  engine worker here only on new product evidence. `--viz-in-process` remains the diagnostic escape. No duplicate
+  Watchlist dispatch.
 
 #### Neon Lake (`shockwave_grid`) camera step on real music (pre-existing)
 
@@ -266,6 +266,12 @@
 - Watch, not a task (operator, 11 Dec: "a watchlist for the next build we deem worthy of a build"): both Windows
   installers carry `third_party_notices/` (the Dashboard's onedir payload, the Screensaver installer's `{app}` line).
   Linux is proved; `Docs/Guides/Third_Party_Notices.md` owns the proof.
+
+#### Extruded Bubble's first-draw import stall
+
+- Reopen only if the operator notices it (operator, 14 Dec). The 13 Dec soak's first Extruded Bubble draw imported
+  its modules on the GUI thread, a 59.6 ms stall at 03:40:34 (the R-287 pattern). The fix would import them in the
+  idle warm-up.
 
 #### Conditional evidence only
 
