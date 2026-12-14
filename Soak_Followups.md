@@ -344,10 +344,14 @@ paused.
      input gate in the scene controller's `apply_input_state`; `tests/test_paused_click_resume.py` is the test pattern,
      a real QTest click through `keep_off_screen`). The lane is a root sibling at z 260 hosted like the OSD (outside the
      Expanded cover, not pixel-shifted), a passive `HoverHandler` region with a slow opacity Behavior, no timer; theme
-     roles `overlay.control.glyph` and `overlay.control.button` in the Widget Theme spec first. Check the `minimized`
-     reason exists before wiring Minimize. Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact
-     sheet of the corner on the operator's wallpapers, dark and bright. d. Mode and preset requests refused while
-     paused: investigate whether they should wait for the renewal; with them a preset request caught by a pause in its
-     `fading_out` (dropped, as at a failure) and the view controls while paused (the scene-view pan and scroll, the
-     orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against the 6 s
-     recovery deadline; then a second audit and push.
+     roles `overlay.control.glyph` and `overlay.control.button` in the Widget Theme spec first. Minimize (operator, 14
+     Dec): the tray's double click or its menu's Restore brings the windows back and clears `minimized` (the reason
+     exists in `engine/pause_owner.py`; nothing sets it yet). The glyph set is per product (selective drawing, design
+     decision 7): the Screensaver's role draws Pause, Settings and Exit, and the Dashboard's adds Minimize. The tray is
+     created only in Interaction Mode (`main.py`, `ui/system_tray.py`), so Minimize is drawn only where the tray exists.
+     Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact sheet of the corner on the operator's
+     wallpapers, dark and bright. d. Mode and preset requests refused while paused: investigate whether they should wait
+     for the renewal; with them a preset request caught by a pause in its `fading_out` (dropped, as at a failure) and
+     the view controls while paused (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over all of it
+     (step 6's list), with the cold helper start measured against the 6 s recovery deadline; then a second audit and
+     push.

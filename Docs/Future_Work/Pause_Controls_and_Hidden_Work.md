@@ -190,7 +190,13 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - The reveal is a passive `HoverHandler` region around the corner, larger than the glyph row, with a slow opacity
      Behavior (the gentle fade). There is no timer.
    - **The glyphs:**
-     - Minimize minimises the display windows and adds the `minimized` reason.
+     - Minimize minimises the display windows and adds the `minimized` reason. The tray icon's double click, or its
+       menu's Restore, brings them back and clears the reason (operator, 14 Dec). The display windows have no taskbar
+       entry (splash-style), so Minimize is drawn only where the tray exists. The glyph set is the product's: the
+       Screensaver draws Pause, Settings and Exit, and the Dashboard adds Minimize. The display window's policy role
+       decides it and the scene draws the list it is given, so SMP can give its own set later (operator, 14 Dec:
+       "Minimize does nothing on the Screensaver profiles (or is not drawn ... probably selective drawing since SMP will
+       want different glyph behaviour someday)"; selective drawing chosen).
      - Pause toggles the `user` reason; its glyph shows Resume while paused.
      - The cog opens Settings, which is the `settings_session` reason.
      - X exits through the existing exit path.
