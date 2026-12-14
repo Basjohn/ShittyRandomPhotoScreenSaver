@@ -1,10 +1,10 @@
 # Ordinary Widget Authoring Guide
 
-Canonical guide for adding or deeply refactoring a **non-Visualizer runtime widget** in the accepted Qt
-Quick architecture. This guide is based on the current retained Quick families, including Clock, Weather, Media, Reddit/Reddit2,
-Gmail, the FEEDS family and the Steam/widget families described by their current references. It also incorporates the shared colour-only
-Widget Theme semantics, smart-stacking, global-CUSTOM architecture, optional shared side-axis `content_extent` reflow and
-family-retirement lifetime rules that later slices added across those families.
+Canonical guide for adding or deeply refactoring a **non-Visualizer runtime widget** in the accepted Qt Quick
+architecture. This guide is based on the current retained Quick families, including Clock, Weather, Media,
+Reddit/Reddit2, Gmail, the FEEDS family and the Steam/widget families described by their current references. It also
+incorporates the shared colour-only Widget Theme semantics, smart-stacking, global-CUSTOM architecture, optional shared
+side-axis `content_extent` reflow and family-retirement lifetime rules that later slices added across those families.
 
 `Current_Plan.md` owns which family may be changed now.
 
@@ -35,24 +35,78 @@ Do not add a service merely for naming symmetry.
 
 ### Edit child role and QML paint contract
 
-When adding a semantic Edit child, declare the role independently of provider data and temporary QML visibility. The shared selected Edit mapper follows the actual target through ancestor geometry, nested QML transforms and clip; the role's readiness may toggle without removing its retained delegate. Use a stable descriptor with a selected-Edit-resolved target for Repeater content or two alternate visual positions of the SAME semantic role. Do not silently point a saved role at status/placeholder text. Preserve intentional transparent geometry carriers when they represent painted descendants. Keep real X/Y reflow, flipped semantic alignment, painted containment and authored layout in family QML, not in a family-specific Python observer or repair loop. The existing CUSTOM session alone owns Edit/Save/Undo/slots. A Qt retained scene test must compare actual painted QQuickItem identity and projected/clipped bounds through Save/reopen, not merely role-name existence; test temporary hide/reveal without losing semantic identity.
+When adding a semantic Edit child, declare the role independently of provider data and temporary QML visibility. The
+shared selected Edit mapper follows the actual target through ancestor geometry, nested QML transforms and clip; the
+role's readiness may toggle without removing its retained delegate. Use a stable descriptor with a
+selected-Edit-resolved target for Repeater content or two alternate visual positions of the SAME semantic role. Do not
+silently point a saved role at status/placeholder text. Preserve intentional transparent geometry carriers when they
+represent painted descendants. Keep real X/Y reflow, flipped semantic alignment, painted containment and authored layout
+in family QML, not in a family-specific Python observer or repair loop. The existing CUSTOM session alone owns
+Edit/Save/Undo/slots. A Qt retained scene test must compare actual painted QQuickItem identity and projected/clipped
+bounds through Save/reopen, not merely role-name existence; test temporary hide/reveal without losing semantic identity.
 
 ### Mandatory current Edit, role, and performance checklist
 
-- [ ] **Choose a purposeful editable unit.** System Stats has only header, top separator and one entire painted metric-stack group; it does not expose thin metric-value/accent subhandles. Repeated rows generally keep authored data rows together rather than creating one persisted child per data identity. A repeated **semantic subrole** may still expose one shared geometry record across delegates when that is the real user-facing unit: FEEDS does this for the shared `artwork` role on every card, while Reddit/Gmail expose one widget-wide semantic column order. An OSD exposes only meaningful singleton chrome; Games You Follow exposes stable `header`, `refresh`, `story_tiles` (one grouped role), and `overflow_summary`, never per-story free-placement.
-- [ ] **Declare stable role identity.** `customEditableChildRoles` must not depend on live normalization/preferred dimensions, provider contents or temporary visibility: array reallocation retires a selected QML Repeater delegate and can break a gesture. Use existing retained family `normalizationTarget` and named live properties for *selected-only* reads; readiness and alternate painted-target resolution live inside that delegate. Never replace an unavailable saved role with unrelated status text. Do not add off-Edit observers.
-- [ ] **Map the actual paint, not the model's guess.** Shared selected mapping projects all four corners through inherited QQuickItem geometry and clips against ancestor paint surfaces. For QML `Scale`/`Translate` applied to a target or ancestor, expose `customEditMappingDependency` from the **applied transform object's properties**, not just the upstream source input. Never enumerate non-bindable `QQuickItem.transform` in an active binding or add a per-pointer scene scan. Transparency of a semantic geometry carrier alone does not make its painted descendants unavailable.
-- [ ] **Separate parent and child authority.** Outer handles alone change the parent/custom `content_extent`; child X/Y edits are independent deltas from live family authored rails, not inside-out parent minimums or new persisted layout roots. A child's painted ink must stay inside the actual declared card/accessory surface even when collision is OFF. Test flip and opposite-axis resize in the same unsaved Edit session, Undo/Cancel/Restore/slots/reopen and later display generations.
-- [ ] **Retain guide chrome and avoid storms.** Selected child snap guides are one retained item per axis with no-op updates; never recreate one-guide Repeaters from fresh arrays on every pointer sample. The separate outer peer/centre guide path may use multiple lines; only rewrite it on measured evidence of genuine no-op delegate churn. No per-pointer Settings writes, QML warnings, binding loops, normal-runtime Edit probes, provider wakeups or repeated equal model/layout publications. Preserve live effective drag and precise snap rather than throttling away the problem.
-- [ ] **Execute real Qt and cost gates.** Test exact painted QQuickItem identity/bounds (including applied transform and clip), retained delegate identity through repeated normalization and visibility changes, correct host teardown and no warning stream. A test fixture may not use unsupported `QQuickTranslate*` Python conversion, inspect a retired QQuickItem, compare clipped paint with unclipped bounds or require a deliberately retired child-driven parent-size object. Measure active Edit versus normal runtime cost separately; syntax/source checks alone do not prove performance neutrality.
+- [ ] **Choose a purposeful editable unit.** System Stats has only header, top separator and one entire painted
+      metric-stack group; it does not expose thin metric-value/accent subhandles. Repeated rows generally keep authored
+      data rows together rather than creating one persisted child per data identity. A repeated **semantic subrole** may
+      still expose one shared geometry record across delegates when that is the real user-facing unit: FEEDS does this
+      for the shared `artwork` role on every card, while Reddit/Gmail expose one widget-wide semantic column order. An
+      OSD exposes only meaningful singleton chrome; Games You Follow exposes stable `header`, `refresh`, `story_tiles`
+      (one grouped role), and `overflow_summary`, never per-story free-placement.
+- [ ] **Declare stable role identity.** `customEditableChildRoles` must not depend on live normalization/preferred
+      dimensions, provider contents or temporary visibility: array reallocation retires a selected QML Repeater delegate
+      and can break a gesture. Use existing retained family `normalizationTarget` and named live properties for
+      *selected-only* reads; readiness and alternate painted-target resolution live inside that delegate. Never replace
+      an unavailable saved role with unrelated status text. Do not add off-Edit observers.
+- [ ] **Map the actual paint, not the model's guess.** Shared selected mapping projects all four corners through
+      inherited QQuickItem geometry and clips against ancestor paint surfaces. For QML `Scale`/`Translate` applied to a
+      target or ancestor, expose `customEditMappingDependency` from the **applied transform object's properties**, not
+      just the upstream source input. Never enumerate non-bindable `QQuickItem.transform` in an active binding or add a
+      per-pointer scene scan. Transparency of a semantic geometry carrier alone does not make its painted descendants
+      unavailable.
+- [ ] **Separate parent and child authority.** Outer handles alone change the parent/custom `content_extent`; child X/Y
+      edits are independent deltas from live family authored rails, not inside-out parent minimums or new persisted
+      layout roots. A child's painted ink must stay inside the actual declared card/accessory surface even when
+      collision is OFF. Test flip and opposite-axis resize in the same unsaved Edit session,
+      Undo/Cancel/Restore/slots/reopen and later display generations.
+- [ ] **Retain guide chrome and avoid storms.** Selected child snap guides are one retained item per axis with no-op
+      updates; never recreate one-guide Repeaters from fresh arrays on every pointer sample. The separate outer
+      peer/centre guide path may use multiple lines; only rewrite it on measured evidence of genuine no-op delegate
+      churn. No per-pointer Settings writes, QML warnings, binding loops, normal-runtime Edit probes, provider wakeups
+      or repeated equal model/layout publications. Preserve live effective drag and precise snap rather than throttling
+      away the problem.
+- [ ] **Execute real Qt and cost gates.** Test exact painted QQuickItem identity/bounds (including applied transform and
+      clip), retained delegate identity through repeated normalization and visibility changes, correct host teardown and
+      no warning stream. A test fixture may not use unsupported `QQuickTranslate*` Python conversion, inspect a retired
+      QQuickItem, compare clipped paint with unclipped bounds or require a deliberately retired child-driven parent-size
+      object. Measure active Edit versus normal runtime cost separately; syntax/source checks alone do not prove
+      performance neutrality.
 
-Historical caution: [R-88](../Historical_Bugs/R-88_QtQuick_Custom_Edit_Paint_Role_Churn_And_False_Test_Oracles.md). Current execution/testing status belongs in `Current_Plan.md`, not in this guide.
+Historical caution: [R-88](../Historical_Bugs/R-88_QtQuick_Custom_Edit_Paint_Role_Churn_And_False_Test_Oracles.md).
+Current execution/testing status belongs in `Current_Plan.md`, not in this guide.
 
 ### Semantic icons and audio-session ingress
 
-- [ ] Prefer retained wireframe vector icons over emoji for new navigation/chrome: QPainter or the already proven retained vector owner, inheriting the parent control's existing semantic resting/selected/disabled colours and the product-wide bright-white active-hover cue where that control is a clickable border/text target. Preserve the existing shadow and interaction owners, no icon-specific timer or polling, and no duplicate theme-state cache. Replace older emoji glyphs only in a bounded, test-backed related pass.
-- [ ] When a family cannot paint a complete repeated section at a reduced Y extent, hide whole trailing sections using **only family-owned paint readiness**, without changing the configured data/monitoring subset, shrinking the user's saved CUSTOM block on each visibility edge or feeding visible row count back into preferred parent size. Keep the selected Edit target bounded to the same painted card and retain its identity across hide/reveal.
-- [ ] Distinguish Windows endpoint (system master) volume from one selected application's Windows mixer session. Only the shared system owner may register endpoint callbacks for Media/OSD; a separately scoped Media application-session observer exists only with a live Media volume consumer and must retire on source/endpoint change and dormancy. Its callback is read-only, coalesced to one Qt GUI wake, and never attempts to synchronize an unrelated browser tab or remote playback device. Source-only evidence of no polling does not prove the listener has zero GUI admission cost: selected-session `GetAllSessions()` and COM registration currently run synchronously at the source edge on the owning GUI apartment. That source-edge cost is accepted for Media pending concrete stall evidence; do not claim a measured improvement or add instrumentation speculatively. Do not move live COM interfaces across apartments to hide the cost. Use application-owned event context to avoid slider feedback; never introduce a session-volume poll or per-display COM registration.
+- [ ] Prefer retained wireframe vector icons over emoji for new navigation/chrome: QPainter or the already proven
+      retained vector owner, inheriting the parent control's existing semantic resting/selected/disabled colours and the
+      product-wide bright-white active-hover cue where that control is a clickable border/text target. Preserve the
+      existing shadow and interaction owners, no icon-specific timer or polling, and no duplicate theme-state cache.
+      Replace older emoji glyphs only in a bounded, test-backed related pass.
+- [ ] When a family cannot paint a complete repeated section at a reduced Y extent, hide whole trailing sections using
+      **only family-owned paint readiness**, without changing the configured data/monitoring subset, shrinking the
+      user's saved CUSTOM block on each visibility edge or feeding visible row count back into preferred parent size.
+      Keep the selected Edit target bounded to the same painted card and retain its identity across hide/reveal.
+- [ ] Distinguish Windows endpoint (system master) volume from one selected application's Windows mixer session. Only
+      the shared system owner may register endpoint callbacks for Media/OSD; a separately scoped Media
+      application-session observer exists only with a live Media volume consumer and must retire on source/endpoint
+      change and dormancy. Its callback is read-only, coalesced to one Qt GUI wake, and never attempts to synchronize an
+      unrelated browser tab or remote playback device. Source-only evidence of no polling does not prove the listener
+      has zero GUI admission cost: selected-session `GetAllSessions()` and COM registration currently run synchronously
+      at the source edge on the owning GUI apartment. That source-edge cost is accepted for Media pending concrete stall
+      evidence; do not claim a measured improvement or add instrumentation speculatively. Do not move live COM
+      interfaces across apartments to hide the cost. Use application-owned event context to avoid slider feedback; never
+      introduce a session-volume poll or per-display COM registration.
 
 ## 2. Destination chain
 
@@ -75,9 +129,17 @@ No extra accelerated widget window. No `QQuickWidget`.
 
 ### Current consumers of this guide
 
-- **System audio OSD:** independently enabled (on by canonical default) presentation of the existing shared GUI-apartment Core Audio source; no endpoint poll, per-display callback, alternative window or second source. See [current OSD reference](../Reference/System_Volume_OSD.md).
-- **Games You Follow:** linked followed-set membership through the existing Steam credential owner, one generation-shared source/lease/deadline, retained news tiles and four stable grouped CUSTOM roles with independent X/Y and flip. The first complete scan is durable; post-coverage maintenance updates at most eight apps per admitted session. See [current product reference](../Reference/Steam_Games_You_Follow.md).
-- **FEEDS:** ten admitted retained cards on the shared source owner, each with independent X/Y `content_extent`, shared `BrandedHeader`, and stable `header`/`refresh`/`articles`/repeated `artwork`/`overflow` child roles. Image-less rows are valid content, and repeated artwork shares one geometry record rather than persisting article IDs. See [current Feeds reference](../Reference/Feeds.md).
+- **System audio OSD:** independently enabled (on by canonical default) presentation of the existing shared
+  GUI-apartment Core Audio source; no endpoint poll, per-display callback, alternative window or second source. See
+  [current OSD reference](../Reference/System_Volume_OSD.md).
+- **Games You Follow:** linked followed-set membership through the existing Steam credential owner, one
+  generation-shared source/lease/deadline, retained news tiles and four stable grouped CUSTOM roles with independent X/Y
+  and flip. The first complete scan is durable; post-coverage maintenance updates at most eight apps per admitted
+  session. See [current product reference](../Reference/Steam_Games_You_Follow.md).
+- **FEEDS:** ten admitted retained cards on the shared source owner, each with independent X/Y `content_extent`, shared
+  `BrandedHeader`, and stable `header`/`refresh`/`articles`/repeated `artwork`/`overflow` child roles. Image-less rows
+  are valid content, and repeated artwork shares one geometry record rather than persisting article IDs. See [current
+  Feeds reference](../Reference/Feeds.md).
 
 ## 3. Proven ownership patterns
 
@@ -130,8 +192,9 @@ backend abstraction.
 
 ### Steam cards
 
-Use current neutral Steam models/runtime/cache/privacy/provenance seams. Friend Pulse is a retained public card;
-do not resurrect the retired Steam Journey scaffold as a parallel widget; `steam_progress` is the implemented Games You Follow identity.
+Use current neutral Steam models/runtime/cache/privacy/provenance seams. Friend Pulse is a retained public card; do not
+resurrect the retired Steam Journey scaffold as a parallel widget; `steam_progress` is the implemented Games You Follow
+identity.
 
 ### System Stats
 
@@ -194,12 +257,12 @@ reflow (R-276). An owner fences the retiring identity for the length of the reti
 
 ### Last-good cache policy
 
-When a family has a durable provider cache, do not treat its freshness window as a TTL. Cache-first presentation may use a
-coherent successful record regardless of age; age decides whether refresh is due and whether the UI marks it cached/stale.
-Failure/private/rate-limit/malformed responses never overwrite or delete the last-good record. Explicit
-user/account/cache reset, schema rejection/corruption, or a proven identity change are the deletion boundaries. Never blank
-useful stale data merely to look fresh, and never substitute a different semantic source (for example owned games for a
-followed-games feature).
+When a family has a durable provider cache, do not treat its freshness window as a TTL. Cache-first presentation may use
+a coherent successful record regardless of age; age decides whether refresh is due and whether the UI marks it
+cached/stale. Failure/private/rate-limit/malformed responses never overwrite or delete the last-good record. Explicit
+user/account/cache reset, schema rejection/corruption, or a proven identity change are the deletion boundaries. Never
+blank useful stale data merely to look fresh, and never substitute a different semantic source (for example owned games
+for a followed-games feature).
 
 ## 7. Lists
 
@@ -223,13 +286,18 @@ QML semantic signal
 QML does not directly persist settings, own auth, perform network I/O, decide cache policy, call backend
 APIs as business authority, or mutate accepted playback/message/provider truth.
 
-Purely visual press/flash/menu-open state may be QML-owned. Interaction admission is shared runtime input policy, not separately invented per family.
+Purely visual press/flash/menu-open state may be QML-owned. Interaction admission is shared runtime input policy, not
+separately invented per family.
 
 ### Tooltips / transient explanatory UI
 
-Tooltips are acceptable retained UI when they are event-driven. A hidden tooltip must not create polling, a worker or continuous animation. Qt/Quick hover delivery for the handful of visible delegates is cheap; an optional show-delay timer is allowed only while an actual hover candidate exists. Prefer constructing/showing the tooltip only when needed (for example, a Reddit title is actually elided).
+Tooltips are acceptable retained UI when they are event-driven. A hidden tooltip must not create polling, a worker or
+continuous animation. Qt/Quick hover delivery for the handful of visible delegates is cheap; an optional show-delay
+timer is allowed only while an actual hover candidate exists. Prefer constructing/showing the tooltip only when needed
+(for example, a Reddit title is actually elided).
 
-A tooltip is presentation state only. It must not become geometry authority, provider cadence or a reason to keep inactive rows/families alive.
+A tooltip is presentation state only. It must not become geometry authority, provider cadence or a reason to keep
+inactive rows/families alive.
 
 ## 9. Dynamic images
 
@@ -246,12 +314,12 @@ No QPixmap worker transport, base64 churn, tempfile per update, unchanged-image 
 per-widget provider duplication. Static packaged icons can use stable packaged file identities.
 
 Changing artwork surfaces use the shared retained `ArtworkFadeImage` unless a deliberately superior common primitive is
-approved. The old displayed texture remains visible until the incoming image is ready; the incoming buffer then fades over
-it for 520 ms with `InOutSine`, after which the old texture is released. An explicit empty source fades out over 280 ms.
-This is event-driven animation/frame demand only, with the inactive source cleared at idle. Family QML may own mask,
-clipping, aspect and directional shadow geometry, but not a second artwork-swap timer/cadence. Media metadata crossfade is
-likewise presentation-only: source truth changes immediately and the text layer must preserve deterministic alignment and
-layout ownership while animating.
+approved. The old displayed texture remains visible until the incoming image is ready; the incoming buffer then fades
+over it for 520 ms with `InOutSine`, after which the old texture is released. An explicit empty source fades out over
+280 ms. This is event-driven animation/frame demand only, with the inactive source cleared at idle. Family QML may own
+mask, clipping, aspect and directional shadow geometry, but not a second artwork-swap timer/cadence. Media metadata
+crossfade is likewise presentation-only: source truth changes immediately and the text layer must preserve deterministic
+alignment and layout ownership while animating.
 
 Immutable widget imagery belongs to the canonical Qt resource tree:
 
@@ -266,7 +334,8 @@ The durable ownership rule is in `Spec.md` → Settings themes / native backdrop
 
 ## 10. Geometry / dynamic height / ordinary stacking
 
-Outer geometry is Python/session-owned. QML lays out inside assigned rect. A family presentation must report a stable preferred/natural outer size when content materially changes; it must not become its own placement solver.
+Outer geometry is Python/session-owned. QML lays out inside assigned rect. A family presentation must report a stable
+preferred/natural outer size when content materially changes; it must not become its own placement solver.
 
 Materially different shapes may have stable variants:
 
@@ -274,13 +343,14 @@ Materially different shapes may have stable variants:
 (widget_id, display_identity, geometry_variant)
 ```
 
-Clock digital/analogue is the first proven case. Never repeatedly derive one saved variant from the other and accumulate drift.
-The active face is separate persisted state: the shared `display_mode` baseline plus per-display
+Clock digital/analogue is the first proven case. Never repeatedly derive one saved variant from the other and accumulate
+drift. The active face is separate persisted state: the shared `display_mode` baseline plus per-display
 `display_mode_overrides` select which independently stored geometry variant is live. A layout slot that restores Clock
 geometry must restore that face-selection state in the same transaction; never smuggle behavior back into the geometry
 payload merely to make replay convenient.
 
-Content-driven natural height may derive from accepted state. Keep it separate from transient overlays. Opening Gmail's three-dot menu must not rewrite Gmail's committed CUSTOM height.
+Content-driven natural height may derive from accepted state. Keep it separate from transient overlays. Opening Gmail's
+three-dot menu must not rewrite Gmail's committed CUSTOM height.
 
 ### Whole-card CUSTOM resize (default)
 
@@ -336,13 +406,13 @@ Contract:
 - Restore Size clears the extent and returns to canonical authored size while preserving X/Y/display and remaining in
   CUSTOM;
 - side-resize updates may not redefine authored geometry, invoke stacking/auto-fit, or schedule timers/debounce/polling;
-- richer content revealed by a larger extent must remain presentation-driven and reuse existing provider/runtime cadence.
-  Weather's five-day expansion is the current example: the existing Weather request carries today + five future daily rows,
-  while QML reveals the extra band only when the CUSTOM vertical extent actually has enough room.
+- richer content revealed by a larger extent must remain presentation-driven and reuse existing provider/runtime
+  cadence. Weather's five-day expansion is the current example: the existing Weather request carries today + five future
+  daily rows, while QML reveals the extra band only when the CUSTOM vertical extent actually has enough room.
 
 A new family should not copy Media/Friend Pulse arithmetic as infrastructure. It should declare axes/minima and consume
-the common logical extent; family-local code owns only its own internal reflow. This keeps normalization extensible without
-creating a second geometry architecture.
+the common logical extent; family-local code owns only its own internal reflow. This keeps normalization extensible
+without creating a second geometry architecture.
 
 ### Child editing, live rails, and parent containment
 
@@ -407,13 +477,16 @@ a retained Qt acceptance gate, not a source-only role assertion.
 
 ### Non-CUSTOM authored stacking
 
-Ordinary placement is owned by the display presentation/orchestration layer, not by family QML. When global CUSTOM is inactive, the smart stacker may project a family away from its authored slot to avoid collisions. A new widget therefore needs:
+Ordinary placement is owned by the display presentation/orchestration layer, not by family QML. When global CUSTOM is
+inactive, the smart stacker may project a family away from its authored slot to avoid collisions. A new widget therefore
+needs:
 
 - a correct base authored rectangle / preferred outer size;
 - deterministic size-change notification at real event boundaries;
 - no private overlap avoidance, screen-slot search or periodic geometry timer.
 
-Do not persist the stacker's projected collision-avoidance position as new authored user geometry. The authored slot remains the base policy.
+Do not persist the stacker's projected collision-avoidance position as new authored user geometry. The authored slot
+remains the base policy.
 
 This shared path is the **preferred implementation for every new ordinary card**.
 The `ordinary_uniform` descriptor plus `uniformScaleTransform: true` opts the card
@@ -445,13 +518,15 @@ implementation template.
 
 ### Global CUSTOM hard boundary
 
-CUSTOM is a **global layout mode**, not a per-widget exception list. Authored stacking and Media↔Visualizer adjacency are completely dormant when any of these is true:
+CUSTOM is a **global layout mode**, not a per-widget exception list. Authored stacking and Media↔Visualizer adjacency
+are completely dormant when any of these is true:
 
 1. persisted/effective CUSTOM exists;
 2. live Edit Layout begins;
 3. a number-key saved-layout load begins its fenced rebuild.
 
-A new ordinary widget must not register itself as a stacking obstacle/participant while that subsystem is dormant. Family code must not try to compensate locally.
+A new ordinary widget must not register itself as a stacking obstacle/participant while that subsystem is dormant.
+Family code must not try to compensate locally.
 
 ## 11. Shared edit-mode X
 
@@ -483,11 +558,14 @@ shadow glyph at signed offset
 + visible glyph
 ```
 
-No ordinary text blur or private MultiEffect/layer capture for parity. Canonical direction resolves in Python. Current ordinary base distances live in the retained widget host. Card/frame **Extra Offset grows only the selected far edge(s)** while preserving opposite-edge coverage; Text Extra Offset remains glyph displacement.
+No ordinary text blur or private MultiEffect/layer capture for parity. Canonical direction resolves in Python. Current
+ordinary base distances live in the retained widget host. Card/frame **Extra Offset grows only the selected far
+edge(s)** while preserving opposite-edge coverage; Text Extra Offset remains glyph displacement.
 
 ### Widget Theme ownership
 
-New widgets consume the one shared semantic resolver. Do **not** create a family-local theme cascade. Effective visual intent follows the current precedence model:
+New widgets consume the one shared semantic resolver. Do **not** create a family-local theme cascade. Effective visual
+intent follows the current precedence model:
 
 ```text
 intentional family/widget override
@@ -497,29 +575,61 @@ intentional family/widget override
 -> preserved current fallback pixel
 ```
 
-`Widgets -> General -> Style Overrides` owns the shared **Card Surface**, **Card Border**, **Header Fill**, **Reset All Colours to Theme** and **Card Border Width** once for ordinary widget families. Surface/Border/Header Fill edits fork a named Widget Theme into persisted `Custom`; the reset is explicit profile cleanup back to theme authority; Border Width is global styling rather than Widget Theme schema; every card reads it through `resolve_card_border_width_px` (`core/settings/default_contract.py`), never a local clamp. Do not add duplicate card/header palette controls to each family.
+`Widgets -> General -> Style Overrides` owns the shared **Card Surface**, **Card Border**, **Header Fill**, **Reset All
+Colours to Theme** and **Card Border Width** once for ordinary widget families. Surface/Border/Header Fill edits fork a
+named Widget Theme into persisted `Custom`; the reset is explicit profile cleanup back to theme authority; Border Width
+is global styling rather than Widget Theme schema; every card reads it through `resolve_card_border_width_px`
+(`core/settings/default_contract.py`), never a local clamp. Do not add duplicate card/header palette controls to each
+family.
 
-Existing/high-value **specialized** family swatches remain valid only when they represent a durable family contract (for example Media Seek/Volume), and then act as explicit family overrides. Canonical/default-valued persisted family fields are effectively Inherit where the current semantic adapter defines that behavior. Branded header colours are not a valid reason to add a family swatch: use shared `header.*` semantics instead. Editing a surviving family override must not create Widget Theme `Custom`; editing a Widget-Theme-owned shared value may.
+Existing/high-value **specialized** family swatches remain valid only when they represent a durable family contract (for
+example Media Seek/Volume), and then act as explicit family overrides. Canonical/default-valued persisted family fields
+are effectively Inherit where the current semantic adapter defines that behavior. Branded header colours are not a valid
+reason to add a family swatch: use shared `header.*` semantics instead. Editing a surviving family override must not
+create Widget Theme `Custom`; editing a Widget-Theme-owned shared value may.
 
-Semantic roles should represent product meaning, not every literal. Editor chrome, diagnostics, legibility scrims, retained rendering primitives and context-only `local.*` values remain local unless a real cross-theme requirement proves otherwise. Never serialize `local.*`.
+Semantic roles should represent product meaning, not every literal. Editor chrome, diagnostics, legibility scrims,
+retained rendering primitives and context-only `local.*` values remain local unless a real cross-theme requirement
+proves otherwise. Never serialize `local.*`.
 
-Legibility-sensitive text may legitimately remain close to neutral across related named themes while still being semantic. Clock is the current example: when its family colour is canonical it consumes shared `card.text`. Dark themes commonly keep that role near-neutral/near-white, while light themes deliberately switch it to dark typography over a stronger light card floor. Do not infer "unthemed" solely from a subtle colour delta, and do not repurpose `widget.accent` for primary time/numeral text just to create visual movement. Specialized product accents should inherit explicitly rather than bypassing the graph; Abandonment Issues uses `abandonment_issues.accent -> widget.accent`, while its existing authored family accent remains the higher-precedence override.
+Legibility-sensitive text may legitimately remain close to neutral across related named themes while still being
+semantic. Clock is the current example: when its family colour is canonical it consumes shared `card.text`. Dark themes
+commonly keep that role near-neutral/near-white, while light themes deliberately switch it to dark typography over a
+stronger light card floor. Do not infer "unthemed" solely from a subtle colour delta, and do not repurpose
+`widget.accent` for primary time/numeral text just to create visual movement. Specialized product accents should inherit
+explicitly rather than bypassing the graph; Abandonment Issues uses `abandonment_issues.accent -> widget.accent`, while
+its existing authored family accent remains the higher-precedence override.
 
-Theme-link UI is not a widget-family responsibility. Settings Themes and Widget Themes share one persisted bidirectional link state resolved by stable IDs. A new widget must never introduce its own theme-link toggle or attempt name-based theme pairing.
+Theme-link UI is not a widget-family responsibility. Settings Themes and Widget Themes share one persisted bidirectional
+link state resolved by stable IDs. A new widget must never introduce its own theme-link toggle or attempt name-based
+theme pairing.
 
 ### Header reuse
 
-Use the shared branded-header/component vocabulary when the family fits it. Header geometry/logo identity remains family-authored content, while semantic colours/opacity/shadows come from shared style/theme authority. Do not copy Media/Steam-specific layout merely to reuse the header.
+Use the shared branded-header/component vocabulary when the family fits it. Header geometry/logo identity remains
+family-authored content, while semantic colours/opacity/shadows come from shared style/theme authority. Do not copy
+Media/Steam-specific layout merely to reuse the header.
 
 ### Card surface contract
 
-Normal cards use the ordinary retained Qt Quick RGBA surface/border/shadow path. Widget Themes provide semantic colours; explicit family overrides remain higher precedence. The abandoned Sep 2026 Glass/Acrylic backdrop experiments must not return: no `ShaderEffectSource`, `MultiEffect` or layer-backed background, no per-card material mask tree, capture FBO or material Loader, no material cadence callback, worker, timer or poller. The wallpaper/transition render node remains directly composited.
+Normal cards use the ordinary retained Qt Quick RGBA surface/border/shadow path. Widget Themes provide semantic colours;
+explicit family overrides remain higher precedence. The abandoned Sep 2026 Glass/Acrylic backdrop experiments must not
+return: no `ShaderEffectSource`, `MultiEffect` or layer-backed background, no per-card material mask tree, capture FBO
+or material Loader, no material cadence callback, worker, timer or poller. The wallpaper/transition render node remains
+directly composited.
 
-Superseded decision (6 Nov 2026): non-Normal surface materials exist through `Docs/Architecture/Card_Surface_Materials.md` only. A card gains one inactive `Loader` (`overlayCardSurfaceMaterial`) that loads `MaterialSurface.qml` while its material is not Normal and the display's shared backdrop is bound; the Rectangle keeps its border and drops its fill. Families never add their own material, blur or capture.
+Superseded decision (6 Nov 2026): non-Normal surface materials exist through
+`Docs/Architecture/Card_Surface_Materials.md` only. A card gains one inactive `Loader` (`overlayCardSurfaceMaterial`)
+that loads `MaterialSurface.qml` while its material is not Normal and the display's shared backdrop is bound; the
+Rectangle keeps its border and drops its fill. Families never add their own material, blur or capture.
 
-Settings-window Glass/Acrylic is a separate native QWidget/HWND theme facility and is never reused by runtime cards. This guide used to require "a broader independently justified renderer architecture and a fresh acceptance plan rather than reviving the rejected card-only experiments"; `Docs/Architecture/Card_Surface_Materials.md` is that architecture and plan.
+Settings-window Glass/Acrylic is a separate native QWidget/HWND theme facility and is never reused by runtime cards.
+This guide used to require "a broader independently justified renderer architecture and a fresh acceptance plan rather
+than reviving the rejected card-only experiments"; `Docs/Architecture/Card_Surface_Materials.md` is that architecture
+and plan.
 
-A family owns a visual exception only if it independently authored that relationship. Retired `shadowtuning.json` card/text/header/icon/control/volume values are not family-authored because a widget once consumed them.
+A family owns a visual exception only if it independently authored that relationship. Retired `shadowtuning.json`
+card/text/header/icon/control/volume values are not family-authored because a widget once consumed them.
 
 ## 13. Fade / animation
 
@@ -538,9 +648,9 @@ simulation authority.
 
 ## 14. Family fidelity rule
 
-Architecture/refactor work preserves working family-specific product behavior unless a deliberate product change is requested.
-Preserve content hierarchy, meaningful layout relationships, interaction/menu/action semantics, family-specific
-geometry, authored animation and independently-authored visual relationships.
+Architecture/refactor work preserves working family-specific product behavior unless a deliberate product change is
+requested. Preserve content hierarchy, meaningful layout relationships, interaction/menu/action semantics,
+family-specific geometry, authored animation and independently-authored visual relationships.
 
 Do not preserve obsolete QPainter caches, QWidget hit rectangles, QGraphics effects or retired global tuning
 merely for mechanical parity. A retained replacement is not an excuse for unrelated UI redesign.
@@ -557,10 +667,10 @@ construct inert model/wrapper
 -> fence stale completion
 ```
 
-Lazy Settings-family retirement is part of the same contract. Invalidate queued/coalesced UI work admitted under the
-old body generation, clear retained labels/combos/anchors/control references before `deleteLater()`, and make generic
-follow-up refresh code validate the C++ QObject before dereference. Never keep a hidden section alive or add a timer/retry
-loop to mask a stale-wrapper bug.
+Lazy Settings-family retirement is part of the same contract. Invalidate queued/coalesced UI work admitted under the old
+body generation, clear retained labels/combos/anchors/control references before `deleteLater()`, and make generic
+follow-up refresh code validate the C++ QObject before dereference. Never keep a hidden section alive or add a
+timer/retry loop to mask a stale-wrapper bug.
 
 Presentation destruction does not automatically mean backend destruction. Shared owners retire only when
 real consumer set is empty.
@@ -570,11 +680,17 @@ presentation-only tests. Do not keep an old selectable/fallback presenter for sa
 
 ## 16. Performance / resource rules
 
-Static retained widgets must not create Python callbacks per physical frame, run provider refresh through QML `Timer`, rebuild stable trees for unchanged state, keep hidden continuous animation alive, multiply provider/controller/timer/thread/subscription cardinality, keep custom-GL frame demand active merely by existing, or load inactive family backends through common imports.
+Static retained widgets must not create Python callbacks per physical frame, run provider refresh through QML `Timer`,
+rebuild stable trees for unchanged state, keep hidden continuous animation alive, multiply
+provider/controller/timer/thread/subscription cardinality, keep custom-GL frame demand active merely by existing, or
+load inactive family backends through common imports.
 
-Shared features remain plugin-like: an inactive family should not import/construct its heavy provider tree; global CUSTOM should be able to make authored stacking dormant. New cross-family infrastructure should have a similarly explicit inactive state instead of a permanent polling owner.
+Shared features remain plugin-like: an inactive family should not import/construct its heavy provider tree; global
+CUSTOM should be able to make authored stacking dormant. New cross-family infrastructure should have a similarly
+explicit inactive state instead of a permanent polling owner.
 
-Measure whole-scene cost with several real widgets, not only isolated component cost. Do not add an accelerated/offscreen surface for cosmetic card treatment without a broader measured architectural benefit.
+Measure whole-scene cost with several real widgets, not only isolated component cost. Do not add an
+accelerated/offscreen surface for cosmetic card treatment without a broader measured architectural benefit.
 
 ## 17. Validation checklist
 
@@ -612,9 +728,12 @@ Eyes-on:
 - global CUSTOM entry/exit without authored stacking leakage;
 - at least Default Dark plus a deliberately contrasting Widget Theme;
 - family explicit override precedence;
-- Card Surface/Card Border/Header Fill theme inheritance, explicit Reset-All-Colours behavior, and only genuinely specialized family override precedence.
+- Card Surface/Card Border/Header Fill theme inheritance, explicit Reset-All-Colours behavior, and only genuinely
+  specialized family override precedence.
 
-Theme coverage should not rely solely on eyeballing: use a static literal/semantic-role inventory and, when useful, a non-shipping diagnostic Widget Theme with deliberately distinct role colours to expose unowned presentation pixels. Human review still decides whether an unchanged pixel is intentionally local.
+Theme coverage should not rely solely on eyeballing: use a static literal/semantic-role inventory and, when useful, a
+non-shipping diagnostic Widget Theme with deliberately distinct role colours to expose unowned presentation pixels.
+Human review still decides whether an unchanged pixel is intentionally local.
 
 Then caller-proof and retire old pixels.
 
@@ -649,6 +768,14 @@ These requirements belong to this subsystem. They are not a second global guardr
 ### Ordinary widget geometry extension and teardown
 
 
-Ordinary widgets share one normalization/session geometry system. Whole-card uniform scaling remains the default. A family may opt into shared CUSTOM `content_extent` axes only when presentation reflow is genuinely useful; that is an extension of the same CUSTOM session, not permission for family-local geometry persistence, timers, alternate normalization, or Settings mutation. Side gestures may use family-owned logical floors through the shared policy seam; an admitted diagonal content corner may change both logical axes through that same owner, while **square** corner/wheel resize remains uniform. Restore Size must use separately retained authored geometry and must never learn its target from a committed CUSTOM extent.
+Ordinary widgets share one normalization/session geometry system. Whole-card uniform scaling remains the default. A
+family may opt into shared CUSTOM `content_extent` axes only when presentation reflow is genuinely useful; that is an
+extension of the same CUSTOM session, not permission for family-local geometry persistence, timers, alternate
+normalization, or Settings mutation. Side gestures may use family-owned logical floors through the shared policy seam;
+an admitted diagonal content corner may change both logical axes through that same owner, while **square** corner/wheel
+resize remains uniform. Restore Size must use separately retained authored geometry and must never learn its target from
+a committed CUSTOM extent.
 
-Lazy family Settings/runtime teardown is an ownership boundary. Invalidate queued/coalesced UI work, close admission, clear retained child references before Qt deletion, and reject stale wrappers/completions. A future widget should extend the generic family lifetime contract rather than grow a widget-name unload exception.
+Lazy family Settings/runtime teardown is an ownership boundary. Invalidate queued/coalesced UI work, close admission,
+clear retained child references before Qt deletion, and reject stale wrappers/completions. A future widget should extend
+the generic family lifetime contract rather than grow a widget-name unload exception.
