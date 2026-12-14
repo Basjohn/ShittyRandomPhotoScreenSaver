@@ -811,9 +811,11 @@ Only a rejected replay hands the first image to the bounded startup retry, and i
 (`[DISPLAY][FALLBACK]`). A work-area-only change (taskbar or app-bar) is not a topology change: the monitor signature
 excludes `availableGeometry`, and each window re-applies its bound screen geometry on that edge. Adding a monitor still
 rebuilds the whole generation, because screen indices shift and routing, Visualizer ownership and CUSTOM layout are
-generation-wide (R-96). Every application quit is queued through
-`engine.runtime_destruction.request_application_quit(reason)` (Guardrails § Lifecycle). Bars:
-`tests/test_monitor_replay_admission.py`, `tests/test_replacement_hang_window.py`,
+generation-wide (R-96). A selected display's loss and return, its power-on handshake included, rebuilds too: retargeting
+the live window to the returned screen was weighed and rejected (lead and operator, 14 Dec), because the rebuild is
+clean and unseen on a display that is itself dark, and a generation outliving its `QScreen` would be an unproven GPU and
+lifecycle path. Every application quit is queued through `engine.runtime_destruction.request_application_quit(reason)`
+(Guardrails § Lifecycle). Bars: `tests/test_monitor_replay_admission.py`, `tests/test_replacement_hang_window.py`,
 `tests/test_qtquick_monitor_wake_reconcile.py`, `tests/test_quit_request_render_thread_gil.py`.
 
 ### Current feature admission and selected-Edit churn boundary

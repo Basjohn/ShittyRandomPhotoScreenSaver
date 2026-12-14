@@ -55,27 +55,9 @@ The idle pause covers a display that gives no signal.
 - [~] **Only displays SRPSS is shown on count; the same display returning resumes (operator, 13 Dec); a short drop
   and return is a power-on, not a loss.** Landed 14 Dec as decision 19 of
   `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. Awaiting the operator's acceptance; on it, this box leaves.
-- **No rebuild for a power-on or for an unselected display's change.** The handshake and the MSI's add or remove
-  each rebuilt the TV's whole generation. The preflight is written (`Docs/Future_Work/Display_Retarget_Preflight.md`,
-  14 Dec); its phases, in order, each `[~]` until its proof passes and the next soak's log shows the retarget:
-  - [ ] **Phase 1: a reversible quiesce and the rebind.** A selected display's drop and return with identical facts
-    inside decision 19's grace keeps the generation. Test: the preflight's section 6, phase 1, starting with a live
-    window's hide and show in the hidden harness.
-    - Resume here (14 Dec): the harness for the hide-and-show proof is
-      `tests/test_qtquick_runtime_reality.py::test_successive_visualizer_revisions_reach_retained_sync_item`: a real
-      `QuickDisplayRuntime` on the primary screen, `keep_off_screen` and `keep_on_own_screen` on `runtime.window`, then
-      `show()`, `qtbot.waitUntil(runtime.window.isVisible)`, and `runtime.close_runtime()` at the end. A probe that
-      showed the `frig` rig's own display window (`keep_off_screen`, `resize`, `show`, waiting on `isExposed`) hung past
-      its timeout, so build the proof on the runtime-reality pattern, not on `frig`. Next: hide and show that runtime's
-      window, then check that the scene root, items and generation survive and a frame renders again.
-  - [ ] **Phase 2: an unselected change that leaves the live displays' facts alone keeps the generation.** AUTO-PAUSE's
-    return check moves to the reconcile's `screens_settled` edge. Test: section 6, phase 2.
-  - [ ] **Phase 3: the B2 audit, then identity-first routing.** An index shift (the MSI's power-off) keeps the
-    generation. Test: section 6, phase 3.
-
 - [ ] **A networked TV's standby is its loss (Decided, lead, 13 Dec).** A selected display whose monitor name matches
   exactly one present Windows network media renderer (`DigitalMediaDevices`, Model or friendly name equal to the
-  EDID friendly name) is lost when that device is removed and returns with it; the two boxes above then apply. The
+  EDID friendly name) is lost when that device is removed and returns with it; the box above then applies. The
   edge comes from the existing display-power notifier window (`core/windows/display_power_notifier.py`, a top-level
   window, so it receives `WM_DEVICECHANGE`), one devnode lookup per matched display per change, no polling. No match
   (network discovery off, a TV without DLNA, two candidates) keeps today's behaviour. Linux: an explicit inert path
