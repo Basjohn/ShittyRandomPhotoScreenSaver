@@ -1759,12 +1759,12 @@ class ScreensaverEngine(QObject):
 
     @staticmethod
     def _screen_key_present(key: str) -> bool:
-        """Whether a screen with this stable key (``get_screen_signature``) is in the screen list now."""
+        """Whether a screen with this presence key (``screen_presence_key``) is in the screen list now."""
         from PySide6.QtGui import QGuiApplication
 
-        from rendering.custom_layout_contract import get_screen_signature
+        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
 
-        return any(get_screen_signature(screen) == key for screen in QGuiApplication.screens())
+        return any(screen_presence_key(get_screen_signature(screen)) == key for screen in QGuiApplication.screens())
 
     def _schedule_auto_pause_deadline(self, seconds: float, callback):
         """AUTO-PAUSE's one single-shot deadline (a ``QTimer`` through the ThreadManager); +1 ms so a coarse timer that

@@ -1043,29 +1043,32 @@ class DisplayManager(QObject):
     def _on_screen_removed(self, screen: QScreen) -> None:
         """Handle screen removed event."""
         logger.info("Screen removed: %s" % screen.name())
-        from rendering.custom_layout_contract import get_screen_signature
+        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
 
-        key = get_screen_signature(screen)
+        key = screen_presence_key(get_screen_signature(screen))
         if key in self._live_screen_keys():     # only a display SRPSS is shown on counts (decision 19)
             self.display_lost.emit(key)
         self._disconnect_monitor_screen(screen)
         self._schedule_monitor_reconcile("screenRemoved")
 
     def _live_screen_keys(self) -> set[str]:
-        """The stable screen keys (``get_screen_signature``, the CUSTOM layout's) of the displays SRPSS is shown on."""
+        """The presence keys (``screen_presence_key``: the CUSTOM layout's screen key less geometry) of the displays
+        SRPSS is shown on."""
+        from rendering.custom_layout_contract import screen_presence_key
+
         keys = set()
         for unit in self._live_quick_units():
             try:
-                keys.add(str(unit.runtime.display_identity.screen_key))
+                keys.add(screen_presence_key(str(unit.runtime.display_identity.screen_key)))
             except Exception:
                 logger.debug("[DISPLAY_MANAGER] No screen key screen=%s", unit.screen_index, exc_info=True)
         return keys
 
     def _present_screen_keys(self) -> set[str]:
-        from rendering.custom_layout_contract import get_screen_signature
+        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
 
         try:
-            return {get_screen_signature(screen) for screen in QGuiApplication.screens()}
+            return {screen_presence_key(get_screen_signature(screen)) for screen in QGuiApplication.screens()}
         except Exception:
             logger.debug("[DISPLAY_MANAGER] Failed to read the screen keys", exc_info=True)
             return set()

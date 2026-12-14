@@ -210,6 +210,17 @@ def get_screen_signature(screen: QScreen | None) -> str:
     return f"id:{id(screen)}"
 
 
+def screen_presence_key(signature: str) -> str:
+    """A display's identity for "is it here" (AUTO-PAUSE's display loss and return): its signature less geometry.
+
+    A serial-less signature keeps its geometry so a saved CUSTOM layout can tell identical monitors apart, but a
+    display the desktop moved (a survivor shifted by another's loss, a display back at another position) is still the
+    same display. A signature that is geometry alone keeps it: nothing else names that display.
+    """
+    parts = [part for part in str(signature).split("|") if not part.startswith("geom:")]
+    return "|".join(parts) if parts else str(signature)
+
+
 def normalize_screen_signature(signature: str) -> str:
     """Serial-backed identity is independent of Qt's EDID manufacturer label.
 

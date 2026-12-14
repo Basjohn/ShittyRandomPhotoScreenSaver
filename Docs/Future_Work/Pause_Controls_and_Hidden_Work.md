@@ -359,9 +359,12 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Why: the soak's display losses were the TV's power-on handshake (a removal and return 3-6 s apart) and an
       unselected monitor's power-off (the MSI at 05:12, which paused the TV for 8 h 50 min).
     - Which displays: only one SRPSS is shown on, matched by the stable screen key the CUSTOM layout binds to
-      (`get_screen_signature`; serial-backed where the monitor reports a serial). The display manager emits
-      `display_lost(key)` on `screenRemoved` for a live display's screen and on the reconcile's count loss for each live
-      display whose screen is gone. An unselected display's change emits nothing.
+      (`get_screen_signature`; serial-backed where the monitor reports a serial), less its geometry
+      (`screen_presence_key`): a monitor without a serial carries its position in that key to tell identical monitors
+      apart in a saved layout, but for "is it here" a display the desktop moved is the same display (audit, 14 Dec: a
+      survivor shifted by another's loss read as lost, and a display back at another position never cleared the pause).
+      The display manager emits `display_lost(key)` on `screenRemoved` for a live display's screen and on the
+      reconcile's count loss for each live display whose screen is gone. An unselected display's change emits nothing.
     - Grace: a loss arms one single-shot grace (`DISPLAY_LOSS_GRACE_S`, 15 s, on AUTO-PAUSE's scheduler). At its end
       AUTO-PAUSE looks once at the screen list: a lost display that is back gives no pause; one still gone sets
       `auto_display`.

@@ -109,10 +109,12 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   orchestration failure `due_at = max(now + 60, ...)` without `_update_due`; an activation edge then recomputes it to
   now or a slot. Fix: keep the later of the hold and the slot. Test: a held source keeps its hold across an activation
   edge.
-- [ ] **Serial-less screen keys carry geometry (plausible).** `get_screen_signature` keys a display with no EDID serial
-  by geometry, and the unit keeps the key from its creation, so a survivor whose geometry shifts reads as lost and a
-  display back elsewhere never clears `auto_display`. Fix: compare keys without the `geom:` part in
-  `_live_screen_keys`, `_present_screen_keys` and `_screen_key_present`. Test: both cases with serial-less screens.
+- [~] **Serial-less screen keys carry geometry (plausible; fixed 14 Dec, `screen_presence_key`,
+  `test_a_display_without_a_serial_is_the_same_display_wherever_the_desktop_puts_it`, decision 19).**
+  `get_screen_signature` keys a display with no EDID serial by geometry, and the unit keeps the key from its creation,
+  so a survivor whose geometry shifts reads as lost and a display back elsewhere never clears `auto_display`. Fix:
+  compare keys without the `geom:` part in `_live_screen_keys`, `_present_screen_keys` and `_screen_key_present`. Test:
+  both cases with serial-less screens.
 - [ ] **A manual NEWS refresh reads as a catch-up (plausible).** `request_refresh` makes every provider of a card due
   at once, so the barrier reopens and logs "Catch-up". Fix: count only candidates without `force_refresh_pending`.
 - [ ] **Slots stretch one interval once.** After an off-slot success the wait is between interval less one spacing

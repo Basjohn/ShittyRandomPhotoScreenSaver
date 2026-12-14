@@ -490,6 +490,43 @@ def test_the_topology_loss_reconcile_emits_each_shown_display_gone_and_nothing_e
     assert same.display_lost.count == 0
 
 
+def _serial_less(name: str, x: int):
+    from PySide6.QtCore import QRect
+
+    return SimpleNamespace(name=lambda: name, serialNumber=lambda: "", manufacturer=lambda: "ACME",
+                           model=lambda: "TV", geometry=lambda: QRect(x, 0, 1920, 1080))
+
+
+def test_a_display_without_a_serial_is_the_same_display_wherever_the_desktop_puts_it(qt_app, monkeypatch):
+    # Audit, 14 Dec: a monitor without an EDID serial is keyed with its position, so a survivor the desktop shifted
+    # after another display's loss read as lost, and a display back at another position never cleared the pause.
+    from PySide6.QtGui import QGuiApplication
+
+    from engine import display_manager as dm
+    from engine.screensaver_engine import ScreensaverEngine
+    from rendering.custom_layout_contract import get_screen_signature
+
+    left, right = _serial_less("DISPLAY1", 0), _serial_less("DISPLAY2", 1920)
+    assert "geom:" in get_screen_signature(left)      # a saved CUSTOM layout still tells identical monitors apart
+    units = [SimpleNamespace(screen_index=index, runtime=SimpleNamespace(
+        display_identity=SimpleNamespace(screen_key=get_screen_signature(screen)))) for index, screen in
+        enumerate((left, right))]
+    manager = _manager(("a", "b"), ("a",))
+    manager._live_quick_units = lambda: units
+    screens = [_serial_less("DISPLAY2", 0)]           # the left one is gone and the desktop moved the right one over
+    monkeypatch.setattr(dm, "QGuiApplication", SimpleNamespace(screens=lambda: screens))
+    monkeypatch.setattr(QGuiApplication, "screens", staticmethod(lambda: screens))
+    lost = DisplayManager._live_screen_keys(manager) - DisplayManager._present_screen_keys(manager)
+    assert len(lost) == 1 and "DISPLAY1" in next(iter(lost))           # only the display that really went
+    manager._live_screen_keys = lambda: DisplayManager._live_screen_keys(manager)
+    DisplayManager._on_screen_removed(manager, left)
+    assert manager.display_lost.args == [tuple(lost)]
+    screens[:] = [_serial_less("DISPLAY1", 1920), _serial_less("DISPLAY2", 0)]     # back, on the other side
+    assert ScreensaverEngine._screen_key_present(next(iter(lost)))
+    screens[:] = [_serial_less("DISPLAY2", 0)]
+    assert not ScreensaverEngine._screen_key_present(next(iter(lost)))  # negative control: still gone
+
+
 def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(qt_app):
     from engine.screensaver_engine import ScreensaverEngine
 
