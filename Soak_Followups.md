@@ -208,9 +208,25 @@ paused.
   that owner resumes warm; the fence and the latency classification there are as before (the side defect stands for that
   path only). Awaiting the operator's acceptance.
 - [~] **Two surface-material guards were red since `75666ae20` (found 14 Dec in the pause work's related set; side
-      defect).** PAUSED Float's Motion Trail put a `ShaderEffectSource` into `rendering/quick/qml/DisplayScene.qml`, and
-      both guards refused the word anywhere in the scene. Landed 14 Dec (operator: "Obviously narrow"):
-      `tests/_display_scene_captures.py` admits the trail's capture of its own blurred border and text by name and
-      refuses any other capture, a layer-backed item, the blur pointed elsewhere or the art widened
-      (`test_control_the_capture_guard_refuses_any_capture_but_the_paused_trails_own_art`, five controls); the rule is
-      stated in `Docs/Guides/10_WIDGET_GUIDELINES.md` (Card surface contract).
+  defect).** PAUSED Float's Motion Trail put a `ShaderEffectSource` into `rendering/quick/qml/DisplayScene.qml`, and
+  both guards refused the word anywhere in the scene. Landed 14 Dec (operator: "Obviously narrow"):
+  `tests/_display_scene_captures.py` admits the trail's capture of its own blurred border and text by name and
+  refuses any other capture, a layer-backed item, the blur pointed elsewhere or the art widened
+  (`test_control_the_capture_guard_refuses_any_capture_but_the_paused_trails_own_art`, five controls); the rule is
+  stated in `Docs/Guides/10_WIDGET_GUIDELINES.md` (Card surface contract).
+- [ ] **Dead code left by decision 2's release (noted 14 Dec; operator: "All dead code should be noted down"; removal
+  awaits the operator's go).** Since every pause releases the Visualizer and `_admit_quick_visualizer` refuses while
+  paused or while the displays are off (`_visualizer_held_reason`), these never run in production:
+  - `DisplayManager.renew_live_presentation`'s Visualizer admission (`_admit_live_visualizer`, whose admission the
+    Settings session's pause always refuses) and with it `_admit_quick_visualizer`'s `defer_expanded_ready` branch.
+  - `DisplayManager.finish_live_presence`'s `VISUALIZER_PRESENCE` branch (`_expanded_display_ready`): the renewal
+    admits none, and the unpark's rebuild evaluates the expansion itself.
+  - `DisplayManager.apply_live_geometry`'s `owner.refresh_stored_layout()`: the owner is released at the Settings open,
+    so none exists at the close; `QuickDisplayVisualizerOwner.refresh_stored_layout` has no other caller.
+  - `VisualizerHostBinding.construct`'s born-parked branches (`set_display_power(False)` and
+    `set_park_reason(PARK_REASON_PAUSED, True)` for an owner built while the displays are off or paused).
+  - `QuickDisplayVisualizerOwner`'s start while the displays are off (`release_engine_started_parked` in `start` and in
+    the in-process fallback, and the `_engine_released_for_display_power` they set).
+  Still reachable, rare, not dead: the renewal's retirement of an owner whose release was refused (the close rebuilds
+  either way), and the owner's own display-power resume (`resume_engine_after_park`) for an owner an Edit session
+  holds through a display-power cycle. Their tests stand until the code goes.
