@@ -23,7 +23,8 @@
   proposed pause presentation from widget replacement and records the viewport-regression evidence. [Pause, overlay
   controls and hidden work](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md) (operator, 11 Dec) owns the one pause
   owner, PAUSED's resource work, the overlay control glyphs, the PAUSED indicator's look, Accessibility PAUSE with
-  AUTO-PAUSE and the widget work under the fullscreen Visualizer (plan steps 13 and 11). [Widget theme/card
+  AUTO-PAUSE and the widget work under the fullscreen Visualizer (plan steps 13 and 11); [Minimize's
+options](Docs/Future_Work/Minimize_Options.md) hold the parked Minimize glyph until SMP needs it. [Widget theme/card
   boundary](Docs/Future_Work/Live_Settings_L2_Readiness.md#current-fade-ownership-and-widget-theme-boundary-6-dec) maps
   retained theme inputs and their remaining fade proof. [Remaining D1 validation](Docs/Tasks/Validation.md) and [release
   gates](Docs/Tasks/Watchlist.md) cover residual proof.

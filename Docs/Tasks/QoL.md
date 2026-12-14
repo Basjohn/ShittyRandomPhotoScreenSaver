@@ -11,21 +11,11 @@
 
 **Checklist**
 
-- [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions
-      6-8). Promoted 14 Dec into `Soak_Followups.md`'s 6B-1 plan box, step 7c (operator).**
-  - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
-    Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is `PauseOwner.manual_resume`
-    (13.6, landed): user and auto reasons only, never the Settings pause (pause design decision 11).
-  - The look: the thematic font, 60 % opacity, about 30 px at 4K scaled with resolution.
-  - The fade: very gentle in as the cursor approaches the corner, very gentle out as it leaves, through a passive
-    hover region with no timer.
-  - Where: every state that draws the compositor. Reachable only where the cursor does not exit the saver
-    (interaction or Ctrl mode, a Settings session).
-  - The layer: hosted like the OSD (outside the Expanded cover), at z 260 above PAUSED and below the Context Menu.
-  - Theme roles from the start: `overlay.control.glyph` and `overlay.control.button` in the Widget Theme spec,
-    defaulting to today's look.
-  - Background-aware colour last and optional (once per image on the decode path; omitted if it costs anything
-    recurring).
+- [~] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions
+      6-8).** Built 14 Dec under `Soak_Followups.md` step 7c: Pause (Resume while paused), Settings and Exit top right
+  with tooltips, the role `overlay.control.glyph` (the button role comes with M4). Minimize is parked, built but not
+  drawn, deferred until SMP needs it (`Docs/Future_Work/Minimize_Options.md`). Left: background-aware colour, last and
+  optional (decision 8: once per image on the decode path; omitted if it costs anything recurring).
 
 - [ ] Extruded Bubble's existing presets as whole scenes (operator, 8 Dec: "Yes for the box but their default positions
   must not lose fidelity/activity/busyness"): each curated EB preset is checked from the default view, the four sides,

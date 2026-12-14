@@ -108,7 +108,7 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - `settings_session`, existing.
    - `user`, the Pause glyph.
    - `auto_time`, `auto_idle` and `auto_display` (AUTO-PAUSE).
-   - `minimized`, the Minimize glyph.
+   - `minimized`, the Minimize glyph (parked 14 Dec, not drawn: `Minimize_Options.md`).
 
    The display-power park and the per-display `covered` state keep their own stronger or narrower effects. They
    register with the same owner, so one composition rule decides every effect.
@@ -198,30 +198,29 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - The reveal is a passive `HoverHandler` region around the corner, larger than the glyph row, with a slow opacity
      Behavior (the gentle fade). There is no timer.
    - **The glyphs:**
-     - Minimize minimises the display windows and adds the `minimized` reason. The tray icon's double click, or its
-       menu's Restore, brings them back and clears the reason (operator, 14 Dec). The display windows have no taskbar
-       entry (splash-style), so Minimize is drawn only where the tray exists. The glyph set is the product's: the
-       Screensaver draws Pause, Settings and Exit, and the Dashboard adds Minimize. The display window's policy role
-       decides it and the scene draws the list it is given, so SMP can give its own set later (operator, 14 Dec:
-       "Minimize does nothing on the Screensaver profiles (or is not drawn ... probably selective drawing since SMP will
-       want different glyph behaviour someday)"; selective drawing chosen).
+     - The glyph set is the product's: the display window's policy role decides it and the scene draws the list it is
+       given, so SMP can give its own set later (operator, 14 Dec: "Minimize does nothing on the Screensaver profiles
+       (or is not drawn ... probably selective drawing since SMP will want different glyph behaviour someday)";
+       selective drawing chosen). Both products draw Pause, Settings and Exit.
+     - Minimize is parked, built but not drawn (operator, 14 Dec: deferred until SMP needs it). The hide to the tray it
+       was built on drops the windows' scene graph, which the readiness owner reads as a failed start. The four options,
+       why they are the options, and the audit's findings are in `Minimize_Options.md`; its code stays.
      - Pause toggles the `user` reason; its glyph shows Resume while paused.
      - The cog opens Settings, which is the `settings_session` reason.
      - X exits through the existing exit path.
    - Every glyph carries a tooltip.
    - Decided (lead, 14 Dec), as built:
-     - Minimize hides the displays to the tray (the manager's `hide_all`, through each runtime's own hide) under
-       `minimized`; a native minimize would leave a stray caption, since the windows have no taskbar entry. The pause
-       comes first, so the Visualizer parks with its frame held before the windows hide. Restore shows them, then clears
-       the reason, so the renewal fades in on visible windows. Restore shows in the tray menu only while minimized.
      - The lane is held back while the Settings session's pause holds (its window owns the session; Pause could never
        show Resume there) and during Edit (Edit's own close and Save own the corner, and a Pause would cancel the
        draft).
      - The reveal is the cards' own `HoverGlyphReveal` dwell with the hover edit glyphs' fade (700 ms in, 1200 ms out)
        and their delayed tooltip clock. Each glyph consumes its press and double click, and a click arms the shared
        pointer guard, so a widget beneath never acts on it.
-     - Known edge: a display rebuilt while minimized (a topology change) shows its new window, still paused; the tray's
-       Restore clears it.
+     - While Edit is refused (paused, or the displays off: the manager's `_layout_edit_refused`), the hover Edit glyphs
+       fade out (their own 1200 ms fade-out) and take no click: the cards' close, restore, lock and transfer arrows, the
+       Visualizer's Edit glyphs and its Rotate. Each opens Edit, and Rotate commits through a direct gesture, which is
+       refused with it (`_begin_quick_visualizer_gesture`), so a click there did nothing. The Studio glyph stays, since
+       Studio is not Edit.
 8. **Background-aware colour (optional, last).**
    - Once per image, on the existing decode path, take the mean luminance of the control region.
    - Under a Visualizer or the fullscreen cover, use the role colour.

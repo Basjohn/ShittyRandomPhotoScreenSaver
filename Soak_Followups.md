@@ -167,6 +167,17 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   as well as the newest, so the active start of a long run survives rotation (the soak kept only the last 5.6 h of
   each).
 
+- [ ] **Test runs write into the live `logs/` folder (side defect, 14 Dec).** The hang watchdog's file
+  (`core/diagnostics/hang_watchdog.py`, `get_log_dir()`) and the runner's `pytest_collection_preflight.log`
+  (`tests/run_chunked.py`) land beside the product's logs: three `replacement_to_reveal:settings:generation=1` headers
+  at 22:37:41 and the preflight log came from a related test run into the operator's live run and its evidence zip
+  (`logse3bf67a3ac.zip`). Tests take their own log folder.
+- [ ] **The frame-trace report's publish-to-wake latency is wrong across Visualizer renewals (side defect, 14 Dec).**
+  `tools/frame_trace_report.py` gave a 167 s median on `logse3bf67a3ac.zip` because each renewed session restarts
+  its revisions at 1; pairing per session found no unmatched wake, duplicate publish or backwards timestamp.
+- [ ] **A Settings park is logged as `[SPOTIFY_VIS][DISPLAY_POWER] Visualizer parked/resumed` (side defect, 14 Dec).**
+  The tag names the display power owner for the Settings session's park.
+
 ## 7. The second soak (14 Dec)
 
 The operator's overnight soak of `75666ae20` (`logs/evidence_chest/logs75666ae20f.zip`): 8 h 14 min, a 6.6 h idle
@@ -276,9 +287,8 @@ paused.
      Edit: Edit refused while paused (re-added); a pause or display power off cancels an open Edit or direct gesture
      before the park. During a mode change Cancel refuses today: the pause closes Edit as the teardown does (restore the
      saved layout and close), safe because the resume renews the activation at the committed layout (to verify: the
-     parked owner re-places its held frame at the restored layout). Side defect (14 Dec, not built): the hover Edit
-     glyphs (close, restore, lock, the transfer arrows, the expanded view's Rotate) still show while paused or dark, and
-     their click now does nothing (each opens Edit, which is refused); hiding them there is a new scene projection.
+     parked owner re-places its held frame at the restored layout). Its side defect (the hover Edit glyphs' dead click
+     while paused or dark) is built with step 7c: they fade out and take no click there.
   5. Withdrawn with step 0. Only if step 0 shows it pays: ABI 64, the held item frees its content and keeps its target
      (GitHub build). A freed content can no longer redraw the held frame after a layout change.
   6. Tests with negative controls, the related set, hidden D1 runs (idle pause and resume with the clip: no `[LATENCY]`,
@@ -334,54 +344,33 @@ paused.
      (`tools/d1_run.py`, `tools/qtquick_render_node_smoke.py`, the replay and evidence stand-ins),
      `ui/widget_screen.py`, Guardrails and R-278's Residual section and ledger row; regression
      `test_a_retired_display_windows_deletion_leaves_the_shared_screen_wrapper_valid` with its control; the rigs moved;
-     related set (228 files) green after the evidence stand-in's fix. c. The overlay control glyphs
-     (`Docs/Tasks/QoL.md`, promoted here; design decisions 6-8 and 11): Minimize, Pause, Settings and Exit top right.
-     Pause toggles the `user` reason (decision 7); while paused it shows Resume, which is `PauseOwner.manual_resume`
-     (the user and every auto reason, never the Settings pause, decision 11). The hover Edit glyphs' dead click while
-     paused or dark (step 4's side defect) is settled in the same glyph work. Resume here (14 Dec, 7a, 7b and the audit
-     fixes pushed: `386832214`, `5972822bd`): read decisions 6, 7, 11 and 17 only. The route copies decision 17's PAUSED
-     click (a scene signal through `live_unit_route` to a manager handler that asks the pause owner again; the widgets'
-     input gate in the scene controller's `apply_input_state`; `tests/test_paused_click_resume.py` is the test pattern,
-     a real QTest click through `keep_off_screen`). The lane is a root sibling at z 260 hosted like the OSD (outside the
-     Expanded cover, not pixel-shifted), a passive `HoverHandler` region with a slow opacity Behavior, no timer; theme
-     roles `overlay.control.glyph` and `overlay.control.button` in the Widget Theme spec first. Minimize (operator, 14
-     Dec): the tray's double click or its menu's Restore brings the windows back and clears `minimized` (the reason
-     exists in `engine/pause_owner.py`; nothing sets it yet). The glyph set is per product (selective drawing, design
-     decision 7): the Screensaver's role draws Pause, Settings and Exit, and the Dashboard's adds Minimize. The tray is
-     created only in Interaction Mode (`main.py`, `ui/system_tray.py`), so Minimize is drawn only where the tray exists.
-     Found 14 Dec, the build's owners: the look is a new `rendering/quick/overlay_controls.py` copying
-     `rendering/quick/paused_look.py` (`_themed` through `ui.widget_visual_roles.resolve_widget_visual_color`, the
-     canonical defaults; roles `overlay.control.glyph` and `overlay.control.button`), applied per display beside
-     `DisplayManager._apply_quick_paused_look` through a new scene-controller setter (the pattern of `set_paused_look`
-     and `set_paused_resumable`); the glyph set comes from the display window policy's role (`rendering/quick/state.py`
-     `QuickWindowRole`: `SCREENSAVER` draws pause, settings, exit; the two Dashboard roles add minimize). The clicks
-     reuse the context menu's routes in `DisplayManager._handle_quick_context_action` (`settings`: the Fullscreen draft
-     check, Edit's cancel, `settings_requested`; `exit`: `_on_exit_requested`); Pause is
-     `PauseOwner.set_reason(PAUSE_USER, True)` and Resume `manual_resume` (`_route_paused_click` is the model). The QML
-     lane goes in `rendering/quick/qml/DisplayScene.qml` as a root sibling at z 260 (`ContextMenu` is z 300, PAUSED's
-     layer z 250), its signal wired as `pausedResumeClicked` is (`scene_controller.py` 610, `display_manager.py` 2994).
-     The tray (`ui/system_tray.py`, made in `main.py` 806-810 only in Interaction Mode) gains Restore and its double
-     click. The input gate is the widgets' (`pausedInputAdmitted`, `scene_controller.py` `_apply_paused_input_state`).
-     The cursor contract (`tests/test_runtime_perf_policy_contracts.py`
-     `test_cursor_halo_uses_native_cursor_and_cached_semantic_input`: the scene's one HoverHandler is PAUSED's, so the
-     pointer never dirties the scene) widens to admit the reveal region's handler, which reads `hovered` only (an enter
-     or leave edge, never a position), and the glyphs' cursor hover (objectName, enabled, cursorShape only), with a
-     check that no handler's point is read. Build decisions (lead, 14 Dec): the Pause glyph shows Resume while the
-     scene's `pausedResumable` holds (the same answer as PAUSED's click), and the manager asks the owner again on the
-     click; Settings and Exit go through `_handle_quick_context_action` (the same arming and checks as the menu).
-     Minimize must not fight the runtime's visibility owner (`QuickDisplayWindow._desired_visible`): read it before
-     wiring `showMinimized`, and test it on real windows kept off screen. [~] Built 14 Dec:
-     `rendering/quick/overlay_controls.py` (set, tips, look), the role `overlay.control.glyph`, the lane in
-     `DisplayScene.qml` (vector glyphs with a dark outline, the cards' reveal, held during Settings' pause and Edit),
-     the scene controller's `set_overlay_controls` and `set_overlay_controls_held`, the manager's
-     `_route_overlay_control`, the engine's `_on_minimize_requested` and `restore_from_minimized` (hide to the tray
-     through `hide_all`), the tray's Restore and double click, and the cursor contract widened. Tests:
-     `tests/test_overlay_controls.py` (19, real clicks through `keep_off_screen`); nine negative controls all caught.
-     Look: `.artifacts/evidence/overlay_glyphs/contact_3x.png` (dark, bright and mixed PERSONALSET wallpapers; the
-     outline keeps them legible on white). Left: the hover Edit glyphs while paused, the related set and the audit.
-     Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact sheet of the corner on the operator's
-     wallpapers, dark and bright. d. Mode and preset requests refused while paused: investigate whether they should wait
-     for the renewal; with them a preset request caught by a pause in its `fading_out` (dropped, as at a failure) and
-     the view controls while paused (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over all of it
-     (step 6's list), with the cold helper start measured against the 6 s recovery deadline; then a second audit and
-     push.
+     related set (228 files) green after the evidence stand-in's fix. c. [~] The overlay control glyphs, built 14 Dec
+     (design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` decisions 6, 7 and 11): Pause (Resume while paused),
+     Settings and Exit top right on both products (`rendering/quick/overlay_controls.py`, the role
+     `overlay.control.glyph`, the lane in `DisplayScene.qml`, the manager's `_route_overlay_control`). Step 4's side
+     defect is built with it: while Edit is refused (paused or dark) the hover Edit glyphs and the Visualizer's Rotate
+     fade out and take no click. Minimize is parked, built but not drawn, deferred until SMP needs it (operator, 14
+     Dec): `Docs/Future_Work/Minimize_Options.md` holds the options and the audit's Minimize findings. The audit's other
+     items: a glyph counted hovered under a resting pointer after its gate closes is no defect (probed: Qt keeps
+     `containsMouse` until the next move, and the dwell ignores glyph hover once the corner closes; a behaviour test
+     pins it); Rotate's click gate and the hold's 1200 ms fade-out fixed; the test gaps closed (a TapHandler beneath,
+     the pointer guard, the theme colour through the manager, a card admitted while paused, the Visualizer through the
+     real controller). Tests: `tests/test_overlay_controls.py` (29); 23 negative controls caught; related set (301
+     files) green. Look: `.artifacts/evidence/overlay_glyphs/contact_3x.png`. d. Mode and preset requests refused while
+     paused: investigate whether they should wait for the renewal; with them a preset request caught by a pause in its
+     `fading_out` (dropped, as at a failure) and the view controls while paused (the scene-view pan and scroll, the
+     orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against the 6 s
+     recovery deadline; then a second audit and push. f. The operator's mini-soak log
+     (`logs/evidence_chest/logse3bf67a3ac.zip`, 14 Dec 22:36-22:55, assessed read-only): no poison or stale frame, all
+     12 pauses (6 user, 3 auto idle, 3 Settings) renewed with no fallback, deadline or failure counted, handles flat,
+     pause-edge gaps down from 76-80 ms to about 44 ms. Open, awaiting the operator's go-ahead: (1) Gmail fetches on
+     every resume (11 times, 4.5-6 s each, none due at its 300 s cadence; section 5 of the pause design says a resume
+     refreshes once only when one fell due), and Steam retries the same failing asset around resumes
+     (`widgets/gmail_runtime.py`, the Steam asset path). (2) After each Settings close the held frame draws through the
+     800 ms fade, then the Visualizer draws nothing for 0.4-0.56 s before the renewed session: check it fades rather
+     than vanishes. (3) 15 frame cycles a second while paused in spectrum (not PAUSED Float; the design measured 18 a
+     minute): find the source. (4) Point 1, the operator's choice: a user or auto pause ends the helper (children 108 to
+     53 MB), so each resume respawns it (about 0.7 s to a fresh frame); hold it instead (Settings-like resume, about 55
+     MB held), or hold it briefly (a timeout). (5) Feeds: their due refresh fell inside an Expanded session, waited for
+     the cover's lift, queued behind Gmail's fetch, and the layout slot load 5 s later dropped it; after that load three
+     anime feeds refreshed twice, 27 s apart (trigger unknown).

@@ -8,7 +8,9 @@ implementation.
 
 The Settings PAUSED presentation (former live Settings L4-g) is implemented (`Spec.md`, `Docs/Contracts.md`). The one
 pause owner, PAUSED's resource work, the overlay control glyphs and AUTO-PAUSE are promoted (operator, 11 Dec):
-`Current_Plan.md` steps 13 and 11, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`.
+`Current_Plan.md` steps 13 and 11, design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. The overlay glyphs'
+Minimize is parked, built but not drawn, until SMP needs it (operator, 14 Dec); its options are in
+`Docs/Future_Work/Minimize_Options.md`.
 
 ## 1. Admission rules
 
