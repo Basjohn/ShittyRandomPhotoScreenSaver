@@ -1,9 +1,11 @@
 """The preset repair fill keeps each curated file's own shape (side defect, 5 Nov).
 
 ``--repair-all`` used to re-sort every key and drop inert authored entries (Waveform snapshot pose leaves,
-``preset_<mode>`` slot metadata). Run on copies of real curated presets: structural assertions only (never preset
-values or counts): every pre-existing key and value keeps its place, metadata and line endings survive, and the
-only change is the missing controls coming back.
+``preset_<mode>`` slot metadata). Presets are mutable, so no test here reads a shipped one (audit, 14 Dec: it read
+each mode's first curated file, and a control added unauthored broke it until the shipped presets were edited). Each
+runs on a synthetic preset: the tool's own fill of a bare one, then authored like a real file (its metadata, the
+section unsorted). Structural assertions only: every pre-existing key and value keeps its place, metadata and line
+endings survive, and the only change is the missing controls coming back.
 """
 from __future__ import annotations
 
@@ -17,22 +19,32 @@ pytest.importorskip("PySide6")  # The tool is a native Qt Foundry on Windows.
 from core.settings import visualizer_presets as vp
 from tools import visualizer_preset_repair as repair
 
-ROOT = Path(__file__).resolve().parents[1]
-def _curated_modes() -> tuple[str, ...]:
-    """Every registered Visualizer mode with a curated preset folder (derived, never a copied catalog)."""
+
+
+def _preset_modes() -> tuple[str, ...]:
+    """Every registered Visualizer mode with preset controls (derived from the registry, never a copied catalog)."""
     from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
-    return tuple(d.mode_id for d in iter_visualizer_mode_descriptors()
-                 if (ROOT / "presets" / "visualizer_modes" / d.mode_id).is_dir())
+    return tuple(d.mode_id for d in iter_visualizer_mode_descriptors() if vp.preset_artwork_keys(d.mode_id))
 
 
-MODES = _curated_modes()
+MODES = _preset_modes()
 
 
-def _first_curated(mode: str) -> Path:
-    paths = sorted((ROOT / "presets" / "visualizer_modes" / mode).glob("*.json"))
-    if not paths:
-        pytest.skip(f"no curated {mode} presets")
-    return paths[0]
+def _synthetic(tmp_path: Path, monkeypatch, mode: str) -> Path:
+    """A complete ``mode`` preset: the repair tool fills a bare one (every control at its default), then it is
+    authored like a real file, its section unsorted."""
+    monkeypatch.setattr(repair, "_BACKUP_ROOT", tmp_path / "backups")
+    path = tmp_path / "fixture" / f"preset_1_synthetic_{mode}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bare = {"description": "A test fixture.", "mode": mode, "name": "Preset 1 (Synthetic)", "preset_index": 0,
+            "snapshot": {"widgets": {"spotify_visualizer": {"mode": mode}}},
+            "visualizer_preset_mode": mode, "visualizer_preset_override": True}
+    path.write_text(json.dumps(bare, indent=2) + "\n", encoding="utf-8")
+    repair.repair_file(path, mode, sync_shipped_artifacts=False)
+    filled = json.loads(path.read_text(encoding="utf-8"))
+    filled["snapshot"]["widgets"]["spotify_visualizer"] = dict(reversed(list(_section(filled).items())))
+    path.write_text(json.dumps(filled, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def _section(payload: dict) -> dict:
@@ -76,8 +88,7 @@ def _strip_controls(path: Path, mode: str) -> tuple[dict, tuple[str, ...]]:
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("newline", ("\n", "\r\n"))
 def test_repair_adds_only_missing_controls_and_keeps_everything_else(tmp_path, monkeypatch, mode, newline):
-    monkeypatch.setattr(repair, "_BACKUP_ROOT", tmp_path / "backups")
-    source = _first_curated(mode)
+    source = _synthetic(tmp_path, monkeypatch, mode)
     stripped, removed = _strip_controls(source, mode)
     path = tmp_path / source.name
     path.write_bytes((json.dumps(stripped, indent=2) + "\n").replace("\n", newline).encode("utf-8"))
@@ -105,8 +116,7 @@ def test_repair_adds_only_missing_controls_and_keeps_everything_else(tmp_path, m
 
 @pytest.mark.parametrize("mode", MODES)
 def test_repair_of_a_complete_curated_preset_leaves_its_bytes_alone(tmp_path, monkeypatch, mode):
-    monkeypatch.setattr(repair, "_BACKUP_ROOT", tmp_path / "backups")
-    source = _first_curated(mode)
+    source = _synthetic(tmp_path, monkeypatch, mode)
     path = tmp_path / source.name
     shutil.copyfile(source, path)
     raw = path.read_bytes()
@@ -115,11 +125,10 @@ def test_repair_of_a_complete_curated_preset_leaves_its_bytes_alone(tmp_path, mo
     assert backup.read_bytes() == raw and backup != path
 
 
-def test_shape_check_rejects_the_former_sorted_full_section_rewrite():
+def test_shape_check_rejects_the_former_sorted_full_section_rewrite(tmp_path, monkeypatch):
     """Negative control: the old rewrite (sorted keys, section replaced by the sanitized block) is caught."""
     mode = "waveform_ribbon"
-    stripped, removed = _strip_controls(_first_curated(mode), mode)
-    # Presets are mutable: a re-saved one may already be sorted, so the control sets an unsorted order of its own.
+    stripped, removed = _strip_controls(_synthetic(tmp_path, monkeypatch, mode), mode)
     section = _section(stripped)
     stripped["snapshot"]["widgets"]["spotify_visualizer"] = dict(sorted(section.items(), reverse=True))
     cleaned, _stats = repair._sanitize_settings(mode, stripped)

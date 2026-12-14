@@ -122,7 +122,10 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
 - [~] **Slots stretch one interval once (said in Feeds.md's cadence paragraph, 14 Dec).** After an off-slot success the
   wait is between interval less one spacing and twice the interval less one spacing (0.75x to 1.75x for a single
   source). Say so in `Docs/Reference/Feeds.md`.
-- [ ] **Churn and small side defects.**
+- [~] **Churn and small side defects (14 Dec: the snapshot `e8b8ca1ac`, Float's owner `8a99945bd`, the decode refusal
+      `7cf738967`, the preset test below; the pointer stamp stays: the move path already runs Python per event for the
+      exit rules, and any gate costs more than the ~100 ns clock read, a settings read or a cached flag that would be a
+      second owner of "is AUTO-PAUSE on").**
   - `engine/image_pipeline.py` `_build_prefetch_scaled_requests` takes a second
     `snapshot_processing_descriptors()`: reuse the first.
   - "Is Float on" has two owners (`_paused_moves_wanted` reads the setting; the look uses `resolve_paused_look`).
@@ -130,6 +133,8 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
     failed" without its `undecodable` payload, and its `Image.open` is never closed (pre-existing).
   - `f2273c8eb` edited 8 shipped Bubble presets for `tests/test_visualizer_preset_repair_preserves_shape.py`, which
     still reads shipped presets (lines 78-121, `_first_curated`): give it a synthetic fixture (presets are mutable).
+    Done 14 Dec: the tool's own fill of a bare preset, authored unsorted, for every mode with preset controls; the 8
+    Bubble edits stay (`bubble_particle_glow_brightness` at unity, the fill any new control gets, no visual change).
   - `pointer_moved` calls `note_move` (a clock read) on every pointer move even with AUTO-PAUSE off (pre-existing).
 - [~] **The audit's second pass (`f34ca834b`, `f43796500`: no defects; 94 focused tests passed). Fixed 14 Dec: the
       engine line is DEBUG (`test_no_refresh_gate_line_is_logged_at_info_anywhere`), the guards and the comment are
