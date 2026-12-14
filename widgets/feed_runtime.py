@@ -1038,12 +1038,14 @@ class _FeedFamilyOwner:
                 and state.due_at <= now + 0.001)
         ]
         if candidates:
-            if len(candidates) > 1 and self._initial_admission_complete:
+            due_on_their_own = sum(1 for state in candidates if not state.force_refresh_pending)
+            if due_on_their_own > 1 and self._initial_admission_complete:
                 # With every source on its own slot, two due at once is never ordinary work: it is a catch-up (a
-                # resume, a stalled lane). Reopen the family barrier, so each card commits once when it settles.
+                # resume, a stalled lane). Reopen the family barrier, so each card commits once when it settles. A
+                # manual refresh is not one, however many NEWS publishers it makes due: that card's merge commits once.
                 self._initial_admission_complete = False
                 _logger.info("[FEEDS] Catch-up: %d sources due at once; cards commit once when it settles",
-                             len(candidates))
+                             due_on_their_own)
             state = min(candidates, key=lambda item: (item.due_at, item.spec.cache_key))
             self._submit(state, cache_only=False)
             return

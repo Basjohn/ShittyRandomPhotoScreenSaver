@@ -841,6 +841,25 @@ def test_a_catch_up_after_a_resume_commits_each_card_once(monkeypatch):
         lease.retire()
 
 
+def test_a_manual_refresh_of_many_publishers_is_not_a_catch_up(monkeypatch, caplog):
+    # Audit, 14 Dec: a manual NEWS refresh makes every publisher of the card due at once, which read as a catch-up and
+    # reopened the whole family's barrier, holding every other card's commits until it settled.
+    import logging
+
+    clock = [time.time()]
+    owner, leases, sources, _ = _batch_owner(monkeypatch, (60.0,) * 4, clock=lambda: clock[0])
+    owner._now = lambda: clock[0]
+    assert owner._initial_admission_complete
+    with caplog.at_level(logging.INFO):
+        for lease in leases:                             # how NewsRuntimeService stages a manual refresh
+            assert lease.request_refresh(defer_admission=True)
+        owner._admit_due_work()
+    assert owner._initial_admission_complete
+    assert not [record for record in caplog.records if "Catch-up" in record.getMessage()]
+    for lease in leases:
+        lease.retire()
+
+
 def test_each_network_refresh_logs_one_line_naming_its_source_and_new_stories(monkeypatch, caplog):
     # Soak 13 Dec: a refresh left only anonymous [REFRESH_GATE] lines. Now one INFO line names the source (its CUSTOM
     # slot, never its URL) and counts the stories the last accepted result did not have.

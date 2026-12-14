@@ -115,8 +115,10 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   so a survivor whose geometry shifts reads as lost and a display back elsewhere never clears `auto_display`. Fix:
   compare keys without the `geom:` part in `_live_screen_keys`, `_present_screen_keys` and `_screen_key_present`. Test:
   both cases with serial-less screens.
-- [ ] **A manual NEWS refresh reads as a catch-up (plausible).** `request_refresh` makes every provider of a card due
-  at once, so the barrier reopens and logs "Catch-up". Fix: count only candidates without `force_refresh_pending`.
+- [~] **A manual NEWS refresh reads as a catch-up (plausible; fixed 14 Dec,
+  `test_a_manual_refresh_of_many_publishers_is_not_a_catch_up`, Feeds.md's barrier paragraph).** `request_refresh` makes
+  every provider of a card due at once, so the barrier reopens and logs "Catch-up". Fix: count only candidates without
+  `force_refresh_pending`.
 - [ ] **Slots stretch one interval once.** After an off-slot success the wait is between interval less one spacing
   and twice the interval less one spacing (0.75x to 1.75x for a single source). Say so in `Docs/Reference/Feeds.md`.
 - [ ] **Churn and small side defects.**

@@ -63,9 +63,11 @@ staggered provider/source. The barrier is sticky for ordinary work: later source
 source at a time, each on its own slot) never reopen it. A **catch-up** does: when two or more sources are due at once
 (a resume, a stalled lane), the owner reopens the same family barrier, so every card keeps its painted body through the
 train and commits once, with one slow fade at most, when the catch-up settles (soak 13 Dec: 36 refreshes at 14:02-14:03,
-each committed on its own). A later ordinary refresh reopens only that source's settlement until its text + optional
-artwork bundle completes, then emits at most one replacement fade. Equivalent settled publications update the latest
-retained target without restarting an already-requested fade-out.
+each committed on its own). A manual refresh is not a catch-up, however many NEWS publishers it makes due at once
+(audit, 14 Dec): only sources due on their own count, and the NEWS card's merge already commits once. A later ordinary
+refresh reopens only that source's settlement until its text + optional artwork bundle completes, then emits at most one
+replacement fade. Equivalent settled publications update the latest retained target without restarting an
+already-requested fade-out.
 
 The body fade is intentionally sparse and presentation-owned: no `Timer`, polling loop, worker/thread, per-frame Python
 publication or per-delegate row animation is added. A newer accepted intermediate simply replaces the pending retained
