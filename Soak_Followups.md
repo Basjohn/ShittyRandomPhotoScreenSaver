@@ -288,8 +288,23 @@ paused.
   7. Follow-ups (operator, 14 Dec: "Those follow ups deserve real investigation and implementation"; the audit by Sonnet
      5.5 High or Opus 5.5 Medium; the overlay glyphs folded in because they touch the compositor and glyph activity, and
      give another way to start and stop pauses). Order: a. The audit of 6B-1 and the Edit cancel (`7d1680781`,
-     `825087a11`), Sonnet 5.5 High, in the background once the related set is green; then push. b. The shared `QScreen`
-     wrapper (the side defect above): investigate and fix in the product. Investigated 14 Dec: it is R-278's residual
+     `825087a11`), Sonnet 5.5 High, in the background once the related set is green; then push. Returned 14 Dec (O = the
+     owner at `7d1680781`): no defect in owner replacement, reason composition, retire, born parked or memory. To fix
+     before the push, each with a test on the real bound owner: (1) Settings then a pause: `_display_power_on` is
+     already False, so `_hold_for_recovery` holds nothing (O:3087) and the renewal starts at fade 0 (O:3243): the frame
+     vanishes. (2) A pause during a recovery fade-out keeps `started_at` (O:3258), so progress jumps to 1.0 after it
+     (O:3264). (3) The renewal's 6 s deadline falls back with `count_for_run=True` (O:3324): the renewal must not count
+     (a quick pause and unpause under load could disable the worker for the run). (4) In process, `set_playing(True)`
+     while ended (O:870 guards the worker only) restarts capture with no reference. (5) The held frame waits for
+     publications (no test with Media not playing). Nits: a pause then displays off keeps the hold (no
+     `_drop_recovery_hold` in the ended branch, O:471-474); a pause during `fading_out` drops the request's
+     `on_complete` (O:540-543); `_preparation_held` kept through a pause in `waiting_target`; the stop report adds one
+     callback per pause when another lease holds the worker; a scene-view gesture is not cleared by the Edit close. Weak
+     asserts to tighten in `test_visualizer_pause_session_renewal.py` (`link.mailbox is None or link._closed`;
+     `deadlines == []` holds in the control too; `all()` over a possibly empty list) and the Edit test's park hook
+     (cannot fail on a displays-off reorder). Intended, recorded: the Settings open cancels an open Edit (decision 2,
+     Edit). Detail: `D:/Temp/Scratch/SRPSS/audit_6b1/report.md`. b. The shared `QScreen` wrapper (the side defect
+     above): investigate and fix in the product. Investigated 14 Dec: it is R-278's residual
      (`Docs/Historical_Bugs/R-278_A_Screen_Call_Gave_The_Shared_QScreen_Wrapper_To_A_Short_Lived_Owner.md`). R-278 moved
      Settings, its popups and the Studio to `ui/widget_screen.py` (by geometry, parents nothing) and
      `tests/test_lifecycle_hygiene_guards.py` keeps `.screen()` out of `ui/` only, judging the display windows' own
@@ -305,10 +320,16 @@ paused.
      parenting call (to settle: by geometry through the R-278 helper moved to a shared module, or the value
      `screenChanged` delivered); the guard covers every product folder; R-278 gets a superseding note and its ledger
      row. Tests: the probe as a regression (a retired window's deletion leaves a newer holder's wrapper valid), with the
-     old call as its negative control. c. The overlay control glyphs (`Docs/Tasks/QoL.md`, promoted here; design
-     decisions 6-8 and 11): Minimize, Pause, Settings and Exit top right. Pause toggles the `user` reason (decision 7);
-     while paused it shows Resume, which is `PauseOwner.manual_resume` (the user and every auto reason, never the
-     Settings pause, decision 11). The hover Edit glyphs' dead click while paused or dark (step 4's side defect) is
-     settled in the same glyph work. d. Mode and preset requests refused while paused: investigate whether they should
-     wait for the renewal. e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against
-     the 6 s recovery deadline; then a second audit and push.
+     old call as its negative control. [~] Built 14 Dec: `QuickDisplayWindow.bound_screen` (callers) and `qt_screen`
+     (the screen Qt reported, recorded at its `setScreen` and each `screenChanged`; the show and wake checks compare
+     it), every product caller moved, the guard widened to `PRODUCT_DIRS`, the in-process tools moved
+     (`tools/d1_run.py`, `tools/qtquick_render_node_smoke.py`, the replay and evidence stand-ins),
+     `ui/widget_screen.py`, Guardrails and R-278's Residual section and ledger row; regression
+     `test_a_retired_display_windows_deletion_leaves_the_shared_screen_wrapper_valid` with its control; the rigs moved;
+     related set (228 files) green after the evidence stand-in's fix. c. The overlay control glyphs
+     (`Docs/Tasks/QoL.md`, promoted here; design decisions 6-8 and 11): Minimize, Pause, Settings and Exit top right.
+     Pause toggles the `user` reason (decision 7); while paused it shows Resume, which is `PauseOwner.manual_resume`
+     (the user and every auto reason, never the Settings pause, decision 11). The hover Edit glyphs' dead click while
+     paused or dark (step 4's side defect) is settled in the same glyph work. d. Mode and preset requests refused while
+     paused: investigate whether they should wait for the renewal. e. Hidden D1 runs over all of it (step 6's list),
+     with the cold helper start measured against the 6 s recovery deadline; then a second audit and push.

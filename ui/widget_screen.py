@@ -8,8 +8,9 @@ bound screen) and the display manager (its monitor list) outlive Settings, its p
 call on any of those short-lived owners would kill the long-lived holders' screens at its close.
 
 Settings, its popups and the Studio therefore never call ``.screen()``: they find the screen by geometry in the
-application's own list, which parents nothing. ``tests/test_lifecycle_hygiene_guards.py`` keeps ``.screen()`` out of
-``ui/``; the display windows' own calls are generation-scoped and stay.
+application's own list, which parents nothing. A retired generation's display windows are deleted after the next
+generation has bound the same wrapper (14 Dec), so the display windows' callers read the window's ``bound_screen``
+instead; ``tests/test_lifecycle_hygiene_guards.py`` keeps ``.screen()`` out of every product folder.
 """
 from __future__ import annotations
 

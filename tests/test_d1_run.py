@@ -818,7 +818,8 @@ class _Window:
     def geometry(self):
         return self._rect
 
-    def screen(self):
+    @property
+    def bound_screen(self):
         return self._screen
 
     def devicePixelRatio(self):

@@ -422,7 +422,7 @@ def _display_owner_window(manager):
         from PySide6.QtGui import QGuiApplication
         primary = QGuiApplication.primaryScreen()
         for window in windows:
-            if window.screen() == primary:
+            if window.bound_screen == primary:
                 return window
     except Exception:
         logger.debug("[SETTINGS_SESSION] Primary display window lookup failed", exc_info=True)

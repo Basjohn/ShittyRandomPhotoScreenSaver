@@ -2431,7 +2431,7 @@ class QuickCustomLayoutOwner:
         for unit in self._participants_provider():
             if getattr(unit, "is_retired", False):
                 continue
-            screen = unit.runtime.window.screen()
+            screen = unit.runtime.window.bound_screen
             if screen is None:
                 continue
             identity = get_screen_signature(screen)
@@ -3935,7 +3935,7 @@ class QuickCustomLayoutOwner:
             if widgets is not None:
                 committed_entry = resolve_quick_custom_entry(
                     widgets,
-                    binding.unit.runtime.window.screen(),
+                    binding.unit.runtime.window.bound_screen,
                     item.model_identity,
                     geometry_variant=item.source_key.geometry_variant,
                 )

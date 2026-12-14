@@ -501,7 +501,7 @@ class _SmokeRunner(QObject):
         # Construct the complete display generation before any native window
         # is shown, matching production multi-display ownership ordering.
         for probe in self._probes:
-            if probe.window.screen() is not self._current_screen_by_index[probe.index]:
+            if probe.window.qt_screen is not self._current_screen_by_index[probe.index]:
                 self._errors.append(
                     f"generation{self._generation} screen{probe.index} "
                     "was not bound before show"
@@ -1166,7 +1166,7 @@ class _SmokeRunner(QObject):
         visible_on_fallback = [
             probe.window.objectName()
             for probe in self._probes
-            if probe.window.isVisible() and probe.window.screen() is fallback_screen
+            if probe.window.isVisible() and probe.window.qt_screen is fallback_screen
         ]
         ready = bool(
             len(displaced.topology_loss_events) == 1
@@ -1179,7 +1179,7 @@ class _SmokeRunner(QObject):
             and pacer_state.get("demands") == ["transition"]
             and not input_state.get("admission_open")
             and scene_state.get("scene_graph_invalidated")
-            and displaced.window.screen() is fallback_screen
+            and displaced.window.qt_screen is fallback_screen
             and visible_on_fallback == [fallback.window.objectName()]
         )
         if not ready and time.monotonic() < self._visibility_deadline:
@@ -1227,8 +1227,8 @@ class _SmokeRunner(QObject):
                     "pacer_after_loss": pacer_state,
                     "runtime_state_after_loss": runtime_state,
                     "actual_window_screen_name_after_loss": str(
-                        displaced.window.screen().name()
-                        if displaced.window.screen() is not None
+                        displaced.window.qt_screen.name()
+                        if displaced.window.qt_screen is not None
                         else ""
                     ),
                     "displaced_presenter_active": bool(

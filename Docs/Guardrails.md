@@ -17,14 +17,16 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - **PySide tree walks and delayed callbacks (R-270, AC-10):** `findChildren`/`findChild` are not read-only: they
   re-parent every wrapper they return under the walked one, so never walk a whole tree with them from a long-lived root
   or while a child awaits `deleteLater`; use `engine.runtime_destruction.qobject_descendants`. Likewise `.screen()`
-  gives the one shared `QScreen` wrapper to its caller, so Settings, popups and the Studio find screens with
-  `ui.widget_screen` (R-278). A window a live Settings session owns is owned through `ui.settings_owner.own_window`,
-  which places it in its owner's real z-order band before its native window exists: an owner set after the native window
-  leaves it under topmost display windows (R-279). The session's display band moves only through its hold/release pair
-  in `engine/settings_session.py`, never per call site. A delayed runtime callback fenced by a token is also cancelled
-  where the token changes (a Settings exit renews widgets inside one generation, so the generation's cancel edge never
-  runs), and a closure over an owner is never stored on that owner's own child (hold it weakly). Raw `QTimer.singleShot`
-  is for 0 ms deferrals only. `tests/test_lifecycle_hygiene_guards.py` enforces the scans, with reasoned allowlists.
+  gives the one shared `QScreen` wrapper to its caller, whose deletion kills it for every other holder, so no product
+  code calls it: Settings, popups and the Studio find screens with `ui.widget_screen`, and a display window's callers
+  read its `bound_screen` (or `qt_screen`, the screen Qt reported, for a rebind check) (R-278). A window a live Settings
+  session owns is owned through `ui.settings_owner.own_window`, which places it in its owner's real z-order band before
+  its native window exists: an owner set after the native window leaves it under topmost display windows (R-279). The
+  session's display band moves only through its hold/release pair in `engine/settings_session.py`, never per call site.
+  A delayed runtime callback fenced by a token is also cancelled where the token changes (a Settings exit renews widgets
+  inside one generation, so the generation's cancel edge never runs), and a closure over an owner is never stored on
+  that owner's own child (hold it weakly). Raw `QTimer.singleShot` is for 0 ms deferrals only.
+  `tests/test_lifecycle_hygiene_guards.py` enforces the scans, with reasoned allowlists.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
   No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.

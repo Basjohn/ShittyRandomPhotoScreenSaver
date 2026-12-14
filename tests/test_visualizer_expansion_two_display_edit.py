@@ -140,7 +140,7 @@ class _Rig:
                 configure_context_menu=lambda entries, action_handler, index=index: self.menus.__setitem__(
                     index, tuple(entry.action_id for entry in entries if entry.action_id)),
                 runtime=SimpleNamespace(
-                    scene_controller=scene, window=SimpleNamespace(screen=lambda screen=screens[index]: screen),
+                    scene_controller=scene, window=SimpleNamespace(bound_screen=screens[index]),
                     context_menu_model=SimpleNamespace(dismiss=lambda: None),
                     display_identity=SimpleNamespace(screen_key=f"logical-{index}",
                                                      geometry=(index * WIDTH, 0, WIDTH, HEIGHT))))
@@ -333,7 +333,7 @@ def test_save_and_cancel_of_an_edit_beside_the_view_keep_it_expanded(rig_factory
     assert not rig.coordinator.edit_elsewhere
     rig.still_expanded()
     after = rig.settings.get_widgets_map()
-    view_screen, other_screen = rig.view.runtime.window.screen(), rig.other.runtime.window.screen()
+    view_screen, other_screen = rig.view.runtime.window.bound_screen, rig.other.runtime.window.bound_screen
 
     def entries(widgets, screen):
         return get_screen_layout_entries_for_screen(load_custom_layout_map(widgets), screen)[1]

@@ -70,6 +70,10 @@ class QuickDisplayWindow(QQuickWindow):
         )
         self._policy = policy
         self._bound_screen: QScreen | None = None
+        # The screen Qt has this window on: its own setScreen, then each ``screenChanged`` (a signal's argument is
+        # never parented). Never ``self.screen()``: PySide parents the one shared wrapper to this window, and its
+        # deletion would kill it for the next generation's windows, which bind the same wrapper (R-278).
+        self._qt_screen: QScreen | None = None
         self._display_identity: QuickDisplayIdentity | None = None
         self._binding_loss: QuickDisplayBindingLoss | None = None
         self._input_controller: QuickInputController | None = None
@@ -116,6 +120,7 @@ class QuickDisplayWindow(QQuickWindow):
 
         # Screen selection is deliberately complete before the first show.
         self.setScreen(screen)
+        self._qt_screen = screen
         self._bind_screen(screen, apply_geometry=False)
         self.screenChanged.connect(self._on_window_screen_changed)
         self.visibleChanged.connect(self._on_window_visibility_changed)
@@ -555,7 +560,7 @@ class QuickDisplayWindow(QQuickWindow):
         screen = self._bound_screen
         if screen is None:
             raise RuntimeError("Quick display window has no bound screen")
-        if self.screen() is not screen:
+        if self._qt_screen is not screen:
             self.setScreen(screen)
         self._apply_screen_geometry(screen)
         self._desired_visible = True
@@ -670,8 +675,8 @@ class QuickDisplayWindow(QQuickWindow):
         screen = self._bound_screen
         if screen is None:
             raise RuntimeError("Quick display window has no bound screen")
-        if self.screen() is not screen:
-            self._on_window_screen_changed(self.screen())
+        if self._qt_screen is not screen:
+            self._on_window_screen_changed(self._qt_screen)
             return self.display_identity
         self._apply_screen_geometry(screen)
         return self.refresh_display_identity()
@@ -885,6 +890,18 @@ class QuickDisplayWindow(QQuickWindow):
             screen_index=self._screen_index,
         )
 
+    @property
+    def qt_screen(self) -> QScreen | None:
+        """The screen Qt has this window on (its setScreen, then each ``screenChanged``), for checks that compare it
+        with the bound screen; read instead of ``window.screen()``, which parents the shared wrapper (R-278)."""
+        return self._qt_screen
+
+    @property
+    def bound_screen(self) -> QScreen | None:
+        """The screen this display is bound to, from the application's own list: what every caller reads instead of
+        ``window.screen()``, whose returned wrapper PySide parents to the window (R-278)."""
+        return self._bound_screen
+
     def _bind_screen(self, screen: QScreen, *, apply_geometry: bool) -> None:
         if screen is self._bound_screen:
             if apply_geometry:
@@ -911,6 +928,7 @@ class QuickDisplayWindow(QQuickWindow):
                 pass
 
     def _on_window_screen_changed(self, screen: QScreen | None) -> None:
+        self._qt_screen = screen
         self.cancel_plain_orbit()
         if (
             screen is self._bound_screen

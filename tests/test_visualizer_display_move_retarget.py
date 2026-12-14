@@ -41,7 +41,8 @@ class _Window:
     def __init__(self, real, screen):
         self._real, self._screen = real, screen
 
-    def screen(self):
+    @property
+    def bound_screen(self):
         return self._screen
 
     def __getattr__(self, name):
@@ -1095,18 +1096,18 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
         for unit, box, world in ((d0, NormalizedRect(.12, .18, .28, .25), (317., 193.)),
                                  (d1, NormalizedRect(rect[0] / 900, rect[1] / 580,
                                                      rect[2] / 900, rect[3] / 580), extent)):
-            set_screen_layout_entry(custom, get_screen_signature(unit.runtime.window.screen()),
+            set_screen_layout_entry(custom, get_screen_signature(unit.runtime.window.bound_screen),
                                     "spotify_visualizer", CustomLayoutEntry(
                                         "spotify_visualizer", profile, box,
                                         {"viewport_extent": list(world)}, "uniform"))
         write_custom_layout_map(widgets, custom)
         assert save_layout_slot(widgets, "1")
         rig.settings.set_widgets_map(widgets)
-        entries = [resolve_visualizer_custom_entry(widgets, unit.runtime.window.screen(), mode)
+        entries = [resolve_visualizer_custom_entry(widgets, unit.runtime.window.bound_screen, mode)
                    for unit in (d0, d1)]
         assert all(entry is not None and entry.geometry_variant == profile for entry in entries)
         assert entries[0].size_payload["viewport_extent"] != entries[1].size_payload["viewport_extent"]
-        resolved = [resolve_committed_visualizer_rect(entry, unit.runtime.window.screen().geometry().size()).getRect()
+        resolved = [resolve_committed_visualizer_rect(entry, unit.runtime.window.bound_screen.geometry().size()).getRect()
                     for entry, unit in zip(entries, (d0, d1))]
         assert resolved[0] != resolved[1]
         assert resolved[1] == tuple(round(value) for value in rect)

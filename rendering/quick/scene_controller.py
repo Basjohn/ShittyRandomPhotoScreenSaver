@@ -2065,7 +2065,7 @@ class QuickSceneController(QObject):
             if (get_visualizer_presentation_policy(retained_mode).shell_policy
                     is not baseline.shell_policy):
                 return
-        screen = self._window.screen()
+        screen = self._window.bound_screen
         screen_geometry = None if screen is None else screen.geometry()
         if screen_geometry is not None and screen_geometry.width() > 0 and screen_geometry.height() > 0:
             display_size = (

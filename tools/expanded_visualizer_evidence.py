@@ -274,6 +274,11 @@ class HiddenDisplayHost:
             def srpssRenderPixelRatio(self) -> float:
                 return float(self.render_dpr)
 
+            # The product reads a display window's bound screen, never ``screen()`` (R-278): the application's primary.
+            @property
+            def bound_screen(self):
+                return QGuiApplication.primaryScreen()
+
             def bind_semantic_double_click_hit_test(self, _test) -> None: pass
             def bind_semantic_middle_click_hit_test(self, _test) -> None: pass
             def bind_plain_orbit_target(self, _target, grabber_blocks=None) -> None: pass

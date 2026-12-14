@@ -157,7 +157,7 @@ class _StubHost:
         self.is_retired = False
         self.runtime = SimpleNamespace(
             scene_controller=_Scene(),
-            window=SimpleNamespace(screen=lambda: None),
+            window=SimpleNamespace(bound_screen=None),
         )
         self.presenter = _Presenter(media_rect)
         self.visualizer_owner = None

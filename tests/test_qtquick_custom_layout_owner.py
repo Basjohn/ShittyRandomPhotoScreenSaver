@@ -1415,7 +1415,7 @@ def test_routed_ordinary_custom_transfer_moves_same_item_cancel_and_save(qt_app)
     routes = tuple(
         display_unit_double(
             display_runtime_double(
-                window=SimpleNamespace(screen=lambda screen=screen: screen),
+                window=SimpleNamespace(bound_screen=screen),
                 scene_controller=unit.runtime.scene_controller,
             ),
             screen_index=unit.screen_index,

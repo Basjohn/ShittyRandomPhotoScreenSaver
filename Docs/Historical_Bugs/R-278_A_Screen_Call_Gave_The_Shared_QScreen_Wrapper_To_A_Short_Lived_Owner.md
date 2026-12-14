@@ -2,8 +2,11 @@
 
 **Status:** fixed 7 Dec 2026 (this entry's commit). Owner: `ui/widget_screen.py` (`screen_for_rect`, `widget_screen`,
 `window_screen`). Regression bars: `tests/test_widget_screen.py` (the helper takes nothing; a child-process pin of the
-PySide behaviour) and `tests/test_lifecycle_hygiene_guards.py::test_no_screen_call_on_a_settings_side_owner` (no
-`.screen()` in `ui/`; it finds the three old call sites in the previous tree).
+PySide behaviour) and `tests/test_lifecycle_hygiene_guards.py::test_no_screen_call_in_the_product` (no `.screen()` in
+any product folder since 14 Dec; it was `ui/` only). Residual fixed 14 Dec (see Residual below):
+`QuickDisplayWindow.bound_screen` and `qt_screen`, bar
+`tests/test_qtquick_visualizer_roundtrip_lifetime.py::test_a_retired_display_windows_deletion_leaves_the_shared_screen_wrapper_valid`
+(its control makes the old call).
 
 ## Symptom
 
@@ -37,9 +40,8 @@ they got fresh wrappers.
 ## Fix
 
 Settings, its popups and the Studio find their screen by geometry from the application's list (`ui/widget_screen.py`;
-the Settings dialog's `_placement_screen` now uses the same helper). The display windows' own `.screen()` calls stay:
-they are generation-scoped, and the destruction barrier destroys a generation's windows before the next is built. The
-guard keeps `.screen()` out of `ui/`.
+the Settings dialog's `_placement_screen` now uses the same helper). The display windows' own `.screen()` calls stayed,
+judged generation-scoped (superseded 14 Dec: see Residual). The guard kept `.screen()` out of `ui/`.
 
 ## Lessons
 
@@ -47,3 +49,23 @@ guard keeps `.screen()` out of `ui/`.
   entry are the same class: before calling one on a short-lived object, ask who else holds what it returns.
 - The renewal changed which objects outlive which. Every long-lived holder of a Qt wrapper (a screen, a window, a
   model) is now a candidate for this kind of defect.
+
+## Residual (14 Dec)
+
+A related-set run failed in `test_visualizer_custom_transfer_retargets_same_owner_publication` only after
+`test_first_edit_entry_preserves_visible_visualizer_origin`: the earlier test's retired display window, awaiting its
+deferred deletion, owned the screen wrapper, and its deletion killed the wrapper the next test's unit held. A dump
+showed the wrapper's parent was that `QuickDisplayWindow`; a probe showed `screen()` parents it while `setScreen` and
+the static lookups do not. "Generation-scoped" covered only holders built after the old windows died. A display window
+that asked kept the wrapper under itself, so any holder that outlives it lost the screen at its deletion: the display
+manager's monitor list and the other windows on that screen when one display retires, and the next generation if an old
+window's deletion runs after it binds. Fourteen calls remained, in the display manager, the Settings session's window
+choice, Edit's hydration and commit, the diagnostic capture, the scene controller, the Visualizer's host binding and the
+window's own show and wake checks.
+
+The fix makes the display window the authority. `bound_screen` is the screen it is bound to, from the application's
+list. `qt_screen` is the screen Qt has it on, recorded at its own `setScreen` and from each `screenChanged`, whose
+argument is never parented. The show and wake checks compare those, every caller reads `bound_screen`, and the guard
+covers every product folder. The in-process tools that read display windows (`tools/d1_run.py`,
+`tools/qtquick_render_node_smoke.py`) moved too, so a measurement run cannot plant the defect. The test-side flush in
+the transfer test stays, since a test may still call `screen()`.

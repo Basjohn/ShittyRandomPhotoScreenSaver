@@ -83,8 +83,14 @@ class _NativeLayer:
         self.native_sizes: list[tuple[int, int]] = []  # every WM_SIZE the window would get
 
     # Qt ---------------------------------------------------------------
-    def screen(self):
+    @property
+    def _qt_screen(self):
+        """The screen Qt has the window on, as the product records it (its setScreen and each screenChanged)."""
         return self._screen
+
+    @_qt_screen.setter
+    def _qt_screen(self, screen):
+        self._screen = screen
 
     def isVisible(self) -> bool:  # noqa: N802 (Qt name)
         return self.visible

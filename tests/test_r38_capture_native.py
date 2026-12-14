@@ -51,7 +51,8 @@ def test_one_shot_widget_region_and_full_display_fallback(qt_app, tmp_path, monk
 
     class Window:
         def isVisible(self): return True
-        def screen(self): return Screen()
+        @property
+        def bound_screen(self): return Screen()
         def mapFromGlobal(self, point): return QPoint(point.x()-1000, point.y())
 
     class Scene:

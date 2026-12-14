@@ -10,10 +10,11 @@ Source scans only: no Qt, no windows. Each allowlist entry carries its reason; a
 3. A token-fenced ``ThreadManager.single_shot`` whose handle is dropped (a fenced deadline stays pending, one more
    QTimer per Settings exit, because that exit renews widgets inside one generation and never runs the generation's
    cancel edge; keep the handle and cancel it where the token is bumped).
-4. ``.screen()`` on a Settings-side widget or window (R-278: PySide gives the returned ``QScreen`` wrapper, shared by
-   every holder of that screen, to the object it was called on; deleting a dialog, popup or the Studio then kills the
-   display windows' bound screen and the display manager's monitor list, which outlive them since the Settings exit
-   renews in place). ``ui.widget_screen`` finds the screen by geometry instead.
+4. ``.screen()`` anywhere in the product (R-278: PySide gives the returned ``QScreen`` wrapper, shared by every holder
+   of that screen, to the object it was called on; deleting a dialog, popup or the Studio kills the display windows'
+   bound screen and the display manager's monitor list, and deleting a retired generation's display window kills
+   the next generation's, which binds the same wrapper: 14 Dec). ``ui.widget_screen`` finds the screen by geometry;
+   a display window's callers read its ``bound_screen``.
 """
 
 from __future__ import annotations
@@ -163,19 +164,19 @@ def test_discarded_handle_allowlist_has_no_stale_entries() -> None:
     assert not stale, f"allowlisted but no longer matching: {stale}"
 
 
-# --- 4. .screen() on a Settings-side owner ---------------------------------------------------------------------------
-# Everything in ``ui`` (Settings, its popups, the Studio) dies inside a display generation. The display windows' own
-# ``.screen()`` calls (rendering, engine) are generation-scoped and stay.
-SCREEN_CALL_FORBIDDEN_DIRS = ("ui",)
+# --- 4. .screen() anywhere in the product ----------------------------------------------------------------------------
+# Everything in ``ui`` (Settings, its popups, the Studio) dies inside a display generation, and a retired generation's
+# display windows die after the next generation has bound the same screen wrapper (14 Dec, R-278's residual).
+SCREEN_CALL_FORBIDDEN_DIRS = PRODUCT_DIRS
 
 
-def test_no_screen_call_on_a_settings_side_owner() -> None:
+def test_no_screen_call_in_the_product() -> None:
     offenders = [f"{rel}:{call.lineno}" for path, rel in _product_files()
                  if rel.split("/", 1)[0] in SCREEN_CALL_FORBIDDEN_DIRS
                  for call in _calls(_tree(path), "screen") if not call.args and not call.keywords]
     assert not offenders, (
-        "a .screen() call gives the shared QScreen wrapper to a short-lived owner, whose deletion kills it for the "
-        "display windows and the display manager (R-278); use ui.widget_screen: " + ", ".join(offenders))
+        "a .screen() call gives the shared QScreen wrapper to the object it was called on, whose deletion kills it for "
+        "every other holder (R-278); use ui.widget_screen or a display window's bound_screen: " + ", ".join(offenders))
 
 
 # The Settings live checks measure lifecycles: a walk that re-parents wrappers creates what they measure (R-270: the

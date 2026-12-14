@@ -930,7 +930,7 @@ class D1Driver:
             try:
                 window = unit.runtime.window
                 geometry = window.geometry()
-                rows.append({"screen_index": unit.screen_index, "screen": window.screen().name(),
+                rows.append({"screen_index": unit.screen_index, "screen": window.bound_screen.name(),
                              "geometry": [geometry.x(), geometry.y(), geometry.width(), geometry.height()],
                              "dpr": window.devicePixelRatio(), "hwnd": int(window.winId())})
             except Exception as exc:                      # a retired unit: recorded, never fatal
@@ -974,7 +974,7 @@ class D1Driver:
                 return
             if step.kind == "screen":
                 record.update(self._frame_facts(window))
-                screen = window.screen()
+                screen = window.bound_screen
                 dpr = record["window_dpr"]
                 offset = ((window.x() - screen.geometry().x()) * dpr, (window.y() - screen.geometry().y()) * dpr)
                 # A QImage now, on the GUI thread: a QPixmap must not be used off it (the encode is at exit).
@@ -1023,7 +1023,7 @@ class D1Driver:
     def _placement(self) -> dict:
         window = self._window()
         geometry = window.geometry()
-        return {"screen": window.screen().name(), "geometry": [geometry.x(), geometry.y(), geometry.width(),
+        return {"screen": window.bound_screen.name(), "geometry": [geometry.x(), geometry.y(), geometry.width(),
                                                                geometry.height()],
                 "dpr": float(window.devicePixelRatio()), "hwnd": int(window.winId())}
 
@@ -1113,7 +1113,7 @@ class D1Driver:
         """GUI thread, when the step fires: the window, its screen, the Visualizer and the crop item's rectangle."""
         facts = {"client_px": list(client_size(window)), "window_dpr": float(window.devicePixelRatio()),
                  "window_geometry": [window.x(), window.y(), window.width(), window.height()],
-                 "screen": window.screen().name(), "visualizer": self._visualizer_facts()}
+                 "screen": window.bound_screen.name(), "visualizer": self._visualizer_facts()}
         if self.crops:
             items = self._item_rects(window)
             if items:

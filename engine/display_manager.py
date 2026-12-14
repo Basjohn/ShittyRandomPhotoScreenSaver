@@ -5142,7 +5142,7 @@ class DisplayManager(QObject):
         if owner.presentation_runtime is not unit.runtime:
             raise RuntimeError("visualizer profile display disagrees with presentation runtime")
         ordinary_runtime = getattr(owner, "ordinary_presentation_runtime", unit.runtime)
-        screen = ordinary_runtime.window.screen()
+        screen = ordinary_runtime.window.bound_screen
         layout = getattr(self, "_quick_custom_layout_owner", None)
         if layout is not None and layout.is_editing and layout.session is not None:
             from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
@@ -6575,7 +6575,7 @@ class DisplayManager(QObject):
         for display in pending_displays:
             if display.is_retired:
                 continue
-            screen = display.runtime.window.screen()
+            screen = display.runtime.window.bound_screen
             if screen is None:
                 logger.error(
                     "[STARTUP_DESKTOP] No QScreen available for startup capture "

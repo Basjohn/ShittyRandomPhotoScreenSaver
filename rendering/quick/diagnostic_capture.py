@@ -64,7 +64,7 @@ def capture_key_edge(*, window, scene, screen_index: int) -> Path | None:
     """
     if not capture_allowed() or window is None or scene is None or not window.isVisible():
         return None
-    screen = window.screen()
+    screen = window.bound_screen
     if screen is None or not _capture_busy.acquire(blocking=False):
         return None
     scheduled = False

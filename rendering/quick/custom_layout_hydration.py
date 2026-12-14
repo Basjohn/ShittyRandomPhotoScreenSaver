@@ -385,7 +385,7 @@ def apply_quick_committed_payloads(
     """Hydrate saved family size payloads into already-bound retained items (``widget_ids``: only those, as an
     instance admitted live after the bind takes them; None: every bound one)."""
 
-    screen = unit.runtime.window.screen()
+    screen = unit.runtime.window.bound_screen
     host = unit.runtime.scene_controller.ordinary_widget_host
     wanted = None if widget_ids is None else {str(widget_id) for widget_id in widget_ids}
     for widget_id in unit.presenter.bound_widget_ids:

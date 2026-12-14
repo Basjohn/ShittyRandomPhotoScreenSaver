@@ -74,7 +74,7 @@ def _live_unit(
             binding_loss=binding_loss,
             scene_controller=scene_controller,
             input_controller=input_controller_double(),
-            window=SimpleNamespace(screen=lambda: object()),
+            window=SimpleNamespace(bound_screen=object()),
             # display_bounds() reads display_identity.geometry; give each screen
             # a distinct non-overlapping rect like a real dual-display topology.
             display_identity=SimpleNamespace(

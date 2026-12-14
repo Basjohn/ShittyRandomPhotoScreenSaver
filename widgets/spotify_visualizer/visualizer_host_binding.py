@@ -627,7 +627,7 @@ class VisualizerHostBinding:
         )
 
         custom_entry = resolve_visualizer_custom_entry(
-            widgets, chosen.runtime.window.screen(), mode
+            widgets, chosen.runtime.window.bound_screen, mode
         )
         if custom_entry is None:
             return
@@ -635,7 +635,7 @@ class VisualizerHostBinding:
 
         local_rect = resolve_committed_visualizer_rect(
             custom_entry,
-            chosen.runtime.window.screen().geometry().size(),
+            chosen.runtime.window.bound_screen.geometry().size(),
         )
         from widgets.spotify_visualizer.presentation_orientation import (
             CONTENT_ROTATION_BY_MODE_PAYLOAD_KEY,

@@ -13,8 +13,8 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
     from PySide6.QtCore import QCoreApplication, QEvent
 
     # Isolation: an earlier test's retired display windows may still await their deferred deletion, and the shared
-    # QScreen wrapper is a Shiboken child of any window whose screen() Python read, so that deletion would invalidate
-    # the wrapper protected below (Soak_Followups.md, the QScreen wrapper side defect). Flush them before taking it.
+    # QScreen wrapper is a Shiboken child of any window whose screen() Python read (a test may still call it), so that
+    # deletion would invalidate the wrapper protected below (R-278). Flush them before taking it.
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     screen = qt_app.primaryScreen()
     assert screen is not None
@@ -146,3 +146,37 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         target.close_runtime()
         factory.deleteLater()
         qt_app.processEvents()
+
+
+@pytest.mark.parametrize("old_call", [False, True])
+def test_a_retired_display_windows_deletion_leaves_the_shared_screen_wrapper_valid(qt_app, old_call) -> None:
+    """R-278's residual (14 Dec): the next generation binds the one shared QScreen wrapper while the retired windows
+    still await their deferred deletion. The product never calls ``window.screen()`` (its callers read
+    ``bound_screen``; the wake check reads the screen Qt delivered), so that deletion leaves the wrapper valid.
+    Negative control: the old ``window.screen()`` read parents the wrapper to the retired window, and its deletion kills
+    it for the newer holder."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from shiboken6 import isValid
+    from tests.test_qtquick_custom_layout_owner import _clock_unit, _clock_widgets
+
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    screen = qt_app.primaryScreen()
+    retired, old_factory = _clock_unit(qt_app, _clock_widgets(), generation=931)
+    window = retired.runtime.window
+    assert window.bound_screen is screen
+    window.revalidate_bound_screen_geometry()        # the wake check (it read self.screen() before)
+    if old_call:
+        window.screen()
+    newer, new_factory = _clock_unit(qt_app, _clock_widgets(), generation=932)
+    try:
+        assert newer.runtime.window.bound_screen is screen      # the next generation holds the same wrapper
+        retired.retire()
+        old_factory.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        assert isValid(screen) is (not old_call)
+        if not old_call:
+            assert newer.runtime.window.bound_screen.geometry().isValid()
+    finally:
+        newer.retire()
+        new_factory.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
