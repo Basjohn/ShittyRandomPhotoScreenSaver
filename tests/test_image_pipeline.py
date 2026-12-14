@@ -1409,7 +1409,8 @@ def test_prefetch_requests_and_batch_carry_the_selected_displays():
         settings_manager=_prefetch_settings(),
         _cache_runtime_stats={},
     )
-    requests = _build_prefetch_scaled_requests(engine, [r"C:\wall\one.jpg"])
+    requests = _build_prefetch_scaled_requests(
+        engine, [r"C:\wall\one.jpg"], engine.display_manager.snapshot_processing_descriptors())
     assert requests
     assert {req["cover_targets"] for req in requests} == {((1920, 1080, "fit"), (3840, 2160, "fill"))}
 

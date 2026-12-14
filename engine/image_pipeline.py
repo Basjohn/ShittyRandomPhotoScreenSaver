@@ -424,11 +424,12 @@ def _get_prefetch_target_specs(engine: ScreensaverEngine) -> List[Dict[str, Any]
     return specs
 
 
-def _get_prefetch_target_specs_in_display_order(engine: ScreensaverEngine) -> List[Dict[str, Any]]:
+def _get_prefetch_target_specs_in_display_order(
+    targets: tuple[DisplayProcessingDescriptor, ...],
+) -> List[Dict[str, Any]]:
     """Return ordered display target specs without cross-product fan-out."""
     specs: List[Dict[str, Any]] = []
-    display_manager = getattr(engine, "display_manager", None)
-    for descriptor in _snapshot_display_processing_targets(display_manager):
+    for descriptor in targets:
         try:
             dpr = _normalize_device_pixel_ratio(descriptor.device_pixel_ratio)
             target_size = descriptor.target_size
@@ -449,7 +450,11 @@ def _get_prefetch_target_specs_in_display_order(engine: ScreensaverEngine) -> Li
     return specs
 
 
-def _get_prefetch_request_plan(engine: ScreensaverEngine, paths: List[str]) -> List[tuple[str, Dict[str, Any]]]:
+def _get_prefetch_request_plan(
+    engine: ScreensaverEngine,
+    paths: List[str],
+    targets: tuple[DisplayProcessingDescriptor, ...],
+) -> List[tuple[str, Dict[str, Any]]]:
     """Plan scaled warmup requests using the same broad image-consumption contract as runtime.
 
     The previous implementation built a full cross-product of preview paths and
@@ -463,7 +468,7 @@ def _get_prefetch_request_plan(engine: ScreensaverEngine, paths: List[str]) -> L
     if not paths:
         return []
 
-    ordered_specs = _get_prefetch_target_specs_in_display_order(engine)
+    ordered_specs = _get_prefetch_target_specs_in_display_order(targets)
     if not ordered_specs:
         return []
 
@@ -503,18 +508,17 @@ def _get_prefetch_request_plan(engine: ScreensaverEngine, paths: List[str]) -> L
 def _build_prefetch_scaled_requests(
     engine: ScreensaverEngine,
     paths: List[str],
+    targets: tuple[DisplayProcessingDescriptor, ...],
 ) -> List[Dict[str, Any]]:
     cache = getattr(engine, "_image_cache", None)
     if cache is None or not paths:
         return []
 
     resample_filter, sharpen = _get_display_quality_settings(engine)
-    cover_targets = _cover_targets(
-        _snapshot_display_processing_targets(getattr(engine, "display_manager", None))
-    )
+    cover_targets = _cover_targets(targets)
     requests: List[Dict[str, Any]] = []
     seen_keys: set[str] = set()
-    for path, spec in _get_prefetch_request_plan(engine, paths):
+    for path, spec in _get_prefetch_request_plan(engine, paths, targets):
         cache_key = _build_scaled_cache_key(
             path,
             spec["width"],
@@ -552,6 +556,7 @@ def _build_prefetch_scaled_requests(
 def _build_immediate_prefetch_protected_keys(
     engine: ScreensaverEngine,
     paths: List[str],
+    targets: tuple[DisplayProcessingDescriptor, ...],
 ) -> List[str]:
     """Return display-ready keys for exactly the next predicted image batch.
 
@@ -561,11 +566,11 @@ def _build_immediate_prefetch_protected_keys(
     """
     if not paths:
         return []
-    plan = _get_prefetch_request_plan(engine, paths)
+    plan = _get_prefetch_request_plan(engine, paths, targets)
     if not plan:
         return []
 
-    ordered_specs = _get_prefetch_target_specs_in_display_order(engine)
+    ordered_specs = _get_prefetch_target_specs_in_display_order(targets)
     settings_manager = getattr(engine, "settings_manager", None)
     application = (
         settings_manager.get_application_name()
@@ -2268,12 +2273,14 @@ def schedule_prefetch(engine: ScreensaverEngine) -> None:
                 protector(())
             return
 
-        protected_keys = _build_immediate_prefetch_protected_keys(engine, paths)
+        # One display snapshot per prefetch cycle: the protected keys, the plan and the cover targets share it.
+        targets = _snapshot_display_processing_targets(getattr(engine, "display_manager", None))
+        protected_keys = _build_immediate_prefetch_protected_keys(engine, paths, targets)
         protector = getattr(getattr(engine, "_image_cache", None), "set_protected_keys", None)
         if callable(protector):
             protector(protected_keys)
 
-        scaled_requests = _build_prefetch_scaled_requests(engine, paths)
+        scaled_requests = _build_prefetch_scaled_requests(engine, paths, targets)
         source_paths = list(dict.fromkeys(request["path"] for request in scaled_requests))
         # Register the complete derivative plan together so one worker decode
         # can feed every planned display variant. No raw parent producer exists.

@@ -217,6 +217,7 @@ def test_normal_transition_resume_drains_retained_intents_without_new_derivative
         _prefetcher=prefetcher,
         _prefetch_ahead=2,
         _image_cache=SimpleNamespace(set_protected_keys=lambda keys: None),
+        display_manager=SimpleNamespace(snapshot_processing_descriptors=lambda: ()),
     )
     monkeypatch.setattr(pipeline, "_has_transition_work_pending", lambda _engine: False)
     monkeypatch.setattr(pipeline, "_build_immediate_prefetch_protected_keys", lambda *args: [])
