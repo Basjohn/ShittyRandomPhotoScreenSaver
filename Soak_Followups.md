@@ -10,7 +10,9 @@ the whole project"). When every box is done, fold each durable rule into its own
 
 - No new recurring work: no polling, no loops, no raw timers. A single-shot deadline only where it is armed by an
   event and exists only while its state holds.
-- RAM stays where it is (steady state about 720 MB private while paused, 1.58 GB active). Image quality does not drop.
+- RAM stays where it is (steady state 1.58 GB active; while paused the first soak's main process held 721 MB resident,
+  1200 MB private (1311 MB with its workers) and 551 MB dedicated VRAM; corrected 14 Dec: the 720 MB recorded here was
+  the resident set, not private memory). Image quality does not drop.
 - Before and after figures for anything on a shared path, relative and with conditions written down.
 - Docs first: the owner doc changes before the code. Focused tests, then the relevant set
   (`python tests/run_chunked.py --chunks 8 --jobs 2 --log <paths>`); the full chunked suite only once these boxes are
@@ -162,3 +164,22 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   `test_a_pruned_run_keeps_its_first_segment_bound_by_the_receipt`.) Usage log and frame trace keep the run's first file
   as well as the newest, so the active start of a long run survives rotation (the soak kept only the last 5.6 h of
   each).
+
+## 7. The second soak (14 Dec)
+
+The operator's overnight soak of `75666ae20` (`logs/evidence_chest/logs75666ae20f.zip`): 8 h 14 min, a 6.6 h idle
+pause on the TV with PAUSED Float at Motion Trail 10, 172 paused crossfades, no errors, faults, hangs or stalls while
+paused.
+
+- [ ] **Paused memory rose since the first soak.** Medians while paused (first soak 09:00-13:00, second 09:00-14:00,
+  the same TV): main process private 1200 to 1570 MB, resident 721 to 839 MB, dedicated VRAM 551 to 852 MB; the image
+  workers' private memory 111 to 116 MB (resident 28 to 45 MB each). Flat all night in both runs: a higher level, not
+  a leak. Operator, 14 Dec, on the decode caps `903593ad0` changed: "The 1GB and 256mb caps existed for good reason";
+  restoring them is the operator's call. The figures do not point at the caps: a cap is a per-decode limit that holds
+  no memory, the workers (which take the 512 MB cap in place of Qt's 256 MB) barely moved, and the main process's
+  limit went down (1 GB to 512 MB) while it decodes only icons, artwork and feed images. What differs between the
+  runs: Float with Motion Trail 10 (new since the first soak), how the pause began (a monitor's power-off against
+  idle) and the 13-14 Dec commits. Test: hidden D1 runs on display 1, frozen profile, paused by AUTO-PAUSE, reading
+  main-process private memory and dedicated VRAM from the usage log; first Float off against Motion Trail 10 (one
+  variable); if Float is not it, the same paused run at `65ceb852ed` against `75666ae20` in a worktree, then halving
+  the commits between.
