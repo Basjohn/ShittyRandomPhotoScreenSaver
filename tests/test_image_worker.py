@@ -78,6 +78,23 @@ def large_test_image_path(tmp_path):
 class TestImageWorkerDecode:
     """Tests for image decode functionality."""
     
+    def test_decode_over_the_cap_is_undecodable_and_closes_the_file(self, worker, test_image_path, monkeypatch):
+        # Audit, 14 Dec: the broad except turned the cap's DecodeRefused into "Decode failed" with no undecodable
+        # payload, and the opened file was never closed.
+        from pathlib import Path
+
+        from rendering import image_decode
+
+        monkeypatch.setattr(image_decode, "DECODE_CAP_MB", 0.01)    # 100x100 RGBA is 0.04 MB
+        w, req_q, resp_q = worker
+        response = w.handle_message(WorkerMessage(
+            msg_type=MessageType.IMAGE_DECODE, seq_no=1, correlation_id="test-cap",
+            payload={"path": test_image_path}, worker_type=WorkerType.IMAGE,
+        ))
+        assert response.success is False and response.payload == {"undecodable": True}
+        assert "cap" in response.error
+        Path(test_image_path).unlink()                                # no handle left open (Windows refuses otherwise)
+
     def test_decode_success(self, worker, test_image_path):
         """Test successful image decode."""
         w, req_q, resp_q = worker

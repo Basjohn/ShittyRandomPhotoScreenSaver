@@ -74,7 +74,7 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
   `core/threading/thread_stall_detector.py`, `core/windows/media_key_rawinput.py`, `ui/widgets/edit_history.py`,
   `utils/image_loader.py`, `utils/profiler.py`, `utils/text_utils.py` (only tests/tools or nothing; plus the root
   script `verify_compile.py`). `ImageWorker._handle_decode` (`IMAGE_DECODE`) has no production sender either; it
-  returns a whole RGBA source through the queue (13 Dec: now under the decode cap). **Used only by tests or tools**
+  returns a whole RGBA source through the queue (13 Dec: now under the decode cap; 14 Dec: a refusal reports `undecodable` like the live handlers, and the file is closed on every path). **Used only by tests or tools**
   (production-dead): `core/presentation_image_coherence.py`,
   `core/process/tuning.py`, `core/steam/events.py`, `core/utils/decorators.py`,
   `widgets/spotify_visualizer/startup_contract.py` and `rendering/dwm_timing.py` (tests only; its paint-boundary

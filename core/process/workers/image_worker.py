@@ -127,16 +127,13 @@ class ImageWorker(BaseWorker):
         
         start = time.time()
         try:
-            img = Image.open(path)
-            check_decode_cap(img.size[0], img.size[1], path)
-            img.load()  # Force decode
-            
-            # Convert to RGBA for consistent handling
-            if img.mode != "RGBA":
-                img = img.convert("RGBA")
-            
-            width, height = img.size
-            rgba_data = img.tobytes("raw", "RGBA")
+            with Image.open(path) as opened:        # closed on every path, a refusal included
+                check_decode_cap(opened.size[0], opened.size[1], path)
+                opened.load()  # Force decode
+                # Convert to RGBA for consistent handling
+                img = opened if opened.mode == "RGBA" else opened.convert("RGBA")
+                width, height = img.size
+                rgba_data = img.tobytes("raw", "RGBA")
             
             decode_ms = (time.time() - start) * 1000
             self._decode_count += 1
@@ -158,6 +155,8 @@ class ImageWorker(BaseWorker):
                 processing_time_ms=decode_ms,
             )
             
+        except DecodeRefused as refused:
+            return self._undecodable_response(msg, refused)
         except Exception as e:
             return WorkerResponse(
                 msg_type=MessageType.IMAGE_RESULT,
