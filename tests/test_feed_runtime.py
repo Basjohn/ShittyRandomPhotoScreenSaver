@@ -697,8 +697,11 @@ class _ClockedRefresh(_Source):
         return _result(self._clock())
 
 
-def _batch_owner(monkeypatch, ages_s, *, backoff=None, clock=None):
-    """One owner over cached sources last refreshed ``ages_s`` ago (refreshes stamped by ``clock`` when given)."""
+def _batch_owner(monkeypatch, ages_s, *, backoff=None, clock=None, consumers=None):
+    """One owner over cached sources last refreshed ``ages_s`` ago (refreshes stamped by ``clock`` when given).
+
+    A lease holds its consumer weakly: pass ``consumers`` (a list) to keep them, and their results, alive.
+    """
     now = time.time()
     sources = {}
 
@@ -729,7 +732,10 @@ def _batch_owner(monkeypatch, ages_s, *, backoff=None, clock=None):
             config=FeedRuntimeConfig.from_custom(config, 15), generation=77, manager=manager,
             ui_dispatch=lambda fn: fn(), schedule=lambda _ms, _fn: (lambda: None), task_priority=0,
         )
-        lease.attach_consumer(_Consumer(77))
+        consumer = _Consumer(77)
+        lease.attach_consumer(consumer)
+        if consumers is not None:
+            consumers.append(consumer)
         leases.append(lease)
     for lease in leases:
         assert lease.start()
@@ -802,6 +808,35 @@ def test_a_catch_up_train_lands_each_source_on_its_own_slot(monkeypatch):
     for state in states:
         success = state.last_result.health.last_success_at
         assert success + 900.0 - spacing - 1e-4 <= state.due_at < success + 2 * 900.0
+    for lease in leases:
+        lease.retire()
+
+
+def test_a_catch_up_after_a_resume_commits_each_card_once(monkeypatch):
+    # Soak 13 Dec: after a resume, 36 refreshes at 14:02-14:03 each committed on its own. A catch-up reopens the family
+    # barrier: no card receives a complete result during the train, and each receives exactly one when it settles.
+    clock = [time.time()]
+    consumers = []
+    owner, leases, sources, _ = _batch_owner(
+        monkeypatch, (60.0,) * 4, clock=lambda: clock[0], consumers=consumers)
+    owner._now = lambda: clock[0]
+    assert owner._initial_admission_complete             # startup settled on the fresh cache
+    for consumer in consumers:
+        consumer.accepted.clear()
+    complete = lambda consumer: [result for result, _cached in consumer.accepted if result.initial_admission_complete]
+    clock[0] += 3 * 3600.0                               # the resume: every source overdue
+    for _step in range(20):
+        owner._admit_due_work()
+        if all(source.refresh_calls for source in sources.values()):
+            break
+        assert not any(complete(consumer) for consumer in consumers)   # nothing commits mid-train
+        clock[0] += 3.0                                  # the next source enters once the cooldown passes
+    assert all(source.refresh_calls == 1 for source in sources.values())
+    assert owner._initial_admission_complete
+    for consumer in consumers:
+        assert len(complete(consumer)) == 1
+        result = consumer.accepted[-1][0]
+        assert result is complete(consumer)[0] and result.presentation_settled
     for lease in leases:
         lease.retire()
 

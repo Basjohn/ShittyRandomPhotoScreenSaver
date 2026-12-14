@@ -134,7 +134,8 @@ class _FeedFamilyOwner:
         # Startup is one family-wide presentation admission. Individual cards
         # must not arm body fades while serialized source/artwork jobs are still
         # arriving one after another. The barrier flips only when every active
-        # source is settled; later refreshes never reopen it.
+        # source is settled. Ordinary refreshes never reopen it; a catch-up does
+        # (``_admit_due_work``: two or more sources due at once).
         self._initial_admission_complete = False
         # Every local image currently published by any source of this owner.
         # Replaced whole on the GUI thread; artwork workers read it when they
@@ -149,7 +150,7 @@ class _FeedFamilyOwner:
         self._refresh_gate_deferred: set[str] = set()
 
     def _maybe_complete_initial_admission(self) -> None:
-        """Close the family startup barrier once every active source is settled.
+        """Close the family barrier (startup's, or a catch-up's) once every active source is settled.
 
         FEEDS source work is intentionally staggered. Without one family-level
         barrier each card can independently decide that its cache is "done" and
@@ -1007,6 +1008,12 @@ class _FeedFamilyOwner:
                 and state.due_at <= now + 0.001)
         ]
         if candidates:
+            if len(candidates) > 1 and self._initial_admission_complete:
+                # With every source on its own slot, two due at once is never ordinary work: it is a catch-up (a
+                # resume, a stalled lane). Reopen the family barrier, so each card commits once when it settles.
+                self._initial_admission_complete = False
+                _logger.info("[FEEDS] Catch-up: %d sources due at once; cards commit once when it settles",
+                             len(candidates))
             state = min(candidates, key=lambda item: (item.due_at, item.spec.cache_key))
             self._submit(state, cache_only=False)
             return

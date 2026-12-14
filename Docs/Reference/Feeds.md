@@ -59,10 +59,13 @@ additionally waits until every selected publisher has answered its first cache a
 aggregate, and the aggregate is `presentation_settled` only when every provider's current immediate work is settled. If
 a cache-first body is already painted when the family barrier closes, the final hydrated startup aggregate owns
 **exactly one** slow body transition; it is never committed as a full-opacity snap and never becomes one transition per
-staggered provider/source. The startup barrier is sticky for that runtime family; later source additions or ordinary
-refreshes do not globally disarm already-settled cards. A later ordinary refresh reopens only that source's settlement
-until its text + optional artwork bundle completes, then emits at most one replacement fade. Equivalent settled
-publications update the latest retained target without restarting an already-requested fade-out.
+staggered provider/source. The barrier is sticky for ordinary work: later source additions and ordinary refreshes (one
+source at a time, each on its own slot) never reopen it. A **catch-up** does: when two or more sources are due at once
+(a resume, a stalled lane), the owner reopens the same family barrier, so every card keeps its painted body through the
+train and commits once, with one slow fade at most, when the catch-up settles (soak 13 Dec: 36 refreshes at 14:02-14:03,
+each committed on its own). A later ordinary refresh reopens only that source's settlement until its text + optional
+artwork bundle completes, then emits at most one replacement fade. Equivalent settled publications update the latest
+retained target without restarting an already-requested fade-out.
 
 The body fade is intentionally sparse and presentation-owned: no `Timer`, polling loop, worker/thread, per-frame Python
 publication or per-delegate row animation is added. A newer accepted intermediate simply replaces the pending retained

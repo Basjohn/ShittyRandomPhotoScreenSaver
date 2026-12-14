@@ -74,8 +74,9 @@ everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:0
   `_FeedFamilyOwner._slot_due`, re-spread at each activation edge). Tests:
   `test_fourteen_sources_take_evenly_spread_slots_at_startup`,
   `test_a_catch_up_train_lands_each_source_on_its_own_slot`. Awaiting the operator's acceptance; on it, this box leaves.
-- [ ] **One commit after a catch-up.** After a resume, cards commit once when the catch-up settles, as startup
-  already does (`_maybe_complete_initial_admission`). Test: commit count after a resume.
+- [~] **One commit after a catch-up.** Landed 14 Dec: two or more sources due at once reopens the family barrier
+  (`Docs/Reference/Feeds.md`, settlement). Test: `test_a_catch_up_after_a_resume_commits_each_card_once`. Awaiting the
+  operator's acceptance; on it, this box leaves.
 - [ ] **R-267's leftover.** No delegate shells for rows past a card's capacity (0.2-0.4 ms each). Test: the R-267
   shell count.
 - [ ] **One log line per refresh.** Source, new items and commit time in one line; the anonymous `[REFRESH_GATE]`
