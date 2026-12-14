@@ -158,6 +158,20 @@ def test_switched_off_away_from_the_centre_paused_moves_home_once_and_nothing_st
     assert m.manager._paused_move is None and m.manager._paused_move_deadline is None
 
 
+def test_the_moves_read_move_and_float_through_the_look_alone():
+    # Audit, 14 Dec: the moves read Float with get_bool while the scene's Float came from resolve_paused_look, two
+    # owners of one answer. Both now come from the look.
+    from pathlib import Path
+
+    from rendering.quick.paused_look import resolve_paused_look
+
+    stored = {"accessibility.pause.move_enabled": True}
+    assert resolve_paused_look(stored.get).move_enabled is True
+    assert resolve_paused_look({}.get).move_enabled is require_canonical_default("accessibility.pause.move_enabled")
+    source = Path(dm.__file__).read_text(encoding="utf-8")
+    assert "pause.float_enabled" not in source and "pause.move_enabled\")" not in source
+
+
 def test_the_setting_is_live_with_the_look():
     from engine import settings_live_apply as live
 

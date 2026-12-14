@@ -63,6 +63,7 @@ class PausedLook:
     float_enabled: bool = False   # PAUSED drifts edge to edge while it shows (decision 15)
     float_speed: int = 3          # 1-10: the average speed on each axis is speed * 0.6 % of the height a second
     float_trail: int = 3          # 1-10 fading copies behind PAUSED while it floats
+    move_enabled: bool = False    # Move Every 10 Minutes (decision 16); the display manager's moves read it here
 
 
 def _canonical(name: str) -> Any:
@@ -127,6 +128,7 @@ def resolve_paused_look(get: Callable[[str], Any], *, theme: Any = None) -> Paus
         float_enabled=bool(stored("float_enabled")),
         float_speed=_int(stored("float_speed"), _canonical("float_speed"), FLOAT_STEP_MIN, FLOAT_STEP_MAX),
         float_trail=_int(stored("float_trail"), _canonical("float_trail"), FLOAT_STEP_MIN, FLOAT_STEP_MAX),
+        move_enabled=bool(stored("move_enabled")),
     )
 
 

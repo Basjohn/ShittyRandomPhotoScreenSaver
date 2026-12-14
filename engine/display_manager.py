@@ -4090,13 +4090,16 @@ class DisplayManager(QObject):
         self._project_paused_glow(0.0)
 
     def _paused_moves_wanted(self) -> bool:
-        """Move Every 10 Minutes is on (opt-in) and Float, which moves PAUSED already, is off."""
+        """Move Every 10 Minutes is on (opt-in) and Float, which moves PAUSED already, is off, both as the look reads
+        them (``resolve_paused_look``), so the moves and the scene's Float never disagree."""
         settings = self.settings_manager
         if settings is None:
             return False
+        from rendering.quick.paused_look import resolve_paused_look
+
         try:
-            return bool(settings.get_bool("accessibility.pause.move_enabled")) and not bool(
-                settings.get_bool("accessibility.pause.float_enabled"))
+            look = resolve_paused_look(settings.get)
+            return look.move_enabled and not look.float_enabled
         except Exception:
             return False
 

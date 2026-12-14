@@ -300,13 +300,14 @@ read of 11 Dec (file:line); recheck each before you build on it.
       move home first, and Float's tick waits for the centre, so nothing jumps.
     - Owner: the display manager, beside the glow's pulse. One single-shot deadline (`PAUSED_MOVE_INTERVAL_MS`, 10 min,
       the ThreadManager's generation-owned `single_shot`) is armed when the overlay is fully in, the move is on and
-      Float is off, and disarmed on the pause edge, the move or Float switched, the displays going off, and retirement.
-      Dark displays get no moves (audit, 14 Dec: the deadline used to fire and run a move nobody could see): the
-      power-off edge also ends a running move with PAUSED whole at the spot it reached, and the power-on edge arms a
-      fresh deadline. Due, one move runs on the start-up reveal's coordinator (`PAUSED_MOVE_MS`, 2.4 s, no delay):
-      opacity `(1 + cos 2 pi v) / 2`, the spot changed at the bottom of the dip, the next deadline armed when it ends.
-      The scene takes `pausedSpot` and `pausedIndicatorOpacity` (`QuickSceneController.set_paused_spot`) and places
-      PAUSED by its anchors' offsets.
+      Float is off (both read through the look's `resolve_paused_look`, the one reader of the PAUSED settings), and
+      disarmed on the pause edge, the move or Float switched, the displays going off, and retirement. Dark displays get
+      no moves (audit, 14 Dec: the deadline used to fire and run a move nobody could see): the power-off edge also ends
+      a running move with PAUSED whole at the spot it reached, and the power-on edge arms a fresh deadline. Due, one
+      move runs on the start-up reveal's coordinator (`PAUSED_MOVE_MS`, 2.4 s, no delay): opacity
+      `(1 + cos 2 pi v) / 2`, the spot changed at the bottom of the dip, the next deadline armed when it ends. The scene
+      takes `pausedSpot` and `pausedIndicatorOpacity` (`QuickSceneController.set_paused_spot`) and places PAUSED by its
+      anchors' offsets.
     - Cost: one timer wake every 10 minutes and 2.4 s of frames per move; nothing per frame in between, no thread, no
       polling, no change to any cadence.
     - Proof: `tests/test_paused_move.py` (the spots and the clamp, the deadline's arm and disarm, the dip without a cut,
