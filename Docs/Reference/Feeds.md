@@ -426,22 +426,27 @@ never by changing the card's identity.
 
 The runtime uses one `_FeedFamilyOwner` per active runtime generation (or helper-manager fallback in isolated tests).
 Retained cards hold lightweight leases. The whole family refreshes on one cadence, `widgets.feeds.refresh_minutes` (5 to
-1440, default 15), rather than a period per card. The owner keeps one earliest-due deadline across active sources, but
-**never pulls a source early to align it with another publisher**. Remote work is family-serialized: one source owns its
-HTTP refresh, isolated child-process document examination and optional artwork follow-on as one bundle, then a
-2.5-second event-driven cooldown separates the next source admission. This prevents simultaneous publisher refreshes
-from bunching into the old quarter-interval burst while successful completion timestamps naturally keep publishers
-phase-separated on later cycles. The parser process is a single lazy family resource, not another scheduler: it starts
-only on real remote document examination, admits one parse at a time, and is closed when the final active FEEDS lease
-becomes dormant/retired. A parser failure never falls back to the main-process parser. A source in persisted failure
-backoff remains an absolute floor. Manual refresh queues behind an occupied source bundle instead of bypassing the lane.
-Cache-first local publication reconstructs validated cached artwork bindings and does not construct network transport or
-parser machinery until refresh is actually due. Fetches run on the shared IO pool at LOW priority; serialization is
-admission policy, not a poll, recurring timer or sleep loop. Parsing/normalization is bounded to the rows a card can
-actually consume: CUSTOM and each NEWS provider use `max(12, item_limit)` rather than the historical fixed 40-item
-normalization ceiling. The owner deduplicates CUSTOM acquisition by endpoint fingerprint, so the same feed used on
-multiple displays or future CUSTOM slots shares last-good state and network cadence while each card keeps independent
-presentation settings.
+1440, default 15), rather than a period per card. The owner keeps one earliest-due deadline across active sources, and
+**each source refreshes on its own slot**: the family's active sources (sorted by cache key) divide the interval evenly
+on wall-clock time (about 64 s apart for 14 sources at 15 minutes; the slots survive a restart), and a source's next
+refresh is the first of its slots no sooner than one slot spacing (at most a quarter interval) before a full interval
+after its last success. A source never moves toward another publisher's time, only to its own slot. Remote work is
+family-serialized: one source owns its HTTP refresh, isolated child-process document examination and optional artwork
+follow-on as one bundle, then a 2.5-second event-driven cooldown separates the next source admission. This prevents
+simultaneous publisher refreshes from bunching into one burst. A source whose whole interval has passed (a resume, an
+old cache at start) is due at once, so a catch-up runs as one serialized train, and each source's next refresh then
+lands on its own slot: the train dissolves within one interval. (Before slots, the last success plus the interval kept
+14 sources in a 45-second train every 15 minutes: soak, 13 Dec.) The parser process is a single lazy family resource,
+not another scheduler: it starts only on real remote document examination, admits one parse at a time, and is closed
+when the final active FEEDS lease becomes dormant/retired. A parser failure never falls back to the main-process parser.
+A source in persisted failure backoff remains an absolute floor. Manual refresh queues behind an occupied source bundle
+instead of bypassing the lane. Cache-first local publication reconstructs validated cached artwork bindings and does not
+construct network transport or parser machinery until refresh is actually due. Fetches run on the shared IO pool at LOW
+priority; serialization is admission policy, not a poll, recurring timer or sleep loop. Parsing/normalization is bounded
+to the rows a card can actually consume: CUSTOM and each NEWS provider use `max(12, item_limit)` rather than the
+historical fixed 40-item normalization ceiling. The owner deduplicates CUSTOM acquisition by endpoint fingerprint, so
+the same feed used on multiple displays or future CUSTOM slots shares last-good state and network cadence while each
+card keeps independent presentation settings.
 
 Cadence is projected from **currently active** leases; retiring a short fast lease cannot permanently ratchet the shared
 source. An idle source releases its HTTP transport state while retaining the immutable accepted result. Reactivation
@@ -475,9 +480,10 @@ authority. QML owns no timer, network operation or remote image source.
 Deterministic root-cause coverage lives in `tests/test_feed_durable_runtime.py`: a spawned parser child must succeed
 even when the parent parser is poisoned, parser/examiner failure must retain last-good state, and a fresh `FeedSource`
 must restore cached rows plus their validated cached artwork with network construction forbidden.
-`tests/test_feed_runtime.py` additionally guards family staggering, the eight-source startup barrier and parser-process
-retirement when the final active FEEDS lease becomes dormant. These tests are the acceptance mechanism; no long soak or
-special build profile is required to prove the contracts.
+`tests/test_feed_runtime.py` additionally guards family staggering, the per-source slots after startup and after a
+catch-up, the eight-source startup barrier and parser-process retirement when the final active FEEDS lease becomes
+dormant. These tests are the acceptance mechanism; no long soak or special build profile is required to prove the
+contracts.
 
 The runtime admits every registered CUSTOM slot with event-driven optional local artwork. Source-specific in-flight
 cancellation/pruning is part of the shared family owner: the last active lease cancels that endpoint without disturbing

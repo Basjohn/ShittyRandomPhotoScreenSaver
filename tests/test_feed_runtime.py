@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.feeds.config import CustomFeedConfig
+from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, CustomFeedConfig
 from core.feeds.news import NewsFeedConfig
 from core.feeds.models import (
     FeedDocument,
@@ -685,8 +685,20 @@ class _FreshOnRefresh(_Source):
         return _result()
 
 
-def _batch_owner(monkeypatch, ages_s, *, backoff=None):
-    """One owner over cached sources last refreshed ``ages_s`` ago."""
+class _ClockedRefresh(_Source):
+    """Cached result first; every network refresh succeeds at the test's clock."""
+
+    def __init__(self, result, clock):
+        super().__init__(result)
+        self._clock = clock
+
+    def refresh(self, *, force=False):
+        self.refresh_calls += 1
+        return _result(self._clock())
+
+
+def _batch_owner(monkeypatch, ages_s, *, backoff=None, clock=None):
+    """One owner over cached sources last refreshed ``ages_s`` ago (refreshes stamped by ``clock`` when given)."""
     now = time.time()
     sources = {}
 
@@ -708,9 +720,9 @@ def _batch_owner(monkeypatch, ages_s, *, backoff=None):
                            backoff_until=now + backoff[index]),
                 changed=False,
             )
-        sources[host] = _FreshOnRefresh(cached)
+        sources[host] = _FreshOnRefresh(cached) if clock is None else _ClockedRefresh(cached, clock)
         config = CustomFeedConfig.from_mapping(
-            f"feeds_custom_{index + 1}",
+            f"feeds_custom_{index % len(CUSTOM_FEED_WIDGET_IDS) + 1}",   # slots repeat; the endpoint is the key
             {"enabled": True, "name": host, "feed_url": f"https://{host}/feed.xml"},
         )
         lease = FeedRuntimeLease(
@@ -727,32 +739,69 @@ def _batch_owner(monkeypatch, ages_s, *, backoff=None):
 
 
 def test_sources_due_close_together_are_not_pulled_into_one_burst(monkeypatch):
-    # 15 min cadence. Due in 300 s, 480 s and 800 s: when the first falls due,
-    # only that source is admitted. The old 25%-of-interval batch window would
-    # have pulled the second source 180 s early and made their HTTP/parse work
-    # collide every cycle.
-    owner, leases, sources, now = _batch_owner(monkeypatch, (600, 420, 100))
+    # 15 min cadence, three sources on their own slots (300 s apart). When the first falls due, only that source is
+    # admitted; the old 25%-of-interval batch window would have pulled the next one early and made their HTTP/parse
+    # work collide every cycle.
+    clock = [time.time()]
+    owner, leases, sources, now = _batch_owner(monkeypatch, (600, 420, 100), clock=lambda: clock[0])
     assert all(source.refresh_calls == 0 for source in sources.values())
-    first_due = min(state.due_at for state in owner._states.values())
-    owner._now = lambda: first_due
+    owner._now = lambda: clock[0]                  # a refresh succeeds at the owner's own time
+    order = sorted(owner._states.values(), key=lambda state: state.due_at)
+    dues = [state.due_at for state in order]
+    hosts = [state.spec.url.split("/")[2] for state in order]
+    calls = lambda: [sources[host].refresh_calls for host in hosts]
+    clock[0] = dues[0]
     owner._admit_due_work()
-    calls = [sources[f"s{i}.example"].refresh_calls for i in range(3)]
-    assert calls == [1, 0, 0]
+    assert calls() == [1, 0, 0]
 
     # The small family cooldown is event-driven through the existing
     # single-shot deadline. It must not turn into an early-admission window.
-    owner._now = lambda: first_due + feed_runtime._REMOTE_SOURCE_STAGGER_S
+    clock[0] = dues[0] + feed_runtime._REMOTE_SOURCE_STAGGER_S
     owner._admit_due_work()
-    assert [sources[f"s{i}.example"].refresh_calls for i in range(3)] == [1, 0, 0]
+    assert calls() == [1, 0, 0]
 
-    second_due = min(
-        state.due_at
-        for state in owner._states.values()
-        if state.spec.url.split("/")[2] == "s1.example"
-    )
-    owner._now = lambda: second_due
+    clock[0] = dues[1]
     owner._admit_due_work()
-    assert [sources[f"s{i}.example"].refresh_calls for i in range(3)] == [1, 1, 0]
+    assert calls() == [1, 1, 0]
+    for lease in leases:
+        lease.retire()
+
+
+def test_fourteen_sources_take_evenly_spread_slots_at_startup(monkeypatch):
+    # Soak 13 Dec: the last success plus the interval kept 14 sources in a 45-second train every 15 minutes. Cards bind
+    # one by one, and each activation re-spreads the slots, so a 5-minute-old cache lands every source on its own slot.
+    owner, leases, sources, now = _batch_owner(monkeypatch, (300.0,) * 14)
+    assert all(source.refresh_calls == 0 for source in sources.values())   # none due yet
+    spacing = 900.0 / 14
+    dues = sorted(state.due_at for state in owner._states.values())
+    assert all(abs((later - earlier) - spacing) < 1e-4 for earlier, later in zip(dues, dues[1:]))
+    floor = now - 300.0 + 900.0 - spacing          # never sooner than one spacing before a full interval
+    assert floor - 1e-4 <= dues[0] and dues[-1] < floor + 900.0
+    for lease in leases:
+        lease.retire()
+
+
+def test_a_catch_up_train_lands_each_source_on_its_own_slot(monkeypatch):
+    # After a resume every source is overdue: the catch-up still runs at once (serialized, one source per cooldown),
+    # and each refresh's own success puts that source on its slot, so the next cycle has no train.
+    clock = [time.time()]
+    owner, leases, sources, _ = _batch_owner(monkeypatch, (3 * 3600.0,) * 14, clock=lambda: clock[0])
+    owner._now = lambda: clock[0]
+    for _step in range(20):
+        if all(source.refresh_calls for source in sources.values()):
+            break
+        clock[0] += 3.0                            # each catch-up refresh is admitted once the cooldown passes
+        owner._admit_due_work()
+    assert all(source.refresh_calls == 1 for source in sources.values())
+    states = list(owner._states.values())
+    successes = sorted(state.last_result.health.last_success_at for state in states)
+    assert successes[-1] - successes[0] < 60.0     # the catch-up itself was one train
+    spacing = 900.0 / 14
+    dues = sorted(state.due_at for state in states)
+    assert all(later - earlier >= spacing - 1e-4 for earlier, later in zip(dues, dues[1:]))
+    for state in states:
+        success = state.last_result.health.last_success_at
+        assert success + 900.0 - spacing - 1e-4 <= state.due_at < success + 2 * 900.0
     for lease in leases:
         lease.retire()
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from threading import Event
+import math
 import time
 import weakref
 from typing import Any, Callable
@@ -128,6 +129,8 @@ class _FeedFamilyOwner:
         self._retired = False
         self._remote_bundle_key: str | None = None
         self._remote_not_before = 0.0
+        # The active sources' cache keys the slots were last spread over (``_respread_slots``).
+        self._slot_keys: tuple[str, ...] = ()
         # Startup is one family-wide presentation admission. Individual cards
         # must not arm body fades while serialized source/artwork jobs are still
         # arriving one after another. The barrier flips only when every active
@@ -304,6 +307,7 @@ class _FeedFamilyOwner:
         self._active.add(lease)
         state = self._state_for(lease)
         self._recompute_state_cadence(state)
+        self._respread_slots()
         if state.last_result is not None:
             lease._accept(state.last_result, from_cache=False)
         if not state.in_flight:
@@ -346,6 +350,7 @@ class _FeedFamilyOwner:
                     # bundle after its last consumer cancels the gate waiter.
                     self._finish_remote_bundle(state.spec.cache_key)
             self._recompute_state_cadence(state)
+            self._respread_slots()
             self._release_source_if_idle(state)
         if not self._active:
             self._cancel_deadline()
@@ -931,7 +936,12 @@ class _FeedFamilyOwner:
             return
         success = health.last_success_at
         if success is not None:
-            state.due_at = max(now, float(success) + state.refresh_minutes * 60.0)
+            if float(success) + state.refresh_minutes * 60.0 <= now:
+                # A whole interval has passed (a resume, an old cache at start): catch up at once. The refresh's
+                # own success then lands this source on its slot, so the catch-up train dissolves in one interval.
+                state.due_at = now
+            else:
+                state.due_at = max(now, self._slot_due(state, float(success)))
             return
         # Cache-first startup with no accepted snapshot must proceed directly to
         # one bounded network refresh. Real network/parse failures are persisted
@@ -940,14 +950,48 @@ class _FeedFamilyOwner:
         # refresh interval.
         state.due_at = now
 
+    def _respread_slots(self) -> None:
+        """Re-derive every settled active source's slot when the family's active sources change.
+
+        An activation edge only (startup binds cards one by one; Settings adds or removes sources), skipped when the
+        set of keys is unchanged. A source in flight takes its slot from its own result.
+        """
+        keys = tuple(sorted(state.spec.cache_key for state in self._states.values()
+                            if self._active_leases_for_state(state)))
+        if keys == self._slot_keys:
+            return
+        self._slot_keys = keys
+        for state in self._states.values():
+            if (state.last_result is not None and not state.in_flight
+                    and self._active_leases_for_state(state)):
+                self._update_due(state, state.last_result)
+
+    def _slot_due(self, state: _SourceState, success: float) -> float:
+        """The source's next refresh: the first of its own slots due about one interval after ``success``.
+
+        The family's active sources, sorted by cache key, divide the interval evenly on wall-clock time, so slots
+        survive a restart. The slot is the first one no sooner than one slot spacing (at most a quarter interval)
+        before a full interval after the success: an on-time refresh keeps its slot, and a late one (a catch-up
+        train) lands on its next slot rather than staying beside the others. Computed at a result or an activation edge.
+        """
+        interval = state.refresh_minutes * 60.0
+        own = state.spec.cache_key
+        keys = sorted({other.spec.cache_key for other in self._states.values()
+                       if self._active_leases_for_state(other)} | {own})
+        count = len(keys)
+        phase = keys.index(own) * interval / count
+        floor = success + interval - min(interval / count, interval / 4.0)
+        return phase + math.ceil((floor - phase) / interval) * interval
+
     def _admit_due_work(self) -> None:
         """Admit at most one due remote source bundle.
 
         Remote source work is intentionally family-serialized. Sources are
         never pulled early to align cadences; after one refresh (+ optional
         artwork) completes, a small single-shot cooldown separates the next
-        source.  Successful timestamps therefore remain naturally phase-shifted
-        rather than collapsing back into one 15-minute contention burst.
+        source. The cooldown alone would keep a train (each success one
+        cooldown after the last, so all due together again one interval on);
+        each source's own slot (``_slot_due``) is what spreads them.
         """
         if self._retired or self._remote_bundle_key is not None:
             return

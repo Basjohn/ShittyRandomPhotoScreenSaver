@@ -653,7 +653,8 @@ Current proven patterns are deliberately heterogeneous:
   rather than persisting article identities.
 - FEEDS NEWS (World, US, Politics, Gaming, Tech, Anime): each card is one ordinary lease per selected publisher on that
   same family owner, merged newest first; no NEWS scheduler or downloader. Every Feeds card shares one family refresh
-  cadence (`widgets.feeds.refresh_minutes`), and sources due close together share one wake-up.
+  cadence (`widgets.feeds.refresh_minutes`), and each source refreshes on its own slot of that interval, so publishers
+  never refresh as one train (`Docs/Reference/Feeds.md`).
 
 Do not create services/managers merely for naming symmetry.
 

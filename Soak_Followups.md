@@ -70,10 +70,10 @@ Feeds fetches one source at a time, 2.5 s apart, off the GUI thread. Each source
 its last, so all 14 stay in lockstep: a 45-second train every 15 minutes (03:45:40-03:46:28), and after a resume
 everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:03:35 was one of them).
 
-- [ ] **Each source keeps its own slot.** Slots spread across the interval (about 64 s apart for 14 sources at 15
-  minutes); a late refresh lands on its next slot, so a catch-up train dissolves within one interval. Same single
-  deadline, one request per feed per interval. Fix the comment at `widgets/feed_runtime.py:949`. Test: due times of
-  14 sources after startup and after a resume.
+- [~] **Each source keeps its own slot.** Landed 14 Dec (`Docs/Reference/Feeds.md`, the family cadence;
+  `_FeedFamilyOwner._slot_due`, re-spread at each activation edge). Tests:
+  `test_fourteen_sources_take_evenly_spread_slots_at_startup`,
+  `test_a_catch_up_train_lands_each_source_on_its_own_slot`. Awaiting the operator's acceptance; on it, this box leaves.
 - [ ] **One commit after a catch-up.** After a resume, cards commit once when the catch-up settles, as startup
   already does (`_maybe_complete_initial_admission`). Test: commit count after a resume.
 - [ ] **R-267's leftover.** No delegate shells for rows past a card's capacity (0.2-0.4 ms each). Test: the R-267
