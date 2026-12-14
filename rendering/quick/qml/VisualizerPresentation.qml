@@ -19,6 +19,8 @@ Item {
     signal appVolumeStepRequested(int direction)
     property bool cameraResetAvailable: false
     property bool studioGlyphAvailable: false
+    // Edit and direct gestures are refused (paused, or the displays off): the hover Edit glyphs and Rotate fade out.
+    property bool hoverEditHeld: false
     property bool contentRotateGlyphAvailable: false
     signal cameraResetRequested()
     // Expanded Visualizer (plan 01 §B1): offered for a capable mode outside Edit; the takeover coordinator
@@ -707,6 +709,7 @@ Item {
                 Repeater {
                     model: ["studio", "rotate"]
                     delegate: Rectangle {
+                        id: studioAction
                         required property string modelData
                         readonly property string actionKind: modelData
                         readonly property string tipText: actionKind === "studio"
@@ -722,14 +725,18 @@ Item {
                         color: cameraResetGlyph.color
                         border.width: cameraResetGlyph.border.width
                         border.color: cameraResetGlyph.border.color
-                        opacity: (visualizerPresentationRoot.alwaysShowGlyphs && cameraResetHover.hovered)
+                        // Rotate commits through a direct gesture, which is refused with Edit (paused, or the
+                        // displays off: DisplayManager._begin_quick_visualizer_gesture): it takes no click there and
+                        // fades out over the glyphs' own fade-out. Studio is neither and stays.
+                        readonly property bool held: actionKind === "rotate" && visualizerPresentationRoot.hoverEditHeld
+                        opacity: (visualizerPresentationRoot.alwaysShowGlyphs && cameraResetHover.hovered && !held)
                             ? 0.92 : 0.0
                         enabled: visible && visualizerPresentationRoot.volumeWheelEnabled
                             && visualizerPresentationRoot.widgetGlowAdmitted
                             && visualizerPresentationRoot.alwaysShowGlyphs
-                            && cameraResetHover.hovered && opacity > 0.05
+                            && cameraResetHover.hovered && !held && opacity > 0.05
                         Behavior on opacity {
-                            NumberAnimation { duration: cameraResetHover.hovered ? 700 : 1200;
+                            NumberAnimation { duration: cameraResetHover.hovered && !studioAction.held ? 700 : 1200;
                                               easing.type: Easing.InOutSine }
                         }
                         Canvas {
@@ -1078,6 +1085,7 @@ Item {
             objectName: "visualizerHoverEditGlyphs"
             anchors.fill: parent
             admitted: true
+            held: visualizerPresentationRoot.hoverEditHeld
             hovered: visualizerInteractionHover.hovered
             dwellLevel: visualizerGlyphReveal.level
             // The card's own glyph row is the owner of that corner: the common set keeps clear of what it occupies.

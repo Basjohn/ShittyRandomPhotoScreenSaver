@@ -72,6 +72,7 @@ def _fake_display_manager_class():
         clear_image_bans_requested = Signal()
         cycle_transition_requested = Signal()
         settings_requested = Signal()
+        minimize_requested = Signal()
         settings_target_requested = Signal(str)
         custom_layout_reload_requested = Signal(str, int, object)
         jedi_mode_requested = Signal(str, str)

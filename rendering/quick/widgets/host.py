@@ -637,6 +637,8 @@ class OrdinaryWidgetPresentationHost:
         self._ordinary_widgets_covered = False
         # The pause owner's paused state (step 13.3): the same suspension, with the lanes left drawn.
         self._ordinary_widgets_paused = False
+        # Paused or the displays off: Edit is refused, so the cards' hover Edit glyphs fade out (``set_hover_edit_held``).
+        self._hover_edit_held = False
         self._retired = False
 
     @property
@@ -888,6 +890,10 @@ class OrdinaryWidgetPresentationHost:
                 if item.property(name) is not None and not item.setProperty(name, bool(flag)):
                     item.deleteLater()
                     raise RuntimeError(f"ordinary glyph capability projection failed: {name}")
+        if item.property("hoverEditHeld") is not None and not item.setProperty(
+                "hoverEditHeld", bool(self._hover_edit_held)):
+            item.deleteLater()
+            raise RuntimeError("OverlayWidget.qml rejected hoverEditHeld projection")
         if not item.setProperty(
             "customLayoutInputBlocked", bool(self._custom_layout_input_blocked)
         ):
@@ -1156,6 +1162,19 @@ class OrdinaryWidgetPresentationHost:
         # Production crosses this seam with QuickInputState. Unknown test/tool
         # objects are left untouched rather than inventing a second state type.
         return input_state
+
+    def set_hover_edit_held(self, held: bool) -> bool:
+        """Fade the cards' hover Edit glyphs out while Edit is refused (paused, or the displays off), so none shows a
+        click that does nothing; a card adopted later inherits it. Returns whether anything changed."""
+
+        held = bool(held)
+        if self._retired or held == self._hover_edit_held:
+            return False
+        self._hover_edit_held = held
+        for widget in tuple(self._live):
+            if widget.is_qt_alive and widget.item.property("hoverEditHeld") is not None:
+                widget.item.setProperty("hoverEditHeld", held)
+        return True
 
     def set_custom_layout_input_blocked(self, blocked: bool) -> bool:
         """Suppress ordinary semantic input while CUSTOM Edit owns the pointer.

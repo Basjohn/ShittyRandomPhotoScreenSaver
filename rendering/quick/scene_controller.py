@@ -468,6 +468,8 @@ class QuickSceneController(QObject):
         # The pause owner's paused state on this display's widget work (``set_ordinary_widgets_paused``); kept here so a
         # host created after the edge starts paused.
         self._ordinary_widgets_paused = False
+        # Edit refused (paused, or the displays off): the hover Edit glyphs fade out (``set_hover_edit_held``).
+        self._hover_edit_held = False
         self._custom_layout_overlay: RetainedCustomLayoutOverlay | None = None
         self._custom_layout_guide_underlay: QQuickItem | None = None
         self._custom_layout_session: CustomLayoutSession | None = None
@@ -660,6 +662,8 @@ class QuickSceneController(QObject):
         self._ordinary_widget_host.set_surface_demand_listener(self._on_surface_demand_changed)
         if self._ordinary_widgets_paused:
             self._ordinary_widget_host.set_ordinary_widgets_paused(True)
+        if self._hover_edit_held:
+            self._ordinary_widget_host.set_hover_edit_held(True)
         window.bind_semantic_double_click_hit_test(
             self._semantic_double_click_hit_test
         )
@@ -2949,6 +2953,23 @@ class QuickSceneController(QObject):
             host.set_ordinary_widgets_paused(paused)
         return True
 
+    def set_hover_edit_held(self, held: bool) -> bool:
+        """Edit is refused (paused, or the displays off; ``DisplayManager._layout_edit_refused``): the cards' and the
+        Visualizer's hover Edit glyphs and the Visualizer's Rotate fade out, so none offers a click that does nothing.
+        A host or Visualizer bound later inherits it. Returns whether anything changed."""
+
+        held = bool(held)
+        if held == self._hover_edit_held:
+            return False
+        self._hover_edit_held = held
+        host = self._ordinary_widget_host
+        if host is not None:
+            host.set_hover_edit_held(held)
+        root = self._visualizer_root
+        if root is not None and _qobject_is_alive(root):
+            root.setProperty("hoverEditHeld", held)
+        return True
+
     @property
     def ordinary_widgets_paused(self) -> bool:
         return self._ordinary_widgets_paused
@@ -3486,6 +3507,7 @@ class QuickSceneController(QObject):
         root.setProperty("cameraResetAvailable", self._visualizer_camera_reset_available)
         root.setProperty("studioGlyphAvailable", self._visualizer_studio_glyph_available)
         root.setProperty("contentRotateGlyphAvailable", self._visualizer_content_rotate_glyph_available)
+        root.setProperty("hoverEditHeld", self._hover_edit_held)
         root.setProperty("displayTransferLeftAvailable", self._visualizer_display_transfer_available[0])
         root.setProperty("displayTransferRightAvailable", self._visualizer_display_transfer_available[1])
         root.setProperty("expandGlyphAvailable", self._visualizer_expand_glyph[0])

@@ -1,7 +1,8 @@
 """The overlay control glyphs (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 6, 7 and 11): the
-product's set drawn top right (the screensaver: Pause, Settings, Exit; the Dashboard adds Minimize), the theme role's
-colour, held back while the Settings session's pause holds and during Edit, each click on its existing route. Minimize
-hides the displays to the tray under the ``minimized`` reason; the tray's double click or Restore brings them back.
+product's set drawn top right (Pause, Settings, Exit on both products), the theme role's colour, held back while the
+Settings session's pause holds and during Edit, each click on its existing route. Minimize is parked, built but drawn
+by no product (``Docs/Future_Work/Minimize_Options.md``); its kept code (the engine's hide to the tray under the
+``minimized`` reason, the tray's double click and Restore) keeps its tests until the operator chooses an option.
 
 Driven on the real manager (its displays never shown); the clicks go through the scene's own lane text, lifted from
 ``DisplayScene.qml`` into a small window shown through keep_off_screen (never on screen)."""
@@ -14,8 +15,8 @@ from types import SimpleNamespace
 import pytest
 
 from engine.pause_owner import PAUSE_MINIMIZED, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseOwner
-from rendering.quick.overlay_controls import (CONTROL_TIPS, DASHBOARD_CONTROLS, SCREENSAVER_CONTROLS, controls_for_role,
-                                              glyph_px_for_height, resolve_overlay_controls_look)
+from rendering.quick.overlay_controls import (CONTROL_TIPS, DASHBOARD_CONTROLS, PARKED_CONTROLS, SCREENSAVER_CONTROLS,
+                                              controls_for_role, glyph_px_for_height, resolve_overlay_controls_look)
 from rendering.quick.state import QuickWindowPolicy, QuickWindowRole
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -36,9 +37,10 @@ def _owner(m):
 def test_the_set_is_the_products_and_the_size_scales_with_the_display():
     assert controls_for_role(QuickWindowRole.SCREENSAVER) == SCREENSAVER_CONTROLS == ("pause", "settings", "exit")
     for role in (QuickWindowRole.DASHBOARD_SPLASH, QuickWindowRole.DASHBOARD_TOOL):
-        assert controls_for_role(role) == DASHBOARD_CONTROLS == ("minimize", "pause", "settings", "exit")
+        assert controls_for_role(role) == DASHBOARD_CONTROLS == ("pause", "settings", "exit")   # Minimize parked
+    assert PARKED_CONTROLS == ("minimize",)
     assert (glyph_px_for_height(2160), glyph_px_for_height(1440), glyph_px_for_height(1080)) == (30, 20, 15)
-    assert set(CONTROL_TIPS) == set(DASHBOARD_CONTROLS)
+    assert set(CONTROL_TIPS) == set(DASHBOARD_CONTROLS) | set(PARKED_CONTROLS)
 
 
 def test_the_colour_is_the_themes_role_else_white(monkeypatch):
@@ -76,13 +78,13 @@ def test_every_display_draws_the_products_set_with_its_tips_and_the_roles_colour
         assert root.property("overlayControlsHeld") is False
 
 
-def test_the_dashboard_role_adds_minimize(frig, monkeypatch):
+def test_the_dashboard_role_draws_the_same_set_while_minimize_is_parked(frig, monkeypatch):
     m = frig
     monkeypatch.setattr(m.manager, "_quick_window_policy",
                         lambda: QuickWindowPolicy(role=QuickWindowRole.DASHBOARD_TOOL))
     for unit in m.manager.displays:
         m.manager._apply_quick_overlay_controls(unit)
-    assert {tuple(root.property("overlayControlIds")) for root in _roots(m)} == {DASHBOARD_CONTROLS}
+    assert {tuple(root.property("overlayControlIds")) for root in _roots(m)} == {("pause", "settings", "exit")}
 
 
 def test_the_settings_sessions_pause_holds_the_glyphs_back(frig):
@@ -129,14 +131,14 @@ def test_settings_and_exit_take_the_context_menus_own_route(frig, monkeypatch):
     assert routed == [(unit, "settings", ""), (unit, "exit", "")]
 
 
-def test_minimize_asks_the_engine_on_the_dashboard(frig, monkeypatch):
+def test_a_minimize_click_on_the_dashboard_reaches_nothing_while_parked(frig, monkeypatch):
     m = frig
     monkeypatch.setattr(m.manager, "_quick_window_policy",
                         lambda: QuickWindowPolicy(role=QuickWindowRole.DASHBOARD_TOOL))
     minimized = []
     m.manager.minimize_requested.connect(lambda: minimized.append(True))
     m.manager._route_overlay_control(m.manager.displays[0], "minimize")
-    assert minimized == [True]
+    assert minimized == [] and _owner(m).state.reasons == frozenset()
 
 
 def test_the_scenes_signal_reaches_the_route_through_the_live_unit(frig):
@@ -224,8 +226,22 @@ def _lane_text():
     return qml[qml.index(_LANE_START):qml.index(_LANE_END)]
 
 
+_MOUSE_AREA_BENEATH = "    MouseArea { anchors.fill: parent; onPressed: displayScene.below += 1 }      // a widget beneath\n"
+# The cards' own handler kind: a passive TapHandler, which an exclusive grab above must also keep from acting.
+_TAP_HANDLER_BENEATH = "    Item { anchors.fill: parent; TapHandler { onPressedChanged: if (pressed) displayScene.below += 1 } }\n"
+
+
 @pytest.fixture
 def lane_scene(qt_app):
+    yield from _lane(qt_app, _MOUSE_AREA_BENEATH)
+
+
+@pytest.fixture
+def lane_scene_tap(qt_app):
+    yield from _lane(qt_app, _TAP_HANDLER_BENEATH)
+
+
+def _lane(qt_app, beneath):
     """The lane (lifted from DisplayScene.qml) over a widget's MouseArea, in a window that is shown, exposed and fed real
     input but never appears on screen. The base URL is the scene's folder, so HoverGlyphReveal resolves as it does."""
     from PySide6.QtCore import QByteArray, QUrl
@@ -243,7 +259,7 @@ def lane_scene(qt_app):
               "    property bool overlayControlsHeld: false\n    property string clicked: \"\"\n    property int below: 0\n"
               "    signal overlayControlClicked(string controlId)\n"
               "    onOverlayControlClicked: function(controlId) { clicked += controlId + \" \" }\n"
-              "    MouseArea { anchors.fill: parent; onPressed: displayScene.below += 1 }      // a widget beneath\n"
+              + beneath +
               "    Item { id: customLayoutOverlay; objectName: \"customLayoutOverlay\"; property bool editActive: false }\n"
               + _lane_text() + "}\n")
     engine = QQmlEngine()
@@ -352,3 +368,187 @@ def test_the_lane_is_hosted_above_paused_below_the_menu_with_no_timer():
     assert "HoverGlyphReveal {" in lane
     qml = QML.read_text(encoding="utf-8")
     assert qml.index(_LANE_START) > qml.index('objectName: "settingsPausedOverlay"')   # a root sibling after PAUSED
+
+
+# ---------------------------------------------------------------------------------------------------- hover Edit glyphs
+#
+# Soak_Followups step 4's side defect: the hover Edit glyphs (close, restore, lock, the transfer arrows, the Visualizer's
+# Rotate) each open Edit, which is refused while paused or with the displays off, so they fade out there instead of
+# offering a click that does nothing.
+
+
+def _cards(unit):
+    host = unit.runtime.scene_controller._ordinary_widget_host
+    return [widget.item for widget in host._live if widget.is_qt_alive]
+
+
+def _held(m):
+    return ({unit.runtime.scene_controller._hover_edit_held for unit in m.manager.displays},
+            {bool(item.property("hoverEditHeld")) for unit in m.manager.displays for item in _cards(unit)})
+
+
+def test_a_pause_or_the_displays_off_hold_every_cards_hover_edit_glyphs(frig):
+    m = frig
+    assert any(_cards(unit) for unit in m.manager.displays)
+    assert _held(m) == ({False}, {False})
+    _owner(m).set_reason(PAUSE_USER, True)
+    assert _held(m) == ({True}, {True})
+    _owner(m).set_reason(PAUSE_USER, False)
+    assert _held(m) == ({False}, {False})
+    m.manager.set_display_power(False, generation=1)
+    assert _held(m) == ({True}, {True})
+    m.manager.set_display_power(True, generation=2)
+    assert _held(m) == ({False}, {False})
+
+
+@pytest.fixture
+def edit_glyphs(qt_app):
+    from PySide6.QtCore import QByteArray, QUrl
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+    engine = QQmlEngine()
+    component = QQmlComponent(engine)
+    component.setData(QByteArray(b"import QtQuick\nWidgetHoverEditGlyphs { width: 300; height: 200; admitted: true;"
+                                 b" hovered: true; canLock: true }\n"),
+                      QUrl.fromLocalFile(str(QML_DIR / "HeldTest.qml")))
+    item = component.create()
+    assert item is not None, [error.toString() for error in component.errors()]
+    try:
+        yield SimpleNamespace(app=qt_app, item=item)
+    finally:
+        item.deleteLater()
+
+
+def test_the_hold_fades_the_glyphs_out_and_refuses_their_click_at_once(edit_glyphs):
+    scene = edit_glyphs
+    _wait(scene.app, lambda: scene.item.property("opacity") >= 0.93, "the glyphs never faded in")
+    assert scene.item.property("enabled")
+    scene.item.setProperty("held", True)
+    assert not scene.item.property("enabled")                         # no click from the first frame
+    assert scene.item.property("visible") and scene.item.property("opacity") > 0.5   # a fade, never a vanish
+    _wait(scene.app, lambda: scene.item.property("opacity") <= 0.0, "the glyphs never faded out")
+    scene.item.setProperty("held", False)
+    _wait(scene.app, lambda: scene.item.property("opacity") >= 0.93, "the glyphs never came back")
+
+
+@pytest.mark.parametrize("gate", ["input", "held", "edit"])
+def test_a_gate_closing_under_a_resting_pointer_fades_the_lane_and_pins_nothing(lane_scene, gate):
+    """The 14 Dec audit's finding 9, probed: a glyph's MouseArea disabled under a resting pointer (Ctrl released, the cog
+    opening Settings, Edit opening) keeps Qt's containsMouse until the pointer next moves. That is harmless: the dwell
+    reads glyph hover only while the corner is hovered, so the lane still fades out, and the next move clears it."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+
+    scene = lane_scene
+    lane = _item(scene, "overlayControls")
+    reveal = _item(scene, "overlayControlsReveal")
+    QTest.mouseMove(scene.window, QPoint(790, 4))
+    QTest.mouseMove(scene.window, _centre(_item(scene, "overlayControl_settings")))
+    _wait(scene.app, lambda: lane.property("presence") >= 0.99, "the corner never revealed the glyphs")
+    _wait(scene.app, lambda: reveal.property("glyphHovered"), "no glyph hover")
+    _set_gate(scene, gate, closed=True)
+    _wait(scene.app, lambda: lane.property("presence") <= 0.0, "the lane stayed pinned under the resting pointer")
+    assert _item(scene, "overlayControlRow").property("opacity") == 0.0
+    QTest.mouseMove(scene.window, QPoint(400, 300))                   # away, then the gate reopens
+    scene.app.processEvents()
+    assert not reveal.property("glyphHovered")
+    _set_gate(scene, gate, closed=False)
+    QTest.mouseMove(scene.window, QPoint(790, 4))                     # the corner, off every glyph
+    _wait(scene.app, lambda: lane.property("presence") >= 0.99, "the corner never revealed the glyphs again")
+    assert not reveal.property("glyphHovered")
+
+
+def _set_gate(scene, gate, *, closed):
+    if gate == "input":
+        scene.root.setProperty("pausedInputAdmitted", not closed)
+    elif gate == "held":
+        scene.root.setProperty("overlayControlsHeld", closed)
+    else:
+        _item(scene, "customLayoutOverlay").setProperty("editActive", closed)
+    scene.app.processEvents()
+
+
+def test_a_tap_handler_beneath_never_acts_on_a_glyphs_click_and_takes_the_corner_when_the_gate_is_closed(lane_scene_tap):
+    scene = lane_scene_tap
+    _hover_then_click(scene, "overlayControl_exit")
+    assert scene.root.property("clicked").split() == ["exit"]
+    assert scene.root.property("below") == 0
+    _set_gate(scene, "input", closed=True)                            # the control: the handler does take a press
+    _hover_then_click(scene, "overlayControl_exit")
+    assert scene.root.property("clicked").split() == ["exit"]
+    assert scene.root.property("below") == 1
+
+
+def test_pause_and_resume_arm_the_shared_pointer_guard_at_the_click(frig, monkeypatch):
+    import rendering.runtime_input as runtime_input
+
+    armed = []
+    monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input",
+                        lambda ms, *, reason: armed.append((ms, reason)))
+    m = frig
+    m.manager._route_overlay_control(m.manager.displays[0], "pause")
+    m.manager._route_overlay_control(m.manager.displays[0], "pause")
+    assert armed == [(700, "overlay_control")] * 2
+
+
+def test_the_manager_draws_the_themes_own_colour(frig, monkeypatch):
+    import ui.widget_visual_roles as roles
+
+    m = frig
+    monkeypatch.setattr(roles, "resolve_widget_visual_color",
+                        lambda theme, role, fallback: SimpleNamespace(color=SimpleNamespace(as_tuple=lambda: (9, 8, 7, 200))))
+    for unit in m.manager.displays:
+        m.manager._apply_quick_overlay_controls(unit)
+    for root in _roots(m):
+        color = root.property("overlayControlColor")
+        assert (color.red(), color.green(), color.blue(), color.alpha()) == (9, 8, 7, 200)
+
+
+def test_a_card_admitted_while_paused_is_born_with_its_hover_edit_glyphs_held(frig):
+    from tests.test_settings_live_family_presence_l3a import _INSTANCE, _SWITCH, _bound, _close, _session
+    from tests.test_settings_live_family_presence_l3a import _start_without_the_instance
+
+    m = frig
+    _start_without_the_instance(m)
+    _owner(m).set_reason(PAUSE_USER, True)
+    _session(m, _SWITCH, True)
+    _close(m.rig)                                                     # the admission: the user pause still holds
+    assert PAUSE_USER in _owner(m).state.reasons
+    admitted = [presentation for presentation in _bound(m, _INSTANCE)]
+    assert admitted and all(presentation is not None for presentation in admitted)
+    assert all(presentation.item.property("hoverEditHeld") is True for presentation in admitted)
+
+
+@pytest.fixture
+def hidden_display(qt_app):
+    if qt_app.platformName().strip().lower() != "windows":
+        pytest.skip("the hidden production scene needs the Windows QPA GL")
+    from tools.expanded_visualizer_evidence import HiddenDisplayHost
+    from tests.test_visualizer_glyph_row import HEIGHT, WIDTH
+
+    host = HiddenDisplayHost(WIDTH, HEIGHT, dpr=1.0)
+    try:
+        yield host
+    finally:
+        host.close()
+
+
+def test_the_visualizer_bound_after_the_hold_takes_it_on_its_edit_glyphs_and_rotate_and_not_on_studio(hidden_display):
+    from tests.test_visualizer_glyph_row import _named, _offer, _ordinary
+
+    display = hidden_display
+    display.scene.set_hover_edit_held(True)                           # before the Visualizer binds: the bind stamps it
+    _ordinary(display)
+    _offer(display, reset=True, expand=True, studio=True, rotate=True)
+    assert display.scene._visualizer_root.property("hoverEditHeld") is True
+    assert _named(display, "visualizerRotateGlyph").property("held") is True
+    assert _named(display, "visualizerStudioGlyph").property("held") is False
+    assert _named(display, "visualizerHoverEditGlyphs").property("held") is True
+    display.scene.set_hover_edit_held(False)
+    assert _named(display, "visualizerRotateGlyph").property("held") is False
+    assert _named(display, "visualizerHoverEditGlyphs").property("held") is False
+    # Rotate's click gate (its hover cannot be driven in the hidden host, so its binding is read).
+    qml = (QML_DIR / "VisualizerPresentation.qml").read_text(encoding="utf-8")
+    assert "&& cameraResetHover.hovered && !held && opacity > 0.05" in qml
+    ordinary = (QML_DIR / "OverlayWidget.qml").read_text(encoding="utf-8")
+    assert "held: overlayWidget.hoverEditHeld" in ordinary[ordinary.index('objectName: "ordinaryHoverEditGlyphs"'):][:300]

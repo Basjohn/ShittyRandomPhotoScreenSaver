@@ -41,7 +41,8 @@ def test_lock_is_visible_on_hover_without_parent_selection():
 
 def test_shared_glyph_has_no_polling_and_edit_hide_wedge_stays_edit_only():
     glyph = source('rendering/quick/qml/WidgetHoverEditGlyphs.qml')
-    assert 'duration: chrome.hovered ? 700 : 1200' in glyph
+    # 700 ms in, 1200 ms out; a hold (Edit refused: paused or dark) fades out over the same 1200 ms.
+    assert 'duration: chrome.hovered && !chrome.held ? 700 : 1200' in glyph
     assert 'chrome.canLock' in glyph
     assert 'chrome.actionRequested(String(actionKind))' in glyph
     assert 'model: ["lock", "restore", "rotate", "close"]' in glyph

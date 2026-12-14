@@ -3,9 +3,10 @@ text glyphs in the display's top-right corner, revealed by hovering the corner.
 
 One owner resolves what a display draws:
 
-- the glyph set, which is the product's (selective drawing, operator 14 Dec): the screensaver draws Pause, Settings
-  and Exit; the Dashboard adds Minimize, the one product with a way back (the tray icon, made in Interaction Mode),
-  since the display windows have no taskbar entry. The scene draws the list it is given, so SMP can give its own;
+- the glyph set, which is the product's (selective drawing, operator 14 Dec): the screensaver and the Dashboard both
+  draw Pause, Settings and Exit. The scene draws the list it is given, so SMP can give its own. Minimize is parked,
+  built but drawn by no product (``Docs/Future_Work/Minimize_Options.md``): the hide to the tray it was built on
+  drops the display windows' scene graph, and the operator chooses among the options there once SMP needs it;
 - the look: the active Widget Theme's ``overlay.control.glyph`` colour (optional, so a theme that omits it keeps
   white), at the lane's opacity and size (decision 6: 0.6, 30 px on a 2160-pixel-high display, scaled with the
   display's height). Nothing edits those yet, so they are constants, not settings. The glyphs are vectors, since Jost
@@ -25,7 +26,11 @@ SETTINGS = "settings"
 EXIT = "exit"
 
 SCREENSAVER_CONTROLS: tuple[str, ...] = (PAUSE, SETTINGS, EXIT)
-DASHBOARD_CONTROLS: tuple[str, ...] = (MINIMIZE, PAUSE, SETTINGS, EXIT)
+#: The Dashboard drew Minimize first, as (MINIMIZE, PAUSE, SETTINGS, EXIT); parked (operator, 14 Dec: deferred until
+#: SMP needs it), so it draws the screensaver's set and no click reaches Minimize's route.
+DASHBOARD_CONTROLS: tuple[str, ...] = SCREENSAVER_CONTROLS
+#: Built, kept and drawn by no product until its architecture is chosen (``Docs/Future_Work/Minimize_Options.md``).
+PARKED_CONTROLS: tuple[str, ...] = (MINIMIZE,)
 
 #: Each glyph's tooltip, upper case like the hover edit glyphs'; the Pause glyph reads RESUME while a click resumes
 #: (the scene's own choice). Decision 14 renames PAUSE to "PAUSE DISPLAY" once SMP ships beside the saver; nothing

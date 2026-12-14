@@ -79,11 +79,13 @@ Item {
         delayedTipProgress = 0.0
     }
 
+    // Edit is refused (paused, or the displays off): the glyphs fade out, as on a hover's end, and take no click.
+    property bool held: false
     visible: admitted
-    enabled: visible && hovered && opacity > 0.05
-    opacity: admitted && hovered ? 0.94 : 0.0
+    enabled: visible && hovered && !held && opacity > 0.05
+    opacity: admitted && hovered && !held ? 0.94 : 0.0
     Behavior on opacity {
-        NumberAnimation { duration: chrome.hovered ? 700 : 1200; easing.type: Easing.InOutSine }
+        NumberAnimation { duration: chrome.hovered && !chrome.held ? 700 : 1200; easing.type: Easing.InOutSine }
     }
 
     // The lock is always present for a widget with editable child roles:

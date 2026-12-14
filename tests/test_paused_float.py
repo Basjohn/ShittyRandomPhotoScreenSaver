@@ -291,7 +291,8 @@ def test_one_native_tick_runs_only_while_float_is_on_and_paused_shows():
     """R-110: no QML animation, Behavior or Timer moves PAUSED. The one FrameAnimation runs with Float on and PAUSED
     showing, and is paused (no ticks) while the window is hidden or the console displays are off."""
     qml = QML.read_text(encoding="utf-8")
-    overlay = qml[qml.index("id: settingsPausedOverlay"):qml.index("id: perfHud")]
+    # PAUSED alone: the overlay control glyph lane (decision 7, its own animated sibling) follows it.
+    overlay = qml[qml.index("id: settingsPausedOverlay"):qml.index("// The overlay control glyphs (decision 7)")]
     block = qml[qml.index("id: pausedFloatAnimation"):]
     block = block[:block.index("\n    }\n")]
     running = re.search(r"running:(.*)", block).group(1)

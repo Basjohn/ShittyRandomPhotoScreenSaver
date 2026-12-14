@@ -100,7 +100,8 @@ class ScreensaverTrayIcon(QSystemTrayIcon):
             logger.debug("Failed to register tray icon with ResourceManager", exc_info=True)
 
     def set_restorable(self, restorable: bool) -> None:
-        """Show Restore while the displays are minimized (the ``minimized`` pause reason's edges)."""
+        """Show Restore while the displays are minimized (the ``minimized`` pause reason's edges). Parked with the
+        Minimize glyph (``Docs/Future_Work/Minimize_Options.md``): nothing sets the reason, so Restore stays hidden."""
         self._restore_action.setVisible(bool(restorable))
 
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:

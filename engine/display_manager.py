@@ -387,7 +387,9 @@ class DisplayManager(QObject):
     clear_image_bans_requested = Signal()  # explicit maintenance action
     cycle_transition_requested = Signal()  # C key - cycle transition mode
     settings_requested = Signal()  # context menu - open settings
-    minimize_requested = Signal()  # the overlay Minimize glyph: the engine hides the displays to the tray
+    # The overlay Minimize glyph: the engine hides the displays to the tray. Parked, drawn by no product
+    # (Docs/Future_Work/Minimize_Options.md).
+    minimize_requested = Signal()
     # Console display power defaults (on); __init__ and set_display_power own the instance values.
     _display_power_on = True
     _display_power_generation = 0
@@ -1766,6 +1768,7 @@ class DisplayManager(QObject):
         applied = [bool(controller.set_overlay_controls(
             controls_for_role(self._quick_window_policy().role), CONTROL_TIPS, resolve_overlay_controls_look(theme=theme)))]
         controller.set_overlay_controls_held(PAUSE_SETTINGS_SESSION in self._pause_state.reasons)
+        controller.set_hover_edit_held(self._layout_edit_refused())
         return applied
 
     def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
@@ -3865,6 +3868,7 @@ class DisplayManager(QObject):
             return 0
         if not on:
             self._close_edit_for_pause("displays off")       # before the park, as a pause's
+        self._project_hover_edit_held()
         changed = 0
         for unit in tuple(self.displays):
             if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
@@ -3952,8 +3956,9 @@ class DisplayManager(QObject):
         """An overlay control glyph's click (Pause_Controls_and_Hidden_Work decision 7). Settings and Exit are the
         context menu's own routes, its checks and pointer guard included. Pause toggles the ``user`` reason: while a click
         resumes (PAUSED's own answer, which the glyph shows as Resume) it is the one manual resume, otherwise it adds
-        ``user``. Minimize asks the engine to hide the displays to the tray. A glyph the product does not draw, or a late
-        click after the Settings session took over, changes nothing."""
+        ``user``. Minimize asks the engine to hide the displays to the tray; it is parked, drawn by no product
+        (``Docs/Future_Work/Minimize_Options.md``), so the set check refuses it. A glyph the product does not draw, or a
+        late click after the Settings session took over, changes nothing."""
         from rendering.quick.overlay_controls import EXIT, MINIMIZE, PAUSE, SETTINGS, controls_for_role
 
         control = str(control or "")
@@ -3993,6 +3998,16 @@ class DisplayManager(QObject):
             except Exception:
                 logger.debug("[PAUSE] Overlay glyph hold failed screen=%s", unit.screen_index, exc_info=True)
 
+    def _project_hover_edit_held(self) -> None:
+        """Edit refused (paused, or the displays off) fades the hover Edit glyphs out on every display (Soak_Followups
+        step 4's side defect: each opens Edit, so a click there did nothing). Each controller writes only a change."""
+        held = self._layout_edit_refused()
+        for unit in self._live_quick_units():
+            try:
+                unit.runtime.scene_controller.set_hover_edit_held(held)
+            except Exception:
+                logger.debug("[PAUSE] Hover Edit glyph hold failed screen=%s", unit.screen_index, exc_info=True)
+
     def _route_space(self, display: object) -> None:
         """Space (design decision 11): while a user or AUTO-PAUSE reason holds it resumes through the one owner call and
         is consumed; otherwise it is media Play/Pause. It never starts a pause and never clears Settings' pause."""
@@ -4025,6 +4040,7 @@ class DisplayManager(QObject):
         self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
         self._project_paused_resumable()    # every reason change, edge or not (Settings opened during a user pause)
         self._project_overlay_controls_held()
+        self._project_hover_edit_held()
         power = (state.display_power_on, state.display_power_generation)
         if previous is None and not state.display_power_on or previous is not None and power != (
                 previous.display_power_on, previous.display_power_generation):

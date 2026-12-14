@@ -51,6 +51,8 @@ Item {
     property bool widgetGlowAdmitted: false
     property bool alwaysShowGlyphs: true
     property bool hoverEditEligible: false
+    // Edit is refused (paused, or the displays off): the hover Edit glyphs fade out (host.set_hover_edit_held).
+    property bool hoverEditHeld: false
     property bool hoverRestoreEligible: false
     property bool hoverRotateEligible: false
     signal hoverEditGlyphRequested(string action)
@@ -394,6 +396,7 @@ Item {
                 objectName: "ordinaryHoverEditGlyphs"
                 anchors.fill: parent
                 admitted: true
+                held: overlayWidget.hoverEditHeld
                 hovered: interactionHover.hovered
                 dwellLevel: ordinaryGlyphReveal.level
                 canRestore: overlayWidget.hoverRestoreEligible

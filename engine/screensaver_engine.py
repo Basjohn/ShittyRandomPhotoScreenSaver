@@ -2476,7 +2476,9 @@ class ScreensaverEngine(QObject):
         )
 
     def _on_minimize_requested(self) -> None:
-        """The overlay Minimize glyph (Pause_Controls_and_Hidden_Work decision 7; only the Dashboard draws it): the
+        """The overlay Minimize glyph (Pause_Controls_and_Hidden_Work decision 7). Parked: no product draws it, so
+        nothing calls this (``Docs/Future_Work/Minimize_Options.md``: the hide below drops the windows' scene graph,
+        which the readiness owner reads as a failed start; the operator chooses among that file's options). The
         displays hide to the tray under the ``minimized`` pause reason. The pause comes first, so the Visualizer parks
         with its frame held before the windows hide. The tray's double click or Restore brings them back
         (``restore_from_minimized``)."""
@@ -2491,7 +2493,8 @@ class ScreensaverEngine(QObject):
 
     def restore_from_minimized(self) -> bool:
         """The tray's double click or Restore: the displays show again, then the ``minimized`` reason clears, so the
-        Visualizer's renewal fades in on visible windows. Returns whether the displays were minimized."""
+        Visualizer's renewal fades in on visible windows. Returns whether the displays were minimized. Parked with
+        Minimize (``Docs/Future_Work/Minimize_Options.md``): nothing sets the reason, so it returns False."""
         from engine.pause_owner import PAUSE_MINIMIZED
 
         if PAUSE_MINIMIZED not in self.pause_owner.reasons:
