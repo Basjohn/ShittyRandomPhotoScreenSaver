@@ -18,7 +18,7 @@ their independent visible projections.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 import threading
 import time
@@ -31,6 +31,7 @@ from core.gmail.gmail_preparation import (
     PreparedGmailStartup,
     load_gmail_startup_snapshot,
     reserve_gmail_cache_write,
+    touch_gmail_email_cache,
     write_gmail_email_cache,
 )
 from core.logging.logger import get_logger
@@ -42,7 +43,10 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.widget_capacity_policy import LIST_WIDGET_MAX_CAPACITY
 from core.threading.manager import ThreadManager
 from widgets.overlay_timers import OverlayTimerHandle, create_overlay_timer
-from widgets.service_widget_runtime import get_automatic_startup_refresh_decision
+from widgets.service_widget_runtime import (
+    SERVICE_STARTUP_CACHE_FRESH_WINDOW,
+    get_automatic_startup_refresh_decision,
+)
 
 logger = get_logger(__name__)
 
@@ -585,8 +589,14 @@ class _SharedGmailRuntimeOwner:
     def _complete_startup_refresh(self, cache_timestamp: datetime | None) -> None:
         if not automatic_service_updates_enabled():
             return
+        # Due means Gmail's own cadence: a cache younger than it is fresh, so a resume (each one re-activates) or a
+        # start refreshes only when a refresh fell due (Pause_Controls_and_Hidden_Work.md, families on the edge).
         decision = get_automatic_startup_refresh_decision(
-            cache_timestamp=cache_timestamp
+            cache_timestamp=cache_timestamp,
+            fresh_window=min(
+                SERVICE_STARTUP_CACHE_FRESH_WINDOW,
+                timedelta(minutes=max(1, int(self._config.refresh_minutes))),
+            ),
         )
         logger.info(
             "[CACHE][GMAIL] Startup refresh %s (%s%s)",
@@ -879,6 +889,9 @@ class _SharedGmailRuntimeOwner:
             logger.debug(
                 "[GMAIL] Fetched mail unchanged; skipping cache write and content repaint"
             )
+            # Still a fresh fetch: without this the cache's time never moved, so every start and every resume read a
+            # stale cache and fetched again (14 Dec log: 11 fetches in 19 min, none due).
+            self._touch_email_cache_deferred()
             self._publish("unchanged")
             return
 
@@ -948,6 +961,16 @@ class _SharedGmailRuntimeOwner:
     # ------------------------------------------------------------------
     # Cache persistence / notification / actions
     # ------------------------------------------------------------------
+    def _touch_email_cache_deferred(self) -> None:
+        if self._thread_manager is None:
+            return
+        try:
+            self._thread_manager.submit_io_task(
+                touch_gmail_email_cache, self._config.cache_path, category="gmail_cache_touch"
+            )
+        except Exception as exc:
+            logger.warning("[GMAIL] Cache freshness dispatch failed: %s", exc)
+
     def _write_email_cache_deferred(
         self, emails: tuple[EmailMetadata, ...]
     ) -> None:

@@ -6,6 +6,7 @@ import hashlib
 import math
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -99,6 +100,32 @@ def steam_app_artwork_variant_order(artwork_shape: str) -> tuple[str, str]:
     return primary, fallback
 
 
+# A complete artwork miss (the CDN's 404, the wide header's 404, and a Store answer without the shape) is remembered
+# per cache and URL for this long, so a provider's retries and each activation stop asking again (14 Dec log: one
+# portrait 404 and its Store lookup five times in three minutes, with Achievement Pulse's backoff retries). A network
+# error is never remembered.
+_ARTWORK_MISS_RETRY_S = 6 * 3600.0
+_ARTWORK_MISSES: dict[tuple[str, str], float] = {}
+_ARTWORK_MISSES_LOCK = threading.Lock()
+
+
+def _artwork_miss_remembered(cache_dir: Path, url: str) -> bool:
+    key = (str(cache_dir), url)
+    with _ARTWORK_MISSES_LOCK:
+        missed_at = _ARTWORK_MISSES.get(key)
+        if missed_at is None:
+            return False
+        if time.monotonic() - missed_at < _ARTWORK_MISS_RETRY_S:
+            return True
+        del _ARTWORK_MISSES[key]
+        return False
+
+
+def _remember_artwork_miss(cache_dir: Path, url: str) -> None:
+    with _ARTWORK_MISSES_LOCK:
+        _ARTWORK_MISSES[(str(cache_dir), url)] = time.monotonic()
+
+
 def _steam_wide_header_fallback_url(appid: int) -> str:
     return f"https://cdn.akamai.steamstatic.com/steam/apps/{max(1, int(appid))}/header.jpg"
 
@@ -170,12 +197,15 @@ def fetch_steam_app_artwork(
             path=cached, bytes_written=cached.stat().st_size,
             image_kind=cached.suffix.lstrip("."),
         )
+    if _artwork_miss_remembered(cache_dir, url):
+        return SteamResult(status=SteamResultStatus.NOT_FOUND, message="Steam asset was not found.", http_status=404)
     selected_fetcher = fetcher or _default_fetch_asset
     primary = fetch_and_cache_asset(
         cache_dir=cache_dir, url=url, fetcher=selected_fetcher,
     )
     if isinstance(primary, SteamAssetRecord):
         return primary
+    header_missing = True
     if _normalize_steam_app_artwork_shape(artwork_shape) == "wide":
         # Hero is not available for every game. One bounded same-shape fallback,
         # never tied to size/Save/drag, keeps older titles working without switching
@@ -185,13 +215,19 @@ def fetch_steam_app_artwork(
         )
         if isinstance(fallback, SteamAssetRecord):
             return fallback
+        header_missing = fallback.status is SteamResultStatus.NOT_FOUND
     if primary.status is not SteamResultStatus.NOT_FOUND or (fetcher is not None and store_items_fetcher is None):
         return primary
     store = _fetch_store_item_artwork(
         cache_dir=cache_dir, appid=appid, artwork_shape=artwork_shape, canonical_url=url,
         fetcher=selected_fetcher, store_items_fetcher=store_items_fetcher or _default_fetch_store_items,
     )
-    return store if isinstance(store, SteamAssetRecord) else primary
+    if isinstance(store, SteamAssetRecord):
+        return store
+    # Only a CDN 404 reaches the Store, so the miss is complete when the wide header and the Store agree.
+    if header_missing and store.status is SteamResultStatus.NOT_FOUND:
+        _remember_artwork_miss(cache_dir, url)
+    return primary
 
 
 def _store_item_asset_urls(payload: object, appid: int, artwork_shape: str) -> tuple[str, ...]:

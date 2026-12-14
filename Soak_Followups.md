@@ -368,8 +368,16 @@ paused.
      testing. The less machinery working while a pause is going on is generally the better to make it close to a real
      pause. The goal is economical efficiency while paused, no added poison/latency and smooth accurate return." Order:
      (1), (3), (2), then (5)'s duplicate refresh. Start points: Gmail logs `[GMAIL] Loaded N cached emails`
-     (`widgets/gmail_runtime.py` 562) before each fetch; its `refresh` is at 624 and 1432; find which resume edge calls
-     it and gate it on due. (1) Gmail fetches on every resume (11 times, 4.5-6 s each, none due at its 300 s cadence;
+     (`widgets/gmail_runtime.py` 562) before each fetch; its `refresh` is at 624 and 1432; Root cause (lead, 14 Dec): an
+     unchanged fetch skipped the cache write (`_commit_fetch`), and Gmail dates its cache by the file's modified time
+     (`core/gmail/gmail_preparation.py` 162), so the cache stayed 28 h old and every activation (start and each resume)
+     fetched; built: an unchanged fetch touches the cache's time on the I/O thread (`touch_gmail_email_cache`). Gmail's
+     activation also counts due by its own cadence (5 min, capped at the shared 15 min window). Steam: Achievement Pulse
+     asked for one game's missing portrait (a CDN 404 and a Store lookup) on every backoff retry and activation; built:
+     a complete artwork miss is remembered per cache and URL for 6 h (`core/steam/assets.py`), network errors never.
+     Tests: `tests/test_gmail_resume_freshness.py` (5), `tests/test_steam_artwork_miss_memo.py` (7); 9 negative controls
+     caught. Reddit checked: its reservoir merge always writes (`core/reddit_preparation.py` 374-375) and it fetched on
+     no resume. (1) [~] built: Gmail fetches on every resume (11 times, 4.5-6 s each, none due at its 300 s cadence;
      section 5 of the pause design says a resume refreshes once only when one fell due), and Steam retries the same
      failing asset around resumes (`widgets/gmail_runtime.py`, the Steam asset path). (2) After each Settings close the
      held frame draws through the 800 ms fade, then the Visualizer draws nothing for 0.4-0.56 s before the renewed

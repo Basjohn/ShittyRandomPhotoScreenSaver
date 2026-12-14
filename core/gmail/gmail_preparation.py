@@ -176,6 +176,19 @@ def load_gmail_startup_snapshot(
         return PreparedGmailStartup(emails, cache_timestamp, "fresh")
 
 
+def touch_gmail_email_cache(cache_path: Path) -> None:
+    """An unchanged fetch is still a fresh one: advance the cache file's modified time, which is its freshness at the
+    next activation (``load_gmail_startup_snapshot`` reads ``st_mtime``), without rewriting its content. Callers own an I/O
+    thread. A missing file stays missing (the next changed fetch writes it)."""
+    path = Path(cache_path)
+    with _cache_lock(path):
+        try:
+            if path.exists():
+                os.utime(path, None)
+        except OSError as exc:
+            logger.warning("[GMAIL] Failed to touch cache: %s", exc)
+
+
 def write_gmail_email_cache(
     cache_path: Path,
     emails: Iterable[EmailMetadata],
