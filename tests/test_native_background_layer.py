@@ -342,6 +342,54 @@ def test_a_run_is_drawn_by_the_core_from_its_own_pack_and_the_python_renderers_v
     assert made.ticks == 1
 
 
+def _given_frames(made, calls, now, run, hz=165.0):
+    """Tick the run's clock at ``hz`` over its whole length: (frames given, the largest gap at any tick between the
+    progress the frame shown was given and the clock's own)."""
+    shown, worst, given = 0.0, 0.0, 0                             # the run's first frame (its start) was given
+    for k in range(1, int((run.end_ns - run.start_ns) / 1e9 * hz)):
+        now["ns"] = run.start_ns + int(k * 1e9 / hz)
+        del calls[:]
+        made.tick()
+        settings = [c[1] for c in calls if c[0] == "settings"]
+        if settings:
+            assert ("update",) in calls                           # a frame is asked only with new settings
+            shown, given = settings[-1]["u_progress"], given + 1
+        else:
+            assert ("update",) not in calls                       # no frame asked: Qt draws nothing new
+        worst = max(worst, abs(shown - run.sample(now["ns"]).eased_progress))
+    return given, worst
+
+
+def test_the_imposed_crossfade_is_given_a_frame_only_once_its_blend_moved_half_a_level(clocked_layer):
+    # Operator, 14 Dec: "see if we can cut those crossfades during pause ... lower their costs without making them
+    # jarring". The paused (or covered) display's Crossfade draws a frame per half 8-bit level of blend, not per refresh.
+    from rendering.quick.transitions.request_resolution import IMPOSED_CROSSFADE_FRAME_STEP
+    from rendering.quick.transitions.state import TransitionRun
+    from tools.transition_contact_sheet import production_transition_spec
+
+    made, _mode, calls, _window, now = clocked_layer
+    source, destination = _image("a", value=40), _image("b", value=200)
+    made.present(source)
+    results = {}
+    for run_id, imposed in ((1, True), (2, False)):
+        spec = production_transition_spec("crossfade", 8000)
+        spec = spec.as_crossfade() if imposed else spec
+        assert spec.frame_step == (IMPOSED_CROSSFADE_FRAME_STEP if imposed else 0.0)
+        request = spec.build_request(runtime_generation=0, source_image=source, destination_image=destination)
+        assert request.frame_step == spec.frame_step
+        now["ns"] = 1_000
+        run = TransitionRun.start(run_id=run_id, request=request, start_ns=1_000)
+        made.transition(run)
+        results[imposed] = _given_frames(made, calls, now, run)
+        made.transition(None)
+    ticks = int(8.0 * 165) - 1
+    given, worst = results[True]
+    assert given <= 520 and given < 0.4 * ticks                   # about one frame per half level, not per refresh
+    assert worst < IMPOSED_CROSSFADE_FRAME_STEP                   # every frame shown is within half a level of the ideal
+    # Negative control: a Crossfade the operator chose (no frame step) is given every frame of the display's rate.
+    assert results[False] == (ticks, 0.0)
+
+
 def test_a_run_writes_its_window_to_the_frame_trace_only_when_a_trace_is_admitted(clocked_layer):
     """The live check's transition session cuts a native run's window from these records (the Python background node's
     never carry it): a tick at the run's start and at each frame, and one end record, each with the run's id."""

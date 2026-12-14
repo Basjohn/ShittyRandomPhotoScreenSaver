@@ -551,6 +551,7 @@ class NativeBackgroundLayer:
         self.runs = 0                    # runs the core drew
         self._waiting_kept_seen = 0      # the core's waiting_kept at the last traced run's end (--frame-trace only)
         self.ticks = 0                   # frames of a run given their progress
+        self._given_progress = -1.0      # the eased progress of the run's last frame given (its frame_step's gate)
         self._settings: dict | None = None
         self._placed: tuple | None = None
         self._shown = False
@@ -817,9 +818,14 @@ class NativeBackgroundLayer:
             ratio = (dpr, dpr)
         return max(1, round(width * ratio[0])), max(1, round(height * ratio[1]))
 
-    def _frame_settings(self) -> dict:
+    def _sample(self) -> Any:
         # N5.2g: a run whose fields committed late samples its effect from their commit (the clock offset; 0 else).
-        sample = self._run.sample(self._clock_ns() - self._clock_offset_ns)
+        return self._run.sample(self._clock_ns() - self._clock_offset_ns)
+
+    def _frame_settings(self, sample: Any = None) -> dict:
+        if sample is None:
+            sample = self._sample()
+        self._given_progress = float(sample.eased_progress)
         logical = (float(self._item.width()), float(self._item.height()))
         window = self._item.window()
         ratio = float(window.effectiveDevicePixelRatio()) if window is not None else 1.0
@@ -834,7 +840,12 @@ class NativeBackgroundLayer:
             if self._scene is not None:
                 self._scene_frame()                               # N5.2c
             elif not self._fields_pending:
-                self._mode.settings(self._frame_settings())
+                sample = self._sample()
+                step = self._run.request.frame_step
+                if (step > 0.0 and not sample.complete
+                        and abs(float(sample.eased_progress) - self._given_progress) < step):
+                    return    # the imposed Crossfade moved under half a level: this frame would look the same
+                self._mode.settings(self._frame_settings(sample))
             # N5.2g: while the fields are pending the old picture stays; the frame asked below lets the core see their
             # job's deadline.
             self._mode.update()

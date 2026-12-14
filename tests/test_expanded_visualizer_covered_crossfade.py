@@ -23,7 +23,7 @@ from engine.pause_owner import PauseState
 from rendering.display_modes import DisplayMode
 from rendering.quick.display_image_route import presentation_image_from_processed_qimage
 from rendering.quick.display_processing import DisplayProcessingDescriptor
-from rendering.quick.transitions.request_resolution import RandomTransitionSelection
+from rendering.quick.transitions.request_resolution import IMPOSED_CROSSFADE_FRAME_STEP, RandomTransitionSelection
 from rendering.transition_registry import get_transition_descriptor
 from tests._display_manager_doubles import display_runtime_double, display_unit_double, quick_display_identity
 
@@ -148,6 +148,7 @@ def test_the_covered_display_crossfades_with_the_batchs_own_timing_and_the_other
         run, plain = covered[1], control[1]
         assert plain.transition_id == _EFFECT and plain.parameters
         assert run.transition_id == "crossfade" and run.direction is None and run.parameters == ()
+        assert (run.frame_step, plain.frame_step) == (IMPOSED_CROSSFADE_FRAME_STEP, 0.0)   # a frame per half level
         assert run.duration_ms == plain.duration_ms
         assert (run.requested_name, run.selected_from_random, run.runtime_generation) == (
             plain.requested_name, plain.selected_from_random, plain.runtime_generation)
@@ -354,6 +355,7 @@ def test_while_paused_every_display_crossfades_with_the_batchs_own_timing(host_f
         assert {request.transition_id for request in control.values()} == {_EFFECT}
         for screen, run in paused.items():
             assert run.transition_id == "crossfade" and run.parameters == ()
+            assert run.frame_step == IMPOSED_CROSSFADE_FRAME_STEP and control[screen].frame_step == 0.0
             assert run.duration_ms == control[screen].duration_ms
     assert host.manager.crossfade_screens() == frozenset()
 

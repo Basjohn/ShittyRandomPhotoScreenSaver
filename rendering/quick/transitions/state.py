@@ -75,6 +75,9 @@ class TransitionRequest:
     parameters: TransitionParameters
     source_image: PresentationImage
     destination_image: PresentationImage
+    # The least eased progress between two frames given to the run; 0 gives every frame. Only the Crossfade the pause
+    # or the cover imposes sets it (``IMPOSED_CROSSFADE_FRAME_STEP``): a frame its blend moved less would look the same.
+    frame_step: float = 0.0
     easing_curve: EasingCurve = field(init=False)
 
     def __post_init__(self) -> None:
@@ -103,6 +106,10 @@ class TransitionRequest:
             str(self.requested_name or descriptor.setting_name),
         )
         object.__setattr__(self, "duration_ms", duration_ms)
+        frame_step = float(self.frame_step)
+        if not 0.0 <= frame_step < 1.0:
+            raise ValueError("transition frame step must be in [0, 1)")
+        object.__setattr__(self, "frame_step", frame_step)
         object.__setattr__(
             self,
             "selected_from_random",

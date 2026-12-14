@@ -59,6 +59,13 @@ class RandomTransitionSelection:
     direction: str | None = None
 
 
+#: The Crossfade the pause or the Expanded Visualizer's cover imposes is given a frame only once its blend has moved
+#: half an 8-bit level (operator, 14 Dec: "lower their costs without making them jarring"). Every frame shown is then
+#: within half a level of the frame the display's rate would draw, so it looks the same; a 6-9 s paused fade draws a
+#: few hundred frames, not one per refresh. The clock and the cadence are untouched (the run's end is exact).
+IMPOSED_CROSSFADE_FRAME_STEP = 1.0 / 510.0
+
+
 @dataclass(frozen=True, slots=True)
 class ResolvedQuickTransitionSpec:
     """Display-independent transition intent shared by one image batch; each display runs ``for_display``'s copy."""
@@ -69,6 +76,7 @@ class ResolvedQuickTransitionSpec:
     duration_ms: int
     direction: object
     parameters: TransitionParameters
+    frame_step: float = 0.0
 
     @property
     def has_run_seed(self) -> bool:
@@ -86,11 +94,14 @@ class ResolvedQuickTransitionSpec:
 
     def as_crossfade(self) -> "ResolvedQuickTransitionSpec":
         """This batch's run as a Crossfade: the batch's own duration, requested name and Random record, no direction
-        or effect parameters. The run of the display under the Expanded Visualizer (plan 01 E0, option C)."""
+        or effect parameters, given a frame each ``IMPOSED_CROSSFADE_FRAME_STEP`` of its blend. The run of the display
+        under the Expanded Visualizer (plan 01 E0, option C) and of every display while paused (step 13.3)."""
 
-        if self.transition_id == "crossfade" and self.direction is None and not self.parameters:
+        if (self.transition_id == "crossfade" and self.direction is None and not self.parameters
+                and self.frame_step == IMPOSED_CROSSFADE_FRAME_STEP):
             return self
-        return replace(self, transition_id="crossfade", direction=None, parameters=())
+        return replace(self, transition_id="crossfade", direction=None, parameters=(),
+                       frame_step=IMPOSED_CROSSFADE_FRAME_STEP)
 
     def build_request(
         self,
@@ -109,6 +120,7 @@ class ResolvedQuickTransitionSpec:
             parameters=self.parameters,
             source_image=source_image,
             destination_image=destination_image,
+            frame_step=self.frame_step,
         )
 
 
