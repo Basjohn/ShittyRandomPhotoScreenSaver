@@ -408,6 +408,12 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
     manager.displays = [display, second_host]
     manager._retired = False
     manager._display_power_on = True
+    from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
+
+    # A pause edge closes an open Edit first (``_close_edit_for_pause``): a real owner with no session open.
+    manager._quick_custom_layout_owner = QuickCustomLayoutOwner(
+        settings_manager=None, participants_provider=lambda: (), visualizer_provider=lambda: (None, None),
+        reload_request=lambda _kind: None)
     manager._refresh_all_quick_context_menus = lambda: None
     manager._refresh_quick_visualizer_transfer_glyphs = lambda: None
     manager._quick_scene_view_gesture = None
@@ -435,6 +441,12 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
     manager.displays = [display]
     manager._retired = False
     manager._display_power_on = True
+    from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
+
+    # A pause edge closes an open Edit first (``_close_edit_for_pause``): a real owner with no session open.
+    manager._quick_custom_layout_owner = QuickCustomLayoutOwner(
+        settings_manager=None, participants_provider=lambda: (), visualizer_provider=lambda: (None, None),
+        reload_request=lambda _kind: None)
     manager._refresh_all_quick_context_menus = lambda: None
     manager._refresh_quick_visualizer_transfer_glyphs = lambda: None
     manager._quick_scene_view_gesture = None

@@ -12,7 +12,7 @@
 **Checklist**
 
 - [ ] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions
-      6-8).**
+      6-8). Promoted 14 Dec into `Soak_Followups.md`'s 6B-1 plan box, step 7c (operator).**
   - The glyphs: four borderless text glyphs top right, Minimize, Pause (Resume while paused), the Settings cog and
     Exit (X), each with a tooltip and acting through the one pause owner (step 13). Resume is `PauseOwner.manual_resume`
     (13.6, landed): user and auto reasons only, never the Settings pause (pause design decision 11).

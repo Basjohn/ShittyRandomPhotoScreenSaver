@@ -10,6 +10,12 @@ from tests.test_qtquick_custom_layout_owner import _configure_visualizer, _LiveC
 
 
 def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> None:
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    # Isolation: an earlier test's retired display windows may still await their deferred deletion, and the shared
+    # QScreen wrapper is a Shiboken child of any window whose screen() Python read, so that deletion would invalidate
+    # the wrapper protected below (Soak_Followups.md, the QScreen wrapper side defect). Flush them before taking it.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     screen = qt_app.primaryScreen()
     assert screen is not None
     factory = QuickSceneFactory()
