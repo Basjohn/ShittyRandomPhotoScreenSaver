@@ -122,6 +122,14 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   - `f2273c8eb` edited 8 shipped Bubble presets for `tests/test_visualizer_preset_repair_preserves_shape.py`, which
     still reads shipped presets (lines 78-121, `_first_curated`): give it a synthetic fixture (presets are mutable).
   - `pointer_moved` calls `note_move` (a clock read) on every pointer move even with AUTO-PAUSE off (pre-existing).
+- [ ] **The audit's second pass (`f34ca834b`, `f43796500`: no defects; 94 focused tests passed).**
+  - A sixth gate line, `[REFRESH_GATE] transition_deferred` (`engine/screensaver_engine.py`, about 1834), is still
+    INFO, so Feeds.md's "the gate's lines are DEBUG" is not yet true: make it DEBUG.
+  - `FeedPresentation.qml`: both `contentAdmitted` still test `viewMode` (dead now that the hidden Repeater has no
+    model), and the List comment still mentions "the hidden Grid's twin": delete the guards, reword the comment.
+  - `_log_refresh` runs after `_complete`'s `try/finally`: a snapshot without a document would raise a traceback
+    (admission is still released). Guard it.
+  - A live view switch under the pointer can leave the pointing hand until the next move (low).
 
 - [ ] Handled conditions are not ERROR: `[QUICK_SCREEN_BINDING_LOST]` (`rendering/quick/window.py:949`) and the
   retired-runtime prefetch rejection go to WARNING or INFO.
