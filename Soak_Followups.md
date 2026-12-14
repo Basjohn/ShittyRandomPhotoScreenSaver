@@ -338,6 +338,16 @@ paused.
      (`Docs/Tasks/QoL.md`, promoted here; design decisions 6-8 and 11): Minimize, Pause, Settings and Exit top right.
      Pause toggles the `user` reason (decision 7); while paused it shows Resume, which is `PauseOwner.manual_resume`
      (the user and every auto reason, never the Settings pause, decision 11). The hover Edit glyphs' dead click while
-     paused or dark (step 4's side defect) is settled in the same glyph work. d. Mode and preset requests refused while
-     paused: investigate whether they should wait for the renewal. e. Hidden D1 runs over all of it (step 6's list),
-     with the cold helper start measured against the 6 s recovery deadline; then a second audit and push.
+     paused or dark (step 4's side defect) is settled in the same glyph work. Resume here (14 Dec, 7a, 7b and the audit
+     fixes pushed: `386832214`, `5972822bd`): read decisions 6, 7, 11 and 17 only. The route copies decision 17's PAUSED
+     click (a scene signal through `live_unit_route` to a manager handler that asks the pause owner again; the widgets'
+     input gate in the scene controller's `apply_input_state`; `tests/test_paused_click_resume.py` is the test pattern,
+     a real QTest click through `keep_off_screen`). The lane is a root sibling at z 260 hosted like the OSD (outside the
+     Expanded cover, not pixel-shifted), a passive `HoverHandler` region with a slow opacity Behavior, no timer; theme
+     roles `overlay.control.glyph` and `overlay.control.button` in the Widget Theme spec first. Check the `minimized`
+     reason exists before wiring Minimize. Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact
+     sheet of the corner on the operator's wallpapers, dark and bright. d. Mode and preset requests refused while
+     paused: investigate whether they should wait for the renewal; with them a preset request caught by a pause in its
+     `fading_out` (dropped, as at a failure) and the view controls while paused (the scene-view pan and scroll, the
+     orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against the 6 s
+     recovery deadline; then a second audit and push.
