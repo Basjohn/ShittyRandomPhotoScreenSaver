@@ -455,7 +455,11 @@ Cadence is projected from **currently active** leases; retiring a short fast lea
 source. An idle source releases its HTTP transport state while retaining the immutable accepted result. Reactivation
 before the next due time reuses that result without rereading disk merely to recreate source state. Cache-only admission
 is first; a fresh cache schedules the future due deadline without importing/constructing the HTTP stack, while an empty
-cache proceeds to one bounded refresh. Persisted backoff owns subsequent failure timing.
+cache proceeds to one bounded refresh. Persisted backoff owns subsequent failure timing. Each network refresh logs one
+INFO line, `[FEEDS] Refresh source=... status=... new=... stories=... publish_ms=...`: the source is its NEWS provider
+id or its CUSTOM card slots (never a URL or cache key), `new` counts stories the last accepted result did not have, and
+`publish_ms` is its GUI-thread delivery. The refresh gate's own lines (`[REFRESH_GATE]`, which name only a family) are
+DEBUG.
 
 A story action opens exactly two kinds of target: an HTTP/S page, or a BitTorrent magnet link admitted by
 `core/feeds/magnet.py`, which the user's registered torrent client opens. A magnet must carry a real v1/v2 info hash,

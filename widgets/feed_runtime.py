@@ -712,20 +712,27 @@ class _FeedFamilyOwner:
                 if owner is None or owner._retired:
                     _FeedFamilyOwner._release_source(state)
                 else:
+                    # A current network refresh (``_complete``'s own staleness test) gets its one log line.
+                    refresh = (not cache_only and not artwork_only and isinstance(result, FeedRefreshResult)
+                               and not cancel.is_set() and owner._states.get(cache_key) is state
+                               and token == state.work_token and state.in_flight)
+                    previous = state.last_result
                     measured = is_perf_metrics_enabled()
-                    start = time.perf_counter() if measured else 0.0
+                    start = time.perf_counter() if measured or refresh else 0.0
                     try:
                         owner._complete(cache_key, state, token, cancel, result,
                                         cache_only=cache_only, artwork_only=artwork_only, failure=failure)
                     finally:
+                        elapsed_ms = (time.perf_counter() - start) * 1000.0 if measured or refresh else 0.0
                         if measured:
-                            elapsed_ms = (time.perf_counter() - start) * 1000.0
                             if elapsed_ms >= 16.0:
                                 _logger.warning(
                                     "[PERF][FEED_GUI_DELIVERY] source=%s phase=%s duration_ms=%.2f",
                                     cache_key, ("cache" if cache_only else "artwork" if artwork_only else "refresh"),
                                     elapsed_ms, extra=PERF_NOTICE_EXTRA,
                                 )
+                    if refresh:
+                        owner._log_refresh(state, previous, result, elapsed_ms)
 
             def _deliver() -> None:
                 nonlocal delivery_started
@@ -950,6 +957,27 @@ class _FeedFamilyOwner:
         # cannot spin and avoids leaving a brand-new feed blank for one whole
         # refresh interval.
         state.due_at = now
+
+    def _log_refresh(self, state: _SourceState, previous: object, result: FeedRefreshResult,
+                     publish_ms: float) -> None:
+        """One INFO line per network refresh: its source, what it brought and its GUI-thread delivery time.
+
+        The source is its NEWS provider id or its CUSTOM card slots, never a URL or cache key.
+        """
+        source_id = state.spec.source_id
+        if source_id.startswith("news:"):
+            label = source_id[len("news:"):]
+        else:
+            label = "+".join(sorted({lease.config.widget_id
+                                     for lease in self._active_leases_for_state(state)})) or "custom"
+
+        def story_ids(accepted: object) -> set[str]:
+            snapshot = getattr(accepted, "snapshot", None)
+            return {item.item_id for item in snapshot.document.items} if snapshot is not None else set()
+
+        current = story_ids(result)
+        _logger.info("[FEEDS] Refresh source=%s status=%s new=%d stories=%d publish_ms=%.1f",
+                     label, result.status, len(current - story_ids(previous)), len(current), publish_ms)
 
     def _respread_slots(self) -> None:
         """Re-derive every settled active source's slot when the family's active sources change.

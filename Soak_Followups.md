@@ -81,8 +81,12 @@ everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:0
   default item limit). The active view's few shells past its capacity stay, with the reason in R-267's record
   (follow-up). Tests: `test_feed_builds_content_only_for_rows_the_active_view_shows` (both views' shell counts),
   `test_a_view_switch_moves_the_shells_to_the_new_view`. Awaiting the operator's acceptance; on it, this box leaves.
-- [ ] **One log line per refresh.** Source, new items and commit time in one line; the anonymous `[REFRESH_GATE]`
-  lines go to DEBUG.
+- [~] **One log line per refresh.** Landed 14 Dec: `[FEEDS] Refresh source=... status=... new=... stories=...
+  publish_ms=...` (`Docs/Reference/Feeds.md`), and the `[REFRESH_GATE]` lines are DEBUG. Tests:
+  `test_each_network_refresh_logs_one_line_naming_its_source_and_new_stories`,
+  `test_the_refresh_gate_logs_its_waits_and_resumes_only_at_debug`. The card's row commit at the fade's midpoint is a
+  later moment and is not in the line; the GUI stall sampler keeps catching a slow one. Awaiting the operator's
+  acceptance; on it, this box leaves.
 
 ## 6. Logs, diagnostics and small fixes
 

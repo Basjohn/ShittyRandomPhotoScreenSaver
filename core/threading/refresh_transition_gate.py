@@ -53,7 +53,7 @@ class RefreshTransitionGate:
                     if self._waiting_transition is None:
                         self._transition_queued_at = time.monotonic()
                     self._waiting_transition = resume  # latest wins
-                    _logger.info("[REFRESH_GATE] transition_waits active_refreshes=%d", len(self._refresh_tokens))
+                    _logger.debug("[REFRESH_GATE] transition_waits active_refreshes=%d", len(self._refresh_tokens))
                     return "deferred"
                 return "busy"
             self._transition = True
@@ -76,7 +76,7 @@ class RefreshTransitionGate:
                 self._waiting_refresh[key] = resume
                 if not was_waiting:
                     self._refresh_queued_at[key] = time.monotonic()
-                    _logger.info("[REFRESH_GATE] refresh_waits family=%s contention=1",
+                    _logger.debug("[REFRESH_GATE] refresh_waits family=%s contention=1",
                                  _family_name(key))
                 should_drain = not (self._transition or self._refresh_tokens or self._waiting_transition)
             else:
@@ -103,7 +103,7 @@ class RefreshTransitionGate:
             self._refresh_tokens.remove(token)
             started = self._refresh_claims_at.pop(token, None)
             if started is not None:
-                _logger.info("[REFRESH_GATE] refresh_finished family=%s held_ms=%.2f",
+                _logger.debug("[REFRESH_GATE] refresh_finished family=%s held_ms=%.2f",
                              started[1], (time.monotonic() - started[0]) * 1000.0)
             if self._closed:
                 return
@@ -112,7 +112,7 @@ class RefreshTransitionGate:
                 resume, self._waiting_transition = self._waiting_transition, None
                 self._transition = True  # reserve before invoking the contender
                 queued_at, self._transition_queued_at = self._transition_queued_at, None
-                _logger.info("[REFRESH_GATE] transition_resumes after_refresh=1 wait_ms=%.2f",
+                _logger.debug("[REFRESH_GATE] transition_resumes after_refresh=1 wait_ms=%.2f",
                              (time.monotonic() - queued_at) * 1000.0 if queued_at is not None else 0.0)
             elif not self._refresh_tokens and not self._transition:
                 should_drain = True
@@ -152,7 +152,7 @@ class RefreshTransitionGate:
                     key, resume = self._waiting_refresh.popitem(last=False)
                     queued_at = self._refresh_queued_at.pop(key, None)
                     self._draining_key = key
-                _logger.info("[REFRESH_GATE] refresh_resumes family=%s wait_ms=%.2f one=1",
+                _logger.debug("[REFRESH_GATE] refresh_resumes family=%s wait_ms=%.2f one=1",
                              _family_name(key),
                              (time.monotonic() - queued_at) * 1000.0 if queued_at is not None else 0.0)
                 try:

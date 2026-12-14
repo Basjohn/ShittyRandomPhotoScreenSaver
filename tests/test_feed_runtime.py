@@ -841,6 +841,68 @@ def test_a_catch_up_after_a_resume_commits_each_card_once(monkeypatch):
         lease.retire()
 
 
+def test_each_network_refresh_logs_one_line_naming_its_source_and_new_stories(monkeypatch, caplog):
+    # Soak 13 Dec: a refresh left only anonymous [REFRESH_GATE] lines. Now one INFO line names the source (its CUSTOM
+    # slot, never its URL) and counts the stories the last accepted result did not have.
+    import logging
+
+    stale = _result(time.time() - 3 * 3600.0)        # one story, long overdue: refreshed at start
+
+    class _TwoStories(_Source):
+        def refresh(self, *, force=False):
+            self.refresh_calls += 1
+            now = time.time()
+            document = FeedDocument(title="Goblin Feed", home_url="https://example.test/", format="rss",
+                                    items=(FeedItem("1", "One"), FeedItem("2", "Two")))
+            return FeedRefreshResult("available", FeedSnapshot(document, fetched_at=now),
+                                     FeedHealth(last_checked_at=now, last_success_at=now), changed=True)
+
+    source = _TwoStories(stale)
+
+    def source_for(_owner, state):
+        state.source = source
+        return source
+
+    monkeypatch.setattr(feed_runtime._FeedFamilyOwner, "_source_for", source_for)
+    consumer = _Consumer(31)
+    lease = FeedRuntimeLease(
+        config=FeedRuntimeConfig.from_custom(_config("feeds_custom_2"), 15), generation=31, manager=_Manager(),
+        ui_dispatch=lambda fn: fn(), schedule=lambda _ms, _fn: (lambda: None), task_priority=0,
+    )
+    lease.attach_consumer(consumer)
+    with caplog.at_level(logging.INFO):
+        assert lease.start()
+    assert source.refresh_calls == 1
+    lines = [record.getMessage() for record in caplog.records if "[FEEDS] Refresh " in record.getMessage()]
+    assert len(lines) == 1
+    assert "source=feeds_custom_2 status=available new=1 stories=2 publish_ms=" in lines[0]
+    assert "example.test" not in lines[0] and "custom:endpoint" not in lines[0]
+    lease.retire()
+
+
+def test_the_refresh_gate_logs_its_waits_and_resumes_only_at_debug(caplog):
+    import logging
+
+    from core.threading.refresh_transition_gate import RefreshTransitionGate
+
+    gate = RefreshTransitionGate(generation=41)
+    resumed = []
+    name = "core.threading.refresh_transition_gate"
+    with caplog.at_level(logging.DEBUG, logger=name):
+        token = gate.begin_refresh((1, "a"), lambda: resumed.append("a"))
+        assert token is not None
+        assert gate.begin_transition(lambda: resumed.append("transition")) == "deferred"   # transition_waits
+        assert gate.begin_refresh((1, "b"), lambda: resumed.append("b")) is None          # refresh_waits
+        gate.finish_refresh(token)                    # refresh_finished, then transition_resumes
+        gate.end_transition()                         # refresh_resumes
+    assert resumed == ["transition", "b"]
+    gate_records = [record for record in caplog.records if record.name == name]
+    kinds = {record.getMessage().split()[1] for record in gate_records}
+    assert kinds == {"transition_waits", "refresh_waits", "refresh_finished", "transition_resumes",
+                     "refresh_resumes"}
+    assert all(record.levelno == logging.DEBUG for record in gate_records)
+
+
 def test_a_backing_off_source_is_never_pulled_early_into_a_wake_up(monkeypatch):
     owner, leases, sources, now = _batch_owner(
         monkeypatch, (15 * 60, 15 * 60), backoff={1: 60.0})
