@@ -302,6 +302,7 @@ def test_display_runtime_off_snaps_the_transition_and_suspends_its_frames():
 class _Engine:
     def __init__(self):
         self.refs, self.events = 0, []
+        self.playing = None          # the playback state the owner last gave it
 
     def acquire(self):
         self.refs += 1
@@ -313,6 +314,9 @@ class _Engine:
 
     def ensure_started(self):
         self.events.append("ensure_started")
+
+    def set_playback_state(self, playing):
+        self.playing = bool(playing)
 
     def get_latest_authoritative_frame(self):
         return 12.0, 3, 4
@@ -373,6 +377,7 @@ def _park_and_resume(park, unpark, *, ends_session):
         state._last_update_ts = 99.0
         assert unpark(owner) is True
         assert engine.refs == 1 and engine.events[-2:] == ["acquire", "ensure_started"]
+        assert engine.playing is (True if ends_session else None)   # the renewal carries Media's state (warm: kept)
         assert engine.events.count("end_session") == (1 if ends_session else 0)
         assert state._waiting_for_fresh_engine_frame is True and state._pending_engine_frame_epoch == 77
         assert state._last_update_ts == -1.0                    # rebased while parked

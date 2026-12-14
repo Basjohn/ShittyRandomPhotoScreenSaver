@@ -16,6 +16,10 @@ process the live engine runs on paced recorded capture with the owner's own cade
   before the pause is presented after the fade-out.
 - The displays' power ends the session too, holding nothing (A7-L3): the renewal reveals from hidden.
 - The Settings session's park is warm: the session is kept (Settings rebuilds the Visualizer with everything else).
+- The audit's edges (14 Dec): a pause under the Settings park still holds the frame shown; a pause during the
+  renewal's fade-out resumes it where it stands; the displays going dark during a pause drop the held frame; a
+  renewal slow to come back falls back for its activation only, never counted for the run; Media stopped at the
+  renewal still hands over; in process Media's edges during a pause wake nothing and the renewal carries them.
 
 Negative controls: the pre-6B-1 warm park (no session-ending reason) keeps the session and presents the pre-pause frame
 again with no fade; a renewal that binds at once (no fade-out of the held frame) jumps.
@@ -111,7 +115,8 @@ def _handover(fades: list, held_state) -> dict:
         "fading_in": sum(1 for value in into if 0.0 < value < 1.0),
         "ends_shown": values[-1] == pytest.approx(1.0),
         "held_after_fade_out": any(logical is held_state for _fade, logical in fades[low + 1:]),
-        "held_in_fade_out": all(logical is held_state for _fade, logical in fades[:low] if _fade < 1.0),
+        "held_in_fade_out": bool(faded := [logical for _fade, logical in fades[:low] if _fade < 1.0])
+        and all(logical is held_state for logical in faded),
     }
 
 
@@ -139,7 +144,7 @@ def test_a_pause_ends_the_worker_session_keeps_the_frame_frozen_and_its_end_rebu
         assert ended is not pre_fix and owner._session_ended is not pre_fix
         assert (_sent(stand_in, "VIS_STOP") == stops + 1) is not pre_fix              # the helper's session stops
         if not pre_fix:
-            assert link.mailbox is None or link._closed                               # its reader is closed
+            assert link._closed                                                       # its reader is closed
             assert owner._worker_recovery["held"] is held and owner._mode_transition_phase == "recovering"
         frozen = len(rig.published)
         _pump(rig, 0.4)
@@ -270,5 +275,169 @@ def test_in_process_a_pause_ends_the_engine_session_and_its_end_rebuilds_it_gent
             assert handover["held_in_fade_out"] and not handover["held_after_fade_out"]
             identity = owner.render_identity
             assert (identity.engine_generation, identity.activation_id) == owner.engine_identity()
+    finally:
+        rig.close()
+
+
+# ------------------------------------------------------------------------------------------------ the audit's edges
+
+
+@pytest.mark.qt
+def test_a_pause_under_the_settings_park_still_holds_the_frame_and_fades_it_out(qt_app, pcm):
+    # The Settings session's warm park first (its frame stays shown, frozen, though the owner is parked), then a pause
+    # (an AUTO-PAUSE while Settings is open): the session's end holds that frame and the renewal fades it out, then in.
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 1.0)
+        held = owner._worker.mailbox.last_taken
+        assert held is not None
+        assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
+        rig.settle()
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True)
+        assert owner._session_ended and owner._worker_recovery["held"] is held
+        assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False) is False      # still paused: still ended
+        fades = _record_fades(rig, owner)
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False)
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
+        assert owner._mode_transition_phase == "idle"
+        handover = _handover(fades, held.state)
+        assert handover["monotone"] and handover["ends_shown"], handover["values"]
+        assert handover["fading_out"] >= 2 and handover["fading_in"] >= 2, handover["values"]
+        assert handover["largest_step"] <= GENTLE_STEP, handover["values"]
+        assert handover["held_in_fade_out"] and not handover["held_after_fade_out"]
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_a_pause_during_the_renewals_fade_out_resumes_it_where_it_stands(qt_app, pcm):
+    # A second pause while the first renewal fades its held frame out: at the second renewal the fade goes on from the
+    # fade drawn at that pause (its clock restarts), never a jump to hidden.
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 1.0)
+        held = owner._worker.mailbox.last_taken
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True)
+        fades = _record_fades(rig, owner)
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False)
+        _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "recovering"
+              and any(0.6 < fade < 0.95 for fade, _logical in fades))
+        at = owner._mode_transition_fade
+        assert owner._mode_transition_phase == "recovering" and 0.6 < at < 0.95, at
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True)
+        _pump(rig, 0.5)                                     # paused longer than the fade's half
+        mark = len(fades)
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False)
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > mark + 3)
+        assert owner._mode_transition_phase == "idle"
+        after = [fade for fade, _logical in fades[mark:]]
+        low = after.index(min(after))
+        assert sum(1 for fade in after[:low] if 0.0 < fade < at + 1e-6) >= 2, after    # the fade-out went on
+        handover = _handover(fades, held.state)
+        assert handover["monotone"] and handover["ends_shown"], handover["values"]
+        assert handover["largest_step"] <= GENTLE_STEP, handover["values"]
+        assert handover["held_in_fade_out"] and not handover["held_after_fade_out"]
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_the_displays_going_dark_during_a_pause_drop_the_held_frame_and_their_return_reveals_from_hidden(qt_app, pcm):
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 1.0)
+        held = owner._worker.mailbox.last_taken
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True)
+        assert owner._worker_recovery["held"] is held
+        owner.set_display_power(False)
+        assert owner._worker_recovery["held"] is None                                  # A7-L3: nothing held
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False) is False               # still dark: still ended
+        fades = _record_fades(rig, owner)
+        mark = len(rig.published)
+        assert owner.set_display_power(True)
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
+        assert owner._mode_transition_phase == "idle"
+        values = [fade for fade, _logical in fades]
+        assert values and values[0] < 0.5 and values[-1] == pytest.approx(1.0), values      # revealed from hidden
+        assert all(b >= a - 1e-6 for a, b in zip(values, values[1:])), values
+        assert not any(logical is held.state for logical in rig.published[mark:])
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_a_renewal_slow_to_come_back_falls_back_for_its_activation_only(qt_app, pcm, monkeypatch):
+    # The renewed session never publishes (a helper slow to spawn): the renewal's deadline falls back in process for
+    # this activation, and the worker stays on for the run (a renewal is no failure; one counted deadline would turn
+    # the worker off for the rest of the run).
+    from core.visualizer_engine.engine_worker import EngineSession
+    from widgets.spotify_visualizer import engine_worker_link
+
+    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 500)
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
+            _pump(rig, 1.0)
+            assert owner.set_park_reason(PARK_REASON_PAUSED, True)
+            monkeypatch.setattr(EngineSession, "_start_cadence", lambda self: None)   # the renewal stays silent
+            assert owner.set_park_reason(PARK_REASON_PAUSED, False)
+            _pump(rig, 4.0, until=lambda: owner._worker is None and owner._mode_transition_phase == "idle")
+        assert owner._worker is None and owner._mode_transition_phase == "idle"        # in process, revealed
+        assert not engine_worker_link.worker_disabled_for_run()
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_a_renewal_with_media_stopped_during_the_pause_still_hands_over_gently(qt_app, pcm):
+    from widgets.spotify_visualizer import engine_worker_link
+
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 1.0)
+        held = owner._worker.mailbox.last_taken
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True)
+        owner.set_playing(False)                                                       # Media stopped meanwhile
+        fades = _record_fades(rig, owner)
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False)
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
+        assert owner._mode_transition_phase == "idle" and owner._worker is not None
+        handover = _handover(fades, held.state)
+        assert handover["monotone"] and handover["ends_shown"], handover["values"]
+        assert handover["fading_out"] >= 2 and handover["fading_in"] >= 2, handover["values"]
+        assert not engine_worker_link.worker_disabled_for_run()
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("media", ("stopped", "stopped_then_played"))
+def test_in_process_media_edges_during_a_pause_wake_nothing_and_the_renewal_carries_them(qt_app, pcm, monkeypatch,
+                                                                                        media):
+    rig, owner = _in_process_rig(pcm)
+    try:
+        _pump(rig, 1.0)
+        engine = owner.controller.engine
+        assert owner.set_park_reason(PARK_REASON_PAUSED, True)
+        assert engine._ref_count == 0
+        woken: list = []
+        for name in ("wake", "ensure_started"):
+            original = getattr(engine, name)
+            monkeypatch.setattr(engine, name, lambda _o=original, _n=name: (woken.append(_n), _o())[1])
+        owner.set_playing(False)
+        if media == "stopped_then_played":
+            owner.set_playing(True)
+        assert woken == []                                                             # capture stays released
+        assert engine._ref_count == 0
+        playing = media == "stopped_then_played"
+        assert owner.set_park_reason(PARK_REASON_PAUSED, False)
+        assert engine._is_spotify_playing is playing                                   # carried to the engine
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle")
+        assert owner._mode_transition_phase == "idle"
     finally:
         rig.close()

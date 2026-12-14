@@ -259,6 +259,7 @@ class QuickDisplayVisualizerOwner:
     _worker_commit: "dict[str, Any] | None" = None
     _bind_deferred = False
     _recovery_stage = 0
+    _recovery_counts_for_run = True
     _worker_playback_edges = 0
     _display_power_edges = 0
     _frame_completion: Any = None
@@ -470,6 +471,8 @@ class QuickDisplayVisualizerOwner:
         self._park_reasons = reasons
         if self._session_ended:
             if reasons:
+                if PARK_REASON_DISPLAY_POWER in reasons:
+                    self._drop_recovery_hold()        # A7-L3: dark displays keep no frame; the return reveals
                 self._project_expanded_overlays()     # the displays' power may have moved under the ended session
                 return False
             return self._renew_session()
@@ -535,13 +538,25 @@ class QuickDisplayVisualizerOwner:
         self._session_ended = True
         self._renew_on_worker = link is not None
         self._abandon_worker_commit()
-        if PARK_REASON_DISPLAY_POWER not in self._park_reasons:
-            self._hold_for_recovery(link.mailbox if link is not None else controller.logical_mailbox)
+        # The frame stays on screen, frozen, unless the displays went dark (A7-L3); also under a warm park (the
+        # Settings session's), whose frame is shown though ``_display_power_on`` is already False.
+        on_screen = PARK_REASON_DISPLAY_POWER not in self._park_reasons
+        if on_screen:
+            self._hold_for_recovery(link.mailbox if link is not None else controller.logical_mailbox,
+                                    on_screen=True)
+            recovery = self._worker_recovery
+            if recovery is not None and recovery["held"] is not None and not recovery["done"]:
+                # A recovery fading its held frame out: at the renewal the fade goes on from the fade drawn now,
+                # its clock restarting on the new session's first publication (never a jump to hidden).
+                recovery["fade_from"] = float(self._mode_transition_fade)
+                recovery["started_at"] = None
+        else:
+            self._drop_recovery_hold()                # a recovery's held frame too (A7-L3)
         if self._mode_transition_phase == "fading_out":
             self._pending_mode_activation = None          # never committed: the outgoing activation is the one renewed
             if self._preparation_held:
                 self._release_preparation()               # prepared for the dropped request: nothing kept while parked
-        self._begin_worker_recovery()
+        self._begin_worker_recovery(on_screen=on_screen)
         if self._worker_recovery is not None:
             # A renewal always reveals (fade in), also with nothing held: the displays were off, or this owner was
             # built parked and never drew.
@@ -588,6 +603,9 @@ class QuickDisplayVisualizerOwner:
             self._begin_worker_recovery()             # none began at the session's end (a phase that had none then)
         else:
             self._rearm_recovery_deadline()           # the recovery's deadline runs from the renewal
+        # A renewal is no failure: a helper slow to come back (its spawn waits for the old helper's retirement)
+        # falls back in process for this activation only, never turning the worker off for the run.
+        self._recovery_counts_for_run = False
         logger.info("[SPOTIFY_VIS][PAUSE] Visualizer session renewing mode=%s%s", controller.mode_id,
                     " (engine worker)" if on_worker else "")
         if on_worker and link_module.worker_disabled_for_run():
@@ -603,12 +621,14 @@ class QuickDisplayVisualizerOwner:
             except Exception as exc:
                 self._fall_back_in_process(f"renewal failed: {exc}")
             return True
-        unpark_logical_side(
+        engine = unpark_logical_side(
             controller,
             started=self._started,
             released_for_display_power=self._engine_released_for_display_power,
             on_reacquired=self._on_engine_reacquired_for_display_power,
         )
+        if engine is not None:
+            engine.set_playback_state(bool(controller.playing))   # Media's state, carried through the pause
         recovery = self._worker_recovery
         if recovery is not None:
             # The engine's new activation (``end_session``). An owner bound before it had an engine (never configured)
@@ -867,10 +887,11 @@ class QuickDisplayVisualizerOwner:
         active = bool(playing)
         controller = self._controller
         previous = bool(controller.playing)
-        if self._worker is not None or self._session_ended and self._renew_on_worker:
+        if self._worker is not None or self._session_ended:
             # Media stays the one owner of "playing": its edge goes to the session (a not yet started session
             # takes Media's state with its start, as the host binding's play edge before ``start``; so does the
-            # session renewed after a park that ended one, 6B-1).
+            # session renewed after a park that ended one, 6B-1: on the worker the new session's start, in process
+            # the reacquired engine; nothing wakes capture while the session is ended).
             controller.playing = active
             if self._worker is not None and self._started and active != previous:
                 self._worker_set_playing(active, observed_ts)
@@ -3080,11 +3101,13 @@ class QuickDisplayVisualizerOwner:
             return
         self._fall_back_in_process(f"second failure: {reason}")
 
-    def _hold_for_recovery(self, mailbox: Any) -> None:
+    def _hold_for_recovery(self, mailbox: Any, *, on_screen: bool | None = None) -> None:
         """Keep the frame on screen (the newest one ``mailbox`` handed out: the failed or ended session's, and the
         fade it is drawn at) for the recovery's fade-out; a recovery already running keeps the frame it holds. Nothing
-        is held while parked (A7-L3: a held pre-park frame would be re-presented at the unpark)."""
-        if self._worker_recovery is not None or self._recovery_held is not None or not self._display_power_on:
+        is held while parked (A7-L3: a held pre-park frame would be re-presented at the unpark), unless the caller
+        knows it is still shown (``on_screen``: a session ending under a warm park, whose frame stays, frozen)."""
+        visible = self._display_power_on if on_screen is None else on_screen
+        if self._worker_recovery is not None or self._recovery_held is not None or not visible:
             return
         held = getattr(mailbox, "last_taken", None) if mailbox is not None else None
         if held is not None:
@@ -3186,7 +3209,7 @@ class QuickDisplayVisualizerOwner:
             if self._worker_recovery["done"]:
                 self._finish_worker_recovery(float(self._transition_clock()))
 
-    def _begin_worker_recovery(self) -> None:
+    def _begin_worker_recovery(self, *, on_screen: bool | None = None) -> None:
         """Hold the frame and fade it out on the replacement's own publications (they pace the fade and are not shown),
         from the fade it was drawn at, then reveal the replacement as an activation does (hidden until it publishes a
         presentable frame, then faded in) once its identity is known (``_on_worker_configured`` or the fallback). With
@@ -3200,10 +3223,11 @@ class QuickDisplayVisualizerOwner:
         if recovery is not None:
             recovery["identity"] = None              # a second replacement goes on with the same fade
             return
-        if not self._display_power_on:
+        visible = self._display_power_on if on_screen is None else on_screen
+        if not visible:
             held = None
         reveal = (held is not None or self._mode_transition_phase != "idle" or self._mode_transition_fade < 1.0
-                  or not self._display_power_on)
+                  or not visible)
         publication, fade_from = held if held is not None else (None, 0.0)
         self._worker_recovery = {"held": publication, "revision": int(publication.revision) if publication else 0,
                                  "started_at": None, "fade_from": fade_from, "identity": None, "reveal": reveal,
@@ -3212,6 +3236,7 @@ class QuickDisplayVisualizerOwner:
         self._mode_transition_started_at = 0.0
         self._transition_request_serial += 1
         self._recovery_stage = 1
+        self._recovery_counts_for_run = True          # a failure's recovery; a renewal clears it
         self._arm_recovery_deadline()
 
     def _finish_worker_recovery(self, now: float) -> None:
@@ -3321,7 +3346,7 @@ class QuickDisplayVisualizerOwner:
             self._recovery_stage = 2
             logger.error("[SPOTIFY_VIS][ENGINE_WORKER] The replacement session did not come back in %d ms (phase=%s); "
                          "falling back in process", _ACTIVATION_TRANSACTION_DEADLINE_MS, phase)
-            self._fall_back_in_process(f"recovery deadline ({phase})")
+            self._fall_back_in_process(f"recovery deadline ({phase})", count_for_run=self._recovery_counts_for_run)
             if self._mode_transition_phase in ("recovering", "waiting_target"):
                 self._transition_request_serial += 1
                 self._arm_recovery_deadline()

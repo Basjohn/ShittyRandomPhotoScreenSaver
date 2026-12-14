@@ -289,22 +289,30 @@ paused.
      5.5 High or Opus 5.5 Medium; the overlay glyphs folded in because they touch the compositor and glyph activity, and
      give another way to start and stop pauses). Order: a. The audit of 6B-1 and the Edit cancel (`7d1680781`,
      `825087a11`), Sonnet 5.5 High, in the background once the related set is green; then push. Returned 14 Dec (O = the
-     owner at `7d1680781`): no defect in owner replacement, reason composition, retire, born parked or memory. To fix
-     before the push, each with a test on the real bound owner: (1) Settings then a pause: `_display_power_on` is
-     already False, so `_hold_for_recovery` holds nothing (O:3087) and the renewal starts at fade 0 (O:3243): the frame
-     vanishes. (2) A pause during a recovery fade-out keeps `started_at` (O:3258), so progress jumps to 1.0 after it
-     (O:3264). (3) The renewal's 6 s deadline falls back with `count_for_run=True` (O:3324): the renewal must not count
-     (a quick pause and unpause under load could disable the worker for the run). (4) In process, `set_playing(True)`
-     while ended (O:870 guards the worker only) restarts capture with no reference. (5) The held frame waits for
-     publications (no test with Media not playing). Nits: a pause then displays off keeps the hold (no
-     `_drop_recovery_hold` in the ended branch, O:471-474); a pause during `fading_out` drops the request's
-     `on_complete` (O:540-543); `_preparation_held` kept through a pause in `waiting_target`; the stop report adds one
-     callback per pause when another lease holds the worker; a scene-view gesture is not cleared by the Edit close. Weak
-     asserts to tighten in `test_visualizer_pause_session_renewal.py` (`link.mailbox is None or link._closed`;
-     `deadlines == []` holds in the control too; `all()` over a possibly empty list) and the Edit test's park hook
-     (cannot fail on a displays-off reorder). Intended, recorded: the Settings open cancels an open Edit (decision 2,
-     Edit). Detail: `D:/Temp/Scratch/SRPSS/audit_6b1/report.md`. b. The shared `QScreen` wrapper (the side defect
-     above): investigate and fix in the product. Investigated 14 Dec: it is R-278's residual
+     owner at `7d1680781`): no defect in owner replacement, reason composition, retire, born parked or memory. [~] Fixed
+     14 Dec, each with a test on the real bound owner in `tests/test_visualizer_pause_session_renewal.py` and a mutation
+     caught (1-4, the first nit; 5 is no defect: with Media stopped the renewed session publishes and hands over, now
+     tested): (1) Settings then a pause: `_display_power_on` is already False, so `_hold_for_recovery` holds nothing
+     (O:3087) and the renewal starts at fade 0 (O:3243): the frame vanishes. (2) A pause during a recovery fade-out
+     keeps `started_at` (O:3258), so progress jumps to 1.0 after it (O:3264). (3) The renewal's 6 s deadline falls back
+     with `count_for_run=True` (O:3324): the renewal must not count (a quick pause and unpause under load could disable
+     the worker for the run). (4) In process, `set_playing(True)` while ended (O:870 guards the worker only) restarts
+     capture with no reference. (5) The held frame waits for publications (no test with Media not playing). Nits: a
+     pause then displays off keeps the hold (no `_drop_recovery_hold` in the ended branch, O:471-474); a pause during
+     `fading_out` drops the request's `on_complete` (O:540-543); `_preparation_held` kept through a pause in
+     `waiting_target`; the stop report adds one callback per pause when another lease holds the worker; a scene-view
+     gesture is not cleared by the Edit close. Fixed with the first nit: the displays going off under an ended session
+     (or ending it during a recovery) drop the hold. Left as is: a pause during `fading_out` drops the preset request
+     (as a failure does; nothing persisted, the runtime consistent; the request is lost: step 7d), `_preparation_held`
+     through a pause (released at the renewal's bind), the stop report's callbacks (unmeasured; with step 7e's paused
+     memory), the scene-view gesture (a camera control, pan or scroll on a scene-transform mode: while paused it moves
+     the view of a frozen frame and the renewal shows the change at once; step 7d, with mode and preset requests: the
+     view controls while paused). Weak asserts tightened in `test_visualizer_pause_session_renewal.py`
+     (`link.mailbox is None or link._closed`; `deadlines == []` holds in the control too; `all()` over a possibly empty
+     list) and the Edit test's park hook (now also on the runtime's own park, so a displays-off reorder fails it).
+     Intended, recorded: the Settings open cancels an open Edit (decision 2, Edit). Detail:
+     `D:/Temp/Scratch/SRPSS/audit_6b1/report.md`. b. The shared `QScreen` wrapper (the side defect above): investigate
+     and fix in the product. Investigated 14 Dec: it is R-278's residual
      (`Docs/Historical_Bugs/R-278_A_Screen_Call_Gave_The_Shared_QScreen_Wrapper_To_A_Short_Lived_Owner.md`). R-278 moved
      Settings, its popups and the Studio to `ui/widget_screen.py` (by geometry, parents nothing) and
      `tests/test_lifecycle_hygiene_guards.py` keeps `.screen()` out of `ui/` only, judging the display windows' own

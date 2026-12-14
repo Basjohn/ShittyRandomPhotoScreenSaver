@@ -930,6 +930,10 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
     real_visualizer_pause = DisplayManager._apply_visualizer_pause
     monkeypatch.setattr(DisplayManager, "_apply_visualizer_pause", lambda self, state: (
         events.append("edit open at the park" if owner.is_active else "park"), real_visualizer_pause(self, state))[1])
+    real_runtime_power = unit.runtime.set_display_power
+    monkeypatch.setattr(unit.runtime, "set_display_power", lambda on: (
+        on or events.append("edit open at the runtime park" if owner.is_active else "runtime park"),
+        real_runtime_power(on))[1])
     gestures: list[str] = []
     monkeypatch.setattr(owner, "begin_direct_visualizer_gesture", lambda: gestures.append("begin") or False)
     pause = bound_pause_owner(manager)
@@ -956,10 +960,11 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
 
         if pre_fix == "no_close" or (pre_fix == "cancel_refuses" and phase != "idle"):
             assert owner.is_active is True                  # the negative control: Edit stays open through the park
-            assert events[-1:] == ["edit open at the park"]
+            assert any(event.startswith("edit open") for event in events)
             return
         assert owner.is_active is False and owner.session is None
-        assert events[-1:] == ["park"]                      # closed before the Visualizer parked
+        assert "park" in events and ("runtime park" in events) is (edge == "displays_off")  # each park ...
+        assert not any(event.startswith("edit open") for event in events)     # ... each after the close
         assert item.current_global_rect == saved_rect       # the baseline restored, nothing saved
         assert settings.save_calls == 0 and settings.widgets == widgets
         assert not _menu_offers(unit, "edit_layout")
