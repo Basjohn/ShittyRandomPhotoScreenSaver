@@ -199,6 +199,8 @@ WIDGET_VISUAL_ROLE_PARENTS: Mapping[str, str] = {
     # keeps the default look (white label, white border); the user's Accessibility PAUSE values beat them.
     "overlay.paused.text": "local.paused.text",
     "overlay.paused.border": "local.paused.border",
+    # The overlay control glyphs (``rendering/quick/overlay_controls``): optional, so a theme that omits it keeps white.
+    "overlay.control.glyph": "local.control.glyph",
 }
 
 

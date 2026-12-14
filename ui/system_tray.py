@@ -2,7 +2,8 @@
 
 Provides a small, themed tray icon with a context menu for
 opening Settings and exiting the screensaver when Interaction Mode
-mode is enabled.
+is enabled, and for restoring the displays after the overlay's Minimize
+(a double click on the icon, or Restore, which shows only while minimized).
 """
 from __future__ import annotations
 
@@ -23,13 +24,14 @@ logger = get_logger(__name__)
 class ScreensaverTrayIcon(QSystemTrayIcon):
     """Minimal system tray icon for the screensaver.
 
-    Exposes two high-level signals so the main entry point
-    can wire Settings / Exit behaviour without this class
+    Exposes high-level signals so the main entry point
+    can wire Restore / Settings / Exit behaviour without this class
     needing additional dependencies.
     
     The tooltip is intentionally static; diagnostics belong to opt-in sidecars.
     """
 
+    restore_requested = Signal()
     settings_requested = Signal()
     exit_requested = Signal()
 
@@ -55,17 +57,23 @@ class ScreensaverTrayIcon(QSystemTrayIcon):
         except Exception:
             logger.debug("Failed to apply semantic tray menu style", exc_info=True)
 
+        restore_action = QAction("Restore", menu)
+        restore_action.setVisible(False)       # only while minimized (set_restorable)
         settings_action = QAction("Settings", menu)
         exit_action = QAction("Exit", menu)
 
+        restore_action.triggered.connect(self.restore_requested)
         settings_action.triggered.connect(self.settings_requested)
         exit_action.triggered.connect(self.exit_requested)
 
+        menu.addAction(restore_action)
         menu.addAction(settings_action)
         menu.addSeparator()
         menu.addAction(exit_action)
 
         self.setContextMenu(menu)
+        self._restore_action = restore_action
+        self.activated.connect(self._on_activated)
         
         # Only show the icon if the system tray is available; if not,
         # log and leave the instance inert.
@@ -90,3 +98,12 @@ class ScreensaverTrayIcon(QSystemTrayIcon):
         except Exception:
             # Never let tray registration failure affect startup.
             logger.debug("Failed to register tray icon with ResourceManager", exc_info=True)
+
+    def set_restorable(self, restorable: bool) -> None:
+        """Show Restore while the displays are minimized (the ``minimized`` pause reason's edges)."""
+        self._restore_action.setVisible(bool(restorable))
+
+    def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        """A double click on the icon restores the displays (the engine ignores it unless they are minimized)."""
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.restore_requested.emit()

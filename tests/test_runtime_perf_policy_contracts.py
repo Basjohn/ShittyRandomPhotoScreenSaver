@@ -381,14 +381,25 @@ def test_cursor_halo_uses_native_cursor_and_cached_semantic_input():
     # wallpaper/Visualizer scene simply because pointer coordinates changed.
     assert "CursorHalo" not in display_scene
     assert "scenePointerHover" not in display_scene
-    # The scene's one HoverHandler is PAUSED's resume hover (decision 17): a native cursor shape, enabled only while a
-    # click resumes, with no id, so nothing reads its hover or position and the pointer never dirties the scene.
+    # The scene's HoverHandlers never read a pointer position, so the pointer never dirties the scene (only a hover edge
+    # can change anything):
+    # - PAUSED's resume hover (decision 17): a native cursor shape, enabled only while a click resumes, with no id.
+    # - The overlay glyphs' corner reveal (Pause_Controls_and_Hidden_Work decision 7): read for its hover edge only.
     import re
 
-    hovers = re.findall(r"HoverHandler \{(.*?)\n\s*\}", display_scene, re.S)
-    assert len(hovers) == 1 and 'objectName: "pausedResumeHover"' in hovers[0]
-    assert "enabled: displayScene.pausedClickResumes" in hovers[0]
-    assert set(re.findall(r"^\s*(\w+):", hovers[0], re.M)) == {"objectName", "enabled", "cursorShape"}
+    hovers = {
+        re.search(r'objectName: "(\w+)"', body).group(1): body
+        for body in re.findall(r"HoverHandler \{(.*?)\n\s*\}", display_scene, re.S)
+    }
+    assert set(hovers) == {"pausedResumeHover", "overlayControlsHover"}
+    paused_hover = hovers["pausedResumeHover"]
+    assert "enabled: displayScene.pausedClickResumes" in paused_hover
+    assert set(re.findall(r"^\s*(\w+):", paused_hover, re.M)) == {"objectName", "enabled", "cursorShape"}
+    corner_hover = hovers["overlayControlsHover"]
+    assert set(re.findall(r"^\s*(\w+):", corner_hover, re.M)) == {"id", "objectName", "enabled"}
+    assert "enabled: overlayControls.admitted" in corner_hover
+    assert set(re.findall(r"overlayControlsHover\.(\w+)", display_scene)) == {"hovered"}
+    assert ".point." not in display_scene and ".point)" not in display_scene
     assert "haloEnabled" not in display_scene
     assert 'setProperty("haloEnabled"' not in scene_controller
     assert 'setProperty("nativeCursorVisible"' not in scene_controller

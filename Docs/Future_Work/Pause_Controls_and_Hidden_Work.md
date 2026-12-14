@@ -209,6 +209,19 @@ read of 11 Dec (file:line); recheck each before you build on it.
      - The cog opens Settings, which is the `settings_session` reason.
      - X exits through the existing exit path.
    - Every glyph carries a tooltip.
+   - Decided (lead, 14 Dec), as built:
+     - Minimize hides the displays to the tray (the manager's `hide_all`, through each runtime's own hide) under
+       `minimized`; a native minimize would leave a stray caption, since the windows have no taskbar entry. The pause
+       comes first, so the Visualizer parks with its frame held before the windows hide. Restore shows them, then clears
+       the reason, so the renewal fades in on visible windows. Restore shows in the tray menu only while minimized.
+     - The lane is held back while the Settings session's pause holds (its window owns the session; Pause could never
+       show Resume there) and during Edit (Edit's own close and Save own the corner, and a Pause would cancel the
+       draft).
+     - The reveal is the cards' own `HoverGlyphReveal` dwell with the hover edit glyphs' fade (700 ms in, 1200 ms out)
+       and their delayed tooltip clock. Each glyph consumes its press and double click, and a click arms the shared
+       pointer guard, so a widget beneath never acts on it.
+     - Known edge: a display rebuilt while minimized (a topology change) shows its new window, still paused; the tray's
+       Restore clears it.
 8. **Background-aware colour (optional, last).**
    - Once per image, on the existing decode path, take the mean luminance of the control region.
    - Under a Visualizer or the fullscreen cover, use the role colour.

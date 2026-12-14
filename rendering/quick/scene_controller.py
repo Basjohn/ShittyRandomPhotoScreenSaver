@@ -427,6 +427,7 @@ class QuickSceneController(QObject):
 
     readiness_changed = Signal(object)
     paused_resume_clicked = Signal()      # the PAUSED box was clicked while a click resumes
+    overlay_control_clicked = Signal(str)  # an overlay control glyph was clicked (its id, rendering.quick.overlay_controls)
     jedi_mode_requested = Signal(str, str)
     hover_edit_glyph_requested = Signal(str, str)
     #: The pointer entered (True) or left (False) a hover transfer arrow ("transfer_left" / "transfer_right", 1C.2).
@@ -610,6 +611,9 @@ class QuickSceneController(QObject):
         resume_clicked = getattr(root, "pausedResumeClicked", None)
         if resume_clicked is not None and hasattr(resume_clicked, "connect"):
             resume_clicked.connect(self.paused_resume_clicked.emit)
+        control_clicked = getattr(root, "overlayControlClicked", None)
+        if control_clicked is not None and hasattr(control_clicked, "connect"):
+            control_clicked.connect(self.overlay_control_clicked.emit)
         if self._input_state is not None:              # an input state admitted before the root was bound
             self._apply_paused_input_state(self._input_state)
         self._visualizer_loader = root.findChild(
@@ -3007,6 +3011,40 @@ class QuickSceneController(QObject):
         for name, value in values.items():
             if root.property(name) != value:
                 root.setProperty(name, value)
+        return True
+
+    def set_overlay_controls(self, controls: tuple[str, ...], tips: Mapping[str, str], look: Any) -> bool:
+        """The overlay control glyphs this display draws (the product's set, ``rendering.quick.overlay_controls``),
+        their tooltips and their look (``OverlayControlsLook``); written by the display manager with the PAUSED look.
+        Returns whether anything changed."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        values = {
+            "overlayControlIds": [str(control) for control in controls],
+            "overlayControlTips": {str(key): str(value) for key, value in tips.items()},
+            "overlayControlColor": QColor(*look.color),
+            "overlayControlOpacity": float(look.opacity),
+        }
+        changed = False
+        for name, value in values.items():
+            if root.property(name) != value:
+                root.setProperty(name, value)
+                changed = True
+        return changed
+
+    def set_overlay_controls_held(self, held: bool) -> bool:
+        """Hold the overlay glyphs back (the Settings session's pause); written by the display manager on that reason's
+        edges. Returns whether it changed."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        value = bool(held)
+        if root.property("overlayControlsHeld") == value:
+            return False
+        root.setProperty("overlayControlsHeld", value)
         return True
 
     def set_paused_resumable(self, resumable: bool) -> bool:

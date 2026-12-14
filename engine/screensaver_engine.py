@@ -1175,6 +1175,7 @@ class ScreensaverEngine(QObject):
             _connect_runtime_signal("clear_image_bans_requested", self._on_clear_image_bans_requested)
             _connect_runtime_signal("cycle_transition_requested", self._on_cycle_transition)
             _connect_runtime_signal("settings_requested", self._on_settings_requested)
+            _connect_runtime_signal("minimize_requested", self._on_minimize_requested)
             _connect_runtime_signal(
                 "settings_target_requested",
                 self._on_settings_target_requested,
@@ -2473,6 +2474,37 @@ class ScreensaverEngine(QObject):
             runtime_generation,
             display_manager_identity,
         )
+
+    def _on_minimize_requested(self) -> None:
+        """The overlay Minimize glyph (Pause_Controls_and_Hidden_Work decision 7; only the Dashboard draws it): the
+        displays hide to the tray under the ``minimized`` pause reason. The pause comes first, so the Visualizer parks
+        with its frame held before the windows hide. The tray's double click or Restore brings them back
+        (``restore_from_minimized``)."""
+        from engine.pause_owner import PAUSE_MINIMIZED
+
+        manager = self.display_manager
+        if manager is None or PAUSE_MINIMIZED in self.pause_owner.reasons:
+            return
+        logger.info("[PAUSE] Minimize: displays hidden to the tray")
+        self.pause_owner.set_reason(PAUSE_MINIMIZED, True)
+        manager.hide_all()
+
+    def restore_from_minimized(self) -> bool:
+        """The tray's double click or Restore: the displays show again, then the ``minimized`` reason clears, so the
+        Visualizer's renewal fades in on visible windows. Returns whether the displays were minimized."""
+        from engine.pause_owner import PAUSE_MINIMIZED
+
+        if PAUSE_MINIMIZED not in self.pause_owner.reasons:
+            return False
+        logger.info("[PAUSE] Restore: displays shown from the tray")
+        manager = self.display_manager
+        if manager is not None:
+            try:
+                manager.show_all()
+            except Exception:
+                logger.exception("[PAUSE] Restore could not show every display")
+        self.pause_owner.set_reason(PAUSE_MINIMIZED, False)
+        return True
 
     def _on_exit_requested(self) -> None:
         """Handle exit request coming from any display window."""

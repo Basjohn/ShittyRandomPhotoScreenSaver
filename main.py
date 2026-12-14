@@ -838,6 +838,23 @@ def run_screensaver(
                 tray_icon.settings_requested.connect(_on_tray_settings)
                 tray_icon.exit_requested.connect(_on_tray_exit)
 
+                # The overlay's Minimize (decision 7) hides the displays to the tray; a double click on the icon or
+                # Restore brings them back. Restore shows only while the ``minimized`` reason holds.
+                def _on_tray_restore() -> None:
+                    try:
+                        engine.restore_from_minimized()
+                    except Exception:
+                        logger.exception("Failed to restore the displays from the system tray")
+
+                def _on_pause_reason(reason: str, active: bool, tray=tray_icon) -> None:
+                    from engine.pause_owner import PAUSE_MINIMIZED
+
+                    if reason == PAUSE_MINIMIZED:
+                        tray.set_restorable(active)
+
+                tray_icon.restore_requested.connect(_on_tray_restore)
+                engine.pause_owner.observe(_on_pause_reason)
+
         logger.info("Screensaver engine started - entering event loop")
         _schedule_runtime_reddit_helper_session(engine)
 

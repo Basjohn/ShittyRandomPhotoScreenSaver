@@ -28,7 +28,7 @@ from core.settings.capability_activation import (
 from core.settings.defaults import get_default_setting
 from core.settings.default_contract import require_canonical_default
 from core.constants.timing import TRANSITION_STAGGER_MS
-from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PauseState
+from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from rendering.display_modes import DisplayMode
 from rendering.transition_registry import (
     canonicalize_transition_name,
@@ -387,6 +387,7 @@ class DisplayManager(QObject):
     clear_image_bans_requested = Signal()  # explicit maintenance action
     cycle_transition_requested = Signal()  # C key - cycle transition mode
     settings_requested = Signal()  # context menu - open settings
+    minimize_requested = Signal()  # the overlay Minimize glyph: the engine hides the displays to the tray
     # Console display power defaults (on); __init__ and set_display_power own the instance values.
     _display_power_on = True
     _display_power_generation = 0
@@ -412,6 +413,7 @@ class DisplayManager(QObject):
     _paused_spot = 0                # PAUSED's spot: 0 the centre, 1-4 the quadrant centres
     _paused_indicator_opacity = 1.0  # PAUSED's own opacity: below 1 only inside a move's dip
     _paused_resumable = False       # what the live displays were last told about a click on PAUSED
+    _overlay_controls_held = False  # what they were last told about the overlay glyphs (the Settings session's pause)
     _settings_paused_faded = None
     _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
     _settings_exit_fade_out = None  # the close's fade-out of the old layer (QuickStartupRevealCoordinator)
@@ -1725,7 +1727,8 @@ class DisplayManager(QObject):
         admission, not applied)."""
 
         return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
-                + self._apply_quick_halo_and_glow(unit) + self._apply_quick_paused_look(unit))
+                + self._apply_quick_halo_and_glow(unit) + self._apply_quick_paused_look(unit)
+                + self._apply_quick_overlay_controls(unit))
 
     def _apply_quick_paused_look(self, unit: QuickDisplayUnit) -> list[bool]:
         """The PAUSED indicator's look (Accessibility, PAUSE; the active Widget Theme's ``overlay.paused.*`` roles) on one
@@ -1746,6 +1749,23 @@ class DisplayManager(QObject):
         unit.runtime.scene_controller.set_paused_spot(self._paused_spot, self._paused_indicator_opacity)
         unit.runtime.scene_controller.set_paused_resumable(self._paused_click_resumes())
         self._sync_paused_move()                                                 # Float on or off decides the moves
+        return applied
+
+    def _apply_quick_overlay_controls(self, unit: QuickDisplayUnit) -> list[bool]:
+        """The overlay control glyphs on one display (Pause_Controls_and_Hidden_Work decisions 6 and 7): the product's
+        set (the display window policy's role), their tooltips and the active Widget Theme's ``overlay.control.glyph``
+        colour, and whether they are held back (the Settings session's pause). Re-callable."""
+        from rendering.quick.overlay_controls import CONTROL_TIPS, controls_for_role, resolve_overlay_controls_look
+        from ui.widget_theme_active import get_active_widget_theme
+
+        try:
+            theme = get_active_widget_theme()
+        except Exception:
+            theme = None
+        controller = unit.runtime.scene_controller
+        applied = [bool(controller.set_overlay_controls(
+            controls_for_role(self._quick_window_policy().role), CONTROL_TIPS, resolve_overlay_controls_look(theme=theme)))]
+        controller.set_overlay_controls_held(PAUSE_SETTINGS_SESSION in self._pause_state.reasons)
         return applied
 
     def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
@@ -2992,6 +3012,8 @@ class DisplayManager(QObject):
             )
         )
         runtime.scene_controller.paused_resume_clicked.connect(lambda: live_unit_route(self._route_paused_click))
+        runtime.scene_controller.overlay_control_clicked.connect(
+            lambda control: live_unit_route(self._route_overlay_control, control))
         runtime.scene_controller.visualizer_preset_step_requested.connect(
             lambda direction: live_unit_route(
                 lambda display, step: self._route_quick_visualizer_input(
@@ -3926,6 +3948,51 @@ class DisplayManager(QObject):
             logger.info("[PAUSE] PAUSED clicked: manual resume")
             owner.manual_resume()
 
+    def _route_overlay_control(self, display: object, control: str) -> None:
+        """An overlay control glyph's click (Pause_Controls_and_Hidden_Work decision 7). Settings and Exit are the
+        context menu's own routes, its checks and pointer guard included. Pause toggles the ``user`` reason: while a click
+        resumes (PAUSED's own answer, which the glyph shows as Resume) it is the one manual resume, otherwise it adds
+        ``user``. Minimize asks the engine to hide the displays to the tray. A glyph the product does not draw, or a late
+        click after the Settings session took over, changes nothing."""
+        from rendering.quick.overlay_controls import EXIT, MINIMIZE, PAUSE, SETTINGS, controls_for_role
+
+        control = str(control or "")
+        if (self._retired or PAUSE_SETTINGS_SESSION in self._pause_state.reasons
+                or control not in controls_for_role(self._quick_window_policy().role)):
+            return
+        if control in (SETTINGS, EXIT):
+            self._handle_quick_context_action(display, control, "")
+            return
+        from rendering.runtime_input import suppress_runtime_pointer_input
+
+        suppress_runtime_pointer_input(700, reason="overlay_control")   # a widget beneath never opens on this click
+        if control == MINIMIZE:
+            logger.info("[PAUSE] Minimize glyph clicked")
+            self.minimize_requested.emit()
+            return
+        owner = getattr(self, "_pause_owner", None)
+        if control != PAUSE or owner is None:
+            return
+        if self._paused_click_resumes() and owner.manually_resumable:
+            logger.info("[PAUSE] Pause glyph clicked: manual resume")
+            owner.manual_resume()
+        else:
+            logger.info("[PAUSE] Pause glyph clicked: user pause")
+            owner.set_reason(PAUSE_USER, True)
+
+    def _project_overlay_controls_held(self) -> None:
+        """Holds the overlay glyphs back while the Settings session's pause holds (its window owns the session: the cog
+        and Pause would mean nothing, and Pause could never show Resume); an unchanged answer writes nothing."""
+        held = PAUSE_SETTINGS_SESSION in self._pause_state.reasons
+        if held == self._overlay_controls_held:
+            return
+        self._overlay_controls_held = held
+        for unit in self._live_quick_units():
+            try:
+                unit.runtime.scene_controller.set_overlay_controls_held(held)
+            except Exception:
+                logger.debug("[PAUSE] Overlay glyph hold failed screen=%s", unit.screen_index, exc_info=True)
+
     def _route_space(self, display: object) -> None:
         """Space (design decision 11): while a user or AUTO-PAUSE reason holds it resumes through the one owner call and
         is consumed; otherwise it is media Play/Pause. It never starts a pause and never clears Settings' pause."""
@@ -3957,6 +4024,7 @@ class DisplayManager(QObject):
         Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
         self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
         self._project_paused_resumable()    # every reason change, edge or not (Settings opened during a user pause)
+        self._project_overlay_controls_held()
         power = (state.display_power_on, state.display_power_generation)
         if previous is None and not state.display_power_on or previous is not None and power != (
                 previous.display_power_on, previous.display_power_generation):
@@ -7305,6 +7373,7 @@ class DisplayManager(QObject):
         self._cancel_paused_move()
         self._paused_spot = 0
         self._paused_resumable = False
+        self._overlay_controls_held = False
         self._cancel_settings_exit_fade_out(restore=False)
         self._cancel_settings_exit_reveal(open_gates=False)
         self._display_startup_generation += 1

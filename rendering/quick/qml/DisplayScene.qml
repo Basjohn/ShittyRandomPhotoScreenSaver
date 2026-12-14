@@ -131,6 +131,16 @@ Item {
     property bool pausedInputAdmitted: false
     readonly property bool pausedClickResumes: pausedResumable && pausedInputAdmitted
     signal pausedResumeClicked()
+    // The overlay control glyphs (Pause_Controls_and_Hidden_Work decisions 6, 7, 11; rendering/quick/overlay_controls):
+    // the product's set, each glyph's tooltip and the role's colour and resting opacity, written by the display manager
+    // with the PAUSED look. Nothing per frame.
+    property var overlayControlIds: []
+    property var overlayControlTips: ({})
+    property color overlayControlColor: "white"
+    property real overlayControlOpacity: 0.6
+    // Held back while the Settings session's pause holds (its window owns the session); Edit holds them back itself.
+    property bool overlayControlsHeld: false
+    signal overlayControlClicked(string controlId)
 
     // A spot's offset from the centre in logical pixels, on whole device pixels: the centre, then the quadrant centres
     // top left, top right, bottom right and bottom left (axis 0 is x, 1 is y). PAUSED (``box`` long on that axis) stays
@@ -859,6 +869,249 @@ Item {
                 acceptedButtons: Qt.LeftButton
                 gesturePolicy: TapHandler.WithinBounds
                 onTapped: displayScene.pausedResumeClicked()
+            }
+        }
+    }
+
+    // The overlay control glyphs (decision 7): a root sibling above PAUSED (z 250) and below ContextMenu (z 300), outside
+    // the Expanded cover and not pixel-shifted. A passive HoverHandler over the corner reveals them through the cards'
+    // own dwell fade (HoverGlyphReveal) and fade; it reads only its hover edge, never a position. Clicks take the
+    // widgets' gate (interaction mode or Ctrl). Edge-started finite animations only: no Timer, nothing per frame.
+    Item {
+        id: overlayControls
+        objectName: "overlayControls"
+        readonly property real devicePixelScale: Window.window
+            ? (Window.window.srpssRenderPixelRatio || Window.window.devicePixelRatio) : 1.0
+        // 30 device pixels on a 2160-pixel-high display, in proportion elsewhere (overlay_controls.glyph_px_for_height).
+        readonly property real glyphPx: Math.max(1, Math.round(30 * displayScene.height * devicePixelScale / 2160))
+        readonly property real glyphSize: glyphPx / devicePixelScale
+        // Edit's own close and Save own the corner and its input (a Pause there would cancel the draft).
+        readonly property bool admitted: displayScene.pausedInputAdmitted && displayScene.overlayControlIds.length > 0
+            && !displayScene.overlayControlsHeld && !customLayoutOverlay.editActive
+        property int hoveredGlyphCount: 0
+        readonly property bool cornerHovered: admitted && overlayControlsHover.hovered
+        // The corner's own hover fade (the hover edit glyphs' 700 ms in, 1200 ms out), times the dwell.
+        property real presence: cornerHovered ? 1.0 : 0.0
+        Behavior on presence {
+            NumberAnimation { duration: overlayControls.cornerHovered ? 700 : 1200; easing.type: Easing.InOutSine }
+        }
+        property string activeTip: ""
+        property real tipX: 0
+        property real tipY: 0
+        property real delayedTipProgress: 0.0
+        function hideTip(text) {
+            if (activeTip !== text) return
+            overlayControlsTipReveal.stop()
+            activeTip = ""
+            delayedTipProgress = 0
+        }
+        onCornerHoveredChanged: if (!cornerHovered) {
+            overlayControlsTipReveal.stop()
+            activeTip = ""
+            delayedTipProgress = 0.0
+        }
+        anchors.top: parent.top
+        anchors.right: parent.right
+        width: overlayControlRow.width + glyphSize * 3
+        height: glyphSize * 4
+        z: 260
+        visible: admitted || presence > 0.0
+        enabled: admitted
+
+        HoverHandler {
+            id: overlayControlsHover
+            objectName: "overlayControlsHover"
+            enabled: overlayControls.admitted
+        }
+
+        HoverGlyphReveal {
+            id: overlayControlsReveal
+            objectName: "overlayControlsReveal"
+            cardHovered: overlayControls.cornerHovered
+            glyphHovered: overlayControls.hoveredGlyphCount > 0
+        }
+
+        // The glyph tooltip's delayed clock (the hover edit glyphs' and Reset Camera's: invisible for the first 1000+
+        // ms), restarted per glyph. Event-driven animation, no Timer.
+        NumberAnimation {
+            id: overlayControlsTipReveal
+            target: overlayControls
+            property: "delayedTipProgress"
+            from: 0.0
+            to: 1.0
+            duration: 1800
+            easing.type: Easing.Linear
+        }
+
+        Row {
+            id: overlayControlRow
+            objectName: "overlayControlRow"
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.topMargin: overlayControls.glyphSize
+            anchors.rightMargin: overlayControls.glyphSize
+            spacing: overlayControls.glyphSize * 0.8
+            opacity: overlayControls.presence * overlayControlsReveal.level
+            visible: opacity > 0.0
+
+            Repeater {
+                model: displayScene.overlayControlIds
+                delegate: Item {
+                    id: overlayGlyph
+                    required property string modelData
+                    objectName: "overlayControl_" + modelData
+                    // Pause shows Resume while a click would resume (PAUSED's own answer, decision 11).
+                    readonly property bool resumes: modelData === "pause" && displayScene.pausedResumable
+                    readonly property string tipText: resumes ? "RESUME"
+                        : (displayScene.overlayControlTips[modelData] || "")
+                    width: overlayControls.glyphSize
+                    height: overlayControls.glyphSize
+
+                    Canvas {
+                        id: overlayGlyphInk
+                        anchors.fill: parent
+                        readonly property color ink: displayScene.overlayControlColor
+                        opacity: overlayGlyphArea.containsMouse
+                            ? Math.min(1.0, displayScene.overlayControlOpacity + 0.35)
+                            : displayScene.overlayControlOpacity
+                        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.InOutSine } }
+                        onInkChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        Connections {
+                            target: overlayGlyph
+                            function onResumesChanged() { overlayGlyphInk.requestPaint() }
+                        }
+                        // Vectors, not Jost text: Jost has no pause, play or cog glyph (decision 6). Painted on a size,
+                        // colour or Pause/Resume change only. A thin dark outline under each glyph, with PAUSED's soft
+                        // raised shadow, keeps the role's colour legible on a bright image (no button surface).
+                        function glyphPath(ctx, id, s) {
+                            ctx.beginPath()
+                            if (id === "minimize") {
+                                ctx.moveTo(s * 0.2, s * 0.62)
+                                ctx.lineTo(s * 0.8, s * 0.62)
+                                return false
+                            }
+                            if (id === "exit") {
+                                ctx.moveTo(s * 0.24, s * 0.24)
+                                ctx.lineTo(s * 0.76, s * 0.76)
+                                ctx.moveTo(s * 0.76, s * 0.24)
+                                ctx.lineTo(s * 0.24, s * 0.76)
+                                return false
+                            }
+                            if (id === "pause" && overlayGlyph.resumes) {
+                                ctx.moveTo(s * 0.3, s * 0.2)
+                                ctx.lineTo(s * 0.82, s * 0.5)
+                                ctx.lineTo(s * 0.3, s * 0.8)
+                                ctx.closePath()
+                            } else if (id === "pause") {
+                                ctx.rect(s * 0.26, s * 0.2, s * 0.16, s * 0.6)
+                                ctx.rect(s * 0.58, s * 0.2, s * 0.16, s * 0.6)
+                            } else if (id === "settings") {
+                                // One traced gear outline (eight tapered teeth on a root circle) and its hole, filled
+                                // odd-even: no overlapping parts, so no winding direction matters.
+                                const c = s * 0.5, outer = s * 0.44, root = s * 0.32, step = Math.PI / 4
+                                for (let k = 0; k < 8; ++k) {
+                                    const a = k * step - Math.PI / 2
+                                    const rootAt = function(angle) { return [c + root * Math.cos(angle), c + root * Math.sin(angle)] }
+                                    const p0 = rootAt(a - 0.22)
+                                    if (k === 0) ctx.moveTo(p0[0], p0[1])
+                                    else ctx.lineTo(p0[0], p0[1])
+                                    ctx.lineTo(c + outer * Math.cos(a - 0.15), c + outer * Math.sin(a - 0.15))
+                                    ctx.lineTo(c + outer * Math.cos(a + 0.15), c + outer * Math.sin(a + 0.15))
+                                    const p3 = rootAt(a + 0.22)
+                                    ctx.lineTo(p3[0], p3[1])
+                                    ctx.arc(c, c, root, a + 0.22, a + step - 0.22, false)
+                                }
+                                ctx.closePath()
+                                ctx.moveTo(c + s * 0.13, c)
+                                ctx.arc(c, c, s * 0.13, 0, Math.PI * 2, false)
+                            }
+                            return true
+                        }
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            const s = Math.min(width, height)
+                            const line = Math.max(1.0, s * 0.1)
+                            const outline = Math.max(1.0, s * 0.04)
+                            ctx.reset()
+                            ctx.clearRect(0, 0, width, height)
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            ctx.fillRule = Qt.OddEvenFill
+                            ctx.shadowColor = "#66000000"
+                            ctx.shadowBlur = s * 0.12
+                            ctx.shadowOffsetY = s * 0.03
+                            ctx.strokeStyle = "#99000000"
+                            const filled = glyphPath(ctx, overlayGlyph.modelData, s)
+                            ctx.lineWidth = filled ? outline * 2 : line + outline * 2
+                            ctx.stroke()
+                            ctx.shadowColor = "transparent"
+                            glyphPath(ctx, overlayGlyph.modelData, s)
+                            if (filled) {
+                                ctx.fillStyle = ink
+                                ctx.fill()
+                            } else {
+                                ctx.strokeStyle = ink
+                                ctx.lineWidth = line
+                                ctx.stroke()
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: overlayGlyphArea
+                        objectName: "overlayControlArea"
+                        anchors.fill: parent
+                        enabled: overlayControls.admitted && overlayControls.presence > 0.05
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        propagateComposedEvents: false
+                        readonly property bool consumesDoubleClick: true   // QuickDisplayWindow._double_click_owned_by_control
+                        onContainsMouseChanged: overlayControls.hoveredGlyphCount += containsMouse ? 1 : -1
+                        Component.onDestruction: if (containsMouse) overlayControls.hoveredGlyphCount -= 1
+                        onEntered: {
+                            overlayControls.activeTip = overlayGlyph.tipText
+                            overlayControls.tipX = overlayControlRow.x + overlayGlyph.x + overlayGlyph.width / 2
+                            overlayControls.tipY = overlayControlRow.y + overlayGlyph.y + overlayGlyph.height
+                            overlayControlsTipReveal.restart()
+                        }
+                        onExited: overlayControls.hideTip(overlayGlyph.tipText)
+                        onPressed: function(mouse) { mouse.accepted = true }
+                        onDoubleClicked: function(mouse) { mouse.accepted = true }
+                        onClicked: function(mouse) {
+                            mouse.accepted = true
+                            overlayControls.hideTip(overlayGlyph.tipText)
+                            displayScene.overlayControlClicked(overlayGlyph.modelData)
+                        }
+                    }
+                }
+            }
+        }
+
+        // The hover edit glyphs' compact tooltip, placed below the glyph (the row is at the display's top edge).
+        Rectangle {
+            id: overlayControlsTip
+            objectName: "overlayControlsTip"
+            enabled: false
+            visible: opacity > 0.0 && overlayControls.activeTip.length > 0
+            opacity: Math.max(0.0, Math.min(1.0, (overlayControls.delayedTipProgress - 0.56) / 0.44))
+            // The row sits at the display's right edge, so only that side clamps; a wide tip opens leftward.
+            x: Math.min(overlayControls.width - width - 4, overlayControls.tipX - width / 2)
+            y: overlayControls.tipY + 7
+            width: Math.min(190, overlayControlsCaption.implicitWidth + 18)
+            height: overlayControlsCaption.implicitHeight + 12
+            radius: 7
+            color: "#e51d2634"
+            border.width: 1
+            border.color: "#bdc38e88"
+            Text {
+                id: overlayControlsCaption
+                anchors.centerIn: parent
+                text: overlayControls.activeTip
+                color: "#f6f6f8"
+                font.pixelSize: 11
+                font.weight: Font.Medium
             }
         }
     }

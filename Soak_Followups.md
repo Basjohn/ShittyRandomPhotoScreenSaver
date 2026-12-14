@@ -370,9 +370,18 @@ paused.
      scene's `pausedResumable` holds (the same answer as PAUSED's click), and the manager asks the owner again on the
      click; Settings and Exit go through `_handle_quick_context_action` (the same arming and checks as the menu).
      Minimize must not fight the runtime's visibility owner (`QuickDisplayWindow._desired_visible`): read it before
-     wiring `showMinimized`, and test it on real windows kept off screen. Edit-touching parts go through the
-     Edit/Arrange parity harness; a 3x contact sheet of the corner on the operator's wallpapers, dark and bright. d.
-     Mode and preset requests refused while paused: investigate whether they should wait for the renewal; with them a
-     preset request caught by a pause in its `fading_out` (dropped, as at a failure) and the view controls while paused
-     (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold
-     helper start measured against the 6 s recovery deadline; then a second audit and push.
+     wiring `showMinimized`, and test it on real windows kept off screen. [~] Built 14 Dec:
+     `rendering/quick/overlay_controls.py` (set, tips, look), the role `overlay.control.glyph`, the lane in
+     `DisplayScene.qml` (vector glyphs with a dark outline, the cards' reveal, held during Settings' pause and Edit),
+     the scene controller's `set_overlay_controls` and `set_overlay_controls_held`, the manager's
+     `_route_overlay_control`, the engine's `_on_minimize_requested` and `restore_from_minimized` (hide to the tray
+     through `hide_all`), the tray's Restore and double click, and the cursor contract widened. Tests:
+     `tests/test_overlay_controls.py` (19, real clicks through `keep_off_screen`); nine negative controls all caught.
+     Look: `.artifacts/evidence/overlay_glyphs/contact_3x.png` (dark, bright and mixed PERSONALSET wallpapers; the
+     outline keeps them legible on white). Left: the hover Edit glyphs while paused, the related set and the audit.
+     Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact sheet of the corner on the operator's
+     wallpapers, dark and bright. d. Mode and preset requests refused while paused: investigate whether they should wait
+     for the renewal; with them a preset request caught by a pause in its `fading_out` (dropped, as at a failure) and
+     the view controls while paused (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over all of it
+     (step 6's list), with the cold helper start measured against the 6 s recovery deadline; then a second audit and
+     push.
