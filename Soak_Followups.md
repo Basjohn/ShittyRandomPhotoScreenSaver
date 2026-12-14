@@ -361,9 +361,14 @@ paused.
      lane goes in `rendering/quick/qml/DisplayScene.qml` as a root sibling at z 260 (`ContextMenu` is z 300, PAUSED's
      layer z 250), its signal wired as `pausedResumeClicked` is (`scene_controller.py` 610, `display_manager.py` 2994).
      The tray (`ui/system_tray.py`, made in `main.py` 806-810 only in Interaction Mode) gains Restore and its double
-     click. Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact sheet of the corner on the
-     operator's wallpapers, dark and bright. d. Mode and preset requests refused while paused: investigate whether they
-     should wait for the renewal; with them a preset request caught by a pause in its `fading_out` (dropped, as at a
-     failure) and the view controls while paused (the scene-view pan and scroll, the orbit keys). e. Hidden D1 runs over
-     all of it (step 6's list), with the cold helper start measured against the 6 s recovery deadline; then a second
-     audit and push.
+     click. The input gate is the widgets' (`pausedInputAdmitted`, `scene_controller.py` `_apply_paused_input_state`).
+     The cursor contract (`tests/test_runtime_perf_policy_contracts.py`
+     `test_cursor_halo_uses_native_cursor_and_cached_semantic_input`: the scene's one HoverHandler is PAUSED's, so the
+     pointer never dirties the scene) widens to admit the reveal region's handler, which reads `hovered` only (an enter
+     or leave edge, never a position), and the glyphs' cursor hover (objectName, enabled, cursorShape only), with a
+     check that no handler's point is read. Edit-touching parts go through the Edit/Arrange parity harness; a 3x contact
+     sheet of the corner on the operator's wallpapers, dark and bright. d. Mode and preset requests refused while
+     paused: investigate whether they should wait for the renewal; with them a preset request caught by a pause in its
+     `fading_out` (dropped, as at a failure) and the view controls while paused (the scene-view pan and scroll, the
+     orbit keys). e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against the 6 s
+     recovery deadline; then a second audit and push.
