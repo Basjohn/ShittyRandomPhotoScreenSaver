@@ -358,33 +358,43 @@ paused.
      real controller). Tests: `tests/test_overlay_controls.py` (29); 23 negative controls caught; related set (301
      files) green. Look: `.artifacts/evidence/overlay_glyphs/contact_3x.png`. d. Dropped (operator, 14 Dec): "We don't
      change modes or presets, it's fucking paused." A paused saver changes nothing, so mode, preset and view requests
-     while paused are not handled. e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured
-     against the 6 s recovery deadline; then a second audit and push. f. The operator's mini-soak log
-     (`logs/evidence_chest/logse3bf67a3ac.zip`, 14 Dec 22:36-22:55, assessed read-only): no poison or stale frame, all
-     12 pauses (6 user, 3 auto idle, 3 Settings) renewed with no fallback, deadline or failure counted, handles flat,
-     pause-edge gaps down from 76-80 ms to about 44 ms. Go-ahead (operator, 14 Dec): "defects need to be solved. Short
-     pauses are a stupid thing to think about. Pauses are not short by nature, they are short because I am stress
-     testing. The less machinery working while a pause is going on is generally the better to make it close to a real
-     pause. The goal is economical efficiency while paused, no added poison/latency and smooth accurate return." Order:
-     (1), (3), (2), then (5)'s duplicate refresh. Start points: Gmail logs `[GMAIL] Loaded N cached emails`
-     (`widgets/gmail_runtime.py` 562) before each fetch; its `refresh` is at 624 and 1432; Root cause (lead, 14 Dec): an
-     unchanged fetch skipped the cache write (`_commit_fetch`), and Gmail dates its cache by the file's modified time
-     (`core/gmail/gmail_preparation.py` 162), so the cache stayed 28 h old and every activation (start and each resume)
-     fetched; built: an unchanged fetch touches the cache's time on the I/O thread (`touch_gmail_email_cache`). Gmail's
-     activation also counts due by its own cadence (5 min, capped at the shared 15 min window). Steam: Achievement Pulse
-     asked for one game's missing portrait (a CDN 404 and a Store lookup) on every backoff retry and activation; built:
-     a complete artwork miss is remembered per cache and URL for 6 h (`core/steam/assets.py`), network errors never.
-     Tests: `tests/test_gmail_resume_freshness.py` (5), `tests/test_steam_artwork_miss_memo.py` (7); 9 negative controls
-     caught. Reddit checked: its reservoir merge always writes (`core/reddit_preparation.py` 374-375) and it fetched on
-     no resume. (1) [~] built: Gmail fetches on every resume (11 times, 4.5-6 s each, none due at its 300 s cadence;
-     section 5 of the pause design says a resume refreshes once only when one fell due), and Steam retries the same
-     failing asset around resumes (`widgets/gmail_runtime.py`, the Steam asset path). (2) Left (operator, 14 Dec),
-     unproven, nothing built: after each Settings close the held frame draws through the 800 ms fade, then the
-     Visualizer draws nothing for 0.4-0.56 s before the renewed session: check it fades rather than vanishes. (3)
-     Closed, no defect (operator, 14 Dec): the paused frames are the dual refresh rate and the hover glyphs' frames when
-     the pointer rests on a widget. The hidden frozen run paused at 0.3 Quick frames a second, as designed (the
-     harness's own window starts before the pause; count from the pause event). (4) Point 1, decided by the operator
-     (above): a user or auto pause keeps ending the helper (children 108 to 53 MB; each resume respawns it, about 0.7 s
-     to a fresh frame); nothing to build. (5) Feeds: their due refresh fell inside an Expanded session, waited for the
-     cover's lift, queued behind Gmail's fetch, and the layout slot load 5 s later dropped it; after that load three
-     anime feeds refreshed twice, 27 s apart (trigger unknown).
+     while paused are not handled. e. [~] Proven 14 Dec on a hidden D1 run (frozen set, the clip, Usu; a user pause at 9
+     s and the manual resume at 22 s through the Pause glyph's own signal, `overlay_control_clicked`; hidden windows
+     take no posted pointer events): no `[LATENCY]` or ERROR; the last Visualizer draw 1.6 ms after the pause click,
+     then no draw or publication while paused; the held frame identical under the dim from the fade to the resume; the
+     renewed session's first publication 1.07 s after the resume click (the cold helper start, against the 6 s
+     deadline), its first draw 1.08 s; PAUSED held until then, gone by +1.6 s; the fresh Bubble field starts sparse as
+     at a cold start and is full by +4 s; 87 frames a second after. The scene cycled 10 Quick frames a second while
+     paused (recorded only; item f(3) is closed). Sheets: `.artifacts/evidence/pause/resume_handover/contact_3x.png`,
+     `visualizer_card_3x.png`. The rest of step 6's list in real use: the operator's mini-soak log (f). Not run: a
+     display power cycle (the display-control tool needs the operator's yes each time). The second audit dropped
+     (operator, 14 Dec): "There does not need to be a second audit, from experience it would hallucinate issues at this
+     point." f. The operator's mini-soak log (`logs/evidence_chest/logse3bf67a3ac.zip`, 14 Dec 22:36-22:55, assessed
+     read-only): no poison or stale frame, all 12 pauses (6 user, 3 auto idle, 3 Settings) renewed with no fallback,
+     deadline or failure counted, handles flat, pause-edge gaps down from 76-80 ms to about 44 ms. Go-ahead (operator,
+     14 Dec): "defects need to be solved. Short pauses are a stupid thing to think about. Pauses are not short by
+     nature, they are short because I am stress testing. The less machinery working while a pause is going on is
+     generally the better to make it close to a real pause. The goal is economical efficiency while paused, no added
+     poison/latency and smooth accurate return." Order: (1), (3), (2), then (5)'s duplicate refresh. Start points: Gmail
+     logs `[GMAIL] Loaded N cached emails` (`widgets/gmail_runtime.py` 562) before each fetch; its `refresh` is at 624
+     and 1432; Root cause (lead, 14 Dec): an unchanged fetch skipped the cache write (`_commit_fetch`), and Gmail dates
+     its cache by the file's modified time (`core/gmail/gmail_preparation.py` 162), so the cache stayed 28 h old and
+     every activation (start and each resume) fetched; built: an unchanged fetch touches the cache's time on the I/O
+     thread (`touch_gmail_email_cache`). Gmail's activation also counts due by its own cadence (5 min, capped at the
+     shared 15 min window). Steam: Achievement Pulse asked for one game's missing portrait (a CDN 404 and a Store
+     lookup) on every backoff retry and activation; built: a complete artwork miss is remembered per cache and URL for 6
+     h (`core/steam/assets.py`), network errors never. Tests: `tests/test_gmail_resume_freshness.py` (5),
+     `tests/test_steam_artwork_miss_memo.py` (7); 9 negative controls caught. Reddit checked: its reservoir merge always
+     writes (`core/reddit_preparation.py` 374-375) and it fetched on no resume. (1) [~] built: Gmail fetches on every
+     resume (11 times, 4.5-6 s each, none due at its 300 s cadence; section 5 of the pause design says a resume
+     refreshes once only when one fell due), and Steam retries the same failing asset around resumes
+     (`widgets/gmail_runtime.py`, the Steam asset path). (2) Left (operator, 14 Dec), unproven, nothing built: after
+     each Settings close the held frame draws through the 800 ms fade, then the Visualizer draws nothing for 0.4-0.56 s
+     before the renewed session: check it fades rather than vanishes. (3) Closed, no defect (operator, 14 Dec): the
+     paused frames are the dual refresh rate and the hover glyphs' frames when the pointer rests on a widget. The hidden
+     frozen run paused at 0.3 Quick frames a second, as designed (the harness's own window starts before the pause;
+     count from the pause event). (4) Point 1, decided by the operator (above): a user or auto pause keeps ending the
+     helper (children 108 to 53 MB; each resume respawns it, about 0.7 s to a fresh frame); nothing to build. (5) Feeds:
+     their due refresh fell inside an Expanded session, waited for the cover's lift, queued behind Gmail's fetch, and
+     the layout slot load 5 s later dropped it; after that load three anime feeds refreshed twice, 27 s apart (trigger
+     unknown).
