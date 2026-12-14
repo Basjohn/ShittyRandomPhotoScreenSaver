@@ -92,9 +92,11 @@ everything is due at once (36 refreshes at 14:02-14:03; the 41 ms commit at 14:0
 
 Resume here (14 Dec): section 5's four boxes landed (`b87677a80`, `6311d4f2c`, `f34ca834b`, `f43796500`). A Sonnet
 (high) audit of today's work (`82d832e42..6311d4f2c`; leaks, lifecycles, waste, churn) was running at the 85 %
-checkpoint. It reported (below); the same agent then received `f34ca834b` and `f43796500`. Every audit box is fixed and
-awaits acceptance (`1f69d64f2` to `d4da11a75`); the cursor contract `e1200ce15` left red is fixed (`0649ae645`; the 124
-contract and guard files pass). Next: the boxes after the audit's.
+checkpoint (14 Dec, second 85 % checkpoint: section 6's first two log boxes landed, the third, the first-file rotation,
+is next; the operator moved the Extruded Bubble stall to the Watchlist and dropped the usage box). It reported (below);
+the same agent then received `f34ca834b` and `f43796500`. Every audit box is fixed and awaits acceptance (`1f69d64f2` to
+`d4da11a75`); the cursor contract `e1200ce15` left red is fixed (`0649ae645`; the 124 contract and guard files pass).
+Next: the boxes after the audit's.
 
 Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
 
@@ -153,6 +155,7 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   `test_a_batch_for_a_retired_runtime_is_dropped_at_info_not_error`, the window test's level check.) Handled conditions
   are not ERROR: `[QUICK_SCREEN_BINDING_LOST]` (`rendering/quick/window.py:949`) and the retired-runtime prefetch
   rejection go to WARNING or INFO.
-- [ ] Pillow's logger to INFO (1,033 of 13,859 verbose lines were its PNG chunk messages).
+- [~] (Landed 14 Dec: `test_pillow_logs_nothing_below_info_even_in_a_debug_run`, Logging_Guide.md.) Pillow's logger to
+      INFO (1,033 of 13,859 verbose lines were its PNG chunk messages).
 - [ ] Usage log and frame trace keep the run's first file as well as the newest, so the active start of a long run
   survives rotation (the soak kept only the last 5.6 h of each).

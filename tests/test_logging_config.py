@@ -25,6 +25,19 @@ def _close_process_logging_after_test(monkeypatch):
     root.setLevel(root_level)
 
 
+def test_pillow_logs_nothing_below_info_even_in_a_debug_run(tmp_path, monkeypatch):
+    # Soak, 13 Dec: Pillow's per-chunk PNG DEBUG messages were 1,033 of 13,859 verbose lines.
+    monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", tmp_path)
+    monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)
+    monkeypatch.setattr(logger_mod, "_LOGGING_DISABLED", False)
+    pil = logging.getLogger("PIL")
+    monkeypatch.setattr(pil, "level", logging.NOTSET)
+    logger_mod.setup_logging(debug=True, verbose=True)
+    assert logging.getLogger().isEnabledFor(logging.DEBUG)
+    assert not logging.getLogger("PIL.PngImagePlugin").isEnabledFor(logging.DEBUG)
+    assert logging.getLogger("PIL.PngImagePlugin").isEnabledFor(logging.INFO)
+
+
 def test_setup_logging_cli_families_enable_sidecar_logs(tmp_path, monkeypatch):
     monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", tmp_path)
     monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)

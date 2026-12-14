@@ -2949,6 +2949,8 @@ def setup_logging(
         return
 
     log_dir = _resolve_runtime_log_dir(diagnostic_build=diagnostic_build)
+    # Pillow's per-chunk PNG DEBUG is noise even in a debug run (soak, 13 Dec: 1,033 of 13,859 verbose lines).
+    logging.getLogger("PIL").setLevel(logging.INFO)
     
     # Reset root handlers on re-entry so repeated setup calls do not duplicate output.
     root_logger = logging.getLogger()
