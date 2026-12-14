@@ -735,7 +735,10 @@ class _FeedFamilyOwner:
                                     elapsed_ms, extra=PERF_NOTICE_EXTRA,
                                 )
                     if refresh:
-                        owner._log_refresh(state, previous, result, elapsed_ms)
+                        try:
+                            owner._log_refresh(state, previous, result, elapsed_ms)
+                        except Exception:       # the result is already published; only its log line is lost
+                            _logger.debug("[FEEDS] Refresh line failed source=%s", cache_key, exc_info=True)
 
             def _deliver() -> None:
                 nonlocal delivery_started

@@ -131,7 +131,10 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   - `f2273c8eb` edited 8 shipped Bubble presets for `tests/test_visualizer_preset_repair_preserves_shape.py`, which
     still reads shipped presets (lines 78-121, `_first_curated`): give it a synthetic fixture (presets are mutable).
   - `pointer_moved` calls `note_move` (a clock read) on every pointer move even with AUTO-PAUSE off (pre-existing).
-- [ ] **The audit's second pass (`f34ca834b`, `f43796500`: no defects; 94 focused tests passed).**
+- [~] **The audit's second pass (`f34ca834b`, `f43796500`: no defects; 94 focused tests passed). Fixed 14 Dec: the
+      engine line is DEBUG (`test_no_refresh_gate_line_is_logged_at_info_anywhere`), the guards and the comment are
+      gone, the log line is guarded. The cursor item stays: Qt re-evaluates the cursor at the next pointer event, and a
+      synthetic event for a rare Settings edit is not worth it.**
   - A sixth gate line, `[REFRESH_GATE] transition_deferred` (`engine/screensaver_engine.py`, about 1834), is still
     INFO, so Feeds.md's "the gate's lines are DEBUG" is not yet true: make it DEBUG.
   - `FeedPresentation.qml`: both `contentAdmitted` still test `viewMode` (dead now that the hidden Repeater has no

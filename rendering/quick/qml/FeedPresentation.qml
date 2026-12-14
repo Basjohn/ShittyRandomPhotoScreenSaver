@@ -489,12 +489,12 @@ OverlayWidget {
                         ? Math.min(contentRight, ageX + ageWidth + 6.0) : contentLeft
                     readonly property real titleRight: feedRoot.headerFlipped
                         ? contentRight : Math.max(contentLeft, ageX - 6.0)
-                    // Only a row the active List view can show builds its artwork and text.
-                    // A feed holds up to 40 stories but shows a handful; building every one
-                    // (and the hidden Grid's twin) made an article commit, which lands at the
-                    // body fade's opacity zero, a 250 ms GUI stall mid-transition.
+                    // Only a row the List view can show builds its artwork and text. A feed
+                    // holds up to 40 stories but shows a handful; building every one made an
+                    // article commit, which lands at the body fade's opacity zero, a 250 ms GUI
+                    // stall mid-transition. The hidden view builds no rows (its Repeater has no
+                    // model).
                     readonly property bool contentAdmitted: index >= 0 && index < feedRoot.listCapacity
-                        && feedRoot.feedModel.viewMode !== "grid"
 
                     // Text-dense list rows use the same surface-only hover
                     // language as Reddit/Gmail. A stroke at compact sizes reads
@@ -811,10 +811,9 @@ OverlayWidget {
                     readonly property color ageColor: Qt.rgba(
                         feedRoot.feedModel.textColor.r, feedRoot.feedModel.textColor.g,
                         feedRoot.feedModel.textColor.b, feedRoot.feedModel.textColor.a * 0.55)
-                    // Only a card the active Grid view can show builds its artwork and text
-                    // (the List delegate's contentAdmitted says why).
+                    // Only a card the Grid view can show builds its artwork and text (the List
+                    // delegate's contentAdmitted says why).
                     readonly property bool contentAdmitted: index >= 0 && index < feedRoot.visibleCapacity
-                        && feedRoot.feedModel.viewMode === "grid"
 
                     HoverHandler {
                         id: gridHover

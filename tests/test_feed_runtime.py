@@ -962,6 +962,19 @@ def test_the_refresh_gate_logs_its_waits_and_resumes_only_at_debug(caplog):
     assert all(record.levelno == logging.DEBUG for record in gate_records)
 
 
+def test_no_refresh_gate_line_is_logged_at_info_anywhere():
+    # Audit, 14 Dec: after the gate's own five lines went to DEBUG, the engine's transition_deferred was still INFO.
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    product = [path for folder in ("core", "engine", "rendering", "widgets", "ui")
+               for path in (root / folder).rglob("*.py")]
+    found = [str(path.relative_to(root)) for path in product
+             if re.search(r'\.info\(\s*"\[REFRESH_GATE\]', path.read_text(encoding="utf-8", errors="replace"))]
+    assert found == []
+
+
 def test_a_backing_off_source_is_never_pulled_early_into_a_wake_up(monkeypatch):
     owner, leases, sources, now = _batch_owner(
         monkeypatch, (15 * 60, 15 * 60), backoff={1: 60.0})

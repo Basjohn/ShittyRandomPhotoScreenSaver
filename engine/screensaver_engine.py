@@ -1831,7 +1831,7 @@ class ScreensaverEngine(QObject):
         ):
             if admitted_from_refresh_gate[0]:
                 perf_trace.finish("deferred", reason="active_widget_refresh")
-                logger.info("[REFRESH_GATE] transition_deferred origin=%s", origin)
+                logger.debug("[REFRESH_GATE] transition_deferred origin=%s", origin)
                 return True  # accepted intent; never advance the image queue yet
             reason = (
                 "transition_work_pending"
