@@ -289,10 +289,26 @@ paused.
      5.5 High or Opus 5.5 Medium; the overlay glyphs folded in because they touch the compositor and glyph activity, and
      give another way to start and stop pauses). Order: a. The audit of 6B-1 and the Edit cancel (`7d1680781`,
      `825087a11`), Sonnet 5.5 High, in the background once the related set is green; then push. b. The shared `QScreen`
-     wrapper (the side defect above): investigate and fix in the product. c. The overlay control glyphs
-     (`Docs/Tasks/QoL.md`, promoted here; design decisions 6-8 and 11): Minimize, Pause, Settings and Exit top right.
-     Pause toggles the `user` reason (decision 7); while paused it shows Resume, which is `PauseOwner.manual_resume`
-     (the user and every auto reason, never the Settings pause, decision 11). The hover Edit glyphs' dead click while
-     paused or dark (step 4's side defect) is settled in the same glyph work. d. Mode and preset requests refused while
-     paused: investigate whether they should wait for the renewal. e. Hidden D1 runs over all of it (step 6's list),
-     with the cold helper start measured against the 6 s recovery deadline; then a second audit and push.
+     wrapper (the side defect above): investigate and fix in the product. Investigated 14 Dec: it is R-278's residual
+     (`Docs/Historical_Bugs/R-278_A_Screen_Call_Gave_The_Shared_QScreen_Wrapper_To_A_Short_Lived_Owner.md`). R-278 moved
+     Settings, its popups and the Studio to `ui/widget_screen.py` (by geometry, parents nothing) and
+     `tests/test_lifecycle_hygiene_guards.py` keeps `.screen()` out of `ui/` only, judging the display windows' own
+     calls generation-scoped. The probe shows they are not: a new generation binds the same shared wrapper while the old
+     windows still await their deferred deletion, whose run then kills it (any generation replacement: display loss and
+     return, a reload). Calls left: `engine/display_manager.py` 5145 and 6578, `engine/settings_session.py` 425,
+     `rendering/quick/custom_layout_hydration.py` 388, `rendering/quick/custom_layout_owner.py` 2434 and 3938,
+     `rendering/quick/diagnostic_capture.py` 67, `rendering/quick/scene_controller.py` 2068,
+     `widgets/spotify_visualizer/visualizer_host_binding.py` 630 and 638, and the window's own
+     `rendering/quick/window.py` 558 (show) and 673-674 (the wake rebind's check). Plan: the display window's bound
+     screen (`_bound_screen`, from the application's list) becomes its public authority for callers; the show calls
+     `setScreen` unconditionally (Qt does nothing for the same screen); the wake check reads Qt's screen without a
+     parenting call (to settle: by geometry through the R-278 helper moved to a shared module, or the value
+     `screenChanged` delivered); the guard covers every product folder; R-278 gets a superseding note and its ledger
+     row. Tests: the probe as a regression (a retired window's deletion leaves a newer holder's wrapper valid), with the
+     old call as its negative control. c. The overlay control glyphs (`Docs/Tasks/QoL.md`, promoted here; design
+     decisions 6-8 and 11): Minimize, Pause, Settings and Exit top right. Pause toggles the `user` reason (decision 7);
+     while paused it shows Resume, which is `PauseOwner.manual_resume` (the user and every auto reason, never the
+     Settings pause, decision 11). The hover Edit glyphs' dead click while paused or dark (step 4's side defect) is
+     settled in the same glyph work. d. Mode and preset requests refused while paused: investigate whether they should
+     wait for the renewal. e. Hidden D1 runs over all of it (step 6's list), with the cold helper start measured against
+     the 6 s recovery deadline; then a second audit and push.
