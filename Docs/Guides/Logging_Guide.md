@@ -64,19 +64,29 @@ Raw `print()`/stdout written outside Python logging is outside this formatter co
 
 ## Always-On Qt / QML Diagnostic Plane
 
-Qt/QML messages do **not** originate in the ordinary Python logging pipeline. A clean `screensaver.log` is therefore not sufficient Quick-runtime evidence.
+Qt/QML messages do **not** originate in the ordinary Python logging pipeline. A clean `screensaver.log` is therefore not
+sufficient Quick-runtime evidence.
 
-`core/logging/qt_message_capture.py` installs one process-scoped Qt message handler before `QApplication` / `QQmlEngine` creation and writes a direct, bounded `screensaver_qml.log`. The capture remains alive through final Qt teardown.
+`core/logging/qt_message_capture.py` installs one process-scoped Qt message handler before `QApplication` / `QQmlEngine`
+creation and writes a direct, bounded `screensaver_qml.log`. The capture remains alive through final Qt teardown.
 
-The sidecar is always on, even when no optional logging flags are enabled. A successful install eagerly creates the file and writes `session_start`; final atexit writes `session_end` plus severity/category counts. This deliberately distinguishes a clean Qt/QML run from a failed/missing capture.
+The sidecar is always on, even when no optional logging flags are enabled. A successful install eagerly creates the file
+and writes `session_start`; final atexit writes `session_end` plus severity/category counts. This deliberately
+distinguishes a clean Qt/QML run from a failed/missing capture.
 
-The Qt/QML sidecar records milliseconds, severity, PID, thread, sequence, category, source file/line/function when available, and message. It is synchronous/direct rather than routed through `SRPSSLogWriter`, because the channel exists specifically to retain Qt/QML diagnostics that may occur during queue saturation/closing/native failure.
+The Qt/QML sidecar records milliseconds, severity, PID, thread, sequence, category, source file/line/function when
+available, and message. It is synchronous/direct rather than routed through `SRPSSLogWriter`, because the channel exists
+specifically to retain Qt/QML diagnostics that may occur during queue saturation/closing/native failure.
 
-For source-mode/installed Quick acceptance, inspect `screensaver.log` and `screensaver_qml.log` together. Unexpected QML binding/component/provider/signal/slot/scene warnings are first-class evidence.
+For source-mode/installed Quick acceptance, inspect `screensaver.log` and `screensaver_qml.log` together. Unexpected QML
+binding/component/provider/signal/slot/scene warnings are first-class evidence.
 
-Permanent capture tests: `tests/test_qt_message_capture_contract.py` (fake-handler contract) and `tests/test_qt_message_capture_qml_runtime.py` (real QQmlEngine warning path; requires PySide runtime).
+Permanent capture tests: `tests/test_qt_message_capture_contract.py` (fake-handler contract) and
+`tests/test_qt_message_capture_qml_runtime.py` (real QQmlEngine warning path; requires PySide runtime).
 
-The capture is **not** a process-level stderr redirect. Raw non-Qt native fd-2 writes remain outside ordinary release-file capture; Diagnostic `faulthandler` is a separate direct fatal plane. See `Docs/Guides/Qt_QML_Observability.md` before adding an OS-level stderr tee.
+The capture is **not** a process-level stderr redirect. Raw non-Qt native fd-2 writes remain outside ordinary
+release-file capture; Diagnostic `faulthandler` is a separate direct fatal plane. See
+`Docs/Guides/Qt_QML_Observability.md` before adding an OS-level stderr tee.
 
 ## Dedicated Families
 
@@ -93,11 +103,13 @@ Existing sidecars remain the first destinations for their domains:
   system's, under-read OpenGL work by about half against `nvidia-smi` on the RTX 4090 machine (30 Nov), so compare
   them only within one API; a `gpu_busy_pct` far under the PDH 3D share means another process shares the GPU
   (Native_Core_Vulkan_Audit.md, G2).
-- `--handle-attribution` → `screensaver_usage.log` + `screensaver_handles.log` (Windows helper process; implies `--usage`)
+- `--handle-attribution` → `screensaver_usage.log` + `screensaver_handles.log` (Windows helper process; implies
+  `--usage`)
 - `--viz` → `screensaver_spotify_vis.log`, `screensaver_spotify_vol.log`
 - `--geo` → `screensaver_geometry.log`
 - `--set` → `screensaver_settings.log`
-- `--life` → `screensaver_lifecycle.log` (engine/worker retirement plus Quick surface and bounded Media-native lifecycle breadcrumbs)
+- `--life` → `screensaver_lifecycle.log` (engine/worker retirement plus Quick surface and bounded Media-native lifecycle
+  breadcrumbs)
 - `--cache` → `screensaver_cache.log`
 - `--steam` → `screensaver_steam.log`
 - `--feeds` → `screensaver_feeds.log`
@@ -139,7 +151,13 @@ only in captures specifically testing that path. `--viz-switch-telemetry` admits
 boundary telemetry without activating the A/B/C driver. `--gui-stall-stacks` requires
 `--frame-trace`. Full diagnostic logging is evidence collection, not a performance baseline.
 
-Three more opt-in admissions are parsed once at startup by `core/diagnostics/experiment_flags.py`, as `=` tokens that never reach RUN/CONFIG mode detection: `--log-dir=<path>` redirects the log root (a harness scratch folder; it is bound before `--fresh`, so a harness can never clear the operator's own logs), `--profile-cpu` wraps the CONFIG or RUN session in `cProfile` and writes `screensaver_config.pstats` / `screensaver_run.pstats` beside the logs, and `--dashboard-window-flags=splash` (hardware-ingress harnesses) gives the Dashboard window the splash role. None of the retired `SRPSS_*` environment variables is read; frozen builds enable or relocate logging with the `<exe>.logging.cfg` / `<exe>.logdir.cfg` sidecar files.
+Three more opt-in admissions are parsed once at startup by `core/diagnostics/experiment_flags.py`, as `=` tokens that
+never reach RUN/CONFIG mode detection: `--log-dir=<path>` redirects the log root (a harness scratch folder; it is bound
+before `--fresh`, so a harness can never clear the operator's own logs), `--profile-cpu` wraps the CONFIG or RUN session
+in `cProfile` and writes `screensaver_config.pstats` / `screensaver_run.pstats` beside the logs, and
+`--dashboard-window-flags=splash` (hardware-ingress harnesses) gives the Dashboard window the splash role. None of the
+retired `SRPSS_*` environment variables is read; frozen builds enable or relocate logging with the `<exe>.logging.cfg` /
+`<exe>.logdir.cfg` sidecar files.
 
 `--handle-attribution` implies `--usage` and captures Windows handle types, with an initial
 sample followed by a 60-second cadence outside Diagnostic. It does **not** capture Python
@@ -214,7 +232,8 @@ record. A slow terminal therefore cannot postpone the main/sidecar write for tha
 Requirements:
 
 - caller path is small and normally non-blocking;
-- producer enqueue is a leaf operation: recursive logging from GC/finalizer/allocation callbacks is rejected before any queue/controller lock is touched;
+- producer enqueue is a leaf operation: recursive logging from GC/finalizer/allocation callbacks is rejected before any
+  queue/controller lock is touched;
 - bounded queue with high-water/drop telemetry and explicit overload policy;
 - original timestamp plus monotonic/correlation ordering metadata survives;
 - one writer owns normal file rotation/writes;
@@ -228,12 +247,15 @@ Current implementation details:
 - queue capacity is 4096 records;
 - DEBUG/INFO may drop only on saturation/closing and are counted by level;
 - WARNING+ saturation uses the serialized direct-main emergency path and is never silently dropped;
-- producer-side recursive DEBUG/INFO is dropped; recursive WARNING+ gets only a fixed raw-stderr breadcrumb, with no message formatting, handler call, queue mutation or controller lock;
-- GC callbacks collect in-memory counters only: no logging, I/O, Qt work, scheduling or locks. Slow-GC telemetry is reported after the callback is removed at RUN shutdown;
+- producer-side recursive DEBUG/INFO is dropped; recursive WARNING+ gets only a fixed raw-stderr breadcrumb, with no
+  message formatting, handler call, queue mutation or controller lock;
+- GC callbacks collect in-memory counters only: no logging, I/O, Qt work, scheduling or locks. Slow-GC telemetry is
+  reported after the callback is removed at RUN shutdown;
 - shutdown replaces queue ingress with a warning-only closing sink while writer finalization completes;
 - persistent handlers are attempted before optional console output;
 - `flush_logging()` is the bounded visibility barrier used before the exit PERF parser;
-- `flush_and_close_logging()` is the supported ordinary-logging shutdown/reconfiguration API and runs before diagnostic crash-capture close;
+- `flush_and_close_logging()` is the supported ordinary-logging shutdown/reconfiguration API and runs before diagnostic
+  crash-capture close;
 - direct `logging.shutdown()` is not a substitute for the controller-aware drain/close contract.
 
 ### Final queue telemetry
@@ -271,7 +293,8 @@ The safety contract is therefore layered:
 3. once the writer dequeues a record, persistent sinks are serviced before console output;
 4. shutdown uses the bounded controller-aware drain/close contract;
 5. Qt/QML messages are captured directly in `screensaver_qml.log`, independent of the normal queue;
-6. Diagnostic fatal/native crash breadcrumbs and faulthandler output are direct and independent of both normal logging and the Qt/QML sidecar.
+6. Diagnostic fatal/native crash breadcrumbs and faulthandler output are direct and independent of both normal logging
+   and the Qt/QML sidecar.
 
 Do not "solve" abrupt-crash uncertainty by moving normal file I/O back onto render/UI
 callers.
@@ -291,7 +314,8 @@ and unmigrated records remain compatible.
 Human-readable tags such as `[PERF]`, `[CACHE]` and `[GL CACHE]` remain useful for people
 and existing parsers, but new or touched producers must not depend on them for delivery.
 
-When touching a high-volume logging producer, prefer explicit family metadata and simplify routing so delivery does not depend on visible-token quirks. Do not launch a tree-wide rewrite merely to erase older compatible heuristics.
+When touching a high-volume logging producer, prefer explicit family metadata and simplify routing so delivery does not
+depend on visible-token quirks. Do not launch a tree-wide rewrite merely to erase older compatible heuristics.
 
 ## Evidence Parser Compatibility
 
@@ -353,5 +377,15 @@ These requirements belong to this subsystem. They are not a second global guardr
 ### Diagnostic screenshot and Edit glyph gate
 
 
-- A diagnostic screenshot is a **single explicit operator key edge** (`\`) in Python source or the exact dedicated diagnostic executable only. The standard frozen executable must not register a screenshot action, hook render/frame callbacks, create a screenshot worker at idle or write captures. One-off QScreen grabs may return QPixmap at the Qt boundary; convert to an owned QImage immediately, then perform PNG encoding away from the GUI thread. `captures/` is ignored and excluded from distributed source payloads. Verify actual OpenGL scene pixels on Windows instead of assuming a successful PNG is correct.
-- Glyph visibility is subject to **Interaction Mode or Ctrl-held admission**, never the ordinary exit-click path. Hover is event-driven and independent of Widget Glow on Hover/Jedi Mode. Every Edit-only glyph must eventually dispatch via the existing CustomLayoutSession and model, with one identity/generation, entry acknowledgment and fail-closed cancellation. Never duplicate Edit/session/geometry owner, use fake clicks, show the Edit Hide Controls wedge outside Edit, or install timers/polling. The initial R38 hover wiring covers the Camera Reset glyph only; do not infer full action parity until implemented and tested.
+- A diagnostic screenshot is a **single explicit operator key edge** (`\`) in Python source or the exact dedicated
+  diagnostic executable only. The standard frozen executable must not register a screenshot action, hook render/frame
+  callbacks, create a screenshot worker at idle or write captures. One-off QScreen grabs may return QPixmap at the Qt
+  boundary; convert to an owned QImage immediately, then perform PNG encoding away from the GUI thread. `captures/` is
+  ignored and excluded from distributed source payloads. Verify actual OpenGL scene pixels on Windows instead of
+  assuming a successful PNG is correct.
+- Glyph visibility is subject to **Interaction Mode or Ctrl-held admission**, never the ordinary exit-click path. Hover
+  is event-driven and independent of Widget Glow on Hover/Jedi Mode. Every Edit-only glyph must eventually dispatch via
+  the existing CustomLayoutSession and model, with one identity/generation, entry acknowledgment and fail-closed
+  cancellation. Never duplicate Edit/session/geometry owner, use fake clicks, show the Edit Hide Controls wedge outside
+  Edit, or install timers/polling. The initial R38 hover wiring covers the Camera Reset glyph only; do not infer full
+  action parity until implemented and tested.
