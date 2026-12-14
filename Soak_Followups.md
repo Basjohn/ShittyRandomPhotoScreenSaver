@@ -183,3 +183,16 @@ paused.
   caps (operator, 14 Dec: "The 1GB and 256mb caps existed for good reason"): a cap holds no memory, the workers barely
   moved, and their history shows no protective role (`Docs/Reference/Image_Quality.md`, Decoding). Awaiting the
   operator's acceptance; on it, this box leaves.
+- [ ] **A warm resume's first Visualizer frame can carry pre-pause audio (plausible; found 14 Dec in the operator's
+  short log `logs/evidence_chest/logsb27fcd8b78.zip`, both canaries, the engine worker).** At both idle-pause resumes
+  the order was: `Runtime unparked`; a `[SPOTIFY_VIS][LATENCY]` warning whose lag is the parked time
+  (`lag_ms=67286.1` Extruded Bubble after 67.3 s, `lag_ms=28229.2` Bubble after 28.2 s); the fence's "Engine
+  delivered fresh frame ... after reset" 11-12 ms later; and only then the loopback stream reopening (16-30 ms after
+  the unpark). The fence (`arm_reentry_fresh_frame_fence`) admits a frame committed after the unpark, but that frame
+  was committed before any post-resume audio existed, so it can only hold retained pre-pause samples; Bubble's first
+  reactive sample came from it (`raw_energy o=0.505 b=0.394`). Fresh audio reaches the engine about 30-45 ms after the
+  unpark. Side defect in the same place: the latency check classifies a carried frame as `stale_source` only after a
+  media playback edge, so a PAUSE park's gap is reported as `severity=high`. Settings exits (a fresh admission) show
+  neither. Not fixed: the operator's call. Test: a fake engine that commits a frame from retained samples between the
+  unpark and the capture's restart; the first reactive result must come from audio captured after the unpark, and a
+  park's gap is never a high latency.
