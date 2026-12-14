@@ -381,7 +381,14 @@ def test_cursor_halo_uses_native_cursor_and_cached_semantic_input():
     # wallpaper/Visualizer scene simply because pointer coordinates changed.
     assert "CursorHalo" not in display_scene
     assert "scenePointerHover" not in display_scene
-    assert "HoverHandler" not in display_scene
+    # The scene's one HoverHandler is PAUSED's resume hover (decision 17): a native cursor shape, enabled only while a
+    # click resumes, with no id, so nothing reads its hover or position and the pointer never dirties the scene.
+    import re
+
+    hovers = re.findall(r"HoverHandler \{(.*?)\n\s*\}", display_scene, re.S)
+    assert len(hovers) == 1 and 'objectName: "pausedResumeHover"' in hovers[0]
+    assert "enabled: displayScene.pausedClickResumes" in hovers[0]
+    assert set(re.findall(r"^\s*(\w+):", hovers[0], re.M)) == {"objectName", "enabled", "cursorShape"}
     assert "haloEnabled" not in display_scene
     assert 'setProperty("haloEnabled"' not in scene_controller
     assert 'setProperty("nativeCursorVisible"' not in scene_controller

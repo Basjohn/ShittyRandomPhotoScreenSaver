@@ -320,13 +320,15 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - Where a click reaches it: only where clicks reach the scene at all, in interaction mode or with Ctrl held, under
       the widgets' gate (admission open, not exiting, no context menu open; the scene controller's
       `apply_input_state`). Elsewhere a click exits the saver as it always did: PAUSED is no exception to Exit on Click.
-    - Owner: the display manager writes `pausedResumable` (`QuickSceneController.set_paused_resumable`) when the
-      answer changes (a reason change; a display power edge writes nothing), and a display built later reads it in its
-      PAUSED look's apply. The PAUSED box (`pausedIndicator`, so it follows Float and the moves) carries the widgets'
+    - Owner: the display manager writes `pausedResumable` (`QuickSceneController.set_paused_resumable`) when the answer
+      changes (a reason change; a display power edge writes nothing), and a display built later reads it in its PAUSED
+      look's apply. The PAUSED box (`pausedIndicator`, so it follows Float and the moves) carries the widgets'
       `HoverHandler` and a `TapHandler` with an exclusive grab (the click goes no further); the overlay is enabled only
-      while a click resumes. The tap emits the scene's `pausedResumeClicked`, routed through `live_unit_route` to
-      `_route_paused_click`, which asks again and checks the owner's `manually_resumable` (a late click changes
-      nothing).
+      while a click resumes. That `HoverHandler` sets a native cursor shape and nothing reads its hover or position, so
+      it is the one the display scene's cursor contract admits
+      (`test_cursor_halo_uses_native_cursor_and_cached_semantic_input`, which `e1200ce15` left red until 14 Dec). The
+      tap emits the scene's `pausedResumeClicked`, routed through `live_unit_route` to `_route_paused_click`, which asks
+      again and checks the owner's `manually_resumable` (a late click changes nothing).
     - Cost: nothing per frame; one property write per display when the answer changes.
     - Proof: `tests/test_paused_click_resume.py`: who may resume, the write on change only, the route, the input gate,
       the QML structure; a real QTest click on the scene's own handler text in a window shown through
