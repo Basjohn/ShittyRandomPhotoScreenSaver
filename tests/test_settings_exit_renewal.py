@@ -2,9 +2,8 @@
 
 "the gentle partial rebuild after settings exit, which reinits everything but the compositor with a gentle fade in".
 Every kept close, one that changed nothing included, retires every family instance and the Visualizer and admits them
-anew from the store through the L3-a/L3-b owners (``DisplayManager.renew_live_presentation``); the Visualizer, released
-since the open (Pause_Controls_and_Hidden_Work.md decision 2, operator 14 Dec), is admitted fresh at the unpark; the
-display windows, wallpaper, transitions, sources and services stay. The start-up reveal gate closes
+anew from the store through the L3-a/L3-b owners (``DisplayManager.renew_live_presentation``), while the Visualizer is
+still parked; the display windows, wallpaper, transitions, sources and services stay. The start-up reveal gate closes
 on every display before the retirements, so everything renewed is admitted behind it, and after the unpark the exit's
 coordinated reveal (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups, nice and very gentle")
 holds, then opens every gate behind the held PAUSED dim (one scalar), and only then lifts PAUSED (operator, 7 Dec). GC: the revealed generation's frozen heap is
@@ -620,21 +619,17 @@ def test_a_refusal_after_the_thaw_leaves_the_freeze_to_the_replacement(frig):
     assert not getattr(m.rig.engine, "_reveal_freeze_skipped_for_session", False)
 
 
-# --- the Visualizer: released at every open, a fresh owner admitted at every exit's unpark ---------------------------------
+# --- the Visualizer: a new owner every exit, built parked, resumed by the close -------------------------------------------
 
 from tests.test_settings_live_visualizer_presence_l3b import (  # noqa: E402,F401  (fixtures)
     _admit_at_start,
-    _attached,
     _running,
     real_owner_rig,
     vrig,
 )
 
 
-def test_each_open_releases_the_visualizer_and_each_exit_admits_a_fresh_owner_never_parked(vrig):
-    """Decision 2 (operator, 14 Dec): the session's pause parks the owner, then retires it (released, its still kept
-    where a display can draw one); the renewal admits none while paused; the unpark admits a fresh owner, built
-    unpaused, so it is never parked and its first frame is its own."""
+def test_each_exit_replaces_the_visualizer_owner_built_parked_and_resumed(vrig):
     m = vrig
     first = _admit_at_start(m)
     parks: dict = {}
@@ -652,17 +647,12 @@ def test_each_open_releases_the_visualizer_and_each_exit_admits_a_fresh_owner_ne
     m.monkeypatch.setattr(owner_class, "set_park_reason", park)
     seen = [first]
     for _ in range(2):
-        m.rig.open()
-        m.rig.drain()
-        assert _running(m) is None and _attached(m) == [] and m.manager._visualizer_released is True
-        assert seen[-1].is_retired and parks[id(seen[-1])] == [True]        # parked, then released
-        _deliver()
-        _close(m.rig)
+        _visit(m)
         assert m.rig.stops == [] and m.reloads == []
         owner = _running(m)
         assert owner is not None and all(owner is not old for old in seen)
         assert all(old.is_retired for old in seen)
-        assert id(owner) not in parks and m.manager._visualizer_released is False      # never parked
+        assert parks[id(owner)] == [True, False] and owner.session_parked is False
         seen.append(owner)
     attached = [unit.visualizer_owner for unit in m.manager.displays if unit.visualizer_owner is not None]
     assert attached == [seen[-1]]
@@ -702,10 +692,8 @@ class _RouteSeam:
 
     def __init__(self) -> None:
         self.syncs: list = []
-        self.closed = False
 
     def sync(self, *, bridge, identity, **_kwargs):
-        assert not self.closed, "a closed route is never synced"
         self.syncs.append((bridge, identity))
         return False
 
@@ -713,16 +701,12 @@ class _RouteSeam:
         self.syncs.append(("drop", None))
 
     def close(self):
-        self.closed = True
+        pass
 
 
-def _renewed_through_the_seam(m, mode, fresh_routes=None):
-    """The real owner admitted in ``mode`` (one per renderer family), then one session: its release, the exit's
-    unpark. The item's syncs are recorded from the session on, on the route seam; each route the item is given after
-    the release's close is a fresh seam appended to ``fresh_routes`` (the native route's attach). Returns the seam, the
-    retired owner's bridge and identity, the renewed owner's bridge."""
-    from rendering.quick.visualizer import native_route
-
+def _renewed_through_the_seam(m, mode):
+    """The real owner admitted in ``mode`` (one per renderer family), then one exit's renewal, the item's syncs recorded
+    from the renewal on. Returns the seam, the retired owner's bridge and identity, the renewed owner's bridge."""
     m.rig.manager.set("widgets.spotify_visualizer.mode", mode)
     _visit(m)
     old = _running(m)
@@ -733,14 +717,6 @@ def _renewed_through_the_seam(m, mode, fresh_routes=None):
     assert old_bridge is old.controller.render_bridge and old_identity is not None
     seam = _RouteSeam()
     item._native_route = seam
-    if fresh_routes is not None:
-        def _attach(item, _content_host):
-            route = _RouteSeam()
-            item.attach_native_route(route)
-            fresh_routes.append(route)
-            return route
-
-        m.monkeypatch.setattr(native_route, "attach_native_route", _attach)
     try:
         _visit(m)
     finally:
@@ -752,56 +728,33 @@ def _renewed_through_the_seam(m, mode, fresh_routes=None):
 
 
 @pytest.mark.parametrize("mode", ["spectrum", "bubble", "extruded_bubble"])     # spectrum, generic, arena
-def test_the_renewed_owner_never_draws_the_retired_owners_frame(real_owner_rig, monkeypatch, mode):
-    """A7 (L6-b), with the release (decision 2, 14 Dec): the host binding's confirmed retirement at the session's
-    open clears the kept item's source (``discard_unowned_visualizer_admission``), then the release closes the route
-    (its native items, programs, meshes, textures and targets go) and detaches it. The unpark's fresh owner binds on a
-    fresh route, which has never held anything of the retired activation: its first frame is the renewed owner's own,
-    as on a fresh start, and no route is handed the retired bridge after the clear."""
-    real_owner_rig.monkeypatch = monkeypatch
-    fresh: list = []
-    seam, old_bridge, _old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, mode, fresh)
+def test_the_renewed_owner_never_draws_the_retired_owners_frame(real_owner_rig, mode):
+    """A7 (L6-b): the host binding's confirmed retirement clears the kept item's source
+    (``discard_unowned_visualizer_admission``) before the renewed owner binds, so the route unbinds (card hidden, held
+    history forgotten) and draws nothing of the retired activation; the renewed owner's first frame is its own, as on a
+    fresh start. No sync after the clear hands the route the retired bridge. Nothing of the retired owner's history is
+    held: the clear's unbind forgets the held history too (Mirror Faces' wallpaper reflection, proved on the route:
+    ``test_a_display_move_away_and_back_restarts_the_wallpaper_history``)."""
+    seam, old_bridge, _old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, mode)
     cleared = [i for i, (bridge, identity) in enumerate(seam.syncs) if bridge is None and identity is None]
-    assert cleared and seam.closed                                  # cleared, then closed by the release
-    assert all(bridge is not old_bridge and bridge is not new_bridge for bridge, _identity in seam.syncs[cleared[0]:])
-    assert len(fresh) == 1 and not fresh[0].closed
-    assert [bridge for bridge, _identity in fresh[0].syncs if bridge is not None][:1] == [new_bridge]
-    assert all(bridge is not old_bridge for bridge, _identity in fresh[0].syncs)
+    renewed = [i for i, (bridge, _identity) in enumerate(seam.syncs) if bridge is new_bridge]
+    assert cleared and renewed and cleared[0] < renewed[0]
+    assert all(bridge is not old_bridge for bridge, _identity in seam.syncs[cleared[0]:])
 
 
 def test_negative_control_without_the_clear_the_renewed_bridge_binds_under_the_retired_identity(real_owner_rig,
                                                                                                 monkeypatch):
     """Without the clear the item goes from the retired bridge to the renewed one with no unbind between, under the
     same identity (the renewal's same mode on a fresh engine starts its ids where the last one did): the route would
-    keep the retired frame (``test_control_an_uncleared_source_keeps_the_retired_activations_frame_...``). The
-    in-process engine's session end at the retirement (``end_session``) advances its ids; an engine worker's fresh
-    session does not, so the control takes the session end out to stand for the worker."""
+    keep the retired frame (``test_control_an_uncleared_source_keeps_the_retired_activations_frame_...``)."""
     from rendering.quick.scene_controller import QuickSceneController
-    from widgets.spotify_visualizer.beat_engine import _SpotifyBeatEngine
 
     monkeypatch.setattr(QuickSceneController, "discard_unowned_visualizer_admission", lambda self: None)
-    monkeypatch.setattr(_SpotifyBeatEngine, "end_session", lambda self: None)
     seam, _old_bridge, old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, "spectrum")
     assert not [i for i, (bridge, identity) in enumerate(seam.syncs) if bridge is None and identity is None]
-    assert not seam.closed            # a source still bound: the release refuses to close the route (item.py)
     first = next(identity for bridge, identity in seam.syncs if bridge is new_bridge)
     assert first == old_identity
 
-
-
-def test_the_retired_owners_in_process_session_ends_so_the_renewed_owner_starts_under_a_new_identity(real_owner_rig,
-                                                                                                   monkeypatch):
-    """The owner's retirement ends the in-process engine's session (``end_session``, Pause_Controls_and_Hidden_Work.md
-    decision 2), as an engine worker's ends at its link's retire: the renewed owner's first identity is new, so its
-    first frame is analysed from nothing the retired one left. Without the clear (the route binds the renewed bridge
-    directly) the identities can be compared; the control, with the session end taken out, keeps the retired identity
-    (``test_negative_control_without_the_clear_the_renewed_bridge_binds_under_the_retired_identity``)."""
-    from rendering.quick.scene_controller import QuickSceneController
-
-    monkeypatch.setattr(QuickSceneController, "discard_unowned_visualizer_admission", lambda self: None)
-    seam, _old_bridge, old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, "spectrum")
-    first = next(identity for bridge, identity in seam.syncs if bridge is new_bridge)
-    assert first != old_identity and first.activation_id > old_identity.activation_id
 
 # --- an Expanded Visualizer takeover across the renewal ---------------------------------------------------------------------
 
@@ -858,25 +811,19 @@ def _covered(unit):
     return unit.runtime.scene_controller._scene_root.property("ordinaryWidgetsCovered")
 
 
-def test_a_display_the_takeover_covers_again_keeps_its_cover_through_the_release_and_the_renewal(vrig, monkeypatch):
-    """The release at the open holds the takeover's cover (``hold_cover_for_release``): the expanded display's widgets
-    stay covered under the card's still for the whole session, and the unpark's fresh owner restores the expansion
-    before the hold ends, so the cover never changes at all."""
+def test_a_display_the_takeover_covers_again_changes_cover_only_behind_the_closed_gate(vrig, monkeypatch):
     m = vrig
     expanded, _capable = _expanded_start(m, monkeypatch)
     _startup_revealed(m)
     other = next(unit for unit in m.manager.displays if unit is not expanded)
     changes = _record_cover_changes(m, monkeypatch)
-    m.rig.open()
-    m.rig.drain()
-    assert _running(m) is None and _covered(expanded) is True and _covered(other) is False
-    _deliver()
-    _close(m.rig)
+    _visit(m)
     assert m.rig.stops == []
     coordinator = m.manager._expanded_display_coordinator
     assert coordinator.covered_unit is m.manager._quick_visualizer_unit is expanded
     assert _covered(expanded) is True and _covered(other) is False
-    assert changes[id(expanded.runtime.scene_controller)] == []
+    # The retirement's takeover uncover and the restore's cover both happen while the gate is closed: never seen.
+    assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 0.0), (True, 0.0, 0.0)]
     assert changes[id(other.runtime.scene_controller)] == []
     assert _gates(m) == {1.0} and expanded.runtime.scene_controller._visualizer_startup_reveal_opacity == 1.0
 
@@ -991,32 +938,33 @@ def test_display_power_off_during_the_reveal_lets_it_finish_behind_the_dark_disp
     _settled(m)
 
 
-def test_display_power_off_during_the_fade_out_admits_no_owner_until_power_on(real_owner_rig, monkeypatch):
-    """Displays off while the old layer fades out: the Visualizer, released since the open, stays released through
-    the renewal and the unpark (no admission while the displays are off: decision 2), and power on admits a fresh,
-    unparked owner."""
+def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_power_on(real_owner_rig, monkeypatch):
+    """Displays off while the old layer fades out: the renewed owner is built inheriting both parking reasons, the close
+    clears only the session's, so it stays parked (no capture) until the power comes back."""
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import (
+        PARK_REASON_DISPLAY_POWER,
+    )
+
     m = real_owner_rig
     m.monkeypatch = monkeypatch
-    _visit(m)                                       # the store names the Visualizer: admitted at the unpark
+    _visit(m)                                       # the store names the Visualizer: admitted by the renewal
     old = _running(m)
-    assert old is not None
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
     m.manager.set_display_power(False, generation=1)
     m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
-    assert m.rig.stops == [] and _running(m) is None and old.is_retired and _attached(m) == []
-    assert m.manager._visualizer_released is True
+    new = _running(m)
+    assert m.rig.stops == [] and new is not None and new is not old
+    assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.display_power_on is False
     assert _gates(m) == {1.0} and _paused(m) == {0.0}
     m.manager.set_display_power(True, generation=2)
-    new = _running(m)
-    assert new is not None and new is not old and m.manager._visualizer_released is False
     assert new.park_reasons == frozenset() and new.display_power_on is True
 
 
-def test_negative_control_without_the_refusal_the_renewal_admits_an_owner_behind_the_dark_displays(real_owner_rig,
-                                                                                                   monkeypatch):
-    from engine.display_manager import DisplayManager
+def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_dark_displays(real_owner_rig,
+                                                                                             monkeypatch):
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     m = real_owner_rig
     m.monkeypatch = monkeypatch
@@ -1025,9 +973,9 @@ def test_negative_control_without_the_refusal_the_renewal_admits_an_owner_behind
     _held_fade_out(m)
     _visit(m)
     m.manager.set_display_power(False, generation=1)
-    monkeypatch.setattr(DisplayManager, "_visualizer_held_reason", lambda self: None)
+    monkeypatch.setattr(QuickDisplayVisualizerOwner, "set_display_power", lambda self, on: False)
     m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
-    assert m.manager.display_power_on is False and _running(m) is not None
+    assert _running(m).park_reasons == frozenset() and _running(m).display_power_on is True
 
 
 def test_edit_entered_during_the_reveal_leaves_no_lane_hidden(frig):

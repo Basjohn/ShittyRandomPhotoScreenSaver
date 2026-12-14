@@ -701,12 +701,6 @@ class QuickDisplayPresenter:
 
         self._layout_observer = observer if callable(observer) else None
 
-    @property
-    def external_stack_obstacles(self) -> tuple[DisplayStackObstacle, ...]:
-        """The fixed ordinary-layout obstacles in force (``set_external_stack_obstacles``)."""
-
-        return self._external_stack_obstacles
-
     def set_external_stack_obstacles(
         self,
         obstacles: Sequence[DisplayStackObstacle] | None,

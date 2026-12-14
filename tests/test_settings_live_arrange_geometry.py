@@ -166,10 +166,9 @@ def _visualizer_on(m, index):
     m.rig.manager.set("widgets.media.monitor", str(index + 1))      # outside CUSTOM the Visualizer follows Media's route
 
 
-def test_a_released_visualizer_moved_to_another_display_is_admitted_there_with_no_retained_transfer(vrig):
-    """The box's "retained transfer" premise predates the renewal: the open releases the owner
-    (Pause_Controls_and_Hidden_Work.md decision 2) and the close admits a fresh one on the stored display (the
-    start-up's unit choice), so nothing is transferred."""
+def test_a_parked_visualizer_moved_to_another_display_is_renewed_there_with_no_retained_transfer(vrig):
+    """The box's "retained transfer" premise predates the renewal: the close admits a fresh owner on the stored display
+    (the start-up's unit choice), so the geometry stage after it finds the owner where the store puts it."""
     m = vrig
     _distinct_screens(m)
     old = _admit_at_start(m)
@@ -179,7 +178,7 @@ def test_a_released_visualizer_moved_to_another_display_is_admitted_there_with_n
     m.rig.open()
     _visualizer_on(m, other.screen_index)
     _deliver()
-    assert m.manager._quick_visualizer_owner is None and old.is_retired     # released at the open, none admitted
+    assert m.manager._quick_visualizer_owner is old and old.session_parked     # held for the close, parked
     _close(m.rig)
     new = m.manager._quick_visualizer_owner
     assert m.rig.stops == [] and m.reloads == [] and transfers == []
@@ -262,11 +261,9 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
         assert m.rig.stops == [] and owner.is_retired and renewed is not None and renewed is not owner
         assert not renewed.is_retired and "paused" not in renewed.park_reasons
         assert (unit.runtime, unit.runtime.window) == identities
-        actual = renewed._resolve_current_presentation()
+        actual = unit.runtime.scene_controller.visualizer_item.presentation
         # A fresh owner's normal startup hydration is the oracle (planar viewports fit uniformly, so their
-        # projected height can differ from the integer persisted rect by more than half a pixel). The renewed owner was
-        # admitted at the unpark, after the geometry stage: its record reaches the item with its first publication, so
-        # the record its route resolves is compared.
+        # projected height can differ from the integer persisted rect by more than half a pixel).
         from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
         fresh = make_visualizer_owner(unit.runtime, initial_mode="spectrum", bar_count=24,
                                       engine_factory=lambda _count: _LiveCommitEngine())

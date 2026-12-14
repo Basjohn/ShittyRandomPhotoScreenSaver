@@ -306,10 +306,9 @@ SETTINGS_EXIT_REVEAL_DURATION_MS = QUICK_STARTUP_REVEAL_DURATION_MS
 #: 2.5 s over it), so it is gentler than the open's fade in.
 SETTINGS_EXIT_PAUSED_LIFT_MS = 1500
 #: Before that, once the dialog is gone (operator, 6 Dec: "can't the old widgets ... fade out at settings close before
-#: the new ones fade in? Fade out before the dim fades out? Gently."): the old widgets and the Visualizer's still (the
-#: session released the Visualizer, Pause_Controls_and_Hidden_Work.md decision 2) fade out behind the held PAUSED dim on
-#: the same coordinator, nothing else running, and only then does the renewal replace them behind the closed gates. 800
-#: ms (operator, 7 Dec: 200 ms gentler than the first 600).
+#: the new ones fade in? Fade out before the dim fades out? Gently."): the old widgets and the parked Visualizer fade out
+#: behind the held PAUSED dim on the same coordinator, nothing else running, and only then does the renewal replace them
+#: behind the closed gates. 800 ms (operator, 7 Dec: 200 ms gentler than the first 600).
 SETTINGS_EXIT_FADE_OUT_MS = 800
 
 #: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
@@ -393,16 +392,6 @@ class DisplayManager(QObject):
     # The pause owner's composed state as this generation last applied it (``apply_pause_state``; engine.pause_owner):
     # new units and owners inherit it.
     _pause_state = PauseState()
-    # A pause or the displays' power off releases the Visualizer (Docs/Future_Work/Pause_Controls_and_Hidden_Work.md
-    # decision 2, operator 14 Dec): whether this generation holds it released, the serial of the still being taken for
-    # a release (0: none), and the last serial given.
-    _visualizer_released = False
-    _visualizer_still_serial = 0
-    _visualizer_release_serial = 0
-    # A rebuild whose construct raised (``_rebuild_quick_visualizer``), for the Settings close's presence step to raise.
-    _visualizer_rebuild_failure: str | None = None
-    _visualizer_release_refused = False
-    _visualizer_held_stack_reservation: Any = None
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
     # The displays whose ordinary widgets a Settings-exit renewal hid (weak references), revealed after the unpark.
@@ -1681,7 +1670,6 @@ class DisplayManager(QObject):
         owner.finish_direct_visualizer_gesture()
         if self._authored_layout_allowed_by_settings():
             self._set_quick_authored_layout_enabled(True, restore_base=False)
-        self._reconcile_visualizer_release()        # a release the gesture held
 
     def _rotate_quick_visualizer_outside_edit(self, source: QuickDisplayUnit, widget_id: str) -> bool:
         """The card's hover Rotate outside Edit (plan 1D.7; operator 13-14 Nov: Rotate never drops the user into Edit).
@@ -2007,34 +1995,22 @@ class DisplayManager(QObject):
 
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
-        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running). Since 14
-        Dec the session's pause holds the Visualizer released, so the renewal admits none: the unpark admits it
-        (``_rebuild_quick_visualizer``, which evaluates the intent itself). After a renewal
-        (``renew_live_presentation``) the exit's coordinated reveal then starts: a restored takeover has covered its
-        display again behind the closed gate, so its widgets never show."""
+        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running). After a
+        renewal (``renew_live_presentation``) the exit's coordinated reveal then starts: a restored takeover has covered
+        its display again behind the closed gate, so its widgets never show."""
 
         from engine.settings_live_apply import VISUALIZER_PRESENCE
 
-        failure, self._visualizer_rebuild_failure = self._visualizer_rebuild_failure, None
-        if failure is not None:
-            # The unpark's fresh admission raised: the close takes the labelled full rebuild, as a construct that
-            # raised in the renewal did before the session released the Visualizer (L3-b).
-            raise RuntimeError(f"the Visualizer's admission at the unpark raised ({failure})")
-        if self._visualizer_release_refused:
-            # Its owner refused the release (``_retire_visualizer_for_release``): only a new generation ends it.
-            raise RuntimeError("the Visualizer owner refused its release")
         if VISUALIZER_PRESENCE in admitted:
             self._expanded_display_ready()
         self._start_settings_exit_reveal()
 
     def renew_live_presentation(self) -> tuple[str, ...]:
         """The Settings exit's gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a
-        gentle fade in"): from the current snapshot, every family instance on every live display is retired and admitted
-        anew (``_reconcile_live_families``). The Visualizer, released since the session opened (its still shown,
-        Pause_Controls_and_Hidden_Work.md decision 2), is not admitted here (``_admit_quick_visualizer`` refuses while
-        paused): the unpark admits it fresh behind the same closed gates, after the families (L3-a's order: never bound
-        to a retired Media model). The display windows, wallpaper, photo transitions, image sources and runtime data
-        services stay.
+        gentle fade in"): from the current snapshot, while the Visualizer is still parked, every family instance on
+        every live display is retired and admitted anew (``_reconcile_live_families``) and the Visualizer
+        is retired and admitted fresh, out first and in last (L3-a's order: never bound to a retired Media model). The
+        display windows, wallpaper, photo transitions, image sources and runtime data services stay.
 
         The start-up reveal gate closes first on every display (``_close_gates_for_renewal``), so the renewed widgets and
         Visualizer are admitted behind it and an Expanded Visualizer takeover's uncover at the retirement never shows;
@@ -2073,12 +2049,12 @@ class DisplayManager(QObject):
 
     def _start_settings_exit_reveal(self) -> None:
         """The Settings exit's coordinated reveal, the start-up's (``QuickStartupRevealCoordinator``), in two phases on
-        the same coordinator: once the renewal is admitted and the unpark has admitted the Visualizer, a hold, then one
-        shared scalar opens every display's reveal gate behind the held PAUSED dim, so the renewed widgets, the
-        Visualizer and the photo come back together and nothing fades while the exit's work still runs; only once the
-        gates are open do PAUSED and the dim lift (``_start_settings_exit_paused_lift``, operator 7 Dec). A start-up
-        reveal still waiting for its displays owns the gates: then the hold leads straight to the lift. No-op unless a
-        renewal closed the gates."""
+        the same coordinator: once the renewal is admitted and the Visualizer unparked, a hold, then one shared scalar
+        opens every display's reveal gate behind the held PAUSED dim, so the renewed widgets, the Visualizer and the
+        photo come back together and nothing fades while the exit's work still runs; only once the gates are open do
+        PAUSED and the dim lift (``_start_settings_exit_paused_lift``, operator 7 Dec). A start-up reveal still waiting
+        for its displays owns the gates: then the hold leads straight to the lift. No-op unless a renewal closed the
+        gates."""
 
         if not self._settings_exit_reveal_pending or self._retired:
             return
@@ -2176,7 +2152,7 @@ class DisplayManager(QObject):
                     and not self._settings_exit_reveal_pending)
 
     def fade_out_for_settings_exit(self, on_faded) -> bool:
-        """Settings has closed (its dialog is gone): fade the old widgets and the Visualizer's still out behind the held
+        """Settings has closed (its dialog is gone): fade the old widgets and the parked Visualizer out behind the held
         PAUSED dim (``SETTINGS_EXIT_FADE_OUT_MS``, the start-up's coordinator, the reveal gates 1 -> 0), holding the
         displays' input, and run ``on_faded`` once they are gone: the session's close then renews behind the closed
         gates and the exit's reveal brings the new layer in behind the held dim, then lifts it. False when there is nothing to fade (a
@@ -2413,7 +2389,7 @@ class DisplayManager(QObject):
             # Per display (plan 1B.1): a display the open Edit does not edit offers Edit Layout (entering Edit there
             # edits it), never the other session's Save/Cancel.
             edit_mode_active=_edit_open_on(self, unit),
-            layout_actions_available=self._quick_custom_layout_owner.can_start() and not self._pause_state.paused,
+            layout_actions_available=self._quick_custom_layout_owner.can_start(),
             # Fullscreen Edit (M3c): Settings waits for its unsaved draft (Save or Cancel first); the overlays have
             # no authored layout to reset to.
             settings_available=not _fullscreen_draft_pending(self),
@@ -3199,20 +3175,19 @@ class DisplayManager(QObject):
             raise TypeError("CUSTOM live config commit requires a mapping")
         self._widgets_config_snapshot = deepcopy(dict(widgets))
 
-    def _commit_quick_visualizer_presence(self, enabled: bool, *, keep_stack_reservation: bool = False) -> bool:
+    def _commit_quick_visualizer_presence(self, enabled: bool) -> bool:
         """Reconcile the single Visualizer owner without replacing DisplayManager.
 
         CUSTOM Edit disable retires the current logical and retained owner before
         dropping either ownership reference. A failed retirement stays attached
-        for the runtime destruction barrier to retry. ``keep_stack_reservation``:
-        ``VisualizerHostBinding.retire``.
+        for the runtime destruction barrier to retry.
         """
 
         if self._retired:
             return False
         if bool(enabled):
             return self._quick_visualizer_owner is not None
-        retired = _visualizer_host_binding(self).retire(keep_stack_reservation=keep_stack_reservation)
+        retired = _visualizer_host_binding(self).retire()
         if retired is None:
             return True
         if not retired:
@@ -3542,11 +3517,6 @@ class DisplayManager(QObject):
         session's own Save or Cancel (never discarded or saved implicitly).
         """
 
-        if self._pause_state.paused:
-            # No Edit while paused (operator, 14 Dec; Pause_Controls_and_Hidden_Work.md decision 2): the Visualizer is
-            # released, and the menus offer no Edit row.
-            logger.info("[CUSTOM_LAYOUT] Edit refused: paused")
-            return False
         layout = self._quick_custom_layout_owner
         if layout.is_direct:
             self._finish_quick_visualizer_gesture()
@@ -3643,7 +3613,6 @@ class DisplayManager(QObject):
             if fullscreen:
                 # The overlays show the committed value (the draft just saved).
                 self._publish_expanded_overlays()
-            self._reconcile_visualizer_release()    # a release the session held
         return saved
 
     def cancel_custom_layout_session(self) -> bool:
@@ -3661,7 +3630,6 @@ class DisplayManager(QObject):
             if fullscreen:
                 # The overlays return to the committed value (the pre-Edit geometry, exactly).
                 self._publish_expanded_overlays()
-            self._reconcile_visualizer_release()    # a release the session held
         return cancelled
 
     def _save_layout_slot(self, slot_id: str) -> bool:
@@ -3714,7 +3682,6 @@ class DisplayManager(QObject):
                         topology_reason,
                     )
                     self._request_custom_layout_runtime_reload("save_continue")
-                self._reconcile_visualizer_release()    # the save ended Edit: a release the session held
 
     def _load_layout_slot(self, slot_id: str) -> bool:
         """Apply one saved layout slot and request a fenced runtime rebuild."""
@@ -3832,11 +3799,9 @@ class DisplayManager(QObject):
         The engine's ``core.display_power`` authority is the only caller. Each
         live Quick runtime snaps an in-flight transition to its destination and
         suspends transition frames; the Visualizer owner parks its logical
-        runtime and releases capture, and is then released, with no still
-        (``_reconcile_visualizer_release``; Pause_Controls_and_Hidden_Work.md
-        decision 2): the displays' return admits a fresh one unless a pause
-        holds. Topology stays with the monitor reconciler: this neither hides
-        nor rebinds a display, and a unit built while off inherits the state.
+        runtime and releases capture (and resumes both warm). Topology stays
+        with the monitor reconciler: this neither hides, rebinds nor rebuilds
+        anything, and a unit or owner built while off inherits the state.
         Returns how many consumers changed.
         """
 
@@ -3865,7 +3830,6 @@ class DisplayManager(QObject):
                 changed += int(bool(owner.set_display_power(on)))
             except Exception:
                 logger.exception("[DISPLAY_POWER] Visualizer power edge failed")
-        changed += int(self._reconcile_visualizer_release())
         self._sync_paused_move()        # dark displays get no burn-in moves (decision 16)
         logger.info("[DISPLAY_POWER] Displays %s applied generation=%d consumers_changed=%d",
                     "ON" if on else "OFF", generation, changed)
@@ -3947,9 +3911,7 @@ class DisplayManager(QObject):
         Display power keeps its own effects (``set_display_power``). Paused (any pause reason), as one edge however
         many reasons compose it, so clearing one never unparks another:
 
-        * the Visualizer is released, its card's still kept where it was, and the pause's end admits a fresh one
-          (``_reconcile_visualizer_release``; Pause_Controls_and_Hidden_Work.md decision 2, operator 14 Dec); Edit
-          cannot be entered (the menus refresh at the edge);
+        * the Visualizer parks (its ``paused`` reason; its last frame stays on screen);
         * every display's draw-only widget work and provider cadences stop through the widget hosts' suspension edge
           (``QuickSceneController.set_ordinary_widgets_paused``); nothing is hidden or retired, and live edits still
           apply and render;
@@ -3958,8 +3920,7 @@ class DisplayManager(QObject):
           starts it (``fade_in_settings_paused``: its dialog is built once the overlay is up); every other edge starts
           it at once. Unpaused, it lifts, unless the Settings exit's renewal reveal lifts it later.
 
-        Returns whether the Visualizer was released or admitted (False: nothing to release or admit, a retired
-        manager, or no change)."""
+        Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
         self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
         self._project_paused_resumable()    # every reason change, edge or not (Settings opened during a user pause)
         power = (state.display_power_on, state.display_power_generation)
@@ -3987,233 +3948,13 @@ class DisplayManager(QObject):
                         logger.exception("[PAUSE] Widget work edge failed screen=%s", unit.screen_index)
         logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",
                     ",".join(sorted(state.reasons)) or "-")
-        if self._retired:
+        if self._quick_visualizer_owner is None or self._retired:
             return False
         try:
-            self._refresh_all_quick_context_menus()     # no Edit while paused: the menus' Edit row
+            return _visualizer_host_binding(self).apply_paused(paused)
         except Exception:
-            logger.exception("[PAUSE] Context menu refresh failed paused=%s", paused)
-        return self._reconcile_visualizer_release()
-
-    # ------------------------------------------------------------- The released Visualizer (pause decision 2)
-
-    def _reconcile_visualizer_release(self) -> bool:
-        """Bring the Visualizer to what the pause state and the displays' power say (Docs/Future_Work/
-        Pause_Controls_and_Hidden_Work.md decision 2, operator 14 Dec: "All pauses release visualizer resources
-        (keeping the still frame capture of it)" and "Auto-pauses rebuild the visualizer to prevent first frame poison
-        and to get us a proper generation after that memory/resource was freed").
-
-        Paused, or the displays off: the Visualizer is released (``_release_quick_visualizer``), with its still when
-        the displays are on, and no admission is made (``_admit_quick_visualizer`` refuses). Neither: a released
-        Visualizer is admitted fresh (``_rebuild_quick_visualizer``). An open Edit session or direct gesture holds its
-        owner: the owner parks, as before 14 Dec, and the session's end releases it (``_save_quick_custom_layout``,
-        ``cancel_custom_layout_session``, ``_finish_direct_visualizer_session``); a pause that ends first resumes it
-        warm. Idempotent: every pause, power and Edit edge calls it. Whether anything was released or admitted."""
-
-        if self._retired:
+            logger.exception("[PAUSE] Visualizer park edge failed paused=%s", paused)
             return False
-        if self._visualizer_held_reason() is not None:
-            self._visualizer_rebuild_failure = None     # an earlier rebuild's failure is never raised at a later close
-            if self._visualizer_released:
-                if not self._display_power_on and self._visualizer_still_serial:
-                    # The displays went dark while the still was being taken: nothing is drawn while off.
-                    self._visualizer_still_serial = 0
-                    self._clear_visualizer_stills()
-                    return self._complete_visualizer_release(captured=False)
-                return False
-            layout = getattr(self, "_quick_custom_layout_owner", None)
-            if self._quick_visualizer_owner is not None and getattr(layout, "is_active", False) is True:
-                self._park_visualizer()
-                return False
-            self._visualizer_released = True
-            return self._release_quick_visualizer(still=self._display_power_on)
-        if not self._visualizer_released:
-            self._park_visualizer()     # an owner Edit held through the pause resumes warm; otherwise no change
-            return False
-        self._visualizer_released = False
-        return self._rebuild_quick_visualizer()
-
-    def _visualizer_held_reason(self) -> str | None:
-        """Why the Visualizer is held released now (decision 2), as the refused admission's reason: paused
-        (``released_while_paused``) or the displays off (``released_while_displays_off``); None when it may run."""
-
-        if self._pause_state.paused:
-            return "released_while_paused"
-        if not self._display_power_on:
-            return "released_while_displays_off"
-        return None
-
-    def _park_visualizer(self) -> bool:
-        """The owner's ``paused`` park reason, from the pause state (the displays' power parks it on its own edge). An
-        owner that refused its release stays parked until the reconstruction it asked for replaces it
-        (``_retire_visualizer_for_release``): it is never unparked."""
-
-        if self._quick_visualizer_owner is None or self._visualizer_release_refused:
-            return False
-        try:
-            return bool(_visualizer_host_binding(self).apply_paused(self._pause_state.paused))
-        except Exception:
-            logger.exception("[PAUSE] Visualizer park edge failed paused=%s", self._pause_state.paused)
-            return False
-
-    def _release_quick_visualizer(self, *, still: bool) -> bool:
-        """Release the Visualizer: its owner parks at once (its runtime stops; its frame stays drawn), its card's
-        still is asked of the display it is drawn on when ``still``, and once the still has answered (or at once with
-        none) the owner retires and every display's native route closes (``_complete_visualizer_release``)."""
-
-        owner = self._quick_visualizer_owner
-        if owner is None:
-            # Nothing admitted (a generation built paused or with the displays off, or a refused admission): a route
-            # an earlier admission attached may still hold its native items.
-            return self._release_visualizer_routes() > 0
-        self._park_visualizer()
-        if still:
-            scene = getattr(getattr(owner, "presentation_runtime", None), "scene_controller", None)
-            self._visualizer_release_serial += 1
-            serial = self._visualizer_still_serial = self._visualizer_release_serial
-            try:
-                asked = scene is not None and bool(scene.capture_visualizer_still(serial, self._on_visualizer_still))
-            except Exception:
-                logger.exception("[PAUSE] The Visualizer's still could not be asked for")
-                asked = False
-            if asked:
-                return True         # the still's answer completes the release, now or at its frame
-            self._visualizer_still_serial = 0
-        return self._complete_visualizer_release(captured=False)
-
-    def _on_visualizer_still(self, serial: int, captured: bool) -> None:
-        """The scene's answer to a release's still (``QuickSceneController.capture_visualizer_still``)."""
-
-        if self._retired or serial != self._visualizer_still_serial:
-            return
-        self._visualizer_still_serial = 0
-        self._complete_visualizer_release(captured=captured)
-
-    def _complete_visualizer_release(self, *, captured: bool) -> bool:
-        """The owner retires (engine session, logical runtime, capture: ``_retire_visualizer_for_release``) and
-        every display's native route closes. An expanded view's widgets stay covered under its still until the
-        rebuild settles them (``ExpandedDisplayCoordinator.hold_cover_for_release``). An owner that refuses stays
-        parked, its still taken down, until the reconstruction it asked for."""
-
-        coordinator = _takeover_coordinator(self)
-        if coordinator is not None:
-            coordinator.hold_cover_for_release()
-        if not self._retire_visualizer_for_release():
-            self._clear_visualizer_stills()
-            if coordinator is not None:
-                coordinator.release_ended()
-            return False
-        closed = self._release_visualizer_routes()
-        logger.info("[PAUSE] Visualizer released still=%s native_routes_closed=%d", captured, closed)
-        return True
-
-    def _retire_visualizer_for_release(self) -> bool:
-        """The release's retirement: the owner retires with its stacking reservation kept, so the ordinary widgets
-        stacked around its card stay where they are while its still (or, with the displays off, nothing) holds the
-        place; the rebuild settles it (``_rebuild_quick_visualizer``). Whether the owner went (True with none).
-
-        An owner that refuses (its retirement raised or is unconfirmed, its routes already detached:
-        ``VisualizerHostBinding.retire``) is never resumed or asked again: the generation's runtime reconstruction is
-        requested (``visualizer_release_refused``, whose destruction barrier retries the retirement; while a Settings
-        session is open the engine keeps it for the session's end), and a Settings close raises it
-        (``finish_live_presence``)."""
-
-        if self._quick_visualizer_owner is None:
-            return True
-        if self._visualizer_release_refused:
-            return False
-        holder = _visualizer_host_binding(self).stack_reservation_holder()
-        try:
-            went = self._commit_quick_visualizer_presence(False, keep_stack_reservation=True)
-        except Exception:
-            logger.exception("[PAUSE] The Visualizer owner's release raised")
-            went = False
-        if went:
-            if holder is not None:
-                self._visualizer_held_stack_reservation = holder
-            return True
-        logger.warning("[PAUSE] The Visualizer owner refused its release; requesting the runtime's reconstruction")
-        self._visualizer_release_refused = True
-        self._request_custom_layout_runtime_reload("visualizer_release_refused")
-        return False
-
-    def _release_visualizer_routes(self) -> int:
-        closed = 0
-        for unit in self._live_quick_units():
-            try:
-                closed += int(bool(unit.runtime.scene_controller.release_visualizer_native_content()))
-            except Exception:
-                logger.exception("[PAUSE] Visualizer native route release failed screen=%s", unit.screen_index)
-        return closed
-
-    def _clear_visualizer_stills(self, keep: Any = None) -> None:
-        """Take down every display's still but ``keep``'s (the scene the fresh card is drawn on: its own fade-in
-        takes the still down there, ``DisplayScene.qml``)."""
-
-        for unit in self._live_quick_units():
-            try:
-                scene = unit.runtime.scene_controller
-                if scene is not keep:
-                    scene.clear_visualizer_still()
-            except Exception:
-                logger.debug("[PAUSE] Visualizer still clear failed screen=%s", unit.screen_index, exc_info=True)
-
-    def _rebuild_quick_visualizer(self) -> bool:
-        """The pause's end (or the displays' return): a fresh Visualizer is admitted on the live displays, as at
-        start-up (``_admit_quick_visualizer``, whose expanded-display evaluation restores a saved expansion before it
-        is drawn), so its first frame is a fresh engine session's, never one held from before the pause (the engine
-        worker's session is new; the in-process engine's ended with the retired owner, ``BeatEngine.end_session``).
-        Under the Settings exit's renewal it is admitted behind the closed reveal gate, which opens with the renewed
-        widgets.
-
-        A construct that raises is never let out of the pause or power edge (the engine's power edge restarts
-        rotation after it): it is the owner's activation failure's escalation, the generation-fenced runtime
-        reconstruction (``visualizer_rebuild_failed``; while a Settings session is open the engine keeps it for the
-        session's end), and the Settings close raises it at its presence step (``finish_live_presence``), its labelled
-        full rebuild. An owner that refused its release is not resumed (``_retire_visualizer_for_release``)."""
-
-        still_pending = bool(self._visualizer_still_serial)
-        self._visualizer_still_serial = 0
-        self._visualizer_rebuild_failure = None
-        coordinator = _takeover_coordinator(self)
-        if self._quick_visualizer_owner is not None:
-            # The release had not completed (its still was still being taken) or was refused: the owner goes now.
-            if coordinator is not None:
-                coordinator.hold_cover_for_release()
-            if not self._retire_visualizer_for_release():
-                self._clear_visualizer_stills()
-                if coordinator is not None:
-                    coordinator.release_ended()
-                return False
-            self._release_visualizer_routes()
-        # The released card's stacking reservation (kept while its still held the place) gives way to the admission's
-        # own, with no reflow in between; one that reserves nothing there lets the widgets reflow once, below.
-        held, self._visualizer_held_stack_reservation = self._visualizer_held_stack_reservation, None
-        if held is not None:
-            held.set_external_stack_obstacles(None, reflow=False)
-        try:
-            admitted = self._admit_quick_visualizer(list(self._live_quick_units()))
-        except Exception as exc:
-            logger.exception("[PAUSE] The Visualizer's rebuild raised; requesting the runtime's reconstruction")
-            self._visualizer_rebuild_failure = f"{type(exc).__name__}: {exc}"
-            admitted = False
-            self._request_custom_layout_runtime_reload("visualizer_rebuild_failed")
-        if held is not None and not held.external_stack_obstacles:
-            held.set_external_stack_obstacles(None)
-        # The still crosses into the fresh card only where that card is drawn, and only once taken: a grab still
-        # running would land over the live card, and the Settings exit's renewal took the still out with the old
-        # layer (its fade-out), so its reveal shows the fresh card alone.
-        owner = self._quick_visualizer_owner if admitted else None
-        keep = None
-        if owner is not None and not still_pending and not self._settings_exit_reveal_pending:
-            keep = getattr(getattr(owner, "presentation_runtime", None), "scene_controller", None)
-        self._clear_visualizer_stills(keep=keep)
-        coordinator = _takeover_coordinator(self)
-        if coordinator is not None:
-            coordinator.release_ended()
-        logger.info("[PAUSE] Visualizer rebuilt: %s",
-                    "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
-        return admitted
 
     def _fade_settings_paused(self, target: float, *, start: bool) -> None:
         """Bring the session's PAUSED overlay (operator, 6 Dec) to ``target`` on every live display, from where it stands,
@@ -4843,12 +4584,6 @@ class DisplayManager(QObject):
             )
             return admitted
 
-        held = self._visualizer_held_reason()
-        if held is not None:
-            # Released (Pause_Controls_and_Hidden_Work.md decision 2): the pause's end, or the displays' return, admits
-            # it (``_rebuild_quick_visualizer``). This covers start-up, the Settings exit's renewal and every other
-            # admission.
-            return _finish(False, result="rejected", reason=held)
         widgets = self._widgets_config_snapshot
         section = widgets.get("spotify_visualizer", {})
         if not isinstance(section, dict):
@@ -7508,7 +7243,6 @@ class DisplayManager(QObject):
     
     def cleanup(self) -> None:
         """Retire every display generation through its authoritative owner."""
-        self._visualizer_held_stack_reservation = None      # a released card's place: its presenter retires below
         self._cancel_idle_transition_warmup()
         self._cancel_quick_startup_reveal()
         # A session's PAUSED fade (and its input hold), the exit's fade-out and its reveal end with the generation they

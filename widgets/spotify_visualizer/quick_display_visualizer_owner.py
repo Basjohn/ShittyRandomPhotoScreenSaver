@@ -3302,11 +3302,6 @@ class QuickDisplayVisualizerOwner:
             if callable(release):
                 release()
             self._engine_acquired = False
-        # The in-process engine's session ends with its owner, as the worker's ends at the link's retire above: the
-        # next owner starts cold (also when the displays' park had already released the reference).
-        end_session = getattr(self._controller.engine, "end_session", None)
-        if callable(end_session):
-            end_session()
         self._retired = True
         self._controller.close_render_admission()
         # All product/runtime routes have detached, the sole authored logical

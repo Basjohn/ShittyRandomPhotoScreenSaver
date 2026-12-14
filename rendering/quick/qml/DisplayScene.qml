@@ -131,38 +131,6 @@ Item {
     property bool pausedInputAdmitted: false
     readonly property bool pausedClickResumes: pausedResumable && pausedInputAdmitted
     signal pausedResumeClicked()
-    // The Visualizer's still (Docs/Future_Work/Pause_Controls_and_Hidden_Work.md decision 2, operator 14 Dec): a pause
-    // releases the Visualizer, and its card as drawn at the pause's edge stays where it was (``visualizerStill``) until
-    // the fresh card admitted at the pause's end has faded in over it. The scene controller asks for it with a serial
-    // (``QuickSceneController.capture_visualizer_still``; 0 clears it) and hears whether it was taken
-    // (``visualizerStillCaptured``). The grab is the card's own subtree, one grabbed pixel per device pixel
-    // (``visualizerStillTargetSize``); its result is held only while the still is shown.
-    property int visualizerStillRequest: 0
-    property size visualizerStillTargetSize: Qt.size(0, 0)
-    signal visualizerStillCaptured(int serial, bool captured)
-    onVisualizerStillRequestChanged: {
-        const serial = visualizerStillRequest
-        visualizerStill.grab = null
-        if (serial <= 0)
-            return
-        const card = visualizerPresentationLoader.item
-        const size = visualizerStillTargetSize
-        // Placed with the card as it is now, shown only once the grab has answered.
-        visualizerStill.x = visualizerPresentationLoader.x
-        visualizerStill.y = visualizerPresentationLoader.y
-        visualizerStill.width = visualizerPresentationLoader.width
-        visualizerStill.height = visualizerPresentationLoader.height
-        const started = !!card && card.visible && card.width > 0.0 && card.height > 0.0
-            && size.width > 0 && size.height > 0
-            && card.grabToImage(function(result) {
-                if (serial !== displayScene.visualizerStillRequest)
-                    return      // cleared or asked again while the grab ran: this one is never shown
-                visualizerStill.grab = result
-                displayScene.visualizerStillCaptured(serial, true)
-            }, size)
-        if (!started)
-            displayScene.visualizerStillCaptured(serial, false)
-    }
 
     // A spot's offset from the centre in logical pixels, on whole device pixels: the centre, then the quadrant centres
     // top left, top right, bottom right and bottom left (axis 0 is x, 1 is y). PAUSED (``box`` long on that axis) stays
@@ -534,19 +502,14 @@ Item {
                     + baseLeft + baseRight + extendLeft + extendRight
                 height: visualizerPresentationLoader.height
                     + baseTop + baseBottom + extendTop + extendBottom
-                // The still keeps it (its card has no shadow of its own: the grab is the card's subtree).
-                readonly property bool stillShown: visualizerStill.grab !== null
                 visible: !!sourceRoot
-                    && (sourceRoot.visible || stillShown)
+                    && sourceRoot.visible
                     && sourceRoot.cardShellEnabled
                     && sourceRoot.cardShadowEnabled
                     && width > 0.0 && height > 0.0
                 // The card's scene opacity, as the chrome in its layers (the root itself is never faded: its content
                 // host carries no scene opacity, VisualizerPresentation.qml).
-                // While the still is shown the shadow stands at the reveal gate alone: the still fades out as the fresh
-                // card fades in, and one shadow lies under both, ending at the card's own value when the still goes.
-                opacity: !sourceRoot ? 0.0
-                    : stillShown ? Number(sourceRoot.startupRevealOpacity) : Number(sourceRoot.sceneOpacity)
+                opacity: sourceRoot ? Number(sourceRoot.sceneOpacity) : 0.0
                 color: sourceRoot ? sourceRoot.cardShadowColor : "transparent"
                 blur: sourceRoot ? Number(sourceRoot.cardShadowBlur) : 0.0
                 radius: sourceRoot ? Number(sourceRoot.cardCornerRadius) : 0.0
@@ -583,37 +546,6 @@ Item {
             opacity: displayScene.ordinaryWidgetsCoverOpacity
             visible: opacity > 0.0
             enabled: !displayScene.ordinaryWidgetsCovered
-        }
-
-        // The released Visualizer's still (``visualizerStillRequest`` above), just under its card's layer: the fresh
-        // card's own first-appearance fade (its authored scene fade) is the still's fade out, one crossfade, and the
-        // still goes when that fade completes. Both stand under the display's reveal gate (the Settings exit's and the
-        // start-up's). A card drawn elsewhere, or none, leaves it to the scene controller to clear.
-        Image {
-            id: visualizerStill
-            objectName: "visualizerStill"
-            property var grab: null
-            readonly property var liveCard: visualizerPresentationLoader.item
-            readonly property bool liveDrawn: !!liveCard && liveCard.visible && !liveCard.prepareOnly
-            readonly property real handover: liveDrawn ? 1.0 - Number(liveCard.authoredSceneOpacity) : 1.0
-            z: 19
-            source: grab !== null ? grab.url : ""
-            opacity: (liveCard ? Number(liveCard.startupRevealOpacity) : 1.0) * handover
-            visible: grab !== null && opacity > 0.0
-            fillMode: Image.Stretch
-            smooth: false
-            mipmap: false
-            cache: false
-            asynchronous: false
-            enabled: false
-            onHandoverChanged: {
-                if (grab !== null && handover <= 0.0)
-                    grab = null
-            }
-            transform: Translate {
-                x: -displayScene.visualizerHeldShiftX
-                y: -displayScene.visualizerHeldShiftY
-            }
         }
 
         Loader {

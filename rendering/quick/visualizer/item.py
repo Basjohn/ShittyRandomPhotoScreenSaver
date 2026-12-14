@@ -62,22 +62,6 @@ class VisualizerRenderItem(QQuickItem):
         if route is not None:
             route.close()
 
-    def release_native_route(self) -> bool:
-        """GUI thread, with no render source bound (a released Visualizer: Pause_Controls_and_Hidden_Work.md decision
-        2): the route closes, so its native items go with their programs, meshes, textures and targets, and it is
-        detached whatever the close said, so the display's next admission attaches a fresh one
-        (``QuickSceneController._ensure_visualizer_items``). Whether a route was attached."""
-        if self._identity is not None:
-            raise RuntimeError("a visualizer item releases its native route only with no render source bound")
-        route = self._native_route
-        if route is None:
-            return False
-        try:
-            route.close()
-        finally:
-            self._native_route = None
-        return True
-
     def update(self) -> None:
         """A sync request: the route's take, at once (GUI thread). Without a route (a window the core did not host)
         nothing is drawn."""

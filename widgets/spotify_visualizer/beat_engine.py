@@ -797,16 +797,6 @@ class _SpotifyBeatEngine(QObject):
             self._capture_keepalive_deadline = 0.0
             self._stop_worker()
 
-    def end_session(self) -> None:
-        """The retiring host's end of the engine's session, after its ``release``: with no host left, its analysis is
-        reset through the canonical reset contract (smoothing, floor and reactivity state, buffers, and a new
-        activation), so the next host starts cold, as an engine worker's new session does, and never meets audio from
-        before (Pause_Controls_and_Hidden_Work.md decision 2: a pause releases the Visualizer and its end admits a
-        fresh one). A display-power park releases without it: its warm re-entry is the fence's, on both paths."""
-        if self._ref_count == 0 and self._audio_worker._manual_floor is not None:     # never configured: nothing to end
-            self.reset_smoothing_state()
-            self.reset_floor_state()
-
     def ensure_started(self) -> None:
         if self._audio_worker.is_running() or self._audio_worker.is_capture_starting():
             return

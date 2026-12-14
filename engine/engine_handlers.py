@@ -816,13 +816,6 @@ def _construct_and_start_replacement_runtime(
             _disarm_hang(label)
 
 
-# Reconstructions that recover a failure of the released Visualizer (``DisplayManager._rebuild_quick_visualizer``,
-# ``_retire_visualizer_for_release``): one asked for during a Settings session is kept for the session's end, which
-# replays it on the generation it kept (``settings_session.replay_deferred_runtime_reload``); a close that rebuilds
-# drops it. Every other reload asked for then is ignored: the close owns recreation.
-SETTINGS_DEFERRED_RELOAD_KINDS = frozenset({"visualizer_rebuild_failed", "visualizer_release_refused"})
-
-
 def on_custom_layout_reload_requested(
     engine: ScreensaverEngine,
     request_kind: str = "custom_layout_commit",
@@ -831,12 +824,6 @@ def on_custom_layout_reload_requested(
 ) -> None:
     """Queue a committed CUSTOM reload for a later engine-owned GUI turn."""
     if bool(getattr(engine, "_settings_dialog_active", False)):
-        if (request_kind in SETTINGS_DEFERRED_RELOAD_KINDS
-                and getattr(engine, "_settings_session", None) is not None):
-            engine._deferred_runtime_reload = (str(request_kind), runtime_generation, display_manager_identity)
-            logger.info("[LIFECYCLE] Runtime reconstruction %s deferred until the Settings session closes",
-                        request_kind)
-            return
         logger.info(
             "[LIFECYCLE] CUSTOM reload ignored while Settings owns runtime recreation"
         )

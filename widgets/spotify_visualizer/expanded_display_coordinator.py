@@ -158,8 +158,6 @@ class ExpandedDisplayCoordinator:
         #: The unit whose ordinary widgets are covered (None: none), and the owner's fade half last seen.
         self._cover_unit: Any = None
         self._fade_half_s = 0.0
-        #: A pause's release holds the cover (``hold_cover_for_release``) until its rebuild settles it.
-        self._cover_held = False
         self._transfer_done = False
         self._moving_display = False
         self._retired = False
@@ -366,42 +364,18 @@ class ExpandedDisplayCoordinator:
             self._feed(EditExited(self._generation, bool(saved)))
 
     def owner_retired(self, reason: str = "owner") -> None:
-        """The admitted owner went (Settings, reload, Visualizer off, topology, shutdown, a pause's release): the
-        state dies, the intent persists, the glyph is withdrawn."""
+        """The admitted owner went (Settings, reload, Visualizer off, topology, shutdown): the state dies, the
+        intent persists, the glyph is withdrawn."""
 
         if self._state.generation is None or self._state.phase is Phase.RETIRING:
             self._withdraw_glyph()
-            self._uncover_unless_held()
+            self._cover_widgets(False, animate=True)
             return
         self._feed(OwnerRetired(self._generation, str(reason)))
-
-    def hold_cover_for_release(self) -> None:
-        """A pause is about to release the owner (Pause_Controls_and_Hidden_Work.md decision 2): the retirement that
-        follows keeps the display's widgets covered, under the expanded view's still, instead of fading them back in
-        while paused. ``release_ended`` settles the cover."""
-
-        self._cover_held = self._cover_unit is not None
-
-    def release_ended(self) -> None:
-        """The release's rebuild ran (an owner admitted, its readiness evaluated, or none admitted), or the release
-        did not retire the owner: a held cover the current view does not take over (an expanded view restored on that
-        display covers it again, a no-op) fades back in now."""
-
-        if not self._cover_held:
-            return
-        self._cover_held = False
-        if self._state.phase in _EXPANDED_FACING and self._cover_unit is not None:
-            return
-        self._cover_widgets(False, animate=True)
-
-    def _uncover_unless_held(self) -> None:
-        if not self._cover_held:
-            self._cover_widgets(False, animate=True)
 
     def retire(self) -> None:
         """The display manager retires: drop everything; nothing is called afterwards."""
 
-        self._cover_held = False
         self.owner_retired("manager")
         self._retired = True
         self._forwards.clear()
@@ -518,8 +492,8 @@ class ExpandedDisplayCoordinator:
                 self._rejected.add(request_id)
             self._forwards.clear()
             # A reload or the Visualizer turning off leaves the display's widgets: they fade back in (a scene that
-            # is retiring with the generation ignores it). A pause's release holds them (``hold_cover_for_release``).
-            self._uncover_unless_held()
+            # is retiring with the generation ignores it).
+            self._cover_widgets(False, animate=True)
             if owner is not None and not bool(getattr(owner, "is_retired", True)):
                 owner.set_expanded_display(False, animate=False)
         else:  # pragma: no cover - the reducer's action set is closed
