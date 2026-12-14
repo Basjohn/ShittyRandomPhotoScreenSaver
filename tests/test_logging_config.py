@@ -38,6 +38,38 @@ def test_pillow_logs_nothing_below_info_even_in_a_debug_run(tmp_path, monkeypatc
     assert logging.getLogger("PIL.PngImagePlugin").isEnabledFor(logging.INFO)
 
 
+def test_the_usage_log_keeps_the_runs_first_file_across_rotation(tmp_path, monkeypatch):
+    # Soak, 13 Dec: a long run kept only the last 5.6 h of its usage log.
+    base = tmp_path / "screensaver_usage.log"
+    base.write_text("previous run\n", encoding="utf-8")
+    handler = logger_mod.DeduplicatingRotatingFileHandler(base, maxBytes=200, backupCount=2, encoding="utf-8",
+                                                          keep_first=True)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    assert (tmp_path / "screensaver_usage.log.1").read_text(encoding="utf-8") == "previous run\n"
+    try:
+        for seq in range(40):
+            handler.emit(logging.makeLogRecord({"msg": f"[USAGE] sample seq={seq:03d} {'x' * 20}",
+                                                "levelno": logging.INFO, "levelname": "INFO"}))
+    finally:
+        handler.close()
+    first = (tmp_path / "screensaver_usage.first.log").read_text(encoding="utf-8")
+    assert first.startswith("[USAGE] sample seq=000") and "previous run" not in first
+    assert "seq=039" in base.read_text(encoding="utf-8")
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "screensaver_usage.first.log", "screensaver_usage.log", "screensaver_usage.log.1", "screensaver_usage.log.2"]
+
+    # setup_logging's usage handler keeps the first file: a previous run's lines join the backups at start.
+    for name in ("screensaver_usage.first.log", "screensaver_usage.log.1", "screensaver_usage.log.2"):
+        (tmp_path / name).unlink()
+    base.write_text("previous run\n", encoding="utf-8")
+    monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", tmp_path)
+    monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)
+    monkeypatch.setattr(logger_mod, "_LOGGING_DISABLED", False)
+    monkeypatch.setattr(logger_mod, "_USAGE_LOGGING_ENABLED", False)
+    logger_mod.setup_logging(debug=False, verbose=False, usage=True)
+    assert (tmp_path / "screensaver_usage.log.1").read_text(encoding="utf-8") == "previous run\n"
+
+
 def test_setup_logging_cli_families_enable_sidecar_logs(tmp_path, monkeypatch):
     monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", tmp_path)
     monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)

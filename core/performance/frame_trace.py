@@ -19,6 +19,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import struct
 import sys
 import threading
@@ -202,7 +203,7 @@ class FrameTraceSink:
         "_retained_segments", "_segment_bytes_written", "_rotations",
         "_active_records", "_close_lock", "_close_started", "_receipt_refusal", "_receipt_published",
         "_run_id", "_segment_hasher", "_segment_records", "_segment_finalized",
-        "_segments", "_pruned_segments", "_pruned_records",
+        "_segments", "_pruned_segments", "_pruned_records", "_first_segment",
         "_drained_cleanly",
     )
 
@@ -246,6 +247,7 @@ class FrameTraceSink:
         self._segments: list[dict[str, object]] = []
         self._pruned_segments = 0
         self._pruned_records = 0
+        self._first_segment: dict[str, object] | None = None
         self._drained_cleanly = False
 
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -360,7 +362,7 @@ class FrameTraceSink:
             if not name.startswith(prefix) or not name.endswith(suffix):
                 continue
             middle = name[len(prefix): -len(suffix)] if suffix else name[len(prefix):]
-            if middle.isdigit():
+            if middle.isdigit() or middle == "first":
                 try:
                     candidate.unlink()
                 except FileNotFoundError:
@@ -409,6 +411,8 @@ class FrameTraceSink:
         self._file.flush()
         self._file.close()
         self._finalize_segment()
+        if self._rotations == 0:
+            self._keep_first_segment()
         if self._retained_segments <= 1:
             try:
                 self._path.unlink()
@@ -428,6 +432,25 @@ class FrameTraceSink:
                 self._path.replace(self._rotated_path(1))
         self._rotations += 1
         self._file = self._open_segment()
+
+    def _keep_first_segment(self) -> None:
+        """The run's first segment outlives the rolling chain (Logging_Guide.md "Rotation and Retention").
+
+        A hard link shares the closed segment's bytes; the chain's renames and unlinks leave it whole. A failure costs
+        only this file, never the chain or the receipt.
+        """
+        first = self._path.with_name(f"{self._path.stem}.first{self._path.suffix}")
+        try:
+            try:
+                os.link(self._path, first)
+            except OSError:
+                first.unlink(missing_ok=True)
+                shutil.copyfile(self._path, first)   # a file system without hard links
+        except OSError as exc:
+            first.unlink(missing_ok=True)
+            logging.getLogger(__name__).warning("[FRAME_TRACE] the run's first segment was not kept: %s", exc)
+            return
+        self._first_segment = dict(self._segments[-1], name=first.name)
 
     def _write_trace_data(self, data: bytes) -> int:
         """Write record-aligned data across bounded rolling segments.
@@ -529,6 +552,8 @@ class FrameTraceSink:
                    "pruned_segments": self._pruned_segments, "pruned_records": self._pruned_records,
                    "segment_bytes_limit": self._segment_bytes_limit, "retained_segments": self._retained_segments,
                    "segments": segments}
+        if self._first_segment is not None:
+            receipt["first_segment"] = self._first_segment
         target = self._path.with_name(self._path.name + ".health.json")
         temporary = target.with_name(target.name + ".tmp")
         try:

@@ -72,6 +72,22 @@ def test_pruned_rotation_never_claims_whole_run_health(tmp_path):
     assert [row[3] for row in cadence._records_from_raw(raw)] == [5, 6, 7]
 
 
+def test_a_pruned_run_keeps_its_first_segment_bound_by_the_receipt(tmp_path):
+    # Soak, 13 Dec: a long run kept only its last hours; the run's first segment survives the rolling chain.
+    path = tmp_path / "trace.bin"
+    first = tmp_path / "trace.first.bin"
+    _clean(path, count=7, segment_records=2, retained=2)
+    raw, segments, health = report._read_trace_capture(first)
+    assert health["status"] == "clean" and segments == 1 and health["written_records"] == 2
+    assert [row[3] for row in cadence._records_from_raw(raw)] == [1, 2]
+    assert "trace.first.bin" in report._read_trace_capture(path)[2]["reason"]
+    first.write_bytes(first.read_bytes()[:-1] + b"\x01")             # pruned from the chain: its only link
+    with pytest.raises(SystemExit, match="digest mismatch"):
+        report._read_trace_capture(first)
+    ft.FrameTraceSink(path).close()                                     # the next traced run starts clean
+    assert not first.exists()
+
+
 @pytest.mark.parametrize("damage", ["mutated", "missing", "extra", "gap", "bad_header", "tail", "wrong_nonce", "wrong_count", "interior_marker"])
 def test_mutated_missing_extra_noncontiguous_or_truncated_chains_are_refused(tmp_path, damage):
     path = tmp_path / "trace.bin"

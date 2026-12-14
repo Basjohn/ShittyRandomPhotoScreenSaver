@@ -191,12 +191,20 @@ Current intended retention profile:
 | `screensaver.log` | active + 7 backups ≈ 16 MiB | active + 11 backups ≈ 24 MiB |
 | `screensaver_qml.log` | active + 3 backups ≈ 8 MiB | same; always-on direct Qt/QML plane |
 | most enabled sidecars | active + 5 backups ≈ 12 MiB | normally the same unless listed below |
-| `screensaver_usage.log` | active + 5 backups ≈ 12 MiB | active + 11 backups ≈ 24 MiB |
+| `screensaver_usage.log` | active + 5 backups + the run's first file ≈ 14 MiB | active + 11 backups + the run's first file ≈ 26 MiB |
 | `screensaver_lifecycle.log` | active + 5 backups ≈ 12 MiB | active + 11 backups ≈ 24 MiB |
 | `screensaver_verbose.log` | active + 3 backups ≈ 8 MiB | same chunk/backup shape |
 
 The purpose of extra Diagnostic retention is long soak/frozen-runtime reconstruction,
 not performance comparison.
+
+A long run's start survives rotation in two places (soak, 13 Dec: a long run kept only its last 5.6 h of each). The
+usage log starts each run in a fresh file (a previous run's lines roll into the backups as before), and the run's first
+rotation moves that file to `screensaver_usage.first.log` instead of into the chain, so it holds the run's first 2 MiB;
+a later run's first rotation replaces it. The `--frame-trace` binary keeps its first segment as
+`screensaver_frame_trace.first.bin` (a hard link, so nothing is copied; a copy only where the file system refuses links,
+and a failure costs only that file, never the chain). A traced run's start clears it with the numbered segments; the
+clean-close receipt names it as `first_segment`, and `tools/frame_trace_report.py` validates that file against it.
 
 If a future capture loses useful history, prefer increasing the affected family's backup
 count over making every individual rotation huge.

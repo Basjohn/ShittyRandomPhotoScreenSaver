@@ -137,9 +137,10 @@ facade merely because a stale test/comment once referenced it.
 trace means the operator omitted the switch. At startup, `main.py` records a single sanitized receipt with independent
 Python and Windows-native command-line admission states. The existing binary sink starts only when the flag appears in
 at least one actual process argument surface, and writer-side Windows priority/I/O failures are warnings, not silent
-losses. Tracing is never enabled merely because a build is Diagnostic. The original bounded four-segment binary writer,
-nonblocking producers, demoted writer priority and separated `--gui-stall-stacks` admission are unchanged. See
-`Docs/Guides/Qt_QML_Observability.md` for the still-open Windows runtime cause and acceptance constraints.
+losses. Tracing is never enabled merely because a build is Diagnostic. The original bounded four-segment binary writer
+(plus the run's first segment, `Docs/Guides/Logging_Guide.md`), nonblocking producers, demoted writer priority and
+separated `--gui-stall-stacks` admission are unchanged. See `Docs/Guides/Qt_QML_Observability.md` for the still-open
+Windows runtime cause and acceptance constraints.
 
 ## Winlogon URL handoff authority
 

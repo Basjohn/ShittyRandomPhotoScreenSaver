@@ -1798,12 +1798,39 @@ class DeduplicatingRotatingFileHandler(RotatingFileHandler):
     This significantly reduces log file size without losing information.
     """
     
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, keep_first: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
         self._lock = threading.Lock()
         self._last_message: str | None = None
         self._suppress_count: int = 0
         self._last_record: logging.LogRecord | None = None
+        # keep_first: the run's first file outlives the backups (Logging_Guide.md "Rotation and Retention"). The run
+        # starts in a fresh file and its first rotation moves that file aside instead of into the chain.
+        self._keep_first_as: str | None = None
+        if keep_first:
+            root, extension = os.path.splitext(self.baseFilename)
+            self._keep_first_as = f"{root}.first{extension}"
+            try:
+                if os.path.getsize(self.baseFilename) > 0:
+                    super().doRollover()    # a previous run's lines join the backups as before
+            except OSError:
+                pass                        # append as before; the first file then starts mid-file
+
+    def doRollover(self) -> None:
+        first, self._keep_first_as = self._keep_first_as, None
+        if first is None:
+            super().doRollover()
+            return
+        if self.stream:
+            self.stream.close()
+            self.stream = None
+        try:
+            os.replace(self.baseFilename, first)
+        except OSError:
+            super().doRollover()            # the backups still rotate; only the first file is lost
+            return
+        if not self.delay:
+            self.stream = self._open()
     
     def emit(self, record: logging.LogRecord) -> None:
         """Emit a record with deduplication."""
@@ -3071,6 +3098,7 @@ def setup_logging(
             maxBytes=2 * 1024 * 1024,
             backupCount=11 if diagnostic_build else 5,
             encoding='utf-8',
+            keep_first=True,
         )
         usage_handler.setFormatter(formatter)
         usage_handler.setLevel(logging.INFO)

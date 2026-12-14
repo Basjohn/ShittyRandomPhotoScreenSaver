@@ -325,7 +325,9 @@ def _read_trace_capture(path: Path) -> tuple[bytes, int, dict]:
         payloads.append(raw[HEADER.size:])
         segments.append((segment, raw))
     assert first_header is not None
-    receipt_path = Path(path).with_name(Path(path).name + ".health.json")
+    first_of = _first_segment_root(Path(path))
+    receipt_owner = Path(path) if first_of is None else first_of
+    receipt_path = receipt_owner.with_name(receipt_owner.name + ".health.json")
     health = {"status": "unknown", "reason": "no clean-close receipt (active, unclean or legacy trace)",
               "source_emission": "unproven", "native_freshness_acceptance": "unavailable"}
     try:
@@ -335,13 +337,24 @@ def _read_trace_capture(path: Path) -> tuple[bytes, int, dict]:
     if receipt_raw is not None:
         try:
             receipt = json.loads(receipt_raw)
-            _validate_capture_receipt(receipt, segments, Path(path))
+            if first_of is None:
+                _validate_capture_receipt(receipt, segments, Path(path))
+            else:
+                _validate_first_segment_receipt(receipt, segments, Path(path))
         except (ValueError, TypeError, KeyError, OverflowError) as exc:
             raise SystemExit(f"trace sink receipt REFUSED: {exc}") from exc
-        health.update(status="clean" if receipt["pruned_segments"] == 0 else "pruned",
-                      reason="closed drain, exact retained bytes/chain bound; source emission remains unproven",
-                      run_id=receipt["run_id"], pruned_segments=receipt["pruned_segments"],
-                      written_records=receipt["total_written_records"])
+        if first_of is not None:
+            health.update(status="clean", reason="the run's first segment, its bytes bound by the run's receipt; "
+                          "source emission remains unproven", run_id=receipt["run_id"], pruned_segments=0,
+                          written_records=receipt["first_segment"]["records"])
+        else:
+            kept = receipt.get("first_segment")
+            health.update(status="clean" if receipt["pruned_segments"] == 0 else "pruned",
+                          reason="closed drain, exact retained bytes/chain bound; source emission remains unproven"
+                          + (f"; the run's first segment is kept as {kept['name']}"
+                             if receipt["pruned_segments"] and isinstance(kept, dict) else ""),
+                          run_id=receipt["run_id"], pruned_segments=receipt["pruned_segments"],
+                          written_records=receipt["total_written_records"])
     # Metadata has timestamp zero and never creates a publication, screen, timing origin or cadence window.
     # Keep the exact original buffers above for health validation; metrics receive only data records.
     analyzed = []
@@ -352,22 +365,57 @@ def _read_trace_capture(path: Path) -> tuple[bytes, int, dict]:
     return first_header + b"".join(analyzed), len(paths), health
 
 
+def _first_segment_root(path: Path) -> Path | None:
+    """``x.first.bin`` is the run's kept first segment of ``x.bin`` (Logging_Guide.md "Rotation and Retention")."""
+    return path.with_name(path.stem[:-len(".first")] + path.suffix) if path.stem.endswith(".first") else None
+
+
+def _require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def _require_clean_receipt(receipt: dict) -> None:
+    _require(isinstance(receipt, dict), "receipt must be an object")
+    _require(receipt.get("format") == "srpss.frame-trace-health" and type(receipt.get("version")) is int
+             and receipt["version"] == 1, "unsupported receipt format/version")
+    _require(receipt.get("closed_cleanly") is True and receipt.get("writer_drained_cleanly") is True
+             and receipt.get("producer_fence") == "cpython-gil-active-attempts-v1",
+             "missing supported clean producer fence")
+    for key in ("pending_records", "dropped_records", "write_errors"):
+        _require(type(receipt.get(key)) is int and receipt[key] == 0, f"nonzero or missing {key}")
+
+
+def _validate_first_segment_receipt(receipt: dict, segments: list[tuple[Path, bytes]], path: Path) -> None:
+    """The kept first segment is bound by its run's receipt: name, bytes, digest, run marker and record count."""
+    _require_clean_receipt(receipt)
+    run_id = receipt.get("run_id")
+    _require(isinstance(run_id, str) and len(run_id) == 32 and all(c in "0123456789abcdef" for c in run_id),
+             "invalid run id")
+    entry = receipt.get("first_segment")
+    _require(isinstance(entry, dict) and len(segments) == 1 and segments[0][0].name == path.name == entry.get("name")
+             and entry.get("ordinal") == 0, "the receipt does not name this first segment")
+    raw = segments[0][1]
+    _require(len(raw) >= HEADER.size + RECORD.size and (len(raw) - HEADER.size) % RECORD.size == 0,
+             "truncated segment/tail")
+    _require(entry.get("bytes") == len(raw), "segment byte count mismatch")
+    _require(entry.get("sha256") == hashlib.sha256(raw).hexdigest(), "segment digest mismatch")
+    nonce = bytes.fromhex(run_id)
+    _require(RECORD.unpack_from(raw, HEADER.size) == (0, SEGMENT_RUN_EVENT, -1,
+                                                      int.from_bytes(nonce[:8], "big", signed=True),
+                                                      int.from_bytes(nonce[8:], "big", signed=True), 0),
+             "run marker/receipt association mismatch")
+    _require(type(entry.get("records")) is int and entry["records"] == (len(raw) - HEADER.size) // RECORD.size - 1,
+             "segment record count mismatch")
+
+
 def _validate_capture_receipt(receipt: dict, segments: list[tuple[Path, bytes]], root: Path) -> None:
-    def require(condition, reason):
-        if not condition:
-            raise ValueError(reason)
+    require = _require
 
     def integer(value):
         return type(value) is int and value >= 0
 
-    require(isinstance(receipt, dict), "receipt must be an object")
-    require(receipt.get("format") == "srpss.frame-trace-health" and type(receipt.get("version")) is int and receipt["version"] == 1,
-            "unsupported receipt format/version")
-    require(receipt.get("closed_cleanly") is True and receipt.get("writer_drained_cleanly") is True
-            and receipt.get("producer_fence") == "cpython-gil-active-attempts-v1",
-            "missing supported clean producer fence")
-    for key in ("pending_records", "dropped_records", "write_errors"):
-        require(type(receipt.get(key)) is int and receipt[key] == 0, f"nonzero or missing {key}")
+    _require_clean_receipt(receipt)
     for key in ("total_written_records", "rotations", "pruned_segments", "pruned_records", "segment_bytes_limit", "retained_segments"):
         require(integer(receipt.get(key)), f"invalid {key}")
     require(receipt["retained_segments"] >= 1, "invalid segment retention")
