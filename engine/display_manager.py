@@ -3827,6 +3827,7 @@ class DisplayManager(QObject):
                 changed += int(bool(owner.set_display_power(on)))
             except Exception:
                 logger.exception("[DISPLAY_POWER] Visualizer power edge failed")
+        self._sync_paused_move()        # dark displays get no burn-in moves (decision 16)
         logger.info("[DISPLAY_POWER] Displays %s applied generation=%d consumers_changed=%d",
                     "ON" if on else "OFF", generation, changed)
         return changed
@@ -4096,17 +4097,24 @@ class DisplayManager(QObject):
         except Exception:
             return False
 
-    def _sync_paused_move(self) -> None:
-        """PAUSED's burn-in moves (decision 16) follow the overlay, their setting and Float. Fully in,
-        the move on and Float off: the next move's deadline is armed (a running move arms it when it ends). The move off
-        or Float on: no deadline, and PAUSED away from the centre makes one move home (Float's tick waits for the
-        centre). Not fully in: no deadline; the spot returns to the centre once the overlay has faded out
-        (``_project_settings_paused_opacity``)."""
+    def _paused_fully_shown(self) -> bool:
+        """PAUSED is fully in on lit displays: the only time its burn-in moves run (decision 16)."""
+        return (not self._retired and self._pause_state.paused and self._settings_paused_opacity >= 1.0
+                and self._display_power_on and bool(self._live_quick_units()))
 
-        shown = (not self._retired and self._pause_state.paused and self._settings_paused_opacity >= 1.0
-                 and bool(self._live_quick_units()))
-        if not shown:
+    def _sync_paused_move(self) -> None:
+        """PAUSED's burn-in moves (decision 16) follow the overlay, the display power, their setting and Float. Fully
+        in on lit displays, the move on and Float off: the next move's deadline is armed (a running move arms it when it
+        ends). The move off or Float on: no deadline, and PAUSED away from the centre makes one move home (Float's tick
+        waits for the centre). Not fully in: no deadline; the spot returns to the centre once the overlay has faded out
+        (``_project_settings_paused_opacity``). Dark: no deadline, and a running move ends with PAUSED whole at the spot
+        it reached; the power-on edge arms a fresh deadline."""
+
+        if not self._paused_fully_shown():
             self._disarm_paused_move()
+            if not self._display_power_on and self._paused_move is not None:
+                self._cancel_paused_move()
+                self._project_paused_spot(self._paused_spot, 1.0)
             return
         if self._paused_move is not None:
             return
@@ -4140,8 +4148,7 @@ class DisplayManager(QObject):
             deadline.cancel()
 
     def _on_paused_move_due(self) -> None:
-        shown = not self._retired and self._pause_state.paused and self._settings_paused_opacity >= 1.0
-        if not shown or self._paused_move is not None or not self._paused_moves_wanted():
+        if not self._paused_fully_shown() or self._paused_move is not None or not self._paused_moves_wanted():
             self._sync_paused_move()
             return
         self._start_paused_move((self._paused_spot + 1) % PAUSED_SPOT_COUNT)

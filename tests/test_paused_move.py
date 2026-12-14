@@ -221,6 +221,27 @@ def test_a_move_dips_paused_out_and_back_in_changing_its_spot_at_the_bottom_whil
     assert m.manager._paused_move_deadline.active                   # the next one is armed
 
 
+def test_dark_displays_disarm_the_deadline_and_end_a_running_move_whole(mrig):
+    # Audit, 14 Dec: the deadline ignored display power, so it fired with the displays off and ran a 2.4 s move.
+    m = mrig
+    _paused(m)
+    owner = m.rig.engine.pause_owner
+    owner.set_display_power(False, generation=1)
+    assert m.manager._paused_move_deadline is None
+    owner.set_display_power(True, generation=2)
+    deadline = m.manager._paused_move_deadline
+    assert deadline is not None and deadline.active                 # lit again: a fresh deadline
+    deadline.fire()
+    move = m.manager._paused_move
+    _step(move, MOVE_MS * 3 // 5)                                    # past the bottom: at spot 1, coming back in
+    assert all(opacity < 1.0 for _, opacity in _scene(m))
+    owner.set_display_power(False, generation=3)
+    assert m.manager._paused_move is None and m.manager._paused_move_deadline is None
+    assert _scene(m) == {(1, 1.0)}                                  # whole, at the spot it reached
+    owner.set_display_power(True, generation=4)
+    assert m.manager._paused_move is None and m.manager._paused_move_deadline.active
+
+
 def test_a_look_edit_during_a_move_keeps_the_dip(mrig):
     m = mrig
     _paused(m)

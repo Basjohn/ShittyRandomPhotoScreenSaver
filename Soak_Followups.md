@@ -97,11 +97,13 @@ first, most severe first, then the boxes after them.
 
 Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
 
-- [ ] **PAUSED Move runs while the displays are off (confirmed).** `_sync_paused_move` and `_on_paused_move_due`
-  (`engine/display_manager.py`) never read `_display_power_on`; `apply_pause_state` returns before `_sync_paused_move`
-  on a power-only edge and `set_display_power` never calls it, so the 10-minute deadline fires in the dark and runs a
-  2.4 s reveal. Fix: gate both on `_display_power_on` and call `_sync_paused_move()` from `set_display_power`. Test: a
-  power-off disarms the deadline and cancels a running move; power-on rearms it.
+- [~] **PAUSED Move runs while the displays are off (confirmed; fixed 14 Dec,
+  `test_dark_displays_disarm_the_deadline_and_end_a_running_move_whole`, decision 16's owner line).**
+  `_sync_paused_move` and `_on_paused_move_due` (`engine/display_manager.py`) never read `_display_power_on`;
+  `apply_pause_state` returns before `_sync_paused_move` on a power-only edge and `set_display_power` never calls it, so
+  the 10-minute deadline fires in the dark and runs a 2.4 s reveal. Fix: gate both on `_display_power_on` and call
+  `_sync_paused_move()` from `set_display_power`. Test: a power-off disarms the deadline and cancels a running move;
+  power-on rearms it.
 - [ ] **`_respread_slots` drops a failure's 60 s hold (confirmed by reading).** After an orchestration failure
   `due_at = max(now + 60, ...)` without `_update_due`; an activation edge then recomputes it to now or a slot. Fix:
   keep the later of the hold and the slot. Test: a held source keeps its hold across an activation edge.
