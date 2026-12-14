@@ -174,7 +174,7 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - The radius is proportional to the label box.
    - The dim (45 %, the Paused Dim setting since 12 Dec) and Jost bold are kept.
 6. **Theme roles from the start, in the Widget Theme spec, resolved like `card.*`.**
-   - `overlay.control.glyph`: colour, opacity 0.6, size at 4K 30 px, font Jost.
+   - `overlay.control.glyph`: colour, opacity 0.6, size at 4K 30 px (vector glyphs; see below).
    - `overlay.control.button`: borderless, no fill.
    - `overlay.paused`: text colour and opacity, border colour, opacity, thickness rule and radius, font, dim.
    - Each role's default is the value above, so no theme file needs an edit.
@@ -182,8 +182,12 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - Precedence: the user's Accessibility PAUSE values, then the theme role, then the default.
    - Decided (lead, 14 Dec): only `overlay.control.glyph` is registered (`ui/widget_visual_roles.py`, beside
      `overlay.paused.*`), because the glyphs draw no button surface. `overlay.control.button` would colour nothing, so
-     M4 seeds it when a button surface is drawn. The opacity, the 4K size and the font are the lane's constants
-     (`rendering/quick/overlay_controls.py`), with no settings key, since nothing edits them yet.
+     M4 seeds it when a button surface is drawn. The opacity and the 4K size are the lane's constants
+     (`rendering/quick/overlay_controls.py`), with no settings key, since nothing edits them yet. The glyphs are
+     vectors, not Jost text (lead, 14 Dec), because Jost has no pause, play or cog glyph (checked with
+     `QRawFont.supportsCharacter`). Qt's fallback would take them from another font, and Windows can draw ⚙ and ▶ as
+     colour emoji. The hover edit glyphs already draw their close and arrows as vectors. Each glyph is one `Canvas`,
+     painted when its size, colour or Pause/Resume state changes, never per frame.
 7. **The overlay glyph lane.**
    - It is hosted like the OSD: a retained presentation outside the Expanded cover, so it works over the fullscreen
      Visualizer.
