@@ -7,8 +7,7 @@
 
 
 
-ShittyRandomPhotoScreenSaver (SRPSS) is a modern Windows 10/11 screensaver that is surprisingly less shit than the majority of ancient decrepit screensavers around today. Born from my sheer exhaustion of still using a screensaver from 2005 to do less than what this does.
-
+ShittyRandomPhotoScreenSaver (SRPSS) is a modern Windows 10/11 screensaver and dashboard that is surprisingly less shit than the majority of ancient decrepit screensavers around today. Born from my sheer exhaustion of still using a screensaver from 2005 to do less than what this does. (Support for Linux is fully built for the Dashboard version and released simultaneously/)
 
 <img width="80%" alt="You're Hovering Aren't You?" src="https://github.com/user-attachments/assets/cb4709b9-585a-4d74-82da-022a343b99a6" />
 
@@ -56,7 +55,8 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
   - **Neon Lake** (3D)
   - **Extruded Bubble** (3D)
   - **Waveform Ribbon** (3D)
-- **Properly adjustable 3D views like it's 2002:** Orbit the applicable 3D visualizers, move or resize their stage and preserve your poorly chosen viewpoint. Alt-Left to rotate, Alt-Scroll to resize and Alt-Right to drag 3D Visualizers.
+- **Properly adjustable 3D views like it's 2002:** Orbit the applicable 3D visualizers, move or resize their stage and preserve your poorly chosen viewpoint. Hold left click to orbit, right click to pan and WASD if you want to ruin the viewing angle carefully set up, or make your own.
+- **ROTATION IS ONE HELL OF A DRUG:** Click the bottom right rotate glyph to make any visualizer resemble medication induced psychosis! They can all go any direction and that direction is remembered. 
 - **System Audio OSD:** Optional reminder that you are always being watched when this pops up from small sound adjustments.
 
 
