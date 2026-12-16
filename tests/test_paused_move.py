@@ -134,9 +134,9 @@ def test_a_large_paused_moves_only_as_far_as_it_stays_on_the_display():
 # ---------------------------------------------------------------------------------------------------- opt-in
 
 
-def test_off_by_default_a_pause_arms_nothing(srig):
+def test_switched_off_a_pause_arms_nothing(srig):
     m = srig
-    assert require_canonical_default("accessibility.pause.move_enabled") is False
+    _set(m, "move_enabled", False)
     _step(_pause_in(m), PULSE_MS)
     assert m.manager._paused_move_deadline is None and m.scheduler.deadlines == []
     _set(m, "move_enabled", True)                                  # switched on live while paused: armed

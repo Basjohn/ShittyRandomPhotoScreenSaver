@@ -298,7 +298,7 @@ def test_gate_edge_logs_identify_family_and_queue_time_without_sensitive_cache_k
     token_holder = []
     def resume():
         token_holder.append(gate.begin_refresh((444, "private-user-feed-url"), resume))
-    with caplog.at_level(logging.INFO, logger="core.threading.refresh_transition_gate"):
+    with caplog.at_level(logging.DEBUG, logger="core.threading.refresh_transition_gate"):
         assert gate.begin_refresh((444, "private-user-feed-url"), resume) is None
         gate.end_transition()
         assert len(token_holder) == 1 and token_holder[0] is not None
