@@ -8,10 +8,10 @@ writes the index.
 ## Summary
 
 This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. Work runs
-in this order: Studio acceptance (9), primitives for the existing modes (10), product fixes and
-quality of life (11), appearance and themes (14), then new modes (12). Vulkan performance (8), switch gaps (6) and
-Studio latency (13) run alongside. Loose defects and checks are listed by scope below the order. The music player (SMP)
-is deferred, and accepted reactivity stays closed.
+in this order: the remaining Studio controls (9), primitives for the existing modes (10), product fixes and quality of
+life (11), appearance and themes (14), then new modes (12). Vulkan performance (8), switch gaps (6) and Studio latency
+(13) run alongside. Loose defects and checks are listed by scope below the order. The music player (SMP) is deferred,
+and accepted reactivity stays closed.
 
 ## Index
 
@@ -130,6 +130,10 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
+- [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** First
+  [Waveform's Bead](Docs/Tasks/Waveform.md#bead), then [Neon Lake round
+  3](Docs/Tasks/Lake.md#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order) in its own order, then [the
+  Sun/Moon drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive
   checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof
   presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2 validation and cost checks. Require host parity and Studio

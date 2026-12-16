@@ -2,7 +2,8 @@
 from dataclasses import replace
 import numpy as np
 import pytest
-from core.ribbon_continuation import anchors,endpoint_jet,continued_values,cloth_values,frustum_axial_span
+from core.ribbon_continuation import (_jet_arithmetic,_prepare_jet,anchors,endpoint_jet,continued_values,cloth_points,
+                                      cloth_values,frustum_axial_span)
 from core.ribbon_ring import RibbonRing
 from core.waveform_ribbon_scene import SPEC,FLOOR_CONTACT,Recipe,VIEW_SLOPE
 from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
@@ -142,3 +143,12 @@ void main(){int i=int(gl_GlobalInvocationID.x);if(i<int(uCount))distances[i]=bod
         if buffer:gl.glDeleteBuffers(1,[buffer])
         if distance_buffer:gl.glDeleteBuffers(1,[distance_buffer])
         gpu.release();primitive.release();target.close()
+
+
+def test_the_point_solve_is_the_cloths_exact_value():
+    """``cloth_points`` (the Bead's) is ``_jet_arithmetic``'s value for uneven knots, the history's ends included."""
+    rng=np.random.default_rng(5)
+    knots=rng.uniform(-1.,1.,(40,5,4));knots[:,0,0]=np.cumsum(rng.uniform(.06,.5,40))
+    xs=np.concatenate((knots[[0,1,-2,-1],0,0],rng.uniform(knots[0,0,0],knots[-1,0,0],200)))
+    prepared=_prepare_jet(knots,xs)
+    np.testing.assert_allclose(cloth_points(*prepared),_jet_arithmetic(*prepared)[0],atol=1e-9)

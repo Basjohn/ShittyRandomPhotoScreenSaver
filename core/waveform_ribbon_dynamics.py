@@ -17,6 +17,7 @@ from core.waveform_ribbon_authoring import TARGETS, RIBBON_CAPACITY, clamp_sourc
 from core.waveform_ribbon_scene import Recipe
 from core.ribbon_bursts import MAX_BURST, RibbonAccentControls, RibbonBursts
 from core.ribbon_strand_cohorts import RibbonStrandControls,RibbonStrandCohorts
+from core.waveform_ribbon_beads import BeadControls, WaveformBeads, dimmed
 from core.settings.waveform_ribbon_camera import AUTO_ZOOM_OFF
 from core.waveform_ribbon_reach import (FLOOR_GIVE_LIFT_MAX, SHEET_CENTRE_SOFT, SHEET_HALF_WIDTH_SOFT,
                                        STATIC_HEIGHT_LIFT, TILT_MAX, TROUGH_LIFT_MAX)
@@ -625,6 +626,7 @@ class HybridControls:
     stream_speed: tuple = ()
     stream_attack: float = 0.
     stream_decay: float = 0.
+    beads: BeadControls | None = None   # the Bead (core.waveform_ribbon_beads); None: switched off
 
 
 @dataclass(frozen=True)
@@ -649,6 +651,7 @@ class HybridSnapshot:
     truck: float = 0.               # Auto-Zoom's Follow Pulse: world x the camera moves by (physical_view(truck=))
     direction: float = 1.           # published Travel Direction (Flow.direction): history axis -> world x sign
     pulse: bytes = b''              # published pulse appearance field (pulse_at) on PULSE_GRID, float32, history x
+    beads: bytes = b''              # the Bead's visible records (core.waveform_ribbon_beads), history-axis places
 
 
 def _frozen(array):
@@ -801,6 +804,7 @@ class WaveformDynamics:
         self._packet_terms = None   # _PacketTerms of _base_packet
         self._bursts = None
         self._strand_cohorts = None
+        self._beads = None          # WaveformBeads, only while the Bead is on or fading out
         self._elastic_config = None
         self._elastic_frequencies = self._impulse_scales = ()
 
@@ -1015,9 +1019,23 @@ class WaveformDynamics:
                                                 swell=self.pulse_focus,
                                                 gather=c.pulse.strands*(1.+KICK_STRAND_LEAN*self._kick_stage))
             self._snapshot=replace(self._snapshot,strands=payload,strand_origin=self._strand_cohorts.origin)
+        if c.beads is not None or self._beads is not None:
+            if self._beads is None:self._beads=WaveformBeads()
+            kept=self._beads.update(snapshot,c.beads,dt,ribbons=c.count,stream=self.speed,power=power,hit=self._hit,
+                                    presence=presence,swell=self.pulse_at,view=self._history_view(),zoom=self.zoom)
+            self._snapshot=replace(self._snapshot,beads=self._beads.payload)
+            if not kept:self._beads=None
         if self.direction_share < 1.:
             self._snapshot = self._direction_faded(self._snapshot,self.direction_share)
         return self._snapshot
+
+    def _history_view(self):
+        """The scene-axis span the camera shows on the history axis (mirrored into the world by Travel Direction), or
+        None without one."""
+        if self._view_world is None:
+            return None
+        low,high = self._view_world
+        return (-high,-low) if self.direction < 0. else (low,high)
 
     def _advance_springs(self,dt,bands,impulses):
         """Each ribbon's bend/torsion/depth springs. A kick is delivered as a short force (IMPULSE_SPREAD), not an
@@ -1041,8 +1059,8 @@ class WaveformDynamics:
 
     @staticmethod
     def _direction_faded(snapshot,share):
-        """Sparks and strands dim with their ribbons through a Travel Direction change (light only; their births,
-        lifetimes and identities are untouched, so they reappear where they are)."""
+        """Sparks, strands and beads dim with their ribbons through a Travel Direction change (light only; their births,
+        lifetimes, places and identities are untouched, so they reappear where they are)."""
         particles,strands = snapshot.particles,snapshot.strands
         if particles:
             births = np.frombuffer(particles,np.float32).reshape(-1,16).copy()
@@ -1053,7 +1071,7 @@ class WaveformDynamics:
             records = np.frombuffer(strands,np.float32).reshape(-1,COHORT_ROWS,4).copy()
             records[:,1,3] *= share                                 # strand light
             strands = records.tobytes()
-        return replace(snapshot,particles=particles,strands=strands)
+        return replace(snapshot,particles=particles,strands=strands,beads=dimmed(snapshot.beads,share))
 
     def _advance_pulse(self,dt,hit,energy):
         """Inject, carry, spread and fade the travelling energy. Silence injects nothing; energy already
@@ -1202,9 +1220,7 @@ class WaveformDynamics:
         per-direction seen weights (0 beyond the entry edge, 1 inside it; see VIEW_MARGIN). Otherwise (sources, None)."""
         if self._view_world is None or p.mode not in ('Travelling Pulse','Frozen Past') or p.direction=='Centre Out':
             return pulse_sources(p.direction),None
-        low,high = self._view_world
-        if self.direction < 0.:   # the history axis is mirrored into the world (Travel Direction)
-            low,high = -high,-low
+        low,high = self._history_view()
         ramp = self._blur_kernel(GEOM_WAVES)[1]
         key = (low,high,ramp,p.direction)
         if self._seen[0]!=key:
@@ -1590,9 +1606,7 @@ class WaveformDynamics:
         cached = getattr(self,'_trough_span',None)
         # One solve per controls (by identity: they are frozen and replaced on change) / span / direction change.
         if cached is None or cached[0] is not self.controls or cached[1]!=key:
-            low,high = self._view_world
-            if self.direction < 0.:   # history axis -> world x is mirrored (Travel Direction)
-                low,high = -high,-low
+            low,high = self._history_view()
             waves = GROUP_WAVES if self.controls.pulse.mode=='Group Wave' else GEOM_WAVES   # the mode's own envelope
             margin = TROUGH_LOOKAHEAD*self._blur_kernel(waves)[1]
             cached = self._trough_span = (self.controls,key,(max(-TROUGH_VIEW,low-margin),min(TROUGH_VIEW,high+margin)))

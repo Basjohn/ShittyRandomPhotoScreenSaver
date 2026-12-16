@@ -83,6 +83,21 @@ def _jet_arithmetic(axial, values, xs):
     return (w[:,:,None]*values).sum(1),du/dx[:,None],(ddu*dx[:,None]-du*ddx[:,None])/dx[:,None]**3
 
 
+# The cubic B-spline's weights as powers of u (rows: 1, u, u^2, u^3; columns: the four controls).
+_POWER_FORM=np.array(((1.,4.,1.,0.),(-3.,0.,3.,0.),(3.,-6.,3.,0.),(-1.,3.,-3.,1.)))/6.
+
+
+def cloth_points(axial, values, xs):
+    """The value ``_jet_arithmetic`` returns, alone and for a few prepared points: each row's cubic is built once, so the
+    inversion is a handful of scalar steps a point (Waveform's Bead asks for one to a few dozen every tick)."""
+    d,c,b,a=_POWER_FORM@axial.T
+    u=np.clip((xs-axial[:,1])/(axial[:,2]-axial[:,1]),0,1)
+    for _ in range(5):
+        u=np.clip(u-(((a*u+b)*u+c)*u+d-xs)/((3.*a*u+2.*b)*u+c),0,1)
+    weights=np.stack((np.ones_like(u),u,u*u,u*u*u),1)@_POWER_FORM
+    return (weights[:,None]@values)[:,0]
+
+
 def _spline_jet(knots, xs):
     """Value, d/dx and d2/dx2 of the exact cloth fields at axial x (inside the history)."""
     return _jet_arithmetic(*_prepare_jet(knots, xs))
