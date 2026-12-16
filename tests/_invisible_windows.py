@@ -60,8 +60,12 @@ def keep_on_own_screen(window):
     screen than the one the runtime window is bound to: Qt then reports a screen change and the runtime window
     (correctly) declares its binding lost. Pair with :func:`keep_off_screen` (no pixels, no clicks); this only decides
     which screen the transparent window belongs to, from the window's own screen, so it holds on any topology.
+    Never ``window.screen()``: the test's window would own the shared wrapper, and its deletion would kill it for the
+    next test's holders (R-278).
     """
-    screen = window.screen()
+    from ui.widget_screen import window_screen
+
+    screen = getattr(window, "bound_screen", None) or window_screen(window)
     if screen is not None:
         window.setScreen(screen)
         area = screen.geometry()

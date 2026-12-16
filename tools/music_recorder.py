@@ -270,7 +270,7 @@ def main():
     font.setPointSizeF(10)
     app.setFont(font)
     window = MusicRecorder()
-    available = window.screen().availableGeometry()
+    available = app.primaryScreen().availableGeometry()
     window.resize(min(window.width(), available.width() - 40), min(window.height(), available.height() - 64))
     window.show()
     return app.exec()

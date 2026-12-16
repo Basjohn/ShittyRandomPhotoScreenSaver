@@ -213,19 +213,6 @@ paused.
   refuses any other capture, a layer-backed item, the blur pointed elsewhere or the art widened
   (`test_control_the_capture_guard_refuses_any_capture_but_the_paused_trails_own_art`, five controls); the rule is
   stated in `Docs/Guides/10_WIDGET_GUIDELINES.md` (Card surface contract).
-- [ ] **A retired display window's deletion invalidates the shared `QScreen` wrapper (confirmed 14 Dec in a probe; side
-      defect, awaiting the operator).** Shiboken's return-value heuristic makes the Python wrapper that
-      `QWindow.screen()` returns a child of that window, and the wrapper is shared (one per C++ screen). When the window
-      is deleted, Shiboken invalidates its children, so every holder of that wrapper (a newer generation's
-      `QuickDisplayWindow._bound_screen`, a unit, a caller's local) raises
-      `Internal C++ object (PySide6.QtGui.QScreen) already deleted` on its next use, while the screen itself lives on.
-      Product code calls `window.screen()` at 14 sites (`engine/display_manager.py`,
-      `rendering/quick/custom_layout_owner.py`, `scene_controller.py`, `settings_session.py` and others). Found as the
-      batch-15 test-order red: a clock unit built and retired by one test, its window's deferred deletion flushed by
-      `test_qtquick_visualizer_roundtrip_lifetime.py::test_visualizer_custom_transfer_retargets_same_owner_publication`.
-      That test now flushes earlier tests' deletions before it takes the wrapper (isolation only). Not built: a product
-      fix (read the screen without parenting its wrapper, or rebind a window's screen from `QGuiApplication` at a
-      generation change) is a product change for the operator to approve; no soak log has shown the error yet.
 - [ ] **Plan: revert R-290's code, then 6B-1 (operator, 14 Dec: "6B-1"; "Research and plan"; awaiting the go on this
   plan).** Go given 14 Dec, with: no step 0 ("We figured this shit out already. Revert."); the Visualizer "visible but
   frozen during pause and does not take up memory", so the session ends and the helper process exits (point 1: 1C); it

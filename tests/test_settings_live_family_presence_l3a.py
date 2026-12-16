@@ -337,7 +337,7 @@ def _commit_a_custom_size_payload(m):
     entry = {"rect": {"x": 0.2, "y": 0.2, "width": 0.2, "height": 0.1}, "size_payload": {"font_size": font}}
     displays = {}
     for unit in m.manager.displays:
-        alias = get_screen_signature_aliases(unit.runtime.window.screen())[0]
+        alias = get_screen_signature_aliases(unit.runtime.window.bound_screen)[0]
         displays[alias] = {_INSTANCE: {variant: dict(entry) for variant in ("default", "analog", "digital")}}
     settings.set("widgets.custom_layout", {"version": CUSTOM_LAYOUT_VERSION, "displays": displays})
     return font

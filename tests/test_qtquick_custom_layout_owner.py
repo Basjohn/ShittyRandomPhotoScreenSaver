@@ -196,7 +196,7 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         after = unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
         assert after == before
         entry = next(item for item in layout.session.items() if item.model_identity == "spotify_visualizer")
-        screen = unit.runtime.window.screen().geometry()
+        screen = unit.runtime.window.bound_screen.geometry()
         assert entry.current_global_rect.x() == round(before[0]) + screen.x()
         assert entry.current_global_rect.y() == round(before[1]) + screen.y()
         assert not unit.presenter.authored_layout_enabled
@@ -659,7 +659,7 @@ def test_single_quick_custom_owner_save_commits_geometry_size_and_enabled(
         custom_map = load_custom_layout_map(settings.widgets)
         matched, entries = get_screen_layout_entries_for_screen(
             custom_map,
-            unit.runtime.window.screen(),
+            unit.runtime.window.bound_screen,
         )
         assert matched is not None
         payload = get_widget_layout_variant_payload(entries, "clock", "digital")
@@ -674,11 +674,11 @@ def test_single_quick_custom_owner_save_commits_geometry_size_and_enabled(
 
         committed = resolve_quick_committed_geometry(
             settings.widgets,
-            unit.runtime.window.screen(),
+            unit.runtime.window.bound_screen,
             "clock",
         )
         assert committed is not None
-        screen = unit.runtime.window.screen().geometry()
+        screen = unit.runtime.window.bound_screen.geometry()
         assert committed.x == target.x() - screen.x()
         assert committed.y == target.y() - screen.y()
         assert committed.width == target.width()
@@ -725,7 +725,7 @@ def test_quick_custom_save_keeps_moved_content_entry_live_in_same_generation(
         session = owner.session
         assert session is not None
         item = session.items()[0]
-        screen = unit.runtime.window.screen().geometry()
+        screen = unit.runtime.window.bound_screen.geometry()
         target = QRect(screen.x() + 600, screen.y() + 48, 220, 110)
         # Simulate a hydrated content-sized CUSTOM entry.  Runtime Edit moving
         # that entry changes its anchor but does not turn it into an explicit

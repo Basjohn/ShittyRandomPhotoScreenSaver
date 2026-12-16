@@ -244,7 +244,9 @@ def test_bounded_combo_keeps_one_width_for_any_entry_and_its_list_shows_the_long
             widths.append(bounded.view().parentWidget().width())
             bounded.hidePopup()
             _pump(qt_app)
-        screen_width = host.screen().availableGeometry().width()
+        from ui.widget_screen import widget_screen      # never host.screen(): R-278
+
+        screen_width = widget_screen(host).availableGeometry().width()
         assert len(set(widths)) == 1 and widths[0] > bounded.width()
         assert widths[0] >= min(longest, screen_width) or widths[0] == screen_width
         # The long entry goes: the list is no longer held at the long entry's width.

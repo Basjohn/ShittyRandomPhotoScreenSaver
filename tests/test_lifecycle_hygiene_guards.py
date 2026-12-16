@@ -164,16 +164,26 @@ def test_discarded_handle_allowlist_has_no_stale_entries() -> None:
     assert not stale, f"allowlisted but no longer matching: {stale}"
 
 
-# --- 4. .screen() anywhere in the product ----------------------------------------------------------------------------
+# --- 4. .screen() anywhere in the product, the tests or the tools ----------------------------------------------------
 # Everything in ``ui`` (Settings, its popups, the Studio) dies inside a display generation, and a retired generation's
 # display windows die after the next generation has bound the same screen wrapper (14 Dec, R-278's residual).
-SCREEN_CALL_FORBIDDEN_DIRS = PRODUCT_DIRS
+# Tests and tools too (16 Dec): a test's hidden window that was asked owned the wrapper, and its deletion killed it for
+# the next test in the same process, an order-dependent red that read as a product defect.
+#: The one test that asks on purpose (its negative control).
+SCREEN_CALL_ALLOWED = {("tests/test_qtquick_visualizer_roundtrip_lifetime.py", "window")}
 
 
-def test_no_screen_call_in_the_product() -> None:
-    offenders = [f"{rel}:{call.lineno}" for path, rel in _product_files()
-                 if rel.split("/", 1)[0] in SCREEN_CALL_FORBIDDEN_DIRS
-                 for call in _calls(_tree(path), "screen") if not call.args and not call.keywords]
+def _screen_callers():
+    yield from _product_files()
+    for directory in ("tests", "tools"):
+        for path in sorted((ROOT / directory).rglob("*.py")):
+            yield path, path.relative_to(ROOT).as_posix()
+
+
+def test_no_screen_call_anywhere() -> None:
+    offenders = [f"{rel}:{call.lineno}" for path, rel in _screen_callers()
+                 for call in _calls(_tree(path), "screen") if not call.args and not call.keywords
+                 and (rel, getattr(call.func.value, "id", None)) not in SCREEN_CALL_ALLOWED]
     assert not offenders, (
         "a .screen() call gives the shared QScreen wrapper to the object it was called on, whose deletion kills it for "
         "every other holder (R-278); use ui.widget_screen or a display window's bound_screen: " + ", ".join(offenders))

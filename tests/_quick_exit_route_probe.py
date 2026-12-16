@@ -57,7 +57,7 @@ def main() -> int:
     window.setOpacity(0.0)
     window.setFlag(Qt.WindowType.WindowTransparentForInput, True)
     window.setFlag(Qt.WindowType.Tool, True)
-    bound = window.screen().geometry()
+    bound = window.bound_screen.geometry()
     window.setGeometry(bound.x() + 16, bound.y() + 16, 64, 64)
 
     class Manager(QObject):

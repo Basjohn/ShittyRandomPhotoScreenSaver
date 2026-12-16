@@ -2,8 +2,8 @@
 
 **Status:** fixed 7 Dec 2026 (this entry's commit). Owner: `ui/widget_screen.py` (`screen_for_rect`, `widget_screen`,
 `window_screen`). Regression bars: `tests/test_widget_screen.py` (the helper takes nothing; a child-process pin of the
-PySide behaviour) and `tests/test_lifecycle_hygiene_guards.py::test_no_screen_call_in_the_product` (no `.screen()` in
-any product folder since 14 Dec; it was `ui/` only). Residual fixed 14 Dec (see Residual below):
+PySide behaviour) and `tests/test_lifecycle_hygiene_guards.py::test_no_screen_call_anywhere` (no `.screen()` in any
+product folder since 14 Dec; it was `ui/` only). Residual fixed 14 Dec (see Residual below):
 `QuickDisplayWindow.bound_screen` and `qt_screen`, bar
 `tests/test_qtquick_visualizer_roundtrip_lifetime.py::test_a_retired_display_windows_deletion_leaves_the_shared_screen_wrapper_valid`
 (its control makes the old call).
@@ -69,3 +69,9 @@ argument is never parented. The show and wake checks compare those, every caller
 covers every product folder. The in-process tools that read display windows (`tools/d1_run.py`,
 `tools/qtquick_render_node_smoke.py`) moved too, so a measurement run cannot plant the defect. The test-side flush in
 the transfer test stays, since a test may still call `screen()`.
+
+The rest of it (16 Dec) was in the tests, not the product. Their shared helper `keep_on_own_screen`
+(`tests/_invisible_windows.py`) and five test sites still asked `window.screen()`, so a hidden window's deletion killed
+the wrapper for a later test in the same process (`test_qtquick_runtime_reality.py` before
+`test_qtquick_custom_layout_owner.py` failed, in a different test each time). They read `bound_screen` or
+`ui/widget_screen.py` now, and the guard covers tests and tools as well.

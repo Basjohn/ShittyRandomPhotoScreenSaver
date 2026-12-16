@@ -46,6 +46,7 @@ def main() -> int:
     from ui.studio.controller import StudioController
     from ui.studio.schema import SCALAR, StudioProperty, StudioSchema, Workspace
     from ui.studio.surface import StudioWindowSurface
+    from ui.widget_screen import window_screen
 
     @dataclasses.dataclass(frozen=True)
     class Frame:
@@ -123,7 +124,7 @@ def main() -> int:
             window.setModality(Qt.WindowModality.NonModal)
             window.setFlag(Qt.WindowType.WindowTransparentForInput, True)
             window.setFlag(Qt.WindowType.Tool, True)
-            bound = window.screen().geometry()
+            bound = window_screen(window).geometry()      # never window.screen(): R-278
             window.setGeometry(bound.x() + 16, bound.y() + 16, 64, 64)
             window.show()
 
