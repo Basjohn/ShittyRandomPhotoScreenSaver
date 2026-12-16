@@ -10,12 +10,26 @@ your plan item's name and the line "started". The lead's tooling treats a worktr
 that never started.
 
 ## Environment (binding; calls outside these shapes are refused and waste a turn)
-- You are in a git worktree of the SRPSS repository (PySide6/Qt Quick screensaver with music visualizers, Windows 11). Your cwd is the worktree. One simple command per Bash call: no `&&`, `;`, `||`, pipes, subshells, `$(...)`, heredocs or `cd`. Never `python -c`: write a script with the Write tool inside your worktree under `.artifacts/scratch/<your task>/` and run it by path.
-- Python: `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\.venv\Scripts\python.exe` (the main checkout's venv; run your worktree's files with it; a probe script puts the worktree root on `sys.path` first and has an `if __name__ == "__main__":` guard).
-- Before any test or render that loads Qt resources, copy `ui/resources/assets.rcc` and `ui/resources/onboarding_assets.rcc` from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\ui\resources\` into your worktree's `ui/resources/` (ignored by git; two plain `cp` calls).
-- Off-screen rendering of real pixels: offscreen QPA with `QT_QPA_FONTDIR=C:/Windows/Fonts`, or the hidden product host the existing capture tools use (`tools/` has harnesses for almost everything: read `Docs/Reference/Harness_Index.md` before writing a new one). A hidden host must call the product's Quick graphics configuration.
-- git only in plain forms from your cwd: `git status`, `git diff <paths>`, `git add <paths>`, `git commit -m "..."`, `git log -n 5 --oneline`, `git merge <branch>`. No `git -C`. Never push.
-- Never write or edit anything in the main checkout `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\` outside your worktree (reading there is fine). Evidence goes under your worktree's `.artifacts/evidence/<area>/<topic>/<YYYYMMDD>_<label>/` (the layout `tools/artifact_paths.py` enforces; `python tools/artifact_paths.py areas` lists the areas; use `evidence_dir(area, topic, label)` rather than a hand-built path); list those paths in your report.
+- You are in a git worktree of the SRPSS repository (PySide6/Qt Quick screensaver with music visualizers, Windows 11).
+  Your cwd is the worktree. One simple command per Bash call: no `&&`, `;`, `||`, pipes, subshells, `$(...)`, heredocs
+  or `cd`. Never `python -c`: write a script with the Write tool inside your worktree under
+  `.artifacts/scratch/<your task>/` and run it by path.
+- Python: `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\.venv\Scripts\python.exe` (the main checkout's venv; run
+  your worktree's files with it; a probe script puts the worktree root on `sys.path` first and has an
+  `if __name__ == "__main__":` guard).
+- Before any test or render that loads Qt resources, copy `ui/resources/assets.rcc` and
+  `ui/resources/onboarding_assets.rcc` from `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\ui\resources\` into your
+  worktree's `ui/resources/` (ignored by git; two plain `cp` calls).
+- Off-screen rendering of real pixels: offscreen QPA with `QT_QPA_FONTDIR=C:/Windows/Fonts`, or the hidden product host
+  the existing capture tools use (`tools/` has harnesses for almost everything: read `Docs/Reference/Harness_Index.md`
+  before writing a new one). A hidden host must call the product's Quick graphics configuration.
+- git only in plain forms from your cwd: `git status`, `git diff <paths>`, `git add <paths>`, `git commit -m "..."`,
+  `git log -n 5 --oneline`, `git merge <branch>`. No `git -C`. Never push.
+- Never write or edit anything in the main checkout `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\` outside your
+  worktree (reading there is fine). Evidence goes under your worktree's
+  `.artifacts/evidence/<area>/<topic>/<YYYYMMDD>_<label>/` (the layout `tools/artifact_paths.py` enforces;
+  `python tools/artifact_paths.py areas` lists the areas; use `evidence_dir(area, topic, label)` rather than a
+  hand-built path); list those paths in your report.
 - Linux-specific exception to the Windows interpreter/resource paths above: only for a lead-dispatched
   Linux task, execute the isolated staged revision in the named Debian WSL2 lane, with its own
   `.venv-linux` and resources. Read `Docs/Guardrails/Linux_Compatibility.md` §9 and `Docs/Guides/Linux_Guide.md`
@@ -24,10 +38,17 @@ that never started.
   virtualization/global settings, or show WSLg windows. Keep the same bounded foreground, journal,
   no-network, no-build, no-load and no-environment-flag rules. Do not treat WSL access as permission to
   work outside the assigned task/worktree or bypass command permissions.
-- Do not call `update_plan` or `wrap_up`. Do not edit `Current_Plan.md`: the lead owns it. Follow the assigned item to its [owning checklist](../Guides/Documentation_Maintenance.md#live-plan-and-task-checklists).
-  Read only the relevant section and dependencies. Report against those boxes.
-- The one exception: where your brief asks you to edit `Current_Plan.md` (for example a line under a box saying what was built), you edit exactly that and nothing else in the file; you never tick, delete or reword a box.
-- Tests: run only the test files related to what you change, in the foreground, with `timeout 900` in front and `-p no:cacheprovider -q`. When you change a shared owner (DisplayManager, a runtime, a settings owner), grep `tests/` for the changed method and class names and run every file that hits, not only the files you edit. Never the whole suite, never `--isolated`. No background commands and no polling loops; nothing of yours may still be running when you report. New tests use the shared doubles in `tests/_display_manager_doubles.py` instead of hand-built stubs, and the real `SettingsDialog` instead of stub hosts.
+- Do not call `update_plan` or `wrap_up`. Do not edit `Current_Plan.md`: the lead owns it. Follow the assigned item to
+  its [owning checklist](../Guides/Documentation_Maintenance.md#live-plan-and-task-checklists). Read only the relevant
+  section and dependencies. Report against those boxes.
+- The one exception: where your brief asks you to edit `Current_Plan.md` (for example a line under a box saying what was
+  built), you edit exactly that and nothing else in the file; you never tick, delete or reword a box.
+- Tests: run only the test files related to what you change, in the foreground, with `timeout 900` in front and
+  `-p no:cacheprovider -q`. When you change a shared owner (DisplayManager, a runtime, a settings owner), grep `tests/`
+  for the changed method and class names and run every file that hits, not only the files you edit. Never the whole
+  suite, never `--isolated`. No background commands and no polling loops; nothing of yours may still be running when you
+  report. New tests use the shared doubles in `tests/_display_manager_doubles.py` instead of hand-built stubs, and the
+  real `SettingsDialog` instead of stub hosts.
 - Spend lean (operator, 27 Nov: every turn re-reads your whole context, so turns and kept output are the cost):
   - Fewer turns: send independent tool calls together in one message (several Reads, Greps, plain git calls), and
     put a sequence of checks or commands into one script under `.artifacts/scratch/<your task>/` run by path,
@@ -46,26 +67,47 @@ that never started.
 - An operator-reported defect is real. Never report "no defect" or "not reproduced" against it: reproduce it as
   the operator sees it (the preset, camera, music and words quoted in your box), or report what you tried and
   what is still missing.
-- Forbidden: load runs you start (`game60`, `tools/gpu_load_generator.py`, `--load`), visible windows of any kind on a real screen, builds or installers, live network, environment-variable flags, new timers or polling in product code, changes that retune the protected QSG/clip optimisation commits (ce07b991, 07486d83, 985b9d53).
+- Forbidden: load runs you start (`game60`, `tools/gpu_load_generator.py`, `--load`), visible windows of any kind on a
+  real screen, builds or installers, live network, environment-variable flags, new timers or polling in product code,
+  changes that retune the protected QSG/clip optimisation commits (ce07b991, 07486d83, 985b9d53).
 - Presets are authored, mutable, exchangeable content (`Docs/Guardrails/Visualizer_Presentation.md`, first
   section): never list, manifest, sign, count, guard or test their names, slots or contents anywhere (tests,
   product code, tools), never ask for a record when one is removed or renamed, never change a preset to make a
   test pass. A stored selection that no longer resolves falls back quietly. Never propose or build a feature,
   page, control or suggestion around specific presets (choosing, showing or recommending one): they can be
   renamed or deleted at any time.
-- Tests never pin preset or default values or UI wording; assert structure and derive expectations from the canonical source. Every new test has a negative control you have seen fail on the pre-change code (say how you checked). A control you reasoned through but did not run is not a control: report each one as run and failed. Do not weaken or delete an assertion.
-- Standing product rules: fix at the owner, one contract and no exceptions; anything that appears or disappears fades (never vanishes); no teardown and rebuild where a live owner can be retargeted (a last resort); nothing costs per frame at rest; spec systems (`core/settings/visualizer_mode_settings.py`, `transition_settings.py`) are the single Settings owners; persisted ids are never renamed (Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`); a changed stored shape loads old profiles through a bridge with a fixture (`Docs/Architecture/Persisted_Input_Compatibility.md`).
-- A fixed bug that was long-lived, silent or costly gets its `Docs/Historical_Bugs/R-NNN_*.md` entry and its row in `Docs/Historical_Bugs.md` (the number is assigned by the lead: ask for one in your report as "R-NEW" and name the file `R-NEW_<title>.md`; three agents took the same "next free" number on 12 Nov 2026; the lead numbers it at merge).
-- Commit messages: one plain sentence saying what changed, ending with the line `Co-authored by an incoming existential crisis.` and no Claude/AI attribution anywhere. One commit per cause.
-- Date evidence folders and journal entries with today's date as your environment reports it. Throwaway scripts and probe output go before you finish; a step's raw frames and work folders stay until the lead approves that step (see Evidence below).
-- Side defects you meet are never ignored: fix them if small and in your files, otherwise report them with path, line and the command that reproduces them.
-- Report: for each box of your plan item, "done" with the commit and the evidence path, or "not done" and why; then what you did not verify; then side defects. Be plain; the lead checks the report against the boxes and the diff, and renders are reviewed pixel by pixel.
+- Tests never pin preset or default values or UI wording; assert structure and derive expectations from the canonical
+  source. Every new test has a negative control you have seen fail on the pre-change code (say how you checked). A
+  control you reasoned through but did not run is not a control: report each one as run and failed. Do not weaken or
+  delete an assertion.
+- Standing product rules: fix at the owner, one contract and no exceptions; anything that appears or disappears fades
+  (never vanishes); no teardown and rebuild where a live owner can be retargeted (a last resort); nothing costs per
+  frame at rest; spec systems (`core/settings/visualizer_mode_settings.py`, `transition_settings.py`) are the single
+  Settings owners; persisted ids are never renamed (Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`); a
+  changed stored shape loads old profiles through a bridge with a fixture
+  (`Docs/Architecture/Persisted_Input_Compatibility.md`).
+- A fixed bug that was long-lived, silent or costly gets its `Docs/Historical_Bugs/R-NNN_*.md` entry and its row in
+  `Docs/Historical_Bugs.md` (the number is assigned by the lead: ask for one in your report as "R-NEW" and name the file
+  `R-NEW_<title>.md`; three agents took the same "next free" number on 12 Nov 2026; the lead numbers it at merge).
+- Commit messages: one plain sentence saying what changed, ending with the line
+  `Co-authored by an incoming existential crisis.` and no Claude/AI attribution anywhere. One commit per cause.
+- Date evidence folders and journal entries with today's date as your environment reports it. Throwaway scripts and
+  probe output go before you finish; a step's raw frames and work folders stay until the lead approves that step (see
+  Evidence below).
+- Side defects you meet are never ignored: fix them if small and in your files, otherwise report them with path, line
+  and the command that reproduces them.
+- Report: for each box of your plan item, "done" with the commit and the evidence path, or "not done" and why; then what
+  you did not verify; then side defects. Be plain; the lead checks the report against the boxes and the diff, and
+  renders are reviewed pixel by pixel.
 
 ## Commands and tool calls that fail, and what to do instead (measured on 12 Nov 2026: 19 of 1,466 calls)
 
 A failing test is information and is fine. A command or tool call that could not have worked is waste. The ones
 agents actually made:
 
+- **Searching, then opening what was found, for a code name.** `python tools/code_lookup.py NAME [NAME ...]` prints each
+  one's source, what it calls, its uses, tests and docs in one call; a path prints that file's outline. Every turn
+  re-reads your whole context, so ask for everything you already know you need at once.
 - **Searching from Bash.** `git grep` with options after the pattern, `git grep` over `tests/*.py` (the shell
   expands the glob into an argument list too long), `grep` with a mistyped option. Search file contents with the
   Grep tool and find files with the Glob tool, always; never `grep`, `git grep`, `find` or `ls` of a guessed path.

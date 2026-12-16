@@ -123,6 +123,17 @@ helper; kept ready to turn back on, see its entry below).** The Haiku plan remin
   The script's docstring lists its commands: `digest`, `enable doc_keeper` / `disable doc_keeper`, `set doc_keeper
   <agent id>`, `clear doc_keeper`, `init` (re-arm at `origin/main` after a gap) and `show`. An edit to the script is
   committed like any tool.
+- **Looking up code (16 Dec).** `python tools/code_lookup.py NAME [NAME ...]` answers what a search and the two or three
+  reads after it answer, in one call; a path gives that file's outline. Put every question you already have into one
+  call. Measured over 60 transcripts (15,919 turns): half of all turns only navigated, 44% of the spend, and 73% of the
+  spend was turns re-reading their context; an extra turn costs about as much as 3,000 newly read tokens, and a search
+  returns about 700. The `check` hook says this once to each context that greps for a code name.
+- **The LSP enforcement kit was looked at and not installed (16 Dec; `nesaminua/claude-code-lsp-enforcement-kit`).** It
+  refuses greps and whole reads to push a language server, and a refusal is an extra turn, the dear part. Its patterns
+  know TypeScript folders and files only, it needs Node (not on this machine), and it adds a process to every search.
+  Searches for a code name alone are 3.4% of tool output, so even a free, perfect language server would save 1 to 3%.
+  Claude Code's own LSP tool wants a file and a position first (a turn more) and by default reports type errors after
+  each edit. Look again only if the cost of a turn changes.
 - **Rules digest (12 Dec).** `srpss_digest.md` and `srpss_plan_toc.md` sit beside the script and are generated, never
   edited by hand.
   - The digest lists each memory file with its description and the bold labels of its rules (about 10 KB).

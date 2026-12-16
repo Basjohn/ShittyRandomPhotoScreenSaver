@@ -193,6 +193,43 @@ def _anchored_doc_edit(command):
     return "\\r\\n" not in command or "\\s+" not in command
 
 
+LOOKUP_NOTE = ("Looking for a code name? `python tools/code_lookup.py NAME [NAME ...]` gives each one's source, what it "
+               "calls, its uses, tests and docs in one call (a PATH gives its outline). Put several questions in one "
+               "call: every turn re-reads the whole context.")
+
+
+def _searches_a_code_name(command):
+    """A grep or rg whose pattern is a code name (snake_case or camelCase), not aimed only at docs."""
+    if re.search(r"code_lookup\.py|git\s+grep|--include=\S*\.md", command):
+        return False
+    for m in re.finditer(r"\b(?:grep|rg)\s+(?:-\S+\s+)*(?:\"([^\"]+)\"|'([^']+)'|(\S+))([^|;&\n]*)", command):
+        pattern, aimed = next(g for g in m.groups()[:3] if g), m.group(4)
+        if re.search(r"\.(py|cpp|h|qml|frag|vert|comp)\b|\s(core|rendering|widgets|ui|tools|tests|native|engine)\b|\s\.", aimed):
+            if re.search(r"\b[a-z]{3,}(?:_[a-z0-9]+)+\b|\b[a-zA-Z]+[a-z][A-Z]\w+", pattern):
+                return True
+    return False
+
+
+def _lookup_told(payload, command):
+    """True the first time a context searches for a code name in a checkout that has the tool (told once, 16 Dec)."""
+    if not _searches_a_code_name(command):
+        return False
+    here = os.path.abspath(str(payload.get("cwd") or REPO))
+    while not os.path.exists(os.path.join(here, "tools", "code_lookup.py")):
+        if os.path.dirname(here) == here:
+            return False
+        here = os.path.dirname(here)
+    scope = f"{payload.get('session_id') or ''}:{payload.get('agent_id') or 'lead'}"
+    state = load()
+    told = {k: t for k, t in (state.get("lookup_told") or {}).items() if time.time() - t < 2 * 86400}
+    if scope in told:
+        return False
+    told[scope] = int(time.time())
+    state["lookup_told"] = told
+    save(state)
+    return True
+
+
 def mode_check(payload):
     tool = payload.get("tool_name") or ""
     inp = payload.get("tool_input") or {}
@@ -227,6 +264,8 @@ def mode_check(payload):
             notes.append(CHECKS[4][2])
         if _anchored_doc_edit(full):
             notes.append(CRLF_NOTE)
+        if _lookup_told(payload, raw):
+            notes.append(LOOKUP_NOTE)
         if notes:
             emit("PreToolUse", "Rules check: " + " ".join(notes))
         return
