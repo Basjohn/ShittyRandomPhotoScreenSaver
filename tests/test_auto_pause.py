@@ -235,6 +235,25 @@ def test_a_loss_past_the_grace_pauses_and_the_same_display_returning_resumes():
     assert rig.owner.reasons == frozenset({"user"})                         # the user's own pause stays
 
 
+@pytest.mark.parametrize("fired", [True, False])              # the pause held, or its grace still running
+def test_settings_takes_a_display_loss_over_and_its_close_stays_resumed(fired):
+    rig = _tv_rig()
+    rig.screens.discard("tv")
+    rig.auto.on_display_lost("tv")
+    if fired:
+        rig.tick(DISPLAY_LOSS_GRACE_S / 60 + 0.01)
+        assert PAUSE_AUTO_DISPLAY in rig.owner.reasons
+    rig.owner.set_reason("settings_session", True)
+    rig.tick(5)
+    assert rig.owner.reasons == {"settings_session"}
+    rig.owner.set_reason("settings_session", False)
+    rig.tick(5)
+    assert rig.owner.reasons == frozenset()                                 # the TV is still gone: the close resumed
+    rig.screens.add("tv")
+    rig.lose("tv")
+    assert PAUSE_AUTO_DISPLAY in rig.owner.reasons                          # a later loss is its own
+
+
 def test_every_display_it_fired_for_must_return():
     rig = _tv_rig()
     rig.lose("tv")
@@ -303,11 +322,11 @@ def test_a_manual_resume_reports_each_cleared_reason_to_the_observers():
     owner.bind(_Sink())
     edges = []
     owner.observe(lambda reason, active: edges.append((reason, active)))
-    for reason in ("user", PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, "settings_session"):
+    for reason in ("user", PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, "minimized"):
         owner.set_reason(reason, True)
     edges.clear()
     owner.manual_resume()
-    assert edges == [(PAUSE_AUTO_IDLE, False), (PAUSE_AUTO_TIME, False), ("user", False)]   # never Settings'
+    assert edges == [(PAUSE_AUTO_IDLE, False), (PAUSE_AUTO_TIME, False), ("user", False)]   # never Minimize's
     owner.manual_resume()
     assert len(edges) == 3                                                  # nothing held: no edge
 

@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine import settings_live_apply as live
-from engine.pause_owner import PAUSE_SETTINGS_SESSION
+from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION
 from tests._display_manager_doubles import bound_pause_owner
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
@@ -867,6 +867,25 @@ def _reaches_the_owner(m, model) -> bool:
     finally:
         del owner.set_playing
     return bool(seen)
+
+
+@pytest.mark.parametrize("reason", MANUAL_RESUME_REASONS)
+def test_settings_over_a_pause_closes_with_the_real_visualizer_running(real_owner_rig, reason):
+    """O1 as the operator reported it: the renewed Visualizer was admitted parked and stayed so, because the pause
+    Settings opened over outlived the session."""
+    m = real_owner_rig
+    _start_off(m)
+    _session(m, True)
+    _close(m.rig)
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(reason, True)
+    assert _running(m).park_reasons == {"paused"}
+    m.rig.open()
+    assert _running(m).park_reasons == {"settings_session"}
+    _close(m.rig)
+    owner = _running(m)
+    assert pause.reasons == frozenset() and owner.park_reasons == frozenset()
+    assert owner.display_power_on and not owner._session_ended and m.rig.stops == []
 
 
 def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_a_retired_media_model(real_owner_rig):

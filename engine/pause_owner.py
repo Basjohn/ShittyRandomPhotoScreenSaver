@@ -11,7 +11,9 @@ from another thread posts to the GUI thread first.
 
 Pause reasons (any present: paused):
 
-* ``settings_session``: a Settings session is open over the running displays (``engine.settings_session``).
+* ``settings_session``: a Settings session is open over the running displays (``engine.settings_session``). It takes
+  an earlier pause over (design decision 11): the user and AUTO-PAUSE reasons end at its edge and none is added while it
+  holds, so its close is the resume.
 * ``user``: the overlay Pause glyph (step 11).
 * ``auto_time``, ``auto_idle``, ``auto_display``: AUTO-PAUSE's triggers (step 11).
 * ``minimized``: the overlay Minimize glyph (step 11).
@@ -133,16 +135,26 @@ class PauseOwner:
 
     def set_reason(self, reason: str, active: bool) -> bool:
         """Add or clear one pause reason. Adding a present reason or clearing an absent one changes nothing; an
-        unknown reason is refused (``ValueError``). Returns whether the bound sink's Visualizer park changed."""
+        unknown reason is refused (``ValueError``). ``settings_session`` takes the user and AUTO-PAUSE reasons over in
+        its own edge, and none of them is added while it holds. Returns whether the bound sink's Visualizer park
+        changed."""
         if reason not in PAUSE_REASONS:
             raise ValueError(f"unknown pause reason {reason!r}; known: {PAUSE_REASONS}")
         reasons = set(self._state.reasons)
+        if active and reason in MANUAL_RESUME_REASONS and PAUSE_SETTINGS_SESSION in reasons:
+            logger.info("[PAUSE] %s not added: Settings holds the pause", reason)
+            return False
+        taken_over = sorted(reasons & set(MANUAL_RESUME_REASONS)) if active and reason == PAUSE_SETTINGS_SESSION else []
+        reasons.difference_update(taken_over)
         reasons.add(reason) if active else reasons.discard(reason)
         if frozenset(reasons) == self._state.reasons:
             return False
         self._state = replace(self._state, reasons=frozenset(reasons))
-        logger.info("[PAUSE] %s %s reasons=%s", reason, "added" if active else "cleared",
-                    ",".join(sorted(reasons)) or "-")
+        logger.info("[PAUSE] %s %s%s reasons=%s", reason, "added" if active else "cleared",
+                    f" taking over {','.join(taken_over)}" if taken_over else "", ",".join(sorted(reasons)) or "-")
+        for ended in taken_over:            # one edge for the sink; each ended reason for the observers
+            for callback in tuple(self._observers):
+                self._notify(callback, ended, False)
         for callback in tuple(self._observers):
             self._notify(callback, reason, bool(active))
         return self._apply()

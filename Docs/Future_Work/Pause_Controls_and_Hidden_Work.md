@@ -280,8 +280,14 @@ read of 11 Dec (file:line); recheck each before you build on it.
       glyph and a click on PAUSED (decision 17). Each clears the `user` reason and every `auto_*` reason through the
       owner, one call.
     - What never resumes that way: `settings_session` (only the session's close clears it), `minimized`, display power
-      and the per-display cover. While Settings holds, a manual resume clears the user and auto reasons and the
-      display stays paused for the session.
+      and the per-display cover.
+    - **Settings takes an earlier pause over (operator, 16 Dec, O1: "Once settings have opened it's a settings pause and
+      follows that path of resume regardless of how it started").** Adding `settings_session` clears `user` and every
+      `auto_*` reason in the same edge, and none of them is added while it holds (`PauseOwner.set_reason`): its close,
+      or an abandoned open, is the resume. `minimized` and display power stay. The idle clock and the lost displays
+      reset as at a manual resume. The stop-and-restart route (a saver with no display generation yet) clears them
+      before its rebuild (`_restart_after_settings_dialog_destroyed`). Before, the reason outlived the session: PAUSED
+      stayed up and the renewed Visualizer was admitted parked.
     - Space (operator, 12 Dec: "Space is media play pause but that is while unpaused"): unpaused, it is media
       Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
@@ -290,7 +296,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
       ended it). Movement only stamps the idle clock; the resume clears the reason and restarts the idle clock there
       (the owner's edge, `PauseOwner.observe`), so the next idle period pauses again. A "Resume On Movement" option is
       not built unless the operator asks. A `user` pause beside it stays.
-    - `auto_time` holds until a manual resume (decision 11); movement never clears it.
+    - `auto_time` holds until a manual resume (decision 11); movement never clears it. Settings opening ends every
+      `auto_*` reason too (decision 11).
     - `auto_display` ends when every display it fired for comes back, or at a manual resume (operator, 13 Dec, revising
       the lead's 12 Dec rule that a display coming back did not clear it; decision 19).
 
@@ -489,8 +496,8 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - Return: at every settled topology change (`monitors_changed`) and each generation's ready edge (a display back
       during a rebuild is in the new generation's first screen list), AUTO-PAUSE looks again. When every display it
       fired for is back, `auto_display` clears, with the resume glow (decision 13), and a pending grace ends. A
-      different display does nothing; other reasons stay. A manual resume, or the trigger switched off, forgets the
-      lost displays.
+      different display does nothing; other reasons stay. A manual resume, Settings taking the pause over, or the
+      trigger switched off, forgets the lost displays; a grace that ends while Settings holds gives no pause.
     - Cost: nothing between edges; one screen-list read per edge, and only while a loss is pending or held.
     - Proof: `tests/test_auto_pause.py`: the manager's edges (a selected display's removal and count loss emit its key,
       an unselected one's nothing), the grace (back within it: no pause; past it: the pause), the return (the same
@@ -559,10 +566,10 @@ frame-time jitter never flips it. The frames between return at once. A working t
     the ordinary host's one suspension edge (`work_suspended` = covered or held; nothing is hidden by a pause);
   - image batches opened while paused run as the Crossfade on every display (`DisplayManager.crossfade_screens`,
     `PauseState.crossfade_screens`, read once at batch open).
-- **The Settings exit reveal** (13.6): its PAUSED lift ends at full while another reason holds at Settings close (a user
-  or AUTO-PAUSE pause) and at zero when nothing does; the end follows the state as it changes during the lift, rebased
-  from where the overlay stands. A reason clearing during the reveal lets the lift carry it; it never starts its own
-  fade.
+- **The Settings exit reveal** (13.6): its PAUSED lift ends at full while another reason holds at Settings close
+  (Minimize; a user or AUTO-PAUSE pause ended when Settings opened) and at zero when nothing does; the end follows the
+  state as it changes during the lift, rebased from where the overlay stands. A reason clearing during the reveal lets
+  the lift carry it; it never starts its own fade.
 - **Manual unpausing** (13.6, decision 11): `PauseOwner.manual_resume()` clears `user` and every `auto_*` reason in one
   edge (`MANUAL_RESUME_REASONS`) and nothing else; `manually_resumable` says whether it would. The owner hands itself to
   its sink (`attach_pause_owner`). Space on the display manager (`_route_space`) resumes and is consumed while one of

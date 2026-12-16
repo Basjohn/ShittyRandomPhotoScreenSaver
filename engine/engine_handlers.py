@@ -710,6 +710,9 @@ def _restart_after_settings_dialog_destroyed(
         getattr(engine, "_sources_changed_during_settings", False) or sources_changed_during_settings
     )
     engine._image_sources_waiting_for_display = True
+    pause_owner = getattr(engine, "pause_owner", None)
+    if pause_owner is not None:
+        pause_owner.manual_resume()         # Settings took an earlier pause over: its close is the resume (decision 11)
 
     suppress_runtime_pointer_input(
         700,

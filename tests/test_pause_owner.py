@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from engine.pause_owner import (
+    MANUAL_RESUME_REASONS,
     PAUSE_AUTO_IDLE,
     PAUSE_MINIMIZED,
     PAUSE_REASONS,
@@ -51,8 +52,8 @@ def _bound():
     return owner, sink
 
 
-@pytest.mark.parametrize("first,second", [(PAUSE_USER, PAUSE_SETTINGS_SESSION), (PAUSE_SETTINGS_SESSION, PAUSE_USER),
-                                          (PAUSE_AUTO_IDLE, PAUSE_MINIMIZED)])
+@pytest.mark.parametrize("first,second", [(PAUSE_USER, PAUSE_AUTO_IDLE), (PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED),
+                                          (PAUSE_MINIMIZED, PAUSE_SETTINGS_SESSION), (PAUSE_AUTO_IDLE, PAUSE_MINIMIZED)])
 def test_one_reason_clearing_never_unpauses_another(first, second):
     owner, sink = _bound()
     assert owner.set_reason(first, True) is True
@@ -63,8 +64,33 @@ def test_one_reason_clearing_never_unpauses_another(first, second):
     assert not owner.paused and sink.paused == [True, False]
 
 
+@pytest.mark.parametrize("held", [(reason,) for reason in MANUAL_RESUME_REASONS] + [MANUAL_RESUME_REASONS])
+def test_settings_takes_an_earlier_pause_over_and_its_close_is_the_resume(held):
+    """O1 (operator, 16 Dec: "Once settings have opened it's a settings pause and follows that path of resume regardless
+    of how it started"): the earlier reason outlived the session, so closing Settings left the saver paused."""
+    owner, sink = _bound()
+    edges = []
+    for reason in held:
+        owner.set_reason(reason, True)
+    owner.set_reason(PAUSE_MINIMIZED, True)
+    owner.set_display_power(False, generation=4)
+    owner.observe(lambda reason, active: edges.append((reason, active)))
+    applied = len(sink.paused)
+    owner.set_reason(PAUSE_SETTINGS_SESSION, True)
+    assert owner.reasons == {PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED}              # never Minimize, nor the dark
+    assert edges == [(reason, False) for reason in sorted(held)] + [(PAUSE_SETTINGS_SESSION, True)]
+    for reason in MANUAL_RESUME_REASONS:
+        assert owner.set_reason(reason, True) is False                             # none arrives while it holds
+    assert owner.reasons == {PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED} and len(edges) == len(held) + 1
+    owner.set_reason(PAUSE_MINIMIZED, False)
+    assert len(sink.paused) == applied                                             # paused throughout: no edge
+    owner.set_reason(PAUSE_SETTINGS_SESSION, False)
+    assert not owner.paused and sink.paused[-1] is False and owner.state.display_power_on is False
+    assert owner.set_reason(PAUSE_USER, True) is True                              # and a later pause is its own
+
+
 def test_every_order_of_adding_and_clearing_ends_unpaused_exactly_once():
-    reasons = (PAUSE_USER, PAUSE_SETTINGS_SESSION, PAUSE_AUTO_IDLE)
+    reasons = (PAUSE_USER, PAUSE_MINIMIZED, PAUSE_AUTO_IDLE)
     for clear in (reasons, tuple(reversed(reasons)), (reasons[1], reasons[0], reasons[2])):
         owner, sink = _bound()
         for reason in reasons:

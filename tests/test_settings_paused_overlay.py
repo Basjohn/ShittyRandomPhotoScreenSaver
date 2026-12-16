@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from engine import display_manager as dm
-from engine.pause_owner import PAUSE_SETTINGS_SESSION, PAUSE_USER
+from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SETTINGS_SESSION, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import REBUILD, frig, two_displays  # noqa: F401  (fixtures)
 from tests.test_settings_live_pixels_l2 import (  # noqa: F401  (fixtures)
@@ -244,8 +244,7 @@ def test_a_pause_other_than_the_session_shows_paused_at_once(frig):
     assert _overlay(m) == {1.0}                                         # no session to start it: it ran at once
     pause.set_reason(PAUSE_SETTINGS_SESSION, True)                     # Settings opened during the user pause
     assert m.manager.fade_in_settings_paused(lambda: None) is False     # already up: the session builds at once
-    pause.set_reason(PAUSE_USER, False)
-    assert _overlay(m) == {1.0}                                         # still paused by the session
+    assert _overlay(m) == {1.0}                                         # still paused, by the session now
     pause.set_reason(PAUSE_SETTINGS_SESSION, False)
     assert _overlay(m) == {0.0}
 
@@ -442,20 +441,33 @@ def test_an_edit_while_paused_still_shows_through_the_dim_and_only_on_its_widget
     assert sc.rig.stops == []
 
 
-def test_the_exit_reveal_does_not_lift_paused_while_another_reason_holds(frig):
-    """Settings closing during a user pause: the session's exit reveal lifts PAUSED only when nothing else pauses the
-    saver (plan 13.6, the pause audit of 12 Dec). The negative control is the same close with no other reason (above:
-    ``test_settings_open_brings_paused_in_on_every_display_and_the_exit_reveal_lifts_it``)."""
+@pytest.mark.parametrize("reason", MANUAL_RESUME_REASONS)
+def test_settings_opened_over_a_pause_resumes_at_its_close(frig, reason):
+    """O1: the pause it opened over outlived the session, so PAUSED stayed up after the close. The session takes it
+    over, and its close is the ordinary one."""
     m = frig
     pause = m.rig.engine.pause_owner
-    pause.set_reason(PAUSE_USER, True)
+    pause.set_reason(reason, True)
+    assert _overlay(m) == {1.0}
+    m.rig.open()
+    assert _overlay(m) == {1.0} and pause.reasons == {PAUSE_SETTINGS_SESSION}
+    _close(m.rig)
+    assert pause.reasons == frozenset() and _overlay(m) == {0.0}
+
+
+def test_the_exit_reveal_does_not_lift_paused_while_another_reason_holds(frig):
+    """The session's exit reveal lifts PAUSED only when nothing else pauses the saver (plan 13.6, the pause audit of 12
+    Dec): Minimize, which no session takes over. The negative control is the same close with no other reason (above)."""
+    m = frig
+    pause = m.rig.engine.pause_owner
+    pause.set_reason(PAUSE_MINIMIZED, True)
     assert _overlay(m) == {1.0}
     m.rig.open()
     assert _overlay(m) == {1.0}
     _close(m.rig)
-    assert pause.reasons == frozenset({PAUSE_USER})
-    assert _overlay(m) == {1.0}                                         # held by the user's pause
-    pause.set_reason(PAUSE_USER, False)
+    assert pause.reasons == frozenset({PAUSE_MINIMIZED})
+    assert _overlay(m) == {1.0}
+    pause.set_reason(PAUSE_MINIMIZED, False)
     assert _overlay(m) == {0.0}                                         # and lifts when that clears
 
 

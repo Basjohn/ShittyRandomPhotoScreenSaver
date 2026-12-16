@@ -510,10 +510,10 @@ def test_a_card_admitted_while_paused_is_born_with_its_hover_edit_glyphs_held(fr
 
     m = frig
     _start_without_the_instance(m)
-    _owner(m).set_reason(PAUSE_USER, True)
+    _owner(m).set_reason(PAUSE_MINIMIZED, True)                       # a pause no session takes over
     _session(m, _SWITCH, True)
-    _close(m.rig)                                                     # the admission: the user pause still holds
-    assert PAUSE_USER in _owner(m).state.reasons
+    _close(m.rig)                                                     # the admission: still paused
+    assert _owner(m).state.reasons == {PAUSE_MINIMIZED}
     admitted = [presentation for presentation in _bound(m, _INSTANCE)]
     assert admitted and all(presentation is not None for presentation in admitted)
     assert all(presentation.item.property("hoverEditHeld") is True for presentation in admitted)

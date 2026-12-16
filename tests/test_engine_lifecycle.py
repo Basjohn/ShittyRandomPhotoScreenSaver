@@ -103,8 +103,18 @@ def test_settings_handler_cleans_dialog_animation_manager_before_runtime_restart
         lambda *_args, **_kwargs: events.append(("suppress_pointer", None)),
     )
 
-    engine_handlers.on_settings_requested(_Engine())
+    from engine.pause_owner import PauseOwner
 
+    engine = _Engine()
+    engine.pause_owner = PauseOwner()
+    engine.pause_owner.set_reason("user", True)
+    engine.pause_owner.set_display_power(False, generation=3)
+    start = engine.start
+    engine.start = lambda **kwargs: events.append(("paused_at_start", engine.pause_owner.paused)) or start(**kwargs)
+    engine_handlers.on_settings_requested(engine)
+
+    # O1: Settings takes an earlier pause over on this route too; the rebuild is not born paused, and stays dark.
+    assert ("paused_at_start", False) in events and engine.pause_owner.state.display_power_on is False
     assert ("animations_cleanup", None) in events
     assert events.index(("animations_cleanup", None)) < events.index(("initialize_display", None))
     assert ("dialog_delete", None) in events

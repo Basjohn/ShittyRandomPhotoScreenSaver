@@ -65,10 +65,10 @@ def test_the_flag_follows_every_reason_change_not_only_the_pause_edge(frig):
     assert _resumable(m) == {True}
     _owner(m).set_reason(PAUSE_SETTINGS_SESSION, True)               # paused already: no edge, still projected
     assert _resumable(m) == {False}
-    _owner(m).set_reason(PAUSE_SETTINGS_SESSION, False)
-    assert _resumable(m) == {True}
-    _owner(m).set_reason(PAUSE_USER, False)
+    _owner(m).set_reason(PAUSE_SETTINGS_SESSION, False)               # Settings took the user's pause over: resumed
     assert _resumable(m) == {False}
+    _owner(m).set_reason(PAUSE_USER, True)
+    assert _resumable(m) == {True}
 
 
 
@@ -89,10 +89,10 @@ def test_the_route_resumes_like_space_and_a_late_click_changes_nothing(frig):
     m = frig
     unit = m.manager.displays[0]
     _owner(m).set_reason(PAUSE_SETTINGS_SESSION, True)
-    _owner(m).set_reason(PAUSE_USER, True)
     m.manager._route_paused_click(unit)                               # Settings holds: nothing
-    assert _owner(m).state.reasons == {PAUSE_SETTINGS_SESSION, PAUSE_USER}
+    assert _owner(m).state.reasons == {PAUSE_SETTINGS_SESSION}
     _owner(m).set_reason(PAUSE_SETTINGS_SESSION, False)
+    _owner(m).set_reason(PAUSE_USER, True)
     m.manager._route_paused_click(unit)
     assert _owner(m).state.reasons == frozenset()
     m.manager._route_paused_click(unit)                               # a late click after the resume

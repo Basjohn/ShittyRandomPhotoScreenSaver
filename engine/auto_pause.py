@@ -240,6 +240,9 @@ class AutoPause:
         self._lost = {key for key in self._lost if not self._is_present(key)}
         if not self._lost:
             logger.info("[AUTO_PAUSE] display back within the grace: no pause")
+        elif PAUSE_SETTINGS_SESSION in self._owner.state.reasons:
+            logger.info("[AUTO_PAUSE] display still gone, Settings holds the pause: its close resumes")
+            self._lost.clear()
         elif self._on("auto_enabled") and self._on("auto_display_enabled"):
             logger.info("[AUTO_PAUSE] display trigger keys=%s", ",".join(sorted(self._lost)))
             self._owner.set_reason(PAUSE_AUTO_DISPLAY, True)

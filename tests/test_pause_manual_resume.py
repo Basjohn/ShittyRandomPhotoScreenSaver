@@ -59,12 +59,14 @@ def test_one_call_clears_user_and_every_auto_reason_as_one_edge():
 
 def test_settings_minimized_and_display_power_survive_a_manual_resume():
     owner, _sink = _owner()
-    for reason in (*MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED):
+    for reason in (*MANUAL_RESUME_REASONS, PAUSE_MINIMIZED):
         owner.set_reason(reason, True)
     owner.set_display_power(False, generation=3)
     assert owner.manual_resume() is True
-    assert owner.reasons == frozenset({PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED})
-    assert owner.paused is True                                            # Settings still holds the pause
+    assert owner.reasons == frozenset({PAUSE_MINIMIZED})
+    owner.set_reason(PAUSE_SETTINGS_SESSION, True)
+    assert owner.manual_resume() is False
+    assert owner.reasons == frozenset({PAUSE_SETTINGS_SESSION, PAUSE_MINIMIZED}) and owner.paused is True
     assert owner.state.display_power_on is False and owner.state.display_power_generation == 3
 
 
@@ -128,9 +130,6 @@ def test_space_while_settings_holds_is_not_a_resume_and_leaves_the_pause():
     owner, _sink = _owner()
     owner.set_reason(PAUSE_SETTINGS_SESSION, True)
     assert _space(owner) == ["play"]
-    assert owner.reasons == frozenset({PAUSE_SETTINGS_SESSION})
-    owner.set_reason(PAUSE_USER, True)
-    assert _space(owner) == []
     assert owner.reasons == frozenset({PAUSE_SETTINGS_SESSION})            # the display stays paused for the session
 
 
