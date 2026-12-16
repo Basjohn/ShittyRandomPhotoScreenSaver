@@ -26,13 +26,13 @@ from rendering.gl_programs.oscilloscope_program import (
     SAMPLE_RATE,
     TONE_EASE,
     beam_drive_target,
+    calm_phase,
     calm_trace,
     condition,
     flare_strength,
     flat_points,
     ghost_alpha,
     ghost_lifetime,
-    phase_points,
     shape_points,
     smoothing_samples,
     spectral_tone,
@@ -86,6 +86,7 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
         self._live_ts = 0.0
         self._template: np.ndarray | None = None
         self._calm_y: np.ndarray | None = None       # Trace Calm: the y drawn last, carried to the next trace
+        self._calm_phase: tuple[np.ndarray, np.ndarray] | None = None    # and Phase's: the figure and its template
         self._calm_ts = 0.0
         self._source_key: object = None
         self._trace_inputs: tuple | None = None
@@ -115,16 +116,21 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
     def _trace(self, display: str, signal: np.ndarray, span_ms: float, delay_ms: float, rate: int,
                calm: float, timestamp: float, carry: bool) -> bytes:
         """The live trace's points. ``carry``: the last drawn shape may be carried into this one (same
-        display and span); otherwise Trace Calm starts afresh."""
+        display and span, and for Phase the same delay); otherwise Trace Calm starts afresh."""
         shown, since = (self._calm_y, timestamp - self._calm_ts) if carry else (None, 0.0)
-        self._calm_y = None
+        figure, template = self._calm_phase if carry and self._calm_phase is not None else (None, None)
+        self._calm_y = self._calm_phase = None
         if signal.size < 4 or not np.any(signal):
             self._template = None
             return flat_points(display).tobytes()
         window = min(signal.size, max(16, int(round(span_ms * rate / 1000.0))))
         if display == "Phase":
             self._template = None
-            return phase_points(signal, window, int(round(delay_ms * rate / 1000.0))).tobytes()
+            points, template = calm_phase(figure, template, signal, window, int(round(delay_ms * rate / 1000.0)),
+                                          min(since, 0.1), calm)
+            if template is not None:
+                self._calm_phase, self._calm_ts = (points, template), timestamp
+            return points.tobytes()
         start = trigger_start(signal, window, self._template)
         self._template = trace_template(signal, start, window)
         x, y = trace_shape(signal, start, window)
@@ -197,7 +203,9 @@ class OscilloscopeFrameRuntime(RetirableFrameRuntime):
                     or source_ready != self._live_ready):
                 gained = (condition(signal, gain, smoothing_samples(detail, rate)) if source_ready
                           else np.zeros(0, dtype=np.float32))
+                # The delay shapes only the Phase figure: a changed one is a new figure, never a blend of two.
                 carry = (self._trace_inputs is not None and self._trace_inputs[:2] == inputs[:2]
+                         and (display != "Phase" or self._trace_inputs[3] == inputs[3])
                          and source_ready and self._live_ready)
                 live = self._trace(display, gained, span_ms, delay_ms, rate, calm, timestamp, carry)
                 if live != self._live:

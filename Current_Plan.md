@@ -131,7 +131,7 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **9 — Studio controls and acceptance.** [Resolve Studio controls and mode configuration](Docs/Tasks/Controls.md).
-  Start with Oscilloscope Phase calming, then review camera saving.
+  What is left there is camera saving.
   In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first for Studio acceptance.
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive
   checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof

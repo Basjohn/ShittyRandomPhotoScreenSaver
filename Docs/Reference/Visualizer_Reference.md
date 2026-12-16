@@ -97,14 +97,15 @@ transition AA/Bloom choices already pass through `resolve_scene_quality`; visual
 Edges retain their mode-owned consumers. New visualizer overrides require explicit renderer/resolver admission and must
 not be inferred from the transition settings schema.
 
-Oscilloscope's Phase Delay row appears only in Phase display, while Graticule Colour appears for Grid/Crosshair.
-Signal-blocked loads apply the same conditions, and hidden values remain authored and round-trip unchanged.
-Conditional signal bookkeeping and row-capturing predicates belong to the current body generation: retirement drops
-them, and reconstruction binds the new widgets afresh. Section-lazy expansion reuses only that generation's connections.
-Spline Curve's scalar controls are logical-owned, including ghost and foreground styling, because its logical frame
-snapshot consumes them. Its four-layer spline editor remains Custom with independent nodes, power, enabled/alpha/offset,
-opaque outlines and ranked stacking. The shared builder preserves paired FX toggles, signed offsets, conditional rows
-and existing buckets. Loading either scalar controls or the Custom editor emits no save or preset-change signal.
+Oscilloscope's Trace Calm works in every display (Phase since 16 Dec); its Phase Delay row appears only in Phase, while
+Graticule Colour appears for Grid/Crosshair. Signal-blocked loads apply the same conditions, and hidden values remain
+authored and round-trip unchanged. Conditional signal bookkeeping and row-capturing predicates belong to the current
+body generation: retirement drops them, and reconstruction binds the new widgets afresh. Section-lazy expansion reuses
+only that generation's connections. Spline Curve's scalar controls are logical-owned, including ghost and foreground
+styling, because its logical frame snapshot consumes them. Its four-layer spline editor remains Custom with independent
+nodes, power, enabled/alpha/offset, opaque outlines and ranked stacking. The shared builder preserves paired FX toggles,
+signed offsets, conditional rows and existing buckets. Loading either scalar controls or the Custom editor emits no save
+or preset-change signal.
 
 Extruded Spectrum's scalar controls and live orbit ranges are spec-owned. Its composite Rainbow surface selector,
 mirrored/linear shape editor and shared smoothing controls remain Custom entries; Bar Appearance and technical controls

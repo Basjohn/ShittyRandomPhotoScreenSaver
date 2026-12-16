@@ -106,9 +106,66 @@ def test_calm_steadies_the_runtimes_trace_without_changing_its_size(display):
     assert np.max(np.abs(calm_size - plain_size) / plain_size) < 0.08
 
 
-def test_calm_leaves_phase_alone_and_restarts_on_a_new_shape():
+def _sizes(figures):
+    return np.sqrt(np.mean(figures ** 2, axis=1))            # one per frame and axis
+
+
+def test_phase_at_calm_zero_is_the_newest_window_itself():
     pcm = _music(1.0, seed=7)
-    np.testing.assert_array_equal(_replay(pcm, display="Phase"), _replay(pcm, display="Phase", calm=1.0))
+    window, delay = round(22.0 * RATE / 1000), round(1.0 * RATE / 1000)
+    expected = [scope.phase_points(scope.condition(pcm[end - 4096:end], 1.0), window, delay)
+                for end in range(4096, pcm.size, BLOCK)]
+    np.testing.assert_array_equal(_replay(pcm, display="Phase"), np.stack(expected))
+
+
+def test_calm_holds_the_phase_figure_at_its_own_size_on_both_axes():
+    pcm = _music(2.0, seed=5)
+    plain, calm = _replay(pcm, display="Phase"), _replay(pcm, display="Phase", calm=0.5)
+    for axis in (0, 1):
+        assert _churn(calm, axis) < 0.5 * _churn(plain, axis)
+    np.testing.assert_allclose(_sizes(calm), _sizes(plain), rtol=0.01)
+
+
+def test_calm_keeps_a_tones_phase_figure_its_own_shape():
+    """A tone against itself a quarter cycle later is a circle; blending the axes apart, or figures that do not
+    line up, would flatten or collapse it."""
+    tone = (0.5 * np.sin(math.tau * 125.0 * np.arange(RATE) / RATE)).astype(np.float32)
+    figures = _replay(tone, display="Phase", delay_ms=2.0, calm=1.0)
+    radius = np.hypot(figures[:, :, 0], figures[:, :, 1])
+    assert np.all(radius.std(axis=1) < 0.05 * radius.mean(axis=1))
+
+
+def test_a_louder_phase_figure_arrives_at_once():
+    quiet = _music(0.2, seed=2) * 0.1
+    pcm = np.concatenate((quiet, _music(0.2, seed=11)))
+    plain, calm = _replay(pcm, display="Phase"), _replay(pcm, display="Phase", calm=1.0)
+    first = next(i for i, size in enumerate(_sizes(plain)) if size[1] > 3.0 * _sizes(plain)[0][1])
+    np.testing.assert_array_equal(calm[first], plain[first])
+
+
+@pytest.mark.parametrize("change", [{"delay_ms": 3.0}, {"span_ms": 40.0}, {"display": "Trace"}, {"display": "Ring"}])
+def test_calm_never_blends_two_phase_figures(change):
+    """A changed delay or span, or another display, starts afresh: nothing of the old figure is carried."""
+    pcm = _music(1.0, seed=7)
+    runtime, history = OscilloscopeFrameRuntime(), pcm[-4096:].copy()
+    _resolve(runtime, pcm[:4096].copy(), 1.0, calm=1.0, display="Phase")
+    values = {"display": "Phase", "calm": 1.0, **change}
+    np.testing.assert_array_equal(_resolve(runtime, history, 1.0 + DT, **values),
+                                  _resolve(OscilloscopeFrameRuntime(), history, 1.0 + DT, **values))
+
+
+def test_the_phase_delay_leaves_a_calmed_trace_alone():
+    pcm = _music(1.0, seed=7)
+    one, other = OscilloscopeFrameRuntime(), OscilloscopeFrameRuntime()
+    for runtime in (one, other):
+        _resolve(runtime, pcm[:4096].copy(), 1.0, calm=1.0)
+    history = pcm[480:4576].copy()
+    np.testing.assert_array_equal(_resolve(one, history, 1.0 + DT, calm=1.0, delay_ms=3.0),
+                                  _resolve(other, history, 1.0 + DT, calm=1.0))
+
+
+def test_calm_restarts_on_a_new_shape():
+    pcm = _music(1.0, seed=7)
     runtime, history = OscilloscopeFrameRuntime(), pcm[-4096:].copy()
     _resolve(runtime, pcm[:4096].copy(), 1.0, calm=1.0)
     # A new span starts afresh: the trace is the new audio's own, nothing of the old shape carried.

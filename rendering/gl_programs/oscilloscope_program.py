@@ -32,8 +32,10 @@ may tint the beam by it.
 **Trace Calm** (``calm_trace``) carries the drawn shape over from frame to frame, a scope's
 averaging: the new trace is blended in over up to ``CALM_MAX_S`` while the shape is rescaled to the
 new trace's own loudness, so the size on the fixed scale stays the audio's own at once, and the blend
-opens fully when the new trace is clearly louder (a hit's shape arrives at once). Trace and Ring
-only; Phase draws the newest window, which no trigger aligns.
+opens fully when the new trace is clearly louder (a hit's shape arrives at once). Phase carries its
+figure the same way (``calm_phase``): the trigger finds the stretch of audio that continues the drawn
+figure, both axes take one blend, and each axis keeps the size the newest window has, which is what Calm 0
+draws. A clearly louder moment is drawn from the newest window itself.
 
 **Afterglow** keeps earlier traces (one per ``GHOST_INTERVAL``, at most ``GHOST_CAPACITY``) that
 fade on the logical clock, so the phosphor's persistence is authored state, never render history.
@@ -79,6 +81,7 @@ FLARE_QUIET_SHARE = 0.45
 FLARE_MAX = 1.6
 TONE_EASE = 0.35                 # seconds: the tone's easing
 CALM_MAX_S = 0.08                # Trace Calm's blend time constant at 1
+CALM_PHASE_MAX_S = 0.16          # and Phase's: a tangled figure shows every small move, so it holds longer
 CALM_OPEN_RATIO = 1.3            # a new trace this much louder (RMS) than the drawn one opens the blend
 CALM_MAX_RESCALE = 3.0           # the most the carried shape is scaled up to the new loudness
 AFTERGLOW_MIN_S = 0.035          # the persistence time constant at Afterglow 0+ and its range
@@ -218,13 +221,17 @@ def trace_points(display: str, signal: np.ndarray, start: int, window: int) -> n
     return shape_points(display, x, y)
 
 
-def phase_points(signal: np.ndarray, window: int, delay: int) -> np.ndarray:
-    """The Phase display's points: the newest ``window`` samples against themselves ``delay``
-    later, averaged into ``TRACE_POINTS`` bins and turned 45 degrees."""
-    count = signal.size
+def _phase_spans(count: int, window: int, delay: int) -> tuple[int, int]:
+    """(window, delay) in samples as ``count`` samples allow."""
     delay = max(1, min(int(delay), max(1, count // 4)))
-    window = max(2, min(int(window), count - delay))
-    start = count - window - delay
+    return max(2, min(int(window), count - delay)), delay
+
+
+def phase_points(signal: np.ndarray, window: int, delay: int, start: int | None = None) -> np.ndarray:
+    """The Phase display's points: ``window`` samples from ``start`` (the newest ones when None)
+    against themselves ``delay`` later, averaged into ``TRACE_POINTS`` bins and turned 45 degrees."""
+    window, delay = _phase_spans(signal.size, window, delay)
+    start = signal.size - window - delay if start is None else start
     a = _bin_means(signal[start:start + window])
     b = _bin_means(signal[start + delay:start + delay + window])
     scale = PHASE_SCALE / math.sqrt(2.0)
@@ -237,6 +244,38 @@ def phase_points(signal: np.ndarray, window: int, delay: int) -> np.ndarray:
     if narrow > 1e-6 and spread > narrow:
         difference *= min(PHASE_MAX_STRETCH, spread / narrow)
     return np.stack((difference, total), axis=1).astype(np.float32)
+
+
+def calm_phase(shown: np.ndarray | None, template: np.ndarray | None, signal: np.ndarray, window: int,
+               delay: int, dt: float, calm: float) -> tuple[np.ndarray, np.ndarray | None]:
+    """Trace Calm for the Phase figure: (the points to draw, the ``template`` the next frame matches).
+
+    ``shown`` is the figure drawn last (None to start afresh). The new figure starts where the trigger finds
+    ``template`` again, so point for point it is the same part of the sound; both axes then take one blend, and
+    each is brought to the size it has in the newest window. Calm 0 draws the newest window itself."""
+    newest = phase_points(signal, window, delay)
+    calm = max(0.0, min(1.0, float(calm)))
+    if calm <= 0.0:
+        return newest, None
+    window, delay = _phase_spans(signal.size, window, delay)
+    latest = signal.size - window - delay
+    drawn = 0.0 if shown is None or dt <= 0.0 else float(np.sqrt(np.mean(shown * shown)))
+    ratio = float(np.sqrt(np.mean(newest * newest))) / drawn if drawn > 1e-6 else math.inf
+    if ratio == math.inf or ratio > CALM_OPEN_RATIO:
+        start, figure = latest, newest
+    else:
+        start = trigger_start(signal[:signal.size - delay], window, template)
+        figure = phase_points(signal, window, delay, start)
+    match = trace_template(signal, start, window)
+    if ratio == math.inf:
+        return figure, match
+    blend = 1.0 - math.exp(-dt / (calm * CALM_PHASE_MAX_S)) + max(0.0, ratio - CALM_OPEN_RATIO)
+    if blend >= 1.0:
+        return figure, match
+    mixed = shown + (figure - shown) * np.float32(blend)
+    size, level = (np.sqrt(np.mean(points * points, axis=0)) for points in (newest, mixed))
+    mixed = mixed * np.minimum(CALM_MAX_RESCALE, size / np.maximum(level, 1e-6))
+    return mixed.astype(np.float32), match
 
 
 def flat_points(display: str) -> np.ndarray:
