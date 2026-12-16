@@ -32,15 +32,43 @@ from __future__ import annotations
 import pytest
 
 from tests.test_visualizer_owner_engine_worker import _pump
-from tests.test_visualizer_owner_engine_worker_liveness import _record_fades, _stand_in_rig
+from tests.test_visualizer_owner_engine_worker_liveness import _record_fades, _stand_in_rig as _liveness_rig
 from tools.visualizer_replay import owner_worker_gate as gate
 from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 from widgets.spotify_visualizer import visualizer_park
 from widgets.spotify_visualizer.visualizer_park import PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, OwedFrame, ParkState
 
-#: The largest step between two presented fades a gentle handover allows (its half is 0.25 s: a frame at 60 Hz moves
-#: it about 0.07; the GUI loop here is slower and coarser, never a whole jump).
-GENTLE_STEP = 0.5
+
+class _FrameClock:
+    """The owner's transition clock for these tests: real time, but a stall of the machine counts as one frame (a fifth
+    of a fade's half at most). What is drawn then says what the owner does, never how busy the machine was. It only
+    answers when the owner asks; ``skip`` lets time pass on purpose."""
+
+    def __init__(self, owner) -> None:
+        self._real = owner._transition_clock
+        self._longest = owner._transition_half_duration_s / 5.0
+        self._read = self._now = self._real()
+        owner._transition_clock = self
+
+    def __call__(self) -> float:
+        read = self._real()
+        self._now += min(read - self._read, self._longest)
+        self._read = read
+        return self._now
+
+    def skip(self, seconds: float) -> None:
+        self._now += seconds
+
+
+def _stand_in_rig(pcm, *args, **kwargs):
+    stand_in, rig, owner = _liveness_rig(pcm, *args, **kwargs)
+    _FrameClock(owner)
+    return stand_in, rig, owner
+
+
+def _cuts(values: list) -> list:
+    """Where the card went between fully shown and hidden with nothing in between."""
+    return [(a, b) for a, b in zip(values, values[1:]) if {round(a, 3), round(b, 3)} == {0.0, 1.0}]
 
 
 @pytest.fixture(autouse=True)
@@ -84,6 +112,7 @@ def _in_process_rig(pcm, mode: str = "spectrum"):
     except BaseException:
         rig.close()
         raise
+    _FrameClock(owner)
     return rig, owner
 
 
@@ -113,7 +142,7 @@ def _handover(fades: list, held_state) -> dict:
     return {
         "values": values,
         "monotone": all(b <= a + 1e-6 for a, b in zip(out, out[1:])) and all(b >= a - 1e-6 for a, b in zip(into, into[1:])),
-        "largest_step": max((abs(b - a) for a, b in zip(values, values[1:])), default=0.0),
+        "cuts": _cuts(values),
         "fading_out": sum(1 for value in out if 0.0 < value < 1.0),
         "fading_in": sum(1 for value in into if 0.0 < value < 1.0),
         "ends_shown": values[-1] == pytest.approx(1.0),
@@ -167,7 +196,7 @@ def test_a_pause_ends_the_worker_session_keeps_the_frame_frozen_and_its_end_rebu
         else:
             assert handover["monotone"] and handover["ends_shown"], handover["values"]
             assert handover["fading_out"] >= 2 and handover["fading_in"] >= 2, handover["values"]
-            assert handover["largest_step"] <= GENTLE_STEP, handover["values"]
+            assert not handover["cuts"], handover["values"]
             assert handover["held_in_fade_out"] and not handover["held_after_fade_out"]
             assert owner._worker_failures == 0                                         # a renewal is no failure
         from widgets.spotify_visualizer import engine_worker_link
@@ -322,7 +351,7 @@ def test_in_process_a_pause_ends_the_engine_session_and_its_end_rebuilds_it_gent
         else:
             assert handover["monotone"] and handover["ends_shown"], handover["values"]
             assert handover["fading_out"] >= 2 and handover["fading_in"] >= 2, handover["values"]
-            assert handover["largest_step"] <= GENTLE_STEP, handover["values"]
+            assert not handover["cuts"], handover["values"]
             assert handover["held_in_fade_out"] and not handover["held_after_fade_out"]
             identity = owner.render_identity
             assert (identity.engine_generation, identity.activation_id) == owner.engine_identity()
@@ -340,10 +369,10 @@ def test_a_pause_under_the_settings_park_still_holds_the_frame_and_fades_it_out(
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
         _pump(rig, 1.0)
-        held = owner._worker.mailbox.last_taken
-        assert held is not None
         assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
-        rig.settle()
+        rig.settle()                                        # a frame on its way at the park is still taken and shown
+        held = owner._worker.mailbox.last_taken
+        assert held is not None and held.state is rig.published[-1]                     # the frame on screen
         assert owner.set_park_reason(PARK_REASON_PAUSED, True)
         assert owner._session_ended and owner._worker_recovery["held"] is held
         assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False) is False      # still paused: still ended
@@ -354,7 +383,7 @@ def test_a_pause_under_the_settings_park_still_holds_the_frame_and_fades_it_out(
         handover = _handover(fades, held.state)
         assert handover["monotone"] and handover["ends_shown"], handover["values"]
         assert handover["fading_out"] >= 2 and handover["fading_in"] >= 2, handover["values"]
-        assert handover["largest_step"] <= GENTLE_STEP, handover["values"]
+        assert not handover["cuts"], handover["values"]
         assert handover["held_in_fade_out"] and not handover["held_after_fade_out"]
     finally:
         rig.close()
@@ -373,11 +402,12 @@ def test_a_pause_during_the_renewals_fade_out_resumes_it_where_it_stands(qt_app,
         fades = _record_fades(rig, owner)
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
         _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "recovering"
-              and any(0.6 < fade < 0.95 for fade, _logical in fades))
+              and 0.0 < owner._mode_transition_fade < 1.0)
         at = owner._mode_transition_fade
-        assert owner._mode_transition_phase == "recovering" and 0.6 < at < 0.95, at
+        assert owner._mode_transition_phase == "recovering" and 0.0 < at < 1.0, at      # on its way out
         assert owner.set_park_reason(PARK_REASON_PAUSED, True)
-        _pump(rig, 0.5)                                     # paused longer than the fade's half
+        _pump(rig, 0.1)
+        owner._transition_clock.skip(2.0 * owner._transition_half_duration_s)           # paused longer than the fade
         mark = len(fades)
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
         _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > mark + 3)
@@ -387,7 +417,7 @@ def test_a_pause_during_the_renewals_fade_out_resumes_it_where_it_stands(qt_app,
         assert sum(1 for fade in after[:low] if 0.0 < fade < at + 1e-6) >= 2, after    # the fade-out went on
         handover = _handover(fades, held.state)
         assert handover["monotone"] and handover["ends_shown"], handover["values"]
-        assert handover["largest_step"] <= GENTLE_STEP, handover["values"]
+        assert not handover["cuts"], handover["values"]
         assert handover["held_in_fade_out"] and not handover["held_after_fade_out"]
     finally:
         rig.close()
@@ -447,10 +477,7 @@ def test_a_wake_never_cuts_the_visualizer(qt_app, pcm, worker, paused):
             owner.set_park_reason(PARK_REASON_PAUSED, False)
         _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(rig.phases) > shown + 4)
         lit = [fade for _phase, fade in rig.phases[shown:]]
-        steps = [abs(later - earlier) for earlier, later in zip(lit, lit[1:])]
-        # A cut goes from full to nothing in one step. The fade runs by the clock, so a stalled machine draws larger
-        # steps of it (0.506 in a busy batch, 16 Dec): only the whole range at once is a cut.
-        assert lit[-1] == pytest.approx(1.0) and max(steps) < 0.95, lit
+        assert lit[-1] == pytest.approx(1.0) and any(0.0 < fade < 1.0 for fade in lit) and not _cuts(lit), lit
     finally:
         rig.close()
         if stand_in is not None:
@@ -613,7 +640,7 @@ def _resumes_from_the_held_frame(rig, owner) -> None:
     _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
     handover = _handover(fades, held.state)
     assert owner._mode_transition_phase == "idle" and not owner._session_ended
-    assert handover["monotone"] and handover["ends_shown"] and handover["largest_step"] <= GENTLE_STEP, handover["values"]
+    assert handover["monotone"] and handover["ends_shown"] and not handover["cuts"], handover["values"]
     assert handover["fading_out"] >= 2 and handover["held_in_fade_out"], handover["values"]
 
 
