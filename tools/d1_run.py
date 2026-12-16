@@ -319,6 +319,10 @@ SETTING_KIND = "set"
 # The product's own Settings (16 Dec): ``settings:open`` makes the request the display input makes, ``settings:close``
 # closes the open dialog as its title bar's close button does.
 SETTINGS_KIND, SETTINGS_ACTIONS = "settings", ("open", "close")
+# The product's pause and the console displays (16 Dec): ``pause:on`` / ``pause:off`` press the Pause glyph (refused
+# when it would do the other), ``displays:off`` / ``displays:on`` send the console display state to the saver's own
+# power window as Windows does; no display changes.
+PAUSE_KIND, DISPLAYS_KIND, SWITCH_ACTIONS = "pause", "displays", ("on", "off")
 # A declared sleep window (NF rehearsal, 29 Nov): ``AT:sleep:N`` announces that the displays go away for up to N s
 # (the lead runs display_control.py off/on; the step itself never sleeps a display). The guard admits the saver's
 # window off the chosen display only inside it, while that monitor is gone or back for less than SLEEP_SETTLE_S; the
@@ -326,7 +330,8 @@ SETTINGS_KIND, SETTINGS_ACTIONS = "settings", ("open", "close")
 SLEEP_KIND = "sleep"
 SLEEP_SETTLE_S = 15.0           # after the chosen screen rejoins: the product's topology rebuild (about 5 s) and margin
 SLEEP_STATE_SLACK_S = 5.0       # the parent's own bound past N s, should the runner never close the window
-STEP_KINDS = ("grab", "screen", "key", *POINTER_KINDS, *IN_PROCESS_KINDS, SETTING_KIND, SETTINGS_KIND, SLEEP_KIND)
+STEP_KINDS = ("grab", "screen", "key", *POINTER_KINDS, *IN_PROCESS_KINDS, SETTING_KIND, SETTINGS_KIND, PAUSE_KIND,
+              DISPLAYS_KIND, SLEEP_KIND)
 
 
 @dataclass(frozen=True)
@@ -406,6 +411,9 @@ def parse_step(text: str) -> Step:
             if arg not in SETTINGS_ACTIONS or display is not None:
                 raise ValueError(f"a settings step is {' or '.join(f'settings:{name}' for name in SETTINGS_ACTIONS)}, "
                                  f"got {parts[1]}:{arg}")
+        elif kind in (PAUSE_KIND, DISPLAYS_KIND):
+            if arg not in SWITCH_ACTIONS or display is not None:
+                raise ValueError(f"a {kind} step is {kind}:on or {kind}:off, got {parts[1]}:{arg}")
         elif kind == SLEEP_KIND:
             seconds = float(arg)
             if not 0.0 < seconds <= MAX_SECONDS or display is not None:
@@ -987,6 +995,11 @@ class D1Driver:
                 record["ok"] = True
                 self._complete(record)
                 return
+            if step.kind in (PAUSE_KIND, DISPLAYS_KIND):
+                record.update((self._pause if step.kind == PAUSE_KIND else self._displays)(step.arg == "on"))
+                record["ok"] = True
+                self._complete(record)
+                return
             window = self._window(step.display)
             if step.kind in IN_PROCESS_KINDS:
                 record.update(self._send_pointer(window, step.kind, parse_target(step.arg)))
@@ -1220,6 +1233,24 @@ class D1Driver:
         session = getattr(engine, "_settings_session", None) is not None
         dialog.close()                                  # the real closeEvent, as the title bar's close button
         return {"live_session": session, "pause_reasons": sorted(engine.pause_owner.reasons)}
+
+    def _pause(self, on: bool) -> dict:
+        """The Pause glyph, pressed: a user pause, or the manual resume it is while one holds."""
+        from rendering.quick.overlay_controls import PAUSE
+
+        engine = self._engine
+        before = sorted(engine.pause_owner.reasons)
+        if engine.pause_owner.manually_resumable is on:
+            raise RuntimeError(f"pause:{'on' if on else 'off'}: the glyph would do the other now (reasons {before})")
+        manager = engine.display_manager
+        manager._route_overlay_control(manager.displays[0], PAUSE)
+        return {"reasons_before": before, "reasons": sorted(engine.pause_owner.reasons)}
+
+    def _displays(self, on: bool) -> dict:
+        listener, delivered = live_check.send_display_state(1 if on else 0)
+        if not delivered:
+            raise RuntimeError(f"the display state did not arrive (power window found: {listener})")
+        return {"displays_on": on}
 
     # posted input -------------------------------------------------------------------------------------------------
 

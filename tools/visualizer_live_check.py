@@ -463,45 +463,42 @@ def parse_display_off(text: str) -> list[tuple[float, float]]:
     return pairs
 
 
-def _inject_display_power(out: Path, schedule: list[tuple[float, float]]) -> None:
-    """Child side: send the console display state to the saver's own power window at the scheduled times."""
+def send_display_state(state: int) -> tuple[bool, bool]:
+    """In the saver's process: one console display state (0 off, 1 on, 2 dimmed) through its own power window's real
+    procedure, as Windows sends it. (Whether the process has that window, whether the message was delivered.)"""
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.FindWindowExW.restype = wintypes.HWND
     user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
     user32.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
                                            wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t)]
-    try:
-        from core.windows.display_power_notifier import (
-            PBT_POWERSETTINGCHANGE, WINDOW_CLASS_PREFIX, WM_POWERBROADCAST, display_state_payload,
-        )
-    except ImportError:          # code before the display-power authority: nothing listens, edges are recorded only
-        WINDOW_CLASS_PREFIX, WM_POWERBROADCAST, PBT_POWERSETTINGCHANGE = None, 0x0218, 0x8013
-        display_state_payload = lambda state: ctypes.c_uint32(state)
+    from core.windows.display_power_notifier import (
+        PBT_POWERSETTINGCHANGE, WINDOW_CLASS_PREFIX, WM_POWERBROADCAST, display_state_payload,
+    )
 
-    def power_window():
-        if WINDOW_CLASS_PREFIX is None:
-            return None
-        own, child = os.getpid(), None
-        while True:
-            child = user32.FindWindowExW(wintypes.HWND(-3), child, None, None)    # HWND_MESSAGE children
-            if not child:
-                return None
-            pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(child, ctypes.byref(pid))
-            name = ctypes.create_unicode_buffer(256)
-            user32.GetClassNameW(child, name, 256)
-            if pid.value == own and name.value.startswith(WINDOW_CLASS_PREFIX):
-                return child
+    own, hwnd = os.getpid(), None
+    while True:
+        hwnd = user32.FindWindowExW(wintypes.HWND(-3), hwnd, None, None)    # HWND_MESSAGE children
+        if not hwnd:
+            return False, False
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        name = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, name, 256)
+        if pid.value == own and name.value.startswith(WINDOW_CLASS_PREFIX):
+            break
+    payload, result = display_state_payload(state), ctypes.c_size_t()
+    return True, bool(user32.SendMessageTimeoutW(hwnd, WM_POWERBROADCAST, PBT_POWERSETTINGCHANGE,
+                                                 ctypes.addressof(payload), 0x2, 5000, ctypes.byref(result)))
 
+
+def _inject_display_power(out: Path, schedule: list[tuple[float, float]]) -> None:
+    """Child side: send the console display state to the saver's own power window at the scheduled times."""
     began, log = time.monotonic(), (out / "power_edges.jsonl").open("a", encoding="utf-8")
 
     def send(state: int) -> None:
-        hwnd, payload, result = power_window(), display_state_payload(state), ctypes.c_size_t()
-        delivered = bool(hwnd) and bool(user32.SendMessageTimeoutW(
-            hwnd, WM_POWERBROADCAST, PBT_POWERSETTINGCHANGE, ctypes.addressof(payload), 0x2, 5000,
-            ctypes.byref(result)))
+        listener, delivered = send_display_state(state)
         log.write(json.dumps({"state": state, "perf_ns": time.perf_counter_ns(), "wall": time.time(),
-                              "listener": bool(hwnd), "delivered": delivered}) + "\n")
+                              "listener": listener, "delivered": delivered}) + "\n")
         log.flush()
 
     def run() -> None:

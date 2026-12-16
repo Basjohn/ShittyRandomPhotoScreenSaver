@@ -787,13 +787,15 @@ def test_a_private_desktop_run_may_name_any_display_and_starts_its_child_on_that
 def test_a_private_desktop_run_needs_no_permission_and_takes_every_step_but_a_screen_grab(capsys):
     plan = ["--display", "0", "--private-desktop", "--with-hidden-display", "1", "--seconds", "30"]
     d1_run.check_plan(d1_run.parse_args([*plan, "--step", "5:settings:open", "--step", "8:settings:close",
-                                         "--step", "9:click@1:10,10"]))
+                                         "--step", "9:click@1:10,10", "--step", "10:pause:on",
+                                         "--step", "11:displays:off", "--step", "12:displays:on",
+                                         "--step", "13:pause:off"]))
     with pytest.raises(d1_run.Refusal, match="not shown"):
         d1_run.check_plan(d1_run.parse_args([*plan, "--step", "5:screen:a"]))
     for extra in (["--hidden"], ["--allow-primary"], ["--allow-primary", "--second-display-visible"]):
         with pytest.raises(SystemExit):
             d1_run.parse_args([*plan, *extra])
-    for step in ("5:settings:", "5:settings:toggle", "5:settings@1:open"):
+    for step in ("5:settings:", "5:settings:toggle", "5:settings@1:open", "5:pause:toggle", "5:displays@1:off"):
         with pytest.raises(SystemExit):
             d1_run.parse_args([*plan, "--step", step])
 
