@@ -309,6 +309,8 @@ POINTER_KINDS = ("move", "click", "rclick", "dblclick", "drag")
 # ``drag``: a held-left drag from the target by DRAG_DELTA device pixels, its moves spread over DRAG_SECONDS (the
 # live card's orbit gesture); the step completes at the release.
 DRAG_DELTA, DRAG_MOVES, DRAG_SECONDS = (300, 90), 24, 0.6
+# ``dblclick``: between its two presses. Qt reads two presses with one timestamp as two clicks, never a double click.
+DOUBLE_CLICK_GAP_MS = 60
 # In-process input (1C.2): delivered to the window through Qt's own event queue (QCoreApplication.postEvent), the
 # route for the always-invisible window of --with-hidden-display, whose empty region makes Qt drop posted pointers.
 # ``mpress`` is a middle press and release: the card's preset cycle (``MiddleClickAdmission``).
@@ -1320,8 +1322,16 @@ class D1Driver:
             self._post(window, down, button, lparam)
             self._post(window, up, 0, lparam)
         if kind == "dblclick":
-            self._post(window, 0x0203, button, lparam)                                # WM_LBUTTONDBLCLK
-            self._post(window, up, 0, lparam)
+            from PySide6.QtCore import QTimer
+
+            def second() -> None:
+                try:
+                    self._post(window, 0x0203, button, lparam)                        # WM_LBUTTONDBLCLK
+                    self._post(window, up, 0, lparam)
+                except Exception as exc:
+                    self._event("dblclick_second_press_failed", error=repr(exc))
+
+            QTimer.singleShot(DOUBLE_CLICK_GAP_MS, second)
         return {"client_px": [x, y]}
 
     def _post_drag(self, window, target, record: dict) -> None:
