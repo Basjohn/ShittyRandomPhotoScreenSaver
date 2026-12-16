@@ -385,14 +385,7 @@ reading the code, O numbers the operator's issues. Logs, both 15 Dec: the frozen
 The overall picture: the pause owner is sound (one place, reasons that compose). The faults are beneath it. Pause,
 displays off and monitor changes are three mechanisms that do not know of each other, so they collide at a wake.
 
-### When the displays are back (16 Dec: the operator is turning them off; resume these on their word)
-
-Nothing here blocks the code of the boxes below. Until then: no `display_control.py`, no visible run, and only the TV is
-listed (`d1_run.py --list-displays`), so nothing that needs two displays can run.
-
-The heap corruption of the 16 Dec suite run is **solved, not waiting** (R-293): the core build arrived, the repeat that
-always died passed twice, and the signal's thread was read on a real loss before the displays went off. One optional
-look is left, row 1.
+### Display runs still open (16 Dec: the displays are back; the other rows passed, results in R-294)
 
 The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real TV loss each, put back by itself):
 
@@ -416,13 +409,7 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | --- | --- | --- | --- |
 | 1 | R-293 | the same with `--setting 'display.render_backend_mode="opengl"'` and a `--studio-session`, one loss while the Studio is open | the process lives; optional, the cause is proven |
 | 2 | C1 | the saver on the TV, the MSI switched off by its own button and on again | off: no rebuild; on: one rebuild (R-79's rule) |
-| 3 | C4 | pause, dark, wake, resume, no loss needed | no provider line between the two edges, then one refresh each |
-| 4 | C5 | `pause:on`, then `click`, `dblclick` and `mpress` on a card under the dim, `click` on PAUSED; `displays:off`, `key:SPACE`, `displays:on` | nothing beneath reacts, PAUSED resumes; the waking Space neither resumes nor plays |
-| 5 | C6 | `pause:on`, `settings:open`, `settings:close`; then `pause:on`, `pause:off` with `grab` every 0.3 s over 3 s, on Waveform too | no PAUSED and a moving Visualizer after each; PAUSED leaves as the picture starts to move, no `gui_stall` at the resume |
-| 6 | C7 | `displays:off`, `displays:on`, `grab` every 0.1 s for 3 s; the same under `pause:on`, then `pause:off` | the card empty, then a fade in; never an old frame that vanishes |
-| 7 | C10 | `displays:off`, the loss, `displays:on` | the rebuild in the dark, no pause there; none after the return if the TV is back within 15 s |
 | 8 | C3 | the base command with `--usage`, per mode: 60 s playing, then `pause:on` for 120 s; again with the Visualizer off | private bytes and VRAM of the two paused stretches: their difference is what a release could free |
-| 9 | all | `pause:on`, `displays:off`, `displays:on`, `pause:off`, a `grab` after each | PAUSED stands over a full card after the wake, then both leave together |
 | 10 | C9 | the real displays asleep by Windows' own timeout with the idle trigger due, woken by the mouse | no PAUSED: Windows counts the waking input before it says the displays are on (expected, not seen) |
 
 | The operator's issue | Fixed by |

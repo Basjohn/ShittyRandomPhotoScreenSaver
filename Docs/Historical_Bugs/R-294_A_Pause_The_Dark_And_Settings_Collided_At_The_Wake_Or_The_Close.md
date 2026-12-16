@@ -1,7 +1,8 @@
 # R-294: a pause, dark displays and Settings collided at the wake or the close
 
-Status: [~] fixed in source 16 Dec, hidden tests only; the runs on a real display are in `Soak_Followups.md` section 8's
-table.
+Status: [~] fixed in source 16 Dec; hidden tests, and real runs on both displays' full-size windows on a private
+desktop. Open in `Soak_Followups.md` section 8: the MSI's own power button, and a wake from Windows' own display
+timeout.
 
 ## Symptom
 
@@ -50,3 +51,31 @@ after the next had already been applied.
 
 An independent audit (16 Dec, `fd89ff881^..6e05d2a48`) found no defect: 50 random orders of a pause, the dark and a
 Settings park on the real owner, on the engine worker and in process, each ended running or parked as its reasons say.
+
+## Real runs (16 Dec)
+
+The saver from source on a private desktop, its windows on both displays, the TV really taken out of Windows' desktop
+for 8 s where a loss is named (`tools/d1_run.py`, `tools/display_control.py lose`). Evidence:
+`.artifacts/evidence/display/d1_run/20261216_c4_*` to `20261216_c10_*`.
+
+- Settings over a pause, then a plain pause and resume, on Spectrum and Waveform: nothing paused afterwards and the
+  Visualizer moves. After Settings PAUSED stays until the exit reveal's glow and lift have run, about 7 s from the
+  close; that is its design, not the fault.
+- Clicks, a double click and a middle click under PAUSED reached nothing; the same double click without a pause asked
+  for the next image. The key that woke the displays did nothing else.
+- A wake under a pause started no provider. The resume refreshed Gmail, which was due, and only re-armed the two Reddit
+  cards, whose posts were fresh.
+- The console dark, the TV lost and back, the wake; and the same under a pause: both rebuilds in the dark, none after
+  the wake, no pause of its own, PAUSED over a full picture where the pause was the user's.
+
+They found three faults no hidden test had:
+
+- **Hover passed through PAUSED:** a card beneath glowed and offered glyphs that took no click. The shield blocks hover
+  now (`pausedShieldHover`).
+- **A card built in the dark was missing at the wake,** then all there at once after a second. C7 hid the card that the
+  dark parked; one built there had never committed a presentation. It stands empty from the first lit frame now
+  (`_stand_empty_in_the_dark`).
+- **Two false ERRORs:** a display Windows took away, and a decode its runtime outlived. Both are INFO now.
+
+`d1_run`'s `dblclick` step had never been a double click (both presses in one millisecond, which Qt reads as two
+clicks), so an earlier pass of it proved nothing.
