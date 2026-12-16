@@ -205,8 +205,10 @@ def test_an_open_and_close_that_writes_nothing_records_no_key(tmp_path):
 @pytest.mark.parametrize("dashboard", [False, True], ids=["saver", "dashboard"])
 @pytest.mark.parametrize("diagnostic", [False, True], ids=["release", "diagnostic"])
 @pytest.mark.parametrize("desktop", ["Default", "Winlogon", None])
-def test_interactive_products_share_admission_and_excluded_routes_stay_legacy(
+def test_every_build_on_every_desktop_opens_settings_over_its_live_displays(
         monkeypatch, dashboard, diagnostic, desktop):
+    """Operator, 16 Dec: Settings over the frozen Diagnostic saver, or on a desktop other than the user's, destroyed
+    the displays and showed black instead of PAUSED."""
     import core.build_profile
     import core.dashboard
     import core.diagnostics.lifecycle_window as lifecycle_window
@@ -233,12 +235,15 @@ def test_interactive_products_share_admission_and_excluded_routes_stay_legacy(
                              _pending_runtime_destruction_barrier=None,
                              stop=lambda **kw: events.append("stop"))
     engine_handlers.on_settings_requested(engine)
-    assert events == (["session"] if desktop == "Default" and not diagnostic else ["stop", "barrier"])
+    assert events == ["session"]
 
-def test_the_session_route_needs_a_live_display_manager(monkeypatch):
-    import core.build_profile
-    from core.windows import desktop_context
-    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: True)
+    events.clear()                                           # control: without a display generation, the other route
+    engine._display_initialized = False
+    engine_handlers.on_settings_requested(engine)
+    assert events == ["stop", "barrier"]
+
+
+def test_the_session_route_needs_a_live_display_manager():
     from engine import settings_session
 
     def engine(**kw):
@@ -246,25 +251,9 @@ def test_the_session_route_needs_a_live_display_manager(monkeypatch):
         base.update(kw)
         return SimpleNamespace(**base)
 
-    monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
     assert settings_session.use_session_route(engine()) is True
     assert settings_session.use_session_route(engine(display_manager=None)) is False
     assert settings_session.use_session_route(engine(_display_initialized=False)) is False
-
-
-def test_unreadable_build_flavour_logs_legacy_route_without_admitting(monkeypatch, caplog):
-    from core import build_profile
-    from engine import settings_session
-
-    def broken_identity():
-        raise RuntimeError("flavour unavailable")
-
-    monkeypatch.setattr(build_profile, "is_diagnostic_build", broken_identity)
-    engine = SimpleNamespace(display_manager=SimpleNamespace(), _display_initialized=True)
-    with caplog.at_level("ERROR"):
-        assert not settings_session.use_session_route(engine)
-    failure = next(r for r in caplog.records if "unreadable build flavour" in r.getMessage())
-    assert "existing Settings route" in failure.getMessage() and failure.exc_info
 
 
 def test_abort_without_a_session_is_a_no_op():

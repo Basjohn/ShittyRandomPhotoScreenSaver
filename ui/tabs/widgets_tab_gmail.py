@@ -419,9 +419,9 @@ def _on_gmail_authorize_clicked(tab: WidgetsTab) -> None:
 
 
 def _continue_gmail_authorize(tab: WidgetsTab, backend, mgr) -> None:
-    if not mgr.client_id:
-        import webbrowser
+    from core.windows.secure_url_launcher import SIGN_IN_NEEDS_USER_DESKTOP, on_secure_desktop, open_url
 
+    if not mgr.client_id:
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
 
@@ -446,9 +446,7 @@ def _continue_gmail_authorize(tab: WidgetsTab, backend, mgr) -> None:
         popup.exec()
         result = popup.result_value
         if result == "console":
-            webbrowser.open(
-                "https://console.cloud.google.com/apis/credentials", new=1
-            )
+            open_url("https://console.cloud.google.com/apis/credentials", prefer_direct=True, source="gmail_settings")
         elif result == "folder":
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(app_data)))
         elif result == "retry":
@@ -458,9 +456,14 @@ def _continue_gmail_authorize(tab: WidgetsTab, backend, mgr) -> None:
         return
 
     auth_btn = getattr(tab, 'gmail_authorize_btn', None)
+    status_label = getattr(tab, 'gmail_auth_status', None)
+    if on_secure_desktop():
+        _refresh_gmail_auth_state(tab)
+        if status_label is not None:
+            status_label.setText(SIGN_IN_NEEDS_USER_DESKTOP)
+        return
     if auth_btn is not None:
         auth_btn.setEnabled(False)
-    status_label = getattr(tab, 'gmail_auth_status', None)
     if status_label is not None:
         status_label.setText("Browser opened — complete sign-in...")
 

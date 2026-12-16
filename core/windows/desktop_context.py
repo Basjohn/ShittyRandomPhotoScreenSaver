@@ -1,4 +1,4 @@
-"""Windows desktop identity checks for attended account setup."""
+"""Which Windows desktop this process runs on: the user's own, or one a browser must not be opened on (R-02)."""
 from __future__ import annotations
 
 import ctypes
@@ -45,6 +45,18 @@ class _NativeDesktopWin32:
         ):
             return None
         return buffer.value
+
+
+def desktop_name(win32: DesktopWin32 | None = None) -> str:
+    """This thread's desktop for the log: ``Default``, ``Winlogon``, a secure saver's, or ``unknown``."""
+    from core import platform_paths
+
+    if win32 is None and not platform_paths.IS_WINDOWS:
+        return "session"
+    try:
+        return (win32 or _NativeDesktopWin32()).current_thread_desktop_name() or "unknown"
+    except Exception:
+        return "unknown"
 
 
 def is_interactive_user_desktop(win32: DesktopWin32 | None = None) -> bool:

@@ -1368,25 +1368,24 @@ Slide adds no effect-local timer, clock, worker or resource owner; true Perspect
 
 ## Lifecycle
 
-**Current implementation (source reviewed 7 Dec 2026):** the Dashboard and ordinary saver with an initialized display
-generation on the confirmed interactive user desktop use the engine-owned asynchronous session in
-`engine/settings_session.py`, selected by `engine/engine_handlers.py` / `use_session_route`. Canonical SettingsManager
-remains the value authority. While Settings is open every display shows PAUSED and edits apply live through their
-owners. Every kept exit is the gentle partial rebuild: the compositor stays, every family instance and the Visualizer
-are admitted fresh from the store, and one coordinated reveal fades them in behind the held PAUSED dim. Only which
-displays are shown, a key the classifier does not name or a failed renewal take the logged destruction-barrier rebuild;
-keys read only at the start apply at the next start, and the dialog says so. L1 to L7 are implemented, with the
-remaining validation owned only by `Current_Plan.md` 1B.8. This is partial implementation, not physical or frozen-build
-acceptance. Diagnostic, restricted/unknown desktops and missing runtimes retain the existing route; CONFIG has no
-display generation. Session admission uses the canonical interactive-desktop authority; restricted or unknown desktops
-retain the existing legacy Settings route. The current profile/nested-editor route table is in
-`Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory"). Widget theme/card retention and failure
-recovery are owned by `Docs/Contracts.md` and the readiness document's "Current fade ownership and Widget theme
-boundary"; a theme change alone no longer requires a display rebuild. The common design is in
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. SMP remains deferred: no
-player/audio-source/library work is admitted by these foundations. Secure/Winlogon/unknown-desktop request, exit and
-handoff policy and strict interactive checks for account/browser flows remain binding. Both scoped retirement and
-rebuild retain legal Qt/render ownership and fail-closed barriers.
+**Current implementation (source reviewed 7 Dec 2026):** every RUN with an initialized display generation (Dashboard,
+ordinary saver and the Diagnostic build, on the user's desktop, Winlogon's or a secure saver's; operator, 16 Dec) uses
+the engine-owned asynchronous session in `engine/settings_session.py`, selected by `engine/engine_handlers.py` /
+`use_session_route`. Canonical SettingsManager remains the value authority. While Settings is open every display shows
+PAUSED and edits apply live through their owners. Every kept exit is the gentle partial rebuild: the compositor stays,
+every family instance and the Visualizer are admitted fresh from the store, and one coordinated reveal fades them in
+behind the held PAUSED dim. Only which displays are shown, a key the classifier does not name or a failed renewal take
+the logged destruction-barrier rebuild; keys read only at the start apply at the next start, and the dialog says so. L1
+to L7 are implemented, with the remaining validation owned only by `Current_Plan.md` 1B.8. This is partial
+implementation, not physical or frozen-build acceptance. Only a runtime without a display generation keeps the
+stop-and-restart route; CONFIG has none. Neither the build nor the desktop decides (R-291). The current
+profile/nested-editor route table is in `Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory").
+Widget theme/card retention and failure recovery are owned by `Docs/Contracts.md` and the readiness document's "Current
+fade ownership and Widget theme boundary"; a theme change alone no longer requires a display rebuild. The common design
+is in `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. SMP remains deferred: no
+player/audio-source/library work is admitted by these foundations. Account setup is the same on every desktop (operator,
+16 Dec); only a browser is never started on the saver's own desktop (`Docs/Contracts.md`, "Winlogon URL handoff
+authority"). Both scoped retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
 
 Old generation loses admission before replacement gains authority; generation 0 is valid. GPU resources are
 created/used/destroyed by legal render/context owner. No `glFinish()`, `DwmFlush()`, GUI sleeps or nested event pumping

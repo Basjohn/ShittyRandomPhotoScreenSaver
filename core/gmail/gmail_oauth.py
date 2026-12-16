@@ -281,11 +281,9 @@ class GmailOAuthManager(QObject):
             return False
 
     def _open_browser(self, url: str) -> None:
-        import webbrowser
-        # new=1 opens a new browser window (not just a tab), which is
-        # critical for OAuth flows where the user must interact with
-        # the authorization page while the app stays visible.
-        webbrowser.open(url, new=1)
+        from core.windows.secure_url_launcher import open_url
+
+        open_url(url, prefer_direct=True, source="gmail_oauth")
         logger.debug("[GMAIL_OAUTH] Browser opened: %s", url)
 
     def _start_callback_server(self) -> None:

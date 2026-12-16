@@ -11,6 +11,42 @@ from core.steam.links import friend_message_target, store_target
 pytestmark = pytest.mark.usefixtures("windows_platform")
 
 
+@pytest.fixture(autouse=True)
+def on_the_users_desktop(monkeypatch):
+    from core.windows import secure_url_launcher
+
+    monkeypatch.setattr(secure_url_launcher, "is_interactive_user_desktop", lambda: True)
+
+
+@pytest.mark.parametrize("build", ["saver", "diagnostic", "dashboard"])
+@pytest.mark.parametrize("prefer_direct", [False, True], ids=["display_link", "settings_link"])
+def test_on_a_secure_desktop_every_build_hands_every_link_to_the_helper(monkeypatch, build, prefer_direct) -> None:
+    """16 Dec: the Diagnostic build, and any Settings link, opened a browser on the saver's own desktop (R-02's trap).
+    ``SESSIONNAME`` reads ``Console`` there, so only the desktop tells."""
+    from core.windows import secure_url_launcher as launcher
+
+    monkeypatch.setattr(launcher, "is_interactive_user_desktop", lambda: False)
+    monkeypatch.setattr(launcher, "is_dashboard_build", lambda: build == "dashboard")
+    monkeypatch.setattr(launcher, "is_diagnostic_build", lambda: build == "diagnostic")
+    monkeypatch.setattr(launcher.os, "getenv", lambda name, default="":
+                        "Console" if name == "SESSIONNAME" else default)
+    with patch.object(launcher.reddit_helper_bridge, "is_bridge_available", return_value=True), \
+         patch.object(launcher.reddit_helper_bridge, "enqueue_url", return_value=True) as queued, \
+         patch.object(launcher.reddit_helper_runtime, "ensure_helper_runtime", return_value=True), \
+         patch.object(launcher.QDesktopServices, "openUrl", return_value=True) as native, \
+         patch.object(launcher.webbrowser, "open") as browser:
+        assert launcher.open_url("https://example.com", prefer_direct=prefer_direct, source="x") is True
+        queued.assert_called_once_with("https://example.com", source="scr_click_x")      # it waits for the saver's exit
+        native.assert_not_called()
+        browser.assert_not_called()
+
+        # Control: the same Settings link on the user's desktop opens at once, as it always has.
+        monkeypatch.setattr(launcher, "is_interactive_user_desktop", lambda: True)
+        assert launcher.open_url("https://example.com", prefer_direct=True, source="x") is True
+        native.assert_called_once()
+        assert queued.call_count == 1
+
+
 @patch("core.windows.secure_url_launcher.reddit_helper_runtime.ensure_helper_runtime", return_value=True)
 @patch("core.windows.secure_url_launcher.reddit_helper_bridge")
 def test_open_url_uses_bridge_when_available(mock_bridge, _mock_ensure) -> None:

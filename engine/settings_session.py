@@ -311,24 +311,10 @@ _serial = 0
 
 
 def use_session_route(engine: ScreensaverEngine) -> bool:
-    """A live Dashboard or ordinary saver on the user desktop; Diagnostic keeps its existing route."""
-    try:
-        from core.build_profile import is_diagnostic_build
-        if is_diagnostic_build():
-            logger.info("[SETTINGS_SESSION] Session route refused: Diagnostic build; existing Settings route")
-            return False
-    except Exception:
-        logger.exception("[SETTINGS_SESSION] Session route refused: unreadable build flavour; existing Settings route")
-        return False
-    manager = getattr(engine, "display_manager", None)
-    if manager is None or not bool(getattr(engine, "_display_initialized", False)):
-        return False
-    from core.windows.desktop_context import is_interactive_user_desktop
-
-    if not is_interactive_user_desktop():
-        logger.info("[SETTINGS_SESSION] Session route refused: restricted or unknown desktop; existing Settings route")
-        return False
-    return True
+    """Every running display generation, in every build and on every desktop (Winlogon's and a secure saver's too): the
+    displays stay, paused, under Settings. Only a saver without one yet takes the stop-and-restart route."""
+    return (getattr(engine, "display_manager", None) is not None
+            and bool(getattr(engine, "_display_initialized", False)))
 
 
 def refocus_session(engine: ScreensaverEngine, *, target: str = "") -> bool:

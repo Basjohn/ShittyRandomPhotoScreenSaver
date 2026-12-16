@@ -150,9 +150,13 @@ saver desktop, regardless of whether the saver holds a SYSTEM or user token or W
 `core/feeds/magnet.py`, which the helper re-validates) in the existing ProgramData handoff and requests the canonical
 `SRPSS_RedditHelper` **interactive-only scheduled task** through `core/windows/reddit_helper_runtime.py`. **Successful
 queue admission owns handoff success and normal saver exit; helper heartbeat/task-wake confirmation must never gate
-teardown.** A missing/unwritable queue fails closed without falling through to Qt or `webbrowser` on Winlogon.
-Dashboard/diagnostic and explicitly interactive Settings links retain their separate direct route. Gmail authorization
-requested from the saver routes to interactive Settings rather than starting OAuth on the saver desktop.
+teardown.** A missing/unwritable queue fails closed without falling through to Qt or `webbrowser` on Winlogon. The
+Dashboard, the Diagnostic build and Settings links keep their separate direct route, except on a secure desktop: there
+every build and every link takes this hand-off. `secure_url_launcher.on_secure_desktop()` decides by the thread's
+desktop name, since `SESSIONNAME` can read `Console` there, and an unknown desktop counts as secure. Settings opens web
+pages only through `open_url`. The two sign-ins that must return to SRPSS's local callback page (Steam ID, Gmail OAuth)
+say so there instead of starting, because the hand-off opens the browser only after this process has gone. Gmail
+authorization requested from the saver routes to interactive Settings rather than starting OAuth on the saver desktop.
 
 The existing user-desktop helper consumes only admitted queue work, waits for the session ticket to clear **and**, for
 `scr_click_` or Winlogon/Services URL entries with a known sender PID, for that saver process to exit before calling
@@ -172,9 +176,9 @@ launch-authority record is `Docs/Historical_Bugs/R-02_Reddit_Helper_Link_Handoff
   source, audio consumer, QML scene, polling timer or preview renderer. The Layout tab's Arrange bucket is lazy (built
   when it opens). An open Arrange page measures widget sizes on detached family QML items (never a window or scene, no
   service).
-- Account entry/actions require `core.windows.desktop_context.is_interactive_user_desktop()`. Unknown desktop fails
-  closed. Shared account controllers validate before encrypted persistence and completions are page-lifetime fenced.
-  No secret belongs to generic wizard state, preview fixtures or logs; browser handoff ownership is unchanged.
+- Account entry and actions are the same on every desktop (operator, 16 Dec). Shared account controllers validate before
+  encrypted persistence and completions are page-lifetime fenced. No secret belongs to generic wizard state, preview
+  fixtures or logs; browser handoff ownership is unchanged.
 - Saving is explicit. Wizard pages write only `ui/onboarding/draft.py:SettingsDraft`, never the store; Finish or
   Keep Changes commits it, Discard restores the previewed theme. Only in-page save actions (Save to Slot, account
   Save & Test, Import Settings) write straight through.

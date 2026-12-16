@@ -481,20 +481,55 @@ def test_quick_start_writes_nothing_on_construction(qapp, settings, monkeypatch)
     page.deleteLater()
 
 
-def test_account_sections_fail_closed_without_importing_backends(qapp, settings, monkeypatch):
+class _SignedOutGmail:
+    is_initialized, is_authenticated, status_text = True, False, ""
+
+
+@pytest.mark.parametrize("secure_desktop", [False, True])
+def test_account_sections_are_the_same_on_every_desktop(qapp, settings, monkeypatch, secure_desktop):
+    """Operator, 16 Dec: no account restriction. Only the browser differs: it opens once the saver closes."""
     import ui.onboarding.setup_page as module
     import ui.onboarding.state as state
-    from PySide6.QtWidgets import QLineEdit
-    monkeypatch.setattr(state, "selected_setup_dependencies", lambda _settings: ("steam","gmail"))
-    monkeypatch.setattr(module, "is_interactive_user_desktop", lambda: False)
+    import ui.tabs.widgets_tab_steam as steam
+    from core.gmail import gmail_backend
+    from core.steam.credentials import SteamCredentialStorageStatus
+    from core.windows import secure_url_launcher
+    from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QToolButton
+    monkeypatch.setattr(state, "selected_setup_dependencies", lambda _settings: ("steam", "gmail"))
+    monkeypatch.setattr(state, "saved_account_states", lambda _settings: {"steam": False, "gmail": False})
+    monkeypatch.setattr(steam, "get_storage_status", lambda **_kwargs: SteamCredentialStorageStatus(True, False, ""))
+    monkeypatch.setattr(gmail_backend.GmailBackend, "instance", classmethod(lambda _cls: _SignedOutGmail()))
+    opened = []
+    monkeypatch.setattr(secure_url_launcher, "on_secure_desktop", lambda: secure_desktop)
+    monkeypatch.setattr(secure_url_launcher, "open_url", lambda url, **_kw: opened.append(url) or True)
     page = module.SetupPage(settings)
-    from PySide6.QtWidgets import QToolButton
-    for toggle in page.findChildren(QToolButton): toggle.setChecked(True)
-    # No account inputs on a non-interactive desktop (the Gmail sound path is not one).
-    assert not [field for field in page.findChildren(QLineEdit)
-                if field.echoMode() == QLineEdit.EchoMode.Password or "@" in field.placeholderText()]
-    assert page._manager is None
-    page.retire(); page.deleteLater()
+    try:
+        for toggle in page.findChildren(QToolButton):
+            toggle.setChecked(True)
+        buttons = {button.text(): button for button in page.findChildren(QPushButton)}
+        assert {"Connect ID", "Connect API Key", "Save && Test"} <= set(buttons)
+        assert [field for field in page.findChildren(QLineEdit) if field.echoMode() == QLineEdit.EchoMode.Password]
+        buttons["Create a Google App Password"].click()
+        assert opened == ["https://myaccount.google.com/apppasswords"]
+        texts = {label.text().casefold() for label in page.findChildren(QLabel)}
+        assert (secure_url_launcher.LINK_OPENS_AFTER_SAVER.casefold() in texts) is secure_desktop
+    finally:
+        page.retire(); page.deleteLater()
+
+
+@pytest.mark.parametrize("secure_desktop", [False, True])
+def test_a_sign_in_that_must_return_to_srpss_says_so_where_it_could_never_finish(qapp, monkeypatch, secure_desktop):
+    """The hand-off opens the browser only after this process has gone, and its callback page with it."""
+    import ui.tabs.widgets_tab_steam as steam
+    from PySide6.QtWidgets import QWidget
+    tab, started, said = QWidget(), [], []
+    monkeypatch.setattr(steam, "on_secure_desktop", lambda: secure_desktop)
+    monkeypatch.setattr(steam, "_set_connection_status", lambda _tab, text, **_kw: said.append(text))
+    monkeypatch.setattr(steam, "StyledPopup", lambda *a, **kw: started.append("popup") or type(
+        "P", (), {"exec": lambda self: 0, "result_value": "cancel"})())
+    steam._on_steam_connect_id(tab)
+    assert (started, said) == (([], [steam.SIGN_IN_NEEDS_USER_DESKTOP]) if secure_desktop else (["popup"], []))
+    tab.deleteLater()
 
 
 def test_retired_setup_page_drops_gmail_verification_completion(qapp, settings, monkeypatch):
@@ -678,7 +713,6 @@ def test_widget_setup_shows_saved_steam_connection_through_the_settings_flow(qap
     from core.steam.credentials import SteamCredentialStorageStatus
     monkeypatch.setattr(state, "selected_setup_dependencies", lambda _settings: ("steam",))
     monkeypatch.setattr(state, "saved_account_states", lambda _settings: {"steam": True, "gmail": False})
-    monkeypatch.setattr(module, "is_interactive_user_desktop", lambda: True)
     monkeypatch.setattr(steam, "get_storage_status", lambda **_kwargs: SteamCredentialStorageStatus(True, True, "Saved."))
     page = module.SetupPage(settings)
     try:
@@ -704,7 +738,8 @@ def test_widget_setup_gmail_bucket_offers_the_notification_sound(qapp, settings,
     from PySide6.QtWidgets import QCheckBox, QPushButton, QToolButton
     monkeypatch.setattr(state, "selected_setup_dependencies", lambda _settings: ("gmail",))
     monkeypatch.setattr(state, "saved_account_states", lambda _settings: {"steam": False, "gmail": False})
-    monkeypatch.setattr(module, "is_interactive_user_desktop", lambda: False)  # sound needs no account
+    from core.gmail import gmail_backend
+    monkeypatch.setattr(gmail_backend.GmailBackend, "instance", classmethod(lambda _cls: _SignedOutGmail()))
     played = []
     import core.audio.notification_sound as sound
     monkeypatch.setattr(sound.NotificationSoundPlayer, "instance", classmethod(lambda _cls: type("P", (), {

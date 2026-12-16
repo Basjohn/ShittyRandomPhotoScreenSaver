@@ -407,7 +407,7 @@ displays off and monitor changes are three mechanisms that do not know of each o
 | O1: Settings over a pause leaves PAUSED up and no Visualizer | C2 (the missing Visualizer), C6 (the resume) | Settings takes the pause over |
 | O2: clicks pass through PAUSED | C5 (one input guard) | the dim takes the input |
 | O3a: a display loss ends the frozen saver on black | C1 (fewer rebuilds, fewer chances) | the timer that is never uncounted |
-| O3b: Settings over the frozen saver is black | none | the old Settings route |
+| O3b: Settings over the frozen saver is black | none | nothing: fixed 16 Dec (R-291) |
 
 ### 8A. The lead's findings (first)
 
@@ -506,15 +506,12 @@ displays off and monitor changes are three mechanisms that do not know of each o
   stagger (`image_pipeline._defer_next_source_batch`, from the image worker's response thread), as a photo change had
   just finished. The grace timer carries no generation and is not it. C1 makes the rebuild rarer; it does not cure this.
   Fix: a rejected creation settles its handle, releases its payload and gives its count back; the timeout line names the
-  owner of what it waited for. Same exit as R-169, R-175 and R-178, a different cause: a new R record. Tests: the four
-  orders of call and retirement; a real barrier that completes with a worker's call queued at the teardown; the control
-  fails on today's code.
-- [ ] **O3b. Settings over the frozen saver is black, not PAUSED.** The frozen run logged "Session route refused:
-  Diagnostic build; existing Settings route": that route destroys every display before it builds the dialog. a. The
-  Diagnostic build takes the session route. b. The log names the desktop the saver runs on. c. The saver's own
-  restricted desktop takes it too, with the account, browser and credential gates still keyed on
-  `is_interactive_user_desktop`. This replaces the operator's 5 Dec scope (Diagnostic "does not need this", Winlogon
-  "can stay as a rebuild"). Docs first: `Spec.md` (Settings route), `Docs/Contracts.md`, the route table in
-  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. Tests: the selector for each build and desktop name; the gates
-  refuse on a restricted desktop with the session open. The real Winlogon run is the operator's: a Watchlist entry.
-- [ ] **Audit B (Sonnet High): O1 to O3b**, then one frozen Diagnostic build through GitHub for the operator.
+  owner of what it waited for. Same exit as R-169, R-175 and R-178, a different cause: a new R record. Tests: a
+  two-display run on the private desktop (`d1_run.py --private-desktop`); the four orders of call and retirement; a real
+  barrier that completes with a worker's call queued at the teardown; the control fails on today's code.
+- [ ] **O4. Settings opens folders with Explorer on the saver's own desktop.** "Open Logs Folder", "Open Settings
+  Folder" and Gmail's "Open App Data" start Explorer where the saver runs; on a secure desktop that is R-02's shape,
+  unproven. The links beside them already take the hand-off (R-291). First find out where Explorer opens from a private
+  desktop; asking the user's own Explorer to open the folder worked there for a hidden command (R-02, 16 Dec).
+- [ ] **Audit B (Sonnet High): O1 to O4** and R-291's change, then one frozen Diagnostic build through GitHub for the
+      operator.

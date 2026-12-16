@@ -70,6 +70,7 @@ if not importing_parents_main(__name__):
         is_diagnostic_build,
     )
     from core.source_head import log_source_head
+    from core.windows.desktop_context import desktop_name
     from core.settings.settings_manager import SettingsManager
     from core.settings.persistence import (
         flush_and_close_settings_persistence,
@@ -1157,12 +1158,13 @@ def main(*, entrypoint: str = "main"):
     else:
         entrypoint_name = "main"
     logger.info(
-        "[STARTUP] entrypoint=%s mode=%s frozen=%s executable=%s build_flavour=%s",
+        "[STARTUP] entrypoint=%s mode=%s frozen=%s executable=%s build_flavour=%s desktop=%s",
         entrypoint_name,
         mode.value,
         _is_frozen_build(),
         Path(getattr(sys, "executable", "") or "").name or "<unknown>",
         get_build_flavour(),
+        desktop_name(),
     )
     if diagnostic_record is not None:
         diagnostic_record(

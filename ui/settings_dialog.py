@@ -34,6 +34,7 @@ from core.settings.visualizer_preset_transfer import (
     import_visualizer_presets_folder,
 )
 from core.animation import AnimationManager
+from core.windows.secure_url_launcher import open_url
 from ui.settings_tabs import (
     SettingsProfile,
     settings_tab_descriptor,
@@ -2592,7 +2593,8 @@ class SettingsDialog(QDialog):
         
         # GitHub link
         github_action = menu.addAction("GitHub Repository")
-        github_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl("https://github.com/Basjohn/ShittyRandomPhotoScreenSaver")))
+        github_action.triggered.connect(lambda: open_url(
+            "https://github.com/Basjohn/ShittyRandomPhotoScreenSaver", prefer_direct=True, source="settings_menu"))
         
         # Show menu below the button
         btn = self.more_options_btn

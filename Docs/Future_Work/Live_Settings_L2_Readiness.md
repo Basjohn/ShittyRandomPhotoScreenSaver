@@ -10,14 +10,15 @@ into new work.
 
 ## Current route inventory (6 Dec, source audit)
 
-This table records source admission and nested-route ownership; it does not establish physical acceptance. Runtime requests enter
-`engine.engine_handlers.request_settings_requested`, carrying generation and manager identity to a later GUI turn.
+This table records source admission and nested-route ownership; it does not establish physical acceptance. Runtime
+requests enter `engine.engine_handlers.request_settings_requested`, carrying generation and manager identity to a later
+GUI turn.
 
 | Route | Current owner and behavior | Remaining proof or gap |
 |---|---|---|
-| Dashboard RUN (`main_dashboard.py`, explicit `/s` or default) | `use_session_route` selects the asynchronous session when a manager and initialized display exist and the canonical desktop authority confirms the interactive desktop. Opening parks the Visualizer and keeps display windows. Close keeps supported changes or uses the existing labelled rebuild. | Restricted/unknown names select the existing legacy handler in focused tests. Physical desktop switching is not claimed. |
-| Standard interactive `/s` (`main.py`) | Shares Dashboard's asynchronous session through the existing selector when the display is initialized and the canonical desktop authority confirms the interactive desktop. Diagnostic build identity excludes either entry point. | Hidden focused tests prove shared queued admission, retained open/close, show failure and exclusion cases. Native focus, physical desktop switching and frozen acceptance remain open. |
-| Diagnostic (`main_diagnostic.py`) | Diagnostic build activation calls the standard entry point; source Settings profile detection recognizes Screensaver/Dashboard, not a separate Diagnostic settings profile. Ordinary diagnostic launch defaults to RUN. | Retain the standard legacy route; do not invent a profile or promote it. |
+| Dashboard RUN (`main_dashboard.py`, explicit `/s` or default) | `use_session_route` selects the asynchronous session when a manager and initialized display exist, on every desktop (16 Dec, R-291). Opening parks the Visualizer and keeps display windows. Close keeps supported changes or uses the existing labelled rebuild. | Every desktop name selects the session in focused tests. Physical desktop switching is not claimed. |
+| Standard interactive `/s` (`main.py`) | Shares Dashboard's asynchronous session through the existing selector when the display is initialized, on every desktop (16 Dec). | Hidden focused tests prove shared queued admission, retained open/close and show failure; a private-desktop run proves open, PAUSED, close and the Visualizer's return on two displays (R-291). Native focus, physical desktop switching and frozen acceptance remain open. |
+| Diagnostic (`main_diagnostic.py`) | Diagnostic build activation calls the standard entry point; source Settings profile detection recognizes Screensaver/Dashboard, not a separate Diagnostic settings profile. Ordinary diagnostic launch defaults to RUN. | Takes the same session as the standard saver (operator, 16 Dec; R-291); it has no profile of its own. |
 | CONFIG `/c` | `main.run_config_session` constructs Settings without an engine/display generation and runs the application's event loop. Finish & Run deletes the dialog then enters RUN. | Verify session-only Revert visibility and store semantics without a runtime. |
 | PREVIEW `/p <hwnd>` | `main.py` logs that preview is unimplemented and shows no window. | No Settings route exists to promote; preview implementation remains outside this work. |
 | Missing-sources onboarding during RUN launch | `main._run_missing_sources_onboarding` opens Settings before the engine's normal launch; close returns to that launch. | Separate from a Settings session over an existing display generation. |
@@ -25,9 +26,9 @@ This table records source admission and nested-route ownership; it does not esta
 | Visualizer Studios | `open_mode_studio` owns one active `StudioController`; `WindowPresence` retains the originating Settings QWidget. Concealment starts on `_on_presented`; restoration follows surface retirement. Mode switching keeps Settings concealed. | `test_settings_session_studio_composition_l5.py` composes the real controller/presence/surface with the asynchronous session: three close paths and Studio-to-Studio retain the same OPEN session and parked runtime. First-frame signals and native calls are simulated; no pixel/focus acceptance is claimed. |
 | Guided Setup / Quick Start / Arrange | Quick Start calls `run_guided_setup`; the wizard replaces the shell inside the same Settings dialog. Entry resolves the Layout Arrange draft and widget-route prompt first. `ArrangePage` owns explicit save. | `test_settings_session_editor_composition_l5.py` composes real runtime Edit cancellation, Layout Arrange Stay/Discard and the wizard's Arrange draft. Only one editor owns a draft; same session and runtime retained. Hidden two-display fixture, then one physical identity for Arrange inventory. |
 
-The selector uses canonical Diagnostic build identity, runtime readiness and the interactive-desktop authority; it does not create a separate saver session.
-Restricted-desktop policy remains binding. `tests/test_settings_session_l1.py` drives the handler and canonical
-desktop predicate with Default, Winlogon and unknown-name fakes; this does not establish physical lock/unlock behavior.
+The selector asks only for runtime readiness. `tests/test_settings_session_l1.py` drives the handler for every build
+with Default, Winlogon and unknown desktop names; `tools/d1_run.py --private-desktop` drives the real saver there.
+Neither establishes physical lock/unlock behavior.
 
 ## Interactive saver admission proof (6 Dec)
 
@@ -46,13 +47,13 @@ not an unrestricted `widgets` root admission. The close-time GEOMETRY group cove
 map, descriptor-owned position/monitor/margin leaves and per-instance monitor bindings. Restore metadata is dialog-only.
 Unknown roots and section leaves remain refused. Geometry stays held while Settings is open and commits once at close.
 
-`DisplayManager.apply_live_geometry` reconciles changed display assignments through the existing family admission
-owner, hydrates canonical CUSTOM payloads and refreshes the existing presenter geometry bindings. This preserves
-size subscriptions and reuses the authored stacking owner. Removing a prior CUSTOM entry restores its authored
-payload, including Clock font, through canonical projection. Unavailable routes retire only affected owners and
-return through existing local admission, including post-unpark Visualizer completion. The Visualizer uses its committed-profile resolver and
-existing route/transfer owner, retaining its controller and engine for ordinary geometry. No new layout owner,
-observer, timer or native implementation is introduced. A named owner refusal uses the existing logged recovery;
+`DisplayManager.apply_live_geometry` reconciles changed display assignments through the existing family admission owner,
+hydrates canonical CUSTOM payloads and refreshes the existing presenter geometry bindings. This preserves size
+subscriptions and reuses the authored stacking owner. Removing a prior CUSTOM entry restores its authored payload,
+including Clock font, through canonical projection. Unavailable routes retire only affected owners and return through
+existing local admission, including post-unpark Visualizer completion. The Visualizer uses its committed-profile
+resolver and existing route/transfer owner, retaining its controller and engine for ordinary geometry. No new layout
+owner, observer, timer or native implementation is introduced. A named owner refusal uses the existing logged recovery;
 geometry alone is not a rebuild justification.
 
 The real Arrange Apply regression rebuilt before this change. The final focused geometry/classifier/live-edit/manager
@@ -102,27 +103,28 @@ When an edit reaches the store:
 | Guided Setup | only at Keep/Finish, through `SettingsDraft.commit` | `ui/onboarding/draft.py:157-172` |
 | Close | tab flush then `settings.flush(timeout=2.0)` | `ui/settings_dialog.py:1864-1895` |
 
-PROVED. Every `SettingsManager.set` ends in `self._settings.sync()` (`core/settings/settings_manager.py:1335`), which admits the
-revision to the ordered writer and returns (`core/settings/json_store.py:293-299`). So an edit is durable within about 200 ms
-plus the writer's latency; close only waits for the last revision.
+PROVED. Every `SettingsManager.set` ends in `self._settings.sync()` (`core/settings/settings_manager.py:1335`), which
+admits the revision to the ordered writer and returns (`core/settings/json_store.py:293-299`). So an edit is durable
+within about 200 ms plus the writer's latency; close only waits for the last revision.
 
-`SettingsUndo` (`ui/settings_undo.py`): memory only, 30 gestures, one deque per dialog (`:23, 48`). It records user gestures
-of sliders and visual editors, `(owner widget, before, after, apply)` (`:27-32, 70-75`), and only for controls that call
-`record_edit` or `gesture_event`: `ui/widgets/visual_controls.py`, `ui/tabs/shared_styles.py`, `ui/tabs/transitions_tab.py`,
-`ui/styled_popup.py`. Undo calls the control's `apply(before)`, "the same way a user edit would" (`:8-9`), so it goes through the
-page's normal save and the store's normal path (coalesced 200 ms on the Widgets and Visualizers tabs). An edit whose owner
-widget died (page rebuilt) is silently dropped (`:86-87`). It is not a restore point: it knows nothing of theme clicks
-(themes_tab does not record), preset files, Arrange, or Studio commits. PROVED.
-
-Crash mid-session: whatever the writer already took stays, with no copy of the pre-session values anywhere. Edits older than
-about 200 ms are on disk; a visual preview is not distinguishable from a Save. Preset files written by Studio or Save Preset As
-are atomic and immediate (`core/settings/visualizer_preset_file.py:298-312, 339-378`). The process-local Settings and Widget
-theme projections are not persisted and are re-derived from the store at the next start (`ui/settings_dialog.py:639-655`).
+`SettingsUndo` (`ui/settings_undo.py`): memory only, 30 gestures, one deque per dialog (`:23, 48`). It records user
+gestures of sliders and visual editors, `(owner widget, before, after, apply)` (`:27-32, 70-75`), and only for controls
+that call `record_edit` or `gesture_event`: `ui/widgets/visual_controls.py`, `ui/tabs/shared_styles.py`,
+`ui/tabs/transitions_tab.py`, `ui/styled_popup.py`. Undo calls the control's `apply(before)`, "the same way a user edit
+would" (`:8-9`), so it goes through the page's normal save and the store's normal path (coalesced 200 ms on the Widgets
+and Visualizers tabs). An edit whose owner widget died (page rebuilt) is silently dropped (`:86-87`). It is not a
+restore point: it knows nothing of theme clicks (themes_tab does not record), preset files, Arrange, or Studio commits.
 PROVED.
 
+Crash mid-session: whatever the writer already took stays, with no copy of the pre-session values anywhere. Edits older
+than about 200 ms are on disk; a visual preview is not distinguishable from a Save. Preset files written by Studio or
+Save Preset As are atomic and immediate (`core/settings/visualizer_preset_file.py:298-312, 339-378`). The process-local
+Settings and Widget theme projections are not persisted and are re-derived from the store at the next start
+(`ui/settings_dialog.py:639-655`). PROVED.
+
 A precedent exists: Guided Setup is a draft over the store with `discard()` that also restores both active themes
-(`ui/onboarding/draft.py:8, 174-181`). It is a get/set view, not a journal, and it blocks `set_*`, reset, import and flush
-(`:17, 183-186`).
+(`ui/onboarding/draft.py:8, 174-181`). It is a get/set view, not a journal, and it blocks `set_*`, reset, import and
+flush (`:17, 183-186`).
 
 ## 2. Appearance keys, consumers, read time, existing live entries
 
@@ -146,18 +148,18 @@ Canonical names are leaves of `core/settings/default_settings.py`; family keys r
 | Visualizer common | `enabled`, `monitor`, `position`, `visualizers_enabled`, `expanded_display_requested` | L0 sec. 2 | on notice for overlay and expanded keys, else per generation | partial, as above |
 
 Other routes you named. Edit and Arrange: apply geometry and enable state only (`commit_custom_session`,
-`rendering/custom_layout_commit.py:246-308`), never appearance; PROVED by reading both callers (sec. 9). Theme Studio preview:
-no code exists (L0 `:143`; `ui/studio/theme.py` only derives Studio chrome from the Settings theme, `:1-12`). Visualizer Studio
-preview: its own evaluator and surface; it writes the store through `tab._save_settings_now()` (`ui/studio/settings_link.py:165`)
-and never feeds the running display. Preset crossfade: sec. 4. `_on_settings_changed` (`screensaver_engine.py:2457`): only
-timing, display mode, shuffle, sources and the expanded-display style (L0 sec. 3).
+`rendering/custom_layout_commit.py:246-308`), never appearance; PROVED by reading both callers (sec. 9). Theme Studio
+preview: no code exists (L0 `:143`; `ui/studio/theme.py` only derives Studio chrome from the Settings theme, `:1-12`).
+Visualizer Studio preview: its own evaluator and surface; it writes the store through `tab._save_settings_now()`
+(`ui/studio/settings_link.py:165`) and never feeds the running display. Preset crossfade: sec. 4. `_on_settings_changed`
+(`screensaver_engine.py:2457`): only timing, display mode, shuffle, sources and the expanded-display style (L0 sec. 3).
 
 ## 3. Smallest owner-scoped apply per group with no live entry
 
-Common frame (the lead's rulings): the bind-once guard (`family_binder.py:296-297`, `display_presenter.py:187-274`) stays;
-a live apply is therefore a presentation-side call that builds the same config the adapter builds at `bind`, from a NEW
-immutable widgets snapshot, and hands it to an existing presentation method. Today `_widgets_config_snapshot` is taken once
-(`display_manager.py:3259-3262`, L0) and `bind_families` closes over it for every geometry resolver
+Common frame (the lead's rulings): the bind-once guard (`family_binder.py:296-297`, `display_presenter.py:187-274`)
+stays; a live apply is therefore a presentation-side call that builds the same config the adapter builds at `bind`, from
+a NEW immutable widgets snapshot, and hands it to an existing presentation method. Today `_widgets_config_snapshot` is
+taken once (`display_manager.py:3259-3262`, L0) and `bind_families` closes over it for every geometry resolver
 (`display_manager.py:4697-4720`), so the replacement has to swap that attribute and the resolvers that read it.
 
 | Group | What the apply touches | Risk |
@@ -172,28 +174,29 @@ immutable widgets snapshot, and hands it to an existing presentation method. Tod
 ## 4. The parked Visualizer
 
 While parked (then `set_settings_session_park(True)`; since step 13.3 the pause owner's `settings_session` reason,
-`DisplayManager.apply_pause_state`, `engine/pause_owner.py`) the logical side, capture
-and tick stop and the last frame stays. At unpark `_apply_park(True)` (`quick_display_visualizer_owner.py:452-483`) only calls
-`unpark_logical_side` or the worker power edge. It reads no store key, so nothing carries a per-mode edit today. PROVED.
+`DisplayManager.apply_pause_state`, `engine/pause_owner.py`) the logical side, capture and tick stop and the last frame
+stays. At unpark `_apply_park(True)` (`quick_display_visualizer_owner.py:452-483`) only calls `unpark_logical_side` or
+the worker power edge. It reads no store key, so nothing carries a per-mode edit today. PROVED.
 
 Carrier under the lead's ruling: the owner's same-mode activation. `request_preset_change(target_mode, settings_model,
 resolved_activation, technical_cache, logical_kwargs, presentation_kwargs)` (`:2053-2075`) goes to
 `_request_visualizer_activation` (`:2077-2146`), which requires `_started`, `target == current mode` and
-`_mode_transition_phase == "idle"` (`:2091, 2104-2112`), then fades out, commits hidden in `_activate_pending_mode` (`:2148`) with
-one worker transaction, and fades in. Its only caller builds its target from the next preset in the cycle
+`_mode_transition_phase == "idle"` (`:2091, 2104-2112`), then fades out, commits hidden in `_activate_pending_mode`
+(`:2148`) with one worker transaction, and fades in. Its only caller builds its target from the next preset in the cycle
 (`display_manager.py:2126-2165`); for a reactivation of the stored state the caller would use
 `settings.resolve_visualizer_mode_activation(mode)` (`settings_manager.py:1619-1645`), then `asdict(model)`,
-`_visualizer_presentation_kwargs` (`display_manager.py:2180-2188`) and `build_technical_cache`, all of which exist. Leave
-`on_complete` unset: the existing one persists (`_complete_quick_visualizer_preset_change`, `display_manager.py:2200+`).
-The transition always fades (`:2123-2127`); "fade only where it would visibly jump" has no switch today. The fade's clock
-and phase gates test `_display_power_on` (`:2829, 2897, 2945, 3033, 3056`), so the request must be issued after the unpark;
-whether a request issued while parked would stall is SUSPECTED.
+`_visualizer_presentation_kwargs` (`display_manager.py:2180-2188`) and `build_technical_cache`, all of which exist.
+Leave `on_complete` unset: the existing one persists (`_complete_quick_visualizer_preset_change`,
+`display_manager.py:2200+`). The transition always fades (`:2123-2127`); "fade only where it would visibly jump" has no
+switch today. The fade's clock and phase gates test `_display_power_on` (`:2829, 2897, 2945, 3033, 3056`), so the
+request must be issued after the unpark; whether a request issued while parked would stall is SUSPECTED.
 
-The worker keeps its own copy: `ACTIVATION_KEYS = ("settings_model", "resolved_activation", "technical_cache", "logical_kwargs",
-"presentation_kwargs")` (`widgets/spotify_visualizer/engine_worker_link.py:85`) is sent at `VIS_CONFIGURE` (`:508, 537-543`) and at
-`VIS_SET_MODE`, documented as "the same mode as a preset / settings re-activation" (`:686-692`). `settings_model` is the whole
-model, so common and audio keys travel with it; the main side also keeps a deep copy (`runtime_controller.py:270-278`, L0).
-Only a reactivation refreshes the worker. PROVED.
+The worker keeps its own copy:
+`ACTIVATION_KEYS = ("settings_model", "resolved_activation", "technical_cache", "logical_kwargs",
+"presentation_kwargs")` (`widgets/spotify_visualizer/engine_worker_link.py:85`) is sent at `VIS_CONFIGURE` (`:508,
+537-543`) and at `VIS_SET_MODE`, documented as "the same mode as a preset / settings re-activation" (`:686-692`).
+`settings_model` is the whole model, so common and audio keys travel with it; the main side also keeps a deep copy
+(`runtime_controller.py:270-278`, L0). Only a reactivation refreshes the worker. PROVED.
 
 ## 5. State outside the store touched by an appearance edit
 
@@ -207,145 +210,162 @@ Only a reactivation refreshes the worker. PROVED.
 | Visualizer preset files | Save Preset As, patch save, import (`visualizer_preset_file.py:298-378`, `visualizer_preset_transfer.py:53, 140`) | file | no, same reason; the Plan forbids touching authored files for tests (`Plan sec. 4 Configuration`) |
 | Studio commits | `tab._save_settings_now()` (`settings_link.py:165`) | store | yes, by key |
 
-There is no unsaved "browse" of a theme: every click persists. A browse that returns to the start still leaves two "active Widget
-theme changed" notes (each change notes, `widget_theme_active.py:67-68`), so `decide_close` rebuilds although the net change is
-nil (sec. 8, D3). A browse with nothing saved exists only inside Guided Setup, through `SettingsDraft` (`draft.py:42-48, 174-181`).
+There is no unsaved "browse" of a theme: every click persists. A browse that returns to the start still leaves two
+"active Widget theme changed" notes (each change notes, `widget_theme_active.py:67-68`), so `decide_close` rebuilds
+although the net change is nil (sec. 8, D3). A browse with nothing saved exists only inside Guided Setup, through
+`SettingsDraft` (`draft.py:42-48, 174-181`).
 
 ## 6. Studio from Settings today
 
-- Launch: `open_mode_studio(tab, mode_id, ...)` (`ui/studio/settings_link.py:635-735`). Callers: the Visualizers tab mode button
-  (`ui/tabs/media/spec_mode_builder.py:122`) and the runtime handoff `SettingsDialog.open_initial_studio` (`settings_dialog.py:1742-1757`),
-  scheduled by the session at `settings_session.py:257-258`. A repeat call raises the one active Studio (`settings_link.py:641-644`).
-- No nested `exec()` for the Studio itself: `controller.open()` returns at once with state "opening", Settings stays visible until
-  the first presented frame (`ui/studio/controller.py:1639-1651`). The surface is an application-modal QWindow owned by the display
-  window (`ui/studio/surface.py:296-301`). PROVED.
-- Nested loops that remain: the "Studio Unavailable" popup `StyledPopup(...).exec()` (`settings_link.py:721`), a popup at `:604`, and
-  `surface.pump` calls `app.processEvents()` twice per frame (`surface.py:526-536`; it is a pump used by the Studio's own drive, not
-  by Settings).
-- Conceal: `WindowPresence(dialog, capture_view, restore_view, refresh)` (`settings_link.py:654-658`), natively hides the dialog
-  (`presence.py:1-30`, `conceal :354`, `reveal :371`, `bring_forward :442`). Its docstring is written for `exec()` ("Qt keeps the
-  modal loop untouched", `:1-12`); under an asynchronous `show()` the native hide itself does not end a loop, but nothing here has
-  been run (SUSPECTED fine). A hidden dialog emits no `finished`, so the session stays OPEN while concealed (sec. 9 reasoning).
+- Launch: `open_mode_studio(tab, mode_id, ...)` (`ui/studio/settings_link.py:635-735`). Callers: the Visualizers tab
+  mode button (`ui/tabs/media/spec_mode_builder.py:122`) and the runtime handoff `SettingsDialog.open_initial_studio`
+  (`settings_dialog.py:1742-1757`), scheduled by the session at `settings_session.py:257-258`. A repeat call raises the
+  one active Studio (`settings_link.py:641-644`).
+- No nested `exec()` for the Studio itself: `controller.open()` returns at once with state "opening", Settings stays
+  visible until the first presented frame (`ui/studio/controller.py:1639-1651`). The surface is an application-modal
+  QWindow owned by the display window (`ui/studio/surface.py:296-301`). PROVED.
+- Nested loops that remain: the "Studio Unavailable" popup `StyledPopup(...).exec()` (`settings_link.py:721`), a popup
+  at `:604`, and `surface.pump` calls `app.processEvents()` twice per frame (`surface.py:526-536`; it is a pump used by
+  the Studio's own drive, not by Settings).
+- Conceal: `WindowPresence(dialog, capture_view, restore_view, refresh)` (`settings_link.py:654-658`), natively hides
+  the dialog (`presence.py:1-30`, `conceal :354`, `reveal :371`, `bring_forward :442`). Its docstring is written for
+  `exec()` ("Qt keeps the modal loop untouched", `:1-12`); under an asynchronous `show()` the native hide itself does
+  not end a loop, but nothing here has been run (SUSPECTED fine). A hidden dialog emits no `finished`, so the session
+  stays OPEN while concealed (sec. 9 reasoning).
 - Teardown wiring: `dialog.destroyed` to `close_for_settings_gone` (`settings_link.py:727-730`) and `app.aboutToQuit` to
   `close_for_quit` (`:732-733`); both are disconnected in `finished` (`:698-713`).
 - What an asynchronous session must give it (Plan sec. 4 rules 1-4): the session must not enter CLOSING while concealed;
-  the Studio's writes arrive through the store and are observed as `widgets.*` keys (so they count as runtime changes at close);
-  preset-file writes arrive as "outside store" notes; the Visualizer stays parked (the Studio evaluates on its own recorded inputs).
+  the Studio's writes arrive through the store and are observed as `widgets.*` keys (so they count as runtime changes at
+  close); preset-file writes arrive as "outside store" notes; the Visualizer stays parked (the Studio evaluates on its
+  own recorded inputs).
 - Theme Studio: no code in the repo (L0 `:143`); `Docs/Contracts.md:9` only names it. `ui/studio/theme.py` is not it.
 
 ## 7. What a revert journal needs from the store
 
 Choke point: PROVED single. Every mutation of the stored state calls `JsonSettingsStore._record_change_locked`
-(`json_store.py:426-438`): `setValue` (`:507-530`), `remove` (`:551-555`), `clear` (`:557-560`), `replace_all` (`:570-578`), and
-the load as a sentinel (`:162`). It runs observers (`:417-432`) under the store lock with exact keys, "also for writes that publish
-no notice (`emit_change=False`)" (`:470-474`). `SettingsManager.observe_store_changes` (`settings_manager.py:1528-1533`) is the
-session's hook (`settings_session.py:179`). `emit_change=False` therefore bypasses `settings_changed` and handlers
-(`settings_manager.py:1341, 2408`) but never the observer. PROVED.
+(`json_store.py:426-438`): `setValue` (`:507-530`), `remove` (`:551-555`), `clear` (`:557-560`), `replace_all`
+(`:570-578`), and the load as a sentinel (`:162`). It runs observers (`:417-432`) under the store lock with exact keys,
+"also for writes that publish no notice (`emit_change=False`)" (`:470-474`). `SettingsManager.observe_store_changes`
+(`settings_manager.py:1528-1533`) is the session's hook (`settings_session.py:179`). `emit_change=False` therefore
+bypasses `settings_changed` and handlers (`settings_manager.py:1341, 2408`) but never the observer. PROVED.
 
 Gaps for a journal:
-1. The observer gets keys only. The old value exists at the write (`setValue :526`, `remove :554`, `clear :559`) but is not passed.
-   The observer contract forbids store calls, Qt and logging (`:471-474`), so the old values must be handed in by the store, or
-   captured by an observer-time `peek` that is not allowed. A "value when the session began" is exactly the first old value per key.
-2. Granularity: a root write is reported as exact differing leaves (`state_change_keys`, `:529, 532-536`, `_differing_keys :580-588`),
-   which is what the session already relies on. Whole-root writers: `set("widgets", ...)` (`settings_manager.py:1318-1320`, Widgets,
-   Visualizers, Arrange, Edit, Studio), `set_spotify_visualizer_settings` (`:1647-1674`), `replace_visualizer_runtime_preset_state`
-   (`:1354`, also the Custom-presets root), `reset_visualizers_to_defaults` (`:1676-1697`), `import_from_sst` (`:2508`),
-   `reset_to_defaults`. How `state_change_keys` treats list values (`layout_slots`, favourites) was not read: SUSPECTED coarse.
-3. `load()` replaces the whole state and reports `STORE_RELOADED` with no keys (`json_store.py:162`, `session_changes.py:22`); a
-   journal cannot revert it by key, and `load` inside an open set raises (`:142-145`).
-4. Batches: `change_set` (`settings_manager.py:1540-1568`, `json_store.py:441-461`) delivers notices after commit, but observers
-   fire per write at write time (`json_store.py:432`), so the key set is complete either way.
-5. Other writers during a session are indistinguishable from the dialog: display-side writes (`display_manager.py:2242, 3043, 3095, 4411`,
-   `custom_layout_owner.py:987, 1137, 1274`), `ensure_display_monitor_bindings` and `ensure_widget_monitor_bindings`
-   (`settings_manager.py:2447-2490`), run on topology changes (replayed after the session, `settings_session.py:338-344`).
-   A Cancel that restores every changed key would also undo those. SUSPECTED rare because the dialog is application modal.
-6. Derived writes: `display.show_on_monitors` writes its bindings too (`settings_manager.py:1307-1315`), so a journal by key must
-   include the derived key.
+1. The observer gets keys only. The old value exists at the write (`setValue :526`, `remove :554`, `clear :559`) but is
+   not passed. The observer contract forbids store calls, Qt and logging (`:471-474`), so the old values must be handed
+   in by the store, or captured by an observer-time `peek` that is not allowed. A "value when the session began" is
+   exactly the first old value per key.
+2. Granularity: a root write is reported as exact differing leaves (`state_change_keys`, `:529, 532-536`,
+   `_differing_keys :580-588`), which is what the session already relies on. Whole-root writers: `set("widgets", ...)`
+   (`settings_manager.py:1318-1320`, Widgets, Visualizers, Arrange, Edit, Studio), `set_spotify_visualizer_settings`
+   (`:1647-1674`), `replace_visualizer_runtime_preset_state` (`:1354`, also the Custom-presets root),
+   `reset_visualizers_to_defaults` (`:1676-1697`), `import_from_sst` (`:2508`), `reset_to_defaults`. How
+   `state_change_keys` treats list values (`layout_slots`, favourites) was not read: SUSPECTED coarse.
+3. `load()` replaces the whole state and reports `STORE_RELOADED` with no keys (`json_store.py:162`,
+   `session_changes.py:22`); a journal cannot revert it by key, and `load` inside an open set raises (`:142-145`).
+4. Batches: `change_set` (`settings_manager.py:1540-1568`, `json_store.py:441-461`) delivers notices after commit, but
+   observers fire per write at write time (`json_store.py:432`), so the key set is complete either way.
+5. Other writers during a session are indistinguishable from the dialog: display-side writes
+   (`display_manager.py:2242, 3043, 3095, 4411`, `custom_layout_owner.py:987, 1137, 1274`),
+   `ensure_display_monitor_bindings` and `ensure_widget_monitor_bindings` (`settings_manager.py:2447-2490`), run on
+   topology changes (replayed after the session, `settings_session.py:338-344`). A Cancel that restores every changed
+   key would also undo those. SUSPECTED rare because the dialog is application modal.
+6. Derived writes: `display.show_on_monitors` writes its bindings too (`settings_manager.py:1307-1315`), so a journal by
+   key must include the derived key.
 
 ## 8. Defects and hazards seen (cited, not fixed)
 
 - D1 (over-rebuild, PROVED). `widgets.global.settings_opacity_adjust` is read only by the Settings window
-  (`settings_dialog.py:889-895`) but lives under `widgets`, so `has_runtime_consumer` counts it (`core/settings/session_changes.py:55-58`)
-  and a session that only moved the Settings Opacity slider takes the full rebuild at close.
-- D2 (observer vs notice, PROVED, by design). `emit_change=False` writes (`widgets_tab.py:659, 691`, `widgets_tab_defaults.py:160`,
-  `display_manager.py:2242, 3043, 3095, 4411`, `custom_layout_owner.py:987, 1137, 1274`) reach the session but not
-  `settings_changed` listeners such as `_on_settings_capability_changed` (`settings_dialog.py:1505`). L0 open question 9.
+  (`settings_dialog.py:889-895`) but lives under `widgets`, so `has_runtime_consumer` counts it
+  (`core/settings/session_changes.py:55-58`) and a session that only moved the Settings Opacity slider takes the full
+  rebuild at close.
+- D2 (observer vs notice, PROVED, by design). `emit_change=False` writes (`widgets_tab.py:659, 691`,
+  `widgets_tab_defaults.py:160`, `display_manager.py:2242, 3043, 3095, 4411`, `custom_layout_owner.py:987, 1137, 1274`)
+  reach the session but not `settings_changed` listeners such as `_on_settings_capability_changed`
+  (`settings_dialog.py:1505`). L0 open question 9.
 - D3 (net-zero change counted, PROVED). Both activations of an active theme note an outside-store change
-  (`widget_theme_active.py:67-68`; `draft.py:180-181`), and `decide_close` rebuilds on any note (`settings_session.py:462-464`). A Guided
-  Setup Discard or a click-and-return rebuilds although nothing changed. Same shape for store keys: `all_written_keys` is the set
-  of keys written, not of keys whose value differs from the start (`settings_session.py:72-77`).
+  (`widget_theme_active.py:67-68`; `draft.py:180-181`), and `decide_close` rebuilds on any note
+  (`settings_session.py:462-464`). A Guided Setup Discard or a click-and-return rebuilds although nothing changed. Same
+  shape for store keys: `all_written_keys` is the set of keys written, not of keys whose value differs from the start
+  (`settings_session.py:72-77`).
 - D4 (open-phase theme change unseen, SUSPECTED). The dialog constructor re-activates both themes and the catalogue
-  (`settings_dialog.py:639-655`) before `outside_mark` is taken (`settings_session.py:269`). A change that happens there (a theme
-  file changed on disk since startup) alters process-local state the runtime reads without being noted, so no rebuild follows. Store
-  writes of the open phase are counted (`settings_session.py:76-77`), notes are not.
+  (`settings_dialog.py:639-655`) before `outside_mark` is taken (`settings_session.py:269`). A change that happens there
+  (a theme file changed on disk since startup) alters process-local state the runtime reads without being noted, so no
+  rebuild follows. Store writes of the open phase are counted (`settings_session.py:76-77`), notes are not.
 - D5 (no per-key old value, PROVED): sec. 7 item 1; the journal cannot be built from the observer as it stands.
-- D6 (stale read, PROVED by L0). `_widgets_config_snapshot` is never refreshed after `initialize_displays` (`display_manager.py:3259-3262`),
-  and `_configure_quick_auxiliary` reads once per generation (`:1582-1670`). Any appearance edit during a kept session is invisible
-  until the rebuild; that is the L2 gap itself.
-- D7 (abort leaves the dialog pointer, SUSPECTED). `abort_session` clears `_settings_session` but not `engine._active_settings_dialog`
-  nor `_settings_dialog_active` (`settings_session.py:347-368`), unlike `_abandon_open` (`:332-334`) and the kept close (`:433-434, 532-533`).
-  The process is exiting at that point; low.
-- D8 (nested loops in close, PROVED). Four popups run `exec()` inside `closeEvent` while the session is OPEN: guided-setup
-  keep/discard (`ui/onboarding/wizard.py:204`), Arrange (`arrange.py:675`), widget-route guard (`ui/widget_display_routes.py:93`),
-  no sources (`settings_dialog.py:1931`). The display runtime keeps running during these loops.
+- D6 (stale read, PROVED by L0). `_widgets_config_snapshot` is never refreshed after `initialize_displays`
+  (`display_manager.py:3259-3262`), and `_configure_quick_auxiliary` reads once per generation (`:1582-1670`). Any
+  appearance edit during a kept session is invisible until the rebuild; that is the L2 gap itself.
+- D7 (abort leaves the dialog pointer, SUSPECTED). `abort_session` clears `_settings_session` but not
+  `engine._active_settings_dialog` nor `_settings_dialog_active` (`settings_session.py:347-368`), unlike `_abandon_open`
+  (`:332-334`) and the kept close (`:433-434, 532-533`). The process is exiting at that point; low.
+- D8 (nested loops in close, PROVED). Four popups run `exec()` inside `closeEvent` while the session is OPEN:
+  guided-setup keep/discard (`ui/onboarding/wizard.py:204`), Arrange (`arrange.py:675`), widget-route guard
+  (`ui/widget_display_routes.py:93`), no sources (`settings_dialog.py:1931`). The display runtime keeps running during
+  these loops.
 - D9 (Escape saves, PROVED). `settings_dialog.py:2487-2494`; any Cancel semantics must change this key.
 
 ## 9. Settings Arrange: Apply to the store
 
-Route: `SettingsDialog.closeEvent` calls `_resolve_pending_arrange` (`settings_dialog.py:1842, 1276-1281`), which calls the built Layout
-tab's `resolve_pending_arrange` (`ui/onboarding/layout_page.py:53-59`), which calls `ArrangePage.resolve_pending`
-(`ui/onboarding/arrange.py:660-682`): a `StyledPopup(...).exec()` with Apply Changes, Discard Changes, Stay In Arrange; "closing the
-popup is not a decision" and counts as stay (`:676`). Apply is `ArrangePage.apply` (`:648-655`):
+Route: `SettingsDialog.closeEvent` calls `_resolve_pending_arrange` (`settings_dialog.py:1842, 1276-1281`), which calls
+the built Layout tab's `resolve_pending_arrange` (`ui/onboarding/layout_page.py:53-59`), which calls
+`ArrangePage.resolve_pending` (`ui/onboarding/arrange.py:660-682`): a `StyledPopup(...).exec()` with Apply Changes,
+Discard Changes, Stay In Arrange; "closing the popup is not a decision" and counts as stay (`:676`). Apply is
+`ArrangePage.apply` (`:648-655`):
 
 ```
 self.settings.set("widgets", self.model.apply(base=self.settings.get("widgets")))
 ```
 
-- Keys: ONE `settings.set("widgets", <whole root>)`, so one store write and one change set (`settings_manager.py:1299-1327`), published as one
-  whole-root notice (`:1341-1344`). The observer sees the exact differing leaves. The model merges its draft onto the current store root
-  (`arrange_model.py:921-923, 926-940`): `widgets.custom_layout`, `widgets.custom_layout_restore` (through `commit_custom_session`,
-  `:962-963`, which also rewrites per-widget `enabled`, `rendering/custom_layout_commit.py:266-276`), plus, for a loaded slot only,
-  `apply_layout_slot` (`:928-929`), which replaces the root keys `custom_layout`, `custom_layout_restore`, `monitor_bindings`
-  (`core/settings/layout_slots.py:16, 265-267`) and the layout fields of every section in the slot, including `enabled`. Outside a slot
-  load, `enabled` is restored from the base after the commit (`arrange_model.py:932-936`).
+- Keys: ONE `settings.set("widgets", <whole root>)`, so one store write and one change set
+  (`settings_manager.py:1299-1327`), published as one whole-root notice (`:1341-1344`). The observer sees the exact
+  differing leaves. The model merges its draft onto the current store root (`arrange_model.py:921-923, 926-940`):
+  `widgets.custom_layout`, `widgets.custom_layout_restore` (through `commit_custom_session`, `:962-963`, which also
+  rewrites per-widget `enabled`, `rendering/custom_layout_commit.py:266-276`), plus, for a loaded slot only,
+  `apply_layout_slot` (`:928-929`), which replaces the root keys `custom_layout`, `custom_layout_restore`,
+  `monitor_bindings` (`core/settings/layout_slots.py:16, 265-267`) and the layout fields of every section in the slot,
+  including `enabled`. Outside a slot load, `enabled` is restored from the base after the commit
+  (`arrange_model.py:932-936`).
 - Owner: the same commit function as on-display Edit. `commit_custom_session` is called by `arrange_model.py:963` and by
-  `custom_layout_owner.py:984, 1136`. The surrounding route differs: Edit writes with `set_widgets_map(widgets, emit_change=False)`
-  then `settings.save()` (`custom_layout_owner.py:987-988, 1137, 1274`) and ends in a rebuild request
-  (`engine_handlers.py:793-962`); Arrange writes with a normal published `set` and requests no reload (`applied` only reaches
-  `widgetsWritten`, `layout_page.py:48`). Two sessions, one commit function. PROVED.
-- "Stay In Arrange": `closeEvent` calls `event.ignore()` and returns before `super().closeEvent` (`settings_dialog.py:1842-1846`,
-  `:1902` is the only path to `QDialog.closeEvent`). `finished` comes from `QDialog` close handling, so it is never emitted on
-  Stay (and not on the other refusals `:1822, 1835, 1840, 1845, 1850, 1855`). The session therefore stays OPEN; `_on_dialog_finished`
-  moves to CLOSING only on `finished` (`settings_session.py:371-382`). The nested `popup.exec()` runs while the state is OPEN. PROVED
-  for the signal path; that `QDialog.closeEvent` is what emits `finished` is Qt behaviour (SUSPECTED, not in repo).
+  `custom_layout_owner.py:984, 1136`. The surrounding route differs: Edit writes with
+  `set_widgets_map(widgets, emit_change=False)` then `settings.save()` (`custom_layout_owner.py:987-988, 1137, 1274`)
+  and ends in a rebuild request (`engine_handlers.py:793-962`); Arrange writes with a normal published `set` and
+  requests no reload (`applied` only reaches `widgetsWritten`, `layout_page.py:48`). Two sessions, one commit function.
+  PROVED.
+- "Stay In Arrange": `closeEvent` calls `event.ignore()` and returns before `super().closeEvent`
+  (`settings_dialog.py:1842-1846`, `:1902` is the only path to `QDialog.closeEvent`). `finished` comes from `QDialog`
+  close handling, so it is never emitted on Stay (and not on the other refusals `:1822, 1835, 1840, 1845, 1850, 1855`).
+  The session therefore stays OPEN; `_on_dialog_finished` moves to CLOSING only on `finished`
+  (`settings_session.py:371-382`). The nested `popup.exec()` runs while the state is OPEN. PROVED for the signal path;
+  that `QDialog.closeEvent` is what emits `finished` is Qt behaviour (SUSPECTED, not in repo).
 - Can Apply place a widget the running generation did not admit? Yes. The store admission is capability-based
-  (`_ordinary_enabled_replay_admitted`, `layout_slots.py:315-320`: a slot may restore ON only when its family is allowed;
-  `arrange_model.py:27` uses `is_widget_family_effective`), not generation-based. The running generation bound only what was
-  effective and routed to its screens at `bind` (`family_binder.py:296-340`, L0). A slot load can turn on a widget whose family
-  was off at bind, or route one to a display absent from the generation; nothing runs it until a rebuild. Under L1 the write is a
-  `widgets.*` key, so close rebuilds (`session_changes.py:55-63`). For L2 an Arrange Apply is geometry and enable state,
-  not reversible appearance.
+  (`_ordinary_enabled_replay_admitted`, `layout_slots.py:315-320`: a slot may restore ON only when its family is
+  allowed; `arrange_model.py:27` uses `is_widget_family_effective`), not generation-based. The running generation bound
+  only what was effective and routed to its screens at `bind` (`family_binder.py:296-340`, L0). A slot load can turn on
+  a widget whose family was off at bind, or route one to a display absent from the generation; nothing runs it until a
+  rebuild. Under L1 the write is a `widgets.*` key, so close rebuilds (`session_changes.py:55-63`). For L2 an Arrange
+  Apply is geometry and enable state, not reversible appearance.
 
 ## 10. Edit mode while a Settings session is open
 
-Routes into on-display Edit (`DisplayManager._start_quick_custom_layout_session`, `display_manager.py:2888`): double right click
-(`rendering/quick/input_controller.py:403-410`, connected at `display_manager.py:2457-2459`, handler `:2872-2886`), the context menu
-action `edit_layout` (`:1910-1911`), and the hover Edit glyph and Rotate actions (`:2763, 2808`). No keyboard hotkey calls it
-(grep of callers). PROVED.
+Routes into on-display Edit (`DisplayManager._start_quick_custom_layout_session`, `display_manager.py:2888`): double
+right click (`rendering/quick/input_controller.py:403-410`, connected at `display_manager.py:2457-2459`, handler
+`:2872-2886`), the context menu action `edit_layout` (`:1910-1911`), and the hover Edit glyph and Rotate actions
+(`:2763, 2808`). No keyboard hotkey calls it (grep of callers). PROVED.
 
 What stops two editors today:
 - At open the session cancels an active Edit (`settings_session.py:169-171`, `display_manager.py:2998-3011`). PROVED.
-- Inside the display manager there is no guard against Settings: `_settings_dialog_active` and `_settings_session` are read only
-  in `engine/` (grep), never in `display_manager.py` or `custom_layout_owner.py`. PROVED.
-- The only barrier is application modality of the dialog: `dialog.setModal(True)` (`settings_session.py:243`), which Qt uses to
-  block input to every other window, including the display windows. SUSPECTED sufficient (not exercised; the Studio window is also
-  application modal, `surface.py:296`).
-- The Edit Save reload is ignored while Settings is active (`engine_handlers.py:817-821, 901`), so an Edit that did start would save
-  and the close would rebuild anyway because its writes are `widgets.*` keys (observer sees `emit_change=False`).
+- Inside the display manager there is no guard against Settings: `_settings_dialog_active` and `_settings_session` are
+  read only in `engine/` (grep), never in `display_manager.py` or `custom_layout_owner.py`. PROVED.
+- The only barrier is application modality of the dialog: `dialog.setModal(True)` (`settings_session.py:243`), which Qt
+  uses to block input to every other window, including the display windows. SUSPECTED sufficient (not exercised; the
+  Studio window is also application modal, `surface.py:296`).
+- The Edit Save reload is ignored while Settings is active (`engine_handlers.py:817-821, 901`), so an Edit that did
+  start would save and the close would rebuild anyway because its writes are `widgets.*` keys (observer sees
+  `emit_change=False`).
 - Within one layout the two editors are not mutually excluded: Edit's Save writes the whole root from its own session
-  (`custom_layout_owner.py:978-987`); Arrange's Apply merges its draft onto the current root and re-commits only the items it changed
-  (`arrange_model.py:942-964`), so the later writer wins per placed widget. The merge comment shows the cross-writer race is known
-  (`:921-923`). There is no lock or "layout owner" token shared by the two.
+  (`custom_layout_owner.py:978-987`); Arrange's Apply merges its draft onto the current root and re-commits only the
+  items it changed (`arrange_model.py:942-964`), so the later writer wins per placed widget. The merge comment shows the
+  cross-writer race is known (`:921-923`). There is no lock or "layout owner" token shared by the two.
 
 ## 11. Dialogs Settings can open over the live generation
 
@@ -367,121 +387,130 @@ All are popups or tabs inside the dialog; none is a second session. Nested `exec
 | Visualizer Studio | `settings_link.py:635`; error popups `:604, 721` | the Studio itself no; its popups N |
 | Theme Studio | no code | n/a |
 
-PROVED by grep: no `QMessageBox` or `QInputDialog` is used in `ui/`. Consequence: every one of these loops now runs with the
-display generation alive and its Qt Quick timers running (before L1 the display was destroyed). Single-shots that the session or
-the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them; `_finish_close` is guarded by state
-(`settings_session.py:392`).
+PROVED by grep: no `QMessageBox` or `QInputDialog` is used in `ui/`. Consequence: every one of these loops now runs with
+the display generation alive and its Qt Quick timers running (before L1 the display was destroyed). Single-shots that
+the session or the engine schedule (`open_initial_studio`, `_finish_close`) can run inside them; `_finish_close` is
+guarded by state (`settings_session.py:392`).
 
 ## Constraints that most shape L2
 
-1. Every edit persists at once through the normal path, with no stored original: a Cancel needs the journal Plan sec. 3 describes, and the
-   store's observer does not yet carry old values (sec. 7).
-2. The runtime reads appearance at bind (once per generation) and has no settings-driven re-apply call, except five families'
-   `apply_config`, the scene material and menu entries, and the Visualizer same-mode activation, all uncalled for edits (sec. 2).
-3. Close treats any `widgets.*` key and any outside-store note as a rebuild, even a net-zero or Settings-only change (D1, D3).
+1. Every edit persists at once through the normal path, with no stored original: a Cancel needs the journal Plan sec. 3
+   describes, and the store's observer does not yet carry old values (sec. 7).
+2. The runtime reads appearance at bind (once per generation) and has no settings-driven re-apply call, except five
+   families' `apply_config`, the scene material and menu entries, and the Visualizer same-mode activation, all uncalled
+   for edits (sec. 2).
+3. Close treats any `widgets.*` key and any outside-store note as a rebuild, even a net-zero or Settings-only change
+   (D1, D3).
 
 ## L2-e as built: Undo covers theme clicks and Arrange Apply
 
 - A **store step** (`ui/settings_undo.py`, `store_step`) wraps one click. While it runs, the dialog's `SettingsManager`
-  `observe_store_changes` hands over every key written on the GUI thread and its value before the first write; afterwards each
-  key's stored value is read (`peek_store_key`). Only keys whose value changed are kept (`same_stored_value`); a click that changed
-  nothing, a write whose old value was not handed over (a reload), any other manager (the Guided Setup draft) and anything run
-  during an undo/redo record no step. No key list is kept by hand.
-- Steps: a Settings theme click, a Widget theme click and the Linked/Independent toggle (`ThemesTab._as_undo_step` wraps their
-  signal handlers), and an Arrange Apply (`ArrangePage.apply`, the one `settings.set("widgets", ...)`). `persist=False`
-  activations write no key, so they are no step; Discard in Arrange writes nothing, so it is no step.
+  `observe_store_changes` hands over every key written on the GUI thread and its value before the first write;
+  afterwards each key's stored value is read (`peek_store_key`). Only keys whose value changed are kept
+  (`same_stored_value`); a click that changed nothing, a write whose old value was not handed over (a reload), any other
+  manager (the Guided Setup draft) and anything run during an undo/redo record no step. No key list is kept by hand.
+- Steps: a Settings theme click, a Widget theme click and the Linked/Independent toggle (`ThemesTab._as_undo_step` wraps
+  their signal handlers), and an Arrange Apply (`ArrangePage.apply`, the one `settings.set("widgets", ...)`).
+  `persist=False` activations write no key, so they are no step; Discard in Arrange writes nothing, so it is no step.
 - Undo writes the "before" values (Redo the "after" values, Redo existed already) in one change set through
-  `core/settings/store_write_back.py`, the one write-back `revert_session` also calls inside its own change set (one write per
-  structured root, `display` as one section, flat keys singly, `ABSENT` removed). Then the dialog's `_reload_all_tab_settings`
-  (the reset/import edge: it re-derives both active themes and reloads every built tab), then the step's owner (Arrange's
-  `reread_store` rebuilds its model from the store).
-- Stale steps are refused. A step restores whole child sections (`widgets.clock`, `widget_theme.<child>`), so it runs only while
-  every key still holds the step's expected side ("after" for Undo, "before" for Redo), checked under the same change set as
-  the write. Otherwise (a later tab edit that is not a step, Reset, Import, Revert, another thread) nothing is written, the step
-  is dropped (a refused Redo drops the whole redo history, built on it) and the refusal is logged once at info: the dialog has
-  no transient notice.
-- While any Arrange draft is unapplied, no store step runs (Undo and Redo of store steps are refused and the step stays), so
-  "Stay In Arrange" then Undo keeps the draft and the step; once the draft is applied or discarded, Undo runs. User work is
-  never dropped silently. Arrange draft gestures are not Undo steps today.
-- `SettingsUndo` holds the dialog's `reread` and `settle` weakly. `settle` is the dialog's `settle_pending_tab_saves()` (flush):
-  a tab's pending coalesced save is written before the check, so it is newer than the step and refuses it when it touches the
-  step's keys; in another section both hold. After the dialog's Revert Changes the history is cleared (L2-d); through the bare
-  `revert_session` a step from before is refused by the check.
-- Proved by `tests/test_settings_undo_store_steps.py` on the real dialog: the store and both active themes return exactly, the
-  lists and the Arrange canvas re-read, a session journal (`SettingsSession.record`) sees no net change after undoing the only
-  change, and each refusal above leaves the later edit in place.
+  `core/settings/store_write_back.py`, the one write-back `revert_session` also calls inside its own change set (one
+  write per structured root, `display` as one section, flat keys singly, `ABSENT` removed). Then the dialog's
+  `_reload_all_tab_settings` (the reset/import edge: it re-derives both active themes and reloads every built tab), then
+  the step's owner (Arrange's `reread_store` rebuilds its model from the store).
+- Stale steps are refused. A step restores whole child sections (`widgets.clock`, `widget_theme.<child>`), so it runs
+  only while every key still holds the step's expected side ("after" for Undo, "before" for Redo), checked under the
+  same change set as the write. Otherwise (a later tab edit that is not a step, Reset, Import, Revert, another thread)
+  nothing is written, the step is dropped (a refused Redo drops the whole redo history, built on it) and the refusal is
+  logged once at info: the dialog has no transient notice.
+- While any Arrange draft is unapplied, no store step runs (Undo and Redo of store steps are refused and the step
+  stays), so "Stay In Arrange" then Undo keeps the draft and the step; once the draft is applied or discarded, Undo
+  runs. User work is never dropped silently. Arrange draft gestures are not Undo steps today.
+- `SettingsUndo` holds the dialog's `reread` and `settle` weakly. `settle` is the dialog's `settle_pending_tab_saves()`
+  (flush): a tab's pending coalesced save is written before the check, so it is newer than the step and refuses it when
+  it touches the step's keys; in another section both hold. After the dialog's Revert Changes the history is cleared
+  (L2-d); through the bare `revert_session` a step from before is refused by the check.
+- Proved by `tests/test_settings_undo_store_steps.py` on the real dialog: the store and both active themes return
+  exactly, the lists and the Arrange canvas re-read, a session journal (`SettingsSession.record`) sees no net change
+  after undoing the only change, and each refusal above leaves the later edit in place.
 
 ## L2-b as built
 
 This is the original rung boundary. Later L3 sections and the current Widget theme/card boundary above supersede its
 original restriction list; do not reintroduce a constructor-only rebuild from that historical list.
 
-- The classifier is plain data in `engine/settings_live_apply.py` (`APPEARANCE_TABLE`, `FLAT_APPEARANCE_KEYS`); the one apply
-  function is `apply_live_appearance`, called by the close path in `engine/settings_session.py`. Anything the table does not
-  name, a mixed session, an outside-store note, a changed source or any apply failure takes the full rebuild (one warning).
-- Applied live: scene menu and Visualizer frame material, shadow and card chrome (global leaves, `widgets.shadows`); the five
-  families' colour, background, border, surface and header leaves; the Visualizer's per-mode look via a same-mode activation
-  after the unpark; its fullscreen overlay style; widget glow, halo and dimming.
+- The classifier is plain data in `engine/settings_live_apply.py` (`APPEARANCE_TABLE`, `FLAT_APPEARANCE_KEYS`); the one
+  apply function is `apply_live_appearance`, called by the close path in `engine/settings_session.py`. Anything the
+  table does not name, a mixed session, an outside-store note, a changed source or any apply failure takes the full
+  rebuild (one warning).
+- Applied live: scene menu and Visualizer frame material, shadow and card chrome (global leaves, `widgets.shadows`); the
+  five families' colour, background, border, surface and header leaves; the Visualizer's per-mode look via a same-mode
+  activation after the unpark; its fullscreen overlay style; widget glow, halo and dimming.
 - Deviation: families are re-presented through the model's `apply_config` and `apply_style` plus the retained card's
-  `set_card_style`, not the presentation-level `apply_config`, which cannot equal a fresh bind (opacity base, surface material).
-- Stayed rebuild: family `font_size`, `font_family`, `margin` (retained size) and all content keys; families without model
-  entries (feeds, steam, system stats, pulse families, abandonment, OSD); `widget_theme.*` (`WidgetThemeTypography.light` is
-  constant and the Visualizer card takes its colours at construction); `card_border_width_px`, `borderless` and shadows while a
-  Visualizer card is admitted; `accessibility.pixel_shift.*`; other `widgets.global` and Visualizer common keys; custom presets.
-- After the audit: a base section's edit reaches the instances that inherit it (the inverse of `STYLE_SECTION`: clock2 and
-  clock3 from `widgets.clock`, reddit2 from `widgets.reddit`). The family apply builds its target from the LIVE config with only the
-  fields the change moved replaced (old and new projections compared); a committed CUSTOM font size (the Clock's) stays, and any
-  other live field that differs from the bound snapshot refuses. `fullscreen_overlays` goes through `_publish_expanded_overlays`
-  (every option, not the style alone). A failure after the unpark parks again before the fallback rebuild. A dimming change
-  refreshes the context menus. The same-mode activation shares the ordinary completion (`_finish_quick_visualizer_activation`,
-  menus, edit envelope, takeover announcement and `mode_activated`) and is issued only when a changed look leaf is the current
-  mode's. A failing plan is no plan. The activation is the LAST step (after the overlays and HUD, which read the store and
-  never the activation), so a failure earlier leaves no admitted activation for the re-park to strand. The Clock's `display_mode`
-  belongs to the mode toggle: the apply keeps the live value and accepts it while it equals the new snapshot's (a toggle moves the
-  live model and the store, so the bound snapshot is stale by design); it refuses only when the live value and the store differ.
-  Known limit: any bound family without a live entry (the System Audio OSD is bound by default)
-  makes a global chrome, border or shadow change refuse, so those keys still rebuild for a default profile.
+  `set_card_style`, not the presentation-level `apply_config`, which cannot equal a fresh bind (opacity base, surface
+  material).
+- Stayed rebuild: family `font_size`, `font_family`, `margin` (retained size) and all content keys; families without
+  model entries (feeds, steam, system stats, pulse families, abandonment, OSD); `widget_theme.*`
+  (`WidgetThemeTypography.light` is constant and the Visualizer card takes its colours at construction);
+  `card_border_width_px`, `borderless` and shadows while a Visualizer card is admitted; `accessibility.pixel_shift.*`;
+  other `widgets.global` and Visualizer common keys; custom presets.
+- After the audit: a base section's edit reaches the instances that inherit it (the inverse of `STYLE_SECTION`: clock2
+  and clock3 from `widgets.clock`, reddit2 from `widgets.reddit`). The family apply builds its target from the LIVE
+  config with only the fields the change moved replaced (old and new projections compared); a committed CUSTOM font size
+  (the Clock's) stays, and any other live field that differs from the bound snapshot refuses. `fullscreen_overlays` goes
+  through `_publish_expanded_overlays` (every option, not the style alone). A failure after the unpark parks again
+  before the fallback rebuild. A dimming change refreshes the context menus. The same-mode activation shares the
+  ordinary completion (`_finish_quick_visualizer_activation`, menus, edit envelope, takeover announcement and
+  `mode_activated`) and is issued only when a changed look leaf is the current mode's. A failing plan is no plan. The
+  activation is the LAST step (after the overlays and HUD, which read the store and never the activation), so a failure
+  earlier leaves no admitted activation for the re-park to strand. The Clock's `display_mode` belongs to the mode
+  toggle: the apply keeps the live value and accepts it while it equals the new snapshot's (a toggle moves the live
+  model and the store, so the bound snapshot is stale by design); it refuses only when the live value and the store
+  differ. Known limit: any bound family without a live entry (the System Audio OSD is bound by default) makes a global
+  chrome, border or shadow change refuse, so those keys still rebuild for a default profile.
 
 ## L2-c as built
 
 - Trigger: the store's observer, the one the journal uses (`SettingsSession.record`), so `emit_change=False` writes are
-  applied too (D2 ruled: the observer, never the notice). The observer runs on the writing thread under the store lock; it
-  only adds the keys to a pending set and, once per drain, emits a queued signal of a QObject made on the GUI thread at open
-  (`engine/settings_live_edit.py`, `_LiveEditPost`). No timer, no poll. Everything committed before the drain runs is one
-  apply (a change set, a coalesced tab save, or several sets of one GUI turn). The drain's store reads wait for a change set
-  another thread holds open, so it sees committed values only; one such set can be split over two drains (never half-read).
+  applied too (D2 ruled: the observer, never the notice). The observer runs on the writing thread under the store lock;
+  it only adds the keys to a pending set and, once per drain, emits a queued signal of a QObject made on the GUI thread
+  at open (`engine/settings_live_edit.py`, `_LiveEditPost`). No timer, no poll. Everything committed before the drain
+  runs is one apply (a change set, a coalesced tab save, or several sets of one GUI turn). The drain's store reads wait
+  for a change set another thread holds open, so it sees committed values only; one such set can be split over two
+  drains (never half-read).
 - What a drain applies: the outstanding change, the stored value against what the display PRESENTS
-  (`SettingsSession.outstanding_changes`: `presented[key]` after a live apply, else the journal's start value), over the keys
-  just written and the ones still outstanding; keys with no runtime consumer are not looked at. It is classified by L2-b's
-  `classify_changes` unchanged and applied by `apply_live_appearance` with a resume that does nothing, so only the change's
-  own groups and target families are touched.
-- Not applied while open (nothing is rebuilt while open; the close decides as before): anything the classifier does not name
-  and any mix; while such a change is outstanding every later edit waits too (its snapshot swap would carry the unapplied
-  change into the geometry resolvers), until it is reverted; a Widget theme change (the families would project the new
-  process-local theme). Frame and shadow changes now use the existing card's scoped refresh even while parked. Cost: the classifier runs before the
-  Widget theme read, and while a refused key blocks (`live_blocked`: the key and the outstanding set) a drain that writes
-  neither it nor a new key returns before any store read.
-- The parked Visualizer: nothing unparks, activates or issues a same-mode activation while open. `PARKED_DEFERRED_GROUPS`
-  holds the Visualizer look and the expanded overlays (`_publish_expanded_overlays` reaches `set_expanded_display_style`,
-  whose retarget starts a fade-through on the owner's transition clock; not proven safe while parked): their leaves stay
-  unpresented (`presented_value` keeps them at what the display shows) and the close applies them after the unpark. The HUD
-  groups (dimming, halo, widget glow, the menu refresh) are applied while parked: their entries are the display's auxiliary
-  and input controller setters and the context-menu projection, none of which reads or drives the Visualizer; the scene,
-  frame, shadow and family entries already ran before the unpark in L2-b.
+  (`SettingsSession.outstanding_changes`: `presented[key]` after a live apply, else the journal's start value), over the
+  keys just written and the ones still outstanding; keys with no runtime consumer are not looked at. It is classified by
+  L2-b's `classify_changes` unchanged and applied by `apply_live_appearance` with a resume that does nothing, so only
+  the change's own groups and target families are touched.
+- Not applied while open (nothing is rebuilt while open; the close decides as before): anything the classifier does not
+  name and any mix; while such a change is outstanding every later edit waits too (its snapshot swap would carry the
+  unapplied change into the geometry resolvers), until it is reverted; a Widget theme change (the families would project
+  the new process-local theme). Frame and shadow changes now use the existing card's scoped refresh even while parked.
+  Cost: the classifier runs before the Widget theme read, and while a refused key blocks (`live_blocked`: the key and
+  the outstanding set) a drain that writes neither it nor a new key returns before any store read.
+- The parked Visualizer: nothing unparks, activates or issues a same-mode activation while open.
+  `PARKED_DEFERRED_GROUPS` holds the Visualizer look and the expanded overlays (`_publish_expanded_overlays` reaches
+  `set_expanded_display_style`, whose retarget starts a fade-through on the owner's transition clock; not proven safe
+  while parked): their leaves stay unpresented (`presented_value` keeps them at what the display shows) and the close
+  applies them after the unpark. The HUD groups (dimming, halo, widget glow, the menu refresh) are applied while parked:
+  their entries are the display's auxiliary and input controller setters and the context-menu projection, none of which
+  reads or drives the Visualizer; the scene, frame, shadow and family entries already ran before the unpark in L2-b.
 - Failure: an apply that returns a reason (an exception, a refusing owner, possibly part-way) is logged once, sets
-  `live_failed`, and ends the per-edit applies for the session (no retry); the close adds it as a reason, so it rebuilds even
-  when the store is back at its start. A planning error before the apply only stops the per-edit path; an error after the
-  apply ran (the count is taken before it) also sets `live_failed`. Nothing raises out of the drain.
-- Close: `decide_close` counts the journal's net keys plus every presented key whose stored value moved away from what was
-  presented (a revert whose drain did not run: the journal no longer names it); `_plan_live_apply` classifies only what is
-  outstanding against the presented values; nothing outstanding is the empty plan (snapshot swap and unpark), which keeps the
-  generation without re-applying anything. A close with no reason at all still takes the empty plan when any live apply ran
-  (round two, F1): a drain's snapshot swap reads held Visualizer leaves into the snapshot, and an edit and its return can
-  leave nothing net changed with the snapshot still holding them; if that apply refuses, the close rebuilds.
-- Family binder baseline (F2): a targeted apply records what it presented per instance (`_presented_inputs`); the binder's
-  own baseline (`_bound_config`, `_bound_shadow_values`) advances only when every bound instance was presented. A snapshot
-  carrying another family's newer value (written between the drain's read and the swap) no longer moves that family's
-  baseline, so its own drain applies it (`test_a_second_key_written_between_the_read_and_the_snapshot_swap_...`).
+  `live_failed`, and ends the per-edit applies for the session (no retry); the close adds it as a reason, so it rebuilds
+  even when the store is back at its start. A planning error before the apply only stops the per-edit path; an error
+  after the apply ran (the count is taken before it) also sets `live_failed`. Nothing raises out of the drain.
+- Close: `decide_close` counts the journal's net keys plus every presented key whose stored value moved away from what
+  was presented (a revert whose drain did not run: the journal no longer names it); `_plan_live_apply` classifies only
+  what is outstanding against the presented values; nothing outstanding is the empty plan (snapshot swap and unpark),
+  which keeps the generation without re-applying anything. A close with no reason at all still takes the empty plan when
+  any live apply ran (round two, F1): a drain's snapshot swap reads held Visualizer leaves into the snapshot, and an
+  edit and its return can leave nothing net changed with the snapshot still holding them; if that apply refuses, the
+  close rebuilds.
+- Family binder baseline (F2): a targeted apply records what it presented per instance (`_presented_inputs`); the
+  binder's own baseline (`_bound_config`, `_bound_shadow_values`) advances only when every bound instance was presented.
+  A snapshot carrying another family's newer value (written between the drain's read and the swap) no longer moves that
+  family's baseline, so its own drain applies it
+  (`test_a_second_key_written_between_the_read_and_the_snapshot_swap_...`).
 - The engine's `settings.changed` route for `widgets`, `widgets.spotify_visualizer` and `fullscreen_overlays*` no longer
   calls `refresh_expanded_display_style` while a Settings session is open (it started a style fade on the parked owner);
   the close presents the overlays after the unpark, equal to what `_publish_expanded_overlays` resolves from the store.
@@ -491,112 +520,117 @@ original restriction list; do not reintroduce a constructor-only rebuild from th
 - The store observer's rule (`JsonSettingsStore.observe_changes`): record only; the one other thing allowed is posting a
   queued signal or event, which runs nothing under the lock and cannot call back into the store.
 - Revert (L2-d's `revert_session`): its one change set reaches the observer like any edit; the drain applies the start
-  values back from the presented ones (`test_the_revert_write_back_alone_returns_the_display`, and over the real manager).
+  values back from the presented ones (`test_the_revert_write_back_alone_returns_the_display`, and over the real
+  manager).
 - Measured on the suite's default profile, two offscreen displays (one run, no load): a family edit 1.4 to 3.7 ms per
-  drain, a dimming edit about 4 to 5 ms, a global chrome edit 26 to 32 ms (every bound family on both displays re-projected
-  plus the snapshot copy, about 2 ms). A real profile's widgets root is larger; not measured.
-- Unproven: anything live on a real display; the cost on a real profile and whether a chrome slider drag hitches the dialog;
-  a write from another thread racing a drain on a real dialog (tested with a plain thread and the real store only);
-  `set_expanded_display_style` while parked (held rather than proven); the overlay close proof uses a stand-in owner, not
-  a real Visualizer; a store write from the same-mode activation's completion (no owner in the no-write test).
+  drain, a dimming edit about 4 to 5 ms, a global chrome edit 26 to 32 ms (every bound family on both displays
+  re-projected plus the snapshot copy, about 2 ms). A real profile's widgets root is larger; not measured.
+- Unproven: anything live on a real display; the cost on a real profile and whether a chrome slider drag hitches the
+  dialog; a write from another thread racing a drain on a real dialog (tested with a plain thread and the real store
+  only); `set_expanded_display_style` while parked (held rather than proven); the overlay close proof uses a stand-in
+  owner, not a real Visualizer; a store write from the same-mode activation's completion (no owner in the no-write
+  test).
 
 ## L2-d as built
 
-- **Control.** One `Revert Changes` button at the bottom of the sidebar (`ui/settings_dialog.py`, `_build_revert_control`);
-  Quick Start sits under the tabs behind a 12 px gap. Every sidebar button is `TabButton._HEIGHT` = 51 px (54 before: the
-  operator's 5 % smaller). Instant apply, Escape and close are unchanged. Disabled until the journal holds a net change; the
-  count is changed leaves, without the dialog's own `ui.*` view state and without a derived key whose source changed too
-  (`UI_USER_SETTINGS`, `DERIVED_KEYS` in `core/settings/session_changes.py`; `changed_setting_count`).
+- **Control.** One `Revert Changes` button at the bottom of the sidebar (`ui/settings_dialog.py`,
+  `_build_revert_control`); Quick Start sits under the tabs behind a 12 px gap. Every sidebar button is
+  `TabButton._HEIGHT` = 51 px (54 before: the operator's 5 % smaller). Instant apply, Escape and close are unchanged.
+  Disabled until the journal holds a net change; the count is changed leaves, without the dialog's own `ui.*` view state
+  and without a derived key whose source changed too (`UI_USER_SETTINGS`, `DERIVED_KEYS` in
+  `core/settings/session_changes.py`; `changed_setting_count`).
 - **Route.** Present on admitted Dashboard and ordinary interactive saver sessions: `_build_and_show` attaches a
   `SessionRevertLink`. Diagnostic/other legacy routes and CONFIG never get a link, so the control is absent there.
-- **State.** Follows the store's observer (`observe_store_changes`, every write incl. `emit_change=False`): each write posts one
-  queued re-read (bursts coalesce); no timer, no poll; the observer is removed when the link dies. A `'*'` notice (Reset to
-  Defaults, Import Settings, clear) stores `WHOLE_STORE_BLOCKER` on `session.revert_blocker`; the button stays disabled and its
-  tooltip gives the reason. Disabled while Guided Setup is up.
-- **Revert.** A `StyledPopup` opened with `open()` + `finished` (window-modal, no nested `exec()`) states the count and what it
-  cannot undo. Confirming checks the session still allows it (else the tabs' pending saves are flushed, not dropped), cancels
-  the pending saves, recounts, runs `revert_session`; a refusal writes the dropped edits back; a revert clears the dialog's
-  Undo history and re-reads every control (`_reload_all_tab_settings`, Layout, Arrange, Quick Start). A changed count, a
-  failure or a partial result is said in a plain popup.
-- **One settle method.** `SettingsDialog.settle_pending_tab_saves(cancel=False)` flushes (close) or cancels (revert) every built
-  tab's coalesced save; `closeEvent` uses it; Widgets and Visualizers have `cancel_pending_changes` and `flush(force=True)`.
-- **Proved** (`tests/test_settings_session_l2d_revert.py`, real dialog never shown, real manager on a temp profile): controls
-  re-read after revert; root-map write-back for `transitions`, `widget_theme`, `visualizer_custom_presets`, `widgets`; a
-  `display.*` leaf that started absent is removed beside a section write-back; a background write racing the revert lands after
-  it and re-enables the control; a no-notice Widgets-tab write enables it.
-- **Not proved.** No live run over a real display generation (L2-b's live apply is not merged, so the display is not visibly
-  returned); the revert also writes the journaled `ui.*` view-state keys back.
+- **State.** Follows the store's observer (`observe_store_changes`, every write incl. `emit_change=False`): each write
+  posts one queued re-read (bursts coalesce); no timer, no poll; the observer is removed when the link dies. A `'*'`
+  notice (Reset to Defaults, Import Settings, clear) stores `WHOLE_STORE_BLOCKER` on `session.revert_blocker`; the
+  button stays disabled and its tooltip gives the reason. Disabled while Guided Setup is up.
+- **Revert.** A `StyledPopup` opened with `open()` + `finished` (window-modal, no nested `exec()`) states the count and
+  what it cannot undo. Confirming checks the session still allows it (else the tabs' pending saves are flushed, not
+  dropped), cancels the pending saves, recounts, runs `revert_session`; a refusal writes the dropped edits back; a
+  revert clears the dialog's Undo history and re-reads every control (`_reload_all_tab_settings`, Layout, Arrange, Quick
+  Start). A changed count, a failure or a partial result is said in a plain popup.
+- **One settle method.** `SettingsDialog.settle_pending_tab_saves(cancel=False)` flushes (close) or cancels (revert)
+  every built tab's coalesced save; `closeEvent` uses it; Widgets and Visualizers have `cancel_pending_changes` and
+  `flush(force=True)`.
+- **Proved** (`tests/test_settings_session_l2d_revert.py`, real dialog never shown, real manager on a temp profile):
+  controls re-read after revert; root-map write-back for `transitions`, `widget_theme`, `visualizer_custom_presets`,
+  `widgets`; a `display.*` leaf that started absent is removed beside a section write-back; a background write racing
+  the revert lands after it and re-enables the control; a no-notice Widgets-tab write enables it.
+- **Not proved.** No live run over a real display generation (L2-b's live apply is not merged, so the display is not
+  visibly returned); the revert also writes the journaled `ui.*` view-state keys back.
 
 ## L3-d as built
 
 - **Decision (closest to a fresh start).** A changed `mode` goes through the ordinary runtime mode request
-  (`DisplayManager._request_quick_visualizer_mode`: enabled-set gate, takeover, the owner's retained crossfade with its own
-  rollback, the ordinary completion), entered by `request_live_visualizer_mode_switch`. Its activation is resolved from the
-  store, so the session's edits of the target mode are in it (one fade, no extra same-mode activation). A stored mode equal
-  to the running one is L2-b's same-mode activation. The completion re-writes the same `mode` (a no-op write) and does
-  the menu, orbit, envelope and takeover work a menu switch does.
+  (`DisplayManager._request_quick_visualizer_mode`: enabled-set gate, takeover, the owner's retained crossfade with its
+  own rollback, the ordinary completion), entered by `request_live_visualizer_mode_switch`. Its activation is resolved
+  from the store, so the session's edits of the target mode are in it (one fade, no extra same-mode activation). A
+  stored mode equal to the running one is L2-b's same-mode activation. The completion re-writes the same `mode` (a no-op
+  write) and does the menu, orbit, envelope and takeover work a menu switch does.
 - **Classified** (`engine/settings_live_apply.py`): `mode` and the active-mode Rainbow mirrors a mode write moves
   (`ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS`, read by no activation) are `VISUALIZER_MODE`, held while parked
-  (`PARKED_DEFERRED_GROUPS`) and issued last at close; `preset_references` is a look change of each mode whose entry moved
-  (`preset_<mode>`), so only the running mode's own reference re-activates it; `visualizer_custom_presets.<mode>` (the
-  Custom cache the Visualizers tab writes beside a Custom edit) is `VISUALIZER_STORE_READ`: nothing presents it (activations
-  and a fresh start read the section; the runtime preset cycle reads the store when it runs). `mode_activation`, `enabled`
-  and every other unnamed leaf still rebuild.
+  (`PARKED_DEFERRED_GROUPS`) and issued last at close; `preset_references` is a look change of each mode whose entry
+  moved (`preset_<mode>`), so only the running mode's own reference re-activates it; `visualizer_custom_presets.<mode>`
+  (the Custom cache the Visualizers tab writes beside a Custom edit) is `VISUALIZER_STORE_READ`: nothing presents it
+  (activations and a fresh start read the section; the runtime preset cycle reads the store when it runs).
+  `mode_activation`, `enabled` and every other unnamed leaf still rebuild.
 - **Ending (audit ruling).** A switch a Settings close requests ends in exactly one of two states: completed (the stored
   mode runs) or the labelled rebuild (a fresh start from the store), never with the old mode running under a store that
-  names another. The store is never written back to the old mode. A menu switch is unchanged (store written at completion).
+  names another. The store is never written back to the old mode. A menu switch is unchanged (store written at
+  completion).
   - A refused request (disabled mode, no renderer on this backend, a transition in flight, no section, a takeover that
     defers it behind its collapse) is the close's rebuild: logged once ("refused the mode switch"), re-parked, then the
     full rebuild.
   - An admitted request carries `rebuild_if_abandoned` (`request_mode_change`). Wherever the owner drops it without its
     completion (the fade-out deadline, the Edit-profile preflight refusal, `recover()` restoring the outgoing mode, the
-    engine worker's abandoned commit or its failure during the fade-out), `_escalate_abandoned_request` sends it down the
-    one failure route (`_signal_transition_failure`: activation held failed, `[MODE_ACTIVATION_FAIL] reason=abandoned:...`
-    logged, the display reconstruction requested).
+    engine worker's abandoned commit or its failure during the fade-out), `_escalate_abandoned_request` sends it down
+    the one failure route (`_signal_transition_failure`: activation held failed,
+    `[MODE_ACTIVATION_FAIL] reason=abandoned:...` logged, the display reconstruction requested).
   - The completion (`_complete_settings_visualizer_mode_switch`) persists only while the store still names the completed
     mode; otherwise it raises, which is the owner's completion failure (same route), and nothing is written.
   - While a later Settings session is open the engine ignores that reconstruction request, so the close checks before it
-    keeps a generation (`live_visualizer_store_mismatch`, `_refuse_a_kept_visualizer_off_the_store`): an owner held failed,
-    or one whose `expected_stored_mode` differs from the stored mode as a fresh start resolves it, is a rebuild reason,
-    logged ("Visualizer off the stored mode at close"). The expected mode is a Settings request's target while in flight,
-    the outgoing mode while a menu request is in flight (the menu writes the store at its completion, so a kept close
-    during a menu switch keeps it), else the running mode. A plan that switches the mode itself is exempt (its request
-    completes or is refused into the rebuild).
-- **Proved** (`tests/test_settings_live_mode_switch_l3d.py`, real manager on two offscreen displays, real session and store).
-  The owner-decided paths run the REAL owner class (built as the owner tests build it; only route, present, park body and
-  runtime start stubbed): the backend gate, the fade-out deadline (after the close, and inside the next session), the
-  preflight refusal, `recover()`, the worker's abandoned commit, and the menu switch's unchanged quiet restore. The commit
-  and completion use a stand-in on the owner's contract (a raising completion is `completion_failed` through the real
-  failure wiring); the expanded takeover is a stand-in on the coordinator's `mode_requested` contract. The switch's inputs
-  (logical and presentation kwargs, model, technical cache, initial mode) equal what `VisualizerHostBinding.construct`
-  configures over a snapshot read from the store. Every gate has a negative control seen failing; the A to E positives
-  fail on the pre-audit code.
-- **Not proved.** A real owner's crossfade, its release of the outgoing runtime, and its fading-in completion (stand-in);
-  the real expanded coordinator (stand-in); anything on a real display.
+    keeps a generation (`live_visualizer_store_mismatch`, `_refuse_a_kept_visualizer_off_the_store`): an owner held
+    failed, or one whose `expected_stored_mode` differs from the stored mode as a fresh start resolves it, is a rebuild
+    reason, logged ("Visualizer off the stored mode at close"). The expected mode is a Settings request's target while
+    in flight, the outgoing mode while a menu request is in flight (the menu writes the store at its completion, so a
+    kept close during a menu switch keeps it), else the running mode. A plan that switches the mode itself is exempt
+    (its request completes or is refused into the rebuild).
+- **Proved** (`tests/test_settings_live_mode_switch_l3d.py`, real manager on two offscreen displays, real session and
+  store). The owner-decided paths run the REAL owner class (built as the owner tests build it; only route, present, park
+  body and runtime start stubbed): the backend gate, the fade-out deadline (after the close, and inside the next
+  session), the preflight refusal, `recover()`, the worker's abandoned commit, and the menu switch's unchanged quiet
+  restore. The commit and completion use a stand-in on the owner's contract (a raising completion is `completion_failed`
+  through the real failure wiring); the expanded takeover is a stand-in on the coordinator's `mode_requested` contract.
+  The switch's inputs (logical and presentation kwargs, model, technical cache, initial mode) equal what
+  `VisualizerHostBinding.construct` configures over a snapshot read from the store. Every gate has a negative control
+  seen failing; the A to E positives fail on the pre-audit code.
+- **Not proved.** A real owner's crossfade, its release of the outgoing runtime, and its fading-in completion
+  (stand-in); the real expanded coordinator (stand-in); anything on a real display.
 
 ## L3-d audit (5 Dec)
 
 Findings (one defect class: the store names the new mode while the old one runs, silently):
 
-- A. Fade-out deadline: the parked owner's fade stalls, the deadline restored the old mode quietly. Fixed: escalates; inside
-  a later session its close rebuilds. Choice: the abandoned switch takes the rebuild at that session's close, not a settle
-  at open: a fade advances only on frames, so the open cannot finish it, and abandoning it at open would need the
-  reconstruction the engine refuses while Settings owns recreation; the close already owns that decision.
+- A. Fade-out deadline: the parked owner's fade stalls, the deadline restored the old mode quietly. Fixed: escalates;
+  inside a later session its close rebuilds. Choice: the abandoned switch takes the rebuild at that session's close, not
+  a settle at open: a fade advances only on frames, so the open cannot finish it, and abandoning it at open would need
+  the reconstruction the engine refuses while Settings owns recreation; the close already owns that decision.
 - B. Edit-profile preflight refusal returned to idle silently. Fixed: escalates (the restore still runs first).
-- C. `recover()` restored the outgoing mode with no write. Fixed: escalates after the restore; the engine worker's abandoned
-  commit and its failure during the fade-out are the same class and escalate too, and so does a broken worker frame
-  contract (`_fail_closed_on_worker_contract`) with a Settings request pending, at once with its own reason rather than
-  at the armed deadline as "deadline:failed" (a menu request there is held failed as before). Each tested on the real
-  owner with a negative control.
+- C. `recover()` restored the outgoing mode with no write. Fixed: escalates after the restore; the engine worker's
+  abandoned commit and its failure during the fade-out are the same class and escalate too, and so does a broken worker
+  frame contract (`_fail_closed_on_worker_contract`) with a Settings request pending, at once with its own reason rather
+  than at the armed deadline as "deadline:failed" (a menu request there is held failed as before). Each tested on the
+  real owner with a negative control.
 - D. Expanded view, incapable target: the takeover's deferred forward result was dropped. Fixed: a Settings request the
   takeover defers is a refusal (the close rebuilds); the deferred forward is inert afterwards.
 - E. A late completion wrote `mode = target` over a newer stored mode. Fixed: the Settings completion persists only the
   stored mode, else fails into the reconstruction; a later session's close rebuilds on its own.
 - F. The completion's authored mode on this path is the store's (the incoming mode). Checked, not changed: the live
-  profile resolution reads the swapped snapshot (also the incoming mode), so the shown pose, the promoted legacy pose and a
-  fresh start all claim for the incoming profile (tested; the menu read is the negative control). Remaining difference, not
-  from this read: when the running owner claimed legacy geometry at construction, that claim wins on both paths, while a
-  fresh start from the new store would claim it for the incoming profile.
+  profile resolution reads the swapped snapshot (also the incoming mode), so the shown pose, the promoted legacy pose
+  and a fresh start all claim for the incoming profile (tested; the menu read is the negative control). Remaining
+  difference, not from this read: when the running owner claimed legacy geometry at construction, that claim wins on
+  both paths, while a fresh start from the new store would claim it for the incoming profile.
 - Lifecycle (a later session sets the mode back to the one the controller holds). The close check exempts a plan that
   switches the mode, and the switch compared the store with `controller.mode_id` alone: equal, the same-mode branch with
   no leaves kept the generation on an owner held failed (the earlier switch abandoned at its fade-out or waiting-target
@@ -606,18 +640,19 @@ Findings (one defect class: the store names the new mode while the old one runs,
   switch is the one owner of that decision for a mode plan, the close check for every other close. A menu switch is
   unaffected (a mode plan's stored mode differs from the one a menu leaves in the store until its completion). Tested on
   the real owner for the fade-out deadline, the waiting-target deadline (its phase set by hand, the hidden activation's
-  rendering edges being stubbed) and the in-flight switch, each with the controller-only read as the negative control and
-  each seen failing on the code before the fix.
+  rendering edges being stubbed) and the in-flight switch, each with the controller-only read as the negative control
+  and each seen failing on the code before the fix.
 
 Test gaps:
 
-1. Rollback asserted only the stand-in's own state. Now A to E assert the ruling's end state, against the real owner class
-   for A, B, C and the worker path; the stand-in follows the owner's completion contract (E) and the takeover's (D).
-2. The backend gate was the manager's `is_mode_active`. Now the owner's `is_mode_available_on_backend`, with the manager's
-   gates admitting the target.
-3. Preset-reference split, Rainbow mirrors, a running-mode Custom edit (one same-mode activation, cache unclassified is the
-   control) and the stored-equals-running branch (reached by a running-mode Rainbow edit that moves the mirror; the store
-   re-derives mirrors, so a mirror write alone does not stick) now each have a gate and a negative control.
+1. Rollback asserted only the stand-in's own state. Now A to E assert the ruling's end state, against the real owner
+   class for A, B, C and the worker path; the stand-in follows the owner's completion contract (E) and the takeover's
+   (D).
+2. The backend gate was the manager's `is_mode_active`. Now the owner's `is_mode_available_on_backend`, with the
+   manager's gates admitting the target.
+3. Preset-reference split, Rainbow mirrors, a running-mode Custom edit (one same-mode activation, cache unclassified is
+   the control) and the stored-equals-running branch (reached by a running-mode Rainbow edit that moves the mirror; the
+   store re-derives mirrors, so a mirror write alone does not stick) now each have a gate and a negative control.
 4. Gate 2 compared one resolver chain with itself. Now against `VisualizerHostBinding.construct` (stopped at the owner's
    configure), presentation kwargs included.
 5. Gate 1's snapshot assertion held regardless of the switch (the close swaps the snapshot from the store). Removed.
@@ -645,21 +680,24 @@ Turning the Visualizer on or off in a Settings session is applied by the close; 
   `widgets.family_activation.media` is not only this group (it turns the Media widget off too); since L3-a it classifies
   as `FAMILY_PRESENCE` plus this group (see "L3-a as built").
 - While the dialog is open a presence change blocks the per-edit path like a refused key
-  (`settings_live_edit._holds_presence_for_the_close`), so no snapshot swap hands the geometry resolvers or the binding an
-  owner the display does not show. The close classifies the net change again; on, off, on in one session is no change.
+  (`settings_live_edit._holds_presence_for_the_close`), so no snapshot swap hands the geometry resolvers or the binding
+  an owner the display does not show. The close classifies the net change again; on, off, on in one session is no
+  change.
 - The close (`apply_live_appearance`, stage "presence", after the families, before the unpark):
   `DisplayManager.apply_live_presence` retires the admitted owner through the Edit-disable seam
   (`_commit_quick_visualizer_presence(False)`, i.e. `VisualizerHostBinding.retire`) and admits one from the swapped
-  snapshot with `_admit_quick_visualizer`'s gates and unit choice over the live units, then `VisualizerHostBinding.construct`.
-  The new owner starts parked (the session is parked) and the session's resume reaches it; after the unpark
-  `finish_live_presence` runs `_expanded_display_ready` as a fresh start does. A construct refusal is a fresh start's
-  refusal, so the end state is the store's either way. A refused or unconfirmed retirement raises: the logged rebuild.
+  snapshot with `_admit_quick_visualizer`'s gates and unit choice over the live units, then
+  `VisualizerHostBinding.construct`. The new owner starts parked (the session is parked) and the session's resume
+  reaches it; after the unpark `finish_live_presence` runs `_expanded_display_ready` as a fresh start does. A construct
+  refusal is a fresh start's refusal, so the end state is the store's either way. A refused or unconfirmed retirement
+  raises: the logged rebuild.
 - A plan with the presence group drops the mode and look groups (the new owner carries them) and is exempt from the
   close's kept-owner check (`_plan_replaces_the_visualizer`): nothing of the old owner is kept to ask.
 
 Unknown keys still rebuild. `CARD_FRAME` and `SHADOW` now share the existing owner's scoped card refresh; an admitted
-owner no longer refuses merely because these inputs were once constructor-only. A `CHROME` change with a presence change is live: the scene chrome stage (menu and the Visualizer
-frame material) runs before the presence stage, and a new owner is constructed from the swapped snapshot.
+owner no longer refuses merely because these inputs were once constructor-only. A `CHROME` change with a presence change
+is live: the scene chrome stage (menu and the Visualizer frame material) runs before the presence stage, and a new owner
+is constructed from the swapped snapshot.
 
 Release: the retired owner is detached from its unit, its routes, Media binding, layout observer, stack obstacles and
 input admissions are cleared and the routing record dropped (`retire`, `release_routes`), so reference counting frees it
@@ -670,26 +708,27 @@ routing and host references (four on/off cycles with the collector disabled, eve
 that keeps the detached owner is the negative control). `release_routes` may persist a held orbit (the Edit-disable
 path's existing store write of the orbit, not of the switch).
 
-Not proved: the real owner's engine-worker path (the in-process real owner is proved since the audit, S5), pixels (the pixel route needs the native core this worktree lacks: a pixel gate is
-owed), and the monitor bindings a fresh start writes (`ensure_widget_monitor_bindings`), which the live admission does not
-call; it reads the bindings the store holds.
+Not proved: the real owner's engine-worker path (the in-process real owner is proved since the audit, S5), pixels (the
+pixel route needs the native core this worktree lacks: a pixel gate is owed), and the monitor bindings a fresh start
+writes (`ensure_widget_monitor_bindings`), which the live admission does not call; it reads the bindings the store
+holds.
 
-Tests: `tests/test_settings_live_visualizer_presence_l3b.py` (classification and its table control; off retires and keeps
-the generation, its control a reconcile that keeps the owner; on admits exactly what `construct` configures from the
-store on the unit a fresh start chooses, its controls an admission from the session-start snapshot and a per-edit path
-without the hold that admits under the open dialog; on/off/on; the family switch; a refused retirement is the logged
-rebuild, its control a swallowed refusal that keeps the owner under a store that names none; the release count and its
-control).
+Tests: `tests/test_settings_live_visualizer_presence_l3b.py` (classification and its table control; off retires and
+keeps the generation, its control a reconcile that keeps the owner; on admits exactly what `construct` configures from
+the store on the unit a fresh start chooses, its controls an admission from the session-start snapshot and a per-edit
+path without the hold that admits under the open dialog; on/off/on; the family switch; a refused retirement is the
+logged rebuild, its control a swallowed refusal that keeps the owner under a store that names none; the release count
+and its control).
 
 ## L3-b audit (6 Dec)
 
 - M1 (must). With the switch flipping, every other changed leaf joined the presence group, so leaves the table does not
-  name (`monitor`, `position`, `mode_activation`, `expanded_display_requested`) hot-applied. Fixed: a leaf joins only when
-  the table names it as `VISUALIZER_MODE` or `VISUALIZER_LOOK` (`_CARRIED_BY_A_NEW_VISUALIZER`); anything else keeps its
-  own class. Tested with the four real leaves and a synthetic one; the pre-audit rule is the control.
-- S1. A `construct` that raised after the attach (authored layout, input admissions, menus) left the retired owner on the
-  unit, so the following rebuild failed in `QuickDisplayUnit.retire` (a second owner retire answers False). Fixed in the
-  `except`: detach from the unit and drop the scene's unowned admission, as `retire` does. Also the start-up path.
+  name (`monitor`, `position`, `mode_activation`, `expanded_display_requested`) hot-applied. Fixed: a leaf joins only
+  when the table names it as `VISUALIZER_MODE` or `VISUALIZER_LOOK` (`_CARRIED_BY_A_NEW_VISUALIZER`); anything else
+  keeps its own class. Tested with the four real leaves and a synthetic one; the pre-audit rule is the control.
+- S1. A `construct` that raised after the attach (authored layout, input admissions, menus) left the retired owner on
+  the unit, so the following rebuild failed in `QuickDisplayUnit.retire` (a second owner retire answers False). Fixed in
+  the `except`: detach from the unit and drop the scene's unowned admission, as `retire` does. Also the start-up path.
   Tested at each of the three points on both routes; the fix mutated out fails all six.
 - S2. The close collected the dialog's garbage before the apply, and a freeze retry at the end of the close could freeze
   what a live retire left. Fixed by order, not a new call: a presence plan moves the close's one collection to the
@@ -721,95 +760,96 @@ control).
 
 ## L3-e as built
 
-- **Finding: already live at the close, no product change.** Every Fullscreen overlay option is one leaf of the Visualizer
-  section (`fullscreen_overlays`; the Visualizers tab writes the whole map), classified `VISUALIZER_HUD` since L2-b. At a
-  kept close, after the unpark, `apply_live_expanded_overlays` runs `_publish_expanded_overlays`, the route a fresh
-  takeover's creation uses: the owner's display style (`set_expanded_display_style`, an in-place fade-through when drawn
-  display-wide, kept for the next expansion when collapsed), the scene's overlay config (every option: corners, offsets,
-  scale, text box, font, Now Playing parts, seek bar, opacity adjustments, hover reveal, child geometry, the Volume OSD
-  placement), the preset name (no reveal) and the Media model.
-- **Still held while the dialog is open** (`PARKED_DEFERRED_GROUPS`): the style fade runs on the owner's transition clock,
-  which does not run while parked, so an overlay edit presents at the close, not per edit. The engine's `settings.changed`
-  route stays off while a session is open (L2-c).
-- **Still a rebuild:** an overlay change whose start value is absent or not a map (fails closed in `classify_changes`), and
-  any close with another unclassified reason.
-- **Proved** (`tests/test_settings_live_overlays_l3e.py`): the real Visualizers tab (never-shown dialog, real store) classifies
-  a display-style, font-size and seek-bar edit made through its own Fullscreen page as `VISUALIZER_HUD` alone; on the real
-  manager with the REAL owner class (rendering edges stubbed as in L3-d), the kept close ends with the owner's style equal to
-  `resolve_display_style` over a fresh `get_widgets_map`, its fade-through begun once and only after the unpark, and the
-  scene's overlay config equal to `resolve_expanded_overlay_config` over the same snapshot. Negative controls: the table
-  without the entry (both gates fail: refusal and rebuild), the overlays apply skipped (the owner keeps the old style under a
-  store naming another), the apply moved before the unpark (the fade begins on a parked owner).
+- **Finding: already live at the close, no product change.** Every Fullscreen overlay option is one leaf of the
+  Visualizer section (`fullscreen_overlays`; the Visualizers tab writes the whole map), classified `VISUALIZER_HUD`
+  since L2-b. At a kept close, after the unpark, `apply_live_expanded_overlays` runs `_publish_expanded_overlays`, the
+  route a fresh takeover's creation uses: the owner's display style (`set_expanded_display_style`, an in-place
+  fade-through when drawn display-wide, kept for the next expansion when collapsed), the scene's overlay config (every
+  option: corners, offsets, scale, text box, font, Now Playing parts, seek bar, opacity adjustments, hover reveal, child
+  geometry, the Volume OSD placement), the preset name (no reveal) and the Media model.
+- **Still held while the dialog is open** (`PARKED_DEFERRED_GROUPS`): the style fade runs on the owner's transition
+  clock, which does not run while parked, so an overlay edit presents at the close, not per edit. The engine's
+  `settings.changed` route stays off while a session is open (L2-c).
+- **Still a rebuild:** an overlay change whose start value is absent or not a map (fails closed in `classify_changes`),
+  and any close with another unclassified reason.
+- **Proved** (`tests/test_settings_live_overlays_l3e.py`): the real Visualizers tab (never-shown dialog, real store)
+  classifies a display-style, font-size and seek-bar edit made through its own Fullscreen page as `VISUALIZER_HUD`
+  alone; on the real manager with the REAL owner class (rendering edges stubbed as in L3-d), the kept close ends with
+  the owner's style equal to `resolve_display_style` over a fresh `get_widgets_map`, its fade-through begun once and
+  only after the unpark, and the scene's overlay config equal to `resolve_expanded_overlay_config` over the same
+  snapshot. Negative controls: the table without the entry (both gates fail: refusal and rebuild), the overlays apply
+  skipped (the owner keeps the old style under a store naming another), the apply moved before the unpark (the fade
+  begins on a parked owner).
 - **Not proved.** The real fade-through's frames, the QML overlay drawing, and a display-wide card on a real display.
-- **Side defect, fixed 6 Dec (`aa407b412`).** Without a session, `ScreensaverEngine._on_settings_changed` handed the owner
-  only the display style on a `fullscreen_overlays` change; it now publishes every option through
+- **Side defect, fixed 6 Dec (`aa407b412`).** Without a session, `ScreensaverEngine._on_settings_changed` handed the
+  owner only the display style on a `fullscreen_overlays` change; it now publishes every option through
   `DisplayManager.apply_live_expanded_overlays`, the route a takeover's creation uses.
 
 ## L3-c as built
 
 6 Dec failure correction: `reinitialize_sources_in_place` reports success only after invalidation, cache clearing,
 source/queue build, prefetch replacement and refresh admission succeed. Invalidation/cache/build exceptions are no
-longer swallowed. The failing stage is logged at ERROR and raised to the existing Settings-close recovery, which
-keeps the pending source change for reconstruction. After successful invalidation the old prefetcher is detached;
-failed invalidation retains its owner reference and does not claim that cancellation succeeded. No new recovery path or retry
-timer is introduced. Tests inject all three formerly swallowed failures and drive a real replacement failure through
-the session close. Direct source events also request the existing generation-checked, later-GUI-turn reconstruction
-with kind `sources_reconfiguration_failed` on refusal or exception; they do not leave recovery to EventSystem's
-exception logger. Source edits arriving while reconstruction is queued are deferred into the current store image.
-The shared cache/prefetch bootstrap also raises its initialization failures at ERROR; a persistent build failure
-cannot be converted into successful startup or replacement with no prefetch owner, or acknowledge a pending source
-change. Initial/replacement engine initialization retains its existing failure/quit policy.
+longer swallowed. The failing stage is logged at ERROR and raised to the existing Settings-close recovery, which keeps
+the pending source change for reconstruction. After successful invalidation the old prefetcher is detached; failed
+invalidation retains its owner reference and does not claim that cancellation succeeded. No new recovery path or retry
+timer is introduced. Tests inject all three formerly swallowed failures and drive a real replacement failure through the
+session close. Direct source events also request the existing generation-checked, later-GUI-turn reconstruction with
+kind `sources_reconfiguration_failed` on refusal or exception; they do not leave recovery to EventSystem's exception
+logger. Source edits arriving while reconstruction is queued are deferred into the current store image. The shared
+cache/prefetch bootstrap also raises its initialization failures at ERROR; a persistent build failure cannot be
+converted into successful startup or replacement with no prefetch owner, or acknowledge a pending source change.
+Initial/replacement engine initialization retains its existing failure/quit policy.
 
 - **Design choice beyond the ruling: the net keys, not the deferral flag, decide a source change.** The engine's source
-  route sets `_sources_changed_during_settings` on any `sources` write while Settings is open. With a change record the close
-  now decides from the NET changed keys (`settings_session._image_sources_changed`): a reverted folder edit or a dialog-only
-  key settles the flag and rebuilds nothing, because the running sources are already what the store names. Without a record
-  the flag still decides (the rebuild, as before).
-- **Sources were not live: now they are.** Before, any source write made the close a full rebuild. Every `sources` key the
-  engine's initialisation reads (`folders`, `local_ratio`, `rss_feeds`, `rss_background_cap`, `rss_refresh_minutes`,
-  `rss_rotating_cache_size`, `rss_save_directory`, `rss_save_to_disk`, `rss_stale_minutes`, the pool leaves and the whole
-  pool map) is the `SOURCES` group; `sources.mode` and `sources.guided_setup_silenced` are `DIALOG_READ` (no runtime reader).
-  `SOURCES` is held while open (`HELD_FOR_CLOSE_GROUPS`, the per-edit drain's hold), and the kept close runs ONE in-place
-  rebuild (`engine_handlers.reinitialize_sources_in_place`) while the Visualizer is still parked, before the snapshot and the
-  unpark. Its steps are a fresh start's (`_initialize_image_sources` with a change pending, then
-  `_start_rss_background_refresh_if_needed`); the engine's no-session source route uses the same function.
-- **Released owners** (reference counting only): the prefetcher's in-flight work is invalidated (`clear_inflight`), the cache
-  cleared, the prefetcher replaced and the old one dropped; the old RSS coordinator stopped through `request_stop` (late
-  results rejected by identity) and dropped; the refresh timer stopped and deleted through `stop_qtimer_safe`, the teardown's
-  route. All of this runs before anything is rebuilt, so it holds on success and on failure.
-- **The refresh timer defect: real, fixed.** The source route neither stopped nor re-armed `_rss_refresh_timer`: a removed RSS
-  source kept a timer, an added one got none, and a changed `rss_refresh_minutes` never reached it
-  (`start_rss_background_refresh_if_needed` returns early while a timer exists). It is now stopped, then re-armed from the
-  new coordinator and the stored interval, or not armed when no RSS source remains.
-- **Side defect found and fixed: the prefetcher was never replaced.** `if engine._image_cache` tested a cache the route had
-  just cleared; `ImageCache` has `__len__`, so it was falsy and the new prefetcher was skipped every time (the same test
-  skipped clearing an already-empty cache). Identity checks now.
-- **`engine_lifecycle.py:811` (the coordinator cleared without a stop): not a defect.** `teardown_display_runtime` has already
-  stopped it (`request_stop`) and its timer before that line clears the field.
+  route sets `_sources_changed_during_settings` on any `sources` write while Settings is open. With a change record the
+  close now decides from the NET changed keys (`settings_session._image_sources_changed`): a reverted folder edit or a
+  dialog-only key settles the flag and rebuilds nothing, because the running sources are already what the store names.
+  Without a record the flag still decides (the rebuild, as before).
+- **Sources were not live: now they are.** Before, any source write made the close a full rebuild. Every `sources` key
+  the engine's initialisation reads (`folders`, `local_ratio`, `rss_feeds`, `rss_background_cap`, `rss_refresh_minutes`,
+  `rss_rotating_cache_size`, `rss_save_directory`, `rss_save_to_disk`, `rss_stale_minutes`, the pool leaves and the
+  whole pool map) is the `SOURCES` group; `sources.mode` and `sources.guided_setup_silenced` are `DIALOG_READ` (no
+  runtime reader). `SOURCES` is held while open (`HELD_FOR_CLOSE_GROUPS`, the per-edit drain's hold), and the kept close
+  runs ONE in-place rebuild (`engine_handlers.reinitialize_sources_in_place`) while the Visualizer is still parked,
+  before the snapshot and the unpark. Its steps are a fresh start's (`_initialize_image_sources` with a change pending,
+  then `_start_rss_background_refresh_if_needed`); the engine's no-session source route uses the same function.
+- **Released owners** (reference counting only): the prefetcher's in-flight work is invalidated (`clear_inflight`), the
+  cache cleared, the prefetcher replaced and the old one dropped; the old RSS coordinator stopped through `request_stop`
+  (late results rejected by identity) and dropped; the refresh timer stopped and deleted through `stop_qtimer_safe`, the
+  teardown's route. All of this runs before anything is rebuilt, so it holds on success and on failure.
+- **The refresh timer defect: real, fixed.** The source route neither stopped nor re-armed `_rss_refresh_timer`: a
+  removed RSS source kept a timer, an added one got none, and a changed `rss_refresh_minutes` never reached it
+  (`start_rss_background_refresh_if_needed` returns early while a timer exists). It is now stopped, then re-armed from
+  the new coordinator and the stored interval, or not armed when no RSS source remains.
+- **Side defect found and fixed: the prefetcher was never replaced.** `if engine._image_cache` tested a cache the route
+  had just cleared; `ImageCache` has `__len__`, so it was falsy and the new prefetcher was skipped every time (the same
+  test skipped clearing an already-empty cache). Identity checks now.
+- **`engine_lifecycle.py:811` (the coordinator cleared without a stop): not a defect.** `teardown_display_runtime` has
+  already stopped it (`request_stop`) and its timer before that line clears the field.
 - **The `cache.max_concurrent` concern: withdrawn.** `build_image_prefetcher` reads it with the fresh start's clamp.
 - **Media provider: now reaches `set_provider` from Settings.** `widgets.media.provider` is a family leaf of the Media
   instance (`FAMILY_RUNTIME_LEAVES`). The binder moves it, then the model's `apply_config` hands it to its Media and
-  app-volume leases (`set_provider_runtime`): with a running owner, `set_provider(..., persist=False)`, which retires the
-  old controller; without one, the configured provider. The store is never written by it. Media is not parked, so the
-  change applies per edit while open, and at the close for anything outstanding.
+  app-volume leases (`set_provider_runtime`): with a running owner, `set_provider(..., persist=False)`, which retires
+  the old controller; without one, the configured provider. The store is never written by it. Media is not parked, so
+  the change applies per edit while open, and at the close for anything outstanding.
 - **Still a rebuild:** a failed in-place source rebuild (no valid source, or no queue from the stored sources), logged
-  "Sources not reinitialized in place ...; full rebuild", with the source change handed on to the fresh start; an unknown
-  `sources` key or a whole-`sources` write (not classified); a store with no change record; any close with another
-  unclassified reason. A cache budget change (`cache.*`) is not a source key and still rebuilds.
+  "Sources not reinitialized in place ...; full rebuild", with the source change handed on to the fresh start; an
+  unknown `sources` key or a whole-`sources` write (not classified); a store with no change record; any close with
+  another unclassified reason. A cache budget change (`cache.*`) is not a source key and still rebuilds.
 - **Proved** (`tests/test_settings_live_sources_provider_l3c.py`, 15 tests):
   - Every stored `sources` key classifies.
-  - The close: a source edit keeps the generation, with the rebuild once, parked, before the snapshot. It does so beside an
-    appearance edit too. A failed rebuild is the labelled rebuild with the change handed on. A dialog-only key or a
+  - The close: a source edit keeps the generation, with the rebuild once, parked, before the snapshot. It does so beside
+    an appearance edit too. A failed rebuild is the labelled rebuild with the change handed on. A dialog-only key or a
     reverted edit settles the flag and rebuilds nothing.
   - The engine: with the REAL engine methods, the in-place rebuild equals a fresh start from the same store. That covers
     folders, queue contents, ratio, coordinator settings, prefetcher, and the refresh timer's state and interval.
-  - The engine, releases: the old timer is stopped and deleted, and the old coordinator is stopped once. The prefetcher is
-    replaced. With no source left, the rebuild fails.
+  - The engine, releases: the old timer is stopped and deleted, and the old coordinator is stopped once. The prefetcher
+    is replaced. With no source left, the rebuild fails.
   - The provider: on the real two-display manager, a session's provider edit leaves every display's Media model and both
     services on the provider a fresh bind reads from the store. The generation is kept and the store is not rewritten.
   - Negative controls: the table without `sources.folders`, then without `provider` (each rebuilds); the flag deciding
-    alone (a reverted edit rebuilds); the old timer left in place (a refresh with no feed); a model that does not hand the
-    provider on (the services stay behind the store).
+    alone (a reverted edit rebuilds); the old timer left in place (a refresh with no feed); a model that does not hand
+    the provider on (the services stay behind the store).
   - Product mutations watched failing, then restored: the timer stop removed, and the close's source rebuild skipped.
 - **Not proved:**
   - A real RSS coordinator or network: the coordinator is a double.
@@ -818,60 +858,60 @@ change. Initial/replacement engine initialization retains its existing failure/q
 
 ## L3-c audit (6 Dec)
 
-Findings, each fixed with a gate and a negative control (`tests/test_settings_live_sources_l3c_audit.py`, plus two provider
-tests in the L3-c file). Every gate was also watched failing under a product mutation, then restored.
+Findings, each fixed with a gate and a negative control (`tests/test_settings_live_sources_l3c_audit.py`, plus two
+provider tests in the L3-c file). Every gate was also watched failing under a product mutation, then restored.
 
-- **M1. A late job of the old RSS coordinator could add to the new queue.** The startup callback and the background refresh
-  job checked identity, then called the merge, which read `engine.image_queue` at the point of adding; an in-place rebuild
-  between the two (no drain barrier, unlike the teardown) put the old coordinator's images in the new queue. Fixed: the
-  merge and `drop_retired_rss_images` take the job's own coordinator and queue, work on that queue only, and re-check
-  identity (not stopped, still the engine's coordinator, still the engine's queue) under `_rss_merge_lock`. The rebuild
-  stops the old coordinator and clears the field under that same lock, so once it leaves the lock no old job adds or
-  removes anything. The new queue is installed after that block, outside the lock: no old job can reach it, since each
-  works on its own queue and fails the re-check. Gate: a deterministic interleave, the swap run after the callback's own
-  check and again inside the merge before its lock; neither queue gets the image. Control: the pre-audit route (no job
-  identity) puts it in the new queue.
-- **M2. The close cleared a deferral it had not set.** A flag already set when the session opened meant the running sources
-  were behind the store before it. The session now records it at open (`sources_deferred_at_open`). Choice: such a flag is
-  served at this close, rebuilt in place, or handed on by the rebuild when that fails. When the sources still wait for their
-  first initialisation (`_image_sources_waiting_for_display`), nothing is rebuilt and the flag stays for that
-  initialisation. Control: without the open record, the same close clears the flag and rebuilds nothing.
-- **S1. The store-reload sentinel was not counted.** It now counts as a source change. A net key the classifier's table does
-  not name keeps the deferral standing, and so counts as a change. Choice: an unknown key does not by itself start a source
-  rebuild when nothing was deferred. Such a key makes the close a rebuild anyway (`classify_changes` fails closed).
+- **M1. A late job of the old RSS coordinator could add to the new queue.** The startup callback and the background
+  refresh job checked identity, then called the merge, which read `engine.image_queue` at the point of adding; an
+  in-place rebuild between the two (no drain barrier, unlike the teardown) put the old coordinator's images in the new
+  queue. Fixed: the merge and `drop_retired_rss_images` take the job's own coordinator and queue, work on that queue
+  only, and re-check identity (not stopped, still the engine's coordinator, still the engine's queue) under
+  `_rss_merge_lock`. The rebuild stops the old coordinator and clears the field under that same lock, so once it leaves
+  the lock no old job adds or removes anything. The new queue is installed after that block, outside the lock: no old
+  job can reach it, since each works on its own queue and fails the re-check. Gate: a deterministic interleave, the swap
+  run after the callback's own check and again inside the merge before its lock; neither queue gets the image. Control:
+  the pre-audit route (no job identity) puts it in the new queue.
+- **M2. The close cleared a deferral it had not set.** A flag already set when the session opened meant the running
+  sources were behind the store before it. The session now records it at open (`sources_deferred_at_open`). Choice: such
+  a flag is served at this close, rebuilt in place, or handed on by the rebuild when that fails. When the sources still
+  wait for their first initialisation (`_image_sources_waiting_for_display`), nothing is rebuilt and the flag stays for
+  that initialisation. Control: without the open record, the same close clears the flag and rebuilds nothing.
+- **S1. The store-reload sentinel was not counted.** It now counts as a source change. A net key the classifier's table
+  does not name keeps the deferral standing, and so counts as a change. Choice: an unknown key does not by itself start
+  a source rebuild when nothing was deferred. Such a key makes the close a rebuild anyway (`classify_changes` fails
+  closed).
 - **S2. A stopped coordinator's pass still ran `cleanup()`.** Its successor may already index the same cache folder, and
-  `cleanup()` deletes files. It is now skipped once `request_stop` has been called (a check of the stop event, no new wait).
-  Re-check: the first version also skipped `save_state()`, which went too far. `request_stop` is also set at a shutdown and a
-  full rebuild, so a stopped pass lost its fetched images' index rows, its rejected addresses, and what its session rotation
-  retired. Retired images came back into the pool, and the successor could not rotate again in that process. A stopped pass
-  now saves its progress again. The 6 Dec overlap repair commits only instance-local changes under the cache's stable
-  OS sidecar lock before atomic replacement; a late stopped pass cannot replay its unchanged stale snapshot over a
-  successor. Conflicting current disk rows win with a warning. Real retired-pass and successor completion orders retain
-  URL/title/source, rejected URLs and retirement records. IO workers wait up to the existing three-second disk-lock
-  budget; GUI calls try once. Failed writes keep local changes, with no promise of persistence if the owner exits
-  without a successful save. Corrupt indexes rebuild from retained metadata. Control: a non-stopped pass still also
-  runs cleanup; no network/worker join or new cadence is introduced. See `tests/test_rss_cache_overlap.py`.
+  `cleanup()` deletes files. It is now skipped once `request_stop` has been called (a check of the stop event, no new
+  wait). Re-check: the first version also skipped `save_state()`, which went too far. `request_stop` is also set at a
+  shutdown and a full rebuild, so a stopped pass lost its fetched images' index rows, its rejected addresses, and what
+  its session rotation retired. Retired images came back into the pool, and the successor could not rotate again in that
+  process. A stopped pass now saves its progress again. The 6 Dec overlap repair commits only instance-local changes
+  under the cache's stable OS sidecar lock before atomic replacement; a late stopped pass cannot replay its unchanged
+  stale snapshot over a successor. Conflicting current disk rows win with a warning. Real retired-pass and successor
+  completion orders retain URL/title/source, rejected URLs and retirement records. IO workers wait up to the existing
+  three-second disk-lock budget; GUI calls try once. Failed writes keep local changes, with no promise of persistence if
+  the owner exits without a successful save. Corrupt indexes rebuild from retained metadata. Control: a non-stopped pass
+  still also runs cleanup; no network/worker join or new cadence is introduced. See `tests/test_rss_cache_overlap.py`.
   The final save now returns an explicit acknowledgement. State remains `LOADING` through that commit and becomes
-  `LOADED` only on success; denial, timeout or an unexpected save exception leaves `ERROR`, with no success log.
-  Both active and stopped passes release transports and the pass lock while returning any valid acquired images.
-- **S3. The failure comment in `reinitialize_sources_in_place` was false.** `_build_image_queue` installs its queue before it
-  can fail, so "the previous queue is kept" was not true. Now it is: the old queue is restored, any coordinator the failed
-  attempt started is stopped under the merge lock, and the outcome is logged at error level. What remains running is named
-  in the log: the old queue, with no folder source, no RSS coordinator and no background refresh. A Settings close then
-  takes the rebuild; a direct source event requests the same generation-checked reconstruction on a later GUI turn.
-  Not built into a
-  local: `_initialize_sources` and `_build_image_queue` write the engine fields as they go, so a local build would mean
-  splitting the fresh start's own methods.
-- **S4. Provider divergence on a retired owner was silent.** `set_provider_runtime` puts the owner's old provider back on the
-  lease when the shared owner refuses (`set_provider` returns False when retired). The model now reports
+  `LOADED` only on success; denial, timeout or an unexpected save exception leaves `ERROR`, with no success log. Both
+  active and stopped passes release transports and the pass lock while returning any valid acquired images.
+- **S3. The failure comment in `reinitialize_sources_in_place` was false.** `_build_image_queue` installs its queue
+  before it can fail, so "the previous queue is kept" was not true. Now it is: the old queue is restored, any
+  coordinator the failed attempt started is stopped under the merge lock, and the outcome is logged at error level. What
+  remains running is named in the log: the old queue, with no folder source, no RSS coordinator and no background
+  refresh. A Settings close then takes the rebuild; a direct source event requests the same generation-checked
+  reconstruction on a later GUI turn. Not built into a local: `_initialize_sources` and `_build_image_queue` write the
+  engine fields as they go, so a local build would mean splitting the fresh start's own methods.
+- **S4. Provider divergence on a retired owner was silent.** `set_provider_runtime` puts the owner's old provider back
+  on the lease when the shared owner refuses (`set_provider` returns False when retired). The model now reports
   `live_apply_divergence()` after a provider move, and the family binder raises `LiveApplyUnavailable`. The family apply
-  fails, so the close rebuilds; the store is not written back. Control: without the check, the close keeps the generation
-  with the services on the old provider.
+  fails, so the close rebuilds; the store is not written back. Control: without the check, the close keeps the
+  generation with the services on the old provider.
   - The retire check: the controller's `retire()` unsubscribes synchronously (`stop_event_observation` advances its
-    observation generation and drops the callbacks under its lock). A delivery already posted to the UI thread still passed
-    the owner's fence, because a provider switch does not advance `_owner_generation`. Fixed: the deliveries carry the
-    provider generation, and `_handle_dirty_edge` and `_on_observation_established` reject a mismatch, counted in
-    `stale_event_rejections`. Control: the owner generation alone admits the left provider's edge.
+    observation generation and drops the callbacks under its lock). A delivery already posted to the UI thread still
+    passed the owner's fence, because a provider switch does not advance `_owner_generation`. Fixed: the deliveries
+    carry the provider generation, and `_handle_dirty_edge` and `_on_observation_established` reject a mismatch, counted
+    in `stale_event_rejections`. Control: the owner generation alone admits the left provider's edge.
 
 Source ownership corrections (6 Dec):
 
@@ -895,11 +935,12 @@ generation is kept.
 
 - Classification (`engine/settings_live_apply.py`, its own block): group `FAMILY_PRESENCE` for
   `widgets.family_activation.<family>` (every catalog family but the Visualizer's, `PRESENCE_FAMILY_IDS`) and
-  `widgets.<instance>.enabled` (every instance an ordinary adapter presents, `PRESENCE_INSTANCE_IDS`). Both lists are plain
-  data held to the catalog and the adapters by a test. The plan carried `presence_families` and `presence_instances`, so
-  the stage touched only what flipped (retired by L7-b: the renewal replaces every instance). A Media flip (the family or the instance) also adds `VISUALIZER_PRESENCE`: the
-  Visualizer requires the Media family and binds the Media model. Every other leaf keeps its own class, so a leaf the
-  table does not name (position, monitor, anything unknown) still rebuilds with the flip.
+  `widgets.<instance>.enabled` (every instance an ordinary adapter presents, `PRESENCE_INSTANCE_IDS`). Both lists are
+  plain data held to the catalog and the adapters by a test. The plan carried `presence_families` and
+  `presence_instances`, so the stage touched only what flipped (retired by L7-b: the renewal replaces every instance). A
+  Media flip (the family or the instance) also adds `VISUALIZER_PRESENCE`: the Visualizer requires the Media family and
+  binds the Media model. Every other leaf keeps its own class, so a leaf the table does not name (position, monitor,
+  anything unknown) still rebuilds with the flip.
 - While the dialog is open the hold is L3-b's (`PRESENCE_GROUPS` now names both groups): nothing is admitted or retired
   until the close, and on, off, on in one session is no change.
 - The close (stage "presence", `DisplayManager.apply_live_presence` → `_reconcile_live_families`): on each live display
@@ -907,14 +948,14 @@ generation is kept.
   (`OrdinaryFamilyPresentationBinder.admitted_widget_ids`: family effective, instance enabled, monitor route). The ones
   bound but no longer admitted are retired first, through the Edit-disable route (`retire_live_family_widget` →
   `retire_live_custom_layout_item` → `retire_widget`), then one reflow. The ones admitted but not bound go through
-  `QuickDisplayPresenter.admit_live_family_widgets`: the committed resolvers `bind_families` keeps for the generation, the
-  same initial geometry and policy (`_initial_geometry`), the binder's per-display batch (`admit_live_widgets`: the same
-  adapter `build` arguments, inserted at the bind's build order), the bind's own per-widget
-  wiring (`_bind_built_widget`, shared with `bind_families`: geometry binding, variant seeds, commit handler,
-  preferred-size connection, stack order by build order), then one reflow; then the committed CUSTOM payloads for the
-  admitted ones only (`apply_quick_committed_payloads(widget_ids=...)`) and the context menus. With a Media flip the
-  Visualizer is retired before the families and admitted after them (L3-b's seams), so it is never bound to a retired
-  Media model and its admission reads Media's new presence.
+  `QuickDisplayPresenter.admit_live_family_widgets`: the committed resolvers `bind_families` keeps for the generation,
+  the same initial geometry and policy (`_initial_geometry`), the binder's per-display batch (`admit_live_widgets`: the
+  same adapter `build` arguments, inserted at the bind's build order), the bind's own per-widget wiring
+  (`_bind_built_widget`, shared with `bind_families`: geometry binding, variant seeds, commit handler, preferred-size
+  connection, stack order by build order), then one reflow; then the committed CUSTOM payloads for the admitted ones
+  only (`apply_quick_committed_payloads(widget_ids=...)`) and the context menus. With a Media flip the Visualizer is
+  retired before the families and admitted after them (L3-b's seams), so it is never bound to a retired Media model and
+  its admission reads Media's new presence.
 - Any refusal (a build the family refuses, an activation that raises, a retirement the presenter does not confirm)
   raises: the logged rebuild. The store is never written.
 
@@ -927,13 +968,12 @@ a second-display partial build failure reaches the logged rebuild and completes 
 ordering/ownership proof, not a claim to reproduce or certify the historical native QML hang.
 
 6 Dec freeze-boundary check: on real hidden displays, retiring Clock2 or Media at a Settings close and retrying
-`gc.freeze()` while at least one sampled retired Python owner per display is still alive does not pin the sampled
-graph (presentation/model/overlay/card and any admitted shadow). Some Python QML-item wrappers already disappear
-before freeze; the test does not claim all graph members survive to that point. After Qt delivers deferred deletes, every tracked
-weak reference is gone before any unfreeze or
-additional collection. This establishes reference-count release for these paths and does not justify changing
-the GC schedule. It does not establish release for active network-provider callbacks or engine-worker resources;
-the bounded mixed lifecycle/early-reveal gates retain their separate scope.
+`gc.freeze()` while at least one sampled retired Python owner per display is still alive does not pin the sampled graph
+(presentation/model/overlay/card and any admitted shadow). Some Python QML-item wrappers already disappear before
+freeze; the test does not claim all graph members survive to that point. After Qt delivers deferred deletes, every
+tracked weak reference is gone before any unfreeze or additional collection. This establishes reference-count release
+for these paths and does not justify changing the GC schedule. It does not establish release for active network-provider
+callbacks or engine-worker resources; the bounded mixed lifecycle/early-reveal gates retain their separate scope.
 
 6 Dec correction: layout bookkeeping alone did not preserve paint order. A live-admitted card and its external
 shadow were last siblings, and the host's semantic-input list retained creation order. The presenter now projects
@@ -946,14 +986,15 @@ presenter's geometry-binding list; the binder computes the desired admission set
 pointer delivery remain distinct from this retained-item order proof.
 
 Still a rebuild, and why: the shared Steam switch (`widgets.steam.enabled`, read by the Steam instances' configs and
-runtime services; not classified, so it rebuilds), `spotify_volume` and `mute_button` (drawn by the Media card, not bound instances), any flip together with a
-leaf the table does not name, and a flip on a display whose presenter has not bound this generation.
+runtime services; not classified, so it rebuilds), `spotify_volume` and `mute_button` (drawn by the Media card, not
+bound instances), any flip together with a leaf the table does not name, and a flip on a display whose presenter has not
+bound this generation.
 
 Release: a retired instance's presentation, model, retained host item and runtime services are released by the
 Edit-disable route; its presented inputs go with it (`retire_widget` pops them). The QObjects are freed by Qt's deferred
-deletion on the next event-loop turn and then by reference counting, with no collection: three off/on cycles of the Media
-instance with the collector disabled, every retired object (presentation, model, host item, Media services) gone by
-weakref after the posted deferred deletes are delivered (without delivering them, 36 stay: they are `deleteLater`
+deletion on the next event-loop turn and then by reference counting, with no collection: three off/on cycles of the
+Media instance with the collector disabled, every retired object (presentation, model, host item, Media services) gone
+by weakref after the posted deferred deletes are delivered (without delivering them, 36 stay: they are `deleteLater`
 objects, not cycles). Control: a binder that keeps the retired presentation keeps it. The close's one collection still
 runs after the retire (L3-b's `_collects_after_the_retire`, now for both groups).
 
@@ -962,13 +1003,14 @@ the style fade that waits while the Visualizer is parked (by reading, the family
 expanded display is evaluated after the unpark, through `finish_live_presence`; no spy test); pixels; families whose
 activation would start network services (only Clocks and Media are driven).
 
-Tests: `tests/test_settings_live_family_presence_l3a.py` (22). Classification and its table control; the table equals the
-catalog and adapters; unnamed leaves with the flip rebuild. An instance enable, a family re-enable and an enable over a
-committed CUSTOM payload each equal a fresh start (a second real `DisplayManager` bound from the same store); controls: a
-close that skips the stage, an admission out of build order. A disable leaves nothing (family, item, stack, geometry,
-services); control: the stage skipped. On/off/on replaces nothing; control: no hold. A refused admission and a refused
-retirement are the logged rebuild; control: a swallowed refusal. The release count and its control; the collection
-after the retire. Watched failing under a product mutation: skipping the payload hydration fails the CUSTOM gate.
+Tests: `tests/test_settings_live_family_presence_l3a.py` (22). Classification and its table control; the table equals
+the catalog and adapters; unnamed leaves with the flip rebuild. An instance enable, a family re-enable and an enable
+over a committed CUSTOM payload each equal a fresh start (a second real `DisplayManager` bound from the same store);
+controls: a close that skips the stage, an admission out of build order. A disable leaves nothing (family, item, stack,
+geometry, services); control: the stage skipped. On/off/on replaces nothing; control: no hold. A refused admission and a
+refused retirement are the logged rebuild; control: a swallowed refusal. The release count and its control; the
+collection after the retire. Watched failing under a product mutation: skipping the payload hydration fails the CUSTOM
+gate.
 
 ## L3-g as built
 
@@ -1059,8 +1101,8 @@ drops a real entry is named).
   request, `_transition_rotation_pool` and `resolve_quick_transition_spec`; the menu rows rebuilt by the apply).
   `durations` and every transition's own section are `TRANSITION_READ` (read by every request; the idle warm-up and the
   run geometry are keyed by the resolved parameters, so the next transition runs them); the global `duration_ms` is the
-  Transitions tab's alone (`DIALOG_READ`). Side defect fixed with it: the C key's cycle started from a cursor synced only
-  when the engine started, so after a Settings edit of the type it cycled from the old one; it now starts from the
+  Transitions tab's alone (`DIALOG_READ`). Side defect fixed with it: the C key's cycle started from a cursor synced
+  only when the engine started, so after a Settings edit of the type it cycled from the old one; it now starts from the
   stored type (`engine_handlers._sync_cycle_cursor`), as a fresh start does. Tests:
   `tests/test_settings_live_transitions_l7a.py` (the rotation, the menu rows and the next request against the store,
   controls without the entries, the cycle against a fresh start's cursor with its control and a mutation check).
@@ -1094,8 +1136,8 @@ drops a real entry is named).
   waste. The close now keeps the generation and the store holds them for the next start; L7-c labels them from the same
   set. A source change applied in place at the close re-reads the queue's history and the cache's budget and
   concurrency, as a fresh start's source initialisation does.
-- Side defect fixed with it: the in-place source rebuild (`engine_handlers.reinitialize_sources_in_place`) claimed a fresh
-  start's steps but only cleared the cache and replaced the prefetcher over it, so a cache budget changed with the
+- Side defect fixed with it: the in-place source rebuild (`engine_handlers.reinitialize_sources_in_place`) claimed a
+  fresh start's steps but only cleared the cache and replaced the prefetcher over it, so a cache budget changed with the
   sources kept the start's (and the new prefetcher's pending-byte budget, derived from the cache's, with it). It now
   rebuilds both through the fresh start's own construction (`_initialize_cache_prefetcher`). Test:
   `tests/test_settings_live_sources_provider_l3c.py` (the budget changed with the sources equals a fresh start's;
@@ -1175,8 +1217,8 @@ stand-in link (three changes, nothing changed, `WHOLE_STORE_BLOCKER`) with their
   Judged enough: both mean the button cannot be pressed now, a tooltip is how Settings gives a disabled control's
   reason, and new UI is not this item.
 - The confirmation reads in the dark and the light theme over both wallpapers.
-- **Disabled text, fixed.** About 70 of the 100 shipped themes put a disabled `OutlinedButton`'s label at
-  1.3-1.75:1 (MSN Buddy Cloud measured 1.34 in pixels). Since L2-d round three (5 Dec) the compact and Sources roles take
+- **Disabled text, fixed.** About 70 of the 100 shipped themes put a disabled `OutlinedButton`'s label at 1.3-1.75:1
+  (MSN Buddy Cloud measured 1.34 in pixels). Since L2-d round three (5 Dec) the compact and Sources roles take
   `control.ghost_action.disabled_text`, a dim ink at low alpha that nothing floored; before that their label kept the
   enabled colour. The theme projection now holds that role at 3:1 over the button fill (group, subsection and sidebar
   parents), polarity kept; an Off theme without an adjustment stays authoring identity (Matte Graphite keeps 2.46).
@@ -1251,24 +1293,28 @@ bold centered PAUSED indication remain deferred in Future_Work; remaining commit
 ## Viewport clipping evidence (6 Dec, 13:47:29–13:49:54)
 
 The complete current log directory and operator screenshot were copied offline to
-`.artifacts/evidence/settings/operator_run_20261206_134954_viewport/`, with per-file SHA-256 manifest.
-Extruded Bubble activates at 13:48:52; its next Edit Save logs parent (3088,219,752,883) at 13:49:00/01.
-Earlier saves log (3088,241,752,861) at 13:48:12 and (3088,360,752,742) at 13:48:47; Waveform Ribbon
-activation is at 13:48:31. These are timestamps, not proof of which earlier mode/viewport was healthy. Both
-Settings visits occur later (13:49:08 and 13:49:32) and retain display generation 0 on theme closes. Qt capture
-has zero messages; no native crash is recorded. The screenshot establishes a visible content-clipping defect,
-not its introduction commit or ownership. Other modes are unverified. Matching logged parent rects before/after
-commit and a zero geometry-mismatch HUD counter do not prove camera, crop or rendered-body correctness.
-Operator follow-up: switching to another Visualizer and back repairs the viewport; Settings was not opened
-before the defect. This makes reinitialization a concrete positive control. Verify the switch leaves the relevant
-persisted geometry unchanged, then compare broken/repaired camera, viewport, crop and admitted-publication state.
-It favors a live invalidation/reinitialization defect over an inherently unusable saved viewport, but does not yet
-identify the stale state or prove which smallest reset suffices. Current_Plan owns reproduction across draft/save/
-fresh admission and separating persistent state from retained projection or stale publication defects. Do not retune EB or invalidate its authored presets to hide this.
+`.artifacts/evidence/settings/operator_run_20261206_134954_viewport/`, with per-file SHA-256 manifest. Extruded Bubble
+activates at 13:48:52; its next Edit Save logs parent (3088,219,752,883) at 13:49:00/01. Earlier saves log
+(3088,241,752,861) at 13:48:12 and (3088,360,752,742) at 13:48:47; Waveform Ribbon activation is at 13:48:31. These are
+timestamps, not proof of which earlier mode/viewport was healthy. Both Settings visits occur later (13:49:08 and
+13:49:32) and retain display generation 0 on theme closes. Qt capture has zero messages; no native crash is recorded.
+The screenshot establishes a visible content-clipping defect, not its introduction commit or ownership. Other modes are
+unverified. Matching logged parent rects before/after commit and a zero geometry-mismatch HUD counter do not prove
+camera, crop or rendered-body correctness. Operator follow-up: switching to another Visualizer and back repairs the
+viewport; Settings was not opened before the defect. This makes reinitialization a concrete positive control. Verify the
+switch leaves the relevant persisted geometry unchanged, then compare broken/repaired camera, viewport, crop and
+admitted-publication state. It favors a live invalidation/reinitialization defect over an inherently unusable saved
+viewport, but does not yet identify the stale state or prove which smallest reset suffices. Current_Plan owns
+reproduction across draft/save/ fresh admission and separating persistent state from retained projection or stale
+publication defects. Do not retune EB or invalidate its authored presets to hide this.
 
 ## Paused commit architecture assessment (6 Dec)
 
-**Decided (operator, 6 Dec), superseding the recommendation below:** Settings exit is a gentle partial rebuild that reinitializes everything but the compositor with a fade-in; live edits while open stay teardown-free; the full teardown is only the critical fallback; no warm Visualizer resume. The lead's decision on owners and GC is in Current_Plan.md ("Settings exit is a gentle partial rebuild"). The text below is the pre-decision assessment, kept for its owner inventory.
+**Decided (operator, 6 Dec), superseding the recommendation below:** Settings exit is a gentle partial rebuild that
+reinitializes everything but the compositor with a fade-in; live edits while open stay teardown-free; the full teardown
+is only the critical fallback; no warm Visualizer resume. The lead's decision on owners and GC is in Current_Plan.md
+("Settings exit is a gentle partial rebuild"). The text below is the pre-decision assessment, kept for its owner
+inventory.
 
 Recommendation: preserve the current foundations and favor an explicit paused Settings transaction with changes
 batched at close, rather than expanding exhaustive while-open live previews now. Dim the retained display and
@@ -1368,14 +1414,14 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   L7-b's.
 ### Live settings L5: the Dashboard and the interactive saver
 
-- [x] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists;
-  do not implement promotion again. Unsupported/restricted requests retain the documented labelled route.
-  Closed 7 Dec, no product change: L4 and L6 are closed; the open L3 items (step 7 item 9) are not Dashboard gates.
-  What is the Dashboard's own holds through the exit: the renewal keeps the display units (windows, window role,
-  input controllers), the renewed Reddit and Feeds cards come back with the forced Interaction Mode as a fresh
-  Dashboard start's do, and a renewed card's link opens in place with no exit (`tests/test_settings_dashboard_exit_l5b.py`,
-  both profiles; control: the saver's cards admit no pointer and its link hands off and leaves). Cited: shared
-  admission and the excluded routes (`tests/test_settings_session_l1.py`).
+- [x] L5-b Close Dashboard acceptance from remaining L3/L4/L6 gates. Its interactive session route already exists; do
+  not implement promotion again. Unsupported/restricted requests retain the documented labelled route. Closed 7 Dec, no
+  product change: L4 and L6 are closed; the open L3 items (step 7 item 9) are not Dashboard gates. What is the
+  Dashboard's own holds through the exit: the renewal keeps the display units (windows, window role, input controllers),
+  the renewed Reddit and Feeds cards come back with the forced Interaction Mode as a fresh Dashboard start's do, and a
+  renewed card's link opens in place with no exit (`tests/test_settings_dashboard_exit_l5b.py`, both profiles; control:
+  the saver's cards admit no pointer and its link hands off and leaves). Cited: shared admission and the excluded routes
+  (`tests/test_settings_session_l1.py`).
 - [x] L5-d CONFIG (S): no runtime, so only the session's store semantics apply (journal, Revert, Undo); prove the
   dialog works without a display generation and shows no Revert control where there is no session.
   Done 7 Dec: through the real `main.run_config_session` with the real dialog (never shown) over a test-owned
@@ -1386,17 +1432,17 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
 - [x] L5-i Audit geometry/topology and power/desktop events separately. Prove ordinary placement, viewport and monitor
   selection use retained retarget/reflow; monitor loss retires only unavailable owners where possible. Power/lock
   compose existing park reasons. Use full recovery only for a demonstrated device/context/owner incompatibility after
-  local recovery is exhausted, with a logged reason; no unconditional rebuild for geometry or power events. A
-  topology change deferred while Settings was open is replayed after the close's renewal: prove the two compose.
-  Closed 7 Dec by audit, no product change and no new work (operator, 7 Dec: the plan is at close-out; no invented
-  items). Power and display-off/lock compose the park reasons and never rebuild (`tests/test_display_power.py`, the
-  renewal's power cases, `tests/test_settings_session_l1.py`). Placement, viewport, widget and Visualizer monitor
-  moves and work-area changes are retained retarget/reflow. Accepted as they are, all working: a monitor added or
-  removed, a resolution, DPI or primary change takes the labelled full rebuild (`monitor_topology`); a
-  `display.show_on_monitors` edit and an Interaction Mode toggle rebuild at the close with the logged refusal (their classification is L7-a's). A
-  monitor change deferred while Settings is open is replayed once after the close (state-machine tests); its rebuild
-  starts during the exit's fade-in, so that rare exit's renewal is discarded and the rebuild's own start-up reveal
-  follows; the end state is a fresh start. `PARK_REASON_COVERED` has no production setter (reserved).
+  local recovery is exhausted, with a logged reason; no unconditional rebuild for geometry or power events. A topology
+  change deferred while Settings was open is replayed after the close's renewal: prove the two compose. Closed 7 Dec by
+  audit, no product change and no new work (operator, 7 Dec: the plan is at close-out; no invented items). Power and
+  display-off/lock compose the park reasons and never rebuild (`tests/test_display_power.py`, the renewal's power cases,
+  `tests/test_settings_session_l1.py`). Placement, viewport, widget and Visualizer monitor moves and work-area changes
+  are retained retarget/reflow. Accepted as they are, all working: a monitor added or removed, a resolution, DPI or
+  primary change takes the labelled full rebuild (`monitor_topology`); a `display.show_on_monitors` edit and an
+  Interaction Mode toggle rebuild at the close with the logged refusal (their classification is L7-a's). A monitor
+  change deferred while Settings is open is replayed once after the close (state-machine tests); its rebuild starts
+  during the exit's fade-in, so that rare exit's renewal is discarded and the rebuild's own start-up reveal follows; the
+  end state is a fresh start. `PARK_REASON_COVERED` has no production setter (reserved).
 ### Live settings L6: resource and resume checks
 
 - [x] L6-r Resource trend over repeated renewal exits (gates A1, A6, A9), once, short: owner and QObject/QML counts,
@@ -1425,9 +1471,9 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
     subtracts the runner's own records (about 350 of the 560 objects an exit census8 charged); the remaining ~200
     builtins an exit, with no product class rising, are inside the gate's tolerance over ten exits. The next Settings
     live check reports both readings (no run for them alone).
-- [x] L6-a (superseded 6 Dec, history; its questions answered by L6-r) Attribute remaining resource evidence (gates A1, A6, A9). All ten native cycles are used; no further
-  cycles or soak. Original mixed raw state and failed summary remain under
-  `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
+- [x] L6-a (superseded 6 Dec, history; its questions answered by L6-r) Attribute remaining resource evidence (gates A1,
+  A6, A9). All ten native cycles are used; no further cycles or soak. Original mixed raw state and failed summary remain
+  under `.artifacts/evidence/visualizers/spectrum/live_check/20261206_settings_l6_mixed/`;
   `settings_session_reanalysis.json` records explicit recipe corrections. The final two mode cycles passed under
   `20261206_settings_l6_reserved_mode/`: actual request targets/counts observed, both kept generation 0. These are
   scoped mode checks, not a replacement mixed-run resource acceptance.
@@ -1435,21 +1481,23 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
     Awaiting allocation-root evidence for the remaining object-return failures. Offline aggregate attribution is
     recorded in the readiness document and `resource_attribution.json`; no additional product leak owner is established.
     Preserve failed gates without unmeasured subtractions. Future source changes at a named boundary should add focused
-    lifetime proof; no new native cycle/soak is queued. Historical context: Equal-catalogue
-    publication is corrected: the warmed reserved cycle's top-type delta has no earlier theme-colour/spec surge.
-    Its return is +1,470 session-snapshot objects (+1,463 in the independent census), within the existing 3,000 tolerance. Original
-    mixed cycles 1/7 and their warmed baseline excess remain failed evidence. Attribute these against
+    lifetime proof; no new native cycle/soak is queued. Historical context: Equal-catalogue publication is corrected:
+    the warmed reserved cycle's top-type delta has no earlier theme-colour/spec surge. Its return is +1,470
+    session-snapshot objects (+1,463 in the independent census), within the existing 3,000 tolerance. Original mixed
+    cycles 1/7 and their warmed baseline excess remain failed evidence. Attribute these against
     `RoundTripMemoryProbe._generations` (retained weakref tuples), `SettingsSessionDriver.cycles`/census rows and
-    `_NativeTracePublications` (4,096-entry cap, reset on stream change). These are source-proven diagnostic costs,
-    not measured subtractions from the original gate; isolate any remaining product retention before altering owners.
+    `_NativeTracePublications` (4,096-entry cap, reset on stream change). These are source-proven diagnostic costs, not
+    measured subtractions from the original gate; isolate any remaining product retention before altering owners.
   - [x] (Superseded by L6-r, 7 Dec: the renewal's private slope is the default heap's kept free space with allocated
-    bytes flat, R-275; A1 now judges allocated bytes.) Attribute the whole-run private-memory slope (4.757 MB/cycle) and recovery's 954.4 MB sample. The kept-cycle
-    fit (0.174 MB/cycle) is diagnostic only; it does not replace the original 0.3 MB/cycle gate or prove that recovery
-    released its memory. The reserved run's 867.8 -> 869.6 MB after-close values are two samples with warm-up,
-    not a long-run fit. Reconcile bounded cache/driver costs before changing a runtime owner.
+    bytes flat, R-275; A1 now judges allocated bytes.) Attribute the whole-run private-memory slope (4.757 MB/cycle) and
+    recovery's 954.4 MB sample. The kept-cycle fit (0.174 MB/cycle) is diagnostic only; it does not replace the original
+    0.3 MB/cycle gate or prove that recovery released its memory. The reserved run's 867.8 -> 869.6 MB after-close
+    values are two samples with warm-up, not a long-run fit. Reconcile bounded cache/driver costs before changing a
+    runtime owner.
   - [x] (Superseded by L6-r, 7 Dec: Beat/Capture instances are counted by the frozen-inclusive product-instance census,
     flat across exits; GL counters flat; total GPU bytes have no counter.) Complete missing resource evidence through
-    existing counters where possible: total GPU bytes and Beat/Capture instance counts are unproved. Stable canonical IDs do not count all instances. No second harness or IPC owner.
+    existing counters where possible: total GPU bytes and Beat/Capture instance counts are unproved. Stable canonical
+    IDs do not count all instances. No second harness or IPC owner.
   Preserve the already exercised kept-close collection and separate recovery policy; their proof limits are in the
   readiness document. No GC-policy change or gate relaxation is justified by incomplete attribution.
 - [x] L6-b First authoritative frame after the renewal (S, gate A7): one mode per renderer family, the fresh owner
@@ -1473,77 +1521,75 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   `presentation_geometry.py:224`), so their expanded inset is the 2 px gap; the test now derives the frameless list from
   the product's shell policy and keeps a card mode's border as the control.
 - [x] Side defect (seen 6 Dec): the native-content card scan on `devcurve.py`. Stale, fixed with the debris box above.
-- [x] Order-dependent reds (6 Dec, fixer): the lifecycle window and the Settings/Widget theme catalogues a Settings round
-  trip leaves open are restored after every test (`tests/conftest.py`), the native core a hidden host loads is withheld
-  from the two no-core contract files, and the two-display rig resolves its screen per call (a held QScreen wrapper
-  went invalid after an earlier unit's windows retired; the C++ screen lives, the mechanism is not pinned and no
-  product holder was shown to be reached after its window closes). Camera-activation stand-ins, the owner's
-  framed-view control and the l3a/l3b geometry-leaf premise were stale and are migrated. No product defect found.
-- [x] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec; landed `ddc2bb8d1`):** "the gentle partial rebuild after
-  settings exit, which reinits everything but the compositor with a gentle fade in. The no teardown policy of just
-  edits even across the displays unless critical as a fallback remains." Live edits while Settings is open stay
+- [x] Order-dependent reds (6 Dec, fixer): the lifecycle window and the Settings/Widget theme catalogues a Settings
+  round trip leaves open are restored after every test (`tests/conftest.py`), the native core a hidden host loads is
+  withheld from the two no-core contract files, and the two-display rig resolves its screen per call (a held QScreen
+  wrapper went invalid after an earlier unit's windows retired; the C++ screen lives, the mechanism is not pinned and no
+  product holder was shown to be reached after its window closes). Camera-activation stand-ins, the owner's framed-view
+  control and the l3a/l3b geometry-leaf premise were stale and are migrated. No product defect found.
+- [x] **Settings exit is a gentle partial rebuild (Decided, operator 6 Dec; landed `ddc2bb8d1`):** "the gentle partial
+  rebuild after settings exit, which reinits everything but the compositor with a gentle fade in. The no teardown policy
+  of just edits even across the displays unless critical as a fallback remains." Live edits while Settings is open stay
   teardown-free (L2-c); the full teardown is only the critical fallback. "No warm resumes other than for the
-  compositor": the Visualizer never resumes warm after a Settings park. Same-mode re-activation is not a reinit
-  (it kept Extruded Bubble's poisoned target), so it is not the mechanism.
-  Decided (lead, 6 Dec): the partial rebuild composes the existing owners, no second generation: every family
-  instance on every live display retired and re-admitted from the store's snapshot (`_reconcile_live_families`, the
-  Edit-disable route and the fresh bind's batch) and the Visualizer retired and admitted fresh
-  (`_reconcile_live_visualizer`), Visualizer out first and in last; display windows, wallpaper, photo transitions,
-  image sources/queue and runtime data services stay (sources still rebuild only when they changed, L3-c). Widgets
-  are held hidden through the swap and fade in gently once rebuilt. GC: thaw the revealed generation before the
-  retirements (`thaw_for_runtime_retirement`, else the frozen retired owners' cycles stay pinned), one collection after
-  the retirements and the dialog's barrier, freeze again only after the rebuilt layer's reveal, never while a session
-  is open. A refusal anywhere is the logged full rebuild. Prove: no stale owner kept (weakrefs), resource bounds over
-  repeated exits, first authoritative frame before the fade, no permanent hidden state on failure.
-  Implemented (6 Dec): `DisplayManager.renew_live_presentation`,
-  `apply_live_appearance(renew=True)` (`RENEWED_GROUPS` skipped; GEOMETRY keeps only its payload/layout refresh), every
-  kept close renews (a no-change visit's empty plan). Coordinated exit reveal (operator, 6 Dec, after the first cut
-  stuttered in and out: "Fade's for coming back should be co-ordinated like our co-ordinator does our start ups, nice
-  and very gentle"): the renewal closes the start-up reveal gate on every display before the retirements
-  (`_close_gates_for_renewal`; hosts and the Visualizer controller store it, so every renewed root is admitted closed
-  and a takeover's uncover at the retirement is never seen); after the unpark and the takeover's restore,
-  `_start_settings_exit_reveal` runs the start-up's `QuickStartupRevealCoordinator` (300 ms hold, then 2.5 s
-  InOutCubic): one scalar opens every gate behind the held PAUSED dim, so nothing fades while the exit's work still
-  runs, and then PAUSED and the dim lift (operator, 7 Dec; box under L4). A start-up reveal still waiting for its
-  displays keeps the gates (the exit lifts only the overlay); one already running is finished by the exit's reveal, which publishes its completion. A session
-  reopened mid-reveal cancels it and snaps the gates open. The re-freeze runs when the reveal ends
+  compositor": the Visualizer never resumes warm after a Settings park. Same-mode re-activation is not a reinit (it kept
+  Extruded Bubble's poisoned target), so it is not the mechanism. Decided (lead, 6 Dec): the partial rebuild composes
+  the existing owners, no second generation: every family instance on every live display retired and re-admitted from
+  the store's snapshot (`_reconcile_live_families`, the Edit-disable route and the fresh bind's batch) and the
+  Visualizer retired and admitted fresh (`_reconcile_live_visualizer`), Visualizer out first and in last; display
+  windows, wallpaper, photo transitions, image sources/queue and runtime data services stay (sources still rebuild only
+  when they changed, L3-c). Widgets are held hidden through the swap and fade in gently once rebuilt. GC: thaw the
+  revealed generation before the retirements (`thaw_for_runtime_retirement`, else the frozen retired owners' cycles stay
+  pinned), one collection after the retirements and the dialog's barrier, freeze again only after the rebuilt layer's
+  reveal, never while a session is open. A refusal anywhere is the logged full rebuild. Prove: no stale owner kept
+  (weakrefs), resource bounds over repeated exits, first authoritative frame before the fade, no permanent hidden state
+  on failure. Implemented (6 Dec): `DisplayManager.renew_live_presentation`, `apply_live_appearance(renew=True)`
+  (`RENEWED_GROUPS` skipped; GEOMETRY keeps only its payload/layout refresh), every kept close renews (a no-change
+  visit's empty plan). Coordinated exit reveal (operator, 6 Dec, after the first cut stuttered in and out: "Fade's for
+  coming back should be co-ordinated like our co-ordinator does our start ups, nice and very gentle"): the renewal
+  closes the start-up reveal gate on every display before the retirements (`_close_gates_for_renewal`; hosts and the
+  Visualizer controller store it, so every renewed root is admitted closed and a takeover's uncover at the retirement is
+  never seen); after the unpark and the takeover's restore, `_start_settings_exit_reveal` runs the start-up's
+  `QuickStartupRevealCoordinator` (300 ms hold, then 2.5 s InOutCubic): one scalar opens every gate behind the held
+  PAUSED dim, so nothing fades while the exit's work still runs, and then PAUSED and the dim lift (operator, 7 Dec; box
+  under L4). A start-up reveal still waiting for its displays keeps the gates (the exit lifts only the overlay); one
+  already running is finished by the exit's reveal, which publishes its completion. A session reopened mid-reveal
+  cancels it and snaps the gates open. The re-freeze runs when the reveal ends
   (`DisplayManager.call_after_settings_exit_reveal`), as a fresh start freezes at its reveal's completion; one
   collection only (inside the park), none before the freeze (retired owners die by refcount, proven). Proof:
-  `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a collection,
-  gate order, the stepped hold and one-scalar fade, reopen mid-reveal, start-up interplay, takeover cover changes
-  only behind the closed gate with a negative control, real-collector thaw/freeze, refusals before and after the
-  unpark). The superseded close machinery is removed (L7-b).
-  Presentation polish implemented (6 Dec): while Settings is open every display dims (black at 0.45, so edits stay
-  judgeable) behind a bold centred PAUSED in Jost (`DisplayScene.qml` `settingsPausedOverlay`, input-transparent,
-  written frame by frame through `QuickSceneController.set_settings_paused_opacity`, never animated in QML: no
-  render-thread animator, R-110). The open fades it in FIRST (operator, 6 Dec: "The pause fade can be first"; "we want
-  the best architectural choices"): the session parks the Visualizer, `DisplayManager.fade_in_settings_paused` runs the
-  same coordinator (`SETTINGS_PAUSED_FADE_MS`, no hold: nothing else is running), and the dialog is built and shown
-  once PAUSED is up, so its construction never shares the GUI thread with a fade; an abort during the fade builds
-  nothing. While the fade runs no modal dialog exists yet, so the fade holds every display window's input
-  (`_SettingsInputHold`, an event filter on the windows for the fade only, released once the modal dialog is shown,
-  on any cancel, and by `DisplayManager.cleanup`, which also ends a pending exit reveal): without it an Escape or a
-  click, and in the saver any mouse move, reached `_request_exit` and stopped the runtime under the opening session.
-  The ordinary saver on the user desktop takes this same session route and code (no build-specific branch);
-  Winlogon and restricted desktops keep the legacy route (`use_session_route`). The exit's reveal lifts it; an unpark
-  without a renewal (an abandoned open) fades it out alone; a refusal's re-park shows it again for the fallback.
-  The close fades the old layer out first (operator, 6 Dec: "Fade out before the dim fades out? Gently."): after the
-  dialog's barrier and before the renewal, `DisplayManager.fade_out_for_settings_exit` runs the same coordinator over
-  every reveal gate (the widgets and the parked Visualizer; `SETTINGS_EXIT_FADE_OUT_MS`, 800 ms, operator 7 Dec: 200 ms
-  gentler; no hold) while PAUSED holds and the displays' input is held; the renewal then runs unseen and the exit's
-  reveal brings the new layer in as the dim lifts. A process exit during it renews nothing; the manager's cleanup and
-  a re-park end it.
-  Proof: `tests/test_settings_paused_overlay.py` (edges on the real manager, the stepped fade-first open, an exit
-  during it, the input hold with a negative control, a failed build and the cleanup releasing it; offscreen pixels:
-  dimmed outside the label, bright strokes inside, the exit holds behind PAUSED then brightens monotonically to the
-  frame before the session, an edit shows through and only on its widget, a negative control). Live -> Studio by the
-  Visualizer's glyph -> back to live (operator, 6 Dec): `tests/test_settings_session_studio_glyph_roundtrip.py` (real
-  manager with the binding stand-in, production dialog and Studio surface never shown: PAUSED first, the Studio opens
-  after the build, closes onto the same session, Settings closes into the renewal with no stop, a fresh Visualizer
-  owner, every gate open, no dialog or Studio window left). The close's fade-out: `tests/test_settings_exit_renewal.py`
-  (order before the renewal, the stepped half, input held, a process exit renews nothing, cleanup ends it, a negative
-  control) and the overlay pixels (the half frame is the even blend of shown and gone over the widgets while the dim
-  holds outside). Contact sheets over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/` (the close:
+  `tests/test_settings_exit_renewal.py` (fresh-start equality per exit kind, weakref release without a collection, gate
+  order, the stepped hold and one-scalar fade, reopen mid-reveal, start-up interplay, takeover cover changes only behind
+  the closed gate with a negative control, real-collector thaw/freeze, refusals before and after the unpark). The
+  superseded close machinery is removed (L7-b). Presentation polish implemented (6 Dec): while Settings is open every
+  display dims (black at 0.45, so edits stay judgeable) behind a bold centred PAUSED in Jost (`DisplayScene.qml`
+  `settingsPausedOverlay`, input-transparent, written frame by frame through
+  `QuickSceneController.set_settings_paused_opacity`, never animated in QML: no render-thread animator, R-110). The open
+  fades it in FIRST (operator, 6 Dec: "The pause fade can be first"; "we want the best architectural choices"): the
+  session parks the Visualizer, `DisplayManager.fade_in_settings_paused` runs the same coordinator
+  (`SETTINGS_PAUSED_FADE_MS`, no hold: nothing else is running), and the dialog is built and shown once PAUSED is up, so
+  its construction never shares the GUI thread with a fade; an abort during the fade builds nothing. While the fade runs
+  no modal dialog exists yet, so the fade holds every display window's input (`_SettingsInputHold`, an event filter on
+  the windows for the fade only, released once the modal dialog is shown, on any cancel, and by
+  `DisplayManager.cleanup`, which also ends a pending exit reveal): without it an Escape or a click, and in the saver
+  any mouse move, reached `_request_exit` and stopped the runtime under the opening session. The ordinary saver on the
+  user desktop takes this same session route and code (no build-specific branch); since 16 Dec so do Winlogon's and
+  every other desktop (`use_session_route`, R-291). The exit's reveal lifts it; an unpark without a renewal (an
+  abandoned open) fades it out alone; a refusal's re-park shows it again for the fallback. The close fades the old layer
+  out first (operator, 6 Dec: "Fade out before the dim fades out? Gently."): after the dialog's barrier and before the
+  renewal, `DisplayManager.fade_out_for_settings_exit` runs the same coordinator over every reveal gate (the widgets and
+  the parked Visualizer; `SETTINGS_EXIT_FADE_OUT_MS`, 800 ms, operator 7 Dec: 200 ms gentler; no hold) while PAUSED
+  holds and the displays' input is held; the renewal then runs unseen and the exit's reveal brings the new layer in as
+  the dim lifts. A process exit during it renews nothing; the manager's cleanup and a re-park end it. Proof:
+  `tests/test_settings_paused_overlay.py` (edges on the real manager, the stepped fade-first open, an exit during it,
+  the input hold with a negative control, a failed build and the cleanup releasing it; offscreen pixels: dimmed outside
+  the label, bright strokes inside, the exit holds behind PAUSED then brightens monotonically to the frame before the
+  session, an edit shows through and only on its widget, a negative control). Live -> Studio by the Visualizer's glyph
+  -> back to live (operator, 6 Dec): `tests/test_settings_session_studio_glyph_roundtrip.py` (real manager with the
+  binding stand-in, production dialog and Studio surface never shown: PAUSED first, the Studio opens after the build,
+  closes onto the same session, Settings closes into the renewal with no stop, a fresh Visualizer owner, every gate
+  open, no dialog or Studio window left). The close's fade-out: `tests/test_settings_exit_renewal.py` (order before the
+  renewal, the stepped half, input held, a process exit renews nothing, cleanup ends it, a negative control) and the
+  overlay pixels (the half frame is the even blend of shown and gone over the widgets while the dim holds outside).
+  Contact sheets over a real wallpaper: `.artifacts/evidence/settings/paused_overlay/` (the close:
   `20261206_close_fade_out_strip/`).
 - [x] Side defect (operator's run, 7 Dec): Arctic Shift answered HTTP 422 for r/SubredditDrama (undocumented; its
   README's documented failure is a query timeout that a retry may clear) and the provider's `RedditProviderHttpError`
@@ -1552,22 +1598,20 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   must too (the reservoir is kept, the runtime's backoff retries). Tests: 422, 429 and a timeout end as an expected
   failure; a code fault still reports (control). Fixed: `tests/test_reddit_post_provider.py`,
   `tests/test_reddit_runtime.py` (five fail on the old provider).
-- [x] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at
-  05:52:54 and `transitions.activation` refused at 05:54:25, each causing actual generation replacement.
-  Trace existing OSD timeout/config and transition registry/queue consumers; prove scoped behavior through real
-  Settings changes, including pending timeouts/transitions, before admitting the exact keys. Do not blanket-admit.
-  Closed 7 Dec, each key exactly. The OSD timeout's one reader is its instance's model (config from the store at
-  admission, read at each reveal): carried by the renewal (`RENEWED_FAMILY_READ`, held per edit); a deadline pending at
-  the close dies with the retired model. Transition activation is read from the store by every rotation and request
-  (a reserved Random pick only while still pooled; a stale pick fails closed); the context menu's rows are its one
-  presentation (`TRANSITION_MENU`, refreshed per edit and at the close). Proof with negative controls:
-  `tests/test_settings_live_classification_gaps.py`. The section's other keys (the OSD's bar and text position, `transitions.*`
-  besides activation) still rebuild: L7-a.
-  Side defect found and fixed (7 Dec): the held timeout beside a family-restyling edit (any chrome) failed the
-  session into a full rebuild, because the per-edit restyle projects every family from the store's snapshot, which
-  already holds it, and the OSD's guard refuses it. While a renewal-carried family leaf is outstanding, a family
-  restyle now waits for the close (as a pending presence change does); HUD and menu edits still apply. Same file, with
-  a negative control.
+- [x] Close two runtime-observed classification gaps: `widgets.system_audio_osd.inactivity_ms` refused at 05:52:54 and
+  `transitions.activation` refused at 05:54:25, each causing actual generation replacement. Trace existing OSD
+  timeout/config and transition registry/queue consumers; prove scoped behavior through real Settings changes, including
+  pending timeouts/transitions, before admitting the exact keys. Do not blanket-admit. Closed 7 Dec, each key exactly.
+  The OSD timeout's one reader is its instance's model (config from the store at admission, read at each reveal):
+  carried by the renewal (`RENEWED_FAMILY_READ`, held per edit); a deadline pending at the close dies with the retired
+  model. Transition activation is read from the store by every rotation and request (a reserved Random pick only while
+  still pooled; a stale pick fails closed); the context menu's rows are its one presentation (`TRANSITION_MENU`,
+  refreshed per edit and at the close). Proof with negative controls: `tests/test_settings_live_classification_gaps.py`.
+  The section's other keys (the OSD's bar and text position, `transitions.*` besides activation) still rebuild: L7-a.
+  Side defect found and fixed (7 Dec): the held timeout beside a family-restyling edit (any chrome) failed the session
+  into a full rebuild, because the per-edit restyle projects every family from the store's snapshot, which already holds
+  it, and the OSD's guard refuses it. While a renewal-carried family leaf is outstanding, a family restyle now waits for
+  the close (as a pending presence change does); HUD and menu edits still apply. Same file, with a negative control.
 - [x] Bound the four Qt precise-timer downgrade warnings from the same run (20 ms twice, 5 ms, and
   1,770,619 ms). Identify the creating owners before changing timers; establish whether a required deadline or
   timing contract is affected. Do not infer a geometry cause or add replacement polling from the warning alone.
@@ -1582,12 +1626,12 @@ rebuilding at the close are classification work for L7-a (L5-i accepted only the
   on Windows); a downgrade there only coarsens a dialog animation step. No product contract affected; nothing changed.
 - [x] Close the remaining geometry route proof: explicit monitor-binding/selection transfer of a parked Visualizer
   between available displays must use the existing retained transfer owner. Hidden Arrange move/size/reset, ordinary
-  placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned only by L5-i.
-  Superseded by the renewal (7 Dec): the close admits a fresh owner on the display the store names (the start-up's
-  unit choice), so no retained transfer runs; proof with a control that the spy sees a transfer when the owner is
-  left on the old display: `tests/test_settings_live_arrange_geometry.py`. `apply_live_geometry`'s non-renewed
-  branches and its transfer/retirement refusals are unreachable from the close (GEOMETRY is held per edit; every
-  close renews): L7-b.
+  placement/margin, unavailable-route re-admission and mixed presence parity are covered; physical topology is owned
+  only by L5-i. Superseded by the renewal (7 Dec): the close admits a fresh owner on the display the store names (the
+  start-up's unit choice), so no retained transfer runs; proof with a control that the spy sees a transfer when the
+  owner is left on the old display: `tests/test_settings_live_arrange_geometry.py`. `apply_live_geometry`'s non-renewed
+  branches and its transfer/retirement refusals are unreachable from the close (GEOMETRY is held per edit; every close
+  renews): L7-b.
 - [x] Remove the remaining direct family typography rebuild class (`font_size`/`font_family`, currently refused in
   `tests/test_settings_live_apply_l2b.py`). Reproduce a real control change, then route through the existing family
   configuration/typography (`binder.apply_live_appearance` / model `apply_config`) and preferred-size bindings.

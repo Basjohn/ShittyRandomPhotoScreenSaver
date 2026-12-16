@@ -234,12 +234,14 @@
   dark, whether wake input reaches the saver, and the first seconds after wake (a stale frame, a jump or a hitch). Run
   with `--frame-trace --usage`; when something shows, read that trace and reopen here.
 
-#### The saver on Winlogon's own desktop (out of agent reach)
+#### The saver on Winlogon's own desktop (what the private desktop cannot reach)
 
-- After O1 to O3b of `Soak_Followups.md` section 8 land in a frozen Diagnostic build, notice on the locked desktop:
-  a display switched off and on returns to the saver, never to a black screen with a cursor; Settings opens over
-  PAUSED; the input that wakes the displays does nothing else. If one fails, keep the whole log folder: the
-  `[LIFECYCLE_BARRIER] timeout` line names what the rebuild waited for.
+- The harness reaches a desktop that is not the user's (`d1_run.py --private-desktop`), but not the lock, the unlock,
+  real input or Windows ending a secure saver at the unlock. After O1 to O4 of `Soak_Followups.md` section 8 land in a
+  frozen Diagnostic build, notice on the locked desktop: a display switched off and on returns to the saver, never to a
+  black screen with a cursor; Settings opens over PAUSED; the input that wakes the displays does nothing else. If one
+  fails, keep the whole log folder: the `[STARTUP]` line names the desktop and the `[LIFECYCLE_BARRIER]
+  timeout` line what the rebuild waited for.
 
 #### Installed builds as an ordinary Windows user (no such account or fresh install exists to test on)
 

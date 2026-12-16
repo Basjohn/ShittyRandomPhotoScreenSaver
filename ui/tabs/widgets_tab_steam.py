@@ -42,7 +42,12 @@ from core.steam.credentials import (
 )
 from core.steam.openid import SteamOpenIdLinkSession
 from core.threading.manager import ThreadManager
-from core.windows.secure_url_launcher import open_url
+from core.windows.secure_url_launcher import (
+    LINK_OPENS_AFTER_SAVER,
+    SIGN_IN_NEEDS_USER_DESKTOP,
+    on_secure_desktop,
+    open_url,
+)
 from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import ColorSwatchButton, StyledPopup
@@ -329,6 +334,9 @@ def _on_steam_check_saved_connection(tab: "WidgetsTab") -> None:
 
 def _on_steam_connect_id(tab: "WidgetsTab") -> None:
     _set_saved_connection_feedback(tab, None)
+    if on_secure_desktop():
+        _set_connection_status(tab, SIGN_IN_NEEDS_USER_DESKTOP, state="error")
+        return
     popup = StyledPopup(
         tab,
         "Connect Steam ID",
@@ -394,6 +402,8 @@ def _on_steam_connect_api_key(tab: "WidgetsTab") -> None:
         if not open_url(_STEAM_API_KEY_URL, prefer_direct=True, source="steam_settings"):
             _set_connection_status(tab, "Could not open Steam's API key page.", state="error")
             return
+        if on_secure_desktop():
+            _set_connection_status(tab, LINK_OPENS_AFTER_SAVER)
         _show_api_key_dialog(tab)
     elif popup.result_value == "paste":
         _show_api_key_dialog(tab)

@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
 )
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QPixmap, QImage, QDesktopServices
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap, QImage
 
 from core.logging.logger import get_logger
 from core.settings.surface_borders import settings_corner_px
@@ -23,6 +23,7 @@ from ui.settings_theme_runtime import (
 )
 from ui.settings_theme_spec import SettingsThemeSpec
 from core.about_art_theme import themed_about_rgba
+from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.widgets.outlined_button import OutlinedButton
@@ -302,10 +303,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
         dialog._about_link_buttons.append(btn)
 
         def _open() -> None:
-            try:
-                QDesktopServices.openUrl(QUrl(url))
-            except Exception:
-                logger.debug("[SETTINGS] Exception suppressed")
+            open_url(url, prefer_direct=True, source="settings_about")
 
         btn.clicked.connect(_open)
         return btn

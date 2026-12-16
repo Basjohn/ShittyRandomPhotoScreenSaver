@@ -119,3 +119,29 @@ def test_feed_runtime_config_has_no_shadow_product_defaults() -> None:
     }
     assert fields["show_images"].value is None
     assert fields["view_mode"].value is None
+
+
+def test_settings_opens_web_pages_only_through_the_launcher() -> None:
+    """Settings opens over the saver on every desktop (16 Dec). The About page, the menu's GitHub entry and Gmail's
+    sign-in called Qt or ``webbrowser`` themselves, so on the saver's own desktop they bypassed the hand-off."""
+    offenders = []
+    for path in [*(ROOT / "ui").rglob("*.py"), *(ROOT / "core" / "gmail").rglob("*.py")]:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if "webbrowser.open" in line or "os.startfile(" in line or (
+                    "QDesktopServices.openUrl(" in line and "QUrl.fromLocalFile(" not in line):
+                offenders.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
+    assert offenders == []
+
+
+def test_only_dashboard_and_diagnostic_keep_running_after_a_link_and_never_on_a_secure_desktop(monkeypatch) -> None:
+    from core import build_profile, dashboard
+    from core.windows import secure_url_launcher
+    from engine import display_manager
+
+    for on_secure, is_dashboard, is_diagnostic, stays in (
+            (False, True, False, True), (False, False, True, True), (False, False, False, False),
+            (True, False, True, False), (True, False, False, False)):
+        monkeypatch.setattr(secure_url_launcher, "on_secure_desktop", lambda v=on_secure: v)
+        monkeypatch.setattr(dashboard, "is_dashboard_build", lambda v=is_dashboard: v)
+        monkeypatch.setattr(build_profile, "is_diagnostic_build", lambda v=is_diagnostic: v)
+        assert display_manager._links_open_in_place() is stays

@@ -17,16 +17,16 @@ fades them in behind the held PAUSED dim. Every default leaf is classified (`eng
 failed renewal take the full rebuild, each logged, through the destruction barrier. Keys read only at the start keep
 the generation and the dialog says so (L7-c).
 
-**Not admitted (the existing stop-and-restart route):** Diagnostic builds, restricted or unknown desktops (secure
-desktop, Winlogon) and a display not yet initialized; CONFIG has no display generation. SMP remains deferred: no
-player/audio-source/library work is admitted by these foundations.
+**Not admitted (the existing stop-and-restart route):** a display not yet initialized; CONFIG has no display generation.
+Until 16 Dec Diagnostic builds and every desktop but the user's were refused too, and showed black (R-291). SMP remains
+deferred: no player/audio-source/library work is admitted by these foundations.
 
 **Evidence limits:** hidden, focused tests on the real owners (offscreen displays, a real store, the real session), each
 against a fresh start's result with negative controls. No physical-display, native-lifetime or frozen-build acceptance
 yet: `Docs/Tasks/Validation.md` owns the native opening-before-first-reveal check and the lead's real-window pass, and
 `Docs/Tasks/Watchlist.md` owns L5-j's GitHub-built frozen build. As built, route inventory and evidence:
-`Docs/Future_Work/Live_Settings_L2_Readiness.md`. The secure/Winlogon/unknown-desktop policy and the retirement/rebuild
-barrier rule remain binding: `Spec.md`, Live Settings (the one owner).
+`Docs/Future_Work/Live_Settings_L2_Readiness.md`. The browser hand-off and the retirement/rebuild barrier rule remain
+binding: `Spec.md`, Live Settings (the one owner).
 
 **Reading rule:** sections below retain the original target design and baseline inventory. Verify every
 "currently" statement against the live owner before implementation; the November destructive route is no longer
@@ -117,9 +117,8 @@ Dormancy is an independent acceptance requirement, not a trade-off for convenien
     unrelated Windows placeholder/flicker. Do not revive window-shield overlays, blank extra monitors or force
     taskbar/foreground reactivation.
 - `core/windows/desktop_context.py`: `is_interactive_user_desktop` uses current **thread desktop**, returns false for
-  Winlogon/unknown; the current secure browser/account flows in `Docs/Contracts.md` and `Docs/Reference/Guided_Setup.md`
-  remain a hard security boundary. `main.py` / `main_dashboard.py` and `core/dashboard.py` decide launch/profile; no
-  environment-variable feature gates.
+  Winlogon/unknown; it decides only where a browser may be started (`Docs/Contracts.md`). `main.py` /
+  `main_dashboard.py` and `core/dashboard.py` decide launch/profile; no environment-variable feature gates.
 - `Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md`: the former "SMP alone gets live
   Settings at M8" implementation order is superseded by the shared cross-profile QoL foundation **when accepted**;
   future M8 still owns SMP-specific playback/audio/library/SMTC/queue live-setting classes and full player proof.
@@ -318,7 +317,12 @@ teardown is also the GC policy's whole upkeep cycle:
 - **Fix the dialog's retained theme objects at or before L1** (the QoL box). Under the current route they are frozen
   at the next reveal. Under a live session they would be rescanned by every gen2.
 
-## 5. Secure desktop / Winlogon / screensaver admission (HARD SAFETY GATE)
+## 5. Secure desktop / Winlogon / screensaver admission
+
+**Revised by the operator, 16 Dec:** Settings opens over its live, paused displays on every desktop, and account setup
+is unrestricted. Only the browser rule stays: none is started on the saver's desktop (R-02). Where the text below says
+otherwise, this paragraph and `Docs/Contracts.md` win. The proof is R-291's, on a private desktop; the real lock and
+unlock are a Watchlist entry.
 
 The screensaver may run in a Winlogon/secure or other restricted desktop context.
 The new live Settings architecture must **preserve the current saver input, Settings
@@ -333,23 +337,18 @@ Settings/Studio HWND or perform an action that the original secure route
 did not permit. If the old route uses stop/exit and an interactive-user
 handoff, retain it there until a safe replacement is independently proven.
 
-- Distinguish Standard `/s` saver, `/c` configuration, `/p` preview, Dashboard, diagnostic and
-  future SMP **AND** the actual desktop separately. `core/windows/desktop_context.py::
-  is_interactive_user_desktop` answers whether **account/browser/credential-only**
-  operations are permitted on interactive Default; Winlogon and unknown remain
-  denied for those operations. **Do not misuse this account permission predicate
-  as an invented blanket denial of the existing Settings request.** Audit the
-  current allowed saver Settings route and retain precisely its pre-existing
-  admission/exit behavior under real secure desktop conditions. New live
-  dialog behavior on such a desktop requires *additional* real validation,
-  and if it cannot be proved, follow the old safe route. No env/process-name
-  inference, extra top-level HWND, shield, mouse grab, modal event pump or
-  foreground/taskbar promotion that could disturb Winlogon.
+- Distinguish Standard `/s` saver, `/c` configuration, `/p` preview, Dashboard, diagnostic and future SMP **AND** the
+  actual desktop separately. `is_interactive_user_desktop` (`core/windows/desktop_context.py`) answers whether a
+  **browser** may be started here; Winlogon and unknown hand links to the helper. **It is never a reason to
+  refuse Settings.** Audit the current allowed saver Settings route and
+  retain precisely its pre-existing admission/exit behavior under real secure desktop conditions. New live dialog
+  behavior on such a desktop requires *additional* real validation, and if it cannot be proved, follow the old safe
+  route. No env/process-name inference, extra top-level HWND, shield, mouse grab, modal event pump or foreground/taskbar
+  promotion that could disturb Winlogon.
 - Preserve canonical saver input/exit rules, secure URL handoff, Gmail/Steam account/browsers, credentials, system
   lock/unlock and session changes. Do not run a browser, OAuth, shell open, helper child or credential flow on Winlogon.
-  Account-only UI remains restricted to proven interactive Default desktop, consistent with `Docs/Contracts.md`;
-  opaque/unknown context fails closed. Do not trust `SESSIONNAME`, presence of Explorer or elapsed time as evidence of
-  safe foreground access.
+  An unknown desktop counts as secure for links. Do not trust `SESSIONNAME`, presence of Explorer or elapsed time as
+  evidence of safe foreground access.
 - **No Windows display flicker regression:** the historical A-01 "security-style placeholder" was caused by HWND
   teardown on the destination monitor, not by a Winlogon popup. Never conflate the two. Measure Dashboard window
   identity and Settings-window focus/placement before/after. No extra shields or blackout windows on untouched monitors.

@@ -275,15 +275,9 @@ def _pump(qtbot, condition):
 def test_interactive_request_uses_the_same_session_and_keeps_display_owners(
         rig, monkeypatch, caplog, dashboard, failure):
     """Queued admission reaches the existing open/close/abandon owners for both products."""
-    import core.build_profile
     import core.dashboard
-    from core.windows import desktop_context
 
-    monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
     monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: dashboard)
-    native_check = desktop_context.is_interactive_user_desktop
-    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: native_check(
-        SimpleNamespace(current_thread_desktop_name=lambda: "Default")))
     monkeypatch.setattr(h, "log_lifecycle_resource_snapshot", lambda *a, **kw: None)
     rig.engine._display_initialized = True
     manager = rig.engine.display_manager
@@ -369,16 +363,10 @@ def test_a_second_request_while_opening_opens_nothing(rig):
 
 
 def _admit_interactive_requests(rig, monkeypatch):
-    """What ``request_settings_requested`` admits on: an interactive desktop, a product build, a running display."""
-    import core.build_profile
+    """What ``request_settings_requested`` admits on: a running display."""
     import core.dashboard
-    from core.windows import desktop_context
 
-    monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
     monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
-    native_check = desktop_context.is_interactive_user_desktop
-    monkeypatch.setattr(desktop_context, "is_interactive_user_desktop", lambda: native_check(
-        SimpleNamespace(current_thread_desktop_name=lambda: "Default")))
     monkeypatch.setattr(h, "log_lifecycle_resource_snapshot", lambda *a, **kw: None)
     rig.engine._display_initialized = True
 

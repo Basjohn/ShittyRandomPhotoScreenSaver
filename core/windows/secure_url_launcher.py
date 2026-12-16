@@ -18,20 +18,41 @@ from core.logging.logger import get_logger
 from core.steam.links import SteamLinkTarget
 from core.windows import reddit_helper_bridge
 from core.windows import reddit_helper_runtime
+from core.windows.desktop_context import is_interactive_user_desktop
 from core.dashboard import is_dashboard_build
 
 logger = get_logger(__name__)
 
+# Sign-ins that end on SRPSS's own local callback page (Steam ID, Gmail OAuth). The hand-off opens the browser only after
+# this process has gone, so from the saver's desktop they could never finish.
+SIGN_IN_NEEDS_USER_DESKTOP = (
+    "The browser opens only after the screen saver closes, and this sign-in has to return to SRPSS. "
+    "Connect from Settings on your desktop."
+)
+LINK_OPENS_AFTER_SAVER = "The page opens once the screen saver closes."
+
+
+def on_secure_desktop() -> bool:
+    """Winlogon's or a secure screen saver's desktop, where a browser or Explorer would be stranded (R-02).
+
+    The thread's desktop decides: ``SESSIONNAME`` can read ``Console`` there. An unknown desktop counts as secure."""
+    return platform_paths.IS_WINDOWS and (
+        os.getenv("SESSIONNAME", "").strip().casefold() in {"winlogon", "services"}
+        or not is_interactive_user_desktop()
+    )
+
 
 def _runs_on_user_desktop() -> bool:
-    """Return True when this process already owns the user's interactive desktop.
+    """Return True when this process opens links itself (the Dashboard route).
 
-    Dashboard and the diagnostic product always do. On Linux the saver is an ordinary
+    Dashboard and the diagnostic product do, unless they run on a secure desktop: there
+    they take the saver's hand-off too. On Linux the saver is an ordinary
     session application (there is no Winlogon secure desktop and no Windows
     helper), so links open directly there too.
     """
 
-    return bool(is_dashboard_build() or is_diagnostic_build() or not platform_paths.IS_WINDOWS)
+    return not platform_paths.IS_WINDOWS or (
+        bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop())
 
 
 def open_steam_target(
@@ -105,10 +126,7 @@ def open_url(
     user_desktop = _runs_on_user_desktop()
     # Winlogon/Services are not the user's browser desktop. A caller's
     # prefer_direct or fallback flag must never override that boundary.
-    secure_desktop = (
-        not user_desktop
-        and os.getenv("SESSIONNAME", "").strip().casefold() in {"winlogon", "services"}
-    )
+    secure_desktop = on_secure_desktop()
     direct_requested = bool(not secure_desktop and (prefer_direct or user_desktop))
     if direct_requested:
         try:
@@ -133,7 +151,7 @@ def open_url(
             # "Console" even when the process runs on Winlogon's desktop.
             # The helper must wait for this process to disappear before opening
             # Firefox, not merely for Explorer to exist on the user desktop.
-            queue_source = f"scr_click_{source}" if not prefer_direct else source
+            queue_source = source if prefer_direct and not secure_desktop else f"scr_click_{source}"
             ok = reddit_helper_bridge.enqueue_url(url, source=queue_source)
             if ok:
                 try:

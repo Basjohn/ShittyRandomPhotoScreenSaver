@@ -7,15 +7,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QLineEdit
 from shiboken6 import isValid
 
-from core.windows.desktop_context import is_interactive_user_desktop
 from ui.onboarding.common import Page, action, checkbox, text_label
 from ui.tabs.shared_styles import build_bucket_toggle
-
-ACCOUNT_DESKTOP_MESSAGE = (
-    "For your protection, account setup is turned off on this desktop. "
-    "Open SRPSS from Windows Screen Saver Settings (Settings button) on your "
-    "normal Windows desktop to connect Steam or Gmail."
-)
 
 
 class SetupPage(Page):
@@ -108,12 +101,6 @@ class SetupPage(Page):
             self._completer.deleteLater()
             self._completer = None
         self._manager = None
-
-    def _account_admitted(self, layout):
-        if is_interactive_user_desktop():
-            return True
-        layout.addWidget(text_label(ACCOUNT_DESKTOP_MESSAGE))
-        return False
 
     def _build_clocks(self, layout):
         from PySide6.QtWidgets import QButtonGroup, QHBoxLayout
@@ -306,8 +293,6 @@ class SetupPage(Page):
         from ui.tabs import widgets_tab_steam as steam
         from ui.widgets.styled_combo_box import StyledComboBox
         layout.addWidget(text_label("SRPSS sends you to Steam's own sign-in and API-key pages. Your Steam password never enters SRPSS. Both connections are stored encrypted for your Windows account."))
-        if not self._account_admitted(layout):
-            return
         host = QWidget()
         self._steam_host = host
         # Steam helpers resolve their storage root from the owning settings.
@@ -354,9 +339,8 @@ class SetupPage(Page):
         # Same rhythm as the Steam section: one host, labelled rows, 10 px apart.
         host = QWidget()
         body = QVBoxLayout(host); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(10)
-        if self._account_admitted(body):
-            self._build_gmail_account(body)
-            body.addSpacing(8)
+        self._build_gmail_account(body)
+        body.addSpacing(8)
         self._build_gmail_sound(body)
         layout.addWidget(host)
 
@@ -369,14 +353,18 @@ class SetupPage(Page):
         return row
 
     def _build_gmail_account(self, layout):
-        from core.windows.secure_url_launcher import open_url
+        from core.windows.secure_url_launcher import LINK_OPENS_AFTER_SAVER, on_secure_desktop, open_url
         from core.gmail.gmail_backend import GmailBackend
         from ui.tabs.shared_styles import STATUS_ATTENTION_COLOR, STATUS_LABEL_STYLE, STATUS_READY_COLOR
         backend = GmailBackend.instance()
         state_row = self._labelled_row("Gmail Account")
         connection = text_label("Checking…")
         state_row.addWidget(connection)
-        state_row.addWidget(action("Create a Google App Password", lambda: open_url("https://myaccount.google.com/apppasswords", prefer_direct=True, source="gmail_settings") if is_interactive_user_desktop() else None))
+        def open_app_password_page():
+            if open_url("https://myaccount.google.com/apppasswords", prefer_direct=True, source="gmail_settings") and on_secure_desktop():
+                status.setText(LINK_OPENS_AFTER_SAVER)
+
+        state_row.addWidget(action("Create a Google App Password", open_app_password_page))
         state_row.addStretch()
         layout.addLayout(state_row)
         detail = text_label("")
@@ -412,8 +400,6 @@ class SetupPage(Page):
             backend.ensure_initialized(backend.get_bootstrap_thread_manager(), lambda _ok: show_saved_state())
 
         def save_credentials():
-            if not is_interactive_user_desktop():
-                status.setText(ACCOUNT_DESKTOP_MESSAGE); return
             if not email.text().strip() or not password.text().strip():
                 status.setText("Enter both your Gmail address and App Password."); return
             from core.account_setup.controllers import GmailConnectionController

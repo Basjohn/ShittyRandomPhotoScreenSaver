@@ -1,10 +1,11 @@
 # Guided Setup and Quick Start
 
 Guided Setup is a lazy panel shown inside the Settings window (it replaces the sidebar and tabs while it runs, so it
-shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings makes one deferred
-decision after its shell is shown: open Guided Setup, or show the existing No Image Sources popup when
-`sources.guided_setup_silenced` is true. Sources present means no automatic prompt. The Settings close guard still
-requires an image source. QUICK START always allows a manual rerun, regardless of Hide This From Now On (Quick Start: Hide Guided Setup From Now On); there is no completion flag.
+shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings makes one deferred decision after its
+shell is shown: open Guided Setup, or show the existing No Image Sources popup when `sources.guided_setup_silenced` is
+true. Sources present means no automatic prompt. The Settings close guard still requires an image source. QUICK START
+always allows a manual rerun, regardless of Hide This From Now On (Quick Start: Hide Guided Setup From Now On); there is
+no completion flag.
 
 ## Owners and choices
 
@@ -38,9 +39,9 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   Choosing a face clears per-display face overrides so the choice shows everywhere.
 - Large buckets are `build_bucket_toggle(..., large=True)`: the theme QSS keys a quarter-larger geometry on the
   `bucketSize` property.
-- Mode and transition lists (`ui/onboarding/common.py:CheckList`): only a row's circle toggles it; a click on its
-  name selects the row and shows its preview, as a click beside the name does, and Space toggles the selected row
-  (operator, 7 Dec: the narrow Visualizer list toggled on almost every click). Bar: `tests/test_onboarding_selection.py`.
+- Mode and transition lists (`ui/onboarding/common.py:CheckList`): only a row's circle toggles it; a click on its name
+  selects the row and shows its preview, as a click beside the name does, and Space toggles the selected row (operator,
+  7 Dec: the narrow Visualizer list toggled on almost every click). Bar: `tests/test_onboarding_selection.py`.
 - The prominent scrollbar (each page's, and the transition list's) is a live shared-style binding
   (`ui/onboarding/selection_pages.py:bind_prominent_scrollbar`): a theme chosen on the Theme page restyles it at once,
   as it does every other control (operator, 7 Dec: it kept the previous theme's colours until the next page).
@@ -72,9 +73,10 @@ Advanced widget, mode and transition controls remain in their full Settings page
 
 ## Accounts and retirement
 
-`core/windows/desktop_context.py` checks the calling thread's desktop through Win32. Steam and Gmail inputs and
-browser actions are admitted only on the interactive Default desktop; unknown/noninteractive desktop is denied.
-The secure URL handoff remains the browser authority. Accounts are optional and missing setup never blocks Finish.
+Steam and Gmail sections are the same on every desktop (operator, 16 Dec). On a secure desktop their links take the
+saver's hand-off and open once the saver closes, which the page says; Steam ID sign-in has to return to SRPSS, so there
+it says to connect from the desktop. The URL hand-off (`Docs/Contracts.md`) is the browser authority. Accounts are
+optional and missing setup never blocks Finish.
 
 `core/account_setup/controllers.py` is shared by Guided Setup and the full account pages. Guided Setup's Steam section
 reuses the Settings Steam connection flow and popups (`ui/tabs/widgets_tab_steam.py`) on a small host object, so a
@@ -154,7 +156,8 @@ session; closing the popup stays, as Arrange does. Widgets set to ALL never ask.
 **Finish and Finish & Run.** The last step offers both; both save. Finish & Run then closes Settings asking to run
 (`SettingsDialog.request_run_after_close`): a running saver, or a RUN launch waiting on Settings for image sources,
 resumes on close with the saved settings; a Settings-only (CONFIG) launch continues into RUN in the same process
-(`main.run_config_session`), as a RUN launch resumes after source onboarding. Staying at a close prompt cancels it. Child geometry and content rotation remain Runtime Edit operations.
+(`main.run_config_session`), as a RUN launch resumes after source onboarding. Staying at a close prompt cancels it.
+Child geometry and content rotation remain Runtime Edit operations.
 
 Sizing is Runtime Edit's own, so the same gesture in either editor saves the same entry. Uniform scale (corner drag,
 Ctrl+wheel, slider) uses `uniform_scale_geometry` in `rendering/quick/custom_layout_size.py`, which Runtime Edit calls
@@ -165,16 +168,16 @@ Visualizer's corners change its width and height together with the opposite corn
 
 Width-only and height-only resize (side handles) exist for every axis a widget has (`settings_side_edges`): each
 declared content-extent axis, and both axes of the Visualizer's viewport world. They use Runtime Edit's own math
-(`rendering/quick/custom_layout_size.py`: `edge_resize_rect`, `resolve_resize_edge_snap`, `content_extent_resize_payload`
-and, for the Visualizer, `viewport_extent_resize_payload`, which Runtime Edit calls too). A box with no saved extent
-starts from its measured size, exactly as Runtime Edit's first side drag starts from the live one. Minimums are the
-shared ones: the family's declared floor, raised to the measured natural size where a family floors there
-(Achievement Pulse, Abandonment Issues), plus any room customized children report. Every declared floor is the box
-the card really reflows into (`tests/test_content_extent_minimum_contract.py`), so a handle never leaves a card shrunk
-inside empty space. Arrange is an outer-widget editor:
-children are never shown or edited here, and their saved payload is carried unchanged through moves and resizes.
-Clocks scale uniformly only, in both editors. A real resize makes the entry explicit, as in Runtime Edit. Reset uses
-the session's authored-size restore, which drops a saved box.
+(`rendering/quick/custom_layout_size.py`: `edge_resize_rect`, `resolve_resize_edge_snap`,
+`content_extent_resize_payload` and, for the Visualizer, `viewport_extent_resize_payload`, which Runtime Edit calls
+too). A box with no saved extent starts from its measured size, exactly as Runtime Edit's first side drag starts from
+the live one. Minimums are the shared ones: the family's declared floor, raised to the measured natural size where a
+family floors there (Achievement Pulse, Abandonment Issues), plus any room customized children report. Every declared
+floor is the box the card really reflows into (`tests/test_content_extent_minimum_contract.py`), so a handle never
+leaves a card shrunk inside empty space. Arrange is an outer-widget editor: children are never shown or edited here, and
+their saved payload is carried unchanged through moves and resizes. Clocks scale uniformly only, in both editors. A real
+resize makes the entry explicit, as in Runtime Edit. Reset uses the session's authored-size restore, which drops a saved
+box.
 
 The Free placement checkbox derives from CUSTOM state. Reset removes the selected parent placement and restores
 authored position/monitor routing; other displays' child customizations remain intact. The global Reset Widget Layouts
@@ -186,13 +189,13 @@ to save. Slots include layout fields such as fonts, monitors and Clock face choi
 
 ## Dormancy and preview maintenance
 
-Quick Start and Layout are excluded from background Settings hydration. Closed onboarding has no timer, worker, provider, QML
-root, audio consumer or preview cache; Arrange's size meter and its private QML engine exist only while an Arrange page
-does. Static PNGs decode only on the visited page; artwork rescales only on geometry
-or DPR changes using the same helper as About. Arrange never starts a screensaver runtime or data provider.
+Quick Start and Layout are excluded from background Settings hydration. Closed onboarding has no timer, worker,
+provider, QML root, audio consumer or preview cache; Arrange's size meter and its private QML engine exist only while an
+Arrange page does. Static PNGs decode only on the visited page; artwork rescales only on geometry or DPR changes using
+the same helper as About. Arrange never starts a screensaver runtime or data provider.
 
-`python tools/onboarding_preview_foundry.py` authors the bundled `ui/assets/onboarding/source` PNGs. It is never imported or
-run by onboarding.
+`python tools/onboarding_preview_foundry.py` authors the bundled `ui/assets/onboarding/source` PNGs. It is never
+imported or run by onboarding.
 
 - Widgets render through the production retained presenters with fictional local fixtures, each card enabled, via
   `QQuickRenderControl` into a hidden GL texture (operator-approved Windows-QPA `QOffscreenSurface`; no window is
@@ -241,16 +244,17 @@ their modes' current look and were regenerated: Extruded Bubble (Ember Drift aft
 previews (other widgets; Spectrum, Bubble, Dev Curve, Sphere) follow the operator's unchanged sheets and
 were left as they are; refreshing them needs new operator screenshots.
 
-The build resource prerequisite checks the preview sources and operator-provided `ui/assets/onboarding/source/SRPSSWitch.png`,
-then regenerates the binary `ui/resources/onboarding_assets.rcc` pack when stale. Runtime registers that pack through
-`QResource` only when Guided Setup explicitly requests an asset; its existing `:/srpss/onboarding/...` identities do
-not change. See
-`Docs/Architecture/Persisted_Input_Compatibility.md` for content-sized CUSTOM downgrade behavior. The mechanisms behind
-the 2026-09-27 review's defects are recorded in `Docs/Contracts.md`.
+The build resource prerequisite checks the preview sources and operator-provided
+`ui/assets/onboarding/source/SRPSSWitch.png`, then regenerates the binary `ui/resources/onboarding_assets.rcc` pack when
+stale. Runtime registers that pack through `QResource` only when Guided Setup explicitly requests an asset; its existing
+`:/srpss/onboarding/...` identities do not change. See `Docs/Architecture/Persisted_Input_Compatibility.md` for
+content-sized CUSTOM downgrade behavior. The mechanisms behind the 2026-09-27 review's defects are recorded in
+`Docs/Contracts.md`.
 
 ## Optional operator-triggered physical review
 
-The implemented feature is operator-accepted. Use the following checklist only if reopening a specific Guided Setup/Quick Start concern or when requesting fresh installed proof:
+The implemented feature is operator-accepted. Use the following checklist only if reopening a specific Guided
+Setup/Quick Start concern or when requesting fresh installed proof:
 
 - [ ] fresh/no-source automatic Guided Setup; Witch artwork and exact welcome copy;
 - [ ] source requirement;
@@ -264,7 +268,8 @@ The implemented feature is operator-accepted. Use the following checklist only i
 - [ ] Hide This From Now On (wizard) / Hide Guided Setup From Now On (Quick Start) → old no-source popup;
 - [ ] live Theme switch; monitor selection; Interaction demo;
 - [ ] widget previews and selections;
-- [ ] one Steam/Gmail/Weather/Reddit/FEEDS setup path, including the D1 message when started by Windows as the screensaver;
+- [ ] one Steam/Gmail/Weather/Reddit/FEEDS setup path, including the D1 message when started by Windows as the
+      screensaver;
 - [ ] transition and Visualizer mode previews (sharp at your DPR; the transition list does not scroll on hover);
 - [ ] saver right-click → Images → Save Image (first save adds Pictures/SRPSS Collections to sources);
 - [ ] Arrange geometry: after a full settings delete and the wizard, the boxes match the saver's cards on each display
@@ -277,9 +282,9 @@ The implemented feature is operator-accepted. Use the following checklist only i
 - [ ] Arrange: move a widget and, without Apply, close Settings (and separately: switch tab, press Escape, start Guided
   Setup) — the Apply/Discard/Stay popup appears each time; Stay keeps the draft and Layout in view; Apply shows the
   move on the saver; Discard drops it. In Guided Setup's Arrange step the same popup appears on Back and on Next;
-- [ ] Finish & Run from standalone Settings (Windows Screen Saver Settings → Settings, or the Dashboard Settings launch), from
-  Settings opened on the running saver, and from a saver launch that opened Settings for missing sources: each saves
-  and starts (or resumes) the saver with the new settings; Finish only saves;
+- [ ] Finish & Run from standalone Settings (Windows Screen Saver Settings → Settings, or the Dashboard Settings
+  launch), from Settings opened on the running saver, and from a saver launch that opened Settings for missing sources:
+  each saves and starts (or resumes) the saver with the new settings; Finish only saves;
 - [ ] Runtime Edit on first run or offline (Weather still loading): Save without touching Weather; once data arrives,
   Weather grows to its full card instead of shrinking inside a short box;
 - [ ] Ready step: the Settings / Edit Widget Layout menu capture sits beside the summary, sharp at your DPR, with no

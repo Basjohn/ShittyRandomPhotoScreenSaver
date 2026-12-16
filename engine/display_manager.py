@@ -95,6 +95,18 @@ MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
     "physicalDotsPerInchChanged",
 )
 
+
+
+def _links_open_in_place() -> bool:
+    """The Dashboard route: the link opens directly and the product keeps running. The Diagnostic build shares it except
+    on a secure desktop, where it hands the link to the helper and exits, as the saver does everywhere."""
+    from core.build_profile import is_diagnostic_build
+    from core.dashboard import is_dashboard_build
+    from core.windows.secure_url_launcher import on_secure_desktop
+
+    return bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop()
+
+
 try:  # Windows-only bridge for ProgramData queue
     from core.windows import reddit_helper_bridge
 except Exception:  # pragma: no cover - non-Windows or optional import failure
@@ -5393,12 +5405,10 @@ class DisplayManager(QObject):
                 or manager._runtime_generation != generation
             ):
                 return False
-            from core.build_profile import is_diagnostic_build
             from core.gmail.gmail_deeplinks import gmail_inbox_url
-            from core.dashboard import is_dashboard_build
             from core.windows.secure_url_launcher import open_url
 
-            interactive = bool(is_dashboard_build() or is_diagnostic_build())
+            interactive = _links_open_in_place()
             opened = bool(open_url(
                 gmail_inbox_url(),
                 prefer_direct=interactive,
@@ -5417,10 +5427,7 @@ class DisplayManager(QObject):
                 or manager._runtime_generation != generation
             ):
                 return
-            from core.build_profile import is_diagnostic_build
-            from core.dashboard import is_dashboard_build
-
-            if not (is_dashboard_build() or is_diagnostic_build()):
+            if not _links_open_in_place():
                 manager._on_exit_requested()
 
         return default_ordinary_family_adapters(
@@ -5621,15 +5628,13 @@ class DisplayManager(QObject):
         if not normalized_url:
             return False
 
-        from core.build_profile import is_diagnostic_build
-        from core.dashboard import is_dashboard_build
         from core.windows.secure_url_launcher import open_url
 
         from core.widget_product_actions import (
             dispatch_reddit_url_product_action,
         )
 
-        interactive = bool(is_dashboard_build() or is_diagnostic_build())
+        interactive = _links_open_in_place()
 
         def _open(target: str) -> bool:
             return bool(
@@ -5675,12 +5680,10 @@ class DisplayManager(QObject):
         if not normalized_url:
             return False
 
-        from core.build_profile import is_diagnostic_build
-        from core.dashboard import is_dashboard_build
         from core.windows.secure_url_launcher import open_url
         from core.widget_product_actions import dispatch_feed_url_product_action
 
-        interactive = bool(is_dashboard_build() or is_diagnostic_build())
+        interactive = _links_open_in_place()
 
         def _open(target: str) -> bool:
             return bool(
@@ -5729,8 +5732,6 @@ class DisplayManager(QObject):
             )
             return False
 
-        from core.build_profile import is_diagnostic_build
-        from core.dashboard import is_dashboard_build
         from core.steam.links import (
             friend_message_target,
             friend_profile_target,
@@ -5833,7 +5834,7 @@ class DisplayManager(QObject):
             )
             return False
 
-        interactive = bool(is_dashboard_build() or is_diagnostic_build())
+        interactive = _links_open_in_place()
         opened = dispatch_steam_link_product_action(
             target,
             opener=lambda resolved: bool(
