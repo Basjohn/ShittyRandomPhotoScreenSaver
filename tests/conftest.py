@@ -441,6 +441,7 @@ def _forget_runtime_pointer_suppression():
     module = sys.modules.get("rendering.runtime_input")
     if module is not None:
         module.clear_runtime_pointer_input_suppression()
+        module.forget_display_wake()            # the same for a test's display power edge
 
 
 @pytest.fixture(autouse=True)

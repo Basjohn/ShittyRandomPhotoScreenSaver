@@ -4015,14 +4015,29 @@ class DisplayManager(QObject):
                 except Exception:
                     logger.debug("[PAUSE] Resumable projection failed screen=%s", unit.screen_index, exc_info=True)
 
+    def _project_paused_shield(self) -> None:
+        """No click or wheel passes through PAUSED while any pause reason holds (decision 17); it ends with the pause,
+        not with the overlay's fade."""
+        paused = bool(self._pause_state.paused)
+        for unit in self._live_quick_units():
+            setter = getattr(unit.runtime.scene_controller, "set_paused_shield", None)
+            if callable(setter):
+                try:
+                    setter(paused)
+                except Exception:
+                    logger.exception("[PAUSE] Shield projection failed screen=%s", unit.screen_index)
+
     def _route_paused_click(self, display: object) -> None:
         """A click on PAUSED: the one manual resume, like Space, only while a click resumes (a late click after the
         Settings session took over, or after the pause ended, changes nothing)."""
         del display
         owner = getattr(self, "_pause_owner", None)
         if owner is not None and self._paused_click_resumes() and owner.manually_resumable:
+            from rendering.runtime_input import suppress_runtime_pointer_input
+
             logger.info("[PAUSE] PAUSED clicked: manual resume")
             owner.manual_resume()
+            suppress_runtime_pointer_input(700, reason="paused_click")     # a double click's second press opens nothing
 
     def _route_overlay_control(self, display: object, control: str) -> None:
         """An overlay control glyph's click (Pause_Controls_and_Hidden_Work decision 7). Settings and Exit are the
@@ -4124,6 +4139,7 @@ class DisplayManager(QObject):
             return self._apply_visualizer_pause(state)
         self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
         if not self._retired:
+            self._project_paused_shield()
             if paused:
                 self._close_edit_for_pause("paused")             # before the park
                 self._cancel_settings_exit_fade_out(restore=True)
@@ -5985,6 +6001,8 @@ class DisplayManager(QObject):
                 display.runtime.set_display_power(False)
             if self._widget_work_held():
                 display.runtime.scene_controller.set_ordinary_widgets_held(True)
+            if self._pause_state.paused:
+                display.runtime.scene_controller.set_paused_shield(True)
             self.displays.append(display)
             self._refresh_quick_visualizer_transfer_glyphs()
             logger.info("Quick display unit created for screen %d" % screen_index)

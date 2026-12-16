@@ -129,6 +129,8 @@ Item {
     // at all (interaction mode or Ctrl, the widgets' own gate). Both are written on their edges; nothing per frame.
     property bool pausedResumable: false
     property bool pausedInputAdmitted: false
+    property bool pausedShielded: false              // the saver is paused: nothing passes through PAUSED
+    readonly property bool pausedShieldUp: pausedShielded && pausedInputAdmitted
     readonly property bool pausedClickResumes: pausedResumable && pausedInputAdmitted
     signal pausedResumeClicked()
     // The overlay control glyphs (Pause_Controls_and_Hidden_Work decisions 6, 7, 11; rendering/quick/overlay_controls):
@@ -654,13 +656,25 @@ Item {
         anchors.fill: parent
         opacity: displayScene.settingsPausedOpacity
         visible: opacity > 0.0
-        enabled: displayScene.pausedClickResumes     // only PAUSED's own handlers take input, and only then
+        enabled: displayScene.pausedClickResumes || displayScene.pausedShieldUp
         z: 250
 
         Rectangle {
             anchors.fill: parent
             color: "black"
             opacity: displayScene.pausedDimOpacity   // capped at 0.9: live edits stay judgeable behind it (L2-c)
+        }
+
+        // Nothing passes through PAUSED (decision 17): while paused the dim takes every press, double click and wheel
+        // meant for what lies beneath. PAUSED above it, the corner glyphs (z 260) and the context menu (z 300) come
+        // first; it declares no cursor, so the Halo's stays. Where a click exits the saver it never arrives here.
+        MouseArea {
+            objectName: "pausedShield"
+            property bool consumesDoubleClick: true
+            anchors.fill: parent
+            enabled: displayScene.pausedShieldUp
+            acceptedButtons: Qt.AllButtons
+            onWheel: wheel => { wheel.accepted = true }
         }
 
         // The Motion Trail (decision 15): fading, blurred copies of the label and border, each a fixed path distance

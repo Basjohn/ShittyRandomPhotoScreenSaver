@@ -1088,6 +1088,9 @@ class ScreensaverEngine(QObject):
         authority = self._display_power
         if authority is None or int(generation) != authority.generation or self._shutting_down:
             return
+        from rendering.runtime_input import note_display_power
+
+        note_display_power(bool(on))        # the key or click that wakes the displays only wakes them
         timer = self._rotation_timer
         if not on and timer is not None:
             try:

@@ -599,7 +599,7 @@ def _manager_host(display, settings):
     host.settings_requested = SimpleNamespace(emit=lambda: host.settings_emits.append(1))
     for name in ("_start_quick_custom_layout_session", "_start_fullscreen_overlay_edit", "_save_quick_custom_layout",
                  "cancel_custom_layout_session", "_fullscreen_edit_holds_draft", "_handle_quick_context_action",
-                 "_layout_edit_refused"):
+                 "_layout_edit_refused", "_widget_work_held"):
         setattr(host, name, getattr(DisplayManager, name).__get__(host))
     host._expanded_display_coordinator = ExpandedDisplayCoordinator(ExpandedDisplayServices(
         admitted_owner=lambda: visualizer,

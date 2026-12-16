@@ -435,27 +435,17 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | 1 | R-293 | the same with `--setting 'display.render_backend_mode="opengl"'` and a `--studio-session`, one loss while the Studio is open | the process lives; optional, the cause is proven |
 | 2 | C1 | the saver on the TV, the MSI switched off by its own button and on again | off: no rebuild; on: one rebuild (R-79's rule) |
 | 3 | C4 | pause, dark, wake, resume, no loss needed | no provider line between the two edges, then one refresh each |
-| 4 | C5 to C7 | the run each box names | as the box says |
-| 5 | C10 | `displays:off`, the loss, `displays:on` | nothing in the dark, then one rebuild or none |
+| 4 | C5 | `pause:on`, then `click`, `dblclick` and `mpress` on a card under the dim, `click` on PAUSED; `displays:off`, `key:SPACE`, `displays:on` | nothing beneath reacts, PAUSED resumes; the waking Space neither resumes nor plays |
+| 5 | C6, C7 | the run each box names | as the box says |
+| 6 | C10 | `displays:off`, the loss, `displays:on` | nothing in the dark, then one rebuild or none |
 
 | The operator's issue | Fixed by |
 | --- | --- |
 | O1: Settings over a pause leaves PAUSED up and no Visualizer | the Visualizer 16 Dec (C2, done), the resume in C6 |
-| O2: clicks pass through PAUSED | C5 |
+| O2: clicks pass through PAUSED | fixed 16 Dec (C5) |
 | O3a: a display loss ends the frozen saver on black | fixed 16 Dec (R-292) |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **C5. The input that wakes the displays is not guarded.** `rendering/runtime_input.py` does not know of display
-  power: the waking Space resumes or plays music, and in interaction mode the waking click lands on what is under it.
-  The 700 ms pointer guard exists on the rebuild path only. Read from code, not yet reproduced: the test comes first.
-  Fix: the first key or click after a dark spell only wakes; outside interaction mode a click exits the saver as today.
-  Tests: wake by key and by click, with the displays-on control. **O2 (operator: clicks pass through PAUSED) is this
-  fault under a pause, fixed by the same guard.** The PAUSED box takes only a left click; the dim was built to pass
-  everything, and double, middle and wheel are hit-tested in `rendering/quick/window.py`, which does not know of the
-  pause. While PAUSED shows, the dim takes every click, double click, middle click and wheel meant for what is beneath,
-  and a resume by click holds the 700 ms guard as the Pause glyph does. Still working: the PAUSED box, the corner
-  glyphs, the context menu, and Exit on Click outside interaction mode. Docs first: decision 17. Tests: each input kind
-  on the dim, the box and a widget beneath; the second press of a double click reaches nothing.
 - [ ] **C6. The resume has no coordinator.** The glow and PAUSED's lift (1.1 s and 0.6 s), every provider's restart in
   one GUI turn, the menu refresh, the helper start (about 1 s) and the Visualizer's handover (0.25 s and 0.25 s) run
   apart, so a slow helper leaves PAUSED gone over a frozen frame. Only the Settings exit is coordinated. Overnight run:
@@ -479,8 +469,9 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
   from hidden". Seen in a rig, not on a display. Fix: the drawn frame leaves by a fade, or is hidden while the displays
   are still dark. With C6. Tests: no presented step from 1.0 to 0.0 on either path, failing on today's code.
 - [ ] **Audit A (Sonnet High): every box above**, C1's change (`Docs/Contracts.md`, a monitor SRPSS is not shown on),
-      R-292, C2's owed frame and C4's one rule for hidden work (decision 2), the operator's three issues reproduced the
-      way they were reported, the related set, then a hidden D1 run of pause, dark, wake and resume.
+      R-292, C2's owed frame and C4's one rule for hidden work (decision 2), C5's wake guard and shield (decision 17),
+      the operator's three issues reproduced the way they were reported, the related set, then a hidden D1 run of pause,
+      dark, wake and resume.
 - [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
   the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
   about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).

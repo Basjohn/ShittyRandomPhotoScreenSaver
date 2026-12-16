@@ -80,6 +80,7 @@ class QuickDisplayWindow(QQuickWindow):
         self._cursor_controller: QuickCursorController | None = None
         self._semantic_double_click_hit_test: Callable[[QPointF], bool] | None = None
         self._semantic_middle_click_hit_test: Callable[[QPointF], bool] | None = None
+        self._paused_shield = False         # the saver is paused: nothing passes through PAUSED (set_paused_shield)
         self._custom_layout_input_blocked = False
         self._plain_orbit_target = None
         self._plain_orbit_grabber_blocks = None
@@ -251,6 +252,18 @@ class QuickDisplayWindow(QQuickWindow):
         if self._cursor_controller is not None:
             raise RuntimeError("Quick display cursor controller is already bound")
         self._cursor_controller = controller
+
+    def set_paused_shield(self, up: bool) -> None:
+        """While the saver is paused this window's own gestures stand down (a link's middle click, the camera's drag and
+        pan, the Alt gestures, the click glow, the double click's next image) and Qt Quick alone has the event: its
+        stacking order gives it to the context menu, the corner glyphs, PAUSED or the shield under it
+        (``DisplayScene.qml`` ``pausedShield``). A plain right click still opens the context menu."""
+        self._paused_shield = bool(up)
+
+    def _paused_shield_takes(self) -> bool:
+        """The shield is up and a click would reach the scene: one that exits the saver is never taken."""
+        controller = self._input_controller
+        return self._paused_shield and controller is not None and controller.clicks_reach_scene()
 
     def bind_semantic_double_click_hit_test(
         self,
@@ -736,13 +749,20 @@ class QuickDisplayWindow(QQuickWindow):
         if self._runtime_discrete_pointer_event_is_suppressed("mousePressEvent"):
             event.accept()
             return
+        shielded = self._paused_shield_takes()
+        if shielded and (event.button() != Qt.MouseButton.RightButton
+                         or event.modifiers() & Qt.KeyboardModifier.AltModifier):
+            super().mousePressEvent(event)
+            event.accept()
+            return
         if event.button() == Qt.MouseButton.MiddleButton:
             hit_test = self._semantic_middle_click_hit_test
             if hit_test is not None and hit_test(event.position()):
                 event.accept()
                 return
         controller = self._input_controller
-        plain = (self._plain_orbit_capture is None and controller is not None and self._plain_orbit_target is not None
+        plain = (not shielded
+                 and self._plain_orbit_capture is None and controller is not None and self._plain_orbit_target is not None
                  and event.modifiers() in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ControlModifier))
         if plain and event.button() == Qt.MouseButton.RightButton and controller.plain_pan_admitted:
             # Held-right pan (plan 1B.13), the platform's convention scoped to the one place a drag means something
@@ -829,8 +849,11 @@ class QuickDisplayWindow(QQuickWindow):
         # Alt + wheel over a shown 3D Visualizer resizes it outside Edit; the input owner
         # declines every other wheel, which goes on to QML (volume and Edit wheels) unchanged.
         if not self._custom_layout_input_blocked:
+            if self._waking_pointer_event("wheelEvent"):
+                event.accept()
+                return
             controller = self._input_controller
-            if controller is not None and controller.handle_wheel(event):
+            if controller is not None and not self._paused_shield_takes() and controller.handle_wheel(event):
                 event.accept()
                 return
         super().wheelEvent(event)
@@ -857,7 +880,7 @@ class QuickDisplayWindow(QQuickWindow):
         # runtime input owner remains the unhandled-display fallback.
         event.ignore()
         super().mouseDoubleClickEvent(event)
-        if self._double_click_owned_by_control():
+        if self._paused_shield_takes() or self._double_click_owned_by_control():
             event.accept()
             return
         hit_test = self._semantic_double_click_hit_test
@@ -885,10 +908,19 @@ class QuickDisplayWindow(QQuickWindow):
         # retained overlay/replacement boundary into QML semantic actions.
         from rendering.runtime_input import runtime_pointer_input_is_suppressed
 
-        return runtime_pointer_input_is_suppressed(
+        return self._waking_pointer_event(source) or runtime_pointer_input_is_suppressed(
             source,
             screen_index=self._screen_index,
         )
+
+    def _waking_pointer_event(self, source: str) -> bool:
+        """The click or wheel that wakes the displays reaches nothing (``runtime_input.waking_input``). Where a click
+        exits the saver it still does."""
+        from rendering.runtime_input import waking_input
+
+        controller = self._input_controller
+        return (controller is not None and controller.clicks_reach_scene()
+                and waking_input(source, screen_index=self._screen_index))
 
     @property
     def qt_screen(self) -> QScreen | None:

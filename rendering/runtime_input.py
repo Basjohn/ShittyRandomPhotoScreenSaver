@@ -72,6 +72,54 @@ def runtime_pointer_input_is_suppressed(
     return True
 
 
+#: How long after the waking input, and after the displays' return, a key or click still belongs to the wake.
+WAKE_GUARD_S = 0.7
+
+_wake_dark = False          # the displays are off
+_wake_taken = False         # this dark spell's first key or click has been taken
+_wake_until = 0.0
+
+
+def note_display_power(on: bool) -> None:
+    """The console display power edge (``ScreensaverEngine._on_display_power_changed``), for ``waking_input``."""
+
+    global _wake_dark, _wake_taken, _wake_until
+
+    if not on:
+        _wake_dark, _wake_taken, _wake_until = True, False, 0.0
+    elif _wake_dark:
+        _wake_dark = False
+        _wake_until = max(_wake_until, time.monotonic() + WAKE_GUARD_S)
+
+
+def forget_display_wake() -> None:
+    """No dark spell and no guard (deterministic tests)."""
+
+    global _wake_dark, _wake_taken, _wake_until
+
+    _wake_dark, _wake_taken, _wake_until = False, False, 0.0
+
+
+def waking_input(source: str, *, screen_index: int | str = "?") -> bool:
+    """Whether this key, click or wheel only wakes the displays (decision 17 of
+    ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``).
+
+    Windows may deliver the waking input before or after it says the displays are on, so the first one of a dark spell
+    is taken, and any within ``WAKE_GUARD_S`` of it or of the displays' return. Only the first: a display state that is
+    wrong never blocks input. Callers let through what exits the saver."""
+
+    global _wake_taken, _wake_until
+
+    now = time.monotonic()
+    if _wake_dark and not _wake_taken:
+        _wake_taken = True
+        _wake_until = now + WAKE_GUARD_S
+    if now >= _wake_until:
+        return False
+    logger.info("[INPUT_GUARD] %s on screen=%s only woke the displays", source, screen_index)
+    return True
+
+
 class RuntimeInputOwner(QObject):
     """Own shared runtime hotkeys and exit gestures for any presentation host."""
 
@@ -158,6 +206,7 @@ class RuntimeInputOwner(QObject):
         self._view_orbit_drag: QPointF | None = None      # the last drag position while dragging
         self._visualizer_drag_origin: QPoint | None = None   # Alt + right drag: the global press point
         self._visualizer_wheeling = False                    # Alt + wheel steps since Alt went down
+        self._waking_key: int | None = None                  # the key that woke the displays, while it repeats
 
     def is_interaction_mode_enabled(self) -> bool:
         provider = self._interaction_mode_provider
@@ -199,6 +248,10 @@ class RuntimeInputOwner(QObject):
             return True
         global_state = self._global_ctrl_held()
         return bool(global_state) if global_state is not None else False
+
+    def clicks_reach_scene(self) -> bool:
+        """Interaction mode, or Ctrl held: a click is the scene's. Elsewhere it exits the saver."""
+        return self.is_interaction_mode_enabled() or self.is_ctrl_mode_active()
 
     def set_context_menu_active(self, active: bool) -> None:
         self._context_menu_active = bool(active)
@@ -361,6 +414,38 @@ class RuntimeInputOwner(QObject):
         except Exception:
             return False
 
+    _SHORTCUT_KEYS = frozenset({
+        Qt.Key.Key_Z, Qt.Key.Key_X, Qt.Key.Key_C, Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up,
+        Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown, Qt.Key.Key_Home, Qt.Key.Key_End, Qt.Key.Key_Q,
+    })
+
+    def _key_exits(self, event: QKeyEvent) -> bool:
+        """Whether ``handle_key_press`` would end the saver on this key: Escape, and outside interaction mode any key
+        that is no shortcut (``tests/test_waking_input.py`` holds the two to the same answer for every key)."""
+        key = event.key()
+        if key == Qt.Key.Key_Escape:
+            return True
+        if self.clicks_reach_scene():
+            return False
+        text, native = (event.text() or "").lower(), int(event.nativeVirtualKey() or 0)
+        if (key in self._SHORTCUT_KEYS or text in ("z", "x", "c") or native in (0x5A, 0x58, 0x43)
+                or self._layout_slot_id_for_key_event(event) is not None or self.is_expand_toggle_key(event)):
+            return False
+        if not self._view_orbit_enabled:
+            return True
+        camera_reset = (key == Qt.Key.Key_R or text == "r" or native == 0x52) and not event.modifiers() & (
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+        return not (camera_reset or self._view_orbit_key(event) is not None
+                    or self._framed_flight_enabled and self._flight_key(event) is not None)
+
+    def _takes_waking_key(self, event: QKeyEvent) -> bool:
+        """The key that wakes the displays does nothing else (``waking_input``), nor does its repeat while held."""
+        if event.isAutoRepeat() and event.key() == self._waking_key:
+            return True
+        taken = waking_input("keyPressEvent", screen_index=getattr(self, "screen_index", "?"))
+        self._waking_key = event.key() if taken else None
+        return taken
+
     def handle_key_press(self, event: QKeyEvent) -> bool:
         """Route the shared hotkey/exit policy and report event consumption."""
 
@@ -394,6 +479,8 @@ class RuntimeInputOwner(QObject):
         if self._is_media_key(event):
             self._handle_media_key_passthrough(event)
             return False
+        if not self._key_exits(event) and self._takes_waking_key(event):
+            return True
 
         slot_id = self._layout_slot_id_for_key_event(event)
         if slot_id is not None:

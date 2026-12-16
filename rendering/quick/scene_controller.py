@@ -3082,6 +3082,21 @@ class QuickSceneController(QObject):
         root.setProperty("pausedResumable", value)
         return True
 
+    def set_paused_shield(self, up: bool) -> bool:
+        """The saver is paused, for any reason: no click, double click or wheel passes through PAUSED to what lies
+        beneath (decision 17; the scene's ``pausedShield`` and the window's own gestures, one answer for both). Written
+        by the display manager at the pause edge. Returns whether it changed."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        value = bool(up)
+        if root.property("pausedShielded") == value:
+            return False
+        root.setProperty("pausedShielded", value)
+        self._window.set_paused_shield(value)
+        return True
+
     def set_paused_spot(self, spot: int, opacity: float) -> bool:
         """PAUSED's burn-in spot on this display (0 the centre, 1-4 the quadrant centres; decision 16 of
         ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``) and its own opacity 0-1 during a move's dip; the dim

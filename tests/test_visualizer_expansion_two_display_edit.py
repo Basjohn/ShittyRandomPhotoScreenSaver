@@ -110,6 +110,7 @@ class _Rig:
         "_fullscreen_edit_holds_draft", "_handle_quick_context_action", "_refresh_quick_context_menu",
         "_quick_context_transition_state", "_interaction_mode_enabled", "_route_hover_edit_glyph",
         "_layout_edit_refused",
+        "_widget_work_held",
     )
 
     def __init__(self, qt_app, display, settings, *, view_index: int = 1, plain: bool = False) -> None:

@@ -442,9 +442,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
       the QML structure; a real QTest click on the scene's own handler text in a window shown through
       `keep_off_screen` (never on screen; a never-shown display window and the native hidden host deliver no pointer
       input); the scene's signal through the real manager (a user and an auto pause resume, the Settings pause
-      stays).
-
-
+      stays); the shield and the wake: `tests/test_waking_input.py`, every Qt key's exit answer included.
     - **The input that wakes the displays only wakes them (16 Dec, C5).** The first key or click that arrives while they
       are off, and any within 700 ms of it or of their return, does nothing else: the waking Space neither resumes nor
       plays, and in interaction mode (or with Ctrl) the waking click, double click or wheel reaches nothing. Windows may

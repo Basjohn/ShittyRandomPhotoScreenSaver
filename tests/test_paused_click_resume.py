@@ -115,10 +115,10 @@ def test_clicks_are_admitted_only_in_interaction_mode_or_with_ctrl(frig):
     assert {bool(r.property("pausedClickResumes")) for r in roots} == {False}
 
 
-def test_the_scene_takes_input_only_while_a_click_resumes_with_the_widgets_pattern():
+def test_the_scene_takes_input_only_while_a_click_resumes_or_the_shield_is_up_with_the_widgets_pattern():
     qml = QML.read_text(encoding="utf-8")
     overlay = qml[qml.index('objectName: "settingsPausedOverlay"'):]
-    assert "enabled: displayScene.pausedClickResumes" in overlay[:400]       # was always false
+    assert "enabled: displayScene.pausedClickResumes || displayScene.pausedShieldUp" in overlay[:400]
     hover = qml[qml.index('objectName: "pausedResumeHover"'):]
     tap = qml[qml.index('objectName: "pausedResumeTap"'):]
     assert "enabled: displayScene.pausedClickResumes" in hover[:200] and "Qt.PointingHandCursor" in hover[:200]
@@ -145,9 +145,15 @@ def _handlers_text():
     return qml[start:end]
 
 
+def _shield_text():
+    qml = QML.read_text(encoding="utf-8")
+    start = qml.rindex("        MouseArea {\n", 0, qml.index('objectName: "pausedShield"'))
+    return qml[start:qml.index("\n        }\n", start) + len("\n        }\n")]
+
+
 @pytest.fixture
 def click_scene(qt_app):
-    """The PAUSED box's own handlers (lifted from DisplayScene.qml) over a widget's MouseArea, in a window that is
+    """The shield and the PAUSED box's own handlers (lifted from DisplayScene.qml) over a widget's MouseArea, in a window that is
     shown, exposed and fed real input but never appears on screen."""
     import time
 
@@ -158,11 +164,16 @@ def click_scene(qt_app):
     from tests._invisible_windows import keep_off_screen
 
     source = ("import QtQuick\nItem {\n    id: displayScene\n    width: 400; height: 300\n"
-              "    property bool pausedClickResumes: true\n    property int resumes: 0\n    property int below: 0\n"
+              "    property bool pausedClickResumes: true\n    property bool pausedShieldUp: true\n"
+              "    property int resumes: 0\n    property int below: 0\n"
               "    signal pausedResumeClicked()\n    onPausedResumeClicked: resumes += 1\n"
-              "    MouseArea { anchors.fill: parent; onPressed: displayScene.below += 1 }      // a widget beneath\n"
+              "    MouseArea {\n        anchors.fill: parent; acceptedButtons: Qt.AllButtons       // a widget beneath\n"
+              "        onPressed: displayScene.below += 1\n        onDoubleClicked: displayScene.below += 1\n"
+              "        onWheel: displayScene.below += 1\n    }\n"
+              "    TapHandler { onTapped: displayScene.below += 1 }                            // and one by handler\n"
               "    Item {\n        id: settingsPausedOverlay\n        anchors.fill: parent\n"
-              "        enabled: displayScene.pausedClickResumes\n"
+              "        enabled: displayScene.pausedClickResumes || displayScene.pausedShieldUp\n"
+              + _shield_text() +
               "        Item {\n            id: pausedIndicator\n            x: 100; y: 100; width: 160; height: 60\n"
               + _handlers_text() + "        }\n    }\n}\n")
     engine = QQmlEngine()
@@ -203,15 +214,92 @@ def test_a_click_on_paused_emits_the_resume_and_goes_no_further(click_scene):
     assert hover.property("cursorShape") == Qt.CursorShape.PointingHandCursor
     _click(window, 180, 130)                                         # on PAUSED
     assert (root.property("resumes"), root.property("below")) == (1, 0)
-    _click(window, 20, 20)                                           # off PAUSED: the widget beneath has it
-    assert (root.property("resumes"), root.property("below")) == (1, 1)
+    _click(window, 20, 20)                                           # off PAUSED: the dim has it
+    assert (root.property("resumes"), root.property("below")) == (1, 0)
 
 
-def test_when_a_click_does_not_resume_it_passes_to_the_widgets_beneath(click_scene):
+def _everything(window, x, y):
+    """Every press, double click and wheel a widget could take."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    at = QPoint(x, y)
+    for button in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton, Qt.MouseButton.RightButton):
+        QTest.mouseClick(window, button, Qt.KeyboardModifier.NoModifier, at)
+    QTest.mouseDClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+    QTest.wheelEvent(window, at.toPointF(), QPoint(0, 120))
+
+
+@pytest.mark.parametrize("resumes", [True, False])          # False: the Settings session's pause
+def test_nothing_passes_through_paused_to_the_widgets_beneath(click_scene, resumes):
     window, root = click_scene
+    root.setProperty("pausedClickResumes", resumes)
+    _everything(window, 20, 20)                                      # on the dim
+    if not resumes:
+        _everything(window, 180, 130)                                # on PAUSED, which takes no click itself
+    assert root.property("below") == 0 and root.property("resumes") == 0
+    root.setProperty("pausedShieldUp", False)                        # the control: the pause is over
     root.setProperty("pausedClickResumes", False)
-    _click(window, 180, 130)
-    assert (root.property("resumes"), root.property("below")) == (0, 1)
+    _everything(window, 20, 20)
+    assert root.property("below") >= 5
+
+
+def test_the_shield_follows_the_pause_on_every_display(frig):
+    """Through the pause owner and the manager: every reason, the Settings session's too, and up only while clicks
+    reach the scene; it ends with the pause, not with the overlay's fade."""
+    m = frig
+    _admit_clicks(m, True)
+    roots = _roots(m)
+    windows = [unit.runtime.window for unit in m.manager.displays]
+
+    def shield():
+        return {bool(r.property("pausedShieldUp")) for r in roots} | {w._paused_shield for w in windows}
+
+    assert shield() == {False}
+    for reason in (PAUSE_USER, PAUSE_AUTO_TIME, PAUSE_SETTINGS_SESSION):
+        _owner(m).set_reason(reason, True)
+        assert shield() == {True}
+        _owner(m).set_reason(reason, False)
+        assert shield() == {False}
+    _owner(m).set_reason(PAUSE_USER, True)
+    _admit_clicks(m, False)                                          # a click exits the saver: never the shield's
+    assert {bool(r.property("pausedShieldUp")) for r in roots} == {False}
+    assert not any(w._paused_shield_takes() for w in windows)
+
+
+def test_a_display_built_during_a_pause_starts_with_the_shield_up(frig):
+    from engine.display_manager import DisplayManager
+    from engine.pause_owner import PauseOwner
+
+    m = frig
+    owner = PauseOwner()
+    owner.set_reason(PAUSE_USER, True)
+    other = DisplayManager(settings_manager=m.rig.manager, runtime_generation=int(m.manager._runtime_generation) + 1)
+    m.fresh.append(other)
+    owner.bind(other)
+    assert other.initialize_displays() == len(m.manager.displays) > 0
+    for unit in other.displays:
+        assert unit.runtime.scene_controller.scene_root.property("pausedShielded") is True
+        assert unit.runtime.window._paused_shield is True
+    owner.set_reason(PAUSE_USER, False)
+    for unit in other.displays:
+        assert unit.runtime.scene_controller.scene_root.property("pausedShielded") is False
+        assert unit.runtime.window._paused_shield is False
+
+
+def test_a_resume_by_click_leaves_nothing_for_a_double_clicks_second_press(frig, monkeypatch):
+    """The shared 700 ms pointer guard, armed once the resume's own work is done; a refused click arms nothing."""
+    import rendering.runtime_input as runtime_input
+
+    m = frig
+    armed = []
+    monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input",
+                        lambda ms, *, reason: armed.append((ms, reason, _owner(m).state.reasons)))
+    m.manager._route_paused_click(m.manager.displays[0])              # not paused
+    assert armed == []
+    _shown(m, PAUSE_USER)
+    m.manager._route_paused_click(m.manager.displays[0])
+    assert armed == [(700, "paused_click", frozenset())]
 
 
 @pytest.mark.parametrize("reason", [PAUSE_USER, PAUSE_AUTO_TIME])
