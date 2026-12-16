@@ -25,6 +25,8 @@ focused brief.
 - Owned by `Docs/Guides/Visualizer_Labs.md` (reusable pieces land at their final native owners; the Lab is a thin
   offscreen host; no second renderer, solver, clock, DSP lane, camera controller or persistence authority; nothing is
   "finished in the Lab") and `Docs/Guides/Visualizer_Visual_Tuning.md` (mock | Lab | ours on recorded music).
+- Native from the start ([native core first](../Guardrails.md#non-negotiable-boundaries)): geometry, simulation of what
+  is drawn and every derived field are the core's entries; Python holds the Settings, the logical tick and the record.
 - Target first: the mock/concept package and its low/high pair; the mode's contract and hard gates are written into its
   focused doc before code. Only Lab knobs proven useful graduate into durable controls.
 - A stage is done only with a same-scene low/high proof, measured cost, dormancy and retirement; the live-shape check

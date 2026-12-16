@@ -8,6 +8,9 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       second copy (the Studio derives its titles from it). After changing a registry, run
       `tools/naming_reference.py --write`.
 
+- [ ] New work is placed by the native-core-first rule (`Docs/Guardrails.md`): what draws, places or derives the picture
+      is a pack or compute entry in the core, what only Settings decide runs once a change, and Python sends the record.
+
 ## Preset and settings schema coherence (historical regression consolidation)
 
 - [ ] Per-mode curated slot label, editable filename, embedded slot metadata, persisted CUSTOM snapshot and runtime

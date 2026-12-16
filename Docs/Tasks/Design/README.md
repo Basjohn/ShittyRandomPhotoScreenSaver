@@ -17,9 +17,11 @@ completion; no second progress log is kept here.
 
 [Current plan](../../../Current_Plan.md) schedules work. These sheets break the [primitive
 catalogue](../../Reference/Primitives.md), integrations and [appearance](../Appearance.md) checklists into reviewable
-changes. Use only the section needed by the admitted consumer. A reuse check is conditional on touching that boundary.
-It does not reopen a port. At completion move any enduring rule to its owner, link evidence from the appropriate guide,
-and prune this sheet and its links. Do not keep a second progress log here.
+changes. Use only the section needed by the admitted consumer. Every primitive is the native core's ([native core
+first](../../Guardrails.md#non-negotiable-boundaries)): its sheet names its packs, entries and storage, and the few
+record fields Python sends. A reuse check is conditional on touching that boundary. It does not reopen a port. At
+completion move any enduring rule to its owner, link evidence from the appropriate guide, and prune this sheet and its
+links. Do not keep a second progress log here.
 
 Open the [Visualizer mock gallery](Mockups.md) for visual targets. Use the
 [dedicated proof presets](ProofPresets.md) to plan each Visualizer demonstration. Keep one distinct

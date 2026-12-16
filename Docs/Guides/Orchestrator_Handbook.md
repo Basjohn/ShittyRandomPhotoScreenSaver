@@ -402,6 +402,13 @@ long" on `refs/rewritten/...`): `git rebase --abort`, then fetch and push or mer
 
 Commit messages end with the trailer above and carry no AI attribution. The operator's own edits (presets,
 defaults, the installer script) are committed and pushed at once, silently.
+- **The operator's main folder is never left behind GitHub (operator, 16 Dec 2026: "Why would you leave the local repo
+  behind github like a lunatic?").** A lead who works in a worktree pushes with `git push origin HEAD:main`, which moves
+  nothing on disk where the operator runs the app. The same step then updates that folder:
+  `git -C <main folder> merge --ff-only origin/main` after a fetch, and a look that it is clean and level. Work moved
+  from the main folder into a worktree leaves no copy there. Anything found uncommitted in it is checked first: the
+  operator's own edits are committed, a superseded copy of the lead's goes into a labelled stash, nothing is thrown
+  away. The cost of leaving it was the Bead: finished, pushed and missing from the operator's Studio.
 
 ## 7. Hard limits the lead keeps
 

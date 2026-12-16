@@ -59,6 +59,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - No new floor, capture/DSP, renderer-side simulation, timers/polling or camera-following replacement populations.
 - Preserve authored presets (mutable, never test-pinned), the stored Bubble references, accepted timings, parallel work
   and strict retirement barriers.
+- Native core first: new features, controls, primitives, modes and optimisations put their drawing and derived work in
+  the core, not Python ([the rule](Docs/Guardrails.md#non-negotiable-boundaries); operator, 16 Dec).
 - CLI/sidecars, never environment-variable configuration.
 - Tests: the smallest meaningful focused checks; no full suite without an operator request or a major architecture
   change. File-isolated execution is opt-in diagnosis, not a routine gate.
@@ -131,8 +133,9 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 - [ ] **9 — Studio controls (operator, 16 Dec: "focus on finishing up the added controls for the studios").** First
-  [Neon Lake round 3](Docs/Tasks/Lake.md#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order) in its own order,
-  then [the Sun/Moon drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
+  [Neon Lake round 3](Docs/Tasks/Lake.md#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order) in its own
+  order, then [its sky](Docs/Tasks/Lake.md#the-sky-once-a-frame-moving-and-richer-operator-16-dec), then [the Sun/Moon
+  drag](Docs/Tasks/Lake.md#drag-the-sunmoon-in-the-studio-preview-operator-6-nov).
   - [ ] Side defect (16 Dec): a Studio ignores the registry's `enabled_when`, so a row Settings greys out (Waveform's
     Zoom Amount with Auto-Zoom off) still looks live there. `ui/studio/schema.py` `spec_properties` carries only `when`.
   - [ ] Extruded Bubble's microbubble Drift, confirmed in the Studio and made clear there

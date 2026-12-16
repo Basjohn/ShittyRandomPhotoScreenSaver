@@ -49,6 +49,26 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   DLSS/FSR ban on 1 Dec now that Vulkan is in use; the current [performance
   contract](Guardrails/Performance_Optimization_Contract.md) owns eligibility and proof. Investigate waste, churn and
   Vulkan-specific costs before upscaling. New GPU code follows the port-readiness rules in the backend decision.
+- **Native core first (operator, 16 Dec 2026: "We moved to the core for a reason, we built it for a reason, to avoid
+  waiting on threads or contention or gui stalls etc and to have more optimization potential").** It holds for every new
+  feature, control, primitive, mode and optimisation, and is settled in its design note, before code:
+  - Anything that makes, places or derives what is drawn (pixels, geometry, populations, fields, lookups over the drawn
+    land or surface) is the core's: a shader pack, a compute entry, a storage image or buffer, a declared stage or a job
+    on its thread ([Native Port Playbook](Guides/Native_Port_Playbook.md), E10 for compute). Python says **what** is
+    wanted: the Settings, the music's logical tick, the record's few numbers and the program's declaration.
+  - Work that depends only on Settings or authored data runs **once a change**, as a compute entry a record field
+    triggers, never in a frame and never as a table Python builds and sends. Neon Lake's Growth sites are the example
+    (`rendering/gl_programs/neon_growth_sites.py`): Python first settled them on a CPU copy of the land, 7-14 ms a
+    change and a lookup every frame; the core does it on the very texture it draws, from one record number.
+  - A CPU copy of something the core holds, a per-frame Python loop over drawn things, a grab or a read-back is the sign
+    the work is on the wrong side. When the core lacks the ability, look for it in the existing mechanisms first, then
+    extend the core generally (both backends, Linux at parity, its ABI and checks); never a mode's own workaround.
+  - An optimisation asks in this order: need it be done at all, can it run once a change, can it move off Python and the
+    GUI or render thread into the core, and only then can it be made faster where it is.
+  - Python keeps what suits it: Settings and files, networks and providers, authoring tools, tests, and the existing
+    logical tick in the engine worker. A part that works is not ported for its own sake.
+  - A new feature's note states its Python cost a frame (its record fields, nothing else), its GPU cost on and off, and
+    that off skips it.
 - Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings
   values and presets remain freely editable.
 - Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature
