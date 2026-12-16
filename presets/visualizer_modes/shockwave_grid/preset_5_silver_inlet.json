@@ -13078,6 +13078,13 @@
             ]
           ]
         },
+        "shockwave_grid_terrain_spire_glow": 0.0,
+        "shockwave_grid_terrain_spire_glow_color": [
+          255,
+          70,
+          210,
+          255
+        ],
         "shockwave_grid_terrain_swell": 0.2,
         "shockwave_grid_transient_clamp": 1.5,
         "shockwave_grid_transient_pulse_gain": 1.0,

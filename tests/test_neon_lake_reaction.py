@@ -26,8 +26,10 @@ class _SurfaceProbe:
 
     def __init__(self, terrain):
         from rendering.quick.render.gl_resources import compile_program
+        from tools.labs.neon_growth_probe import GrowthSettler
 
         self.capture = OffscreenRenderTarget(self.SIZE, self.SIZE)
+        self.settler = GrowthSettler()
         self.texture = HeightfieldTexture("basin reaction probe", components=2)
         self.stream = StreamRing("basin reaction events")
         self.terrain = terrain
@@ -59,6 +61,11 @@ class _SurfaceProbe:
     def draw(self, events=(), *, level=0.0, movement=1.0, detail=0.0, water_detail=0.0, time=0.0,
              bank_band=0.04, uv_rect=(0.0, 0.0, 1.0, 1.0), bands=None, amounts=(1.0, 1.0, 0.0), phase=0.0,
              shaper=None, forms=(0.0, 0.0, 0.0), drives=(0.0, 0.0), eye=(0.0, 0.0, 100.0), place=(1.0, 0.0)):
+        # Growth's sites settled on this land by the product's own entries, as the core hands them to the surface.
+        forms_now = (movement * forms[0], forms[1], movement * forms[2], 0.0)
+        sites = self.settler.settle(self.texture, {
+            "uTerrainSize": self.terrain["size"], "uHalfWidth": 1.7, "uLand": (1.5, detail), "uReactionForms": forms_now,
+            "uGrowthPlace": place})
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
         gl.glViewport(0, 0, self.SIZE, self.SIZE)
         gl.glDisable(gl.GL_DEPTH_TEST)
@@ -67,6 +74,8 @@ class _SurfaceProbe:
         def uniform(name):
             return gl.glGetUniformLocation(self.program, name)
         gl.glUniform1i(uniform("uTerrain"), 0)
+        gl.glUniform1i(uniform("uGrowthSites"), 2)
+        gl.glBindTextureUnit(2, sites)
         gl.glUniform1i(uniform("uTerrainSize"), self.terrain["size"])
         gl.glUniform1f(uniform("uHalfWidth"), 1.7)
         gl.glUniform1i(uniform("uEventCount"), len(events))
@@ -90,8 +99,8 @@ class _SurfaceProbe:
         gl.glUniform1fv(uniform("uReactionLanes"), 5 * REACTION_SAMPLES, np.asarray(tables["lanes"], dtype=np.float32))
         gl.glUniform1fv(uniform("uReactionBias"), REACTION_SAMPLES, np.asarray(tables["bias"], dtype=np.float32))
         # Growth (amount, shape), Indents (amount) scaled by the strength as the renderer binds them, and their drives.
-        gl.glUniform4f(uniform("uReactionForms"), movement * forms[0], forms[1], movement * forms[2], 0.0)
-        gl.glUniform2f(uniform("uReactionDrives"), *drives)
+        gl.glUniform4f(uniform("uReactionForms"), *forms_now)
+        gl.glUniform3f(uniform("uReactionDrives"), *drives, 0.0)      # no hit: Spire Glow lights, never moves
         gl.glUniform2f(uniform("uGrowthPlace"), *place)       # Growth's cell scale and region (the usual: 1, 0)
         gl.glUniform3f(uniform("uEye"), *eye)                  # far from the probed land unless a test places it
         gl.glUniform1f(uniform("uTime"), time)
@@ -111,6 +120,7 @@ class _SurfaceProbe:
             return bytes(gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RED, gl.GL_FLOAT))
 
     def close(self):
+        self.settler.close()
         self.stream.release()
         self.texture.release()
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, 0)

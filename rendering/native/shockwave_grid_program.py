@@ -38,6 +38,8 @@ SCENE, SHAFTS_A, SHAFTS_B = "scene", "shafts_a", "shafts_b"
 BASIN_MESH, MARKS_MESH, SKY_MESH = "basin", "marks", "sky"
 #: The item's textures by sampler: the heightfield and, for a grown grid, its overlay.
 TEXTURES = {"uTerrain": "terrain", "uTerrainDelta": "terrain_delta"}
+#: The image the core settles Growth's sites in, and what its first entry hands the second (``neon_growth_sites``).
+GROWTH_SITES, GROWTH_CLIMBED = "growth_sites", "growth_climbed"
 #: The marks' quad corners, in triangle-strip order (``srpssSpriteClip``'s corner, ``gl_PointCoord``'s orientation).
 MARK_CORNERS = (0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0)
 #: The events' storage block in the packs and the record's stream that fills it.
@@ -100,7 +102,7 @@ def reads(variant: tuple) -> frozenset:
     v = _named(variant)
     programs = ["basin", "skyline"] + (["sky"] if v["sky"] or v["sun"] else [])
     names = {member_name(program, member) for program in programs for member in block_members(program)}
-    names |= {"events", "events_floats", "drawn"}
+    names |= {"events", "events_floats", "drawn", "growth_ground"}
     if _mirrored(v):
         names.add("reflections")
     if v["rays"]:
@@ -124,11 +126,13 @@ def unread(variant: tuple) -> list[str]:
 def program(variant: tuple) -> dict:
     """The program for ``variant`` (``variant_of``)."""
     from rendering.native.mode import (
-        BlendState, BloomStep, CompositeStep, ModePass, ModeStream, ModeTarget, PassGeometry, PassOutput, PassSampler,
-        TargetAttachment,
+        BlendState, BloomStep, CompositeStep, ComputeBinding, ComputePass, ModePass, ModeStream, ModeTarget,
+        PassGeometry, PassOutput, PassSampler, StorageImage, TargetAttachment,
     )
     from rendering.native.shockwave_grid_shaders import (
-        fragment_pack_name, pack, pass_name, rays_pack_name, vertex_pack_name)
+        fragment_pack_name, growth_pack_name, pack, pass_name, rays_pack_name, vertex_pack_name)
+    from rendering.gl_programs.neon_growth_sites import growth_groups, growth_image_size
+    from rendering.gl_programs.neon_terrain_reaction import GROWTH_BLOCK
 
     v = _named(variant)
     glow, rays, grown = v["glow"], v["rays"], v["grown"]
@@ -138,8 +142,9 @@ def program(variant: tuple) -> dict:
     # funcs another pipeline left, on OpenGL).
     replace = BlendState(("add", "one", "zero"), ("add", "one", "zero"))
     occlusion = BlendState(("add", "zero", "one_minus_src_alpha"), ("add", "zero", "one_minus_src_alpha"))
-    terrain = tuple(PassSampler(sampler, TEXTURES[sampler], **linear)
-                    for sampler in (("uTerrain", "uTerrainDelta") if grown else ("uTerrain",)))
+    ground = tuple(PassSampler(sampler, TEXTURES[sampler], **linear)
+                   for sampler in (("uTerrain", "uTerrainDelta") if grown else ("uTerrain",)))
+    terrain = ground + (PassSampler("uGrowthSites", GROWTH_SITES, filter="nearest", wrap="clamp"),)
 
     def outputs(colour, emission, shafts=PassOutput(False)):
         return (colour,) + ((emission,) if glow else ()) + ((shafts,) if rays else ())
@@ -163,7 +168,16 @@ def program(variant: tuple) -> dict:
                             vertices="mesh", instance_from=MARKS_MESH, storage=EVENTS)
 
     sky = PassGeometry(vertex("sky", "background"), mesh=SKY_MESH, vertices="mesh", storage=EVENTS)
-    passes: list = []
+    # Growth's sites settle only when the land they stand on changes (``growth_ground``), before anything reads them.
+    climbed = GROWTH_CLIMBED
+    passes: list = [
+        ComputePass("growth_climb", pack(growth_pack_name("climb", grown=grown)), over=climbed,
+                    trigger="growth_ground", samplers=ground,
+                    bindings=(ComputeBinding("uClimbed", climbed, "image", "write"),)),
+        ComputePass("growth_settle", pack(growth_pack_name("settle", grown=grown)), groups=growth_groups(),
+                    trigger="growth_ground",
+                    bindings=(ComputeBinding("uClimbed", climbed, "image", "read"),
+                              ComputeBinding("uSites", GROWTH_SITES, "image", "write")))]
     if v["sky"]:
         passes.append(scene("sky", "background", sky))
     if prepared:
@@ -219,6 +233,8 @@ def program(variant: tuple) -> dict:
                     for name in (SHAFTS_A, SHAFTS_B)]
     return {"passes": passes, "targets": targets,
             "streams": [ModeStream("events", "events", "storage", used="events_floats")], "buffers": [],
+            "images": [StorageImage(GROWTH_CLIMBED, GROWTH_BLOCK, "rgba32f"),
+                       StorageImage(GROWTH_SITES, growth_image_size(), "rgba32f")],
             "unread": unread(variant)}
 
 
@@ -306,6 +322,6 @@ def _memo():
 
 _resources = _memo()
 
-__all__ = ["BASIN_MESH", "EVENTS", "MARKS_MESH", "MARK_CORNERS", "SCENE", "SHAFTS_A", "SHAFTS_B", "SKY_MESH",
+__all__ = ["BASIN_MESH", "EVENTS", "GROWTH_CLIMBED", "GROWTH_SITES", "MARKS_MESH", "MARK_CORNERS", "SCENE", "SHAFTS_A", "SHAFTS_B", "SKY_MESH",
            "TEXTURES", "meshes", "program", "reads", "resources", "target_sizes", "unread", "variant_of",
            "variant_of_parameters"]

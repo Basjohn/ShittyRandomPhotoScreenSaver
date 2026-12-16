@@ -96,8 +96,9 @@ def test_each_scene_draws_its_variant(scene):
     assert _drawn(variant_of(_snapshot(scene))) == _MEANT[scene]
 
 
-#: The renderer's order of a frame's passes (``render`` and ``_draw_scene``) and its post steps.
-_ORDER = ("sky_background", "basin_prepass", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
+#: The renderer's order of a frame's passes (``render`` and ``_draw_scene``) and its post steps, after the entries that
+#: settle Growth's sites (compute: they run only when the land changes).
+_ORDER = ("growth_climb", "growth_settle", "sky_background", "basin_prepass", "basin_mirror_lines", "basin_mirror_marks", "basin_surface",
           "basin_marks", "skyline", "sky_body", "sky_shaft_source", "rays_down", "rays_wide", "rays_fine", "bloom",
           "composite")
 
@@ -119,7 +120,7 @@ def test_the_passes_are_the_renderers_in_its_order(scene):
     assert ("basin_prepass" in names) == bool({"sky", "sun"} & drawn)
     assert ("rays_fine" in names) == ("rays" in drawn) == ("sky_shaft_source" in names)
     assert ("bloom" in names) == ("glow" in drawn)
-    assert {"basin_surface", "skyline", "composite"} <= set(names)
+    assert {"growth_climb", "growth_settle", "basin_surface", "skyline", "composite"} <= set(names)
 
 
 def test_control_a_pass_out_of_order_is_seen():
@@ -419,7 +420,7 @@ def _admit(scene: str, mutate=None):
     if mutate is not None:
         program, values = mutate(program, dict(values))
     declared, packs = program_json(program["passes"], program["targets"], program["streams"], program["buffers"],
-                                   unread=program["unread"])
+                                   images=program["images"], unread=program["unread"])
     shown = card_json(_ModeContent.shown_card(None, card, snapshot))
     blocks, facts = core.module.mode_blocks(json.dumps(dict(schema_table_entry(schema.SCHEMA))), declared, packs,
                                             settings_json(values), schema.SCHEMA.encode_drawn(snapshot), shown,

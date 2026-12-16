@@ -2,39 +2,43 @@
 
 **Accepted 7 Nov 2026 (operator):** "In general the neon lake fidelity is much improved and I would say accepted, it
 also gives us a much nicer starting line for water deformation later." The seventh pass (Water Reaction, the skyline
-sheet fix; evidence `.artifacts/evidence/visualizers/shockwave_grid/fidelity/20261106_fidelity/pass7/`) is the accepted look. The remaining
-gaps it recorded against the goal mocks (whole-scene high-react look, net hue, dot field, far-shore line) are future
-enhancements, not acceptance failures. Water deformation (Current_Plan §6, S3D-4 dynamic surface field) starts from
-this baseline. The camera step on real music stays open in `Current_Plan.md` §5.
+sheet fix; evidence `.artifacts/evidence/visualizers/shockwave_grid/fidelity/20261106_fidelity/pass7/`) is the accepted
+look. The remaining gaps it recorded against the goal mocks (whole-scene high-react look, net hue, dot field, far-shore
+line) are future enhancements, not acceptance failures. Water deformation (Current_Plan §6, S3D-4 dynamic surface field)
+starts from this baseline. The camera step on real music stays open in `Current_Plan.md` §5.
 
-**23 October addendum (not yet visually accepted):** the [operator reconciliation](2026-10-23_Operator_EB_Neon_Settings_Reconciliation.md) requires camera/control-hint parity with Extruded Bubble (while preventing entry into terrain and allowing almost flat horizon views), a square editor preserving existing heightmap/brush results with desirable angled pseudo-3D preview, layered water/water glow, and improved relevant shared 3D controls. Only presets 1–4 are currently useful artistic study cases; all presets remain mutable. Existing baseline acceptance is not a claim these additions have been implemented or visually accepted. [Current Plan](../../Current_Plan.md) owns status.
+**23 October addendum (not yet visually accepted):** the [operator
+reconciliation](2026-10-23_Operator_EB_Neon_Settings_Reconciliation.md) requires camera/control-hint parity with
+Extruded Bubble (while preventing entry into terrain and allowing almost flat horizon views), a square editor preserving
+existing heightmap/brush results with desirable angled pseudo-3D preview, layered water/water glow, and improved
+relevant shared 3D controls. Only presets 1–4 are currently useful artistic study cases; all presets remain mutable.
+Existing baseline acceptance is not a claim these additions have been implemented or visually accepted. [Current
+Plan](../../Current_Plan.md) owns status.
 
-Neon Lake replaces the flat Shockwave Grid picture. The stable mode ID and settings prefix remain
-`shockwave_grid` and `shockwave_grid_*`; as a framed 3D Visualizer its CUSTOM layout profile is the same shared `planar`
-profile used by framed 2D modes. The operator accepted the existing mode and its existing graphics/behavior baseline;
-it is an accepted baseline in `Current_Plan.md` §0 with no live tasks. Its future water/brush/glow extensions below are **not**
+Neon Lake replaces the flat Shockwave Grid picture. The stable mode ID and settings prefix remain `shockwave_grid` and
+`shockwave_grid_*`; as a framed 3D Visualizer its CUSTOM layout profile is the same shared `planar` profile used by
+framed 2D modes. The operator accepted the existing mode and its existing graphics/behavior baseline; it is an accepted
+baseline in `Current_Plan.md` §0 with no live tasks. Its future water/brush/glow extensions below are **not**
 retroactive acceptance failures. The supplied low/high mock in
-`Docs/Future_Work/Additional_Future_Transitions_Package.zip` (removed from the tree on 5 November; source control
-keeps it) is concept provenance, **not** the
-accepted artistic reference. The **operator's current** Preset 1 is the working visual comparison,
-not a frozen baseline; the operator may change it whenever desired.
+`Docs/Future_Work/Additional_Future_Transitions_Package.zip` (removed from the tree on 5 November; source control keeps
+it) is concept provenance, **not** the accepted artistic reference. The **operator's current** Preset 1 is the working
+visual comparison, not a frozen baseline; the operator may change it whenever desired.
 
-Neon Lake is the **reference implementation** for a reusable **framed 3D internal-camera** contract,
-not a permit to copy its special-case view code into each future mode. The shared opt-in capability is the current camera owner for framed 3D visualizers. Preserve this mode's authored
-landscape angles, existing Settings/presentation pose and card/CUSTOM behavior while other modes supply their own
-bounds and visual target. Current acceptance
-is the accepted baseline (`Current_Plan.md` §0); the existing Preset 1 remains the
-working visual reference while six new experimental presets are temporary and may all be rejected.
-Every preset remains operator-editable, including Preset 1 and all six experiments. The historical
-audio-reactivity acceptance gate included deterministic and operator real-music recordings; future additions
-retain those evidence requirements but do not reopen the accepted baseline.
+Neon Lake is the **reference implementation** for a reusable **framed 3D internal-camera** contract, not a permit to
+copy its special-case view code into each future mode. The shared opt-in capability is the current camera owner for
+framed 3D visualizers. Preserve this mode's authored landscape angles, existing Settings/presentation pose and
+card/CUSTOM behavior while other modes supply their own bounds and visual target. Current acceptance is the accepted
+baseline (`Current_Plan.md` §0); the existing Preset 1 remains the working visual reference while six new experimental
+presets are temporary and may all be rejected. Every preset remains operator-editable, including Preset 1 and all six
+experiments. The historical audio-reactivity acceptance gate included deterministic and operator real-music recordings;
+future additions retain those evidence requirements but do not reopen the accepted baseline.
 
 ## Card, scene pose and input
 
 The descriptor declares CARD / CARD_INTERIOR with the same shared `planar` CUSTOM stage geometry as framed 2D
-Visualizers. The saved outer card rectangle and logical viewport remain the sole geometry authorities across framed-mode swaps;
-internal camera pose never creates a mode-specific layout profile. Shell policy supplies ordinary card chrome and the
-rounded interior stencil. Every rendered pose remains clipped, including Edit and extreme zoom/pan. The old overflow
+Visualizers. The saved outer card rectangle and logical viewport remain the sole geometry authorities across framed-mode
+swaps; internal camera pose never creates a mode-specific layout profile. Shell policy supplies ordinary card chrome and
+the rounded interior stencil. Every rendered pose remains clipped, including Edit and extreme zoom/pan. The old overflow
 key is forward-retired by the canonical settings and preset filters.
 
 | Existing 3D input | Framed scene result |
@@ -67,11 +71,12 @@ presentation/source projections. `core/settings/default_settings.py` owns defaul
 each control touches (2026-10-16): **Terrain** (the bespoke lazy editor, Height, Detail, Terrain Fill), **Water** (the
 lake's water/ripple/crest colours, musical waves, detail, flow, idle swell and reflection) and **Terrain Reaction**,
 then advanced **Surface** (style, glass, vertex colours, density, base opacity, horizon line), **Sky** (atmosphere,
-clouds, stars and Starscape Beat with its star glow), **Sun & Moon** (body, placement, orbit, halo, rim vertices,
-light rays), **Glow** (Surface Glow, Ridge Light Response, Water Line Glow) and **Frequency Response** last, which
-preserves the consumed old nodes, notches, lanes and smoothing; those audio coordinates are never relabelled as
-terrain. Keys never moved with the regrouping.
-The five view fields have no Settings body rows. Surface Style admits only three present-day choices through the one typed spec and preset projection; `neon_lake_basin_options.py` owns their immutable choice/bit domain:
+clouds, stars and Starscape Beat with its star glow), **Sun & Moon** (body, placement, orbit, halo, rim vertices, light
+rays), **Glow** (Surface Glow, Ridge Light Response, Water Line Glow) and **Frequency Response** last, which preserves
+the consumed old nodes, notches, lanes and smoothing; those audio coordinates are never relabelled as terrain. Keys
+never moved with the regrouping. The five view fields have no Settings body rows. Surface Style admits only three
+present-day choices through the one typed spec and preset projection; `neon_lake_basin_options.py` owns their immutable
+choice/bit domain:
 
 | Style | Surface presentation |
 | --- | --- |
@@ -79,7 +84,12 @@ The five view fields have no Settings body rows. Surface Style admits only three
 | Glass | Reflective continuous terrain and water |
 | Glass + Vertices | Glass with outlined surface markers |
 
-General-purpose mesh-edge wires are retired in the Settings surface selector. The lake shoreline is separately composited; a revised skyline pass now uses shifted copies of the actual land triangles against the landscape depth buffer instead of guessed highest points in projected columns. Retired surface-style strings are converted only during forward input/preset migration; the typed live spec/runtime admits **Vertices, Glass, Glass + Vertices** and nothing else. Retired Presets 2/3 remain explicit GODZIP debris; new experimental files use later authored ordinals rather than replacing those files.
+General-purpose mesh-edge wires are retired in the Settings surface selector. The lake shoreline is separately
+composited; a revised skyline pass now uses shifted copies of the actual land triangles against the landscape depth
+buffer instead of guessed highest points in projected columns. Retired surface-style strings are converted only during
+forward input/preset migration; the typed live spec/runtime admits **Vertices, Glass, Glass + Vertices** and nothing
+else. Retired Presets 2/3 remain explicit GODZIP debris; new experimental files use later authored ordinals rather than
+replacing those files.
 
 Shoreline highlights are admitted only within the authored 0..1 terrain domain;
 positive continued land cannot become a second lake by crossing a smoothed height
@@ -93,30 +103,39 @@ tiny marker cores and smoothly admits an interior hole only at 3..5 physical pix
 where an outlined marker has enough samples to remain visible. This changes coverage
 within a mark, never its lattice membership or authored density.
 
-Tint, strength and roughness rows appear for Glass choices. Roughness is authored within .05.. .5, respecting the
-shared material's .045 numerical floor. Plain vertices expose main/accent RGBA; glass vertices expose outline RGBA.
-Terrain fill, crests, water, sky, stars, clouds, horizon, Sun, Moon and rays retain separate RGBA controls.
-Appearance's **Ripple / Shore Colour** authors the water lines' base colour and alpha;
-crests blend toward **Wave / Ridge Glow**. **Water Colour** owns the underlying fill.
-Compound spec conditions drive row visibility/enablement without a second UI or model table. Vertices are
-unique points on the actual displaced surface lattice, about ten percent denser than the prior point presentation.
-Quality and Surface Detail bound that lattice; points and triangles always share it to avoid hiding points beneath a different approximation. Glass alone creates no point mesh and retires an existing one. Glass + Vertices uses smaller outlined markers to keep the combined picture readable. Reflected marks draw before depth-writing water, direct marks after it; point-size and
-depth-function state restore even when drawing fails.
+Tint, strength and roughness rows appear for Glass choices. Roughness is authored within .05.. .5, respecting the shared
+material's .045 numerical floor. Plain vertices expose main/accent RGBA; glass vertices expose outline RGBA. Terrain
+fill, crests, water, sky, stars, clouds, horizon, Sun, Moon and rays retain separate RGBA controls. Appearance's
+**Ripple / Shore Colour** authors the water lines' base colour and alpha; crests blend toward **Wave / Ridge Glow**.
+**Water Colour** owns the underlying fill. Compound spec conditions drive row visibility/enablement without a second UI
+or model table. Vertices are unique points on the actual displaced surface lattice, about ten percent denser than the
+prior point presentation. Quality and Surface Detail bound that lattice; points and triangles always share it to avoid
+hiding points beneath a different approximation. Glass alone creates no point mesh and retires an existing one. Glass +
+Vertices uses smaller outlined markers to keep the combined picture readable. Reflected marks draw before depth-writing
+water, direct marks after it; point-size and depth-function state restore even when drawing fails.
 
-The canonical terrain record is `{version: 1, size: N, heights: [N*N floats]}`, with `N` within 2..257 and finite heights
-within 0..1, plus two optional squares of whole cells (each the whole grid when absent): `basin` (where the scene's
-basin sits in a grid that reaches past it) and `origin` (the grid the terrain brush grew it from: "Terrain brush"). Rows run near/front to far/back. Explicit malformed records raise; missing old terrain receives the canonical
+The canonical terrain record is `{version: 1, size: N, heights: [N*N floats]}`, with `N` within 2..257 and finite
+heights within 0..1, plus two optional squares of whole cells (each the whole grid when absent): `basin` (where the
+scene's basin sits in a grid that reaches past it) and `origin` (the grid the terrain brush grew it from: "Terrain
+brush"). Rows run near/front to far/back. Explicit malformed records raise; missing old terrain receives the canonical
 basin seed. Positive values below the normal float32 minimum are rejected so packing cannot silently turn authored land
-into water. `rendering/gl_programs/heightfield.py` owns admission, float32 packing and the bilinear CPU sampler. Water is
-exactly an authored sampled height of zero, independent of waves, view pose and land height scale.
+into water. `rendering/gl_programs/heightfield.py` owns admission, float32 packing and the bilinear CPU sampler. Water
+is exactly an authored sampled height of zero, independent of waves, view pose and land height scale.
 
-The terrain editor authors on a **square** field (2026-10-24: one heightmap cell is square on screen, centred, up to 440 px,
-the canvas growing its height with its width), so the brush is round in the terrain's own cells whatever the panel's
+The terrain editor authors on a **square** field (2026-10-24: one heightmap cell is square on screen, centred, up to 440
+px, the canvas growing its height with its width), so the brush is round in the terrain's own cells whatever the panel's
 shape; stored heights are never resampled. Before, the field stretched to the panel and a dab's footprint in cells
-depended on the panel's width. It supports Raise, Lower, Flatten and exact Water, a circular brush, bounded brush radius/strength/falloff, per-stroke Undo/Redo,
-reset and an explicit blue water preview. Brush effect depends on the stroke's path, never on pointer speed: dabs fall every 0.15 radii of physical distance (the remainder carries between pointer events) and each stands for that much stroke; a press that never moves applies a quarter radius once. Strength is quadratic (Raise/Lower add up to 0.5 height per radius of stroke at 100%, barely anything at 1%). The profile is flat in a core of (1 - Falloff) radius and eases with a cosine skirt out to 1 + Falloff/2 radii; the cursor shows both circles. Flatten approaches its height exponentially with that weight and snaps the core only at 100%. Lower stops at a small positive land height and leaves water alone, so only Water authors exact zero (inside the brush's half-weight contour). Loading is silent; one completed stroke saves once through the existing Custom
-spec hook. Escape/hide cancels an unfinished stroke. Brush/history state is ephemeral; closed Settings has no terrain
-timer, scene renderer or simulation.
+depended on the panel's width. It supports Raise, Lower, Flatten and exact Water, a circular brush, bounded brush
+radius/strength/falloff, per-stroke Undo/Redo, reset and an explicit blue water preview. Brush effect depends on the
+stroke's path, never on pointer speed: dabs fall every 0.15 radii of physical distance (the remainder carries between
+pointer events) and each stands for that much stroke; a press that never moves applies a quarter radius once. Strength
+is quadratic (Raise/Lower add up to 0.5 height per radius of stroke at 100%, barely anything at 1%). The profile is flat
+in a core of (1 - Falloff) radius and eases with a cosine skirt out to 1 + Falloff/2 radii; the cursor shows both
+circles. Flatten approaches its height exponentially with that weight and snaps the core only at 100%. Lower stops at a
+small positive land height and leaves water alone, so only Water authors exact zero (inside the brush's half-weight
+contour). Loading is silent; one completed stroke saves once through the existing Custom spec hook. Escape/hide cancels
+an unfinished stroke. Brush/history state is ephemeral; closed Settings has no terrain timer, scene renderer or
+simulation.
 
 Old source profiles and Custom snapshots retain their consumed musical intent. Input/model serialization, Settings,
 preset application and repair all use canonical admission. Shipped presets explicitly own the current art/source keys,
@@ -126,47 +145,45 @@ exclude view pose, and remain operator-editable; their artistic numbers are not 
 
 `rendering/quick/visualizer/implementations/shockwave_grid.py` remains the lazy mode renderer. It reuses MeshResources,
 StreamRing, SceneTarget and optional emission bloom. `rendering/gl_programs/neon_lake_basin_program.py` owns the new
-projection and distinct terrain/water shaders. The retired flat shaders and their overflow/fit implementation are removed.
+projection and distinct terrain/water shaders. The retired flat shaders and their overflow/fit implementation are
+removed.
 
-Only active Neon Settings configuration packs terrain into immutable FrozenFields; other modes and unknown hosts
-perform no terrain normalization/packing. Equal full configurations reuse the frozen payload; changed grids derive
-their bytes once at configuration. Captures retain that same payload by identity;
-they do not copy or pack the control grid. A shared lazy `HeightfieldTexture` supports R32F heights or explicit two-component (RGBA32F storage since N1.7)
+Only active Neon Settings configuration packs terrain into immutable FrozenFields; other modes and unknown hosts perform
+no terrain normalization/packing. Equal full configurations reuse the frozen payload; changed grids derive their bytes
+once at configuration. Captures retain that same payload by identity; they do not copy or pack the control grid. A
+shared lazy `HeightfieldTexture` supports R32F heights or explicit two-component (RGBA32F storage since N1.7)
 height/bank-distance storage; Neon uses the latter as one representation. The distance transform is derived once at
-configuration, leaving exact authored-zero water ownership unchanged. Water displacement tapers over a narrow bank
-band so a crest meets the solid shore continuously. The mode binds a half-cell
-bank band (`0.5/min(cells)`): nearby water retains attack/release motion and is fully
-reactive by the next mesh cell. Conservative zero-distance junctions are refined
-locally against the real bilinear-positive support rather than leaving whole water cells flat.
-The rendered shoreline follows the existing cubic `.018` contour, beyond the square
-zero-height control cells: the same water waves and detail fade through that already
-water-coloured shallow fringe, reaching zero at the visible contour. Authored height data
-and exact-zero membership are unchanged; dry land and its growth behavior are unchanged.
-A broad multi-cell attenuation strip is not part of the shoreline contract.
-The texture uploads only changed authored data and fences
-unpack/texture/sampler state. Allocation/deletion failures stay loud and owned for retry.
-It creates no clock or global texture cache.
+configuration, leaving exact authored-zero water ownership unchanged. Water displacement tapers over a narrow bank band
+so a crest meets the solid shore continuously. The mode binds a half-cell bank band (`0.5/min(cells)`): nearby water
+retains attack/release motion and is fully reactive by the next mesh cell. Conservative zero-distance junctions are
+refined locally against the real bilinear-positive support rather than leaving whole water cells flat. The rendered
+shoreline follows the existing cubic `.018` contour, beyond the square zero-height control cells: the same water waves
+and detail fade through that already water-coloured shallow fringe, reaching zero at the visible contour. Authored
+height data and exact-zero membership are unchanged; dry land and its growth behavior are unchanged. A broad multi-cell
+attenuation strip is not part of the shoreline contract. The texture uploads only changed authored data and fences
+unpack/texture/sampler state. Allocation/deletion failures stay loud and owned for retry. It creates no clock or global
+texture cache.
 
-The existing Scene3D bendable mesh samples an opt-in positive cubic B-spline surface, and its
-height/vertex coordinates are shared across triangles and points. The three present-day surface
-styles do not enable general-purpose wire edges. Cubic smoothing cannot overshoot its local
-control-height range; authored bilinear zero remains the water-classification authority.
-The mode-owned terrain lattice now overscans all four authored edges, with geometrically growing
-cell width away from the authored 0..1 sub-lattice. `neon_lake_basin_mesh.py` generates both triangles and actual
-point markers from exactly the same axis coordinates, keeping the edited interior topology untouched. A
-shader-side, deterministic land continuation joins the authored boundary, lets steep near-edge ridges settle into a shallow convex distant world rather than extruding indefinitely, and fades detail/emission/vertices while retaining
-opaque land/depth up to its real terrain/sky tangency. The finite outer mesh edge stays behind nearer land, not a painted horizon. Off-editor continuation is not another
-terrain editor or an infinitely repeating tile; it never invents a lake, but water the user painted to the grid's
-edge keeps flowing outward as a stream or coast to the horizon (2026-10-24, operator: a stream out of the scene).
-**Terrain reach:** the authored grid may extend past the basin (`basin: [column, row, cells]` in the heightfield
-record; default the whole grid). The editor's **Extend Toward Horizon** grows it back and to the sides by whole cells
-(basin cells kept exactly, new cells seeded from the continuation, max 257 a side); the shaders keep every distance in
-basin uv and convert only heightfield reads (`basinGrid`, `uTerrainGrid`), and the mesh's fine lattice spans the whole
-grid. CPU mirrors: `neon_terrain_extent.basin_continuation`, the camera floor and beat-star terrain checks. Distant
-coverage and performance, including unusual zoom/card aspects, remain operator/GPU acceptance items.
-An authored tier change replaces the one active mesh; ordinary frames allocate/rebuild nothing. Authored patch
-bounds are derived once per terrain change; static conservative fitting changes only with authored terrain/view/aspect.
-Audio cannot pump the fit, resize the target or move the water boundary.
+The existing Scene3D bendable mesh samples an opt-in positive cubic B-spline surface, and its height/vertex coordinates
+are shared across triangles and points. The three present-day surface styles do not enable general-purpose wire edges.
+Cubic smoothing cannot overshoot its local control-height range; authored bilinear zero remains the water-classification
+authority. The mode-owned terrain lattice now overscans all four authored edges, with geometrically growing cell width
+away from the authored 0..1 sub-lattice. `neon_lake_basin_mesh.py` generates both triangles and actual point markers
+from exactly the same axis coordinates, keeping the edited interior topology untouched. A shader-side, deterministic
+land continuation joins the authored boundary, lets steep near-edge ridges settle into a shallow convex distant world
+rather than extruding indefinitely, and fades detail/emission/vertices while retaining opaque land/depth up to its real
+terrain/sky tangency. The finite outer mesh edge stays behind nearer land, not a painted horizon. Off-editor
+continuation is not another terrain editor or an infinitely repeating tile; it never invents a lake, but water the user
+painted to the grid's edge keeps flowing outward as a stream or coast to the horizon (2026-10-24, operator: a stream out
+of the scene). **Terrain reach:** the authored grid may extend past the basin (`basin: [column, row, cells]` in the
+heightfield record; default the whole grid). The editor's **Extend Toward Horizon** grows it back and to the sides by
+whole cells (basin cells kept exactly, new cells seeded from the continuation, max 257 a side); the shaders keep every
+distance in basin uv and convert only heightfield reads (`basinGrid`, `uTerrainGrid`), and the mesh's fine lattice spans
+the whole grid. CPU mirrors: `neon_terrain_extent.basin_continuation`, the camera floor and beat-star terrain checks.
+Distant coverage and performance, including unusual zoom/card aspects, remain operator/GPU acceptance items. An authored
+tier change replaces the one active mesh; ordinary frames allocate/rebuild nothing. Authored patch bounds are derived
+once per terrain change; static conservative fitting changes only with authored terrain/view/aspect. Audio cannot pump
+the fit, resize the target or move the water boundary.
 
 The preserved Shockwave onset ring admits each serial once, spaces events by passage intensity, caps capacity and ages
 on the existing logical clock. Water uses travelling crests and echo rings, with bounded displacement even when events
@@ -180,11 +197,11 @@ Its own **Terrain Reaction** bucket: **React to Music** (off by default; presets
 Terrain Height), three amounts — **Pulses** (each admitted onset sends a broad ground roll through the land from its
 origin, heave then softer sink, `tanh`-bounded when hits overlap), **Peaks** (landforms answer their lane of the
 spectrum with signed patterns, so some places rise and others sink and the land changes shape) and **Swell** (a broad
-slow rise and fall) — the **shaper**, **Motion Speed**, **Rise** and **Settle**. The shaper is the Studio's shared
-shape instrument (**Reaction Shaper**, `Docs/Reference/Visualizer_Studio.md` §3 "Shape instrument")
-laid along the land's height, shoreline (left) to the authored summit (right): its curve is how strongly each
-elevation deforms (it biases all three amounts), its lane boundaries split that axis into five frequency lanes (Bass ..
-Treble: which part of the spectrum moves which elevation) and each lane's strength marker weights it. It is stored as one record
+slow rise and fall) — the **shaper**, **Motion Speed**, **Rise** and **Settle**. The shaper is the Studio's shared shape
+instrument (**Reaction Shaper**, `Docs/Reference/Visualizer_Studio.md` §3 "Shape instrument") laid along the land's
+height, shoreline (left) to the authored summit (right): its curve is how strongly each elevation deforms (it biases all
+three amounts), its lane boundaries split that axis into five frequency lanes (Bass .. Treble: which part of the
+spectrum moves which elevation) and each lane's strength marker weights it. It is stored as one record
 (`shockwave_grid_terrain_shaper`: nodes, notches, lanes; admitted part by part in
 `rendering/gl_programs/neon_terrain_reaction.py`) and baked once per change into 32-sample elevation tables.
 
@@ -196,12 +213,12 @@ modest share and a rising lane over it takes the lead, so no band pins or drowns
 advances only with the music's drive (Motion Speed sets its rate): silence holds the land still. Disabled, nothing is
 read or kept and re-enabling starts from rest; generation/source/clock changes and retirement reset it.
 
-The deformation lives in the single height owner (`basinLandHeight`), so vertices, glass normals (central
-differences), flat-shaded normals, the skyline pass, the depth prepass and body visibility all follow it; the
-skyline is given the event count it needs for Pulses. It is zero on water and fades in over the shore band, so the
-water boundary never moves; it fades with the distant continuation's detail; land never sinks below 30% of its
-authored height (Indents carve on to 8%, below) and never rises more than the bounded lift. The light-ray volume's land bound is fixed by the
-settings (never pumped by audio). The renderer only uploads amounts, five drives, the phase and the baked tables.
+The deformation lives in the single height owner (`basinLandHeight`), so vertices, glass normals (central differences),
+flat-shaded normals, the skyline pass, the depth prepass and body visibility all follow it; the skyline is given the
+event count it needs for Pulses. It is zero on water and fades in over the shore band, so the water boundary never
+moves; it fades with the distant continuation's detail; land never sinks below 30% of its authored height (Indents carve
+on to 8%, below) and never rises more than the bounded lift. The light-ray volume's land bound is fixed by the settings
+(never pumped by audio). The renderer only uploads amounts, five drives, the phase and the baked tables.
 
 ### Smooth reshaping, Growth and Indents (2026-11-11, 1B.6)
 
@@ -232,6 +249,20 @@ them like the other amounts):
   (1: cell 0.70, up to 0.72, profile power 2.6). Each site wakes at its own level of the drive, so louder music
   raises more of them and each eases in and out. They stand back from the eye (`GROWTH_EYE_CLEAR` 0.8..2.0 world
   units) instead of raising the camera floor, so turning Growth on never lifts an authored low view.
+- **Where Growth stands (16 Dec 2026):** on the lattice's own places a spire beside a hill's summit rose as a separate
+  lobe on its shoulder, two tips with one lit. Now each site settles on the land (`neon_growth_sites`): it climbs to the
+  highest ground within 0.7 of a cell, gives way on a long steep slope (from 0.22 to 0.42 of world height a world unit),
+  and one summit carries one site, the one the music wakes first. Level land and water keep the lattice's places. Two
+  compute entries of the native core do it (`growth_climb`, `growth_settle`) on the same heightfield texture and ground
+  GLSL the mesh is drawn with (`NEON_GROUND_GLSL`), for the 32 x 24 cells round the basin (farther cells stand at their
+  own places). They hand the land one image (`uGrowthSites`) laid out by patch, sixteen to a cell: the sites that reach
+  that patch, then an empty slot, so a point reads one or two sites instead of searching the nine cells round it.
+  Nothing in it follows the music: the entries run only when the record's `growth_ground` changes (the land, Growth
+  Shape, Growth Density or Terrain Height; 0 while Growth is off), so a frame pays for neither. Python sends that one
+  number and places nothing. Cost, Preset 1 at 1300x750, the 4090 held at 660 MHz, 280 samples a case, p10: Growth on
+  4.39 ms against 4.57 with the old places (Growth's own share 0.33 ms against 0.50), off 4.06 against 4.07; Spire Glow
+  adds nothing measurable. Nine image reads a point had cost 0.15 ms more than the old places, which is why the land is
+  handed its sites by patch. Tests: `tests/test_neon_growth_sites.py`.
 - **Indents** carve bowls into visible land in the same kind of sites (cell 0.85): hollows that open with the
   passage and deepen on hits. **Depth law (2026-11-12 refinement):** the most a point may sink is a share of its
   authored height plus an absolute depth (`INDENT_SHARE` 0.65 x authored + `INDENT_ABSOLUTE` 0.40 x Terrain
@@ -256,18 +287,29 @@ them like the other amounts):
   weighs it by the Reaction Shaper's curve at the land's height (`reactionBiasAt`, the same table and cubic filter
   as the reaction's own bias). Everywhere weighs nothing (the branch is skipped). Both are authored neutral in every
   shipped preset (repair fill); the presets render as before (`20261111_refine/new_controls_neutral_*`).
+- **Spire Glow** (`shockwave_grid_terrain_spire_glow`, 0..1, 0 by default and in every shipped preset, with
+  `shockwave_grid_terrain_spire_glow_color`; 16 Dec 2026): the land Growth raised lights in the chosen colour on each
+  hit. The light is the amount, times the hit (`terrain_forms`' third value through `SPIRE_HIT` 0.05..0.85, so songs'
+  usual 0.3 between kicks stays dim and 0.45..0.75 on them reads bright), times how far Growth raised the point
+  (`basinRaised`, eased, so the tallest light most and mounds less than spires). It goes into what is already drawn
+  there: the vertex points, the contour lines, the ridge line and a share of the face, and into the bloom; a solid face
+  colour alone drowned the lines. At 0, with Growth or React to Music off, or between hits, the shaders skip it.
+  Evidence: `visualizers/shockwave_grid/20261216_spire_glow` (a driven WebP on samesea, its stills, the staged hits).
+  Tests: `tests/test_neon_spire_glow.py`.
 - Both are terms of the one height owner (`basinLandHeight`): vertices, normals, skyline, depth and reflections
   follow; zero on water, faded at the shore and with distance like the rest of the reaction.
 
 **Their drives** are the terrain reaction owner's own (`ShockwaveGridFrameRuntime._advance_forms`, capture clock,
 `ShockwaveGridFrame.terrain_forms`), on the fixed real-music scale only: the passage's intensity through an S-curve
-(`forms_level`: nothing below 0.10, `FORMS_CEILING` 0.92 from 0.90), eased by Rise / Settle, with each onset's hit
-on top (`forms_hit`: `audible` x `musical_emphasis`, in over 0.07 s, out over 0.30 s; 30% of Growth's drive, 45%
-of Indents'). No learned level, no presence ratio, no spectrum: with only these on the capture reads nothing but
-the intensity it already had. Measured on recordings (production runtime, every recorded frame): growth p50
-0.45-0.67, p95 0.66-0.79, max 0.85, never at 0.9; 0.09 at the 5th percentile of quiet_intro; a wave's birth lifts it
-a median 6-10% early, mid and late in heavy1 alike. Off (amount 0 or React to Music off) nothing is collected,
-kept or computed. A frame nothing drives tells the shader the reaction is off.
+(`forms_level`: nothing below 0.10, `FORMS_CEILING` 0.92 from 0.90), eased by Rise / Settle, with each onset's hit on
+top (`forms_hit`: `audible` x `musical_emphasis`, in over 0.07 s, out over 0.30 s; 30% of Growth's drive, 45% of
+Indents'). The hit alone is the third value, Spire Glow's (nine recordings: p50 0.27-0.47, p95 0.44-0.74, never above
+0.9). No learned level, no presence ratio, no spectrum: with only these on the capture reads nothing but the intensity
+it already had. Measured on recordings (production runtime, every recorded frame): growth p50 0.45-0.67, p95 0.66-0.79,
+max 0.85, never at 0.9 (on the 30 Nov recordings it is far less even, p50 0.04 to 0.72 by song: `Docs/Tasks/Lake.md`);
+0.09 at the 5th percentile of quiet_intro; a wave's birth lifts it a median 6-10% early, mid and late in heavy1 alike.
+Off (amount 0 or React to Music off) nothing is collected, kept or computed. A frame nothing drives tells the shader the
+reaction is off.
 
 Cost (RTX 4090, 1300x750, PairedBench medians, separate sessions, GPU 31-37% busy): with React to Music on, GPU
 0.93 -> 0.98 ms (Preset 1), 0.86 -> 0.97 (Preset 2), 1.80 -> 1.96 (Preset 3), about the same driven; Growth spires
@@ -296,16 +338,16 @@ under 0.02 after 10 s and 0.0006 after that. Contracts:
 `tests/test_neon_terrain_forms.py`, `tests/test_neon_terrain_reaction.py`.
 
 **An ungrown grid no longer pays for the overlay (2026-11-28, 1C.10 a).** The origin overlay's branches (`basinGrown()`
-in the height, curve and base functions) ran for every fragment of every grid, so the pre-1B.5 cost never came back.
-Now a grid that never grew (`terrain["delta"] is None`) draws builds of the same three sources with one
+in the height, curve and base functions) ran for every fragment of every grid, so the pre-1B.5 cost never came back. Now
+a grid that never grew (`terrain["delta"] is None`) draws builds of the same three sources with one
 `#define NEON_LAKE_UNGROWN` after `#version` (`neon_lake_basin_program.neon_program`, programs keyed
 `"<name> ungrown"`): the origin is the constant whole grid and `basinGrown()` is a constant false, so the compiler
-removes the overlay. Pixels are the grown build's within the MSAA repeat floor. Alternated in one PairedBench
-session (RTX 4090, 1300x750, 24 frames, 3/3 admitted; evidence `dormancy/20261128_ungrown/ungrown_ab.json`): Preset 1
-React to Music off 0.973 -> 0.867 ms, on 1.071 -> 0.942; Preset 3 off 1.833 -> 1.636, on 1.986 -> 1.759 (about
-11%, the gap 1B.5 opened). CPU unchanged. The five extra GL calls 1B.5 counted were its per-frame `uTerrainOrigin`
-x3 and `uTerrainDelta` x2 uploads; N1.6's change-only uploads had already removed them. Contract: the overlay uniform is not live in the ungrown build; same pixels as the grown
-build (its Python test went with the Python renderer, 30 Nov).
+removes the overlay. Pixels are the grown build's within the MSAA repeat floor. Alternated in one PairedBench session
+(RTX 4090, 1300x750, 24 frames, 3/3 admitted; evidence `dormancy/20261128_ungrown/ungrown_ab.json`): Preset 1 React to
+Music off 0.973 -> 0.867 ms, on 1.071 -> 0.942; Preset 3 off 1.833 -> 1.636, on 1.986 -> 1.759 (about 11%, the gap 1B.5
+opened). CPU unchanged. The five extra GL calls 1B.5 counted were its per-frame `uTerrainOrigin` x3 and `uTerrainDelta`
+x2 uploads; N1.6's change-only uploads had already removed them. Contract: the overlay uniform is not live in the
+ungrown build; same pixels as the grown build (its Python test went with the Python renderer, 30 Nov).
 
 ## Glass, celestial body and light
 
@@ -334,37 +376,34 @@ crescent, .25 first quarter, .5 Full, .75 last quarter and .875 waning crescent.
 The Moon's 3-D crater/maria albedo remains sampled in world space and is never
 an alternate phase owner. Optional orbital motion moves only the body, not the phase.
 
-The whole Moon surface supplies soft emission following its actual lit/shaded
-albedo: strong on the bright face and faint on the shaded hemisphere. Rim-only
-emission was explicitly rejected as tube-like. A subordinate inner feather and
-analytic exterior halo blend that broad source into the surrounding scene.
-The ordinary exterior halo surrounds the full silhouette at every phase, including
-the shaded limb and New Moon. Phase only gates the lunar surface lighting, the
-subordinate illuminated inner feather and optional illuminated rim vertices; it must
-not cut away any part of the ordinary surrounding corona.
-Celestial Halo gates this emission, while its Intensity/Reactivity remain the
-single glow authority. Preserve face/shadow contrast and subtle detail rather
-than replacing the body with a uniform light blob. A bounded surface gain retains
-headroom through maximum reactive bloom; the exterior halo keeps its musical response.
-GPU tests distinguish colour
-and emission, require positive surface emission, and cover New, thin/wide
-crescents both ways, quarters, gibbous and Full.
-Neither effect changes orbit timing, reflection/light sampling, the shared
-celestial body, Sun presentation, or authored controls.
-Both bodies have separate RGBA. XYZ and radius are art:
-X is in basin half-widths and Y/Z/radius in scene units. Optional orbit is off by default, analytic on the existing logical
-animation time around `(0, 0, -1.2)`; speed is revolutions/second. It does not affect the five camera keys or outer geometry.
-The sky background is drawn continuously first, then the terrain's **real depth-only pass** erases
-sky colour/emission in proportion to the same surface coverage/fade. Subsequent surface/sky-body
-passes use that terrain depth, so distant stars or Moon/Sun are occluded by foreground land
-without creating a separate card-wide alpha band. The translucent/glass surface retains its
-material appearance while **opaque terrain coverage** blocks the sky behind it. Sun/Moon draw **after** surface colour as celestial background with LEQUAL at far depth, so the same terrain depth clips both body and halo at the horizon. Their analytic sphere retains authored apparent pose, phase, orbit, reflection and illumination; direct presentation no longer places an astronomical body in front of distant land merely because its artistic XYZ is nearby. No additional depth target, mask or timer is created. **At infinity (2026-10-24, operator: bodies must not change with the
-camera):** Position X/Y/Z is where the body appears from the fixed reference viewpoint `CELESTIAL_REFERENCE`
-(0, 1, 2) in front of the basin; that gives its direction and, with Size, its apparent size. Each frame
-`celestial_placement` puts it `CELESTIAL_DISTANCE` (40) from the real eye along that direction with a radius keeping
-its angular size, so flying, dollying or panning never moves, grows or re-phases it and its light on the land is
-effectively directional (the basis for scene lighting). Presets 1-4 were converted to keep the direction and size
-seen from their start views. Reflected body hits retain the authored land-volume approximation. Near-camera visible-body attenuation still prevents an enormous disc without changing world lighting or orbit.
+The whole Moon surface supplies soft emission following its actual lit/shaded albedo: strong on the bright face and
+faint on the shaded hemisphere. Rim-only emission was explicitly rejected as tube-like. A subordinate inner feather and
+analytic exterior halo blend that broad source into the surrounding scene. The ordinary exterior halo surrounds the full
+silhouette at every phase, including the shaded limb and New Moon. Phase only gates the lunar surface lighting, the
+subordinate illuminated inner feather and optional illuminated rim vertices; it must not cut away any part of the
+ordinary surrounding corona. Celestial Halo gates this emission, while its Intensity/Reactivity remain the single glow
+authority. Preserve face/shadow contrast and subtle detail rather than replacing the body with a uniform light blob. A
+bounded surface gain retains headroom through maximum reactive bloom; the exterior halo keeps its musical response. GPU
+tests distinguish colour and emission, require positive surface emission, and cover New, thin/wide crescents both ways,
+quarters, gibbous and Full. Neither effect changes orbit timing, reflection/light sampling, the shared celestial body,
+Sun presentation, or authored controls. Both bodies have separate RGBA. XYZ and radius are art: X is in basin
+half-widths and Y/Z/radius in scene units. Optional orbit is off by default, analytic on the existing logical animation
+time around `(0, 0, -1.2)`; speed is revolutions/second. It does not affect the five camera keys or outer geometry. The
+sky background is drawn continuously first, then the terrain's **real depth-only pass** erases sky colour/emission in
+proportion to the same surface coverage/fade. Subsequent surface/sky-body passes use that terrain depth, so distant
+stars or Moon/Sun are occluded by foreground land without creating a separate card-wide alpha band. The
+translucent/glass surface retains its material appearance while **opaque terrain coverage** blocks the sky behind it.
+Sun/Moon draw **after** surface colour as celestial background with LEQUAL at far depth, so the same terrain depth clips
+both body and halo at the horizon. Their analytic sphere retains authored apparent pose, phase, orbit, reflection and
+illumination; direct presentation no longer places an astronomical body in front of distant land merely because its
+artistic XYZ is nearby. No additional depth target, mask or timer is created. **At infinity (2026-10-24, operator:
+bodies must not change with the camera):** Position X/Y/Z is where the body appears from the fixed reference viewpoint
+`CELESTIAL_REFERENCE` (0, 1, 2) in front of the basin; that gives its direction and, with Size, its apparent size. Each
+frame `celestial_placement` puts it `CELESTIAL_DISTANCE` (40) from the real eye along that direction with a radius
+keeping its angular size, so flying, dollying or panning never moves, grows or re-phases it and its light on the land is
+effectively directional (the basis for scene lighting). Presets 1-4 were converted to keep the direction and size seen
+from their start views. Reflected body hits retain the authored land-volume approximation. Near-camera visible-body
+attenuation still prevents an enormous disc without changing world lighting or orbit.
 
 Optional rays use `heightfield_volume_glsl.py` single scattering over the same world-space basin and authored body.
 The existing sky program/quad and SceneTarget are reused after geometry; no volume texture, timer or simulation is
@@ -374,22 +413,21 @@ step. High/Balanced/Performance/KAK use 12/8/6/4 view steps (at most 60 height s
 approximation may miss thin ridges between taps and uses a bilinear land-height bound rather than exact shadow maps.
 Those limitations are explicit; no hidden high-tap or screen-space fallback is installed.
 
-Every curated preset is operator-authored, independently editable and mutable without restriction,
-including Preset 1 and all experiments. The current Preset 1 serves as the present visual
-comparison **only**, never a locked baseline or a golden sequence of colours, heights, values, images
-or bytes. Six disposable experimental candidates explore distinct terrain, colour, surface and response
-balances in authored files 4–9. The active authored directory owns the catalog; the source shipping
-manifest lists packaging assets without overriding user additions or deletions. Runtime
-positions compact those sparse authored ordinals, with Custom always trailing. Schema 12 moves the
-historical schema-11 Custom index 1 to the current trailing Custom before default/lender/preset
-resolution; older retired nonzero selections also retain live art as Custom. The independent Custom
-snapshot and current authored values survive. No runtime heuristic reinterprets a new experiment as
-historical Custom. Preset creation never overwrites another slot; an explicitly authorized schema
-migration may update files while retaining current artistic intent. Camera pose remains excluded from art presets. Behavioral
-and visual regression tests use independent, test-owned settings, never mutable curated art.
+Every curated preset is operator-authored, independently editable and mutable without restriction, including Preset 1
+and all experiments. The current Preset 1 serves as the present visual comparison **only**, never a locked baseline or a
+golden sequence of colours, heights, values, images or bytes. Six disposable experimental candidates explore distinct
+terrain, colour, surface and response balances in authored files 4–9. The active authored directory owns the catalog;
+the source shipping manifest lists packaging assets without overriding user additions or deletions. Runtime positions
+compact those sparse authored ordinals, with Custom always trailing. Schema 12 moves the historical schema-11 Custom
+index 1 to the current trailing Custom before default/lender/preset resolution; older retired nonzero selections also
+retain live art as Custom. The independent Custom snapshot and current authored values survive. No runtime heuristic
+reinterprets a new experiment as historical Custom. Preset creation never overwrites another slot; an explicitly
+authorized schema migration may update files while retaining current artistic intent. Camera pose remains excluded from
+art presets. Behavioral and visual regression tests use independent, test-owned settings, never mutable curated art.
 
 Focused regression inventory lives in `Docs/TestSuite.md`. The pre-replacement render-cost baseline is
-`tools/baselines/overhead/2026-10-13_000e222e.json`; current comparative cost and visual acceptance remain in the live plan.
+`tools/baselines/overhead/2026-10-13_000e222e.json`; current comparative cost and visual acceptance remain in the live
+plan.
 
 
 ## Continuous sky, terrain visibility and conditional Glow Settings
@@ -401,18 +439,16 @@ share one opacity/depth truth. A detached horizontal alpha strip, background wal
 through opaque mountains or far geometry glowing after its surface faded is a regression.
 No second render target, geometry authority, body mesh, timer or opacity control is admitted.
 
-Glow controls sit beside what they light: **Surface Glow**, **Ridge Light Response** and **Water Line Glow**
-(colour and strength) under Glow; **Celestial Halo** (Intensity/Reactivity) and **Light Rays** (Strength/Colour)
-under Sun & Moon; **Starscape Beat** with Star Glow Intensity/Reactivity/Colour under Sky. Both glow colours mix in by their
-alpha, so alpha 0 is the earlier look: the water lines' emission moves from their ripple palette toward
-Water Line Glow, scaled by its strength (1 is the shared Surface Glow, and nothing glows while Surface Glow
-is zero); beat stars move from the Stars colour toward Star Glow Colour, in the sky and in their emission,
-with their brightness still from Star Glow Intensity. Spec-owned conditional controls remain
-hidden when their prerequisites are disabled, retain their saved value while hidden, and
-reappear on re-enablement. The Glow bucket is closed by default. The passive celestial halo
-is enabled by default, while Starscape Beat is opt-in. The optional Celestial Rim
-Vertices experiment is default OFF and uses sparse antialiased marks on the lit
-outer rim only. Fixed angular slots fade additional marks smoothly during resize;
+Glow controls sit beside what they light: **Surface Glow**, **Ridge Light Response** and **Water Line Glow** (colour and
+strength) under Glow; **Celestial Halo** (Intensity/Reactivity) and **Light Rays** (Strength/Colour) under Sun & Moon;
+**Starscape Beat** with Star Glow Intensity/Reactivity/Colour under Sky. Both glow colours mix in by their alpha, so
+alpha 0 is the earlier look: the water lines' emission moves from their ripple palette toward Water Line Glow, scaled by
+its strength (1 is the shared Surface Glow, and nothing glows while Surface Glow is zero); beat stars move from the
+Stars colour toward Star Glow Colour, in the sky and in their emission, with their brightness still from Star Glow
+Intensity. Spec-owned conditional controls remain hidden when their prerequisites are disabled, retain their saved value
+while hidden, and reappear on re-enablement. The Glow bucket is closed by default. The passive celestial halo is enabled
+by default, while Starscape Beat is opt-in. The optional Celestial Rim Vertices experiment is default OFF and uses
+sparse antialiased marks on the lit outer rim only. Fixed angular slots fade additional marks smoothly during resize;
 there is no second mesh, surface lattice, phase or glow owner.
 
 ### Clouds and nebula (2026-10-17)
@@ -457,67 +493,59 @@ fades. Each star swells in over `STARSCAPE_BEAT_ATTACK` (0.2 s) instead of switc
 the last beat's fade. A burst shows by the lesser of its own star's and the pixel's clearance of the solid Sun/Moon, so
 a hidden star's spikes never reach out past the limb and a visible star's spikes still pass behind the disc.
 
-Beat-star admissions use the existing onset ring, sample panoramic stars within the **actual
-projected framed sky**, select three spaced star cells per admitted event, and decay on the
-single logical frame clock. The current onset floor is **0.224** (another 20% easier than the prior 0.28 floor; canonical source authority).
-Selection spans upper, middle and lower sky bands with event-driven horizontal/vertical
-strata, rather than a shallow row near the card's top. Up to four recent beats keep their
-three stars (twelve cells); once three newer beats have theirs, an older beat's stars fade over 0.6 s instead of
-vanishing. Release uses the original curve at a third of its first fade rate (`1.75/0.3` seconds, halved again
-2026-10-17). The onset ring remembers events for `SHOCKWAVE_EVENT_MEMORY` (6 s, up to 48) so the stars' tail is
-never cut; the water and the land draw only events younger than `SHOCKWAVE_LIFETIME` (3.8 s), each eased to zero
-strength from `SHOCKWAVE_FADE_OUT` (3.2 s), and every one the admission gap lets live (`SHOCKWAVE_CAPACITY`), so a
-wave fades out and is never dropped while it shows (N5.5: the land's slower ground roll was cut at 3.2 s). Up to three candidates per star prefer clear sky around the
-visible body and authored terrain; coarse terrain checks are bounded and cached by
-star/view/terrain, independent of event age. This admission preference creates no depth readback.
-Canonical camera/fit inputs are required; there is no alternate
-tilt-only projection. Terrain and solid celestial coverage still mask hidden stars.
-The terrain coverage pass erases both sky colour and star emission, so transparent
-terrain materials cannot leave hidden stars feeding bloom.
-Sun/Moon are also celestial background: the same depth coverage hides them behind land and water regardless
-of material alpha. Their authored analytic spheres still govern apparent pose, phase, reflection and lighting;
-they must not be composited as foreground lake objects or revealed through zero-alpha/glass surfaces.
-Moon/Sun halo reactivity consumes already captured midband/onset signals rather than
-introducing a new vocal detector. A smooth bounded drive retains pulse contrast at
-high Reactivity instead of pinning most musical frames at a hard gain ceiling.
-Beat stars and their bloom are suppressed behind the solid Sun/Moon disc, including
-the Moon's shaded hemisphere, using its same analytic limb coverage. Hidden/transparent
-bodies do not carve starless holes. Whole-surface Moon emission follows its
-lit/shaded albedo, with a subordinate same-colour rim feather. The orbit-speed setting admits 0..0.025 revolutions/s.
-Nothing about these authored settings creates new per-frame Settings polling or new DSP.
-At **large** cards star-peak brightness/shape and Moon/Sun **reactive modulation**
-need clear presence without amplifying unrelated terrain/shoreline glow.
-At **small** cards crowded vertices/overlapping bloom
-need physical viewport/DPR-aware antialiased point coverage and readable glow,
-**never random population thinning, a blanket glow increase or edits to authored preset values**.
-The viewport-scaling behavior must derive from the actual card/render-target dimensions
-within the existing SceneTarget and mode-owned presentation path, maintain continuous
-results across resize/zoom/aspect, preserve canonical glow/density input authority and
-avoid per-frame mesh rebuilds or unrelated-mode costs. Any reopening is admitted as a new
-`Current_Plan.md` item with its own size examples and hands-on GPU visual acceptance criteria.
+Beat-star admissions use the existing onset ring, sample panoramic stars within the **actual projected framed sky**,
+select three spaced star cells per admitted event, and decay on the single logical frame clock. The current onset floor
+is **0.224** (another 20% easier than the prior 0.28 floor; canonical source authority). Selection spans upper, middle
+and lower sky bands with event-driven horizontal/vertical strata, rather than a shallow row near the card's top. Up to
+four recent beats keep their three stars (twelve cells); once three newer beats have theirs, an older beat's stars fade
+over 0.6 s instead of vanishing. Release uses the original curve at a third of its first fade rate (`1.75/0.3` seconds,
+halved again 2026-10-17). The onset ring remembers events for `SHOCKWAVE_EVENT_MEMORY` (6 s, up to 48) so the stars'
+tail is never cut; the water and the land draw only events younger than `SHOCKWAVE_LIFETIME` (3.8 s), each eased to zero
+strength from `SHOCKWAVE_FADE_OUT` (3.2 s), and every one the admission gap lets live (`SHOCKWAVE_CAPACITY`), so a wave
+fades out and is never dropped while it shows (N5.5: the land's slower ground roll was cut at 3.2 s). Up to three
+candidates per star prefer clear sky around the visible body and authored terrain; coarse terrain checks are bounded and
+cached by star/view/terrain, independent of event age. This admission preference creates no depth readback. Canonical
+camera/fit inputs are required; there is no alternate tilt-only projection. Terrain and solid celestial coverage still
+mask hidden stars. The terrain coverage pass erases both sky colour and star emission, so transparent terrain materials
+cannot leave hidden stars feeding bloom. Sun/Moon are also celestial background: the same depth coverage hides them
+behind land and water regardless of material alpha. Their authored analytic spheres still govern apparent pose, phase,
+reflection and lighting; they must not be composited as foreground lake objects or revealed through zero-alpha/glass
+surfaces. Moon/Sun halo reactivity consumes already captured midband/onset signals rather than introducing a new vocal
+detector. A smooth bounded drive retains pulse contrast at high Reactivity instead of pinning most musical frames at a
+hard gain ceiling. Beat stars and their bloom are suppressed behind the solid Sun/Moon disc, including the Moon's shaded
+hemisphere, using its same analytic limb coverage. Hidden/transparent bodies do not carve starless holes. Whole-surface
+Moon emission follows its lit/shaded albedo, with a subordinate same-colour rim feather. The orbit-speed setting admits
+0..0.025 revolutions/s. Nothing about these authored settings creates new per-frame Settings polling or new DSP. At
+**large** cards star-peak brightness/shape and Moon/Sun **reactive modulation** need clear presence without amplifying
+unrelated terrain/shoreline glow. At **small** cards crowded vertices/overlapping bloom need physical viewport/DPR-aware
+antialiased point coverage and readable glow, **never random population thinning, a blanket glow increase or edits to
+authored preset values**. The viewport-scaling behavior must derive from the actual card/render-target dimensions within
+the existing SceneTarget and mode-owned presentation path, maintain continuous results across resize/zoom/aspect,
+preserve canonical glow/density input authority and avoid per-frame mesh rebuilds or unrelated-mode costs. Any reopening
+is admitted as a new `Current_Plan.md` item with its own size examples and hands-on GPU visual acceptance criteria.
 
 ## Landscape camera, clipping and terrain skyline
 
 **Since 2026-10-24 Neon Lake uses the shared framed physical camera** (`core/settings/framed_camera.py`, spec
-`core/settings/neon_lake_camera.py`; operator: EB's camera controls are the standard for framed 3D). A real eye
-orbits the basin centre `(0, 0, -1.2)` at 3.6 (Scene Scale dollies it), pans by translating, flies with W/A/S/D
-(Q/E yaw, Shift+W/S pitch), moves by Camera Position and resets with R. Turn spans **-0.75..0.75** (saturating,
-never wrapping); tilt **-0.15..0.70**: 0 is a level horizon, negative looks slightly up (both loosened 2026-11-05,
-`TURN_RANGE` / `TILT_RANGE` in `core/constants/neon_lake_world.py`; the eye box grew to ±14 / 0..6 round the basin).
-What keeps the eye out of the scene is collision, not a pose clamp: the floor under the eye is the highest drawable
-surface within `_COLLISION_RADIUS` (0.08, twice the 0.04 near plane) of it, so no near-plane corner can dip under a
-slope beside the eye (`tests/test_neon_lake_camera_limits.py`: 27 extreme poses pushed down over a spiky test
-terrain; with radius 0 it fails). Camera Field of View
-(20°..62°, default 30°, Camera bucket) is the lens; Auto Rotate (same bucket, off by default) sweeps the view back
-and forth across the turn range, easing to a stop at each end; Camera Position (same bucket) is the shared
-editor, with the basin's water-level outline drawn in its eye box. The eye, not the pose, is bounded: inside a box around the basin
-and at least 0.05 above the land or water under it — the heightfield cell maximum times Terrain Height with detail,
-the music's actual Terrain Reaction lift, the lake's ripple crest, and the continuation from the basin edge down to
-the rolling ground. Settings and flight bound with the nominal 16:9 width; the renderer re-bounds over the card's
-exact width. Pan keeps only a loose composition envelope. Presets 1-4 and the canonical default were converted from
-the old screen-space fit by least squares over visible terrain points and the Sun/Moon (14-26 px RMS at 1672 px; the
-default also weights far-horizon points); saved live poses are reinterpreted, not migrated (R returns to the preset's
-start). The live camera remains separately owned; preset starting metadata is only a seed.
+`core/settings/neon_lake_camera.py`; operator: EB's camera controls are the standard for framed 3D). A real eye orbits
+the basin centre `(0, 0, -1.2)` at 3.6 (Scene Scale dollies it), pans by translating, flies with W/A/S/D (Q/E yaw,
+Shift+W/S pitch), moves by Camera Position and resets with R. Turn spans **-0.75..0.75** (saturating, never wrapping);
+tilt **-0.15..0.70**: 0 is a level horizon, negative looks slightly up (both loosened 2026-11-05, `TURN_RANGE` /
+`TILT_RANGE` in `core/constants/neon_lake_world.py`; the eye box grew to ±14 / 0..6 round the basin). What keeps the eye
+out of the scene is collision, not a pose clamp: the floor under the eye is the highest drawable surface within
+`_COLLISION_RADIUS` (0.08, twice the 0.04 near plane) of it, so no near-plane corner can dip under a slope beside the
+eye (`tests/test_neon_lake_camera_limits.py`: 27 extreme poses pushed down over a spiky test terrain; with radius 0 it
+fails). Camera Field of View (20°..62°, default 30°, Camera bucket) is the lens; Auto Rotate (same bucket, off by
+default) sweeps the view back and forth across the turn range, easing to a stop at each end; Camera Position (same
+bucket) is the shared editor, with the basin's water-level outline drawn in its eye box. The eye, not the pose, is
+bounded: inside a box around the basin and at least 0.05 above the land or water under it — the heightfield cell maximum
+times Terrain Height with detail, the music's actual Terrain Reaction lift, the lake's ripple crest, and the
+continuation from the basin edge down to the rolling ground. Settings and flight bound with the nominal 16:9 width; the
+renderer re-bounds over the card's exact width. Pan keeps only a loose composition envelope. Presets 1-4 and the
+canonical default were converted from the old screen-space fit by least squares over visible terrain points and the
+Sun/Moon (14-26 px RMS at 1672 px; the default also weights far-horizon points); saved live poses are reinterpreted, not
+migrated (R returns to the preset's start). The live camera remains separately owned; preset starting metadata is only a
+seed.
 
 The overscanned surface can cross the camera near plane under admitted views. Its shader
 emits a homogeneous clip position and relies on hardware clipping rather than dividing
@@ -525,16 +553,17 @@ before clipping. Surface triangles, glass normals, point markers, skyline and ce
 apparent position must agree with the same projection/scene pose, including extreme zoom/aspect.
 No second mesh or renderer is permitted to hide holes.
 
-**Terrain to the horizon (2026-11-05).** The land no longer ends: past the authored grid's continuation it settles
-into broad far hills (`FAR_HILLS`) and the whole distant world curves away gently (`DISTANT_CURVATURE` 0.22 per basin
-uv squared past `DISTANT_FLAT`, was 0.38), so the horizon line is still a real terrain/sky tangency in every
-direction while land reaches tens of units out. The overscan mesh reaches `FAR_OVERSCAN` (12/12/8/20 basin uv
+**Terrain to the horizon (2026-11-05).** The land no longer ends: past the authored grid's continuation it settles into
+broad far hills (`FAR_HILLS`) and the whole distant world curves away gently (`DISTANT_CURVATURE` 0.22 per basin uv
+squared past `DISTANT_FLAT`, was 0.38), so the horizon line is still a real terrain/sky tangency in every direction
+while land reaches tens of units out. The overscan mesh reaches `FAR_OVERSCAN` (12/12/8/20 basin uv
 left/right/front/back) with cells growing with distance (about 13.7k vertices), the far plane is `FAR_PLANE` (120);
-coverage never fades (the camera-facing skirt fade left land floating over sky once the eye could roam), only detail
-and glow settle into the haze (`basinDetailFade`). The CPU mirrors (`neon_terrain_extent.far_hills`, the Studio brush's
+coverage never fades (the camera-facing skirt fade left land floating over sky once the eye could roam), only detail and
+glow settle into the haze (`basinDetailFade`). The CPU mirrors (`neon_terrain_extent.far_hills`, the Studio brush's
 `neon_terrain_surface`) share the constants. Past the grid, glass takes one environment sample and land is lit
 unshadowed (that far land is most of the screen). Extreme-pose renders:
-`.artifacts/webp/visualizers/shockwave_grid/fidelity/20261105_fidelity_camera_extremes_final_contact.webp` (worktree evidence).
+`.artifacts/webp/visualizers/shockwave_grid/fidelity/20261105_fidelity_camera_extremes_final_contact.webp` (worktree
+evidence).
 
 The **main mountain skyline** uses depth-tested land geometry offset narrowly in
 screen space against the real surface depth; water is excluded and its **lake shoreline**
@@ -561,17 +590,16 @@ including after the generation would have been frozen; do not introduce a mode-s
 Settings-timer or a bypass for the display owner. See `Docs/TestSuite.md` for the maintained proof inventory; older
 settings-handoff forensics are source-control history rather than a live documentation dependency.
 
-The original Neon Lake acceptance required image/physical review of actual distant horizon, size/DPR,
-large-card glow/beat response and meaningful terrain reactivity; deterministic replay and
-operator real-music recordings were the required evidence for transient, vocal/midband and sustained
-behavior with no bass washout. **The operator subsequently accepted Neon Lake**; these are preserved
-regression/extension proof standards, not an unclosed launch gate. The operator's recordings are at
-`F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`.
-A local agent may run real-music replays and compare before/after clips. Six new experimental
-editable presets must be delivered without silently replacing the operator's current Preset 1 edits; their eventual aesthetic
-rejection does not invalidate verified implementation contracts. Any concrete Neon regression or admitted extension gets
-a working checklist **only** in `Current_Plan.md`; this reference does not maintain a second queue. Rejected attempts and
-old checkpoint evidence belong in source control / Historical Bugs, not in this live behavior reference.
+The original Neon Lake acceptance required image/physical review of actual distant horizon, size/DPR, large-card
+glow/beat response and meaningful terrain reactivity; deterministic replay and operator real-music recordings were the
+required evidence for transient, vocal/midband and sustained behavior with no bass washout. **The operator subsequently
+accepted Neon Lake**; these are preserved regression/extension proof standards, not an unclosed launch gate. The
+operator's recordings are at `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings`. A local
+agent may run real-music replays and compare before/after clips. Six new experimental editable presets must be delivered
+without silently replacing the operator's current Preset 1 edits; their eventual aesthetic rejection does not invalidate
+verified implementation contracts. Any concrete Neon regression or admitted extension gets a working checklist **only**
+in `Current_Plan.md`; this reference does not maintain a second queue. Rejected attempts and old checkpoint evidence
+belong in source control / Historical Bugs, not in this live behavior reference.
 
 
 ## Terrain brush (2026-11-06)
@@ -618,27 +646,26 @@ views is within the cap's reach (at most 89 of 192 / 144 spare cells). The growt
 - The camera floor is the generated bound exactly as before; only painted cells can raise it. The authored summit
   (`maximum`, the Reaction shaper's right edge) ignores unpainted cells.
 
-Measured (RTX 4090, 1300x750, Preset 3 grown from 65 to 257 with nothing painted, four views): against a
-run-to-run floor of 0.2-0.6% of pixels differing by 1/255, the growth leaves 0.3-0.6% differing, 4-113 pixels by
-more than 2/255 and 2-20 by more than 8 (single pixels inside the basin: the filtered read of a larger texture
-rounds its 8-bit weights differently); the authored Extend by the same cells changes 12-38%. Every preset is held
-to that in `tests/test_neon_terrain_growth.py` (mean change within 0.02/255 of the floor, under 0.02% of pixels by
-more than 8, the Extend control at least 20 times more). Cost (same machine, PairedBench medians, GPU 31-57% busy
-with other work, 2775 MHz): Preset 3 1.95 ms; grown to 257 unpainted 2.18 ms (the generated land plus its overlay
-read for the ring's vertices and fragments; the mesh is the same 345 GL calls); painted all over the 257 grid 5.65
-ms (the worst case: the triangles under the painted bounds split to the tier's cell, about seven times the
-vertices). **Tiles (2026-11-12,** one PairedBench session alternating the tiles against the old bounding box on the
-same records, GPU 89% busy with other work, 2775 MHz): grown to 257 unpainted 2.27 ms; one far corner painted
-(4 tiles) 2.21 box / 2.21 tiles; two opposite far corners (8 tiles) 5.49 box / **2.29 tiles**; painted all over
-(252 tiles) 5.65 box / 5.63 tiles (every tile is painted, so the fine mesh is the whole grid either way). A
-static distance-based density was not taken: the mesh does not know the eye (it flies anywhere in a ±14 box, so
-far paint can be seen from close by) and a view-dependent mesh would rebuild and pop as the camera moves, which
-the one-active-mesh rule forbids. Textures: 529 KB + 264 KB (overlay) at 257 against 34 KB at 65. A brush preview on the largest grid
-configures in about 75 ms (the bank-distance transform went from 128 ms to 16 ms in array form, same bytes).
-Land painted past the origin is far land: it keeps the continuation's
-simpler look (no shoreline line or wet fringe, detail and glow fading with distance); **Extend Toward Horizon**
-still turns the whole grid into ordinary authored land (and so moves the generated landscape's start). Past the
-largest grid's reach the brush refuses out loud (`Visualizer_Studio.md`, Brush).
+Measured (RTX 4090, 1300x750, Preset 3 grown from 65 to 257 with nothing painted, four views): against a run-to-run
+floor of 0.2-0.6% of pixels differing by 1/255, the growth leaves 0.3-0.6% differing, 4-113 pixels by more than 2/255
+and 2-20 by more than 8 (single pixels inside the basin: the filtered read of a larger texture rounds its 8-bit weights
+differently); the authored Extend by the same cells changes 12-38%. Every preset is held to that in
+`tests/test_neon_terrain_growth.py` (mean change within 0.02/255 of the floor, under 0.02% of pixels by more than 8, the
+Extend control at least 20 times more). Cost (same machine, PairedBench medians, GPU 31-57% busy with other work, 2775
+MHz): Preset 3 1.95 ms; grown to 257 unpainted 2.18 ms (the generated land plus its overlay read for the ring's vertices
+and fragments; the mesh is the same 345 GL calls); painted all over the 257 grid 5.65 ms (the worst case: the triangles
+under the painted bounds split to the tier's cell, about seven times the vertices). **Tiles (2026-11-12,** one
+PairedBench session alternating the tiles against the old bounding box on the same records, GPU 89% busy with other
+work, 2775 MHz): grown to 257 unpainted 2.27 ms; one far corner painted (4 tiles) 2.21 box / 2.21 tiles; two opposite
+far corners (8 tiles) 5.49 box / **2.29 tiles**; painted all over (252 tiles) 5.65 box / 5.63 tiles (every tile is
+painted, so the fine mesh is the whole grid either way). A static distance-based density was not taken: the mesh does
+not know the eye (it flies anywhere in a ±14 box, so far paint can be seen from close by) and a view-dependent mesh
+would rebuild and pop as the camera moves, which the one-active-mesh rule forbids. Textures: 529 KB + 264 KB (overlay)
+at 257 against 34 KB at 65. A brush preview on the largest grid configures in about 75 ms (the bank-distance transform
+went from 128 ms to 16 ms in array form, same bytes). Land painted past the origin is far land: it keeps the
+continuation's simpler look (no shoreline line or wet fringe, detail and glow fading with distance); **Extend Toward
+Horizon** still turns the whole grid into ordinary authored land (and so moves the generated landscape's start). Past
+the largest grid's reach the brush refuses out loud (`Visualizer_Studio.md`, Brush).
 
 **The smallest brush on far land, seen up close (2026-11-28, rendered once):** Preset 3 in the offscreen Studio
 (1600x900), dollied back, two Raise strokes and a Lower stroke at the smallest radius (0.03 of the basin, strength
@@ -696,14 +723,14 @@ off at 0 (the earlier picture, at the renderer's run-to-run noise floor):
   need the mirror angle), fading toward the viewer, streaks antialiased by their own derivative, brightened by
   the halo's existing musical drive (`basinCelestialHaloGain`). Water only, nothing without a body.
 
-Shared fixes made on the way: Water Shine and the path cover the **wet fringe** below the visible shoreline and
-vertex marks fade there as on water (a shining lake stopped in a staircase of square control cells; Presets 2/3
-lakes now reach their shorelines); the skyline copy lies at least 2% of the view distance behind its surface and
-fades within one unit of the eye (near land painted a ridge bar over its own face); the GPU heightfield texture
-admits every canonical grid (`HEIGHTFIELD_MAX_SIZE` 257: one Extend on a 65-cell basin raised mid-frame); the
-camera floor unpacks the frozen terrain payload once per payload (1.57 ms a frame on a 121-cell grid).
-Preset 1's terrain is an extended grid (basin `[28, 56, 64]` of 121) whose front rows are authored dunes: the
-camera stands over authored land, so its foreground crests are real silhouettes. Contracts: the Python test `test_neon_fidelity_controls.py` went with the Python renderer.
+Shared fixes made on the way: Water Shine and the path cover the **wet fringe** below the visible shoreline and vertex
+marks fade there as on water (a shining lake stopped in a staircase of square control cells; Presets 2/3 lakes now reach
+their shorelines); the skyline copy lies at least 2% of the view distance behind its surface and fades within one unit
+of the eye (near land painted a ridge bar over its own face); the GPU heightfield texture admits every canonical grid
+(`HEIGHTFIELD_MAX_SIZE` 257: one Extend on a 65-cell basin raised mid-frame); the camera floor unpacks the frozen
+terrain payload once per payload (1.57 ms a frame on a 121-cell grid). Preset 1's terrain is an extended grid (basin
+`[28, 56, 64]` of 121) whose front rows are authored dunes: the camera stands over authored land, so its foreground
+crests are real silhouettes. Contracts: the Python test `test_neon_fidelity_controls.py` went with the Python renderer.
 
 **Second pass (2026-11-05, operator: "fidelity and reactivity are not even close").** Shared, every preset:
 - *Nebula* (`skyNebula`): the gas crowds along one meandering great circle (a galactic band rising diagonally from
@@ -797,14 +824,14 @@ Motion on real music (4 s from 30 s): Preset 1 1.17 -> 1.30 /255 per frame (the 
   glow a third; the ripple network faint at rest (0.06, still lit by crests and energy); the mirror leans 0.08 (was
   0.15) with the mesh's facets and a passing crest lifts the body 0.07 (was 0.18), so swells no longer wash it; the
   Sun/Moon column is broader and reaches farther toward the viewer; the glints are thinner and drift slower.
-- *Ridges*: on the authored land each skyline ridge swells and thins along its length (width 0.45..1.45;
-  alpha 0.3..1 where it thins), a smooth function of land position so it stays on the ground; near ridges are a
-  35% softer core whose bloom carries them and breathe half as much with the midband. The distant horizon keeps its
-  authored thickness. **The lift is never more than 1.45x:** it is a screen shift of the whole land, and an extra
-  near-ridge widening (to 2.35x) exposed the lifted copy over a near dune's own face as a solid molten lobe in
-  Preset 3's foreground (lead review); a Python test bounded every column's ridge band (the
-  widening failed it at 42 px; deleted with the Python renderer). At extreme settings (Depth Scale 1, thickness 3, a grazing view over dunes) the
-  same exposure exists from before this pass; see `Current_Plan.md`.
+- *Ridges*: on the authored land each skyline ridge swells and thins along its length (width 0.45..1.45; alpha 0.3..1
+  where it thins), a smooth function of land position so it stays on the ground; near ridges are a 35% softer core whose
+  bloom carries them and breathe half as much with the midband. The distant horizon keeps its authored thickness. **The
+  lift is never more than 1.45x:** it is a screen shift of the whole land, and an extra near-ridge widening (to 2.35x)
+  exposed the lifted copy over a near dune's own face as a solid molten lobe in Preset 3's foreground (lead review); a
+  Python test bounded every column's ridge band (the widening failed it at 42 px; deleted with the Python renderer). At
+  extreme settings (Depth Scale 1, thickness 3, a grazing view over dunes) the same exposure exists from before this
+  pass; see `Current_Plan.md`.
 - *Nebula*: streams drawn out along (0.84, 0.54) (was 45 degrees) and the band's great circle flatter, so the band
   rises at about the mocks' diagonal.
 - *Moon*: an even luminous face (0.90 + 0.10 lambert, was 0.82 + 0.18); phase, emission headroom, halo and limb
@@ -851,13 +878,13 @@ line-mesh contrast, the island and the shore per rendered frame over the song's 
 - *Far-shore sawtooth*: not the skyline (per-fragment bank classification there changed nothing) but the shoreline
   line itself (crest alpha 0 removes it, Shore Glow 0 does not); a grazing-derivative fade did not remove it either.
   Still open, see `Current_Plan.md`.
-Presets: Water Reaction 1.0 on Presets 1 and 2, 0.25 on Preset 3 (its mock's high-react lake is lit swells, not a
-net) with Water Detail 0.06 -> 0.03, so its motion stays at pass 6's (0.231 against 0.232 /255 on heavy1); Presets 4
-and 5 at 0 (pixel-identical apart from the skyline fix). GPU (RTX 4090, PairedBench, pass 6 and pass 7 alternated in one session, control-relative): P1 291.5 -> 294.2 cf
-at 1300x750, 188.6 -> 191.2 at 2560x1440; P3 318.5 -> 325.8, 220.1 -> 220.5; CPU thread unchanged (1.49 / 1.46 ms).
-Overhead baseline against 9897d4f8 (visualizers): only Neon Lake moves (+1 GL call, the uniform; +51 Python calls,
-the drive); Extruded Bubble's +51 Python calls come from main's EB work, every other mode unchanged. Evidence
-`.artifacts/evidence/visualizers/shockwave_grid/fidelity/20261106_fidelity/pass7/`.
+Presets: Water Reaction 1.0 on Presets 1 and 2, 0.25 on Preset 3 (its mock's high-react lake is lit swells, not a net)
+with Water Detail 0.06 -> 0.03, so its motion stays at pass 6's (0.231 against 0.232 /255 on heavy1); Presets 4 and 5 at
+0 (pixel-identical apart from the skyline fix). GPU (RTX 4090, PairedBench, pass 6 and pass 7 alternated in one session,
+control-relative): P1 291.5 -> 294.2 cf at 1300x750, 188.6 -> 191.2 at 2560x1440; P3 318.5 -> 325.8, 220.1 -> 220.5; CPU
+thread unchanged (1.49 / 1.46 ms). Overhead baseline against 9897d4f8 (visualizers): only Neon Lake moves (+1 GL call,
+the uniform; +51 Python calls, the drive); Extruded Bubble's +51 Python calls come from main's EB work, every other mode
+unchanged. Evidence `.artifacts/evidence/visualizers/shockwave_grid/fidelity/20261106_fidelity/pass7/`.
 
 ## Water Lines (2026-11-12, plan 1C.8)
 

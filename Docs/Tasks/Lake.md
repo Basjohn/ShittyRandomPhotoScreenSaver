@@ -6,8 +6,9 @@
 
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
 than tearing it down, with one preparation-bound item left. The main body is the Neon Lake round 3 in a fixed order:
-Spire Glow on hits, then a Vertex Trace reaction. Each feature has its own proof and lead review. Last, a direct
-Sun/Moon drag in the Studio preview.
+a Vertex Trace reaction, then the
+sky (once a frame, moving and richer), each with its own proof and lead review. Last, a direct Sun/Moon drag in the
+Studio preview.
 
 ## Index
 
@@ -16,6 +17,10 @@ Sun/Moon drag in the Studio preview.
   - [1C.2 Display moves retarget the live Visualizer (R-194)](#1c2-display-moves-retarget-the-live-visualizer-r-194)
   - [1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this
     order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
+  - [Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's
+    call)](#growth-hardly-stands-on-some-loud-songs-side-defect-16-dec-the-operators-call)
+  - [The sky once a frame, moving and richer (operator, 16
+    Dec)](#the-sky-once-a-frame-moving-and-richer-operator-16-dec)
   - [Drag the Sun/Moon in the Studio preview (operator, 6 Nov)](#drag-the-sunmoon-in-the-studio-preview-operator-6-nov)
 
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
@@ -41,8 +46,7 @@ Sun/Moon drag in the Studio preview.
 
 **Context**
 
-- One agent, one mode (`shockwave_grid`), two features (Islands dropped by the operator, 16 Dec), each its own reviewed
-  checkpoint.
+- One mode (`shockwave_grid`), its own reviewed checkpoint (Islands dropped by the operator, 16 Dec).
 - Every new control is a canonical spec entry in `core/settings/visualizer_mode_settings.py`, off or neutral by default,
   authored neutral into every Neon Lake preset by the repair fill, shown in Settings and the Studio through the spec,
   identical pixels and zero cost when off (a skipped branch, not a multiply by zero), Settings/Studio and engine-worker
@@ -50,33 +54,7 @@ Sun/Moon drag in the Studio preview.
 - Everything ramps and fades; nothing pins at its ceiling on loud music and nothing mutes mid-song kicks in continuous
   play (judge on whole songs with `tools/visualizer_replay/neon_lake_music_response.py --continuous`).
 
-#### a. Spire glow on hits
-
-**Context**
-
-- Operator: "spires should glow an editible colour on hits. Completely optional in the Studio. If you want a test colour
-  just pick one of the dominant colours."
-
-- Design (16 Dec, from today's code): the hit already exists by itself in `ShockwaveGridFrameRuntime._advance_forms`
-  (`_forms_hit`, 0.07 s in, 0.30 s out), so `terrain_forms` gains it as a third value and `uReactionDrives` (a state
-  member) becomes a vec3; the amount takes `uReactionForms.w`, unused today; the colour is one new member. The vertex
-  stage hands the fragment stage the share of the point's height that `basinGrowth` raised, so land, points, rows and
-  skyline glow alike from the one height owner.
-
-- [ ] The hit part of the Growth drive exposed on its own (today it is mixed into the drive): a frame-field
-  value and one uniform, memoryless on the fixed scale like the other drives; nothing per frame when off.
-- [ ] Growth's share of a vertex's height passed to the fragment shader; emission added into the bloom target
-  in proportion to that share and the hit value, so only what grew glows, tallest most; mounds glow less than
-  spires by the same rule (Growth Shape decides), no separate switch.
-- [ ] Two spec controls in the Studio's Reaction workspace beside Growth: "Spire Glow" (amount, 0 = off and
-  identical to today) and "Spire Glow Colour" (an editable colour). No test colour is shipped in presets: the
-  presets are authored at 0; for evidence use each preset's dominant accent (Preset 1 its magenta ridge colour,
-  Preset 3 its gold).
-- [ ] The glow rises with the hit and decays over a few hundred milliseconds (a ramp, never a flash that
-  strobes); on sustained loud passages it settles below its ceiling so the next hit still reads.
-- [ ] Evidence: a staged sheet (hit value 0, 0.5, 1 on Preset 1) and one driven WebP on `heavy1`; lead pixel review.
-
-#### b. Vertex trace
+#### Vertex trace
 
 **Context**
 
@@ -108,6 +86,30 @@ Sun/Moon drag in the Studio preview.
 - [ ] Evidence: one WebP of two Trace Starts on Preset 1 with a test colour from its dominant accents, one
   continuous-play run over three songs (launch counts per third, no starvation after loud passages), cost per
   frame against the overhead baseline; lead pixel review.
+
+### Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's call)
+
+- [ ] Over the nine whole recordings the Growth drive's median is 0.04 (1985_loud1), 0.08 (human_heavy1), 0.14
+  (cindarellaman_heavy2), 0.20 to 0.27 (nightsolong, growingpains), 0.43 (ragdoll) and 0.57 to 0.72 (anything_mixed2,
+  samesea, dontyouseemetrying), so on the first three almost no spire stands and Spire Glow has little to light. The
+  hits themselves are even (median 0.27 to 0.47 on all nine). The drive reads the passage's intensity through
+  `FORMS_PASSAGE` (0.10 to 0.90). This is accepted reactivity: nothing changes unless the operator asks.
+
+### The sky once a frame, moving and richer (operator, 16 Dec)
+
+**Context**
+
+- Operator, 16 Dec: Neon Lake "is already surprisingly expensive at times"; the sky saving goes "right after Vertex
+  Trace. Though visual uplift is always welcome in all modes and the sky could use it ... It's better than it used to be
+  but a bit lacking, I also never see the nebulas drift or move despite being sure that was worked out long ago."
+
+- [ ] The saving: [Performance 8.3](Performance.md#83-neon-lake), round 2 (the reflected sky worked out once a frame by
+  the core into a map the glass, the water and the sky pass read).
+- [ ] The nebula's drift: the record already sends its turn (`uNebulaTurn`, `uCloudDrift`). Find why it is never seen
+  (the speed, the presets, or a term nothing moves), with frames a minute apart on each preset, then make it read as a
+  slow drift.
+- [ ] The uplift, spent from what the map saves: a still sheet of today's sky on each preset first, then depth and finer
+  structure in the nebula and the horizon, with the frame's cost no higher than before the saving.
 
 ### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
 

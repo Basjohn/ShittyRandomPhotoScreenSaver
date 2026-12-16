@@ -433,7 +433,7 @@ def test_a_paused_seek_shows_the_reaction_the_fixture_has_at_that_time(qt_app):
         step = steps[int(len(steps) * fraction)]
         frame = evaluator.evaluate(step["now_ts"] - data["origin"], values)
         assert frame_digest(frame) == step["frame_sha256"]
-        assert any(frame.mode_state.terrain_bands) and all(v > 0.0 for v in frame.mode_state.terrain_forms)
+        assert any(frame.mode_state.terrain_bands) and all(v > 0.0 for v in frame.mode_state.terrain_forms[:2])
     evaluator.release()
     paused = {**data, "steps": [{**s, "playing": False} for s in data["steps"]]}
     held = _clip_evaluator(clip, values=values, data=paused)

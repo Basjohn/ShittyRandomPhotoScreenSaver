@@ -1,4 +1,4 @@
-"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 1.
+"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 2.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows
 the frame: each program's state members (``rendering.native.shockwave_grid_values.STATE_MEMBERS``, named for their
@@ -11,7 +11,8 @@ the rays' ``rays_u_light``, and its colour times strength: the composite's ``u_s
 and the shaft light are seen through the drawn card, so the record is encoded from the drawn snapshot
 (``encode_drawn``). The Settings and the card decide everything else (``shockwave_grid_values.settings``).
 
-A change to the fields or the layout is a new version.
+A change to the fields or the layout is a new version (2, 16 Dec: the reaction's drives carry the hit, ``growth_ground``
+says when Growth's sites settle again).
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ from core.visualizer_engine.native_schema import (
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "shockwave_grid"
-VERSION = 1
+VERSION = 2
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -62,7 +63,7 @@ EVENT_CAPACITY = _event_capacity()
 RECORD_ENTRIES: tuple[tuple[str, str, int], ...] = (
     ("events", "f32", EVENT_CAPACITY), ("events_floats", "u32", 1),
     ("drawn", "u32", 1), ("reflections", "u32", 1),
-    ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3),
+    ("shaft_on", "u32", 1), ("rays_u_light", "f64", 2), ("u_shaft_colour", "f64", 3), ("growth_ground", "u32", 1),
 )
 _ENTRIES = MEMBER_ENTRIES + RECORD_ENTRIES
 LAYOUT = NativeLayout.build(_ENTRIES)
@@ -71,7 +72,7 @@ _FLAGS = ("drawn", "reflections", "shaft_on")
 FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
     *((name, "at_most", INT_LIMIT) for name, kind, _count in MEMBER_ENTRIES if kind == "u32"),
     ("events_floats", "at_most", EVENT_CAPACITY),
-    *((name, "at_most", 1) for name in _FLAGS),
+    *((name, "at_most", 1) for name in _FLAGS), ("growth_ground", "at_most", INT_LIMIT),
 )
 
 
@@ -115,7 +116,7 @@ def project(frame: Any, presentation: Any, geometry: dict) -> dict[str, object]:
 
 
 def encode(frame: Any, presentation: Any = None, geometry: dict | None = None) -> bytes:
-    """The writer: one Neon Lake logical frame drawn by ``presentation`` on a card of ``geometry`` as the version-1
+    """The writer: one Neon Lake logical frame drawn by ``presentation`` on a card of ``geometry`` as the current
     record. The camera and the shaft light are seen through the card: a frame without one raises (``encode_drawn``
     takes a drawn snapshot)."""
     if presentation is None or geometry is None:

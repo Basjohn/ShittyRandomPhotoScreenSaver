@@ -25,6 +25,16 @@ REACTION_LANE_BLEND = 0.06
 GROWTH_HEIGHT = (0.30, 0.72)
 GROWTH_CELL = (1.05, 0.70)
 GROWTH_SHARPNESS = (1.0, 2.6)   # the site profile's power: a rounded dome to a slender peak
+# Each of Growth's sites settles on the crest it would have leaned against (``neon_growth_sites``, worked out by the
+# native core when the land changes): the block of lattice cells, across and into the distance, it is worked out for
+# (the basin and the land round it at the smallest cell; farther sites stand at their own places), and the block's
+# first cell: centred on the basin, its near rows just in front of it.
+GROWTH_BLOCK = (32, 24)
+GROWTH_FIRST = (-(GROWTH_BLOCK[0] // 2), 3 - GROWTH_BLOCK[1])
+# The settled sites are handed to the land by patch: this many patches along a cell, each with the sites that reach it
+# (a patch's point can only be reached from its 3 x 3 cells, so never more than nine).
+GROWTH_PATCHES = 4
+GROWTH_SLOTS = 9
 # Growth Density (0..1, 0.5 the usual): the site cell scales by 2^(1 - 2 x density), twice as wide at 0 and half at 1.
 # Growth Region "Far Land": Growth comes in past the authored terrain's edge over this much of the basin.
 GROWTH_FAR_LAND = (0.05, 0.40)
@@ -154,7 +164,33 @@ def reaction_band_energies(spectrum: Sequence[float]) -> tuple[float, ...]:
     return tuple(energies)
 
 
-REACTION_GLSL = f"""
+#: Growth's lattice, shared by the land and by the entries that settle its sites.
+GROWTH_LATTICE_GLSL = f"""
+uniform vec4 uReactionForms;             // Growth (amount), its shape (0 mounds .. 1 spires), Indents, Spire Glow
+uniform vec2 uGrowthPlace;               // Growth's site cell scale (1 = the usual), its region (0 everywhere,
+                                         // 1 far land, 2 by elevation through the shaper's curve)
+const vec2 GROWTH_CELL = vec2({GROWTH_CELL[0]:.6f}, {GROWTH_CELL[1]:.6f});
+const ivec2 GROWTH_BLOCK = ivec2({GROWTH_BLOCK[0]}, {GROWTH_BLOCK[1]});   // the cells settled on the land, and the first
+const ivec2 GROWTH_FIRST = ivec2({GROWTH_FIRST[0]}, {GROWTH_FIRST[1]});
+const int GROWTH_PATCHES = {GROWTH_PATCHES};
+const int GROWTH_SLOTS = {GROWTH_SLOTS};
+const uint GROWTH_SEED = 11u;            // of a site's place and size; its kind (when it wakes, how tall) the next
+const uint GROWTH_KIND_SEED = GROWTH_SEED + 7u;
+float growthCell() {{ return mix(GROWTH_CELL.x, GROWTH_CELL.y, uReactionForms.y) * uGrowthPlace.x; }}
+// Three fixed numbers (0..1) for a lattice cell: an integer hash, the same on every GPU.
+vec3 reactionSite(ivec2 cell, uint seed) {{
+    uint n = uint(cell.x) * 0x9E3779B1u ^ uint(cell.y) * 0x85EBCA77u ^ seed * 0xC2B2AE3Du;
+    n ^= n >> 15; n *= 0x2C1B3C6Du; n ^= n >> 12; n *= 0x297A2D39u; n ^= n >> 15;
+    return vec3(float(n & 1023u), float((n >> 10) & 1023u), float((n >> 20) & 1023u)) / 1023.0;
+}}
+vec2 growthHome(vec3 site) {{ return 0.25 + 0.5 * site.xy; }}         // in cells, from the cell's corner
+float growthRadius(vec3 site) {{ return 0.36 + 0.14 * site.z; }}      // at most half a cell: its 3x3 block holds it
+// A settled site's kind in one number, exact in a float: the drive it wakes at (ten bits), how tall it stands.
+float growthKindPacked(float wake, float tall) {{ return round(wake * 1023.0) * 8192.0 + round(tall * 8191.0); }}
+vec2 growthKind(float kind) {{ float wake = floor(kind / 8192.0); return vec2(0.6 / 1023.0 * wake, (kind - wake * 8192.0) / 8191.0); }}
+"""
+
+REACTION_GLSL = GROWTH_LATTICE_GLSL + f"""
 const int REACTION_SAMPLES = {REACTION_SAMPLES};
 const float REACTION_HEIGHT = {REACTION_HEIGHT:.6f};
 const float REACTION_FLOOR = {REACTION_FLOOR:.6f};
@@ -167,12 +203,10 @@ uniform float uReactionPhase;            // the landforms' wander, advanced by t
 uniform float uReactionMaximum;          // the authored summit: the shaper's right edge
 uniform float uReactionLanes[{5 * REACTION_SAMPLES}];   // per lane (5 * REACTION_SAMPLES), its eased weight along the land's height
 uniform float uReactionBias[REACTION_SAMPLES];
-uniform vec4 uReactionForms;             // Growth (amount), its shape (0 mounds .. 1 spires), Indents (amount)
-uniform vec2 uReactionDrives;            // the music's fixed-scale drive of Growth and of Indents, 0..1
-uniform vec2 uGrowthPlace;               // Growth's site cell scale (1 = the usual), its region (0 everywhere,
-                                         // 1 far land, 2 by elevation through the shaper's curve)
+uniform vec3 uReactionDrives;            // the music's fixed-scale drive of Growth and of Indents, the hit, 0..1
+uniform sampler2D uGrowthSites;          // Growth's sites as the land settled them (neon_growth_sites), by patch: a
+                                         // slot a block of rows, the sites that reach it, then a zero radius
 const vec2 GROWTH_HEIGHT = vec2({GROWTH_HEIGHT[0]:.6f}, {GROWTH_HEIGHT[1]:.6f});
-const vec2 GROWTH_CELL = vec2({GROWTH_CELL[0]:.6f}, {GROWTH_CELL[1]:.6f});
 const vec2 GROWTH_SHARPNESS = vec2({GROWTH_SHARPNESS[0]:.6f}, {GROWTH_SHARPNESS[1]:.6f});
 const vec2 GROWTH_FAR_LAND = vec2({GROWTH_FAR_LAND[0]:.6f}, {GROWTH_FAR_LAND[1]:.6f});
 const float INDENT_CELL = {INDENT_CELL:.6f};
@@ -187,15 +221,13 @@ vec4 reactionFilter(float t) {{
     float t2 = t * t, t3 = t2 * t;
     return vec4(pow(1.0 - t, 3.0), 3.0 * t3 - 6.0 * t2 + 4.0, -3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0, t3) / 6.0;
 }}
-// Three fixed numbers (0..1) for a lattice cell: an integer hash, the same on every GPU.
-vec3 reactionSite(ivec2 cell, uint seed) {{
-    uint n = uint(cell.x) * 0x9E3779B1u ^ uint(cell.y) * 0x85EBCA77u ^ seed * 0xC2B2AE3Du;
-    n ^= n >> 15; n *= 0x2C1B3C6Du; n ^= n >> 12; n *= 0x297A2D39u; n ^= n >> 15;
-    return vec3(float(n & 1023u), float((n >> 10) & 1023u), float((n >> 20) & 1023u)) / 1023.0;
-}}
 // Landforms the music holds up (or presses in): one site in every cell of a fixed lattice of the land, a smooth
 // compact bump (zero height and slope at its rim) that wakes as the drive passes the site's own level, so more of
 // them stand the louder the music is and each eases in and out. A pure function of the place and the drive.
+float siteBump(float d2, float wake, float tall, float sharpness, float drive) {{
+    float bump = (1.0 - d2) * (1.0 - d2);
+    return smoothstep(wake, wake + 0.4, drive) * tall * pow(bump, sharpness);
+}}
 float basinSites(vec2 p, float cell, float sharpness, float drive, uint seed) {{
     if (drive <= 0.0) return 0.0;
     vec2 q = p / cell;
@@ -204,16 +236,31 @@ float basinSites(vec2 p, float cell, float sharpness, float drive, uint seed) {{
     for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {{
         ivec2 c = home + ivec2(i, j);
         vec3 place = reactionSite(c, seed);
-        vec3 kind = reactionSite(c, seed + 7u);
-        float radius = 0.36 + 0.14 * place.z;                    // at most half a cell: its 3x3 block holds it
-        vec2 site = vec2(c) + 0.25 + 0.5 * place.xy;
-        vec2 offset = (q - site) / radius;
+        vec2 offset = (q - vec2(c) - growthHome(place)) / growthRadius(place);
         float d2 = dot(offset, offset);
         if (d2 >= 1.0) continue;
-        float wake = 0.6 * kind.x;
-        float rise = smoothstep(wake, wake + 0.4, drive);
-        float bump = (1.0 - d2) * (1.0 - d2);
-        total += rise * (0.55 + 0.45 * kind.y) * pow(bump, sharpness);
+        vec3 kind = reactionSite(c, seed + 7u);                  // only for the one or two sites that reach here
+        total += siteBump(d2, 0.6 * kind.x, 0.55 + 0.45 * kind.y, sharpness, drive);
+    }}
+    return total;
+}}
+// Growth's: where the land settled them, one or two reads for a point. Past the settled block they stand at their own
+// places (its outermost cells do too, so the two meet).
+float growthSites(vec2 p, float sharpness, float drive) {{
+    if (drive <= 0.0) return 0.0;
+    vec2 q = p / growthCell() - vec2(GROWTH_FIRST);
+    ivec2 at = ivec2(floor(q * float(GROWTH_PATCHES)));
+    if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, GROWTH_BLOCK * GROWTH_PATCHES)))
+        return basinSites(p, growthCell(), sharpness, drive, GROWTH_SEED);
+    float total = 0.0;
+    for (int slot = 0; slot < GROWTH_SLOTS; ++slot) {{
+        vec4 site = texelFetch(uGrowthSites, at + ivec2(0, slot * GROWTH_BLOCK.y * GROWTH_PATCHES), 0);
+        if (site.z <= 0.0) break;
+        vec2 offset = (q - site.xy) / site.z;
+        float d2 = dot(offset, offset);
+        if (d2 >= 1.0) continue;
+        vec2 kind = growthKind(site.w);
+        total += siteBump(d2, kind.x, kind.y, sharpness, drive);
     }}
     return total;
 }}
@@ -228,8 +275,7 @@ float basinGrowth(vec2 p) {{
     float clear = reactionEyeClear(p);
     if (clear <= 0.0) return 0.0;
     return clear * uReactionForms.x * mix(GROWTH_HEIGHT.x, GROWTH_HEIGHT.y, shape)
-           * basinSites(p, mix(GROWTH_CELL.x, GROWTH_CELL.y, shape) * uGrowthPlace.x,
-                        mix(GROWTH_SHARPNESS.x, GROWTH_SHARPNESS.y, shape), uReactionDrives.x, 11u);
+           * growthSites(p, mix(GROWTH_SHARPNESS.x, GROWTH_SHARPNESS.y, shape), uReactionDrives.x);
 }}
 // The shaper's curve (how strongly each elevation deforms) at a land height ``elevation``: Growth Region's
 // By Elevation weight, read through the same cubic filter as the reaction's own bias.
@@ -312,9 +358,14 @@ float basinReaction(vec2 uv, float elevation, vec2 p, float landFade) {{
 """
 
 __all__ = [
+    "GROWTH_BLOCK",
     "GROWTH_CELL",
     "GROWTH_FAR_LAND",
+    "GROWTH_FIRST",
     "GROWTH_HEIGHT",
+    "GROWTH_LATTICE_GLSL",
+    "GROWTH_PATCHES",
+    "GROWTH_SLOTS",
     "growth_cell_scale",
     "INDENT_CELL",
     "INDENT_EYE_CLEAR",

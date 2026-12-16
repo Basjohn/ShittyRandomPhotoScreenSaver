@@ -5983,6 +5983,8 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                                                                   [0.7, 'Hi-Mid'],
                                                                                   [0.88,
                                                                                    'Treble']]},
+                                    'shockwave_grid_terrain_spire_glow': 0.0,
+                                    'shockwave_grid_terrain_spire_glow_color': [255, 70, 210, 255],
                                     'shockwave_grid_terrain_swell': 0.15,
                                     'shockwave_grid_tilt': 0.239144,
                                     'shockwave_grid_transient_clamp': 1.5,

@@ -1059,6 +1059,12 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
 - `tests/test_scene3d_target.py` (light shafts) holds the shafts composite to one transform of the overlay composite
   that adds rays only where the scene drew, and its program list to a superset of the shafts-off list (frames without
   a light warmed too).
+- `tests/test_neon_growth_sites.py` — where Neon Lake's Growth stands: on test-owned hills the raised tip is the hill's
+  own summit (with the unsettled lattice as control), no two sites share a summit, level land keeps the lattice, a long
+  steep slope carries none; the record's `growth_ground` follows the land and Growth's settings alone; the native core
+  dispatches the two entries once a change and never for the music.
+- `tests/test_neon_spire_glow.py` — Spire Glow: its controls beside Growth, the hit's ramp and release, the shaders'
+  amount only while there is something to light, and the native pixels' chosen colour on a hit.
 - `tests/test_neon_celestial.py` holds beat stars to the Stars colour at Star Glow Colour alpha 0, to that colour at
   alpha 1, linearly between.
 - `tests/test_neon_celestial.py`, `tests/test_heightfield_volume.py` — actual GL

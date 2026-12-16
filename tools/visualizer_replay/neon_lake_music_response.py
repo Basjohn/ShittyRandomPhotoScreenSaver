@@ -50,7 +50,7 @@ from tools import evidence_media  # noqa: E402
 
 RESPONSE_COLUMNS = ("t", "song", "song_time", "lake_lines", "lake_mean", "island", "shore", "frame_mean",
                     "midband", "beat_pulse", "bars_mean", "waves", "wave_strength", "terrain_drive",
-                    "growth_drive", "indent_drive")
+                    "growth_drive", "indent_drive", "hit_drive")
 _LUMA = (0.2126, 0.7152, 0.0722)
 
 
@@ -317,6 +317,7 @@ class _LandHeights:
         from rendering.quick.render.gl_resources import compile_program
         from rendering.quick.scene3d.heightfield import HeightfieldTexture
         from rendering.quick.scene3d.stream import StreamRing
+        from tools.labs.neon_growth_probe import GrowthSettler
         from tools.labs.render_target import OffscreenRenderTarget
 
         self.gl, self.size, self.parameters = gl, int(size), parameters
@@ -329,6 +330,7 @@ class _LandHeights:
         if terrain.get("delta") is not None:
             self.overlay = HeightfieldTexture("land height probe overlay", components=1)
             self.overlay.ensure(terrain["size"], terrain["delta"])
+        self.settler = GrowthSettler(grown=self.overlay is not None)
         self.stream = StreamRing("land height probe events")
         declarations = NEON_VERTEX_SOURCE.partition("out vec3 vWorld;")[0].replace(
             "layout(location=0) in vec2 aUv;", "")
@@ -381,6 +383,7 @@ class _LandHeights:
         values["uHorizon"] = 0.0     # the far ridge's bars are lighting only, never the land's height
         values["uTerrain"] = 0
         values["uTerrainDelta"] = 1 if self.overlay is not None else 0
+        values["uGrowthSites"] = 2
         values["uTerrainSize"] = int(terrain["size"])
         values["uLand"] = (float(parameter(parameters, "shockwave_grid_terrain_height")),
                            float(parameter(parameters, "shockwave_grid_terrain_detail")))
@@ -397,6 +400,7 @@ class _LandHeights:
         from rendering.quick.visualizer.implementations import shockwave_grid as renderer
         gl = self.gl
         values, records = self._values(mode_state, reaction)
+        gl.glBindTextureUnit(2, self.settler.settle(self.texture, values, self.overlay))
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
         gl.glViewport(0, 0, self.size, self.size)
         gl.glDisable(gl.GL_DEPTH_TEST)
@@ -422,6 +426,7 @@ class _LandHeights:
     def close(self):
         from rendering.quick.render.gl_resources import delete_program
         gl = self.gl
+        self.settler.close()
         self.stream.release()
         self.texture.release()
         if self.overlay is not None:
@@ -484,7 +489,7 @@ def heights(clips, preset, out: Path, overrides, start=0.0, duration=30.0, size=
             if probe is None:
                 probe = _LandHeights(series[-1].mode_state.parameters, size)
             rest_state = replace(series[-1].mode_state, events=(), terrain_bands=(0.0,) * 5,
-                                 terrain_forms=(0.0, 0.0))
+                                 terrain_forms=(0.0, 0.0, 0.0))
             rest, water = probe.heights(rest_state, reaction=False)
             land = ~water.reshape(-1)
             kept = [i for i, t in enumerate(times) if t >= start]
@@ -528,7 +533,7 @@ def report(music_path: Path, responses: dict[str, Path], out: Path) -> None:
         panels = [("loudness 3-17", [(ms[:, 1], ms[:, 5], white)]), ("rms dBFS", [(ms[:, 1], ms[:, 2], white)]),
                   ("flux", [(ms[:, 1], _smooth(ms[:, 4], 9), white)])]
         for label in ("lake_lines", "island", "shore", "lake_mean", "frame_mean", "midband", "beat_pulse",
-                      "wave_strength", "terrain_drive", "growth_drive", "indent_drive"):
+                      "wave_strength", "terrain_drive", "growth_drive", "indent_drive", "hit_drive"):
             panels.append((label, [(rs[:, col["song_time"]], rs[:, col[label]], colours[k])
                                    for k, rs in enumerate(series.values())]))
         image = Image.new("RGB", (width, 30 + row_h * len(panels)), (14, 14, 20))

@@ -980,6 +980,11 @@ _SHOCKWAVE_GRID = ModeSettings(
                "Where Growth may rise: everywhere on the land, only on the far land past the authored terrain, "
                "or by elevation, following the Reaction Shaper's curve.", bucket="reaction",
                when=_TERRAIN_REACTION),
+        Slider("shockwave_grid_terrain_spire_glow", "Spire Glow:", 0.0, 1.0,
+               "What Growth raises lights up on each hit and fades again, brightest at the tallest tips. "
+               "Needs Growth above 0. 0 turns it off.", bucket="reaction", when=_TERRAIN_REACTION),
+        Colour("shockwave_grid_terrain_spire_glow_color", "Spire Glow Colour:", "Choose Spire Glow Colour",
+               "The colour Growth's mounds and spires light up in.", bucket="reaction", when=_TERRAIN_REACTION),
         Slider("shockwave_grid_terrain_indents", "Indents:", 0.0, 1.0,
                "Dents pressed into the land with the music: hollows open in loud passages and deepen on each hit, "
                "never below the land's floor. 0 turns it off.", bucket="reaction", when=_TERRAIN_REACTION),

@@ -34,7 +34,7 @@ class _Song:
         self.now = 100.0
         self.serial = 0
         self.attack, self.release, self.forms = attack, release, forms
-        self.trace: list[tuple[float, float]] = []
+        self.trace: list[tuple[float, float, float]] = []     # Growth, Indents, the hit alone
 
     def play(self, seconds: float, intensity: float, kicks=(), *, loudness=MUSICAL_USUAL_LOUDNESS, playing=True,
              step=STEP):
@@ -73,20 +73,20 @@ def test_the_drives_start_at_rest_ramp_in_and_fade_out():
     song = _Song()
     assert song.runtime.advance_terrain_reaction(
         (), now_ts=song.now, playing=True, identity=(1, 2, 3), source_identity=(2, 3), attack=0.35, release=1.2,
-        motion_speed=0.5, enabled=True, musical_gain=0.0, forms=True, passage_intensity=1.0).forms == (0.0, 0.0)
+        motion_speed=0.5, enabled=True, musical_gain=0.0, forms=True, passage_intensity=1.0).forms == (0.0, 0.0, 0.0)
     song.play(3.0, 1.0)
-    rise = [growth for growth, _indent in song.trace]
+    rise = [growth for growth, _indent, _hit in song.trace]
     assert rise == sorted(rise) and 0.0 < rise[5] < 0.2 < rise[-1]            # it ramps: nothing pops in
     assert max(b - a for a, b in zip(rise, rise[1:])) < 0.03                   # per 60 Hz frame
     settled = song.play(4.0, 1.0)
     assert settled[0] == pytest.approx(FORMS_CEILING * (1.0 - FORMS_HIT_SHARE[0]), abs=0.01) and settled[0] < 1.0
     start = len(song.trace)
     song.play(8.0, 1.0, playing=False)                                         # the music stops: it lets go
-    fall = [growth for growth, _indent in song.trace[start:]]
+    fall = [growth for growth, _indent, _hit in song.trace[start:]]
     assert fall == sorted(fall, reverse=True) and fall[-1] < 0.01
     assert max(a - b for a, b in zip(fall, fall[1:])) < 0.03
     song.play(6.0, 0.0)
-    assert song.trace[-1] == (0.0, 0.0) and not song.runtime.terrain_reaction_pending
+    assert song.trace[-1] == (0.0, 0.0, 0.0) and not song.runtime.terrain_reaction_pending
 
 
 def test_a_hit_lifts_the_drives_over_a_few_frames_and_lets_go():
@@ -95,8 +95,8 @@ def test_a_hit_lifts_the_drives_over_a_few_frames_and_lets_go():
     rest = song.trace[-1]
     start = len(song.trace)
     song.play(1.5, 0.8, kicks=[0.1])
-    growth = [g for g, _i in song.trace[start:]]
-    indent = [i for _g, i in song.trace[start:]]
+    growth = [g for g, _i, _h in song.trace[start:]]
+    indent = [i for _g, i, _h in song.trace[start:]]
     peak = max(range(len(growth)), key=growth.__getitem__)
     assert growth[peak] > rest[0] * 1.08 and indent[peak] > rest[1] * 1.2      # Indents answer hits more
     assert indent[peak] / rest[1] > growth[peak] / rest[0]
@@ -107,10 +107,10 @@ def test_a_hit_lifts_the_drives_over_a_few_frames_and_lets_go():
     loud = _Song()
     loud.play(6.0, 0.8)
     loud.play(1.5, 0.8, kicks=[0.1], loudness=2.0 * MUSICAL_USUAL_LOUDNESS)
-    assert max(g for g, _i in loud.trace) > max(growth)
+    assert max(g for g, _i, _h in loud.trace) > max(growth)
     silent = _Song()
     silent.play(1.0, 0.0, kicks=[0.1, 0.4], loudness=0.01)
-    assert max(g for g, _i in silent.trace) == 0.0
+    assert max(g for g, _i, _h in silent.trace) == 0.0
 
 
 def test_the_same_music_draws_the_same_landforms_wherever_in_a_song_it_falls():
@@ -126,8 +126,8 @@ def test_the_same_music_draws_the_same_landforms_wherever_in_a_song_it_falls():
         song.play(14.0, 0.85)                                                  # the followers settle into the chorus
         start = len(song.trace)
         song.play(3.0, 0.85, kicks=kicks)
-        growth = [g for g, _i in song.trace[start:]]
-        indent = [i for _g, i in song.trace[start:]]
+        growth = [g for g, _i, _h in song.trace[start:]]
+        indent = [i for _g, i, _h in song.trace[start:]]
         # The kicks' swing and the passage's level (a kick lands a frame earlier or later with the clock's phase,
         # so the traces are compared by what they show, not frame for frame).
         return (min(growth), max(growth), sum(growth) / len(growth), min(indent), max(indent))
@@ -151,7 +151,7 @@ def test_the_drives_do_not_depend_on_how_the_capture_clock_is_cut():
 def test_off_the_landforms_keep_nothing_and_collect_no_onsets():
     song = _Song(forms=False)
     song.play(3.0, 1.0, kicks=[0.5, 1.0, 1.5])
-    assert set(song.trace) == {(0.0, 0.0)}
+    assert set(song.trace) == {(0.0, 0.0, 0.0)}
     runtime = song.runtime
     assert (runtime._forms_onset, runtime._forms_level, runtime._forms_hit, runtime._forms_on) == (0.0, 0.0, 0.0, False)
     # On, then off again: back to rest at once, nothing pending on their account.
@@ -159,7 +159,7 @@ def test_off_the_landforms_keep_nothing_and_collect_no_onsets():
     song.play(3.0, 1.0, kicks=[0.5])
     assert song.trace[-1][0] > 0.3
     song.forms = False
-    assert song.play(STEP, 1.0) == (0.0, 0.0) and not runtime.terrain_reaction_pending
+    assert song.play(STEP, 1.0) == (0.0, 0.0, 0.0) and not runtime.terrain_reaction_pending
 
 
 def _capture(parameters, monkeypatch, intensity=1.0):
@@ -181,14 +181,14 @@ def test_the_capture_feeds_the_drives_from_the_passage_alone(monkeypatch):
     engine.get_musical_level = lambda: pytest.fail("Growth must not read the loudness / presence level")
     engine.get_pre_agc_analysis_spectrum = lambda: pytest.fail("Growth must not read the spectrum")
     frame, _extra = capture._capture_shockwave_grid(widget, engine, context(10.0))
-    assert frame.terrain_forms == (0.0, 0.0)
+    assert frame.terrain_forms == (0.0, 0.0, 0.0)
     for k in range(1, 121):
         frame, extra = capture._capture_shockwave_grid(widget, engine, context(10.0 + k * STEP))
     assert frame.terrain_forms[0] > 0.3 and frame.terrain_bands == (0.0,) * 5
     assert runtime.terrain_reaction_pending or frame.terrain_forms[0] == pytest.approx(FORMS_CEILING * (1.0 - FORMS_HIT_SHARE[0]), abs=0.02)
-    # The frame admits exactly two drives within 0..1.
+    # The frame admits exactly three drives within 0..1.
     assert isinstance(frame, ShockwaveGridFrame)
-    for broken in ((0.1,), (0.1, 1.2), (-0.1, 0.0), (0.1, math.nan)):
+    for broken in ((0.1, 0.1), (0.1, 1.2, 0.0), (-0.1, 0.0, 0.0), (0.1, 0.0, math.nan)):
         with pytest.raises(ValueError):
             replace(frame, terrain_forms=broken)
     # Amounts at zero (or the reaction off): no drive, nothing kept.
@@ -197,4 +197,4 @@ def test_the_capture_feeds_the_drives_from_the_passage_alone(monkeypatch):
                    {"shockwave_grid_terrain_reaction_strength": 0.0}):
         parameters.update({**on, **change})
         off, _extra = capture._capture_shockwave_grid(widget, engine, context(20.0))
-        assert off.terrain_forms == (0.0, 0.0) and not runtime._forms_on
+        assert off.terrain_forms == (0.0, 0.0, 0.0) and not runtime._forms_on

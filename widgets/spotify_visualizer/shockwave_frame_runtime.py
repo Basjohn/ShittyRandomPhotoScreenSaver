@@ -83,7 +83,7 @@ class TerrainReactionResolved:
     phase: float
     changed: bool
     pending: bool
-    forms: tuple[float, float] = (0.0, 0.0)
+    forms: tuple[float, float, float] = (0.0, 0.0, 0.0)     # Growth, Indents, the hit alone (Spire Glow)
 
 
 def reaction_lane_targets(energies, recent, musical_gain: float) -> tuple[float, ...]:
@@ -142,7 +142,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._forms_hit_target = 0.0
         self._forms_hit = 0.0
         self._forms_onset = 0.0
-        self._forms = (0.0, 0.0)
+        self._forms = (0.0, 0.0, 0.0)
 
     @property
     def terrain_reaction_pending(self) -> bool:
@@ -157,7 +157,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
                                  passage_intensity: float = 0.0) -> TerrainReactionResolved | None:
         """Five lane drives eased on the capture clock, the landforms' wander phase, and with ``forms`` the
         Growth and Indents drives (the passage's fixed-scale intensity eased by Rise / Settle, each onset's hit
-        on top: ``forms_level`` / ``forms_hit``).
+        on top: ``forms_level`` / ``forms_hit``) and that hit by itself, which lights Spire Glow.
 
         The phase advances only while the music drives the land, so silence holds the land still.
         Disabled, nothing is kept or computed; re-enabling starts from rest.
@@ -226,7 +226,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
             if self._forms_on:
                 self._forms_on = False
                 self._forms_level = self._forms_hit_target = self._forms_hit = self._forms_onset = 0.0
-                self._forms = (0.0, 0.0)
+                self._forms = (0.0, 0.0, 0.0)
             return False
         if not math.isfinite(intensity):
             raise ValueError("terrain reaction passage intensity must be finite")
@@ -249,7 +249,8 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
             else:
                 self._forms_hit = self._forms_hit_target
         level, hit = self._forms_level, self._forms_hit
-        self._forms = tuple(max(0.0, min(1.0, level * (1.0 - share + share * hit))) for share in FORMS_HIT_SHARE)
+        self._forms = (*(max(0.0, min(1.0, level * (1.0 - share + share * hit))) for share in FORMS_HIT_SHARE),
+                       max(0.0, min(1.0, hit)))
         return level != target or self._forms_hit_target > 0.0 or hit > 0.0
 
     @property

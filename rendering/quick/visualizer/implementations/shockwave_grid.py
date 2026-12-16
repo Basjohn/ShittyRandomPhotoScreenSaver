@@ -63,6 +63,13 @@ def water_lines_amount(parameters) -> float:
     return max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_water_lines"))))
 
 
+def spire_glow_amount(parameters) -> float:
+    """Spire Glow (0..1) while Growth raises land for it to light, else 0 (the shaders skip it)."""
+    if float(parameter(parameters, "shockwave_grid_terrain_growth")) <= 0.0:
+        return 0.0
+    return max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_terrain_spire_glow"))))
+
+
 def basin_water_bank_band(cells: tuple[int, int]) -> float:
     """Join the bank within one mesh cell without flattening a broad water strip."""
     return 0.5/min(cells)
@@ -95,7 +102,10 @@ def bind_reaction(values, parameters, mode_state, terrain) -> None:
     values["uReactionBias"] = bias
     values["uReactionForms"] = (reaction[0] * float(parameter(parameters, "shockwave_grid_terrain_growth")),
                                 float(parameter(parameters, "shockwave_grid_terrain_growth_shape")),
-                                reaction[0] * float(parameter(parameters, "shockwave_grid_terrain_indents")), 0.0)
+                                reaction[0] * float(parameter(parameters, "shockwave_grid_terrain_indents")),
+                                spire_glow_amount(parameters) if reaction[0] > 0.0 and mode_state.terrain_forms[2] > 0.0
+                                else 0.0)
+    values["uSpireGlowColor"] = tuple(rgba(parameter(parameters, "shockwave_grid_terrain_spire_glow_color")))
     values["uReactionDrives"] = tuple(mode_state.terrain_forms)
     # Growth Density as the site cell's scale (1 at the usual) and Growth Region (0 everywhere: no weighting).
     values["uGrowthPlace"] = (
@@ -216,4 +226,4 @@ def _rays_admitted(parameters):
 
 
 __all__ = ["basin_water_bank_band", "bind_celestial", "bind_reaction", "bind_wave", "shockwave_quality",
-           "water_lines_amount"]
+           "spire_glow_amount", "water_lines_amount"]

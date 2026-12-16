@@ -22,6 +22,8 @@ live count are never read (the shaders loop to ``uBarCount``, ``uBeatStarCount``
 from __future__ import annotations
 
 import math
+import struct
+import zlib
 from typing import Any
 
 #: The programs, in the order of a frame.
@@ -363,6 +365,37 @@ def shaft_reach(parameters) -> float:
     return float(max(0.0, min(1.0, ng._shaft_light(parameters, front, (0.0, 0.0, 0.0)).reach)))
 
 
+_GROUNDS: list = []
+#: The terrains whose marks are kept (newest first): one for each card drawing at once, and the last edits.
+_GROUNDS_KEPT = 4
+
+
+def _ground_mark(terrain) -> int:
+    """A terrain's cells, overlay and place as one number, worked out once for each (its bytes are compared by
+    identity: a brush stroke or another preset brings new ones)."""
+    data, delta, place = terrain["data"], terrain.get("delta"), (terrain.get("grid"), terrain.get("origin_rect"))
+    for entry in _GROUNDS:
+        if entry[0] is data and entry[1] is delta and entry[2] == place:
+            return entry[3]
+    mark = zlib.crc32(repr(place).encode("ascii"), zlib.crc32(delta or b"", zlib.crc32(data)))
+    _GROUNDS.insert(0, (data, delta, place, mark))
+    del _GROUNDS[_GROUNDS_KEPT:]
+    return mark
+
+
+def growth_ground(parameters, basin: dict) -> int:
+    """What Growth's sites settle on, as one number: the land, Growth Shape, Growth Density and Terrain Height (the
+    members the entries read). The core settles them again when it changes (``neon_growth_sites``); 0 while Growth
+    raises nothing, so turning it on is a change."""
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    amount, shape = basin["uReactionForms"][:2]
+    if not amount > 0.0:
+        return 0
+    settings = struct.pack("<3d", shape, basin["uGrowthPlace"][0], basin["uLand"][0])
+    return zlib.crc32(settings, _ground_mark(parameter(parameters, "shockwave_grid_terrain"))) & 0x7FFFFFFF or 1
+
+
 def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     """The frame's state members by program and the record's own fields: the events' std430 rows (at least one, as
     the renderer binds), the shaft light, and the skips (``drawn``: the content fades in and has an area;
@@ -386,6 +419,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
         "events": bytes(rows), "events_floats": len(rows) // 4, "drawn": drawn,
         "reflections": int(drawn and float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0
                            and terms["view"].eye[1] > 0.001),
+        "growth_ground": growth_ground(parameters, values["basin"]),
         **shaft}
     return members, fields
 

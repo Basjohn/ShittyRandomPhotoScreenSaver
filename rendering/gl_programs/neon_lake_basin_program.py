@@ -149,7 +149,8 @@ float basinPastGrid(vec2 uv) {
 }
 """
 
-_PROJECTION = _GRID_GLSL + f"""
+# The land past the authored grid, as constants and as ground.
+_FAR_LAND_GLSL = f"""
 const float SHOCKWAVE_DEPTH = {SHOCKWAVE_DEPTH:.6f};
 const float WATER_PEAK = {WATER_PEAK:.6f};
 const float LAND_CONTOUR_SPACING = 0.03; // Contour Lines: world depth between the range's wireframe rows
@@ -167,6 +168,9 @@ float basinFarHills(vec2 uv) {{
     return FAR_HILLS_LEVEL.x+FAR_HILLS_LEVEL.y*sin(FAR_HILLS_WAVE.x*uv.x+FAR_HILLS_WAVE.y*uv.y)
                                               *cos(FAR_HILLS_WAVE.z*uv.y-FAR_HILLS_WAVE.w*uv.x);
 }}
+"""
+
+_PROJECTION = _GRID_GLSL + _FAR_LAND_GLSL + f"""
 uniform mat4 uMatrix;
 uniform vec4 uField;
 // The shared framed physical camera (core.settings.framed_camera): eye and right/up/back world axes,
@@ -232,20 +236,14 @@ _SHORE_HEIGHT_GLSL = """
 #endif
 """
 
-_TERRAIN = _SHORE_HEIGHT_GLSL + REACTION_GLSL + """
+# The still ground: the stored cells, the land generated past them and a grown grid's overlay, as the basin, the
+# skyline and the entries that settle Growth's sites (``neon_growth_sites``) all read it.
+_GROUND_GLSL = """
 uniform sampler2D uTerrain;
 #ifndef NEON_LAKE_UNGROWN
 uniform sampler2D uTerrainDelta; // a grown grid's overlay (read only while basinGrown())
 #endif
 uniform int uTerrainSize;
-uniform vec2 uLand; // height, static detail
-uniform float uTime;
-uniform float uWaterDetail;
-uniform float uWaterBankBand;
-uniform int uPass; // 0 reflected land, 1 complete surface
-uniform int uMarks; // surface or unique displaced vertices
-uniform int uDepthOnly; // shared surface depth prepass for celestial transmission
-uniform float uPointPx;
 // The artist owns only 0..1. Continue that exact boundary into deterministic
 // land rather than indefinitely clamping a last row of hills (or water).
 // The origin's own cells, read as the grid's edge was before the grid grew past it: samples stop at the origin's
@@ -365,6 +363,19 @@ float basinCurve(vec2 uv) {
     return max(0.0,generated+overlay*sceneHeightfieldCurve(uTerrainDelta,uTerrainSize,edge));
 #endif
 }
+"""
+#: The ground alone, for a program that draws nothing (after ``HEIGHTFIELD_GLSL``).
+NEON_GROUND_GLSL = _GRID_GLSL + _FAR_LAND_GLSL + _GROUND_GLSL
+
+_TERRAIN = _SHORE_HEIGHT_GLSL + REACTION_GLSL + _GROUND_GLSL + """
+uniform vec2 uLand; // height, static detail
+uniform float uTime;
+uniform float uWaterDetail;
+uniform float uWaterBankBand;
+uniform int uPass; // 0 reflected land, 1 complete surface
+uniform int uMarks; // surface or unique displaced vertices
+uniform int uDepthOnly; // shared surface depth prepass for celestial transmission
+uniform float uPointPx;
 float basinDetailFade(vec2 uv) {
     // Detail and glow carry well out over the land toward the horizon before settling into its haze.
     return 1.0-smoothstep(1.2,4.5,basinOutside(uv));
@@ -395,6 +406,10 @@ float basinDistantDrop(vec2 uv) {
 }
 // Programs that read the distant land let the sky's horizon glow follow its real horizon (neon_celestial).
 #define BASIN_HAS_DISTANT_LAND 1
+const vec2 SPIRE_HIT = vec2(0.05, 0.85);
+// How far Growth raised the last land point asked for (Spire Glow's measure): 0 to 1 for the tallest spires, less for
+// mounds (they stand lower), and eased against Growth's own amount, so a low Growth still shows its glow.
+float basinRaised = 0.0;
 float basinLandHeight(vec2 uv,float base,float curved) {
     vec2 p=vec2((uv.x*2.0-1.0)*uHalfWidth,-uv.y*SHOCKWAVE_DEPTH);
     float height=curved*smoothstep(0.0,0.015,base)*uLand.x*(1.0+0.16*uLand.y*basinDetail(p));
@@ -413,6 +428,8 @@ float basinLandHeight(vec2 uv,float base,float curved) {
         if (growth>0.0 && uGrowthPlace.y>0.5)
             growth*=uGrowthPlace.y<1.5 ? smoothstep(GROWTH_FAR_LAND.x,GROWTH_FAR_LAND.y,basinOutside(uv))
                                        : reactionBiasAt(curved);
+        if (growth>0.0) basinRaised=land*growth/(GROWTH_HEIGHT.y*sqrt(uReactionForms.x));
+        else basinRaised=0.0;
         float change=uLand.x*(basinReaction(uv,curved,p,land)+land*growth);
         // Downward, the change eases onto the floor share instead of stopping at it: a hard stop creased the
         // land along the line where it was reached.
@@ -425,6 +442,12 @@ float basinLandHeight(vec2 uv,float base,float curved) {
     // rather than an exposed remote mesh edge or an infinitely flat plane.
     // The authored basin and its immediate continuation are untouched.
     return height-basinDistantDrop(uv);
+}
+// Spire Glow at the point ``basinLandHeight`` was last asked for: the amount, times the hit, times how far it rose.
+// Songs rest near a hit of 0.3 between kicks and peak at 0.45 to 0.75, so the hit's S-curve spans that range: dim
+// between kicks, bright on one, with the loudest alone at full. The height's share eases toward 1, never pinned.
+float basinSpireGlow() {
+    return uReactionForms.w*smoothstep(SPIRE_HIT.x,SPIRE_HIT.y,uReactionDrives.z)*(1.0-exp(-2.4*basinRaised));
 }
 float basinBankDistance(vec2 uv) {
     // Stored distances are in grid uv; the band and the result are in basin uv.
@@ -514,9 +537,11 @@ out float vEnergy;
 out float vCurvedBase;
 out vec3 vSurfaceNormal;
 out float vPointPx;
+out float vSpire;                        // Spire Glow at this point (0 = none)
 uniform int uSmoothGlass;
 void main() {
     vec3 world = basinSurface(aUv, vCrest, vEnergy, vCurvedBase);
+    vSpire = uReactionForms.w > 0.0 ? basinSpireGlow() : 0.0;   // of this point, before the normal's neighbours
     vSurfaceNormal=vec3(0.0,1.0,0.0);
     // Glass triangles and the direct land marks (whose brightness follows the relief) take the true normal.
     if (uPass==1 && uDepthOnly==0 && (uMarks==1 || uSmoothGlass==1)) {
@@ -570,9 +595,19 @@ vec3 basinSurfaceNormal(vec3 areaNormal) {
 }
 """
 
+# Spire Glow's light at full: the colour's cover on a raised face (low, and only toward the tip: the lines and points
+# carry the light), and what a face, a contour line, a mark and a ridge add to the bloom.
+_SPIRE_GLSL = """
+const float SPIRE_FACE = 0.34;
+const float SPIRE_FACE_LIGHT = 0.5;
+const float SPIRE_LINE_LIGHT = 1.8;
+const float SPIRE_MARK_LIGHT = 1.6;
+const float SPIRE_RIDGE_LIGHT = 1.4;
+"""
+
 NEON_FRAGMENT_SOURCE = (
     "#version 460 core\nlayout(location=0) out vec4 FragColor;\nlayout(location=1) out vec4 Emission;\n"
-    + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_WIRE_GLSL + _PROJECTION + HEIGHTFIELD_VOLUME_GLSL + SHOCKWAVE_WAVE_GLSL + _POSE + _TERRAIN + NEON_CELESTIAL_GLSL + _BODY_VISIBILITY + _SHORELINE_GLSL + _SURFACE_NORMAL_GLSL
+    + _SPIRE_GLSL + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_WIRE_GLSL + _PROJECTION + HEIGHTFIELD_VOLUME_GLSL + SHOCKWAVE_WAVE_GLSL + _POSE + _TERRAIN + NEON_CELESTIAL_GLSL + _BODY_VISIBILITY + _SHORELINE_GLSL + _SURFACE_NORMAL_GLSL
     + """
 in vec3 vWorld;
 in vec2 vUv;
@@ -581,6 +616,8 @@ in float vEnergy;
 in float vCurvedBase;
 in vec3 vSurfaceNormal;
 in float vPointPx;
+in float vSpire;
+uniform vec4 uSpireGlowColor;     // Spire Glow's colour; alpha scales it
 uniform vec4 uLineColor;
 uniform vec4 uCrestColor;
 uniform vec4 uWaterColor;
@@ -868,8 +905,13 @@ void main() {
         if (uPass==0) coverage*=uReflection*0.55*exp(-abs(vWorld.y)*1.5)*(1.0-0.6*uWaterShine)
                            *smoothstep(-0.5,0.6,sin(reflectionPlane.z*95.0+uTime*0.16));
         float alpha=coverage*pointColour.a*distanceFade*detailFade;
-        FragColor=vec4(min(palette*gain,vec3(1.0)),alpha);
-        Emission=sceneEmission(palette*gain*alpha*uGlow);
+        vec3 markLight=palette*gain;
+        // Spire Glow: a raised mark takes the chosen colour and adds its light.
+        float spire=vSpire>0.0 ? vSpire*uSpireGlowColor.a : 0.0;
+        if (spire>0.0) markLight=mix(markLight,uSpireGlowColor.rgb,min(spire,1.0));
+        FragColor=vec4(min(markLight,vec3(1.0)),alpha);
+        Emission=sceneEmission(markLight*alpha*uGlow);
+        if (spire>0.0) Emission+=sceneEmission(uSpireGlowColor.rgb*spire*alpha*SPIRE_MARK_LIGHT);
         return;
     }
     // The shore's cubic contour (curvedBase), the land lines' measures and every width are taken above.
@@ -1103,6 +1145,15 @@ void main() {
     vec3 shoreColour=mix(uLineColor.rgb,uCrestColor.rgb,clamp(0.5+0.45*sin(vWorld.x*3.0+vWorld.z*2.0),0.0,1.0));
     premult=premult*(1.0-shoreAlpha)+shoreColour*shoreAlpha;
     alpha=alpha*(1.0-shoreAlpha)+shoreAlpha;
+    // Spire Glow: the land Growth raised lights in the chosen colour on a hit, most at the tallest tips. The face is
+    // tinted under the lines, which take the colour themselves.
+    float spire=vSpire>0.0 && !water ? vSpire*uSpireGlowColor.a*(1.0-wetShore)*detailFade : 0.0;
+    float spireFace=0.0;
+    if (spire>0.0) {
+        spireFace=SPIRE_FACE*min(spire*sqrt(spire),1.0);
+        premult=premult*(1.0-spireFace)+uSpireGlowColor.rgb*spireFace;
+        alpha=alpha*(1.0-spireFace)+spireFace;
+    }
     // Contour Lines: the range drawn as a wireframe of rows across it (lines of constant depth draped over the
     // land, so every ridge and foothill shows its profile slice), a few pixels apart at least (they fade where
     // they would crowd), in the palette leaning toward the ridge colour and brightening with the spectrum's
@@ -1114,9 +1165,11 @@ void main() {
                       *basinContourRegion(vUv,base);
         float contourAlpha=clamp(contour*uContourLines*0.7*(0.75+1.1*vEnergy),0.0,1.0)*dry;
         vec3 contourColour=mix(uLineColor.rgb,palette,0.3+0.4*smoothstep(0.4,0.9,base));
+        if (spire>0.0) contourColour=mix(contourColour,uSpireGlowColor.rgb,min(spire,1.0));
         premult=premult*(1.0-contourAlpha)+contourColour*contourAlpha;
         alpha=alpha*(1.0-contourAlpha)+contourAlpha;
         landLineGlow=contourColour*contourAlpha*0.9;
+        if (spire>0.0) landLineGlow+=uSpireGlowColor.rgb*contourAlpha*spire*SPIRE_LINE_LIGHT;
     }
     // Shore Glow: light along the actual visible shoreline, spreading over the water (a short lip up the
     // dry bank), in screen pixels so near and distant shores glow alike. It only ever adds to the shoreline.
@@ -1163,6 +1216,7 @@ void main() {
                            +fill*fillAlpha*glassWeight*0.12+shineEmission*fillAlpha
                            +edgeColour*edgeGlow*1.2+glintColour*glintLight*1.4+landLineGlow+reactLight)
                            *uGlow*distanceFade*detailFade);
+    if (spire>0.0) Emission+=sceneEmission(uSpireGlowColor.rgb*spireFace*SPIRE_FACE_LIGHT*distanceFade);
 }
 """
 )
@@ -1181,6 +1235,7 @@ out float vContourFade;
 out float vTerrainBase;
 out float vRidgeVary;
 out float vRidgeNear;
+out float vSpire;
 uniform float uOutlineLiftNdc; // physical-pixel lift, supplied by renderer viewport
 uniform float uHorizonThickness;
 vec3 basinSkylinePoint(vec2 uv) {
@@ -1196,6 +1251,7 @@ void main() {
     vec3 world=vec3((aUv.x*2.0-1.0)*uHalfWidth,
                     sceneHeightfieldWater(base) ? -basinDistantDrop(aUv) : basinLandHeight(aUv,base,smoothed),
                     -aUv.y*SHOCKWAVE_DEPTH);
+    vSpire=uReactionForms.w>0.0 ? basinSpireGlow() : 0.0;
     vec4 clip=basinClip(world);
     // Near ridges draw thicker with Depth Scale, like the marks on the same land.
     float growth=basinDepthGrowth(clip.w);
@@ -1253,13 +1309,15 @@ void main() {
 )
 NEON_SKYLINE_FRAGMENT_SOURCE = (
     "#version 460 core\nlayout(location=0) out vec4 FragColor;\nlayout(location=1) out vec4 Emission;\n"
-    + HEIGHTFIELD_GLSL
+    + HEIGHTFIELD_GLSL + _SPIRE_GLSL
     + """
 in vec2 vUv;
 in float vContourFade;
 in float vTerrainBase;
 in float vRidgeVary;
 in float vRidgeNear;
+in float vSpire;
+uniform vec4 uSpireGlowColor;
 uniform sampler2D uTerrain;
 uniform int uTerrainSize;
 uniform vec4 uCrestColor;
@@ -1276,9 +1334,12 @@ void main() {
     // Broad near ridges breathe with the midband half as much: their wide glow pumping read as busy foreground.
     float midband=clamp(uMidband,0.0,1.0)*(1.0-0.5*vRidgeNear);
     vec3 colour=min(uCrestColor.rgb*(0.78+0.16*midband),vec3(1.0));
+    float spire=vSpire>0.0 ? vSpire*uSpireGlowColor.a : 0.0;
+    if (spire>0.0) colour=mix(colour,uSpireGlowColor.rgb,min(spire,1.0));
     FragColor=vec4(colour,alpha);
     // The ridges' glow swells with the music's midband (smoothed upstream, so it breathes rather than flickers).
     vec3 emission=colour*alpha*(0.45+0.4*uGlow)*(1.0+0.9*midband);
+    if (spire>0.0) emission+=uSpireGlowColor.rgb*spire*alpha*SPIRE_RIDGE_LIGHT;
     Emission=vec4(emission,dot(emission,vec3(0.2126,0.7152,0.0722)));
 }
 """
@@ -1463,14 +1524,14 @@ void main() {
 # held them and packs them for each draw.
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
-NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT = 4, 5
-NEON_SAMPLERS = {"uTerrain": NEON_HEIGHT_UNIT, "uTerrainDelta": NEON_OVERLAY_UNIT}
+NEON_HEIGHT_UNIT, NEON_OVERLAY_UNIT, NEON_GROWTH_UNIT = 4, 5, 6
+NEON_SAMPLERS = {"uTerrain": NEON_HEIGHT_UNIT, "uTerrainDelta": NEON_OVERLAY_UNIT, "uGrowthSites": NEON_GROWTH_UNIT}
 # What a uniform declared with an initialiser read before any draw set it.
 NEON_DEFAULTS = {"uTerrainGrid": (0.0, 0.0, 1.0), "uTerrainOrigin": (0.0, 0.0, 1.0, 1.0), "uWaterLines": (1.0, 1.0)}
 _INITIALISED = re.compile(r"^([ \t]*uniform[ \t]+\w+[ \t]+(\w+))[ \t]*=[^;\n]*;", re.M)
 
 
-def _without_initialisers(source: str) -> str:
+def without_initialisers(source: str) -> str:
     """``source`` with each ``uniform T name = value;`` declared as ``uniform T name;`` (its value in
     ``NEON_DEFAULTS``; an initialised uniform missing there is an error, so no default is lost silently)."""
     unknown = sorted({match.group(2) for match in _INITIALISED.finditer(source)} - set(NEON_DEFAULTS))
@@ -1486,13 +1547,13 @@ def _without_initialisers(source: str) -> str:
 # (``tests/test_neon_lake_reaction.py``, ``tools/visualizer_replay/neon_lake_music_response.py``); the product and the
 # native core draw the converted ``NEON_BASIN_*`` texts.
 NEON_BASIN_VERTEX_SOURCE, (NEON_BASIN_FRAGMENT_SOURCE,), NEON_BLOCK = portable_program(
-    _without_initialisers(NEON_VERTEX_SOURCE), (_without_initialisers(NEON_FRAGMENT_SOURCE),), block="NeonBasin",
+    without_initialisers(NEON_VERTEX_SOURCE), (without_initialisers(NEON_FRAGMENT_SOURCE),), block="NeonBasin",
     samplers=NEON_SAMPLERS)
 NEON_SKYLINE_VERTEX_SOURCE, (NEON_SKYLINE_FRAGMENT_SOURCE,), NEON_SKYLINE_BLOCK = portable_program(
-    _without_initialisers(NEON_SKYLINE_VERTEX_SOURCE), (_without_initialisers(NEON_SKYLINE_FRAGMENT_SOURCE),),
+    without_initialisers(NEON_SKYLINE_VERTEX_SOURCE), (without_initialisers(NEON_SKYLINE_FRAGMENT_SOURCE),),
     block="NeonSkyline", samplers=NEON_SAMPLERS)
 NEON_SKY_VERTEX_SOURCE, (NEON_SKY_FRAGMENT_SOURCE,), NEON_SKY_BLOCK = portable_program(
-    _without_initialisers(NEON_SKY_VERTEX_SOURCE), (_without_initialisers(NEON_SKY_FRAGMENT_SOURCE),),
+    without_initialisers(NEON_SKY_VERTEX_SOURCE), (without_initialisers(NEON_SKY_FRAGMENT_SOURCE),),
     block="NeonSky", samplers=NEON_SAMPLERS)
 
 _PROGRAM_SOURCES = {"basin": (NEON_BASIN_VERTEX_SOURCE, NEON_BASIN_FRAGMENT_SOURCE),
@@ -1501,7 +1562,7 @@ _PROGRAM_SOURCES = {"basin": (NEON_BASIN_VERTEX_SOURCE, NEON_BASIN_FRAGMENT_SOUR
 _UNGROWN_SUFFIX = " ungrown"
 
 
-def _ungrown(source: str) -> str:
+def ungrown_source(source: str) -> str:
     version, newline, rest = source.partition("\n")
     return version + newline + "#define NEON_LAKE_UNGROWN\n" + rest
 
@@ -1511,7 +1572,7 @@ def _ungrown_sources(name: str) -> tuple[str, str]:
     # Derived on demand from the listed sources, never held as module-level shader text: the Vulkan readiness scan
     # sees only the two basin sources it already lists, which these convert with at the port.
     vertex, fragment = _PROGRAM_SOURCES[name]
-    return _ungrown(vertex), _ungrown(fragment)
+    return ungrown_source(vertex), ungrown_source(fragment)
 
 
 def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
@@ -1527,4 +1588,5 @@ __all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_
            "NEON_BASIN_VERTEX_SOURCE", "NEON_BASIN_FRAGMENT_SOURCE",
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
-           "NEON_SAMPLERS", "neon_program"]
+           "NEON_GROUND_GLSL", "NEON_GROWTH_UNIT", "NEON_SAMPLERS", "neon_program", "ungrown_source",
+           "without_initialisers"]
