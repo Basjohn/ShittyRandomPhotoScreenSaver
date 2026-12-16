@@ -83,6 +83,7 @@ class CompiledWaveformSettings:
             beads=BeadControls(str(read('bead_path')),float(read('bead_size')),float(read('bead_speed')),
                                float(read('bead_speed_reactivity')),int(read('bead_echoes')),
                                float(read('bead_echo_spacing')),bool(read('bead_idle')),
+                               float(read('bead_idle_speed')),
                                float(read('bead_breathing_amount')) if read('bead_breathing') else 0.)
                   if read('bead_enabled') else None)
 

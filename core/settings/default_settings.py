@@ -1000,6 +1000,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'waveform_ribbon_bead_echoes': 0,
                                     'waveform_ribbon_bead_echo_spacing': 1.6,
                                     'waveform_ribbon_bead_idle': True,
+                                    'waveform_ribbon_bead_idle_speed': 3.6,
                                     'waveform_ribbon_breathing': 0.7,
                                     'waveform_ribbon_kick_accent': 0.7,
                                     'waveform_ribbon_audio_block_size': 256,

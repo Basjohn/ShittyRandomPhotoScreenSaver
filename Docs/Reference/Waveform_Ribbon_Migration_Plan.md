@@ -489,22 +489,38 @@ The Studio shows the Stream bucket's rows in its Flow group (one entry in the ad
 Small glass spheres that run down the ribbons (operator, 16 Dec).
 - **Bead** toggle, then: Travels On (Shuffle, W1 to W4, All), Size, Breathing with its Intensity, Clarity, Match
   Waveform Colour or a Bead Colour, Match Glow To Bead or a Glow Colour, Glow Intensity, Glow Reactivity, Speed, Speed
-  Reactivity, Echo Count (0 to 12), Echo Spacing, Bead While Idle. Its rows show only while they apply (`when`).
+  Reactivity, Echo Count (0 to 12), Echo Spacing, Bead While Idle with its Idle Speed. Its rows show only while they
+  apply (`when`).
 - **Motion** (`core/waveform_ribbon_beads.py`, stepped by `WaveformDynamics` on the sole logical clock): a bead keeps a
   place on the history axis, so Travel Direction mirrors it with the ribbons. It is carried with the cloth and runs
   ahead along its ribbon's own curve by arc length, so its pace is even over steep waves and it never slips back. Echoes
   sit at equal arc lengths behind it; a longer train shrinks more gently, so its last echo stays about a third of the
   bead. A pass starts and ends out of sight, and while idle it does not wait for the echoes nobody sees; another ribbon,
   the switch and idling fade. Echo Spacing starts at `MIN_SPACING` (1.3 diameters), the least that keeps two beads apart
-  at their fullest breath.
+  at their fullest breath at 100 % Breathing Intensity. Above 100 % that least distance grows as the fullest bead does
+  (1.43 at 150 %): with the intensity, never with the breath, so the train does not pump. The slider and saved values
+  stay as they are. The distance is along the ribbon: on a strongly cambered, turning sheet `standing` can bring two
+  drawn beads together for a moment, at either intensity (under 0.6 % of neighbours, recorded music).
+- **Idle Speed** (operator, 16 Dec: "we generally want a very different speed") is the idle bead's own speed, 0.1 to 20
+  world units a second on top of the stream, and Speed is a playing bead's. The bead eases from one to the other as it
+  wakes or falls asleep, so neither jumps. With Bead While Idle off there is no idle bead: one that fades out in silence
+  keeps Speed until it is gone, and Idle Speed is neither read nor shown. The switch itself fades too, also in silence.
+- **Known and left:** in a view wider than about 33 world units either side, where a ribbon's history ends in sight, a
+  fast bead loses most of its light in one tick at that end.
+- **Speed Reactivity** goes to 3.0 (operator, 16 Dec: "increase the bead travel speed reactivity clamp by 50%"). Only
+  the slider limits it. The bead runs 1 + 2.5 x reactivity x level times as fast, and the level's shares keep it under
+  0.88, so loud music never pins it: at 3.0 the loudest moments run about seven times as fast. At Speed 20 and 3.0 a
+  full level moves it 1.5 world units a tick: it is still in the view for about 30 ticks a pass, its echoes keep their
+  distance and Shuffle passes on. It only looks a little dimmer, as a pass fades in over time.
 - **It never leaves the waveform** (operator: "must not escape the waveform, generally travel the center"): `standing`
   puts it in the middle of the band its cambered sheet shows the camera and eases its size under that band, at any Size
   and breath. The floor lifts it as it lifts the ribbon.
 - **Reactivity** is a function of the current level on the fixed real-music scale, with a fast attack and a slow decay
   for glow and speed. **Breathing** is Extruded Bubble's: `widgets/spotify_visualizer/large_body_breathing.py` owns the
   one follower both modes run, the Bead's at Extruded Bubble's Preset 1 values of 16 Dec (Breathing .3/.6, Sustained .6,
-  Smoothing .55, Decay .8). Full intensity is 75 % to 125 % of Size, the bubbles' nominal size at 100 %; nine recorded
-  songs swing between about 80 % and 117 %.
+  Smoothing .55, Decay .8). Breathing Intensity goes to 150 % (`MOST_BREATHING`, operator 16 Dec): 100 % swings
+  between 75 % and 125 % of Size, the bubbles' nominal size at 100 %, and 150 % between 62.5 % and 137.5 %. At
+  100 % nine recorded songs swing between about 80 % and 117 %.
 - **Look** (`rendering/gl_programs/waveform_beads.py`, native only): a sphere traced on one quad with its own depth,
   after the floor and before the ribbons, so its ribbon runs into it and out again. Its glass bends a small live picture
   of the ribbons (`ribbon_behind`, a third of the card's size), not the floor's planar reflection, whose low camera
@@ -516,7 +532,8 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
 - **Before it:** `b94282876` (operator: "so if beads has any problems it can be reverted or checked against its older
   version"); every Bead commit says "Waveform's Bead" in its title.
 - **Evidence:** `visualizers/waveform_ribbon/bead/20261216_showcase` (a clip on recorded music, rendered by
-  `tools/release_media.py`), `display/d1_run/20261216_bead_settings` (the saver and Settings on a private desktop).
+  `tools/release_media.py`), `display/d1_run/20261216_bead_settings` (the saver and Settings on a private desktop),
+  `visualizers/waveform_ribbon/20261216_bead_adjustments` (Breathing at 100 % beside 150 %, Idle Speed 1 and 8).
 - **Cost** (RTX at 2.8 GHz, recorded music, 16 Dec): on costs 0.04 ms of GPU time a frame at card size and at 4K on
   Vulkan, the same for one bead as for 52; a logical tick of 1.5 ms gains 0.35 ms for one ribbon and 0.9 ms for four,
   whatever the echo count. Off draws nothing and is pixel-identical to the version before it (`b94282876`).

@@ -35,6 +35,7 @@
         "waveform_ribbon_bead_glow_match": true,
         "waveform_ribbon_bead_glow_reactivity": 1.0,
         "waveform_ribbon_bead_idle": true,
+        "waveform_ribbon_bead_idle_speed": 3.6,
         "waveform_ribbon_bead_match_colour": true,
         "waveform_ribbon_bead_path": "Shuffle",
         "waveform_ribbon_bead_size": 0.45,

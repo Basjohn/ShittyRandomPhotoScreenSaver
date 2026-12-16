@@ -1,8 +1,8 @@
 """Waveform's Bead (operator, 16 Dec): the motion owner (``core.waveform_ribbon_beads``) on the mode's logical clock.
 
 Behaviour, on the frozen test settings and seeded music: the cloth is untouched, a bead runs downstream on the cloth it
-is drawn with, the path picks its ribbon, echoes follow evenly and shrink, music quickens and brightens it at once and
-lets go slowly, silence leaves one small bead or none, it breathes as Extruded Bubble's large bubbles do, it never
+is drawn with, the path picks its ribbon, echoes follow evenly, shrink and never touch, music quickens and brightens
+it at once and lets go slowly, silence leaves one small bead at its own speed or none, it breathes as Extruded Bubble's large bubbles do, it never
 leaves the waveform, and nothing pops inside the view.
 """
 from __future__ import annotations
@@ -13,7 +13,9 @@ import numpy as np
 import pytest
 
 from core.ribbon_packet import KNOT_ROWS
-from core.waveform_ribbon_beads import BREATH, BeadControls, MAX_ECHOES, PATHS, PAYLOAD_BYTES, STRIDE, standing
+from core.settings.visualizer_mode_settings import require_mode_settings
+from core.waveform_ribbon_beads import (
+    BREATH, BeadControls, MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS, PAYLOAD_BYTES, STRIDE, standing)
 from core.waveform_ribbon_dynamics import WaveformDynamics
 from tests.test_waveform_stream import _compiled, _inputs
 
@@ -66,6 +68,24 @@ def _ribbon_of(snapshot, record):
     return int(np.argmin(gaps)), min(gaps)
 
 
+def _along(cloth):
+    """The arc length at each of a ribbon's knots."""
+    return np.concatenate(((0.,), np.cumsum(np.linalg.norm(np.diff(cloth, axis=0), axis=1))))
+
+
+def _ahead(shots):
+    """How fast W1's bead ran along its ribbon ahead of the cloth, tick by tick, inside the view."""
+    speeds = []
+    for a, b in zip(shots, shots[1:]):
+        first, second = _records(a), _records(b)
+        if len(first) and len(second) and second[0, 0] < first[0, 0] and abs(first[0, 0]) < 10.:
+            cloth = _cloth(b, 0)
+            carried = first[0, 0] + a.travel - b.travel
+            was, now = np.interp((carried, second[0, 0]), cloth[:, 0], _along(cloth))
+            speeds.append((was - now) * 90.)
+    return speeds
+
+
 def test_switched_off_publishes_no_beads_and_the_cloth_never_changes():
     off, model = _play(None)
     on, _ = _play(BeadControls('All', echoes=MAX_ECHOES))
@@ -105,10 +125,11 @@ def _band(record, camber):
     return heights.min(), heights.max()
 
 
+@pytest.mark.parametrize('amount', (1., MOST_BREATHING))
 @pytest.mark.parametrize('camber', (0., .35, 1.))
-def test_the_largest_bead_at_its_fullest_breath_stays_inside_the_waveform(camber):
+def test_the_largest_bead_at_its_fullest_breath_stays_inside_the_waveform(camber, amount):
     """Operator, 16 Dec: beads "must not escape the waveform, generally travel the center of the waveform"."""
-    beads = BeadControls('All', size=1.5, echoes=MAX_ECHOES, breathing=1.)
+    beads = BeadControls('All', size=1.5, echoes=MAX_ECHOES, breathing=amount)
     shots, _ = _play(beads, [dict(step, breath=1.) for step in _inputs()])
     checked = held_back = 0
     for shot in shots[::5]:
@@ -136,6 +157,10 @@ def test_breathing_swings_the_size_by_its_intensity_and_not_at_all_when_off():
     assert radius(0., 1.) / steady == pytest.approx(1. - BREATH, rel=.02)
     assert radius(1., 1.) / steady == pytest.approx(1. + BREATH, rel=.02)
     assert radius(1., .4) / steady == pytest.approx(1. + .4 * BREATH, rel=.02)
+    assert MOST_BREATHING > 1.
+    for amount in (MOST_BREATHING, 2. * MOST_BREATHING):             # wider than 100 %, and never past its limit
+        assert radius(0., amount) / steady == pytest.approx(1. - MOST_BREATHING * BREATH, rel=.02)
+        assert radius(1., amount) / steady == pytest.approx(1. + MOST_BREATHING * BREATH, rel=.02)
     assert .74 < 1. - BREATH < 1. + BREATH < 1.26                    # "75%-125% size difference potential"
 
 
@@ -187,9 +212,10 @@ def test_the_breath_is_extruded_bubbles_own():
 def test_the_settings_reach_the_bead():
     off = _compiled().controls.beads
     on = _compiled(bead_enabled=True, bead_path='W3', bead_size=.8, bead_echoes=4, bead_echo_spacing=2.5,
-                   bead_idle=False, bead_speed=9., bead_speed_reactivity=1.5, bead_breathing_amount=.6).controls.beads
+                   bead_idle=False, bead_idle_speed=2., bead_speed=9., bead_speed_reactivity=1.5,
+                   bead_breathing_amount=.6).controls.beads
     assert off is None
-    assert on == BeadControls('W3', .8, 9., 1.5, 4, 2.5, False, 0.)  # an intensity alone does not breathe
+    assert on == BeadControls('W3', .8, 9., 1.5, 4, 2.5, False, 2., 0.)  # an intensity alone does not breathe
     assert _compiled(bead_enabled=True, bead_breathing=True, bead_breathing_amount=.6).controls.beads.breathing == .6
 
 
@@ -251,11 +277,55 @@ def test_echoes_follow_at_even_distances_each_smaller_and_dimmer(echoes):
     shot = full[len(full) // 2]
     records = _records(shot)
     cloth = _cloth(shot, 0)
-    length = np.concatenate(((0.,), np.cumsum(np.linalg.norm(np.diff(cloth, axis=0), axis=1))))
-    along = np.interp(records[:, 0], cloth[:, 0], length)
+    along = np.interp(records[:, 0], cloth[:, 0], _along(cloth))
     assert np.allclose(np.diff(along), beads.echo_spacing * beads.size, atol=.02)     # behind it, evenly along the cloth
     assert (np.diff(records[:, 3]) < 0.).all() and (np.diff(records[:, 9]) < 0.).all()
     assert (records[:, 3] > .25 * records[0, 3]).all()                                # the last one still reads
+
+
+def _clearance(amount):
+    """The nearest two neighbours of the longest, closest train come along the ribbon at its fullest breath, in sums of
+    their radii: 1 is touching."""
+    beads = BeadControls('W1', echoes=MAX_ECHOES, echo_spacing=MIN_SPACING, breathing=amount)
+    shots, _ = _play(beads, [dict(step, breath=1., presence=1.) for step in _inputs()])
+    nearest = []
+    for shot in shots:
+        records = _records(shot).astype(float)
+        if len(records) > 1:
+            cloth = _cloth(shot, 0)
+            gaps = np.diff(np.interp(records[:, 0], cloth[:, 0], _along(cloth)))
+            nearest.append((gaps / (records[1:, 3] + records[:-1, 3])).min())
+    assert len(nearest) > 300
+    return min(nearest)
+
+
+def test_two_beads_never_touch_even_at_the_fullest_breath(monkeypatch):
+    import core.waveform_ribbon_beads as owner
+    at_full = _clearance(1.)
+    assert at_full > 1. and _clearance(MOST_BREATHING) == pytest.approx(at_full, abs=.02)
+    # Negative control: the widest breath on the spacing that only holds for 100 %.
+    monkeypatch.setattr(owner, 'least_spacing', lambda breathing: MIN_SPACING)
+    assert _clearance(MOST_BREATHING) < 1.
+
+
+@pytest.mark.parametrize('amount', (0., 1., MOST_BREATHING))
+def test_the_echoes_keep_their_distance_while_the_bead_breathes(amount):
+    """The least distance follows the intensity, never the breath, and up to 100 % it is the slider's own."""
+    def distances(breath):
+        beads = BeadControls('W1', echoes=4, echo_spacing=MIN_SPACING, breathing=amount)
+        shots, _ = _play(beads, [dict(LOUD, breath=breath(tick)) for tick in range(900)])
+        found = []
+        for shot in shots[200:]:
+            records = _records(shot)
+            if len(records) == 5 and abs(records[:, 0]).max() < 12.:
+                cloth = _cloth(shot, 0)
+                found.extend(np.diff(np.interp(records[:, 0], cloth[:, 0], _along(cloth))) / beads.size)
+        assert len(found) > 100
+        return found
+    still, pumping = distances(lambda tick: .5), distances(lambda tick: float(tick // 30 % 2))
+    assert max(still + pumping) - min(still + pumping) < .06
+    least = float(np.median(still))
+    assert least == pytest.approx(MIN_SPACING, abs=.02) if amount <= 1. else least > MIN_SPACING + .02
 
 
 def test_music_quickens_and_brightens_the_bead_at_once_and_lets_go_slowly():
@@ -283,17 +353,129 @@ def test_speed_reactivity_is_the_only_thing_that_makes_music_hurry_the_bead(reac
 
     def pace(level):
         shots, _ = _play(beads, _steady(level, 30.), flow_speed=2.)
-        ahead = []
-        for a, b in zip(shots[900:], shots[901:]):
-            first, second = _records(a), _records(b)
-            if len(first) and len(second) and second[0, 0] < first[0, 0] and abs(first[0, 0]) < 10.:
-                cloth = _cloth(b, 0)
-                length = np.concatenate(((0.,), np.cumsum(np.linalg.norm(np.diff(cloth, axis=0), axis=1))))
-                carried = first[0, 0] + a.travel - b.travel
-                ahead.append((np.interp(carried, cloth[:, 0], length) - np.interp(second[0, 0], cloth[:, 0], length)) * 90.)
-        return float(np.median(ahead))
+        return float(np.median(_ahead(shots[900:])))
     quiet, loud = pace(dict(bands=(.1, .1, .1), intensity=.1, presence=1.)), pace(LOUD)
     assert loud == pytest.approx(quiet, rel=.05) if reactivity == 0. else loud > 1.3 * quiet
+
+
+def test_an_idle_bead_runs_at_idle_speed_and_a_playing_one_at_speed():
+    def pace(level, speed, idle_speed):
+        beads = BeadControls('W1', speed=speed, idle_speed=idle_speed, speed_reactivity=0.)
+        return float(np.median(_ahead(_play(beads, _steady(level, 30.))[0][900:])))
+    for speed, idle_speed in ((3., 8.), (12., 1.)):
+        assert pace(SILENT, speed, idle_speed) == pytest.approx(idle_speed, rel=.05)
+        assert pace(LOUD, speed, idle_speed) == pytest.approx(speed, rel=.05)
+
+
+def test_a_bead_eases_between_its_two_speeds_and_takes_a_new_one_live():
+    """Music starts and stops while the bead is in the view: its speed crosses from one to the other, never at once."""
+    slow, fast = .5, 3.
+    beads = BeadControls('W1', speed=fast, idle_speed=slow, speed_reactivity=0.)
+    crossings = {'up': 0, 'down': 0}
+    _shots, model = _play(beads, _steady(SILENT, 8.), flow_speed=1.)
+    for _ in range(8):
+        for way, level, seconds in (('up', LOUD, 1.5), ('down', SILENT, 3.)):
+            shots, model = _play(beads, _steady(level, seconds), model=model, flow_speed=1.)
+            speeds = np.asarray(_ahead(shots))
+            if len(speeds) < len(shots) - 1:
+                continue                                             # it left the view meanwhile
+            assert abs(np.diff(speeds)).max() < .08 * (fast - slow)
+            assert (speeds[-1] - speeds[0]) * (1. if way == 'up' else -1.) > .6 * (fast - slow)
+            crossings[way] += 1
+    assert all(crossings.values())
+    live, _ = _play(replace(beads, idle_speed=5.), _steady(SILENT, 30.), model=model)
+    assert np.median(_ahead(live)) == pytest.approx(5., rel=.05)     # the same bead, from the next tick on
+
+
+def test_a_bead_that_fades_out_in_silence_keeps_its_speed():
+    """Bead While Idle off: there is no idle bead, so nothing reads Idle Speed."""
+    def fading(idle_speed):
+        beads = BeadControls('W1', speed=3., idle_speed=idle_speed, speed_reactivity=0., idle=False)
+        shots, model = _play(beads, _steady(LOUD, 5.))
+        for _ in range(200):
+            if len(_records(shots[-1])) and 4. < _records(shots[-1])[0, 0] < 9.:
+                return _play(beads, _steady(SILENT, 12.), model=model)[0]
+            shots, model = _play(beads, _steady(LOUD, .1), model=model)
+        raise AssertionError('the bead never came into the view')
+    slow, fast = fading(.1), fading(20.)
+    assert [shot.beads for shot in slow] == [shot.beads for shot in fast]
+    assert len(_records(slow[0])) and not len(_records(slow[-1]))
+    speeds = _ahead(slow)
+    assert len(speeds) > 60 and speeds == pytest.approx([3.] * len(speeds), rel=.05)
+
+
+def test_bead_while_idle_fades_when_it_is_switched_in_silence():
+    beads = BeadControls('W1', idle=True)
+
+    def light(shot):
+        return max((float(record[7]) for record in _records(shot)), default=0.)
+    shots, model = _play(beads, _steady(SILENT, 40.))
+    last, full = light(shots[-1]), max(map(light, shots))
+    for idle in (False, True):
+        shots, model = _play(replace(beads, idle=idle), _steady(SILENT, 1.2), model=model)
+        lights = [last, *map(light, shots)]
+        assert max(abs(b - a) for a, b in zip(lights, lights[1:])) < .1 * full
+        assert lights[-1] > .9 * full if idle else lights[-1] < .02
+        last = lights[-1]
+
+
+def test_the_whole_of_speed_reactivity_reaches_the_motion():
+    """Nothing on the way flattens its upper end: at one level the gain grows with the setting, up to the slider's top.
+    Without music it does nothing."""
+    top = require_mode_settings('waveform_ribbon').control('waveform_ribbon_bead_speed_reactivity').high
+    assert _compiled(bead_enabled=True, bead_speed_reactivity=top).controls.beads.speed_reactivity == top
+
+    def pace(level, reactivity):
+        beads = BeadControls('W1', speed=3., idle_speed=3., speed_reactivity=reactivity)
+        return float(np.median(_ahead(_play(beads, _steady(level, 25.))[0][900:])))
+    steady, most, lower = (pace(LOUD, reactivity) for reactivity in (0., top, top * 2. / 3.))
+    assert most > lower > steady
+    assert (most - steady) / (lower - steady) == pytest.approx(1.5, rel=.05)
+    assert pace(SILENT, top) == pytest.approx(3., rel=.05)
+
+
+def test_the_fastest_bead_there_is_still_makes_whole_passes():
+    """Speed and Speed Reactivity at their tops and the loudest music: every pass crosses the view in steps far smaller
+    than it, the echoes keep their distance, and Shuffle goes on to another ribbon each time."""
+    spec = require_mode_settings('waveform_ribbon')
+    speed, reactivity = (spec.control('waveform_ribbon_bead_' + key).high for key in ('speed', 'speed_reactivity'))
+    beads = BeadControls('Shuffle', speed=speed, speed_reactivity=reactivity, echoes=5)
+    controls = _controls(beads, count=4)
+    model, passes, last, trains = WaveformDynamics(controls), [], None, 0
+    for tick in range(20 * 90):
+        shot = model.advance(TICK, **LOUD, hit=1. if tick % 36 == 0 else 0., controls=controls, view_span=VIEW)
+        owner = model._beads
+        if owner is None or owner.slots[0] is None:
+            continue
+        ribbon, x = owner.slots[0][:2]
+        if last is None or owner.serial != last:
+            passes.append((ribbon, []))
+            last = owner.serial
+        if abs(x) < VIEW[1]:
+            passes[-1][1].append(x)
+        records = _records(shot)
+        if len(records) == 6 and abs(records[:, 0]).max() < 12.:
+            cloth = _cloth(shot, ribbon)
+            along = np.interp(records[:, 0], cloth[:, 0], _along(cloth))
+            assert np.allclose(np.diff(along), beads.echo_spacing * beads.size, atol=.02)
+            trains += 1
+    whole = passes[1:-1]
+    assert len(whole) > 10 and trains > 50
+    assert all(a != b for (a, _), (b, _) in zip(whole, whole[1:]))
+    for _ribbon, places in whole:
+        steps = -np.diff(places)
+        assert len(places) > 10 and steps.min() > 0. and steps.max() < .1 * (VIEW[1] - VIEW[0])
+
+
+def test_the_spec_offers_idle_speed_under_bead_while_idle_and_the_motions_own_breathing_limit():
+    spec = require_mode_settings('waveform_ribbon')
+    prefix = 'waveform_ribbon_bead_'
+    idle, speed, own = (spec.control(prefix + key) for key in ('idle', 'speed', 'idle_speed'))
+    keys = [control.key for control in spec.controls]
+    assert keys.index(own.key) == keys.index(idle.key) + 1 and own.bucket == idle.bucket
+    assert set(own.when) == {(prefix + 'enabled', True), (idle.key, True)}
+    assert own.low < speed.low and own.high >= speed.high
+    assert spec.control(prefix + 'breathing_amount').high == MOST_BREATHING
 
 
 def test_silence_leaves_one_small_bead_or_none():
@@ -311,7 +493,7 @@ def test_silence_leaves_one_small_bead_or_none():
 
 def test_an_idle_bead_does_not_wait_for_the_echoes_nobody_sees():
     """The longest train there is, in silence: the lone bead is back soon after it leaves."""
-    beads = BeadControls('W1', size=1.5, speed=8., echoes=MAX_ECHOES, echo_spacing=5.)
+    beads = BeadControls('W1', size=1.5, idle_speed=5., echoes=MAX_ECHOES, echo_spacing=5.)
     shots, model = _play(beads, _steady(SILENT, 60.))
     seen = [bool(len(_records(shot))) for shot in shots]
     gaps = ''.join('x' if visible else '.' for visible in seen[seen.index(True):]).split('x')
@@ -390,6 +572,6 @@ def test_the_bead_survives_the_studios_exact_step_state():
 
 def test_controls_refuse_what_the_settings_cannot_hold():
     for wrong in (dict(path='W5'), dict(echoes=MAX_ECHOES + 1), dict(echoes=1.5), dict(size=0.), dict(speed=float('nan')),
-                  dict(speed_reactivity=-1.)):
+                  dict(speed_reactivity=-1.), dict(idle_speed=-1.)):
         with pytest.raises(ValueError):
             BeadControls(**wrong)
