@@ -125,8 +125,8 @@ def main() -> int:
         elif route == "terminal_barrier_timeout":
             engine.stop(exit_app=True, reason="cli_exit_after")
         elif route == "settings_teardown_failed":
-            # The stop-and-restart route's teardown (kept for Diagnostic builds, restricted desktops and a display
-            # not yet initialized): on the interactive desktop a Settings request takes the session route instead.
+            # The stop-and-restart route's teardown (kept for a display not yet initialized): a running saver's
+            # Settings request takes the session route instead.
             from engine import settings_session
             settings_session.use_session_route = lambda _engine: False
             engine_handlers.on_settings_requested(engine)

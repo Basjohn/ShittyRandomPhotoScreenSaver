@@ -1,6 +1,8 @@
 """Focused ownership regressions for ImageWorker shared-memory transfers."""
 from __future__ import annotations
 
+import logging
+import threading
 import uuid
 from queue import Empty as QueueEmpty
 from types import SimpleNamespace
@@ -18,7 +20,7 @@ from core.process.shared_memory_transport import (
 from core.process.supervisor import ProcessSupervisor
 from core.process.types import MessageType, WorkerResponse, WorkerState, WorkerType
 from core.process.workers.image_worker import ImageWorker
-from core.task_control import ExpectedTaskCancellation
+from core.threading.manager import ThreadManager
 from engine.image_pipeline import ImageProcessingStaleRuntimeError, load_image_via_worker
 
 
@@ -200,7 +202,7 @@ def test_image_pipeline_copies_directly_from_mapping_into_qt_owned_image() -> No
     _assert_mapping_gone(descriptor.name)
 
 
-def test_runtime_generation_rejection_reclaims_before_qimage_copy() -> None:
+def test_runtime_generation_rejection_reclaims_before_qimage_copy(caplog) -> None:
     rgba = bytes((1, 2, 3, 255, 4, 5, 6, 255))
     producer, descriptor, raw_response = _new_transfer(rgba)
     supervisor = ProcessSupervisor()
@@ -219,19 +221,15 @@ def test_runtime_generation_rejection_reclaims_before_qimage_copy() -> None:
         return supervisor._response_from_data(raw_response.to_dict())
 
     supervisor.send_request_and_await_response = _return_after_generation_change
+    manager, done, results = ThreadManager(), threading.Event(), []
     try:
-        # An exit or a rebuild, not a fault: the thread manager logs its task as cancelled, never as an ERROR.
-        assert issubclass(ImageProcessingStaleRuntimeError, ExpectedTaskCancellation)
-        with pytest.raises(ImageProcessingStaleRuntimeError):
-            load_image_via_worker(
-                engine,
-                "synthetic.png",
-                2,
-                1,
-                display_mode="fill",
-                resample_filter="smooth",
-                sharpen=False,
-            )
+        # As the product runs it: an exit or a rebuild is no fault, so its task ends without an ERROR in the log.
+        manager.submit_io_task(
+            load_image_via_worker, engine, "synthetic.png", 2, 1, display_mode="fill", resample_filter="smooth",
+            sharpen=False, callback=lambda result: (results.append(result), done.set()))
+        assert done.wait(10.0)
+        assert not results[0].success and isinstance(results[0].error, ImageProcessingStaleRuntimeError)
+        assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
         accounting = supervisor.get_shared_memory_accounting_snapshot()
         assert accounting["segments_live"] == 0
         assert accounting["live_bytes"] == 0

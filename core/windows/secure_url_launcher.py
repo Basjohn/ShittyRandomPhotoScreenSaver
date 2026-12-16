@@ -82,9 +82,11 @@ def open_folder(folder: Path | str) -> str:
         return ""
     logger.info("[URL-LAUNCH] Folder not opened on a secure desktop; its path is copied")
     try:
-        QGuiApplication.clipboard().setText(path)
-        # Qt hands the text over only when it is pasted; the saver is gone by then.
-        copied = ctypes.windll.ole32.OleFlushClipboard() == 0
+        clipboard = QGuiApplication.clipboard()
+        clipboard.setText(path)
+        # Qt hands the text over only when it is pasted; the saver is gone by then. Read back: the flush also succeeds
+        # with nothing of ours there (another program held the clipboard).
+        copied = ctypes.windll.ole32.OleFlushClipboard() == 0 and clipboard.text() == path
     except Exception:
         logger.warning("[URL-LAUNCH] Folder path could not be copied", exc_info=True)
         copied = False

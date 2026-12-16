@@ -447,5 +447,11 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
     and fades the held card by the composite at the renewal, since a freed content cannot fade its own frame. Every
     resume on a 3D mode then builds the mode again behind that fade. `Surface::release` frees the content and its target
     together today, and `ModeContent::release` forgets the target it drew, so neither call can be used as it is.
-- [ ] **Audit B (Sonnet High): every box since Audit A** (16 Dec, `fd89ff881^..6e05d2a48`: no defect), R-291's change
-      and the folder buttons (R-02, 16 Dec), then one frozen Diagnostic build through GitHub for the operator.
+- [ ] **One frozen Diagnostic build through GitHub, on the operator's word.** Audits A and B (Sonnet High, 16 Dec,
+      everything to `6047bc13c` with R-291 and the folder buttons) found no crash, black card or stuck state; B's small
+      findings are fixed. Only the real Winlogon, a lock and an unlock are left for that build.
+- [ ] **A display the Visualizer moved away from keeps the last 3D mode's content** (Audit B, 16 Dec; found by reading,
+      not measured; older than this section). Its route only unbinds, so the hidden item holds targets, maps and meshes
+      until it draws Spectrum or closes. The fix is `_renew_content` (native_route.py), but never at
+      `sync(identity=None)`: the target takes the stored history from the source's item at its own first settings, so
+      the source may let go only after that.

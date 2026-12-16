@@ -559,14 +559,17 @@ def test_unbind_closes_and_unlinks_the_mapping_and_close_destroys_the_composite(
     assert core.made[0].composite.destroyed
 
 
-@pytest.mark.parametrize("held", ["extruded_bubble", None])
+@pytest.mark.parametrize("held", ["a mode", "what a refused program was sent", None])
 def test_spectrum_taking_over_frees_what_the_last_mode_drew_with(route_world, held):
     """Hidden, the generic modes' item is never recorded, so its targets, maps and meshes stayed for the rest of the
     run (36 MB on Spectrum after Waveform Ribbon, 16 Dec): it is made anew, ready for the next mode."""
     route, core = route_world.make()
     core.mode = lambda _host: SimpleNamespace(composite=_Composite(core.log), unbind=lambda: None)
     generic = route._content_of("mode")
-    generic._program_mode = held
+    if held == "a mode":
+        generic._program_mode = "extruded_bubble"
+    elif held is not None:
+        generic._resources = ("waveform_ribbon", "key", None, {("texture", "floor")}, set())
     bridge = _Bridge()
     bridge.snapshots = [_snapshot(route_world.presentation, 1)]
     del core.log[:]

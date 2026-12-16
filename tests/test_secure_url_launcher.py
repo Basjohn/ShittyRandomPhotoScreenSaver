@@ -51,9 +51,10 @@ def test_on_a_secure_desktop_every_build_hands_every_link_to_the_helper(monkeypa
         assert queued.call_count == 1
 
 
-@pytest.mark.parametrize("copies", [True, False])
-def test_a_folder_starts_nothing_on_a_secure_desktop_and_its_path_is_copied(monkeypatch, tmp_path, copies) -> None:
-    """Explorer started there shows the folder unseen and outlives the saver (R-02, measured 16 Dec)."""
+@pytest.mark.parametrize("taken, flushes", [(True, True), (True, False), (False, True)])
+def test_a_folder_starts_nothing_on_a_secure_desktop_and_its_path_is_copied(monkeypatch, tmp_path, taken, flushes) -> None:
+    """Explorer started there shows the folder unseen and outlives the saver (R-02, measured 16 Dec). "Copied" is said
+    only when the path is on the clipboard and stays there (``taken`` False: another program holds it)."""
     from core.windows import secure_url_launcher as launcher
 
     clipboard, flushed = [], []
@@ -62,12 +63,15 @@ def test_a_folder_starts_nothing_on_a_secure_desktop_and_its_path_is_copied(monk
         def setText(self, text):
             clipboard.append(text)
 
+        def text(self):
+            return clipboard[-1] if taken else "another program's"
+
     monkeypatch.setattr(launcher.QGuiApplication, "clipboard", staticmethod(_Clipboard))      # never the user's own
 
     class _Ole:
         def OleFlushClipboard(self):
             flushed.append(len(clipboard))
-            return 0 if copies else -1
+            return 0 if flushes else -1
 
     monkeypatch.setattr(launcher.ctypes, "windll", type("_Dlls", (), {"ole32": _Ole()}), raising=False)
     with patch.object(launcher.QDesktopServices, "openUrl", return_value=True) as native:
@@ -79,7 +83,7 @@ def test_a_folder_starts_nothing_on_a_secure_desktop_and_its_path_is_copied(monk
         said = launcher.open_folder(tmp_path)
         assert native.call_count == 1
     assert (clipboard, flushed) == ([str(tmp_path)], [1])                                   # kept past the saver's end
-    assert said == f"{launcher.FOLDER_COPIED if copies else launcher.FOLDER_NEEDS_USER_DESKTOP}\n\n{tmp_path}"
+    assert said == f"{launcher.FOLDER_COPIED if taken and flushes else launcher.FOLDER_NEEDS_USER_DESKTOP}\n\n{tmp_path}"
 
 
 @patch("core.windows.secure_url_launcher.reddit_helper_runtime.ensure_helper_runtime", return_value=True)

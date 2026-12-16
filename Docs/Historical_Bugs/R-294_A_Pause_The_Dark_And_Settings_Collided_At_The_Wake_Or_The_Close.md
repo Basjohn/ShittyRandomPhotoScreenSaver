@@ -77,7 +77,8 @@ They found three faults no hidden test had:
 - **A card built in the dark was missing at the wake,** then all there at once after a second. C7 hid the card that the
   dark parked; one built there had never committed a presentation. It stands empty from the first lit frame now
   (`_stand_empty_in_the_dark`).
-- **Two false ERRORs:** a display Windows took away, and a decode its runtime outlived. Both are INFO now.
+- **Two false ERRORs:** a display Windows took away, and a decode that outlived its runtime. Neither is an ERROR now
+  (the second logs its task as cancelled, a WARNING).
 
 `d1_run`'s `dblclick` step had never been a double click (both presses in one millisecond, which Qt reads as two
 clicks), so an earlier pass of it proved nothing.

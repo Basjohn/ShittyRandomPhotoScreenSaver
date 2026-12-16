@@ -17,8 +17,8 @@ alive instead:
       destroyed``), unchanged.
 
 One session per engine (``engine._settings_session``), one dialog, one generation key (``dialog_generation``) for its
-callbacks and service leases. Diagnostic and restricted/unknown desktops keep legacy admission. CONFIG has no display
-runtime to host a session.
+callbacks and service leases. Every build and desktop takes this route once a display generation runs (R-291); CONFIG has
+no display runtime to host a session.
 """
 from __future__ import annotations
 

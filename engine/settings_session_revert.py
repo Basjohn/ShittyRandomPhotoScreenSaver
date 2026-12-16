@@ -1,8 +1,8 @@
 """The Revert Changes control's link to the live Settings session (plan L2-d).
 
 The session (``engine/settings_session.py``) keeps the revert journal and owns ``revert_session``; the dialog owns the
-control. This link is the one thing between them: it is attached to the dialog only on the session route (the
-Dashboard's engine-owned session), so a dialog without it (the ``/s`` saver's legacy route, CONFIG) shows no control,
+control. This link is the one thing between them: it is attached to the dialog only on the session route, so a dialog
+without it (a saver whose displays are not up yet, CONFIG) shows no control,
 exactly as a dialog without ``_session_exit_hook`` keeps its own exit.
 
 What the control shows follows the journal through the store's own observer (``observe_store_changes``, which sees

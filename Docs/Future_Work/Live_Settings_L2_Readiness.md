@@ -32,13 +32,13 @@ Neither establishes physical lock/unlock behavior.
 
 ## Interactive saver admission proof (6 Dec)
 
-The existing selector now admits both ordinary interactive RUN entry points without a new session owner.
-Canonical Diagnostic identity wins over Dashboard identity. Unready runtimes and restricted/unknown desktops
-remain excluded. The production-shaped admission matrix failed four cases before the correction; the final
-L1/state-machine/legacy-driver/retired-generation batch passed 80 tests, and queued hotkey admission passed five.
-The exec-only legacy driver refuses admitted sessions before installing patches or requesting Settings, reports
-an actionable `--settings-session` refusal and never activates Diagnostic implicitly. Legacy fixtures explicitly
-select Diagnostic. Hidden tests establish control flow and retained ownership, not native focus or frozen acceptance.
+The existing selector now admits both ordinary interactive RUN entry points without a new session owner. Unready
+runtimes stay excluded (so did Diagnostic builds and restricted desktops, until R-291 admitted them on 16 Dec). The
+production-shaped admission matrix failed four cases before the correction; the final
+L1/state-machine/legacy-driver/retired-generation batch passed 80 tests, and queued hotkey admission passed five. The
+exec-only legacy driver refuses admitted sessions before installing patches or requesting Settings, reports an
+actionable `--settings-session` refusal and never activates Diagnostic implicitly. Legacy fixtures explicitly select
+Diagnostic. Hidden tests establish control flow and retained ownership, not native focus or frozen acceptance.
 
 ## Retained stored geometry boundary (6 Dec)
 
@@ -1177,8 +1177,8 @@ Closed 7 Dec. Code the exit's renewal made unreachable is retired; the routes th
   check (the close applies only to the session's own generation, and a retired manager is dropped from the engine in
   the same call), and the kept close's plain unpark (`settings_session._after_dialog_destroyed`: without a plan the
   generation is not the session's, which stays logged critical).
-- Kept, not superseded: the Settings restart glue (stop, open, restart after the dialog) is the existing route for
-  Diagnostic builds, restricted or unknown desktops and a display not yet initialized (`use_session_route`, Contracts),
+- Kept, not superseded: the Settings restart glue (stop, open, restart after the dialog) is the route for a display not
+  yet initialized (`use_session_route`, Contracts; Diagnostic builds and restricted desktops left it on 16 Dec, R-291),
   and the full rebuild's restart after a close is the logged recovery; the destruction barrier stays with both.
 - Tests adapted to the retired scoping, with controls: the geometry stage alone moves no owner (the renewal places
   it), a binding-only change and the switches classify to their groups, a preset reference change is a look change the
@@ -1189,9 +1189,9 @@ Closed 7 Dec. Code the exit's renewal made unreachable is retired; the routes th
 ## L7-d (7 Dec)
 
 Closed 7 Dec. The target design's status now states the admitted routes (Dashboard and ordinary saver on the interactive
-user desktop), what keeps the stop-and-restart route (Diagnostic, restricted or unknown desktops, a display not yet
-initialized; CONFIG has no generation) and the evidence limits (hidden focused tests against a fresh start; no
-physical-display, native-lifetime or frozen-build acceptance yet). `Spec.md` (Lifecycle, the wallpaper coordinator),
+user desktop), what keeps the stop-and-restart route (a display not yet initialized, and until R-291 Diagnostic builds
+and restricted desktops; CONFIG has no generation) and the evidence limits (hidden focused tests against a fresh start;
+no physical-display, native-lifetime or frozen-build acceptance yet). `Spec.md` (Lifecycle, the wallpaper coordinator),
 `Docs/Contracts.md`, `Docs/Architecture/Compositor_Architecture.md` (display power across the renewal),
 `Settings_Theme_Architecture.md`, `Docs/Reference/Wallpaper_Pool_Selection.md` and `Architecture_Checklist.md` were
 checked against the source and corrected where they described the close before the renewal.

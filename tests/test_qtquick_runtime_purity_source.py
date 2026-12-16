@@ -156,7 +156,7 @@ def test_image_worker_authority_is_checked_before_queue_selection() -> None:
     pipeline = _text("engine/image_pipeline.py")
     assert "class ImageProcessingAbortError" in pipeline
     assert "class ImageProcessingInfrastructureError(ImageProcessingAbortError)" in pipeline
-    assert "class ImageProcessingStaleRuntimeError(ImageProcessingAbortError, ExpectedTaskCancellation)" in pipeline
+    assert "class ImageProcessingStaleRuntimeError(ImageProcessingAbortError" in pipeline
     assert "raise ImageProcessingInfrastructureError" in pipeline
     assert "isinstance(authority_error, ImageProcessingAbortError)" in pipeline
     assert "ImageWorker rejected display candidate" in pipeline

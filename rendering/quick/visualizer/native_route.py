@@ -1909,8 +1909,8 @@ class _ModeContent:
 
     @property
     def holds_mode(self) -> bool:
-        """A mode's program, and so its targets and resources, is on the native item."""
-        return self._program_mode is not None
+        """A mode's program or what was sent for one (a refused program's maps and meshes stay) is on the item."""
+        return self._program_mode is not None or self._resources is not None
 
     def _hold_maps(self, mode_id: str) -> None:
         """Plan 13.2t: this item draws Waveform, so the floor maps are kept for it (``waveform_prefetch.acquire``). The
