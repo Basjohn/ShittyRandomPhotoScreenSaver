@@ -4,11 +4,16 @@ DISRUPTIVE (operator, 29 Nov): it changes a real display's scale and turns every
 only with the operator's yes on the day, one combined round at most, never in a test, recipe or agent run. A sleep
 can drop a display out of Windows' topology (the LG TV left and rejoined about 10 s later on 29 Nov).
 
-Usage: python tools/display_control.py get|set <percent>|off|on   (the display named "LG TV")
+``lose`` takes that display alone out of the desktop for a few seconds and puts the exact configuration back, as its
+power button does over DisplayPort; the other displays stay lit and where they are. Nothing is saved, so a sign-out or
+Win+P restores it too. ``check`` asks Windows whether it would accept both steps and changes nothing.
+
+Usage: python tools/display_control.py get|set <percent>|off|on|check|lose <seconds>   (the display named "LG TV")
 """
 import ctypes
 import ctypes.wintypes as w
 import sys
+import time
 
 u32 = ctypes.windll.user32
 SCALES = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500]
@@ -53,12 +58,20 @@ class SETDPI(ctypes.Structure):
     _fields_ = [("h", HDR), ("rel", ctypes.c_int32)]
 
 
-def find(name="LG TV"):
+def configuration():
+    """The active paths and their modes, as Windows has them now."""
     np_, nm = ctypes.c_uint32(), ctypes.c_uint32()
     assert u32.GetDisplayConfigBufferSizes(2, ctypes.byref(np_), ctypes.byref(nm)) == 0
     paths, modes = (PATH * np_.value)(), (MODE * nm.value)()
     assert u32.QueryDisplayConfig(2, ctypes.byref(np_), paths, ctypes.byref(nm), modes, None) == 0
-    for p in paths[:np_.value]:
+    return paths, modes, np_.value, nm.value
+
+
+def find(name="LG TV", paths=None):
+    if paths is None:
+        paths, _modes, count, _ = configuration()
+        paths = paths[:count]
+    for p in paths:
         t = TNAME(); t.h.type, t.h.size, t.h.adapterId, t.h.id = 2, ctypes.sizeof(TNAME), p.tgt.adapterId, p.tgt.id
         if u32.DisplayConfigGetDeviceInfo(ctypes.byref(t)) == 0 and t.name == name:
             return p
@@ -79,6 +92,40 @@ def set_scale(p, percent):
     assert u32.DisplayConfigSetDeviceInfo(ctypes.byref(s)) == 0
 
 
+SDC_SUPPLIED, SDC_VALIDATE, SDC_APPLY, SDC_ALLOW_CHANGES, SDC_DATABASE_CURRENT = 0x20, 0x40, 0x80, 0x400, 0xF
+PATH_ACTIVE, NO_MODE = 0x1, 0xFFFFFFFF
+
+
+def lose(seconds, *, only_check=False):
+    """The display out of the desktop for ``seconds``, then the configuration read before, back as it was."""
+    paths, modes, count, mode_count = configuration()
+    if count < 2:
+        raise SystemExit("it is the only display")
+    without = (PATH * count).from_buffer_copy(paths)
+    gone = find(paths=without[:count])
+    index = next(i for i in range(count) if (without[i].tgt.id, without[i].tgt.adapterId.Low)
+                 == (gone.tgt.id, gone.tgt.adapterId.Low))
+    without[index].flags &= ~PATH_ACTIVE
+    without[index].src.modeInfoIdx = without[index].tgt.modeInfoIdx = NO_MODE
+
+    def configure(which, action):
+        return u32.SetDisplayConfig(count, which, mode_count, modes, SDC_SUPPLIED | SDC_ALLOW_CHANGES | action)
+
+    checked = configure(without, SDC_VALIDATE), configure(paths, SDC_VALIDATE)
+    print("Windows accepts: without it", checked[0] == 0, "| back", checked[1] == 0, checked, flush=True)
+    if only_check or any(checked):
+        return not any(checked)
+    try:
+        print(time.strftime("%H:%M:%S"), "out", configure(without, SDC_APPLY), flush=True)
+        time.sleep(seconds)
+    finally:
+        back = configure(paths, SDC_APPLY)
+        if back:
+            back = u32.SetDisplayConfig(0, None, 0, None, SDC_APPLY | SDC_DATABASE_CURRENT)
+        print(time.strftime("%H:%M:%S"), "back", back, flush=True)
+    return back == 0
+
+
 def monitors(on):
     HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER = 0xFFFF, 0x0112, 0xF170
     u32.PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, -1 if on else 2)
@@ -97,3 +144,5 @@ if __name__ == "__main__":
         monitors(False)
     elif cmd == "on":
         monitors(True)
+    elif cmd in ("check", "lose"):
+        raise SystemExit(0 if lose(min(30.0, float((sys.argv[2:] or ["8"])[0])), only_check=cmd == "check") else 1)
