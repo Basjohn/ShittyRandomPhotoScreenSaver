@@ -3721,7 +3721,7 @@ class DisplayManager(QObject):
 
     def _layout_edit_refused(self) -> bool:
         """No Edit or direct Visualizer gesture while paused (any reason) or with the displays off."""
-        return bool(self._pause_state.paused) or not self._display_power_on
+        return self._widget_work_held()
 
     def _close_edit_for_pause(self, what: str) -> None:
         """A pause or the displays going off cancels an open Edit or direct gesture before the Visualizer parks
@@ -3903,7 +3903,8 @@ class DisplayManager(QObject):
         live Quick runtime snaps an in-flight transition to its destination and
         suspends transition frames; the Visualizer owner parks and ends its
         session (6B-1), renewed at the return unless a pause still holds it
-        (``QuickDisplayVisualizerOwner.set_display_power``). Topology stays
+        (``QuickDisplayVisualizerOwner.set_display_power``); the widgets' work
+        stops as under a pause (``_project_widget_work_held``). Topology stays
         with the monitor reconciler: this neither hides, rebinds nor rebuilds
         anything, and a unit or owner built while off inherits the state.
         Returns how many consumers changed.
@@ -3937,6 +3938,7 @@ class DisplayManager(QObject):
                 changed += int(bool(owner.set_display_power(on)))
             except Exception:
                 logger.exception("[DISPLAY_POWER] Visualizer power edge failed")
+        self._project_widget_work_held()    # after the runtimes: a provider's catch-up may start a fade
         self._sync_paused_move()        # dark displays get no burn-in moves (decision 16)
         try:
             self._refresh_all_quick_context_menus()     # no Edit while dark: the menus' Edit row
@@ -3969,6 +3971,23 @@ class DisplayManager(QObject):
         logger.info("[SETTINGS_SESSION] Display windows %s the topmost band moved=%d",
                     "left" if lowered else "returned to", moved)
         return moved
+
+    def _widget_work_held(self) -> bool:
+        """Paused (any reason) or the displays off: one rule (``PauseState.work_held``), from what this generation has
+        applied."""
+        return bool(self._pause_state.paused) or not self._display_power_on
+
+    def _project_widget_work_held(self) -> None:
+        """Every live display's draw-only widget work and provider cadences stop, or catch up once, at an edge of
+        ``_widget_work_held``; an unchanged answer writes nothing (``QuickSceneController`` keeps it)."""
+        held = self._widget_work_held()
+        for unit in self._live_quick_units():
+            setter = getattr(unit.runtime.scene_controller, "set_ordinary_widgets_held", None)
+            if callable(setter):
+                try:
+                    setter(held)
+                except Exception:
+                    logger.exception("[PAUSE] Widget work edge failed screen=%s held=%s", unit.screen_index, held)
 
     def attach_pause_owner(self, owner: object) -> None:
         """The pause owner binding this generation hands itself over, for the manual resume (``_route_space``)."""
@@ -4082,7 +4101,7 @@ class DisplayManager(QObject):
           or Minimize pause also ends its session and the pause's end renews it gently (6B-1); the Settings session's
           pause parks it warm and the session's close renews it with everything else;
         * every display's draw-only widget work and provider cadences stop through the widget hosts' suspension edge
-          (``QuickSceneController.set_ordinary_widgets_paused``); nothing is hidden or retired, and live edits still
+          (``_project_widget_work_held``, as with the displays off); nothing is hidden or retired, and live edits still
           apply and render;
         * image batches opened from now on run as the Crossfade on every display (``crossfade_screens``);
         * the PAUSED overlay fades in. When the edge is the Settings session's open the fade is readied and the session
@@ -4113,13 +4132,7 @@ class DisplayManager(QObject):
                 self._fade_settings_paused(1.0, start=not opening)
             elif not self._settings_exit_reveal_pending and self._settings_exit_reveal is None:
                 self._fade_settings_paused(0.0, start=True)     # no renewal (an abandoned open): the overlay lifts alone
-            for unit in self._live_quick_units():
-                setter = getattr(unit.runtime.scene_controller, "set_ordinary_widgets_paused", None)
-                if callable(setter):
-                    try:
-                        setter(paused)
-                    except Exception:
-                        logger.exception("[PAUSE] Widget work edge failed screen=%s", unit.screen_index)
+            self._project_widget_work_held()
             try:
                 self._refresh_all_quick_context_menus()     # no Edit while paused: the menus' Edit row
             except Exception:
@@ -5970,8 +5983,8 @@ class DisplayManager(QObject):
             self._refresh_quick_context_menu(display)
             if not self._display_power_on:
                 display.runtime.set_display_power(False)
-            if self._pause_state.paused:
-                display.runtime.scene_controller.set_ordinary_widgets_paused(True)
+            if self._widget_work_held():
+                display.runtime.scene_controller.set_ordinary_widgets_held(True)
             self.displays.append(display)
             self._refresh_quick_visualizer_transfer_glyphs()
             logger.info("Quick display unit created for screen %d" % screen_index)

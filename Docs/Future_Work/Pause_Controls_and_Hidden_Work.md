@@ -136,7 +136,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
      nothing on screen draws first** (16 Dec, C2): a rebuild under a pause, the displays' return under one, and a pause
      that lands during the first 1.3 s fade in. It runs until its first frame is fully shown and, while music plays,
      carries 1.2 s of analysed sound (the engine fades its reactivity in over the first second; at most 4 s for a silent
-     source), then parks for the reasons it has; a resume before that leaves it running. Built while the displays are
+     source), then parks for the reasons it has; a resume before that leaves it running. A window that draws nothing and
+     prepares nothing for 1.5 s (the prepared reveal's own bound) parks it all the same. Built while the displays are
      off it opens no session and starts no helper.
    - **Image rotation:** keeps its interval, but every transition becomes the crossfade. The imposed crossfade is
      given a frame only once its blend has moved half an 8-bit level (operator, 14 Dec: "lower their costs without
@@ -148,10 +149,17 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - **Draw-only widget work:** suspended through the cover edge on every display. Each ticking or animating family
      binds a cover handler, not only the Clock. Live Settings edits still apply and render their frame.
    - **Provider fetches:** suspended while paused; one refresh at resume.
+   - **One rule for hidden work (16 Dec, C4):** paused for any reason and displays off stop the same work
+     (`PauseState.work_held`): the two lines above, the RSS wallpaper refresh (`engine_rss`, every 10 min) and Media's
+     30 s reconcile (a watchdog over native events, which keep arriving). Each catches up once, when the last of the
+     two ends and only if something fell due. Before, dark kept the providers and neither timer asked. Media's
+     provider itself stays up (it feeds the Visualizer and Expanded Now Playing), and a cover alone never holds
+     Media: the Visualizer over it needs Media right.
    - **PAUSED overlay:** shown for every pause reason.
-   - **Display power:** keeps its existing effects (rotation stopped, transitions snapped). It parks the Visualizer and
-     ends its session with no frame held (operator, 14 Dec: nothing is drawn while the displays are off), and the
-     displays' return rebuilds it from hidden; under a pause it then parks again once its frame is shown (16 Dec, C2).
+   - **Display power:** keeps its existing effects (rotation stopped, transitions snapped), plus the hidden work above.
+     It parks the Visualizer and ends its session with no frame held (operator, 14 Dec: nothing is drawn while the
+     displays are off), and the displays' return rebuilds it from hidden; under a pause it then parks again once its
+     frame is shown (16 Dec, C2).
    - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused"): the shortcut does nothing and the
      context menu offers no Edit Widget Layout. Settings' open ends an open Edit first through Edit's own Cancel. A
      pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park (operator, 14
@@ -405,18 +413,27 @@ frame-time jitter never flips it. The frames between return at once. A working t
       the tab row and order); a contact sheet of the spots over the operator's wallpapers
       (`.artifacts/evidence/pause_move/contact_sheet/`).
 17. **Clicking PAUSED resumes (Soak_Followups.md; landed 14 Dec, the operator's acceptance pending).**
-    - What: while a user or `auto_*` reason holds and the Settings session's does not, a left click on the PAUSED box
-      is the one manual resume (decision 11), the same as Space, and the cursor over it is a pointing hand. During the
-      Settings pause it does nothing and the click passes to what lies beneath, as before.
+    - What: while a user or `auto_*` reason holds and the Settings session's does not, a left click on the PAUSED box is
+      the one manual resume (decision 11), the same as Space, and the cursor over it is a pointing hand. During the
+      Settings pause it does nothing. A resume by that click holds the 700 ms pointer guard, as the Pause glyph's does:
+      the second press of a double click reaches nothing.
+    - **Nothing passes through (16 Dec, C5; operator: clicks pass through PAUSED).** While paused, for any reason, the
+      dim takes every left and middle click, double click and wheel meant for a widget beneath. What lies above it keeps
+      working: the PAUSED box, the corner glyphs and the context menu (a right click still opens it). The window's own
+      gestures stand down too: middle click on a link, the camera drag and pan, the Alt gestures, the click glow, the
+      double click's next image. It ends with the pause itself, not with the dim's fade. Exit on Click is untouched. As
+      built: `QuickSceneController.set_paused_shield` (from `DisplayManager`, and for a display built while paused) arms
+      `pausedShield` (a MouseArea over the dim, under the box) and the window (`QuickDisplayWindow`), which then hands
+      the event to Qt Quick alone, so the stacking order decides.
     - Where a click reaches it: only where clicks reach the scene at all, in interaction mode or with Ctrl held, under
       the widgets' gate (admission open, not exiting, no context menu open; the scene controller's
       `apply_input_state`). Elsewhere a click exits the saver as it always did: PAUSED is no exception to Exit on Click.
     - Owner: the display manager writes `pausedResumable` (`QuickSceneController.set_paused_resumable`) when the answer
       changes (a reason change; a display power edge writes nothing), and a display built later reads it in its PAUSED
       look's apply. The PAUSED box (`pausedIndicator`, so it follows Float and the moves) carries the widgets'
-      `HoverHandler` and a `TapHandler` with an exclusive grab (the click goes no further); the overlay is enabled only
-      while a click resumes. That `HoverHandler` sets a native cursor shape and nothing reads its hover or position, so
-      it is the one the display scene's cursor contract admits
+      `HoverHandler` and a `TapHandler` with an exclusive grab (the click goes no further); the overlay takes input only
+      while a click resumes or the shield is up. That `HoverHandler` sets a native cursor shape and nothing reads its
+      hover or position, so it is the one the display scene's cursor contract admits
       (`test_cursor_halo_uses_native_cursor_and_cached_semantic_input`, which `e1200ce15` left red until 14 Dec). The
       tap emits the scene's `pausedResumeClicked`, routed through `live_unit_route` to `_route_paused_click`, which asks
       again and checks the owner's `manually_resumable` (a late click changes nothing).
@@ -427,6 +444,15 @@ frame-time jitter never flips it. The frames between return at once. A working t
       input); the scene's signal through the real manager (a user and an auto pause resume, the Settings pause
       stays).
 
+
+    - **The input that wakes the displays only wakes them (16 Dec, C5).** The first key or click that arrives while they
+      are off, and any within 700 ms of it or of their return, does nothing else: the waking Space neither resumes nor
+      plays, and in interaction mode (or with Ctrl) the waking click, double click or wheel reaches nothing. Windows may
+      deliver it before or after it says the displays are on, so both sides are covered; only the first one of a dark
+      spell is taken, so a display state that is wrong never blocks input. Nobody sees a button in the dark, so a wake
+      by moving the mouse takes no later click. What exits still exits: Escape, and outside interaction mode any key
+      that is no shortcut, a click and a move. `rendering/runtime_input.py` (`note_display_power`, from the engine's
+      edge; `waking_input`).
 
 18. **Idle counts activity anywhere on the PC (Soak_Followups.md; landed 14 Dec, the operator's acceptance pending).**
     - Why: the idle clock saw only movement over the saver's own windows, so a person working on another display, or
@@ -531,8 +557,8 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - Tests: `tests/test_visualizer_pause_session_renewal.py` (the real owner on both paths, negative controls),
       `tests/test_settings_session_l1.py` (the composition), `tests/test_display_power.py`;
   - the PAUSED fade (started at once for every reason but the session's open);
-  - every display's `QuickSceneController.set_ordinary_widgets_paused`, which joins the Expanded cover in the ordinary
-    host's one suspension edge (`work_suspended` = covered or paused; nothing is hidden by a pause);
+  - every display's `QuickSceneController.set_ordinary_widgets_held` (paused or dark), which joins the Expanded cover in
+    the ordinary host's one suspension edge (`work_suspended` = covered or held; nothing is hidden by a pause);
   - image batches opened while paused run as the Crossfade on every display (`DisplayManager.crossfade_screens`,
     `PauseState.crossfade_screens`, read once at batch open).
 - **The Settings exit reveal** (13.6): its PAUSED lift ends at full while another reason holds at Settings close (a user
@@ -598,7 +624,8 @@ frame-time jitter never flips it. The frames between return at once. A working t
     suspension or a retirement (every model's `retire()` drops the wait and the queued stop) before that cancels the
     stop. The next lift starts the stopped provider like any other.
 - **Not on the edge** (13.5 candidates):
-  - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose.
+  - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose. Its 30 s reconcile alone
+    waits while paused or dark (`set_media_reconcile_held`).
 - **Measured** (`.artifacts/evidence/pause_owner/`; hidden D1 harness, Display 1 at 4K, `--noupdates`, main process,
   before = `dca70a935`):
   - Paused by the Settings session, 20-60 s: CPU 13.07 % to 0.61 %, context switches 407.5/s to 180.5/s, Quick

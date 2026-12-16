@@ -327,6 +327,10 @@ def background_refresh_rss(engine: ScreensaverEngine) -> None:
             return
         if engine.rss_coordinator.is_stopped or engine._display_selection_suspended():
             return
+        if engine.pause_owner.state.work_held:
+            engine._rss_refresh_due = True      # paused or the displays off: once, when that ends
+            return
+        engine._rss_refresh_due = False
 
         cap = get_rss_background_cap(engine)
         if cap <= 0:

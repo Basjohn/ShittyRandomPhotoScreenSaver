@@ -20,6 +20,7 @@ State Management:
         RUNNING -> REINITIALIZING -> RUNNING (for settings changes)
         Any state -> SHUTTING_DOWN (terminal)
 """
+import sys
 import threading
 import weakref
 import random
@@ -288,6 +289,8 @@ class ScreensaverEngine(QObject):
         from engine.pause_owner import PauseOwner
 
         self.pause_owner = PauseOwner()
+        self._work_held = False             # PauseState.work_held as last applied (``_apply_work_held``)
+        self.pause_owner.observe(self._apply_work_held)
         self._settings_bridge = None        # (signal, slot) of the store's change connection, kept to disconnect at cleanup
         # AUTO-PAUSE (13.6): its three triggers enter through the owner; the settings manager is read when evaluated.
         from core.user_activity import system_idle_seconds
@@ -362,6 +365,7 @@ class ScreensaverEngine(QObject):
         self._prefetch_resume_token: int = 0
         # Background RSS refresh
         self._rss_refresh_timer: Optional[QTimer] = None
+        self._rss_refresh_due = False       # a background refresh fell due while held (``_apply_work_held``)
         self._rss_merge_lock = threading.Lock()
         
         # Process Supervisor for multiprocessing workers
@@ -1056,13 +1060,27 @@ class ScreensaverEngine(QObject):
         authority = self._display_power
         return True if authority is None else bool(authority.is_on)
 
+    def _apply_work_held(self, _reason: str, _active: bool) -> None:
+        """The pause owner's hidden-work rule on the two timers no display owns: the background RSS refresh and Media's
+        reconcile wait while paused or dark, and each runs once at the end if it fell due (the widget providers follow
+        the same rule on their displays, ``DisplayManager._project_widget_work_held``)."""
+        held = self.pause_owner.state.work_held
+        if held == self._work_held:
+            return
+        self._work_held = held
+        media = sys.modules.get("widgets.media_runtime")        # a pause never loads it: Media switched off stays dormant
+        if media is not None:
+            media.set_media_reconcile_held(held)
+        if not held and self._rss_refresh_due:
+            self._background_refresh_rss()
+
     def _on_display_power_changed(self, on: bool, generation: int) -> None:
         """Console displays off/on: pause or resume rotation and every display consumer.
 
         Off stops the rotation schedule (nothing new is admitted to a dark panel);
         DisplayManager then snaps any in-flight transition to its destination,
-        suspends transition frames and parks the Visualizer, and the shared clock
-        ticker stops. On re-applies the manager first, ticks the clock at once and
+        suspends transition frames, parks the Visualizer and stops the widgets'
+        work as under a pause, and the shared clock ticker stops. On re-applies the manager first, ticks the clock at once and
         restarts rotation from a full interval: a fresh hold,
         never a catch-up. A stale edge (an older generation reaching here after
         a newer one) is ignored.

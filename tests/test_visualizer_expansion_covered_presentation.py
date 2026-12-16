@@ -310,8 +310,8 @@ def test_paused_suspends_the_same_draw_only_work_without_hiding_and_composes_wit
     glyph = _refresh_glyph(display)
     try:
         assert ticker.get_lifecycle_ownership_snapshot()["total"] == 1 and manager.running
-        assert scene.set_ordinary_widgets_paused(True) is True
-        assert scene.set_ordinary_widgets_paused(True) is False
+        assert scene.set_ordinary_widgets_held(True) is True
+        assert scene.set_ordinary_widgets_held(True) is False
         assert _cover_opacity(display) == 1.0                       # nothing hidden: the lanes stay shown
         assert clock.model.is_covered and ticker.get_lifecycle_ownership_snapshot()["total"] == 0
         assert not manager.running
@@ -319,14 +319,14 @@ def test_paused_suspends_the_same_draw_only_work_without_hiding_and_composes_wit
         assert not refresh.active and float(glyph.property("transitionProgress")) == 1.0
 
         scene.set_ordinary_widgets_covered(True)
-        assert scene.set_ordinary_widgets_paused(False) is True      # the pause ends; the cover still holds
+        assert scene.set_ordinary_widgets_held(False) is True      # the pause ends; the cover still holds
         assert clock.model.is_covered and ticker.get_lifecycle_ownership_snapshot()["total"] == 0
-        scene.set_ordinary_widgets_paused(True)
+        scene.set_ordinary_widgets_held(True)
         scene.set_ordinary_widgets_covered(False)                    # the cover ends; the pause still holds
         assert clock.model.is_covered and ticker.get_lifecycle_ownership_snapshot()["total"] == 0
 
         now[0] = datetime(2026, 11, 8, 5, 47, 12, tzinfo=ZONE)
-        assert scene.set_ordinary_widgets_paused(False) is True      # the last reason: resumes on the current time
+        assert scene.set_ordinary_widgets_held(False) is True      # the last reason: resumes on the current time
         assert not clock.model.is_covered and clock.model.timeText == "05:47:12"
         assert ticker.get_lifecycle_ownership_snapshot()["total"] == 1 and manager.running
         glyph.setProperty("busy", False)

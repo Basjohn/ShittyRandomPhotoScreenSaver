@@ -415,7 +415,9 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
     calls = []
     unit = QuickDisplayUnit.__new__(QuickDisplayUnit)
     unit._retired, unit._screen_index = False, 1
-    unit._runtime = SimpleNamespace(set_display_power=lambda on: calls.append(("runtime", on)) or True)
+    unit._runtime = SimpleNamespace(
+        set_display_power=lambda on: calls.append(("runtime", on)) or True,
+        scene_controller=SimpleNamespace(set_ordinary_widgets_held=lambda held: calls.append(("widget work", held))))
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
 
     # The bare SimpleNamespace() display is deliberate: a display entry that is not a unit must be skipped.
@@ -426,9 +428,110 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
         _quick_custom_layout_owner=_idle_layout_owner(),
         _refresh_all_quick_context_menus=lambda: calls.append(("menus",)))     # no Edit row while dark
     assert DisplayManager.set_display_power(manager, False, generation=2) == 1
-    assert calls == [("runtime", False), ("owner", False), ("menus",)] and manager.display_power_on is False
+    off = [("runtime", False), ("owner", False), ("widget work", True), ("menus",)]
+    assert calls == off and manager.display_power_on is False
     assert DisplayManager.set_display_power(manager, True, generation=1) == 0   # stale edge
-    assert calls == [("runtime", False), ("owner", False), ("menus",)] and manager.display_power_on is False
+    assert calls == off and manager.display_power_on is False
+
+
+def test_paused_and_dark_hold_the_same_widget_work_until_neither_holds():
+    """Decision 2's one rule (C4), through the pause owner and the manager to each display: before it, the displays
+    going off left every provider fetching."""
+    from engine.pause_owner import PAUSE_USER
+    from rendering.quick.display_unit import QuickDisplayUnit
+    from tests._display_manager_doubles import bare_display_manager, bound_pause_owner, display_runtime_double
+
+    held = []
+    unit = QuickDisplayUnit.__new__(QuickDisplayUnit)
+    unit._retired, unit._screen_index = False, 0
+    unit._runtime = display_runtime_double()
+    unit._runtime.set_display_power = lambda _on: True
+    unit._runtime.scene_controller.set_ordinary_widgets_held = lambda value: held.append(value)
+    manager = bare_display_manager(_retired=False, displays=[unit], _quick_custom_layout_owner=_idle_layout_owner(),
+                                   _refresh_all_quick_context_menus=lambda: None,
+                                   _fade_settings_paused=lambda _target, *, start: None)
+    owner = bound_pause_owner(manager)
+    assert not owner.state.work_held
+    owner.set_display_power(False, generation=1)
+    assert held[-1] is True and owner.state.work_held
+    owner.set_reason(PAUSE_USER, True)
+    owner.set_display_power(True, generation=2)         # awake under a pause: still held
+    assert held[-1] is True and owner.state.work_held
+    owner.set_display_power(False, generation=3)
+    owner.set_reason(PAUSE_USER, False)                 # resumed in the dark: still held
+    assert held[-1] is True and owner.state.work_held
+    owner.set_display_power(True, generation=4)
+    assert held[-1] is False and not owner.state.work_held
+
+
+@pytest.mark.parametrize("holds", [("pause",), ("dark",), ("pause", "dark"), ("dark", "pause")])
+def test_the_rss_refresh_and_medias_reconcile_wait_and_catch_up_once(qt_app, monkeypatch, holds):
+    """The two timers no display owns (C4). Neither asked about a pause or the dark before."""
+    from core.threading.manager import ThreadManager
+    from engine.engine_rss import background_refresh_rss
+    from engine.pause_owner import PAUSE_USER
+    from engine.screensaver_engine import EngineState, ScreensaverEngine
+    from widgets import media_runtime
+
+    jobs, reconciles = [], []
+    engine = ScreensaverEngine()
+    engine._state = EngineState.RUNNING
+    engine.thread_manager = SimpleNamespace(submit_io_task=lambda task, category: jobs.append(category))
+    engine.image_queue = SimpleNamespace(get_all_images=lambda: [])
+    engine.rss_coordinator = SimpleNamespace(is_stopped=False, source_count=1)
+    engine._display_selection_suspended = lambda: False
+    monkeypatch.setattr("engine.engine_rss.get_rss_background_cap", lambda _engine: 30)
+    media = media_runtime._SharedMediaRuntimeOwner(provider="spotify", thread_manager=ThreadManager,
+                                                   runtime_generation=7, controller=SimpleNamespace())
+    media._running = True
+    media.refresh = lambda **kwargs: reconciles.append(kwargs["reason"])
+    monkeypatch.setitem(media_runtime._SHARED_MEDIA_OWNERS, ("runtime", 7), media)
+    generation = iter(range(1, 10))
+
+    def apply(hold, on):
+        if hold == "pause":
+            engine.pause_owner.set_reason(PAUSE_USER, on)
+        else:
+            engine.pause_owner.set_display_power(not on, generation=next(generation))
+
+    def due():
+        background_refresh_rss(engine)
+        media._reconcile()
+
+    try:
+        due()
+        assert len(jobs) == 1 and len(reconciles) == 1          # running: both do their work
+        for hold in holds:
+            apply(hold, True)
+        for hold in holds:
+            apply(hold, False)
+        assert len(jobs) == 1 and len(reconciles) == 1          # nothing fell due: nothing to catch up
+        for hold in holds:
+            apply(hold, True)
+        for _ in range(5):
+            due()
+        assert len(jobs) == 1 and len(reconciles) == 1          # held
+        for index, hold in enumerate(holds):
+            apply(hold, False)
+            last = index == len(holds) - 1
+            assert len(jobs) == len(reconciles) == (2 if last else 1)
+    finally:
+        media._running = False
+        media_runtime.reset_shared_media_runtime_for_tests()
+        engine._state = EngineState.SHUTTING_DOWN
+
+
+def test_a_pause_never_loads_media_that_is_switched_off(qt_app, monkeypatch):
+    import sys
+
+    from engine.pause_owner import PAUSE_USER
+    from engine.screensaver_engine import ScreensaverEngine
+
+    engine = ScreensaverEngine()
+    monkeypatch.delitem(sys.modules, "widgets.media_runtime", raising=False)
+    engine.pause_owner.set_reason(PAUSE_USER, True)
+    engine.pause_owner.set_reason(PAUSE_USER, False)
+    assert "widgets.media_runtime" not in sys.modules
 
 
 def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypatch):
@@ -492,7 +595,8 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     pacer.set_transition_active(True)
     display_runtime = SimpleNamespace(_phase=QuickRuntimePhase.VISIBLE, _pacer=pacer,
                                       _transition=SimpleNamespace(cancel_current=lambda *, reason: True),
-                                      _scene=SimpleNamespace(set_paused_float_power=lambda _on: True))
+                                      _scene=SimpleNamespace(set_paused_float_power=lambda _on: True),
+                                      scene_controller=SimpleNamespace())
     display_runtime.set_display_power = lambda on: QuickDisplayRuntime.set_display_power(display_runtime, on)
     unit = QuickDisplayUnit.__new__(QuickDisplayUnit)
     unit._retired, unit._screen_index, unit._runtime = False, 0, display_runtime

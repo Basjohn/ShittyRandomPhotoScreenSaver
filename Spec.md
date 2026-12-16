@@ -1397,11 +1397,12 @@ as cadence repair. Shared `QQmlEngine` is component/cache owner, not hidden runt
 state and numbers edges by generation. While off: rotation stops, each display runtime snaps an in-flight transition to
 its destination and suspends transition frames, the Visualizer's logical runtime parks (no cadence, warm state) and
 releases capture, and the shared clock ticker stops. Windows stay visible and bound (wake input must reach them), and
-topology stays with the monitor reconciler; a generation built while off starts paused. Data providers (Media, Feeds,
-Steam, Weather, Gmail, Reddit) keep their own cadence; a content change still renders one frame. On: capture is
+topology stays with the monitor reconciler; a generation built while off starts paused. Hidden work stops as it does
+under a pause (`PauseState.work_held`, one rule for both): every widget provider but Media, the RSS wallpaper refresh
+and Media's reconcile; Media's own events still arrive, and a content change still renders one frame. On: capture is
 re-acquired behind the fresh-frame fence, every logical last-step clock is rebased (no parked gap is integrated), the
-runtime resumes on a fresh deadline sequence and rotation restarts from a full interval. Detail:
-`Docs/Architecture/Compositor_Architecture.md` → Display power.
+runtime resumes on a fresh deadline sequence, rotation restarts from a full interval, and the hidden work catches up
+once unless a pause still holds it. Detail: `Docs/Architecture/Compositor_Architecture.md` → Display power.
 
 **Worker processes die with their parent (R-91, R-284).** `daemon=True` reaps a multiprocessing child only on the
 parent's normal exit; after a crash or a kill every worker must notice by itself. The one watch is

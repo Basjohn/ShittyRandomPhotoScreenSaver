@@ -344,13 +344,15 @@ older ones. No timer, polling or environment flag.
   on an event with no timeout; the call returns once no step is in flight), drops the unread publication and releases
   the owner's engine reference (the last one stops capture and analysis). The park request lives on the
   `VisualizerRuntimeController`, so a runtime started while off (activation, restart) starts parked;
-- Clock: `GlobalClockTicker` stops, so no 1 Hz frame of the whole scene (heavy Visualizer included) is rendered.
+- Clock: `GlobalClockTicker` stops, so no 1 Hz frame of the whole scene (heavy Visualizer included) is rendered;
+- hidden work, the same as under a pause (16 Dec, C4; `PauseState.work_held`): every provider on the widget hosts'
+  suspension edge (`QuickSceneController.set_ordinary_widgets_held`), the RSS wallpaper refresh and Media's 30 s
+  reconcile. Each catches up once when neither the dark nor a pause holds it, if something fell due.
 
 **Keeps running:** windows stay shown and bound (wake input must reach them; hiding would expose the desktop and churn
-the scene graph); topology stays with the monitor reconciler; data providers (Media, Feeds, Steam, Weather, Gmail,
-Reddit, System Stats) keep their own cadence, and a content change still renders one frame; pixel shift (one shift per
-configured minute) and the `--usage` sampler continue. Measured cost while off (same run): ~4% of a core median, GPU
-~0-1%, ~0.6 swaps/s, 0 publishes/s.
+the scene graph); topology stays with the monitor reconciler; Media's native events keep arriving, and a content change
+still renders one frame; pixel shift (one shift per configured minute) and the `--usage` sampler continue. Measured cost
+while off (same run): ~4% of a core median, GPU ~0-1%, ~0.6 swaps/s, 0 publishes/s.
 
 **Future Settings pause policy, not active until accepted (23 Nov):**
 `Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`

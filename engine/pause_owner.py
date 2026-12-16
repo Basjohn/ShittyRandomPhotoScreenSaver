@@ -61,6 +61,13 @@ class PauseState:
     def paused(self) -> bool:
         return bool(self.reasons)
 
+    @property
+    def work_held(self) -> bool:
+        """Work nobody can use is held: paused for any reason, or the displays off (design decision 2, "One rule for
+        hidden work"). The widget providers (``DisplayManager._project_widget_work_held``), the RSS refresh and
+        Media's reconcile (``ScreensaverEngine._apply_work_held``) follow it and catch up once when it ends."""
+        return self.paused or not self.display_power_on
+
     def crossfade_screens(self, selected: Iterable[int], covered: Iterable[int] = ()) -> frozenset[int]:
         """The screens whose image transitions run as the Crossfade: every selected screen while paused, else the
         selected screens the Expanded Visualizer covers."""

@@ -636,7 +636,7 @@ class OrdinaryWidgetPresentationHost:
         # pauses the presentation-only cadence beneath them (bound cover handlers, the refresh-edge clock).
         self._ordinary_widgets_covered = False
         # The pause owner's paused state (step 13.3): the same suspension, with the lanes left drawn.
-        self._ordinary_widgets_paused = False
+        self._ordinary_widgets_held = False
         # Paused or the displays off: Edit is refused, so the cards' hover Edit glyphs fade out (``set_hover_edit_held``).
         self._hover_edit_held = False
         self._retired = False
@@ -681,19 +681,20 @@ class OrdinaryWidgetPresentationHost:
         return self._ordinary_widgets_covered
 
     @property
-    def ordinary_widgets_paused(self) -> bool:
-        return self._ordinary_widgets_paused
+    def ordinary_widgets_held(self) -> bool:
+        return self._ordinary_widgets_held
 
     @property
     def work_suspended(self) -> bool:
-        """The display's ordinary widget work is suspended: its lanes are covered, or the saver is paused."""
-        return self._ordinary_widgets_covered or self._ordinary_widgets_paused
+        """The display's ordinary widget work is suspended: its lanes are covered, or the work is held (the saver is
+        paused, or the displays are off)."""
+        return self._ordinary_widgets_covered or self._ordinary_widgets_held
 
     def set_ordinary_widgets_covered(self, covered: bool) -> bool:
         """Pause (or resume) presentation-only work under the display's covered ordinary lanes.
 
         Called by ``QuickSceneController.set_ordinary_widgets_covered`` at the takeover's cover edges only. With
-        ``set_ordinary_widgets_paused`` it drives the one suspension edge (``_set_work_suspended``). Nothing is
+        ``set_ordinary_widgets_held`` it drives the one suspension edge (``_set_work_suspended``). Nothing is
         retired, rebuilt or re-admitted: on uncover every widget resumes from its live state (a Clock publishes the
         current time before the lanes start fading back in). Returns whether anything changed.
         """
@@ -706,16 +707,16 @@ class OrdinaryWidgetPresentationHost:
         self._set_work_suspended(suspended)
         return True
 
-    def set_ordinary_widgets_paused(self, paused: bool) -> bool:
-        """The pause owner's paused state (``QuickSceneController.set_ordinary_widgets_paused``): the same suspension
+    def set_ordinary_widgets_held(self, held: bool) -> bool:
+        """Paused, or the displays off (``QuickSceneController.set_ordinary_widgets_held``): the same suspension
         edge as the cover, with the lanes left drawn (the widgets stay visible under the PAUSED dim, and a live
         Settings edit still applies and renders its frame). Returns whether anything changed."""
 
-        paused = bool(paused)
-        if self._retired or paused == self._ordinary_widgets_paused:
+        held = bool(held)
+        if self._retired or held == self._ordinary_widgets_held:
             return False
         suspended = self.work_suspended
-        self._ordinary_widgets_paused = paused
+        self._ordinary_widgets_held = held
         self._set_work_suspended(suspended)
         return True
 
@@ -1439,7 +1440,7 @@ class OrdinaryWidgetPresentationHost:
         self._unexpected_qt_deaths = []
         self._retired = True
         self._ordinary_widgets_covered = False
-        self._ordinary_widgets_paused = False
+        self._ordinary_widgets_held = False
         self._surface_demand_listener = None
         self._surface_backdrop = None
         clock, self._refresh_transition_clock = self._refresh_transition_clock, None

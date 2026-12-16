@@ -403,6 +403,41 @@ reading the code, O numbers the operator's issues. Logs, both 15 Dec: the frozen
 The overall picture: the pause owner is sound (one place, reasons that compose). The faults are beneath it. Pause,
 displays off and monitor changes are three mechanisms that do not know of each other, so they collide at a wake.
 
+### When the displays are back (16 Dec: the operator is turning them off; resume these on their word)
+
+Nothing here blocks the code of the boxes below. Until then: no `display_control.py`, no visible run, and only the TV is
+listed (`d1_run.py --list-displays`), so nothing that needs two displays can run.
+
+The heap corruption of the 16 Dec suite run is **solved, not waiting** (R-293): the core build arrived, the repeat that
+always died passed twice, and the signal's thread was read on a real loss before the displays went off. One optional
+look is left, row 1.
+
+The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real TV loss each, put back by itself):
+
+```
+.venv/Scripts/python.exe tools/d1_run.py --private-desktop --entry diagnostic --display 0 --with-hidden-display 1 --seconds 64
+    --profile tests/fixtures/saver_frozen_profile --mode spectrum --clip logs/visualizer_recordings/anything_mixed2.jsonl
+    --clip-start 30 --setting input.interaction_mode=true --setting 'widgets.spotify_visualizer.monitor="1"'
+    --setting 'widgets.media.monitor="1"' --diag life --diag verbose --label <name> --step <seconds>:<step> ...
+```
+
+- Steps: `grab:<name>`, `pause:on|off` (the Pause glyph's route), `displays:off|on` (the console state, to this saver
+  only), seconds from the first reveal. Frames and logs land in `.artifacts/evidence/display/d1_run/<date>_<name>/`.
+- The loss comes from a second process: wait for **this** run's `.artifacts/scratch/d1_run/<new dir>/out/d1_state.json`
+  to say `"armed"` (older directories are there: list them first), then `tools/display_control.py lose 8` at the wanted
+  second. `check` asks Windows first and changes nothing.
+- Read `[PAUSE]`, `[DISPLAY_POWER]`, `Quick display unit` and `[STARTUP_REVEAL]` in `logs/screensaver_verbose.log`,
+  `[SPOTIFY_VIS][PAUSE]` in `logs/screensaver_spotify_vis.log`, and the frames side by side.
+- A crash: `tools/display_loss_run.py` (R-293 has the method).
+
+| # | Box | Run | Look for |
+| --- | --- | --- | --- |
+| 1 | R-293 | the same with `--setting 'display.render_backend_mode="opengl"'` and a `--studio-session`, one loss while the Studio is open | the process lives; optional, the cause is proven |
+| 2 | C1 | the saver on the TV, the MSI switched off by its own button and on again | off: no rebuild; on: one rebuild (R-79's rule) |
+| 3 | C4 | pause, dark, wake, resume, no loss needed | no provider line between the two edges, then one refresh each |
+| 4 | C5 to C7 | the run each box names | as the box says |
+| 5 | C10 | `displays:off`, the loss, `displays:on` | nothing in the dark, then one rebuild or none |
+
 | The operator's issue | Fixed by |
 | --- | --- |
 | O1: Settings over a pause leaves PAUSED up and no Visualizer | the Visualizer 16 Dec (C2, done), the resume in C6 |
@@ -410,18 +445,6 @@ displays off and monitor changes are three mechanisms that do not know of each o
 | O3a: a display loss ends the frozen saver on black | fixed 16 Dec (R-292) |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **X1. A test process died of heap corruption 5 s after a real display loss** (16 Dec, 03:54:25; the TV left at
-  03:54:20). `0xC0000374` in Qt's event processing, batch 13 of the full suite, in `test_native_n53_core.py`'s setup
-  after 28 files; log and file list in `logs/evidence_chest/12_16_batch13_heap_corruption/`. The same files passed whole
-  without a loss (374 tests). Six savers on private desktops lived through the same losses, so it may be a window or a
-  `QScreen` reference an earlier test left behind; but a display loss that corrupts the heap would also explain a saver
-  that dies without a log. First: the same files with a loss inside that stretch, then halve them.
-- [ ] **C4. Paused and dark each stop only half the hidden work.** A pause stops the widget providers and the clock but
-  keeps rotation; dark stops rotation, transitions and the clock but keeps the providers (`work_suspended` is covered or
-  paused, never dark). The RSS refresh timer and Media's reconcile ask about neither. Fix: one rule for both, the
-  providers, the RSS timer and Media's reconcile stop and catch up once on the return. Rotation while paused is the
-  operator's design and stays. Docs first: decision 2 and `Spec.md`, Displays off. Tests: each producer under pause,
-  dark and both; one catch-up.
 - [ ] **C5. The input that wakes the displays is not guarded.** `rendering/runtime_input.py` does not know of display
   power: the waking Space resumes or plays music, and in interaction mode the waking click lands on what is under it.
   The 700 ms pointer guard exists on the rebuild path only. Read from code, not yet reproduced: the test comes first.
@@ -456,8 +479,8 @@ displays off and monitor changes are three mechanisms that do not know of each o
   from hidden". Seen in a rig, not on a display. Fix: the drawn frame leaves by a fade, or is hidden while the displays
   are still dark. With C6. Tests: no presented step from 1.0 to 0.0 on either path, failing on today's code.
 - [ ] **Audit A (Sonnet High): every box above**, C1's change (`Docs/Contracts.md`, a monitor SRPSS is not shown on),
-      R-292, C2's owed frame (decision 2), the operator's three issues reproduced the way they were reported, the
-      related set, then a hidden D1 run of pause, dark, wake and resume.
+      R-292, C2's owed frame and C4's one rule for hidden work (decision 2), the operator's three issues reproduced the
+      way they were reported, the related set, then a hidden D1 run of pause, dark, wake and resume.
 - [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
   the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
   about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).

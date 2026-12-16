@@ -241,6 +241,8 @@ def _coalesce_partial_metadata(
 
 
 _SHARED_MEDIA_OWNERS: dict[tuple[str, object], "_SharedMediaRuntimeOwner"] = {}
+#: Paused or the displays off: the reconcile waits (``set_media_reconcile_held``).
+_RECONCILE_HELD = False
 
 
 def _shared_owner_key(runtime_generation: Any, thread_manager: Any) -> tuple[str, object]:
@@ -264,9 +266,26 @@ def shared_media_owner_count() -> int:
     return len(_SHARED_MEDIA_OWNERS)
 
 
+def set_media_reconcile_held(held: bool) -> None:
+    """Paused or the displays off (``PauseState.work_held``, the engine's edge): the 30 s reconcile waits, and runs once
+    at the end if one fell due. Native events are untouched. Process-wide, like the pause: an owner built while held
+    waits too. A display covered by the fullscreen Visualizer never holds it: that Visualizer needs Media right."""
+
+    global _RECONCILE_HELD
+    held = bool(held)
+    if held == _RECONCILE_HELD:
+        return
+    _RECONCILE_HELD = held
+    if not held:
+        for owner in list(_SHARED_MEDIA_OWNERS.values()):
+            owner.catch_up_reconcile()
+
+
 def reset_shared_media_runtime_for_tests() -> None:
     """Retire process-shared owners; intended only for isolated tests."""
 
+    global _RECONCILE_HELD
+    _RECONCILE_HELD = False
     for owner in list(_SHARED_MEDIA_OWNERS.values()):
         owner.retire()
     _SHARED_MEDIA_OWNERS.clear()
@@ -335,6 +354,7 @@ class _SharedMediaRuntimeOwner:
         # native GSMTC events, so this single timer only reconciles/detects dropped
         # events. There is no per-display fan-out and no second cadence owner.
         self._reconcile_timer_handle: OverlayTimerHandle | None = None
+        self._reconcile_due = False         # one fell due while held (``set_media_reconcile_held``)
 
         # Native event observation state.
         self._event_observation_active = False
@@ -1017,7 +1037,17 @@ class _SharedMediaRuntimeOwner:
 
         if self._retired or not self._running:
             return
+        if _RECONCILE_HELD:
+            self._reconcile_due = True
+            return
+        self._reconcile_due = False
         self.refresh(bust_cache=True, reason="reconcile")
+
+    def catch_up_reconcile(self) -> None:
+        """The hold ended (``set_media_reconcile_held``): the one reconcile that fell due during it."""
+
+        if self._reconcile_due:
+            self._reconcile()
 
     def wake_from_idle(self) -> None:
         """Force one prompt reconcile refresh (external wake / interaction)."""

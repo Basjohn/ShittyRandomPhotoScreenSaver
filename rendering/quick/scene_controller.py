@@ -465,9 +465,9 @@ class QuickSceneController(QObject):
         self._scene_root: QQuickItem | None = None
         self._background_item: BackgroundRenderItem | None = None
         self._ordinary_widget_host: OrdinaryWidgetPresentationHost | None = None
-        # The pause owner's paused state on this display's widget work (``set_ordinary_widgets_paused``); kept here so a
+        # The pause owner's paused state on this display's widget work (``set_ordinary_widgets_held``); kept here so a
         # host created after the edge starts paused.
-        self._ordinary_widgets_paused = False
+        self._ordinary_widgets_held = False
         # Edit refused (paused, or the displays off): the hover Edit glyphs fade out (``set_hover_edit_held``).
         self._hover_edit_held = False
         self._custom_layout_overlay: RetainedCustomLayoutOverlay | None = None
@@ -660,8 +660,8 @@ class QuickSceneController(QObject):
             glyph_capabilities=factory.ordinary_widget_glyph_capabilities,
         )
         self._ordinary_widget_host.set_surface_demand_listener(self._on_surface_demand_changed)
-        if self._ordinary_widgets_paused:
-            self._ordinary_widget_host.set_ordinary_widgets_paused(True)
+        if self._ordinary_widgets_held:
+            self._ordinary_widget_host.set_ordinary_widgets_held(True)
         if self._hover_edit_held:
             self._ordinary_widget_host.set_hover_edit_held(True)
         window.bind_semantic_double_click_hit_test(
@@ -2936,21 +2936,22 @@ class QuickSceneController(QObject):
             host.set_ordinary_widgets_covered(covered)
         return True
 
-    def set_ordinary_widgets_paused(self, paused: bool) -> bool:
-        """The pause owner's paused state on this display's widget work (``DisplayManager.apply_pause_state``).
+    def set_ordinary_widgets_held(self, held: bool) -> bool:
+        """The pause owner's hidden-work rule on this display's widget work: paused for any reason, or the displays
+        off (``PauseState.work_held``, ``DisplayManager._project_widget_work_held``).
 
         No visual change: the widgets stay drawn under the PAUSED dim, retained and live. The ordinary host's
         suspension edge, the one the Expanded Visualizer cover drives, stops their draw-only cadences and provider
-        cadences while either holds (``OrdinaryWidgetPresentationHost.set_ordinary_widgets_paused``). A host created
+        cadences while either holds (``OrdinaryWidgetPresentationHost.set_ordinary_widgets_held``). A host created
         later inherits it. Returns whether anything changed."""
 
-        paused = bool(paused)
-        if paused == self._ordinary_widgets_paused:
+        held = bool(held)
+        if held == self._ordinary_widgets_held:
             return False
-        self._ordinary_widgets_paused = paused
+        self._ordinary_widgets_held = held
         host = self._ordinary_widget_host
         if host is not None:
-            host.set_ordinary_widgets_paused(paused)
+            host.set_ordinary_widgets_held(held)
         return True
 
     def set_hover_edit_held(self, held: bool) -> bool:
@@ -2971,8 +2972,8 @@ class QuickSceneController(QObject):
         return True
 
     @property
-    def ordinary_widgets_paused(self) -> bool:
-        return self._ordinary_widgets_paused
+    def ordinary_widgets_held(self) -> bool:
+        return self._ordinary_widgets_held
 
     def set_settings_paused_opacity(self, opacity: float) -> bool:
         """The open Settings session's PAUSED overlay on this display at ``opacity`` (operator, 6 Dec: a full dim behind
