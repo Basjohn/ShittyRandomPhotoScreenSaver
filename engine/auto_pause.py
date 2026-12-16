@@ -209,6 +209,10 @@ class AutoPause:
                 self._stamp()
             self.rearm()
         elif reason == "display_power":
+            if not active:
+                self._cancel_grace()    # sleeping monitors leave the screen list: judged once they are awake (C10)
+            elif self._lost:
+                self._arm_grace()
             self.rearm()
 
     def note_move(self) -> None:
@@ -243,12 +247,27 @@ class AutoPause:
         if self._closed or not (self._on("auto_enabled") and self._on("auto_display_enabled")):
             return
         self._lost.add(str(key))
+        if not self._owner.state.display_power_on:
+            logger.info("[AUTO_PAUSE] display lost key=%s in the dark: its grace starts at the displays' return", key)
+            return
+        self._arm_grace()
+
+    def _arm_grace(self) -> None:
         if self._grace is not None or PAUSE_AUTO_DISPLAY in self._owner.state.reasons:
             return
-        logger.info("[AUTO_PAUSE] display lost key=%s: %.0f s grace", key, DISPLAY_LOSS_GRACE_S)
+        logger.info("[AUTO_PAUSE] display lost keys=%s: %.0f s grace", ",".join(sorted(self._lost)),
+                    DISPLAY_LOSS_GRACE_S)
         self._grace = None if self._schedule is None else self._schedule(DISPLAY_LOSS_GRACE_S, self._on_display_grace)
         if self._grace is None:
             self._on_display_grace()    # no scheduler (teardown): decide now
+
+    def _cancel_grace(self) -> None:
+        grace, self._grace = self._grace, None
+        if grace is not None:
+            try:
+                grace.cancel()
+            except Exception:
+                pass
 
     def _on_display_grace(self) -> None:
         """The grace's end: one look at the screen list. A display back gives no pause; one still gone pauses."""
@@ -289,12 +308,7 @@ class AutoPause:
 
     def _forget_lost(self) -> None:
         self._lost.clear()
-        grace, self._grace = self._grace, None
-        if grace is not None:
-            try:
-                grace.cancel()
-            except Exception:
-                pass
+        self._cancel_grace()
 
 
 __all__ = ["AutoPause", "DISPLAY_LOSS_GRACE_S"]

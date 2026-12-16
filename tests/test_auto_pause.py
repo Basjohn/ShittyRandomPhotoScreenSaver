@@ -235,6 +235,44 @@ def test_a_loss_past_the_grace_pauses_and_the_same_display_returning_resumes():
     assert rig.owner.reasons == frozenset({"user"})                         # the user's own pause stays
 
 
+@pytest.mark.parametrize("dark_first", [True, False])         # a sleeping monitor leaves before or after the edge
+def test_a_display_lost_in_the_dark_is_judged_once_after_the_wake(dark_first):
+    """C10: a monitor that sleeps leaves the screen list; 15 s later the saver was paused, in the dark, and the wake
+    showed PAUSED until the monitor was back."""
+    def slept():
+        rig = _tv_rig()
+        steps = [lambda: rig.owner.set_display_power(False),
+                 lambda: (rig.screens.discard("tv"), rig.auto.on_display_lost("tv"))]
+        for step in steps if dark_first else reversed(steps):
+            step()
+        rig.tick(600)
+        assert rig.owner.reasons == frozenset()                             # nothing in the dark
+        return rig
+
+    back_in_the_dark = slept()
+    back_in_the_dark.back()
+    back_in_the_dark.owner.set_display_power(True)
+    back_in_the_dark.tick(1)
+    assert back_in_the_dark.owner.reasons == frozenset() and not back_in_the_dark.armed
+
+    back_after_the_wake = slept()
+    back_after_the_wake.owner.set_display_power(True)
+    back_after_the_wake.tick(5 / 60)
+    back_after_the_wake.back()
+    back_after_the_wake.tick(1)
+    assert back_after_the_wake.owner.reasons == frozenset()
+
+    gone = slept()
+    gone.owner.set_display_power(True)
+    gone.tick(DISPLAY_LOSS_GRACE_S / 60 - 0.01)
+    assert gone.owner.reasons == frozenset()
+    gone.tick(0.02)
+    assert gone.owner.reasons == {PAUSE_AUTO_DISPLAY}                       # switched off while the PC slept
+    gone.owner.set_display_power(False)
+    gone.owner.set_display_power(True)
+    assert gone.owner.reasons == {PAUSE_AUTO_DISPLAY} and not gone.armed    # held: no second grace
+
+
 @pytest.mark.parametrize("fired", [True, False])              # the pause held, or its grace still running
 def test_settings_takes_a_display_loss_over_and_its_close_stays_resumed(fired):
     rig = _tv_rig()

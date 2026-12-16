@@ -502,7 +502,9 @@ frame-time jitter never flips it. The frames between return at once. A working t
       and since 16 Dec rebuilds nothing either (`Docs/Contracts.md`, "Runtime replacement and monitor topology").
     - Grace: a loss arms one single-shot grace (`DISPLAY_LOSS_GRACE_S`, 15 s, on AUTO-PAUSE's scheduler). At its end
       AUTO-PAUSE looks once at the screen list: a lost display that is back gives no pause; one still gone sets
-      `auto_display`.
+      `auto_display`. In the dark nothing is judged (16 Dec, C10): a sleeping monitor may leave the screen list, so a
+      loss there, or a grace the dark cuts short, starts its grace at the displays' return. The rebuild a loss brings
+      still happens in the dark: it is unseen there, and one put off would run in front of the user at the wake.
     - Return: at every settled topology change (`monitors_changed`) and each generation's ready edge (a display back
       during a rebuild is in the new generation's first screen list), AUTO-PAUSE looks again. When every display it
       fired for is back, `auto_display` clears, with the resume glow (decision 13), and a pending grace ends. A

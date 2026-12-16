@@ -444,7 +444,7 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | 4 | C5 | `pause:on`, then `click`, `dblclick` and `mpress` on a card under the dim, `click` on PAUSED; `displays:off`, `key:SPACE`, `displays:on` | nothing beneath reacts, PAUSED resumes; the waking Space neither resumes nor plays |
 | 5 | C6 | `pause:on`, `settings:open`, `settings:close`; then `pause:on`, `pause:off` with `grab` every 0.3 s over 3 s, on Waveform too | no PAUSED and a moving Visualizer after each; PAUSED leaves as the picture starts to move, no `gui_stall` at the resume |
 | 6 | C7 | `displays:off`, `displays:on`, `grab` every 0.1 s for 3 s; the same under `pause:on`, then `pause:off` | the card empty, then a fade in; never an old frame that vanishes |
-| 7 | C10 | `displays:off`, the loss, `displays:on` | nothing in the dark, then one rebuild or none |
+| 7 | C10 | `displays:off`, the loss, `displays:on` | the rebuild in the dark, no pause there; none after the return if the TV is back within 15 s |
 | 8 | C3 | the base command with `--usage`, per mode: 60 s playing, then `pause:on` for 120 s; again with the Visualizer off | private bytes and VRAM of the two paused stretches: their difference is what a release could free |
 
 | The operator's issue | Fixed by |
@@ -492,9 +492,6 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
   Then give the pause its own named states beside the recovery's, in their own module (the owner is 3,496 lines), and
   rename `_display_power_on`, which means "not parked for any reason"; the park log tag (section 6) goes with it. Tests:
   a renewal that throws leaves the worker on for the next one; the existing renewal tests unchanged.
-- [ ] **C10. A display loss is acted on in the dark.** A monitor leaving the list while the displays are off rebuilds
-  the saver and, 15 s later, adds `auto_display`. Fix: in the dark, note the change and settle it once at the wake.
-  Tests: gone and back in the dark, nothing; gone at the wake, one rebuild and one pause.
 - [ ] **C12. The owner docs describe the old warm resume.** `Spec.md` (Displays off), `Docs/Contracts.md`,
   `Docs/Architecture/Compositor_Architecture.md` (Display power), `Docs/Guardrails/Visualizer_Presentation.md` section
   13 and section 7's note that displays off during a pause keeps the held frame. Each is corrected with the C box that
