@@ -18,6 +18,7 @@ from core.process.shared_memory_transport import (
 from core.process.supervisor import ProcessSupervisor
 from core.process.types import MessageType, WorkerResponse, WorkerState, WorkerType
 from core.process.workers.image_worker import ImageWorker
+from core.task_control import ExpectedTaskCancellation
 from engine.image_pipeline import ImageProcessingStaleRuntimeError, load_image_via_worker
 
 
@@ -219,6 +220,8 @@ def test_runtime_generation_rejection_reclaims_before_qimage_copy() -> None:
 
     supervisor.send_request_and_await_response = _return_after_generation_change
     try:
+        # An exit or a rebuild, not a fault: the thread manager logs its task as cancelled, never as an ERROR.
+        assert issubclass(ImageProcessingStaleRuntimeError, ExpectedTaskCancellation)
         with pytest.raises(ImageProcessingStaleRuntimeError):
             load_image_via_worker(
                 engine,

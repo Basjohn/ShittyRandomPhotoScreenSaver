@@ -189,6 +189,23 @@ def test_failed_display_readiness_stops_gating_immediately(two_display_manager, 
     assert widgets1.value == 0.0
 
 
+@pytest.mark.parametrize("lost", [True, False])
+def test_a_display_windows_took_away_is_no_error_in_the_log(two_display_manager, caplog, lost):
+    """Its window's scene ends with it (16 Dec, a real loss logged an ERROR); a scene that ends by itself is one."""
+    import logging
+
+    manager, *_rest = two_display_manager
+    unit = manager.displays[1]
+    unit.runtime = SimpleNamespace(**{**vars(unit.runtime), "binding_loss": object() if lost else None})
+    with caplog.at_level(logging.INFO):
+        manager._on_quick_readiness_changed(unit, QuickSceneReadiness(
+            screen_index=1, runtime_generation=GENERATION, qml_root_created=True, scene_graph_invalidated=True),
+            manager._display_startup_generation)
+    levels = {record.levelno for record in caplog.records if "[DISPLAY] " in record.getMessage()}
+    assert levels == {logging.INFO if lost else logging.ERROR}
+    assert 1 in manager._startup_failed_screens                      # its siblings stop waiting either way
+
+
 def test_retired_manager_deadline_never_reveals(two_display_manager, qtbot):
     manager, coordinator, units, reveals, _first = two_display_manager
 

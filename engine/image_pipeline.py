@@ -27,6 +27,7 @@ from core.logging.tags import TAG_WORKER, TAG_PERF, TAG_ASYNC
 from core.constants.timing import FIRST_IMAGE_STAGGER_MS, PREFETCH_STAGGER_MS, TRANSITION_STAGGER_MS
 from core.threading.manager import ThreadManager
 from core.process.types import WorkerType, MessageType
+from core.task_control import ExpectedTaskCancellation
 from core.settings import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from rendering.display_modes import DisplayMode
@@ -56,8 +57,12 @@ class ImageProcessingInfrastructureError(ImageProcessingAbortError):
     """Required async image-processing authority/transport contract failed."""
 
 
-class ImageProcessingStaleRuntimeError(ImageProcessingAbortError):
-    """The submitting display/runtime generation retired before completion."""
+class ImageProcessingStaleRuntimeError(ImageProcessingAbortError, ExpectedTaskCancellation):
+    """The submitting display/runtime generation retired before completion: an exit or a rebuild, never a fault."""
+
+
+def _abort_level(exc: BaseException) -> int:
+    return logging.INFO if isinstance(exc, ExpectedTaskCancellation) else logging.ERROR
 
 
 def image_processing_authority_available(engine: "ScreensaverEngine") -> bool:
@@ -1791,7 +1796,8 @@ def load_and_display_image_async(
         except ImageProcessingAbortError as exc:
             if perf_trace is not None:
                 perf_trace.mark("worker_processing_aborted", error=type(exc).__name__)
-            logger.error(
+            logger.log(
+                _abort_level(exc),
                 "[ASYNC] Image processing aborted without invalidating queue candidates type=%s: %s",
                 type(exc).__name__,
                 exc,
@@ -2075,7 +2081,8 @@ def load_and_display_image_async_with_metas(
             )
             return {"processed": processed_images} if processed_images else None
         except ImageProcessingAbortError as exc:
-            logger.error(
+            logger.log(
+                _abort_level(exc),
                 "[ASYNC-PREV] Image processing aborted; previous-image history remains valid type=%s: %s",
                 type(exc).__name__,
                 exc,

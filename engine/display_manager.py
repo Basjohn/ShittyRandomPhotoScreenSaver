@@ -3,6 +3,7 @@ Display manager for multi-monitor support.
 
 Owns one authoritative Quick display unit for each selected screen.
 """
+import logging
 import random
 import math
 import weakref
@@ -3851,8 +3852,12 @@ class DisplayManager(QObject):
             return
         self._quick_readiness_by_screen[unit.screen_index] = readiness
         if readiness.error is not None or readiness.scene_graph_invalidated:
-            logger.error(
-                "[DISPLAY] Quick readiness failed screen=%s state=%s",
+            # Windows took the display away: its window's scene ends with it and the topology pass rebuilds.
+            lost = readiness.error is None and getattr(unit.runtime, "binding_loss", None) is not None
+            logger.log(
+                logging.INFO if lost else logging.ERROR,
+                "[DISPLAY] %s screen=%s state=%s",
+                "Display lost; its scene ended" if lost else "Quick readiness failed",
                 unit.screen_index,
                 readiness.as_dict(),
             )
