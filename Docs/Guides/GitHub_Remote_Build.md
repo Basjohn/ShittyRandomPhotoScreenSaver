@@ -97,7 +97,7 @@ still belongs to Build Runner.
 ## What gets checked before anything is replaced
 
 - **The commit.** The SHA is fixed at pre-flight and re-checked at START: if `origin/<branch>` moved meanwhile, nothing
-  is dispatched (re-run pre-flight by switching tabs). The runner checks out that exact SHA, verifies it, and
+  is dispatched (press **Run Pre-flight**). The runner checks out that exact SHA, verifies it, and
   refuses to describe any other.
 - **The build itself.** The runner runs the canonical worker (`scripts/venv/build_nuitka.ps1` or
   `scripts/venv/build_nuitka_dashboard_onedir.ps1`) with all of its own checks: defaults authority, QML source contract,

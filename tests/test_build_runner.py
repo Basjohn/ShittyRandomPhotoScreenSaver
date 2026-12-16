@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import queue
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -611,3 +612,90 @@ def test_run_job_reports_locked_previous_payload_before_worker_launch(monkeypatc
     assert "fixture lock" in result.detail.lower()
     assert result.log_path.is_file()
     assert "Build not started" in result.log_path.read_text(encoding="utf-8")
+
+
+class _Shown:
+    """A Tk widget as the window uses one: its options, its ttk state and its variable."""
+
+    def __init__(self, **options) -> None:
+        self.options, self.disabled, self.value = options, False, None
+
+    def configure(self, **options) -> None:
+        self.options.update(options)
+
+    def cget(self, name):
+        return self.options.get(name, "")
+
+    def state(self, change=None):
+        if change is None:
+            return ("disabled",) if self.disabled else ()
+        self.disabled = change == ["disabled"]
+
+    def set(self, value) -> None:
+        self.value = value
+
+
+def _preflight_window(monkeypatch):
+    """The window's pre-flight parts without a window; a check answers when ``answer`` is called."""
+    window = build_runner.BuildRunnerApp.__new__(build_runner.BuildRunnerApp)
+    window._running, window._iscc_override, window._events = False, None, queue.Queue()
+    window._preflight, window._unavailable_jobs = build_runner.PreflightResult(), set()
+    window._mode_var = SimpleNamespace(get=lambda: "github")
+    for name in ("_start_button", "_preflight_button", "_preflight_label", "_preflight_detail", "_footer_status"):
+        setattr(window, name, _Shown(text="Ready."))
+    window._jobs = tuple(SimpleNamespace(key=key) for key in ("screensaver", "native_module"))
+    window._job_widgets = {job.key: SimpleNamespace(checkbox=_Shown(), variable=_Shown(), status=_Shown(text="Pending"),
+                                                    selected_by_default=True) for job in window._jobs}
+    checks = []
+    monkeypatch.setattr(build_runner.threading, "Thread",
+                        lambda target, args, daemon: SimpleNamespace(start=lambda: checks.append((target, args))))
+
+    def answer(result) -> None:
+        def run(_mode, **_options):
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        monkeypatch.setattr(build_runner, "run_preflight", run)
+        target, args = checks.pop()
+        target(*args)
+        window._dispatch_event(window._events.get_nowait())
+
+    return window, checks, answer
+
+
+def test_run_preflight_checks_again_without_touching_the_ticked_rows(monkeypatch):
+    """A push after the check left Start refusing every build until the tab was switched (16 Dec)."""
+    window, checks, answer = _preflight_window(monkeypatch)
+    rows = window._job_widgets
+    rows["screensaver"].variable.set(False)                                     # unticked by hand
+    window._on_run_preflight()
+    assert window._start_button.disabled and window._preflight_button.disabled  # nothing starts on the old answer
+    fresh = build_runner.PreflightResult(notes=["GitHub builds origin/main @ new"], remote_commit="new")
+    answer(fresh)
+    assert window._preflight is fresh and not window._start_button.disabled and not window._preflight_button.disabled
+    assert rows["screensaver"].variable.value is False and rows["screensaver"].status.cget("text") == "Pending"
+    window._running = True
+    window._on_run_preflight()
+    assert checks == []                                                         # never under a running build
+
+
+def test_a_row_the_preflight_greyed_returns_once_its_cause_is_gone(monkeypatch):
+    window, _checks, answer = _preflight_window(monkeypatch)
+    row = window._job_widgets["native_module"]
+    window._on_run_preflight()
+    answer(build_runner.PreflightResult(errors=["not signed in"], unavailable_jobs={"native_module"}))
+    assert row.checkbox.disabled and row.variable.value is False and row.status.cget("text") == "Unavailable"
+    assert window._start_button.disabled and "not signed in" in window._footer_status.cget("text")
+    window._on_run_preflight()
+    answer(build_runner.PreflightResult())
+    assert not row.checkbox.disabled and row.variable.value is True and row.status.cget("text") == "Pending"
+    assert not window._start_button.disabled and "disabled" not in window._footer_status.cget("text")
+
+
+def test_a_preflight_that_fails_says_so_and_can_be_run_again(monkeypatch):
+    window, _checks, answer = _preflight_window(monkeypatch)
+    window._on_run_preflight()
+    answer(OSError("network down"))
+    assert window._start_button.disabled and "network down" in window._footer_status.cget("text")
+    assert not window._preflight_button.disabled

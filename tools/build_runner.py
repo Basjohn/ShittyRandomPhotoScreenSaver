@@ -112,6 +112,7 @@ COLORS = {
     "amber": "#f4c66d",
     "amber_dark": "#d59b42",
     "amber_hover": "#efb65a",
+    "amber_text": "#11191a",
     "green": "#9fc9bd",
     "red": "#ef7f7f",
     "close_hover": "#e81123",
@@ -202,6 +203,7 @@ def _apply_build_foundry_theme(theme_id: str) -> tuple[str, str]:
         "amber": token("window.titlebar.text", "amber"),
         "amber_dark": token("control.setup_action.surface", "amber_dark"),
         "amber_hover": token("control.setup_action.hover_surface", "amber_hover"),
+        "amber_text": token("control.setup_action.text", "amber_text"),
         "green": token("popup.icon.success", "green"),
         "red": token("popup.icon.error", "red"),
         "close_hover": token("window.titlebar.close.hover", "close_hover"),
@@ -2239,6 +2241,7 @@ class JobWidgets:
     evidence_link: LinkLabel
     run_link: LinkLabel
     tip: Tooltip | None = None
+    selected_by_default: bool = False
 
 
 class BuildRunnerApp:
@@ -2258,6 +2261,7 @@ class BuildRunnerApp:
         self._preflight = PreflightResult()
         self._jobs: tuple[Job, ...] = ()
         self._job_widgets: dict[str, JobWidgets] = {}
+        self._unavailable_jobs: set[str] = set()          # greyed by the last pre-flight
         self._job_started: dict[str, float] = {}
         self._job_base_text: dict[str, str] = {}
         self._job_shown_text: dict[str, str] = {}
@@ -2599,7 +2603,7 @@ class BuildRunnerApp:
         style.configure(
             "Primary.TButton",
             background=COLORS["amber_dark"],
-            foreground="#11191a",
+            foreground=COLORS["amber_text"],
             bordercolor=COLORS["amber"],
             padding=(18, 8),
             font=("Segoe UI", 10, "bold"),
@@ -2723,8 +2727,17 @@ class BuildRunnerApp:
             pady=9,
         )
         self._preflight_panel.pack(fill="x", pady=(0, 10))
-        self._preflight_label = tk.Label(
+        self._preflight_button = ttk.Button(
             self._preflight_panel,
+            text="Run Pre-flight",
+            command=self._on_run_preflight,
+            style="Foundry.TButton",
+        )
+        self._preflight_button.pack(side="right", padx=(12, 0))
+        preflight_text = tk.Frame(self._preflight_panel, bg=COLORS["panel_alt"])
+        preflight_text.pack(side="left", fill="x", expand=True)
+        self._preflight_label = tk.Label(
+            preflight_text,
             text="Running pre-flight checks…",
             bg=COLORS["panel_alt"],
             fg=COLORS["green"],
@@ -2733,16 +2746,17 @@ class BuildRunnerApp:
         )
         self._preflight_label.pack(fill="x")
         self._preflight_detail = tk.Label(
-            self._preflight_panel,
+            preflight_text,
             text="",
             bg=COLORS["panel_alt"],
             fg=COLORS["muted"],
             font=("Segoe UI", 8),
             anchor="w",
             justify="left",
-            wraplength=740,
+            wraplength=620,
         )
         self._preflight_detail.pack(fill="x", pady=(2, 0))
+        preflight_text.bind("<Configure>", lambda event: self._preflight_detail.configure(wraplength=max(1, event.width)))
 
         self._jobs_panel = tk.Frame(
             body,
@@ -3222,9 +3236,20 @@ class BuildRunnerApp:
         )
         if persist:
             self._persist_preferences()
-        self._start_button.state(["disabled"])
+        self._unavailable_jobs = set()
         if self._initial_show_complete:
             self._root.after_idle(lambda: self._fit_initial_window(preserve_current_size=True))
+        self._begin_preflight(mode)
+
+    def _on_run_preflight(self) -> None:
+        """Check again what would be built (a push since the last check, a tool installed); the ticked rows stay."""
+        if not self._running:
+            self._begin_preflight(normalize_mode(self._mode_var.get()))
+
+    def _begin_preflight(self, mode: ModeName) -> None:
+        self._start_button.state(["disabled"])
+        self._preflight_button.state(["disabled"])
+        self._preflight_label.configure(text="Running pre-flight checks…", fg=COLORS["green"])
         threading.Thread(target=self._preflight_worker, args=(mode,), daemon=True).start()
 
     def _create_job_row(
@@ -3287,10 +3312,14 @@ class BuildRunnerApp:
             evidence_link,
             run_link,
             Tooltip(frame, status),
+            selected,
         )
 
     def _preflight_worker(self, mode: ModeName) -> None:
-        result = run_preflight(mode, iscc_override=self._iscc_override)
+        try:
+            result = run_preflight(mode, iscc_override=self._iscc_override)
+        except Exception as exc:                          # said on screen: without an answer Start would stay off mutely
+            result = PreflightResult(errors=[f"Pre-flight failed: {exc}"])
         self._events.put(("preflight", mode, result))
 
     def _set_all(self, value: bool) -> None:
@@ -3365,8 +3394,9 @@ class BuildRunnerApp:
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         state = ["!disabled"] if enabled else ["disabled"]
-        for widgets in self._job_widgets.values():
-            widgets.checkbox.state(state)
+        for key, widgets in self._job_widgets.items():
+            widgets.checkbox.state(["disabled"] if key in self._unavailable_jobs else state)
+        self._preflight_button.state(state)
         # Re-enabling must not defeat the pre-flight gate: errors keep Start off.
         self._start_button.state(
             ["disabled"] if enabled and start_blocked_reason(self._preflight) else state
@@ -3752,6 +3782,14 @@ class BuildRunnerApp:
                     widgets.checkbox.state(["disabled"])
                     widgets.variable.set(False)
                     widgets.status.configure(text="Unavailable", fg=COLORS["red"])
+                elif job.key in self._unavailable_jobs:
+                    selected = widgets.selected_by_default                     # back since the last check: a fresh row
+                    widgets.checkbox.state(["!disabled"])
+                    widgets.variable.set(selected)
+                    widgets.status.configure(text="Pending" if selected else "Unchanged",
+                                             fg=COLORS["muted"] if selected else COLORS["green"])
+            self._unavailable_jobs = set(result.unavailable_jobs)
+            self._preflight_button.state(["!disabled"])
             blocker = start_blocked_reason(result)
             if blocker:
                 # Errors keep Start off, with the reason on screen; warnings leave it live.
@@ -3759,6 +3797,8 @@ class BuildRunnerApp:
                 self._footer_status.configure(text=f"Start is disabled: {blocker}", fg=COLORS["red"])
             else:
                 self._start_button.state(["!disabled"])
+                if str(self._footer_status.cget("text")).startswith("Start is disabled"):
+                    self._footer_status.configure(text="Ready.", fg=COLORS["green"])
             return
 
         if kind == "footer":
