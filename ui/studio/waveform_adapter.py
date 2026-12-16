@@ -96,7 +96,7 @@ _ROW_ICONS = {"height": "height", "width": "width", "rate": "wave", "phase": "cl
               "exposure": "sun", "bloom": "sparkle", "reaction_mode": "bolt", "camera_fov": "lens",
               "sparks_enabled": "dots", "strands_enabled": "strand", "mist_enabled": "cloud",
               "bead_enabled": "bead", "bead_path": "ribbons", "bead_size": "width", "bead_breathing": "height",
-              "bead_glow": "sun", "bead_speed": "flow", "bead_echoes": "dots",
+              "bead_glow": "sun", "bead_speed": "flow", "bead_echoes": "dots", "bead_idle_speed": "flow",
               "pulse_direction": "flow", "travel_direction": "flow"}
 _CAMERA_FIELDS = ("turn", "tilt", "scene_scale", "scene_pan_x", "scene_pan_y")
 # Headline controls lead their group (operator, 5 Nov): mist density and the floor controls tuned most

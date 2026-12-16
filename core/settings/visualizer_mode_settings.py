@@ -2087,7 +2087,7 @@ def _waveform_ribbon() -> ModeSettings:
     from core.ribbon_bursts import MAX_BURST
     from core.settings.waveform_ribbon_camera import AUTO_ZOOM_MODES, FOV_RANGE, ZOOM_AMOUNT_RANGE, ZOOM_FOCUS_RANGE
     from core.waveform_ribbon_reach import LIFT_RANGE, SHEET_CAMBER_RANGE, STRAND_REACH_RANGE
-    from core.waveform_ribbon_beads import MAX_ECHOES, MIN_SPACING, PATHS
+    from core.waveform_ribbon_beads import MAX_ECHOES, MIN_SPACING, MOST_BREATHING, PATHS
     from core.waveform_ribbon_dynamics import stream_speed_ceiling
     prefix = 'waveform_ribbon_'
     buckets = tuple(Bucket(key,title,helper,advanced=advanced) for key,title,helper,advanced in (
@@ -2265,10 +2265,10 @@ def _waveform_ribbon() -> ModeSettings:
         Toggle(prefix+'bead_breathing','','Breathing',**moving,
                tooltip='The bead swells and settles with the music, as the big bubbles of Extruded Bubble breathe. It '
                        'still never leaves the waveform.'),
-        Slider(prefix+'bead_breathing_amount','Breathing Intensity:',0.,1.,percent=True,bucket='bead',logical=True,
-               when=(beads,(prefix+'bead_breathing',True)),
-               tooltip='How far a breath changes its size. 100% swings between 75% and 125% of Size; lower values '
-                       'stay closer to it.'),
+        Slider(prefix+'bead_breathing_amount','Breathing Intensity:',0.,MOST_BREATHING,percent=True,bucket='bead',
+               logical=True,when=(beads,(prefix+'bead_breathing',True)),
+               tooltip='How far a breath changes its size. 100% swings between 75% and 125% of Size, 150% between '
+                       '62.5% and 137.5%; lower values stay closer to it.'),
         Slider(prefix+'bead_clarity','Clarity:',0.,1.,percent=True,**bead,
                tooltip='From a softly lit pearl to clear glass that bends the ribbons behind it.'),
         Toggle(prefix+'bead_match_colour','','Match Waveform Colour',**bead,
@@ -2285,8 +2285,9 @@ def _waveform_ribbon() -> ModeSettings:
                'glow gets with the music: at once on a hit, then slowly back. 0 keeps it steady.'),
         Slider(prefix+'bead_speed','Speed:',.5,20.,**moving,tooltip='How fast the bead runs along the waveform (world '
                "units per second), on top of the waveform's own travel."),
-        Slider(prefix+'bead_speed_reactivity','Speed Reactivity:',0.,2.,**moving,tooltip='How much faster louder music '
-               'makes it run: at once, then slowly back. 0 keeps one speed.'),
+        Slider(prefix+'bead_speed_reactivity','Speed Reactivity:',0.,3.,**moving,tooltip='How much faster louder music '
+               'makes it run: at once, then slowly back. 0 keeps one speed; at 3 the loudest moments run about '
+               'seven times as fast.'),
         Slider(prefix+'bead_echoes','Echo Count:',0,MAX_ECHOES,integer=True,scale=1,decimals=0,**moving,
                tooltip='Smaller beads that follow behind it, evenly spaced, each smaller than the one ahead.'),
         Slider(prefix+'bead_echo_spacing','Echo Spacing:',MIN_SPACING,5.,bucket='bead',logical=True,when=beads,
@@ -2294,6 +2295,10 @@ def _waveform_ribbon() -> ModeSettings:
         Toggle(prefix+'bead_idle','','Bead While Idle',**moving,
                tooltip='With no music playing, a smaller, softly lit bead keeps travelling, without echoes. Off fades it '
                        'out.'),
+        Slider(prefix+'bead_idle_speed','Idle Speed:',.1,20.,bucket='bead',logical=True,
+               when=(beads,(prefix+'bead_idle',True)),
+               tooltip='How fast the bead runs while no music plays (world units per second), on top of the '
+                       "waveform's own travel. It eases into Speed when music starts."),
     ))
     entries.extend((Colour(prefix+'floor_tint','Surface Tint:','Floor Surface Tint',bucket='floor',alpha=False),
                     Slider(prefix+'floor_glow_limit','Reflection Ceiling:',.02,2.,bucket='floor',decimals=2,

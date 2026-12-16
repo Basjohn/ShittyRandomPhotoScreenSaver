@@ -19,9 +19,9 @@ and an idle bead's are lower), the sheet's roll there (radians) and its half wid
 keeps a bead on the waveform: in the middle of the band its ribbon shows there, and no larger than that band. How it
 looks (colours, glow strength, clarity) is the scene's (``BeadLook``), so an edit of it never replays the history.
 
-Breathing (operator, 16 Dec) swells every bead by up to ``BREATH`` either way with ``breath``, where Extruded Bubble's
-large bubbles would stand in the same music (``widgets.spotify_visualizer.large_body_breathing``): 0 at rest, 1 at their
-fullest. ``standing`` still bounds the swollen bead.
+Breathing (operator, 16 Dec) swells every bead by its intensity times ``BREATH`` either way with ``breath``, where
+Extruded Bubble's large bubbles would stand in the same music (``widgets.spotify_visualizer.large_body_breathing``): 0
+at rest, 1 at their fullest. ``standing`` still bounds the swollen bead.
 """
 from __future__ import annotations
 
@@ -48,9 +48,12 @@ LAST_SIZE, LAST_GLOW = .32, .25
 BAND_SHARE, BAND_LEAST = .8, .12
 # A bead's lowest place: this far off the floor, with a soft approach.
 FLOOR_GAP, FLOOR_SOFT = .05, .004
-# Breathing at its full intensity: 75 % of the bead's size at rest, 125 % at the fullest breath.
+# Breathing at intensity 1 (100 %): 75 % of the bead's size at rest, 125 % at the fullest breath.
 BREATH = .25
-#: The closest echoes may sit (bead diameters): even at their fullest breath two beads do not touch.
+#: The highest intensity, read by its slider and the motion alike: 62.5 % to 137.5 % of the bead's size.
+MOST_BREATHING = 1.5
+#: The closest echoes may sit (bead diameters): at intensity 1 even at their fullest breath two beads do not touch.
+#: ``least_spacing`` keeps that distance in proportion above it.
 MIN_SPACING = 1.3
 # Fades (seconds, one follower stage): a share that starts or ends, and the switch.
 FADE = .22
@@ -63,8 +66,9 @@ PACE_GAIN = 2.5
 LEVEL_SHARES = (.72, .55, .4)
 # Idle: awake falls slowly, so a break inside a song does not put the bead to sleep.
 WAKE, SLEEP = .35, 2.2
-#: An idle bead's size, light, glow and speed against an awake one's ("a small modestly bright bead").
-IDLE_SIZE, IDLE_LIGHT, IDLE_GLOW, IDLE_PACE = .62, .8, .45, .6
+#: An idle bead's size, light and glow against an awake one's ("a small modestly bright bead"); its speed is its own
+#: setting.
+IDLE_SIZE, IDLE_LIGHT, IDLE_GLOW = .62, .8, .45
 #: Past an edge of the view (bead radii): far enough that the glow has left too.
 EDGE_RADII = 6.
 #: A ribbon's history ends fade a bead over this length (world units) when a view is wide enough to show them.
@@ -85,7 +89,8 @@ class BeadControls:
     echoes: int = 0
     echo_spacing: float = 1.6       # centre to centre, bead diameters
     idle: bool = True
-    breathing: float = 0.           # 0 (steady) to 1 (the whole of ``BREATH``)
+    idle_speed: float = 3.6         # an idle bead's ``speed``; read while ``idle`` is on
+    breathing: float = 0.           # 0 (steady), 1 (the whole of ``BREATH``), up to ``MOST_BREATHING``
 
     def __post_init__(self):
         if self.path not in PATHS:
@@ -93,8 +98,9 @@ class BeadControls:
         if not isinstance(self.echoes, int) or not 0 <= self.echoes <= MAX_ECHOES:
             raise ValueError(f'Bead echoes must be a whole number from 0 to {MAX_ECHOES}')
         if not all(math.isfinite(v) and v >= 0. for v in (self.size, self.speed, self.speed_reactivity,
-                                                         self.echo_spacing, self.breathing)) or self.size <= 0.:
-            raise ValueError('Bead size, speed, reactivity, spacing and breathing must be finite and not negative')
+                                                         self.echo_spacing, self.idle_speed,
+                                                         self.breathing)) or self.size <= 0.:
+            raise ValueError('Bead size, speeds, reactivity, spacing and breathing must be finite and not negative')
 
 
 def ease(value, target, dt, attack, decay):
@@ -114,6 +120,12 @@ def taper(echoes):
     """(size, glow) of each echo as a share of the one before it, for a train of ``echoes``."""
     count = max(1, echoes)
     return max(ECHO_SIZE, LAST_SIZE ** (1. / count)), max(ECHO_GLOW, LAST_GLOW ** (1. / count))
+
+
+def least_spacing(breathing):
+    """The closest echoes may sit (bead diameters) at a breathing intensity: ``MIN_SPACING`` up to 1, and above it
+    wider in proportion to the bead's fullest size. It follows the intensity, never the breath."""
+    return MIN_SPACING * max(1., (1. + BREATH * breathing) / (1. + BREATH))
 
 
 def _smooth(value):
@@ -190,7 +202,7 @@ class WaveformBeads:
             return False
         self.awake = ease(self.awake, max(0., min(1., float(presence))), dt, WAKE, SLEEP)
         self.pace = ease(self.pace, activity(power, hit, 0.), dt, PACE_ATTACK, PACE_DECAY)
-        self.breathing = ease(self.breathing, min(1., c.breathing), dt, FADE, FADE)
+        self.breathing = ease(self.breathing, min(MOST_BREATHING, c.breathing), dt, FADE, FADE)
         if controls is not None and c.breathing:
             self.breath = max(0., min(1., float(breath)))      # switched off: the last breath fades with it
         packet = snapshot.packet
@@ -199,8 +211,9 @@ class WaveformBeads:
         awake = self.awake
         size = IDLE_SIZE + (1. - IDLE_SIZE) * awake
         radius = .5 * c.size * size * (1. + self.breathing * BREATH * (2. * self.breath - 1.))
-        speed = c.speed * (IDLE_PACE + (1. - IDLE_PACE) * awake) * (1. + c.speed_reactivity * PACE_GAIN * self.pace)
-        spacing = max(MIN_SPACING, c.echo_spacing) * c.size
+        rest = c.idle_speed if c.idle else c.speed       # without an idle bead, the one fading out keeps its speed
+        speed = (rest + (c.speed - rest) * awake) * (1. + c.speed_reactivity * PACE_GAIN * self.pace)
+        spacing = max(least_spacing(self.breathing), c.echo_spacing) * c.size
         low, high = DEFAULT_VIEW if view is None else view
         middle, half = .5 * (low + high), .5 * (high - low) * max(1., float(zoom))
         margin = EDGE_RADII * .5 * c.size
@@ -349,5 +362,5 @@ def dimmed(payload, share):
     return records.tobytes()
 
 
-__all__ = ["BeadControls", "CAPACITY", "MAX_ECHOES", "MIN_SPACING", "PATHS", "PAYLOAD_BYTES", "STRIDE", "WaveformBeads", "activity",
-           "dimmed", "standing", "taper", "visible_band"]
+__all__ = ["BeadControls", "CAPACITY", "MAX_ECHOES", "MIN_SPACING", "MOST_BREATHING", "PATHS", "PAYLOAD_BYTES",
+           "STRIDE", "WaveformBeads", "activity", "dimmed", "least_spacing", "standing", "taper", "visible_band"]
