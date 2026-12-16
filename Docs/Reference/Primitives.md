@@ -679,25 +679,26 @@ proof of reactivity. Operator signs off live music response and editable authore
 **The seven demonstrations**
 
 **1. Extruded Bubble: Kelp Cathedral (N6.7 mesh shaders if valuable, N6.2 geometry, N4.h shadows, existing N4.k
-shafts).** Use the operator-selected [Kelp Cathedral original](Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png) as
-the primary composition and fidelity target. Keep the dark rooted shelves, translucent blade edges, open turquoise
-water, surface caustics, refracted foliage and bubbles at multiple depths. Canopy Cut isolates directional shadows only.
-Build a genuine small underwater kelp habitat in the same scene coordinate frame as the bubbles: individually rooted and
-tapered curved stalks with physically attached fronds, coherent variation in height, spacing, branching, shape, leaf
-size, curl, translucency, surface normals, light interception and real depth/occlusion. Spatial composition should leave
-clear routes for the bubbles instead of turning the entire view into a green curtain; near and distant kelp should
-separate naturally as the framed camera moves. Stalk bases resist displacement while tips sweep; fronds inherit
-host-stalk velocity and attachment, lag with their own bending/recoil and gradually settle. Water current varies
-continuously across the environment rather than all stalks performing an identical sine-wave dance. Reactivity: distinct
-mappings for slow background current, sustained phrase-driven bending and bounded phrase/onset flourishes in tip
-speed/leaf flutter; quiet scene remains alive, peaks have headroom and recovery retains inertia. Never detach leaves,
-tunnel stalks through bubbles without depth, billboard them to the camera, reset old stalks on a hit, or conflate their
-motion with newly spawned bubbles only. Studio: enable, habitat coverage, root zones, stalk count/spacing, height,
-thickness/taper, curvature/stiffness, frond density/size/curl, tint/material/transmission, optional shadow/shaft
-influence and orientation; current direction/base speed, sustained bend quiet-to-peak range, onset influence, leaf
-flutter/lag, response attack/relax, spatial coherence and turbulence limit. Segments, draw dispatch and shadow
-participation are bounded by quality. **Mesh-shader kelp is a genuine optional Vulkan-only feature if that fidelity
-warrants it; the existing accepted EB remains untouched on OpenGL.**
+shafts).** Use the operator-selected [darker Kelp Cathedral
+goal](Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png) as the primary composition and fidelity target.
+Keep the near-black rock slopes, slender kelp lit on its blade edges over silhouetted stands, deep teal water, one small
+pale core of light with a dim broken fan of rays, and small single bubbles at multiple depths. Canopy Cut isolates
+directional shadows only. Build a genuine small underwater kelp habitat in the same scene coordinate frame as the
+bubbles: individually rooted and tapered curved stalks with physically attached fronds, coherent variation in height,
+spacing, branching, shape, leaf size, curl, translucency, surface normals, light interception and real depth/occlusion.
+Spatial composition should leave clear routes for the bubbles instead of turning the entire view into a green curtain;
+near and distant kelp should separate naturally as the framed camera moves. Stalk bases resist displacement while tips
+sweep; fronds inherit host-stalk velocity and attachment, lag with their own bending/recoil and gradually settle. Water
+current varies continuously across the environment rather than all stalks performing an identical sine-wave dance.
+Reactivity: distinct mappings for slow background current, sustained phrase-driven bending and bounded phrase/onset
+flourishes in tip speed/leaf flutter; quiet scene remains alive, peaks have headroom and recovery retains inertia. Never
+detach leaves, tunnel stalks through bubbles without depth, billboard them to the camera, reset old stalks on a hit, or
+conflate their motion with newly spawned bubbles only. Studio: enable, habitat coverage, root zones, stalk
+count/spacing, height, thickness/taper, curvature/stiffness, frond density/size/curl, tint/material/transmission,
+optional shadow/shaft influence and orientation; current direction/base speed, sustained bend quiet-to-peak range, onset
+influence, leaf flutter/lag, response attack/relax, spatial coherence and turbulence limit. Segments, draw dispatch and
+shadow participation are bounded by quality. **Mesh-shader kelp is a genuine optional Vulkan-only feature if that
+fidelity warrants it; the existing accepted EB remains untouched on OpenGL.**
 
 **2. Waveform Ribbon: Smoke Signals (N6.3 advected smoke, N4.f2 reduced-res volumes).**
 Real volumetric smoke emerges from art-directable sources ON the moving ribbons

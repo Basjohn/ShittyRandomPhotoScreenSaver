@@ -28,7 +28,7 @@ is extended for an admitted Visualizer. Parked examples grant no implementation 
 
 | Author at integration | Host and principal capability | What the preset must reveal |
 | --- | --- | --- |
-| [ ] [Kelp Cathedral](Mockups.md#kelp-cathedral) | Extruded Bubble · N6.2 habitat | Open swimming corridor framed by rooted, layered fronds. Orbit to separate near leaves from far stalks. |
+| [ ] [Kelp Cathedral](Mockups.md#kelp-cathedral) | Extruded Bubble · N6.2 habitat | Dark open corridor framed by rooted, rim-lit kelp over silhouetted stands. Orbit to separate near leaves from far stalks. |
 | [ ] [Canopy Cut](Mockups.md#extruded-bubble-studies) | Extruded Bubble · N4.h shadows | Raking light across a sparse kelp stand. Shadows move with the leaves while the receiver stays fixed. |
 | [ ] [Abyssal Lanterns](Mockups.md#abyssal-lanterns) | Extruded Bubble · N4.m local lights | Deep water and isolated coloured sources. A passing source illuminates the near side of adjacent glass. |
 | [ ] [Smoke Signals](Mockups.md#smoke-signals) | Waveform Ribbon · N6.3 advection | Sparse sources trace rolling wisps. Move the ribbon away and watch older smoke continue independently. |

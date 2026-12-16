@@ -57,4 +57,4 @@ shadows.
   shelf and a sparse patch of [Kelp Cathedral](N6_2_Geometry.md). Set a raking Light Source → End and
   restrain Haze. Pass the same bent fronds to both the depth and visible draws. Disable frond casting,
   retaining the water caustics. This isolates moving leaf silhouettes. Judge the full habitat against
-  the [operator-selected goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png).
+  the [operator-selected goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).

@@ -33,7 +33,8 @@ motion, native fidelity or cost, and no preset files were created from them.
 
 ## Scope and status
 
-[Proof preset matrix](ProofPresets.md) · [Implementation order](README.md) · [Art direction](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction)
+[Proof preset matrix](ProofPresets.md) · [Implementation order](README.md) · [Art
+direction](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction)
 
 Use these generated studies to choose a view that makes each effect legible. **Ice Passage** keeps the
 operator's original target. Each named view is a brief for future authoring, including each panel on
@@ -52,13 +53,14 @@ required rendering stages. Never add a production switch just to recreate a comp
 
 ## Kelp Cathedral
 
-**Operator-selected primary goal for Extruded Bubble · [N6.2](N6_2_Geometry.md).**
-Look up through a corridor between two planted shelves.
-Near fronds curl across the light. Keep the more distant leaves muted so a bubble can pass visibly
-behind one stalk and in front of another. Disable the habitat and verify the clear swimming corridor,
-camera and bubble stream remain. [Source views](#source-views)
+**Operator-selected primary goal for Extruded Bubble · [N6.2](N6_2_Geometry.md).** Look up from a dark valley between
+two planted rock slopes toward one small pale opening in the surface. Slender near stands catch green light on their
+upper edges; the kelp behind them is silhouette. Bubbles stay small and single, so one can pass visibly behind one stalk
+and in front of another. Disable the habitat and verify the clear swimming corridor, camera and bubble stream remain.
+[Source views](#source-views)
 
-![Sunlit kelp bends in from both sides of a rising stream of bubbles](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png)
+![Dark rock slopes and slender rim-lit kelp frame a dim fan of light with thin chains of small
+bubbles](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png)
 
 ## Smoke Signals
 
@@ -124,7 +126,8 @@ then all ice contributions to recover the base underwater scene. Keep this local
 | Lower left | **Probe Room** · [N4.d](N4_d_Receivers.md). Remove the warm source from the probe and check that the amber reflection clears at every roughness. |
 | Lower right | **Blue Vault** · [N4.k](N4_k_Shafts.md). Disable shafts. The small bright opening and rising bubbles must stay visible. |
 
-![Four underwater views of leaf shadows, bent stripes, a copper reflection and a shaft of blue light](Plates/EB_Studies.jpg)
+![Four underwater views of leaf shadows, bent stripes, a copper reflection and a shaft of blue
+light](Plates/EB_Studies.jpg)
 
 ## Waveform Ribbon studies
 
@@ -191,7 +194,8 @@ spaces the tall [Extruded Spectrum](../../../ui/assets/onboarding/source/visuali
 bars to reveal reflected city lights. Set Mirror Cubes or Mirror Faces to zero. Keep each wallpaper
 visible and compare the separate reflection below the bars. Extruded Spectrum casts no shadow.
 
-![Reflective silver voxel sphere on the left and dark equalizer bars against city lights on the right](Plates/Backdrops.jpg)
+![Reflective silver voxel sphere on the left and dark equalizer bars against city lights on the
+right](Plates/Backdrops.jpg)
 
 ## Melt Pool
 
