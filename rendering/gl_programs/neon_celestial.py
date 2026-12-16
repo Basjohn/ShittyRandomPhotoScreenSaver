@@ -98,6 +98,7 @@ uniform int uSunEnabled;            // canonical Show Sun / Moon body gate
 uniform vec4 uSunColor;
 uniform vec4 uMoonColor;
 uniform float uMoonPhase;
+uniform int uMoonStyle;             // 0 Disc: the whole Moon; 1 Crescent: the light alone
 // Camera-nearbody attenuation affects visible sky only, not reflections/light.
 float basinCameraBodyCoverage(float cameraDistance,float radius) {
     if (radius<=0.0) return 0.0;
@@ -122,31 +123,6 @@ uniform float uNebulaTurn; // its turn about the vertical: Nebula Position plus 
 uniform vec4 uNebulaColorA;
 uniform vec4 uNebulaColorB;
 
-float basinCelestialHash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-
-// Stable spherical lunar albedo: every feature is sampled in 3-D direction
-// space, never longitude/latitude UV. This prevents meridian seams, polar
-// stretching, and repeated rectangular crater tiles as the camera orbits.
-float basinMoonHash(vec3 cell) {
-    return fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
-}
-float basinMoonNoise(vec3 p) {
-    vec3 cell=floor(p), f=fract(p);
-    f=f*f*(3.0-2.0*f);
-    float c000=basinMoonHash(cell);
-    float c100=basinMoonHash(cell+vec3(1.0,0.0,0.0));
-    float c010=basinMoonHash(cell+vec3(0.0,1.0,0.0));
-    float c110=basinMoonHash(cell+vec3(1.0,1.0,0.0));
-    float c001=basinMoonHash(cell+vec3(0.0,0.0,1.0));
-    float c101=basinMoonHash(cell+vec3(1.0,0.0,1.0));
-    float c011=basinMoonHash(cell+vec3(0.0,1.0,1.0));
-    float c111=basinMoonHash(cell+vec3(1.0,1.0,1.0));
-    return mix(mix(mix(c000,c100,f.x),mix(c010,c110,f.x),f.y),
-               mix(mix(c001,c101,f.x),mix(c011,c111,f.x),f.y),f.z);
-}
-
 vec3 basinMoonLightDirection(vec3 eye) {
     // Moon Phase is authored, not a date clock or an orbit-speed derivative.
     // Resolve its light in the current viewing basis: moving the camera or
@@ -159,23 +135,39 @@ vec3 basinMoonLightDirection(vec3 eye) {
     float angle=clamp(uMoonPhase,0.0,1.0)*6.28318530718;
     return normalize(right*sin(angle)-towardViewer*cos(angle));
 }
+// The lit face leaves its bloom room, so it keeps its own colour.
+const float MOON_FACE = 0.95;
+float basinMoonLitShare() { return 0.5-0.5*cos(clamp(uMoonPhase,0.0,1.0)*6.28318530718); }
 float basinMoonIllumination(vec3 normal,vec3 eye) {
-    // Single terminator authority for the lit lunar surface, inner feather and
-    // optional illuminated rim marks. The ordinary exterior halo is phase-free.
-    // Keep crescents thin, but soften the transition so the phase does not read
-    // as a hard mechanical cut.
-    return smoothstep(-0.02,0.09,dot(normal,basinMoonLightDirection(eye)));
+    // Single terminator authority for the Disc's lit face. A drawn Moon's, not a globe's: one clean arc through the two
+    // tips, just inside the rim at its top and foot, bowed by as much of the Moon as is lit (the goal picture's sliver).
+    // Toward New and Full the arc opens past the limb, so the one is all dusk and the other all light.
+    vec3 forward=normalize(uBodyPosition-eye), right=cross(forward,vec3(0.0,1.0,0.0));
+    if (dot(right,right)<1e-5) right=cross(forward,vec3(0.0,0.0,1.0));
+    right=normalize(right);
+    vec2 at=vec2(dot(normal,right)*(uMoonPhase<=0.5 ? 1.0 : -1.0),dot(normal,cross(right,forward)));   // x toward the light
+    float bow=2.0*basinMoonLitShare()-1.0, away=bow<0.0 ? -1.0 : 1.0, open=smoothstep(0.86,1.0,abs(bow));
+    float tip=mix(0.95,1.03,open), deep=max(abs(bow)*mix(1.0,1.03,open),0.004);
+    float radius=0.5*(deep+tip*tip/deep), inside=max(radius-length(vec2(at.x*away+deep-radius,at.y)),at.x*away);
+    return smoothstep(-0.01,0.01,away*inside);
 }
 
-float basinMoonSurfaceBrightness(vec3 normal,vec3 eye) {
-    vec3 lightDir=basinMoonLightDirection(eye);
-    float ndl=dot(normal,lightDir);
-    float lambert=max(ndl,0.0);
-    // A bright lunar face with restrained relief. The shaded hemisphere is
-    // retained below as dim earthshine for a solid 3-D body. Surface emission
-    // follows the resulting albedo in the celestial presentation pass.
-    // Pass 6: flatter (the mock's Moon is one even luminous face; relief stays in the albedo below).
-    return 0.90+0.10*pow(lambert,0.70);
+// The night air's own colour, brightest channel 1: the sky and its horizon, and the nebula's gas while there is one.
+// What the Moon's glow takes on with distance and what its shaded side is seen through, so it belongs to its sky.
+vec3 basinAirColour() {
+    if (uSkyEnabled == 0) return vec3(1.0);
+    vec3 air=max(uSkyColor.rgb,vec3(0.0))+0.6*max(uHorizonColor.rgb,vec3(0.0))*clamp(uHorizonColor.a,0.0,1.0)
+             +0.12*max(uNebula.x,0.0)*(max(uNebulaColorA.rgb,vec3(0.0))*uNebulaColorA.a
+                                       +max(uNebulaColorB.rgb,vec3(0.0))*uNebulaColorB.a)+0.002;
+    return air/max(max(air.r,air.g),air.b);
+}
+// The Moon's shaded side against its lit face: the air's colour, dim on a new Moon (earthshine alone) and lifted by the
+// bright face's own glare as more of it is lit, so a gibbous Moon's sliver is a luminous dusk and never a black bite.
+vec3 basinMoonShade(vec3 normal,vec3 eye) {
+    float lit=basinMoonLitShare();
+    // Deepest far from the lit side, so a crescent's dark body is not a cut-out.
+    float turn=smoothstep(-1.0,0.15,dot(normal,basinMoonLightDirection(eye)));
+    return mix(vec3(1.0),basinAirColour(),0.58)*mix(0.08,0.74,lit*lit)*mix(0.80,1.0,turn);
 }
 
 float basinMoonRimIllumination(vec3 eye, vec3 ray) {
@@ -198,22 +190,61 @@ float basinMoonRimIllumination(vec3 eye, vec3 ray) {
     return clamp(0.70*litA+0.30*litB,0.0,1.0);
 }
 
-float basinMoonInnerRimEmission(vec3 eye,vec3 hitPoint) {
-    vec3 normal=normalize(hitPoint-uBodyPosition);
-    vec3 toEye=normalize(eye-hitPoint);
-    float facing=clamp(dot(normal,toEye),0.0,1.0);
-    // This subordinate feather stays near the illuminated rim; whole-surface
-    // emission is supplied separately by the celestial presentation pass.
-    float innerBand=(1.0-smoothstep(0.04,0.34,facing))*(0.56+0.44*(1.0-smoothstep(0.0,0.17,facing)));
-    return innerBand*basinMoonRimIllumination(eye,normalize(hitPoint-eye));
-}
-
 float basinCelestialHaloGain(vec2 glow,float midband,float beatPulse) {
     // Preserve acoustic headroom before applying authored Reactivity. A hard
     // clamp after Reactivity pinned real music at its ceiling for most frames.
     float drive=0.22*max(midband,0.0)+1.35*max(beatPulse,0.0);
     float response=drive/(0.45+drive);
     return max(glow.x,0.0)*(0.54+0.92*clamp(glow.y,0.0,2.0)*response);
+}
+
+// The Crescent's shape (operator, 17 Dec: it "never shows the dark side"): the disc less one round bite. As Moon Phase
+// fills it the bite shrinks and its opening narrows, so the two tips reach round toward each other. Past half full they
+// are near, and the gap between them keeps its size and dissolves: its edge softens until it is all slope, and what is
+// left of its dark slips out over the Moon's edge while the rim closes behind it. A gap that went on shrinking, or went
+// out where it was, stood in the Moon like a pupil in an eye.
+float basinMoonFilled() { return smoothstep(0.55,0.995,basinMoonLitShare()); }           // how far the gap has dissolved
+// (the bite's offset from the disc's middle, its radius), in body radii.
+vec2 basinMoonBite() {
+    const float NEAR = 1.06;                                           // the thickness at which the tips come near
+    float thick=clamp(2.0*basinMoonLitShare(),0.07,NEAR);              // at its thickest; a new Moon keeps a hair
+    float reach=pow(thick/1.15,0.85);                                  // the cosine of the opening's half angle
+    float offset=thick*(1.0-0.5*thick)/max(1.0+reach-thick,1e-4);
+    return vec2(offset+0.62*basinMoonFilled(),1.0+offset-thick);
+}
+// How much of the Moon is here (0..1) at ``shape`` (``basinMoonCrescent``), its edge antialiased over ``edge`` radii.
+float basinMoonCrescentCover(vec2 shape,float outer,float edge) {
+    float filled=basinMoonFilled();
+    // Softened to both sides of its edge, so the dissolving gap draws no ring of its own.
+    float soft=edge+1.15*sqrt(filled)*basinMoonBite().y, gap=smoothstep(edge-soft,soft,-shape.y)*(1.0-filled*filled);
+    return (1.0-smoothstep(-edge,0.0,outer))*(1.0-gap);
+}
+const float MOON_CRESCENT_LEAN = 0.42;                                // the light comes from a little below, toward the horizon
+// (distance to the crescent, how far inside it from the bite's edge), in body radii; the distance is negative inside, and
+// all along the gap that has filled.
+vec2 basinMoonCrescent(vec3 eye,vec3 ray) {
+    vec3 toward=normalize(uBodyPosition-eye);
+    float facing=dot(ray,toward);
+    if (facing<=0.0) return vec2(1e3,0.0);
+    vec3 right=cross(toward,vec3(0.0,1.0,0.0));
+    if (dot(right,right)<1e-5) right=cross(toward,vec3(0.0,0.0,1.0));
+    right=normalize(right);
+    vec3 up=cross(right,toward), outward=(ray-toward*facing)/(facing*uBodySize/max(length(uBodyPosition-eye),1e-5));
+    float side=uMoonPhase<=0.5 ? 1.0 : -1.0;                          // waxing is lit from the right, waning from the left
+    vec2 light=vec2(side*cos(MOON_CRESCENT_LEAN),-sin(MOON_CRESCENT_LEAN)), at=vec2(dot(outward,right),dot(outward,up));
+    vec2 p=vec2(-dot(at,light),abs(at.x*light.y-at.y*light.x)), bite=basinMoonBite();
+    float inner=length(p-vec2(bite.x,0.0))-bite.y;
+    // The tips: where the two circles cross; a point nearest to a tip is nearer to neither circle's own arc.
+    float tip=(1.0-bite.y*bite.y+bite.x*bite.x)/(2.0*bite.x), high=sqrt(max(1.0-tip*tip,0.0));
+    if (bite.x*(p.x*high-p.y*tip)>bite.x*bite.x*max(high-p.y,0.0)) return vec2(length(p-vec2(tip,high)),inner);
+    return vec2(max(length(p)-1.0,-inner),inner);
+}
+// The Crescent's colour: the Moon's own along the outer edge, the air's toward the bite.
+vec3 basinMoonCrescentColour(float inner) {
+    float thick=2.0*basinMoonLitShare(), turned=1.0-smoothstep(0.0,0.85*min(thick+0.07,1.0),max(inner,0.0));
+    // A hairline is all light, and so is a full Moon.
+    turned*=smoothstep(0.10,0.45,thick)*(1.0-basinMoonFilled());
+    return max(uMoonColor.rgb,vec3(0.0))*MOON_FACE*mix(vec3(1.0),mix(vec3(1.0),basinAirColour(),0.55)*0.74,turned*turned*(1.35-0.35*turned));
 }
 
 // angleGradient: (dFdx, dFdy) of normalizedAngle, the caller's, taken in uniform control flow (R-210).
@@ -239,45 +270,15 @@ float basinCelestialRimMarks(vec3 eye,vec3 ray,float normalizedAngle,vec2 angleG
     float tangent=abs(mod(angle+0.5*sector,sector)-0.5*sector)/radialPixel;
     float radial=(normalizedAngle-1.0)/radialPixel;
     float mark=1.0-smoothstep(0.65,1.65,length(vec2(tangent,radial)));
-    float lit=uBodyKind==1 ? basinMoonRimIllumination(eye,ray) : 1.0;
+    float lit=uBodyKind!=1 ? 1.0 : uMoonStyle==1 ? 1.0-smoothstep(0.02,0.12,basinMoonCrescent(eye,ray).x)
+                                                  : basinMoonRimIllumination(eye,ray);
     return mark*lit*membership;
 }
 
-float basinMoonCraters(vec3 normal) {
-    vec3 p=normal*7.6;
-    vec3 cell=floor(p);
-    float shade=1.0, rimLight=0.0;
-    // Impacts remain continuous across the sphere, but stay subordinate to the
-    // broad lunar form instead of reading as a noisy polka-dot field.
-    for (int z=-1; z<=1; ++z) {
-        for (int y=-1; y<=1; ++y) {
-            for (int x=-1; x<=1; ++x) {
-                vec3 c=cell+vec3(float(x),float(y),float(z));
-                float seed=basinMoonHash(c+vec3(11.3,7.1,19.2));
-                if (seed<0.72) continue;
-                vec3 centre=c+vec3(basinMoonHash(c),
-                                   basinMoonHash(c+vec3(17.0,1.0,0.0)),
-                                   basinMoonHash(c+vec3(0.0,23.0,1.0)))*0.55+0.225;
-                float radius=mix(0.12,0.31,basinMoonHash(c+vec3(3.0,5.0,13.0)));
-                float distanceToImpact=length(p-centre);
-                float edge=0.022;
-                float bowl=1.0-smoothstep(radius-edge,radius+edge,distanceToImpact);
-                float rim=1.0-smoothstep(edge,edge+0.050,abs(distanceToImpact-radius));
-                shade=min(shade,1.0-(0.05+0.08*seed)*bowl);
-                rimLight=max(rimLight,rim*(0.012+0.014*seed));
-            }
-        }
-    }
-    return clamp(shade+rimLight,0.78,1.04);
-}
-
-float basinMoonAlbedo(vec3 normal) {
-    // Subtle, world-stable lunar detail stays subordinate to the luminous
-    // silhouette. No map islands, contour print or repeated surface lattice.
-    float broad=basinMoonNoise(normal*2.8+vec3(2.3,7.1,1.7));
-    float mottled=basinMoonNoise(normal*6.1+vec3(13.8,2.4,9.3));
-    return (0.97-0.045*broad-0.020*mottled)
-           *(0.96+0.04*basinMoonCraters(normal));
+// The Disc's colour at a point of its sphere, as the goal picture draws it (operator, 17 Dec): one even glowing face with
+// no texture, for craters and seas do not belong among the scene's clean lines, and a crisp sliver of dusk.
+vec3 basinMoonSurface(vec3 normal,vec3 eye) {
+    return max(uMoonColor.rgb,vec3(0.0))*mix(basinMoonShade(normal,eye),vec3(MOON_FACE),basinMoonIllumination(normal,eye));
 }
 
 // A nearest positive ray-sphere hit.  ``hitPoint`` is in the caller's shared
@@ -308,6 +309,7 @@ float basinCelestialSkyMask(vec3 eye,vec3 worldRay) {
     float normalizedAngle=length(cross(ray,forward))/max(facing*radius,1e-5);
     float bodyCoverage=basinCameraBodyCoverage(separation,uBodySize);
     if (uBodyKind==1) {
+        if (uMoonStyle==1) return bodyCoverage*bodyAlpha*basinMoonCrescentCover(basinMoonCrescent(eye,ray),normalizedAngle-1.0,0.03);
         // The Moon is a solid 3-D body, including its dim shaded hemisphere.
         // Its exact antialiased disc coverage also owns star suppression.
         vec3 normal=(eye+ray*distance-uBodyPosition)/uBodySize;
@@ -371,13 +373,11 @@ vec4 basinCelestial(vec3 eye, vec3 worldRay, float stripeWidth, out vec3 hitPoin
         return vec4(sun, alpha);
     }
 
-    float illumination=basinMoonIllumination(normal,eye);
-    float lunarRock=basinMoonAlbedo(normal);
-    // A luminous body: the shaded side is a soft lavender grey (lit by the bright face's glow and earthshine),
-    // never a black hole in the sky, yet still well below the lit face.
-    float earthshine=0.15+0.04*pow(max(dot(normal,-ray),0.0),0.7);
-    float brightness=mix(earthshine,basinMoonSurfaceBrightness(normal,eye)*lunarRock,illumination);
-    vec3 moon=max(uMoonColor.rgb,vec3(0.0))*brightness;
+    if (uMoonStyle==1) {
+        vec2 crescent=basinMoonCrescent(eye,ray);
+        return vec4(basinMoonCrescentColour(crescent.y),clamp(uMoonColor.a,0.0,1.0)*basinMoonCrescentCover(crescent,-facing,0.03));
+    }
+    vec3 moon=basinMoonSurface(normal,eye);
     return vec4(moon,clamp(uMoonColor.a,0.0,1.0)*limb);
 }
 
@@ -502,7 +502,7 @@ float basinBeatStarLight(vec3 eye,vec3 ray,vec3 glow,float visibility,vec2 gridW
 // The light-shaft source (0..1): the Sun/Moon's disc and a soft glow round it that spread (0..1) widens, dimmed
 // by clouds in front of it. The caller's depth test leaves out whatever stands nearer.
 uniform float uShaftSpread;
-float basinShaftSource(vec3 eye, vec3 ray) {
+float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's own ray, and the body's
     if ((uBodyKind != 0 && uBodyKind != 1) || uSunEnabled == 0 || uBodySize <= 0.0) return 0.0;
     vec3 centre = uBodyPosition - eye;
     float separation = length(centre);
@@ -512,10 +512,24 @@ float basinShaftSource(vec3 eye, vec3 ray) {
     float radius = uBodySize / max(separation, 1e-5);
     float angle = length(cross(ray, forward)) / max(facing * radius, 1e-5);   // in body radii
     float width = mix(0.3, 3.0, clamp(uShaftSpread, 0.0, 1.0));
-    float source = max(1.0 - smoothstep(0.92, 1.04, angle), 0.45 * exp(-pow(max(angle - 1.0, 0.0) / width, 2.0)));
+    float disc = 1.0 - smoothstep(0.92, 1.04, angle), glow = 0.45 * exp(-pow(max(angle - 1.0, 0.0) / width, 2.0));
+    if (uBodyKind == 1 && uMoonStyle == 1) {
+        vec2 shape = basinMoonCrescent(eye, ray);
+        float away = shape.x * (1.0 - basinMoonFilled() * step(angle, 1.0));
+        disc = 0.6 * basinMoonCrescentCover(shape, angle - 1.0, 0.06);
+        glow = 0.45 * exp(-pow(max(away, 0.0) / width, 2.0));
+    } else if (uBodyKind == 1) {
+        // Only what is lit casts rays: the Moon's bright side, and the glow that leans to it.
+        vec3 light = basinMoonLightDirection(eye), outward = ray - forward * facing;
+        float across = min(length(outward) / max(facing * radius, 1e-5), 1.0);
+        vec3 normal = normalize(outward) * across - forward * sqrt(max(1.0 - across * across, 0.0));
+        disc *= 0.6 * smoothstep(-0.02, 0.35, dot(normal, light));   // the rays fall on the face too: they leave it its shape
+        glow *= mix(basinMoonLitShare(), 1.0, smoothstep(0.0, 0.8, 0.5 + 0.5 * dot(normalize(outward + 1e-6), light)));
+    }
+    float source = max(disc, glow);
     source *= clamp(uBodyKind == 0 ? uSunColor.a : uMoonColor.a, 0.0, 1.0) * basinCameraBodyCoverage(separation, uBodySize);
     if (source > 1e-3 && uSkyEnabled != 0 && uClouds.w > 0.0) {
-        vec4 cloud = skyClouds(ray, forward, vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)),
+        vec4 cloud = skyClouds(view, forward, vec4(uClouds.xyz, uClouds.w * clamp(uCloudColor.a, 0.0, 1.0)),
                                uCloudDrift, vec3(0.0), vec3(0.0), 17u, 5);
         source *= 1.0 - cloud.a;
     }

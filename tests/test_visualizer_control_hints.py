@@ -306,12 +306,20 @@ def test_lazy_visualizer_root_retains_initial_hint_capability(qt_app):
         qt_app.processEvents()
 
 
+def _shown(hint) -> bool:
+    """Whether the hint's fade-in arrives, however busy the machine is."""
+    for _ in range(200):
+        if hint.opacity() > .85:
+            return True
+        QTest.qWait(20)
+    return False
+
+
 def test_native_menu_ctrl_changes_do_not_restart_current_or_expired_visit(hint_scene):
     window, root = hint_scene
     hint = root.findChild(QQuickItem, "visualizerControlHint")
     _move(window, QPoint(200,150))
-    QTest.qWait(850)
-    assert hint.opacity() > .85
+    assert _shown(hint)
     # Both menu visibility and Ctrl/interaction admission project through this
     # existing flag. The pointer remains physically inside throughout.
     for iteration in range(2):
@@ -348,8 +356,7 @@ def test_native_menu_ctrl_changes_do_not_restart_current_or_expired_visit(hint_s
     _move(window, QPoint(220,160))
     QTest.qWait(60)
     root.setProperty("widgetGlowAdmitted", True)
-    QTest.qWait(850)
-    assert hint.opacity() > .85
+    assert _shown(hint)
 
 
 def test_native_disabled_hidden_and_retired_hint_observer_is_dormant_and_rearms(hint_scene):

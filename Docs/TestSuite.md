@@ -108,6 +108,8 @@ and zero-area derivatives cannot seed NaN emission and a black bloom rectangle.
 at fractional pixel positions and true item/DPR mapping without population thinning.
 It also checks inherited horizon colour and independent thickness, low-body terrain occlusion,
 solid phase coverage, a full exterior Moon halo at every phase and finite surface emission.
+`tests/test_neon_celestial.py` holds the Moon's two styles: the Disc's face is even and its shaded side takes the
+sky's colour; the Crescent shows no dark side, fills evenly, closes its opening and lets stars through it.
 Synthetic fixtures distinguish
 faint New from bright Full and require Halo OFF to remove emission without removing albedo.
 The composed bright-face check covers maximum glow/reactivity with test-owned art,

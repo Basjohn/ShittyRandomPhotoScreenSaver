@@ -521,7 +521,7 @@ vec4 basinVisibleBody(vec3 eye,vec3 ray,float stripeWidth,out vec3 hitPoint) {{
 vec3 basinVisibleSkyRadiance(vec3 eye,vec3 ray,BasinSkyWidths widths) {{
     vec3 hitPoint;
     vec4 body=basinVisibleBody(eye,ray,widths.stripe,hitPoint);
-    float starVisibility=1.0-basinCelestialSkyMask(eye,ray);
+    float starVisibility=uBeatStarCount>0 ? 1.0-basinCelestialSkyMask(eye,ray) : 1.0;    // only beat stars are mirrored
     return basinCompositeSkyBody(basinSkyBackground(eye,ray,starVisibility,0,widths.stars),body);
 }}
 """
@@ -1381,10 +1381,22 @@ uniform float uMidband; // existing spectrum midband, no new DSP owner
 uniform float uBeatPulse;
 uniform vec2 uCelestialGlow; // brightness, musical response
 uniform int uCelestialRimVertices;
+// The camera's question to the Sun/Moon. A wide picture stretches a sphere away from its middle into a tilted egg;
+// the sky's lamp is drawn as the round disc it is, at the same place and of the same area: the ray through the same
+// point of a picture that faces the body. Its reflections and its light keep the true sphere.
+vec3 basinBodyRay(vec3 ray) {
+    vec3 forward=normalize(uBodyPosition-uEye);
+    float off=-dot(forward,uBack), here=-dot(ray,uBack);
+    if (off<0.05 || here<1e-4) return ray;
+    vec3 right=normalize(uRight-forward*dot(uRight,forward)), up=cross(right,forward);
+    vec2 from=vec2(dot(ray,uRight),dot(ray,uUp))/here-vec2(dot(forward,uRight),dot(forward,uUp))/off;
+    from*=off*sqrt(off);
+    return normalize(forward+right*from.x+up*from.y);
+}
 void main() {
     vec2 ndc=vec2(2.0*vUv.x-1.0,1.0-2.0*vUv.y);
     vec3 ray=normalize(basinUnview(vec3(ndc*uTan,-1.0)));
-    vec3 eye=uEye;
+    vec3 eye=uEye, bodyRay=basinBodyRay(ray);
     // Every derivative the pass takes, taken here: in uniform control flow, before any lane can leave (R-210; Vulkan
     // ends a discarded lane, so a derivative after it reads a lane that is gone). Each is of the very operand the
     // pass below reads; the widths are passed on.
@@ -1392,6 +1404,7 @@ void main() {
     vec2 angleGradient=vec2(0.0), sparkleWidth=vec2(0.0);
     BasinStarWidths starWidths=BasinStarWidths(vec2(0.0),vec2(0.0),vec2(0.0));
     if (uSkyPass==2) {
+        ray=bodyRay;
         stripeWidth=fwidth(basinCelestialStripePhase(eye,ray));
         vec3 centre=uBodyPosition-eye;
         float separation=length(centre);
@@ -1408,7 +1421,7 @@ void main() {
     if (uSkyPass==3) {
         // Only the shaft source is written here (SceneTarget.shaft_writes); at the far plane, so the
         // terrain and water already drawn leave it out where they stand in front of the light.
-        float source=basinShaftSource(eye,ray);
+        float source=basinShaftSource(eye,ray,bodyRay);
         if (source<0.0001) discard;
         ShaftSource=vec4(source,0.0,0.0,1.0);
         gl_FragDepth=1.0;
@@ -1421,9 +1434,6 @@ void main() {
         // only the camera's visible-body pass is attenuated.
         float cameraCoverage=basinCameraBodyCoverage(length(eye-uBodyPosition),uBodySize);
         if (cameraCoverage<=0.0001) discard;
-        vec3 bodyPoint;
-        vec4 body=basinCelestial(eye,ray,stripeWidth,bodyPoint);
-        body.a*=cameraCoverage;
         vec3 centre=uBodyPosition-eye;
         float separation=length(centre);
         vec3 forward=centre/max(separation,1e-5);
@@ -1432,31 +1442,50 @@ void main() {
         // Analytic screen-angular corona OUTSIDE the sphere. It never creates
         // a second mesh or changes orbital body/light/reflection ownership.
         float normalizedAngle=length(cross(ray,forward))/max(facing*radius,1e-5);
+        // Past here the widest glow at its highest gain is a small part of one step of colour: most of the sky.
+        if (normalizedAngle>8.5) discard;
+        vec3 bodyPoint;
+        vec4 body=basinCelestial(eye,ray,stripeWidth,bodyPoint);
+        body.a*=cameraCoverage;
         // The silhouette is antialiased over a pixel and a half inside the limb: the sphere's own limb feather is
         // far thinner than a pixel and stepped into a staircase once the glow no longer covered it.
         float limbPixel=max(limbWidth,1e-4);
         body.a*=1.0-smoothstep(1.0-1.5*limbPixel,1.0,normalizedAngle);
-        // Outer corona around the sphere silhouette. The Moon also gets a very
-        // small same-colour lift just inside the illuminated rim, so the glow
-        // reads as originating from the body rather than a detached tube.
-        // A soft corona hugging the limb (it starts just inside the edge and fades over a fifth of the radius,
-        // no hard ring) ...
-        // Pass 5: it falls off exponentially over about a quarter of the radius (the mock's moon glow), so the
-        // light hugs the limb instead of standing as a bright tube round it.
-        float halo=smoothstep(0.96,1.01,normalizedAngle)
-                   *exp(-max(0.0,normalizedAngle-1.0)/0.26);
-        halo*=step(0.0,facing)*cameraCoverage;
+        float away=normalizedAngle-1.0;                                // to the silhouette, in body radii
+        bool crescent=uBodyKind==1 && uMoonStyle==1;
+        if (crescent) {
+            // The light alone: its own edge, antialiased the same way, and no body where it is not.
+            vec2 shape=basinMoonCrescent(eye,ray);
+            away=shape.x;
+            away=mix(away,max(normalizedAngle-1.0,0.0),basinMoonFilled());     // the rim closes over the gap as it goes
+            body=vec4(basinMoonCrescentColour(shape.y),clamp(uMoonColor.a,0.0,1.0)*cameraCoverage*basinMoonCrescentCover(shape,normalizedAngle-1.0,1.5*limbPixel));
+        }
+        // The glow round the silhouette, phase-free: it surrounds the ENTIRE body, the Moon's shaded side too. Phase
+        // gates the surface and the optional rim marks, never the surrounding glow. It starts at full strength on the
+        // limb itself, under the body's own antialiased edge, so no dark line parts the two.
+        float out_=max(away,0.0), front=step(0.0,facing)*cameraCoverage;
         vec4 bodyColour=(uBodyKind==0 ? uSunColor : uMoonColor);
         float haloGain=basinCelestialHaloGain(uCelestialGlow,uMidband,uBeatPulse);
-        // The ordinary halo surrounds the ENTIRE silhouette, including the
-        // Moon's shaded side. Phase gates the surface and optional rim marks,
-        // never the surrounding glow.
-        float haloAlpha=(uBodyKind==1 ? 0.26 : 0.23)*bodyColour.a*haloGain*halo;
-        // A wide soft glow spreading far past the corona (the bright body lighting the night air round it),
-        // falling off over about its own diameter; land in front hides it (this pass is depth-tested).
-        // ... and a wide bloom spreading over about a radius and a half.
-        float wide=smoothstep(0.95,1.03,normalizedAngle)*exp(-max(0.0,normalizedAngle-1.0)/0.8);
-        haloAlpha+=0.04*bodyColour.a*haloGain*wide*step(0.0,facing)*cameraCoverage;
+        // A corona over about a quarter of the radius and a wide bloom over about its own diameter (the bright body
+        // lighting the night air round it); land in front hides both (this pass is depth-tested).
+        float haloAlpha=bodyColour.a*haloGain*front*(uBodyKind==1 ? 0.26*exp(-out_/0.26)+0.085*exp(-out_/0.95)
+                                                                  : 0.23*exp(-out_/0.26)+0.04*exp(-out_/0.8));
+        // The Moon's limb: a fine bright rim, as strong just inside the edge as just outside it. Along the shaded side
+        // it is fainter the less of the Moon is lit: a gibbous Moon's sliver ends in a bright line, a crescent's dark
+        // body in a breath of light.
+        float limbGlow=0.0;
+        if (crescent) limbGlow=bodyColour.a*front*(1.0-exp(-3.0*haloGain));
+        else if (uBodyKind==1) {
+            float lit=basinMoonLitShare();
+            // The glow leans to the lit side, the more the less of the Moon is lit; it never leaves the dark side.
+            vec3 outward=ray-forward*facing;
+            float toward=0.5+0.5*dot(outward/max(length(outward),1e-6),normalize(basinMoonLightDirection(eye)-forward*dot(basinMoonLightDirection(eye),forward)+1e-5));
+            haloAlpha*=mix(mix(0.38,1.0,lit),1.0,smoothstep(0.1,0.85,toward));
+            limbGlow=bodyColour.a*front*(1.0-exp(-3.0*haloGain))*mix(mix(0.10,0.92,lit*lit),1.0,basinMoonRimIllumination(eye,ray));
+        }
+        vec3 glowColour=bodyColour.rgb;
+        // The further the Moon's light goes the more it is the air's: its glow belongs to the sky it stands in.
+        if (uBodyKind==1) glowColour*=mix(vec3(1.0),basinAirColour(),0.8*(1.0-exp(-out_/0.22)));
         float rimMarks=0.0;
         if (uCelestialRimVertices!=0 && uCelestialGlow.x>0.0 && facing>0.0) {
             rimMarks=basinCelestialRimMarks(eye,ray,normalizedAngle,angleGradient)*cameraCoverage;
@@ -1466,29 +1495,17 @@ void main() {
         // coverage value even at maximum settings, never extrapolated blending.
         // Loud passages saturate softly (1-exp), so the corona never flattens into an opaque ring.
         haloAlpha=min(1.0-exp(-haloAlpha),0.98);
-        float litInnerRim=0.0;
-        float innerHaloAlpha=0.0;
-        if (uBodyKind==1 && body.a>0.0001 && uCelestialGlow.x>0.0) {
-            litInnerRim=basinMoonInnerRimEmission(eye,bodyPoint);
-            innerHaloAlpha=0.03*bodyColour.a*haloGain*litInnerRim*body.a;
+        float rim=0.0, outer=1.0-(1.0-haloAlpha)*(1.0-0.8*limbGlow*exp(-out_/0.035));
+        if (uBodyKind==1 && !crescent && body.a>0.0001) {
+            // The lit face needs none: it is as bright to its very edge.
+            vec3 at=normalize(bodyPoint-uBodyPosition);
+            rim=limbGlow*smoothstep(0.935,0.962,normalizedAngle)*(1.0-basinMoonIllumination(at,eye));
         }
-        // The Moon's limb light (phase-free, part of the halo): the glow rising inside the whole silhouette toward
-        // its edge, lifting the shaded side to a luminous grey and ending in a fine bright rim line, as the mock's
-        // crescent does. Screen-blended into the body's own colour, so the bright face cannot clip to white.
-        float limbLight=0.0;
-        if (uBodyKind==1 && body.a>0.0001 && uCelestialGlow.x>0.0) {
-            float a=clamp(normalizedAngle,0.0,1.0);
-            float rimLine=exp(-pow((normalizedAngle-0.975)/0.022,2.0));
-            limbLight=(1.0-exp(-haloGain))*body.a*(0.42*pow(smoothstep(0.45,1.0,a),2.0)+0.55*rimLine);
-        }
-        float alpha=body.a+haloAlpha*(1.0-body.a);
+        float alpha=body.a+outer*(1.0-body.a);
         if (alpha<0.0001) discard;
-        vec3 premult=body.rgb*body.a
-                    +bodyColour.rgb*(innerHaloAlpha+haloAlpha*(1.0-body.a)
-                                     +0.16*haloGain*rimMarks*body.a*bodyColour.a);
-        vec3 colour=premult/max(alpha,1e-5);
-        colour=min(colour,vec3(1.0));
-        colour+=(vec3(1.0)-colour)*clamp(bodyColour.rgb,0.0,1.0)*min(limbLight,1.0);
+        vec3 premult=(body.rgb+(clamp(bodyColour.rgb,0.0,1.0)-body.rgb)*rim)*body.a
+                    +glowColour*outer*(1.0-body.a)+bodyColour.rgb*0.16*haloGain*rimMarks*body.a*bodyColour.a;
+        vec3 colour=min(premult/max(alpha,1e-5),vec3(1.0));
         FragColor=vec4(colour,alpha);
         // The whole lunar surface emits softly, following its lit/shaded
         // albedo. A rim-only emitter read as a detached glowing tube. Keep
@@ -1499,9 +1516,8 @@ void main() {
             // the bright face white through loud passages at maximum settings.
             // The exterior halo keeps its stronger musical response.
             float surfaceGain=0.04*haloGain/(1.0+0.8*haloGain);
-            emission=body.rgb*body.a*surfaceGain
-                     +bodyColour.rgb*(0.06*innerHaloAlpha + 0.20*haloAlpha*(1.0-body.a)
-                                      +0.18*haloGain*rimMarks*body.a*bodyColour.a);
+            emission=body.rgb*body.a*surfaceGain+glowColour*0.20*haloAlpha*(1.0-body.a)
+                     +bodyColour.rgb*(0.04*rim*body.a+0.18*haloGain*rimMarks*body.a*bodyColour.a);
         } else {
             emission=(body.rgb*body.a
                      +bodyColour.rgb*(haloAlpha*(1.0-body.a)
@@ -1515,7 +1531,7 @@ void main() {
     } else {
         // One celestial coverage evaluation for ordinary stars AND the
         // independent beat-star emission attachment. No duplicate ray hits.
-        float starVisibility=1.0-basinCelestialSkyMask(eye,ray);
+        float starVisibility=1.0-basinCelestialSkyMask(eye,bodyRay);
         FragColor=basinSkyBackground(eye,ray,starVisibility,1,starWidths);
         if (FragColor.a<0.0001) discard;
         // The sky's slow dark gradient into the 8-bit scene colour: one output step of dither (no contour bands).

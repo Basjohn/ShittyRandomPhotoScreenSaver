@@ -17,7 +17,7 @@ from rendering.gl_programs.neon_lake_basin_program import NEON_BLOCK
 from rendering.gl_programs.neon_celestial import basin_body_position, celestial_placement
 from rendering.gl_programs.neon_terrain_reaction import growth_cell_scale
 from rendering.gl_programs.neon_lake_basin_options import (
-    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_SURFACE_STYLES, BASIN_TRACE_STARTS,
+    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_MOON_STYLES, BASIN_SURFACE_STYLES, BASIN_TRACE_STARTS,
 )
 from rendering.gl_programs.neon_vertex_trace import trace_horizon
 from rendering.gl_programs.shockwave_grid_program import (
@@ -140,6 +140,7 @@ def bind_celestial(values,parameters,half_width,animation_time,view):
     values["uBodyKind"]=int(BASIN_BODY_MODES[str(parameter(parameters,"shockwave_grid_sun_mode"))])
     values["uSunEnabled"]=int(bool(parameter(parameters,"shockwave_grid_sun_enabled")))
     values["uMoonPhase"]=float(parameter(parameters,"shockwave_grid_moon_phase"))
+    values["uMoonStyle"]=int(BASIN_MOON_STYLES[str(parameter(parameters,"shockwave_grid_moon_style"))])
     values["uSkyEnabled"]=int(bool(parameter(parameters,"shockwave_grid_sky_enabled")))
     values["uSkyStrength"]=float(parameter(parameters,"shockwave_grid_sky_strength"))
     for uniform,key in (("uSunColor","sun_color"),("uMoonColor","moon_color"),("uSkyColor","sky_color"),

@@ -55,15 +55,6 @@ void main() {{
         float rim=basinMoonRimIllumination(uEye,normalize(ray));
         FragColor=vec4(rim,rim,rim,1.0);
     }}
-    else if (uProbeMode == 7) {{
-        FragColor=vec4(vec3(basinMoonAlbedo(normalize(ray))),1.0);
-    }}
-    else if (uProbeMode == 8) {{
-        // Exact production inner-rim component; whole-surface emission is
-        // separately covered through the production host's MRT attachment.
-        float inner=body.a>0.0001 ? basinMoonInnerRimEmission(uEye,hitPoint) : 0.0;
-        FragColor=vec4(inner,inner,inner,1.0);
-    }}
     else if (uProbeMode == 9) {{
         // Moon/Sun coverage is shared by ordinary and beat stars in sky.
         float masked=basinCelestialSkyMask(uEye,normalize(ray));
@@ -130,7 +121,7 @@ def test_gl_body_sphere_alpha_sun_gate_moon_phase_and_independent_sky(qt_app):
     def draw(*, mode, kind=0, sun_enabled=1, phase=0.5, sky_enabled=0,
              sky_strength=0.75, ray=(0.0, 0.0, -1.0), size=(1, 1),
              star_alpha=None, cloud_alpha=None, horizon_alpha=None, eye_override=None,
-             star_count=0, body_alpha=None, star_glow=(0.0, 0.0, 0.0, 0.0)):
+             star_count=0, body_alpha=None, star_glow=(0.0, 0.0, 0.0, 0.0), style=0):
         gl.glUseProgram(program)
         gl.glUniform3f(gl.glGetUniformLocation(program, "uEye"), *(eye if eye_override is None else eye_override))
         gl.glUniform3f(gl.glGetUniformLocation(program, "uWorldRay"), *ray)
@@ -147,6 +138,7 @@ def test_gl_body_sphere_alpha_sun_gate_moon_phase_and_independent_sky(qt_app):
         gl.glUniform4fv(gl.glGetUniformLocation(program, "uBeatStarCells[0]"), 1,
                         np.array([-0.5,-0.5,1.0,0.0], dtype=np.float32))
         gl.glUniform1f(gl.glGetUniformLocation(program, "uMoonPhase"), phase)
+        gl.glUniform1i(gl.glGetUniformLocation(program, "uMoonStyle"), style)
         gl.glUniform1i(gl.glGetUniformLocation(program, "uSkyEnabled"), sky_enabled)
         gl.glUniform4f(gl.glGetUniformLocation(program, "uSkyColor"), *sky_colour)
         gl.glUniform1f(gl.glGetUniformLocation(program, "uSkyStrength"), sky_strength)
@@ -277,14 +269,45 @@ def test_gl_body_sphere_alpha_sun_gate_moon_phase_and_independent_sky(qt_app):
         axis = (np.arange(64, dtype=np.float32) + 0.5) * (2.0 / 64.0) - 1.0
         nx, ny = np.meshgrid(axis, axis)
         moon_core = nx * nx + ny * ny < 0.62 * 0.62
-        crater_values = moon_surface[..., 0][moon_core] / moon_colour[0]
-        assert np.isfinite(crater_values).all()
-        # The accepted clean bright Moon has only restrained relief. Do not
-        # demand the rejected contour map or pin an artistic contrast level.
-        assert np.all((crater_values>=0.) & (crater_values<=1.))
-        relief = [draw(mode=7,kind=1,ray=(u,v,-1.))[0]
-                  for u in (-.8,-.4,0.,.4,.8) for v in (-.5,0.,.5)]
-        assert 1e-4 < float(np.ptp(relief)) < .25
+        # A full Disc is one even face in the Moon's own colour: no craters, seas or relief (operator, 17 Dec).
+        face = moon_surface[..., :3][moon_core]
+        assert np.isfinite(face).all() and np.all(face >= 0.0)
+        assert np.ptp(face, axis=0).max() < 1e-3
+        # Its shaded side takes the colour of the night air: bluer under the blue sky alone than with the red horizon
+        # in it, while the lit side keeps the Moon's own colour under either.
+        def balance(x, horizon):
+            body = draw(mode=0, kind=1, phase=0.25, sky_enabled=1, ray=(x, 0.0, -1.0), horizon_alpha=horizon)
+            return body[2] / body[0]
+        assert balance(-0.07, 0.0) > 1.2 * balance(-0.07, 1.0)
+        assert balance(0.07, 0.0) == pytest.approx(balance(0.07, 1.0), abs=1e-5)
+        assert balance(0.07, 0.0) == pytest.approx(moon_colour[2] / moon_colour[0], abs=1e-5)
+
+        # The Crescent shows the light alone: what is not lit is not there, and stars show through it.
+        def crescent(phase):
+            picture = draw(mode=5, kind=1, phase=phase, size=moon_size, style=1).reshape(moon_size[1], moon_size[0], 4)
+            return picture, picture[..., 3] / moon_colour[3]
+        disc = nx * nx + ny * ny < 0.9
+        shares = []
+        for phase in (0.0, 0.1, 0.2, 0.3, 0.4, 0.5):
+            picture, there = crescent(phase)
+            shares.append(float(there[disc].mean()))
+            seen = there > 0.5
+            assert seen.any()
+            # Nothing it shows is a dark side: its dimmest part keeps a good share of its brightest.
+            light = picture[..., :3][seen].mean(axis=1)
+            assert light.min() > 0.3 * light.max()
+        assert shares == sorted(shares) and shares[0] < 0.2 and shares[-1] > 0.99
+        # Its opening closes as it fills: on the unlit side's rim less and less is missing.
+        ring = (nx * nx + ny * ny < 0.9) & (nx * nx + ny * ny > 0.7)
+        gaps = [float((crescent(phase)[1][ring] < 0.5).mean()) for phase in (0.05, 0.15, 0.25, 0.4)]
+        assert gaps == sorted(gaps, reverse=True) and gaps[0] > 0.3 and gaps[-1] == 0.0
+        # Waxing is lit from the right, waning from the left.
+        waxing, waning = crescent(0.15)[1], crescent(0.85)[1]
+        assert waxing[:, 32:].sum() > 2.0 * waxing[:, :32].sum()
+        assert waning[:, :32].sum() > 2.0 * waning[:, 32:].sum()
+        gap_ray = (-0.07, 0.02, -1.0)
+        assert draw(mode=9, kind=1, phase=0.1, ray=gap_ray)[0] == pytest.approx(moon_colour[3], abs=2e-6)
+        assert draw(mode=9, kind=1, phase=0.1, ray=gap_ray, style=1)[0] < 1e-5
 
         # Rim lighting shares the surface phase direction, so a waxing Moon
         # lights the lit limb only; new Moon has no rim glow and full Moon has
@@ -310,22 +333,6 @@ def test_gl_body_sphere_alpha_sun_gate_moon_phase_and_independent_sky(qt_app):
         thin_waning_right = draw(mode=0, kind=1, phase=0.925, ray=(0.139,0.0,-1.0))
         assert thin_waxing_right[:3].mean() > thin_waxing_left[:3].mean()*2.
         assert thin_waning_left[:3].mean() > thin_waning_right[:3].mean()*2.
-
-        # The inner-rim component stays at the illuminated edge. The total
-        # production Moon also emits across its surface; this helper isolates
-        # the subordinate rim so it cannot spread into a second face layer.
-        core = draw(mode=8, kind=1, phase=0.5, ray=(0.0,0.0,-1.0))
-        full_inner_edge = draw(mode=8, kind=1, phase=0.5, ray=(0.141,0.0,-1.0))
-        dark_inner_edge = draw(mode=8, kind=1, phase=0.0, ray=(0.141,0.0,-1.0))
-        assert core[0] < 1e-5
-        assert 0.1 < full_inner_edge[0] <= 1.0
-        assert dark_inner_edge[0] < 0.01
-
-        # Spherical 3-D material sampling is seamless across the old longitude
-        # wrap and is stable at high latitudes. Avoid a 2-D crater UV authority.
-        seam_a = draw(mode=7, kind=1, ray=(0.00001, 0.3, -1.0))
-        seam_b = draw(mode=7, kind=1, ray=(-0.00001, 0.3, -1.0))
-        assert seam_a[:3] == pytest.approx(seam_b[:3], abs=0.01)
 
         sky = draw(mode=1, sky_enabled=1)
         body = draw(mode=0, sky_enabled=1)

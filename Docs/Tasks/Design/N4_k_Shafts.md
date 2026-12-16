@@ -44,10 +44,10 @@ cost recorded before it changes.
   the short fan to the left and Ray Length for the longer streaks sweeping down-right through the gap.
   Keep the far-right wave crests crisp. Tune Sun / Moon Path for a narrow broken silver reflection
   beneath the crescent, independent of the diagonal fan.
-  Check `shockwave_grid_values.py::_shaft`, `shockwave_grid.py::_shaft_light` and the resolved source mask
-  against the lit crescent. The projected body position alone cannot distinguish the dark side. Derive
-  the direct source from the visible illuminated limb in the same projected coordinates. Apply the
-  moon phase and terrain masks before filtering. Let the filtered scattering soften over the foreground
+  Read 17 Dec: the source already knows the phase. `basinShaftSource` takes only the lit side of the Disc, or the
+  Crescent's own shape, masked by the terrain before filtering, and Moon Style's Crescent is the plate's arc (its
+  gap shows sky, so a black middle needs a black sky there or the Disc). Check them against this plate first.
+  Let the filtered scattering soften over the foreground
   without projecting a hard shaft through a solid ridge. Keep this a screen-space effect.
 - [ ] Inspect the resolved source, filtered shafts and final composite at the same frame. Use the
   phase-masked arc as the bright seed and the gaps in the ridge silhouette to break up the fan.

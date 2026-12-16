@@ -140,10 +140,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   - [ ] Extruded Bubble's microbubble Drift, confirmed in the Studio and made clear there
     ([Performance](Docs/Tasks/Performance.md), the 30 Nov side defect). Nothing else is taken from later steps
     (operator, 16 Dec: "the parts of 2 that are genuinely needed and then begin new primitive work").
-  - [ ] Then one Sonnet High audit of the new controls (Spire Glow, Vertex Trace, the Bead's Idle Speed, Breathing
-    Intensity and Speed Reactivity, and those above) with one `d1_run --private-desktop` Settings run; first run
-    `tests/test_waveform_beads.py` on the merged code (the operator's restart cut it short; it passed on its branch).
-    Then pause: step 10 starts on the operator's word (17 Dec: "Pausing only when we're ready for Kelp to start").
+  - [ ] Then one Sonnet High audit of the new controls (Spire Glow, Vertex Trace, Moon Style, the Bead's Idle Speed,
+    Breathing Intensity and Speed Reactivity, and those above) with one `d1_run --private-desktop` Settings run. Then
+    pause: step 10 starts on the operator's word (17 Dec: "Pausing only when we're ready for Kelp to start").
 - [ ] **10 — Primitives, each with its proof preset (operator, 16 Dec: "All the primitives planned are planned before
   Melt Pool").** [Follow the dependency map and per-primitive checklists](Docs/Tasks/Design/README.md). Use the [visual
   targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2

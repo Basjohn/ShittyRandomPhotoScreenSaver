@@ -62,7 +62,7 @@ from rendering.gl_programs.spectrum_options import (
     SPECTRUM_PATTERNS, SPECTRUM_RIM_PLACEMENTS,
 )
 from rendering.gl_programs.neon_lake_basin_options import (
-    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_SURFACE_STYLES, BASIN_TRACE_STARTS, NEON_LAKE_MAX_BANDS,
+    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_MOON_STYLES, BASIN_SURFACE_STYLES, BASIN_TRACE_STARTS, NEON_LAKE_MAX_BANDS,
 )
 from core.constants.neon_lake_world import TILT_RANGE as NEON_TILT_RANGE, TURN_RANGE as NEON_TURN_RANGE
 # The Field of View sliders admit exactly their framed camera spec's lens range (one owner per mode).
@@ -1110,6 +1110,10 @@ _SHOCKWAVE_GRID = ModeSettings(
                when=("shockwave_grid_sun_mode", "Sun"), enabled_when=_BASIN_BODY),
         Colour("shockwave_grid_moon_color", "Moon Colour:", "Choose Moon Colour", bucket="celestial",
                when=("shockwave_grid_sun_mode", "Moon"), enabled_when=_BASIN_BODY),
+        Choice("shockwave_grid_moon_style", "Moon Style:", tuple(BASIN_MOON_STYLES),
+               "Disc shows the whole Moon: an even glowing face and a shaded side in the sky's own dusk, with a bright rim. "
+               "Crescent shows only the light: its tips reach round as Moon Phase fills it, until it is full.",
+               bucket="celestial", when=("shockwave_grid_sun_mode", "Moon"), enabled_when=_BASIN_BODY),
         Slider("shockwave_grid_moon_phase", "Moon Phase:", 0.0, 1.0,
                "Manually chosen lunar phase: 0/1 New, 0.125 waxing crescent, 0.25 first quarter, "
                "0.5 Full, 0.75 last quarter, 0.875 waning crescent. Not based on real date, "

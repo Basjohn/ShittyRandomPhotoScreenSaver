@@ -388,39 +388,51 @@ can introduce one NaN emission texel that expands into a black bloom rectangle;
 normalizing the geometric area safely prevents contamination at its source.
 
 The existing `sun_enabled` key gates the selected Sun or Moon independently from sky intensity. Sun keeps vibrant
-bands; Moon uses authored phase and a deterministic 3-D spherical lunar surface with
-subtle lunar flecks and restrained crater relief on a bright smooth face. The 3-D sampling
-must not introduce longitude seams, rectangular stamp repetition or camera-dependent
-surface drift. The solid shaded hemisphere retains faint earthshine for
-3-D form; the rejected contour-map presentation is not an alternate runtime style.
+bands; the Moon uses authored phase and one of two looks.
+
+**Moon Style** (operator, 17 Dec; `shockwave_grid_moon_style`, shown while Body is Moon) chooses how the Moon shows
+its phase. Both take every colour from the preset: Moon Colour, and the *air's* own colour (`basinAirColour`: the Sky
+and Horizon colours with a little of the nebula's gas, brightest channel 1).
+
+- **Disc** (the default): the whole Moon as the goal picture draws it. One even glowing face with **no texture**:
+  craters, seas and relief were tried and refused ("really doesn't click with the style"), so do not bring them back.
+  The shaded part is the air's dusk, near black at New and a luminous sliver when most of the Moon is lit. The line
+  between the two is one clean arc through tips just inside the rim (`basinMoonIllumination`), not a globe's terminator.
+- **Crescent**: only the light, never a dark side; sky and stars show where it is not lit, and it alone hides stars,
+  casts rays and is mirrored. It is the disc less one round bite (`basinMoonBite`). As Moon Phase fills, the tips reach
+  round toward each other; past half full the gap keeps its size and dissolves, slipping out over the Moon's edge while
+  the rim closes behind it. A gap that shrank, or faded where it stood, looked like a pupil in an eye.
+
+The Sun and the Moon are drawn as **round** discs wherever they stand in a wide picture (`basinBodyRay`); the true
+sphere was stretched into a tilted egg off-centre. The place and the area are kept, and reflections and light still use
+the sphere.
+
 The Moon Phase slider (0..1) is operator-authored art, not real-world ephemeris,
 local clock, calendar date, or orbital position. Its direction is resolved relative
 to the viewing basis, so moving the scene or camera does not silently change a
 selected waxing/waning crescent into another phase. 0/1 is New, .125 waxing
 crescent, .25 first quarter, .5 Full, .75 last quarter and .875 waning crescent.
-The Moon's 3-D crater/maria albedo remains sampled in world space and is never
-an alternate phase owner. Optional orbital motion moves only the body, not the phase.
+Optional orbital motion moves only the body, not the phase.
 
-The whole Moon surface supplies soft emission following its actual lit/shaded albedo: strong on the bright face and
-faint on the shaded hemisphere. Rim-only emission was explicitly rejected as tube-like. A subordinate inner feather and
-analytic exterior halo blend that broad source into the surrounding scene. The ordinary exterior halo surrounds the full
-silhouette at every phase, including the shaded limb and New Moon. Phase only gates the lunar surface lighting, the
-subordinate illuminated inner feather and optional illuminated rim vertices; it must not cut away any part of the
-ordinary surrounding corona. Celestial Halo gates this emission, while its Intensity/Reactivity remain the single glow
-authority. Preserve face/shadow contrast and subtle detail rather than replacing the body with a uniform light blob. A
-bounded surface gain retains headroom through maximum reactive bloom; the exterior halo keeps its musical response. GPU
-tests distinguish colour and emission, require positive surface emission, and cover New, thin/wide crescents both ways,
-quarters, gibbous and Full. Neither effect changes orbit timing, reflection/light sampling, the shared celestial body,
-Sun presentation, or authored controls. Both bodies have separate RGBA. XYZ and radius are art: X is in basin
-half-widths and Y/Z/radius in scene units. Optional orbit is off by default, analytic on the existing logical animation
-time around `(0, 0, -1.2)`; speed is revolutions/second. It does not affect the five camera keys or outer geometry. The
-sky background is drawn continuously first, then the terrain's **real depth-only pass** erases sky colour/emission in
-proportion to the same surface coverage/fade. Subsequent surface/sky-body passes use that terrain depth, so distant
-stars or Moon/Sun are occluded by foreground land without creating a separate card-wide alpha band. The
-translucent/glass surface retains its material appearance while **opaque terrain coverage** blocks the sky behind it.
-Sun/Moon draw **after** surface colour as celestial background with LEQUAL at far depth, so the same terrain depth clips
-both body and halo at the horizon. Their analytic sphere retains authored apparent pose, phase, orbit, reflection and
-illumination; direct presentation no longer places an astronomical body in front of distant land merely because its
+The whole lit Moon supplies soft emission: strong on the bright face and faint on the shaded part. Rim-only emission was
+explicitly rejected as tube-like. The exterior halo starts at full strength on the limb, so no dark line parts the two,
+and takes on the air's colour as it spreads. On the Disc it surrounds the full silhouette at every phase, New Moon
+included: it leans toward the lit side but never leaves the shaded one, and a fine bright rim closes the dark side,
+fainter the less of the Moon is lit. The Crescent's glow follows the crescent's own shape. Light Rays come only from
+what is lit, in both styles. Celestial Halo gates this emission, while its Intensity/Reactivity remain the single glow
+authority. A bounded surface gain retains headroom through maximum reactive bloom; the exterior halo keeps its musical
+response. GPU tests distinguish colour and emission, require positive surface emission, and cover New, thin and wide
+crescents both ways, quarters, gibbous and Full. Neither effect changes orbit timing, reflection/light sampling, the
+shared celestial body, Sun presentation, or authored controls. Both bodies have separate RGBA. XYZ and radius are art: X
+is in basin half-widths and Y/Z/radius in scene units. Optional orbit is off by default, analytic on the existing
+logical animation time around `(0, 0, -1.2)`; speed is revolutions/second. It does not affect the five camera keys or
+outer geometry. The sky background is drawn continuously first, then the terrain's **real depth-only pass** erases sky
+colour/emission in proportion to the same surface coverage/fade. Subsequent surface/sky-body passes use that terrain
+depth, so distant stars or Moon/Sun are occluded by foreground land without creating a separate card-wide alpha band.
+The translucent/glass surface retains its material appearance while **opaque terrain coverage** blocks the sky behind
+it. Sun/Moon draw **after** surface colour as celestial background with LEQUAL at far depth, so the same terrain depth
+clips both body and halo at the horizon. Their analytic sphere retains authored apparent pose, phase, orbit, reflection
+and illumination; direct presentation no longer places an astronomical body in front of distant land merely because its
 artistic XYZ is nearby. No additional depth target, mask or timer is created. **At infinity (2026-10-24, operator:
 bodies must not change with the camera):** Position X/Y/Z is where the body appears from the fixed reference viewpoint
 `CELESTIAL_REFERENCE` (0, 1, 2) in front of the basin; that gives its direction and, with Size, its apparent size. Each
@@ -537,17 +549,18 @@ behind land and water regardless of material alpha. Their authored analytic sphe
 reflection and lighting; they must not be composited as foreground lake objects or revealed through zero-alpha/glass
 surfaces. Moon/Sun halo reactivity consumes already captured midband/onset signals rather than introducing a new vocal
 detector. A smooth bounded drive retains pulse contrast at high Reactivity instead of pinning most musical frames at a
-hard gain ceiling. Beat stars and their bloom are suppressed behind the solid Sun/Moon disc, including the Moon's shaded
-hemisphere, using its same analytic limb coverage. Hidden/transparent bodies do not carve starless holes. Whole-surface
-Moon emission follows its lit/shaded albedo, with a subordinate same-colour rim feather. The orbit-speed setting admits
-0..0.025 revolutions/s. Nothing about these authored settings creates new per-frame Settings polling or new DSP. At
-**large** cards star-peak brightness/shape and Moon/Sun **reactive modulation** need clear presence without amplifying
-unrelated terrain/shoreline glow. At **small** cards crowded vertices/overlapping bloom need physical viewport/DPR-aware
-antialiased point coverage and readable glow, **never random population thinning, a blanket glow increase or edits to
-authored preset values**. The viewport-scaling behavior must derive from the actual card/render-target dimensions within
-the existing SceneTarget and mode-owned presentation path, maintain continuous results across resize/zoom/aspect,
-preserve canonical glow/density input authority and avoid per-frame mesh rebuilds or unrelated-mode costs. Any reopening
-is admitted as a new `Current_Plan.md` item with its own size examples and hands-on GPU visual acceptance criteria.
+hard gain ceiling. Beat stars and their bloom are suppressed behind the solid Sun/Moon disc, including the Disc Moon's
+shaded part, using its same analytic limb coverage; a Crescent hides only what it covers. Hidden/transparent bodies do
+not carve starless holes. Whole-surface Moon emission follows its lit and shaded parts, with a subordinate same-colour
+rim. The orbit-speed setting admits 0..0.025 revolutions/s. Nothing about these authored settings creates new per-frame
+Settings polling or new DSP. At **large** cards star-peak brightness/shape and Moon/Sun **reactive modulation** need
+clear presence without amplifying unrelated terrain/shoreline glow. At **small** cards crowded vertices/overlapping
+bloom need physical viewport/DPR-aware antialiased point coverage and readable glow, **never random population thinning,
+a blanket glow increase or edits to authored preset values**. The viewport-scaling behavior must derive from the actual
+card/render-target dimensions within the existing SceneTarget and mode-owned presentation path, maintain continuous
+results across resize/zoom/aspect, preserve canonical glow/density input authority and avoid per-frame mesh rebuilds or
+unrelated-mode costs. Any reopening is admitted as a new `Current_Plan.md` item with its own size examples and hands-on
+GPU visual acceptance criteria.
 
 ## Landscape camera, clipping and terrain skyline
 
@@ -819,12 +832,8 @@ reflection 1.0, dimmer horizon, gentler reaction (0.12), waves 0.03, detail 0.06
   (halo 2 + 40 size^2) instead of a white blob.
 - *Nebula*: the gas's fill gathers round its filaments (rope = 0.25 + 0.75 strand^4) with dark lanes between them;
   fainter veil; the hot core follows the ropes.
-- *Moon*: the shaded side is a lavender grey (earthshine 0.15..0.19 of the face, still under a quarter of the lit
-  face) and the halo pass adds a phase-free **limb light** inside the silhouette, rising toward the edge and ending
-  in a fine rim line, screen-blended into the body colour so the face never clips (the mock's luminous crescent);
-  the corona falls off exponentially over a quarter radius and saturates softly (1 - exp); the wide bloom is a
-  third as strong; the lit inner rim a quarter; the silhouette is antialiased over 1.5 px (the sphere's own limb
-  feather is far under a pixel and stair-stepped once the glow no longer hid it); softer terminator.
+- *Moon*: a lavender grey shaded side and a limb light inside the silhouette; replaced on 17 Dec by Moon Style's Disc
+  (see the Sun and Moon contract above).
 - *Line smoothness*: the surface triangles in front of the basin (basin v -0.8..0, `BASIN_MESH_FINE_ROWS`) split
   each mark-lattice cell 2x2 (`BASIN_MESH_SUBDIVISION`); the coarse rows either side fan to the extra vertices (no
   T-junction cracks) and every mark stays a vertex, so the marks are unchanged. Near dune lines no longer kink at
@@ -859,8 +868,7 @@ Motion on real music (4 s from 30 s): Preset 1 1.17 -> 1.30 /255 per frame (the 
   pass; see `Current_Plan.md`.
 - *Nebula*: streams drawn out along (0.84, 0.54) (was 45 degrees) and the band's great circle flatter, so the band
   rises at about the mocks' diagonal.
-- *Moon*: an even luminous face (0.90 + 0.10 lambert, was 0.82 + 0.18); phase, emission headroom, halo and limb
-  contracts unchanged.
+- *Moon*: an even luminous face; replaced on 17 Dec by Moon Style's Disc (see the Sun and Moon contract above).
 - *Fine band*: extending the 2x near band to basin v 0.25 changed 217 pixels and left the crest's curvature measure
   unchanged (15.7 -> 15.5); not taken. The kink before the lake is where one dune's ridge ends, and the far shore's
   sawtooth is the bank's own triangle silhouette (it survives Shore Glow 0 and a wider per-fragment contour).
