@@ -152,8 +152,10 @@ def test_new_inputs_landing_while_playing_never_freeze_the_preview(playing_studi
     preview is live again within the lead-in plus the backlog bound, not after the pass so far, and plays on."""
     controller, surface, now = playing_studio(FAMILY_MODE[family])
     inputs = wrap.recorded_inputs(family, CLIP)
-    controller.evaluator.add_recorded(inputs)
+    controller._clip_collection = (inputs.fixture,)   # listed after the open, so no worker analyses it; an unlisted
+    controller.evaluator.add_recorded(inputs)         # clip is refused (3bd19108f)
     controller.select_fixture(inputs.fixture.id)
+    assert controller.transport.duration == inputs.fixture.duration
     assert controller.evaluator.fixture.loop or getattr(inputs, "period", 0.0) > 0.0
     _play_to(controller, surface, now, AT)
     budget = getattr(controller.evaluator, "set_frame_budget", None)
