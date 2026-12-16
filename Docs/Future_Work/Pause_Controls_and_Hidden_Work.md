@@ -318,7 +318,12 @@ read of 11 Dec (file:line); recheck each before you build on it.
       pause arriving during the hold cancels only the fade (PAUSED stays and the pulse settles), and a resume during the
       arrival's pulse holds its fade for the rest of that pulse instead of starting another. Nothing runs while held
       paused or unpaused. Known edge: a reason that clears during the exit's lift (the lift started while it held)
-      resumes without a pulse. Sized in device pixels, scaled with the display's height like the border.
+      resumes without a pulse. **PAUSED lifts on the Visualizer's first new frame (16 Dec, C6).** The resume starts the
+      Visualizer's renewal, then the pulse; the dim and PAUSED fade out once the pulse has settled and the renewed
+      session has reached the screen (`QuickDisplayVisualizerOwner.call_when_renewed`), or 3 s after the resume
+      (`RESUME_LIFT_DEADLINE_MS`). Its helper takes about 1 s, so this rarely adds anything; a slow or failed one no
+      longer leaves PAUSED gone over a frozen picture. With no Visualizer, or one that renews nothing, the fade runs
+      after the pulse as before. Sized in device pixels, scaled with the display's height like the border.
 
 14. **Playback and the SMP profile (operator-approved, 13 Dec).**
     - Media playback is never an effect of the pause owner, in any build and for any reason: a pause stops

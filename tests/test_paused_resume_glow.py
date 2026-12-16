@@ -92,6 +92,88 @@ def test_every_resume_route_pulses_before_its_fade(frig, route):
     assert fade.remaining_ms >= PULSE_MS + PAUSED_FADE_MS - 20         # the fade holds for the pulse
 
 
+class _RenewingOwner:
+    """A Visualizer whose renewed session has not brought a frame yet (``call_when_renewed``)."""
+
+    def __init__(self, waits=True):
+        self.waits, self.callback, self.edges = waits, None, []
+
+    def set_park_reason(self, reason, active):
+        self.edges.append((reason, active))
+        return True
+
+    def call_when_renewed(self, callback):
+        assert ("paused", False) in self.edges                        # asked once the renewal has begun, never before
+        self.callback = callback if self.waits else None
+        return self.waits
+
+
+def _resumed_over_a_renewal(m, monkeypatch, *, waits=True):
+    """Paused and settled, then resumed with a Visualizer that is still renewing: (the owner, the deadlines armed)."""
+    from core.threading.manager import ThreadManager
+    from types import SimpleNamespace
+
+    owner, armed = _RenewingOwner(waits), []
+    _paused_and_settled(m)
+    monkeypatch.setattr(m.manager, "_quick_visualizer_owner", owner, raising=False)
+    monkeypatch.setattr(m.manager, "_apply_visualizer_pause",
+                        lambda state: owner.set_park_reason("paused", bool(state.paused)))
+
+    def single_shot(delay_ms, callback, *args):
+        handle = SimpleNamespace(delay_ms=delay_ms, fire=lambda: callback(*args), cancelled=False)
+        handle.cancel = lambda: setattr(handle, "cancelled", True)
+        armed.append(handle)
+        return handle
+
+    monkeypatch.setattr(m.manager, "_thread_manager", SimpleNamespace(single_shot=single_shot))
+    monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(single_shot))
+    m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
+    return owner, [handle for handle in armed if handle.delay_ms == dm.RESUME_LIFT_DEADLINE_MS]
+
+
+@pytest.mark.parametrize("ended_by", ["first frame", "deadline"])       # a slow helper, and one that failed
+def test_a_resume_holds_paused_until_the_visualizers_renewed_session_has_a_frame_or_the_deadline(frig, monkeypatch,
+                                                                                                ended_by):
+    """C6: PAUSED left a frozen picture behind when the helper took longer than the pulse."""
+    m = frig
+    owner, (deadline,) = _resumed_over_a_renewal(m, monkeypatch)
+    _step(m.manager._paused_glow_pulse, PULSE_MS)                      # the pulse has settled; still no frame
+    assert m.manager._settings_paused_fade is None and _overlay(m) == {1.0}
+    owner.callback() if ended_by == "first frame" else deadline.fire()
+    fade = m.manager._settings_paused_fade
+    assert fade is not None and fade.remaining_ms <= PAUSED_FADE_MS    # nothing left to hold for
+    assert deadline.cancelled
+    owner.callback(), deadline.fire()                                   # the late one changes nothing
+    assert m.manager._settings_paused_fade is fade
+    _step(fade, PAUSED_FADE_MS)
+    assert _overlay(m) == {0.0}
+
+
+def test_a_frame_during_the_pulse_leaves_the_lift_to_the_pulses_rest(frig, monkeypatch):
+    m = frig
+    owner, _deadlines = _resumed_over_a_renewal(m, monkeypatch)
+    _step(m.manager._paused_glow_pulse, PULSE_MS // 2)
+    owner.callback()
+    fade = m.manager._settings_paused_fade
+    fade._timeline.pause()
+    assert fade.remaining_ms == pytest.approx(PULSE_MS - PULSE_MS // 2 + PAUSED_FADE_MS, abs=20)
+
+
+def test_a_pause_during_the_wait_drops_it(frig, monkeypatch):
+    m = frig
+    owner, (deadline,) = _resumed_over_a_renewal(m, monkeypatch)
+    m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)
+    assert deadline.cancelled
+    owner.callback(), deadline.fire()
+    assert m.manager._settings_paused_fade is None and _overlay(m) == {1.0}
+
+
+def test_negative_control_with_no_renewal_waiting_the_lift_runs_at_once(frig, monkeypatch):
+    m = frig
+    _owner, deadlines = _resumed_over_a_renewal(m, monkeypatch, waits=False)
+    assert deadlines == [] and m.manager._settings_paused_fade is not None
+
+
 def test_the_settings_exit_lift_pulses_first_then_lifts(frig):
     m = frig
     _real_timings(m)

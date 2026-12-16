@@ -274,6 +274,7 @@ class QuickDisplayVisualizerOwner:
     # Paused with nothing of this Visualizer on screen (``_owes_paused_frame``): it runs until this frame is shown, then
     # parks for the reasons it has (``_park_on_shown_frame``).
     _park_frame_owed: "_OwedFrame | None" = None
+    _on_renewed: "Callable[[], None] | None" = None     # ``call_when_renewed``
     # Expanded Visualizer route defaults (ordinary); __init__ and set_expanded_display own the instance values.
     _expanded_display = False
     _takeover: "_TakeoverFade | None" = None
@@ -535,6 +536,24 @@ class QuickDisplayVisualizerOwner:
             return self._end_session_for_park()
         return self._apply_park(not reasons)
 
+    def call_when_renewed(self, callback: Callable[[], None]) -> bool:
+        """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,
+        or with nothing held its own first frame fades in). False when no renewal is waiting for one. The newest caller
+        wins; a park or the retirement drops it, so the caller keeps a deadline of its own."""
+        if self._retired or not self._renewal_waits():
+            return False
+        self._on_renewed = callback
+        return True
+
+    def _renewal_waits(self) -> bool:
+        """The session was renewed and nothing of it has reached the screen yet."""
+        if self._session_ended or not self._display_power_on:
+            return False
+        recovery = self._worker_recovery
+        if self._mode_transition_phase == "recovering":
+            return recovery is not None and recovery["started_at"] is None
+        return self._recovery_stage > 0 and self._mode_transition_phase == "waiting_target"
+
     def _owes_paused_frame(self) -> bool:
         """Whether a pause finds nothing of this Visualizer to freeze: no frame yet, or one still on its way in (the
         first appearance, a reveal). A frame on its way out is one, kept at the fade it is drawn at."""
@@ -622,6 +641,7 @@ class QuickDisplayVisualizerOwner:
         as at a failure. Whether the state changed (always: the first ending reason parks or ends the session)."""
         controller = self._controller
         was_running = self._display_power_on
+        self._on_renewed = None
         link, self._worker = self._worker, None
         self._session_ended = True
         # Also a session never opened: configured while the displays are off (``configure``'s ``open_session``).
@@ -695,6 +715,11 @@ class QuickDisplayVisualizerOwner:
         # A renewal is no failure: a helper slow to come back (its spawn waits for the old helper's retirement)
         # falls back in process for this activation only, never turning the worker off for the run.
         self._recovery_counts_for_run = False
+        if self._configured:
+            # A card that has not drawn yet (built parked or dark) has its maps made on the pool while the helper
+            # starts; the park dropped the first request, and the first draw then decoded them on this thread (156 ms,
+            # 15 Dec). Nothing is made again for a card that holds them.
+            self._prepare_first_mode(self._thread_manager)
         logger.info("[SPOTIFY_VIS][PAUSE] Visualizer session renewing mode=%s%s", controller.mode_id,
                     " (engine worker)" if on_worker else "")
         if on_worker and link_module.worker_disabled_for_run():
@@ -2206,6 +2231,16 @@ class QuickDisplayVisualizerOwner:
         return True
 
     def sync_present(self) -> bool:
+        published = self._sync_present_owed()
+        if self._on_renewed is not None and not self._renewal_waits():
+            callback, self._on_renewed = self._on_renewed, None
+            try:
+                callback()
+            except Exception:
+                logger.exception("[SPOTIFY_VIS][PAUSE] The renewal's observer failed")
+        return published
+
+    def _sync_present_owed(self) -> bool:
         owed = self._park_frame_owed
         if owed is None:
             return self._sync_present_guarded()
@@ -3514,6 +3549,7 @@ class QuickDisplayVisualizerOwner:
     def retire(self) -> bool:
         if self._retired:
             return False
+        self._on_renewed = None
         if self._first_preparation_held:
             self._release_first_preparation()
         if self._preparation_held:

@@ -180,6 +180,54 @@ def test_a_pause_ends_the_worker_session_keeps_the_frame_frozen_and_its_end_rebu
 
 
 @pytest.mark.qt
+@pytest.mark.parametrize("dark", (False, True))              # a frame held through the pause, or nothing held
+def test_the_renewal_says_when_its_session_reaches_the_screen(qt_app, pcm, dark):
+    """C6: PAUSED lifts on it. Never before: until then the screen shows the old, frozen frame (or nothing)."""
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 0.6)
+        said = []
+        assert owner.call_when_renewed(lambda: said.append("early")) is False            # nothing renews
+        owner.set_park_reason(PARK_REASON_PAUSED, True)
+        if dark:
+            owner.set_display_power(False)
+        assert owner.call_when_renewed(lambda: said.append("early")) is False            # still paused
+        owner.set_park_reason(PARK_REASON_PAUSED, False)
+        if dark:
+            assert owner.call_when_renewed(lambda: said.append("early")) is False        # resumed in the dark
+            owner.set_display_power(True)
+        presented = len(rig.published)
+        assert owner.call_when_renewed(
+            lambda: said.append((len(rig.published) - presented, owner._mode_transition_phase))) is True
+        _pump(rig, 5.0, until=lambda: bool(said))
+        assert len(said) == 1 and said[0][1] == ("fading_in" if dark else "recovering"), said
+        assert said[0][0] <= 2, said                                                      # at once, not after the fade
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle")
+        assert owner._mode_transition_phase == "idle" and len(said) == 1
+        assert owner.call_when_renewed(lambda: None) is False
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_a_renewal_has_the_first_modes_maps_made_on_the_pool_again(qt_app, pcm, monkeypatch):
+    """Built dark (or under a warm park) nothing was requested, or the park dropped it: the first draw at the return
+    decoded Waveform's floor maps on the GUI thread (156 ms, the overnight run of 15 Dec)."""
+    asked = []
+    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_prepare_first_mode",
+                        lambda self, pool: asked.append(pool))
+    stand_in, rig, owner = _stand_in_rig(pcm, host_state={"display_power_on": False})
+    try:
+        assert asked == []                                                                # dark: nothing to draw
+        owner.set_display_power(True)
+        assert len(asked) == 1
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
 def test_display_power_ends_the_worker_session_holding_nothing_and_its_return_reveals_from_hidden(qt_app, pcm):
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:

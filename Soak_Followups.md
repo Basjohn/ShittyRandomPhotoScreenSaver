@@ -436,33 +436,17 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | 2 | C1 | the saver on the TV, the MSI switched off by its own button and on again | off: no rebuild; on: one rebuild (R-79's rule) |
 | 3 | C4 | pause, dark, wake, resume, no loss needed | no provider line between the two edges, then one refresh each |
 | 4 | C5 | `pause:on`, then `click`, `dblclick` and `mpress` on a card under the dim, `click` on PAUSED; `displays:off`, `key:SPACE`, `displays:on` | nothing beneath reacts, PAUSED resumes; the waking Space neither resumes nor plays |
-| 5 | C6, C7 | the run each box names | as the box says |
-| 6 | C10 | `displays:off`, the loss, `displays:on` | nothing in the dark, then one rebuild or none |
+| 5 | C6 | `pause:on`, `settings:open`, `settings:close`; then `pause:on`, `pause:off` with `grab` every 0.3 s over 3 s, on Waveform too | no PAUSED and a moving Visualizer after each; PAUSED leaves as the picture starts to move, no `gui_stall` at the resume |
+| 6 | C7 | the run the box names | as the box says |
+| 7 | C10 | `displays:off`, the loss, `displays:on` | nothing in the dark, then one rebuild or none |
 
 | The operator's issue | Fixed by |
 | --- | --- |
-| O1: Settings over a pause leaves PAUSED up and no Visualizer | the Visualizer 16 Dec (C2, done), the resume in C6 |
+| O1: Settings over a pause leaves PAUSED up and no Visualizer | fixed 16 Dec (C2 the Visualizer, C6 the resume) |
 | O2: clicks pass through PAUSED | fixed 16 Dec (C5) |
 | O3a: a display loss ends the frozen saver on black | fixed 16 Dec (R-292) |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **C6. The resume has no coordinator.** The glow and PAUSED's lift (1.1 s and 0.6 s), every provider's restart in
-  one GUI turn, the menu refresh, the helper start (about 1 s) and the Visualizer's handover (0.25 s and 0.25 s) run
-  apart, so a slow helper leaves PAUSED gone over a frozen frame. Only the Settings exit is coordinated. Overnight run:
-  a 72.7 ms frame gap at each resume, and 156 ms at 09:16:59 with the GUI thread waiting on
-  `waveform_plan.floor_images`. Fix: one sequence for every resume; PAUSED holds until the new session has published or
-  its deadline passes, the restarts are spread, and nothing waits on a worker in the GUI thread. Docs first: decision
-  13. Tests: the order with a slow and a failed helper; the resume's GUI turns measured before and after. Cadence
-  untouched. **O1 (operator: Settings opened over a pause never resumes properly) is this box's first commit: opening
-  Settings takes the pause over.** (operator, 16 Dec: "Once settings have opened it's a settings pause and follows that
-  path of resume regardless of how it started"). Script run, 15:58:51 to 15:59:04: the close cleared `settings_session`,
-  `user` stayed, and the renewed Visualizer was admitted parked (`visualizer_resumed=False`). Since 16 Dec the
-  Visualizer shows a frame there; what is left is the resume, and the first pause that is never dropped. Fix in
-  `PauseOwner`, so both Settings routes get it: adding `settings_session` clears `user` and every `auto_*` reason in the
-  same edge (`minimized` and display power stay), and the idle clock and the lost displays reset as at a manual resume.
-  Nothing adds them while it holds. An abandoned open resumes too. Docs first: decisions 11, 12 and 19. Tests: each
-  reason, then Settings, then close: no reason left, PAUSED lifts, the Visualizer runs; the old route's rebuild is not
-  born paused; dark through it stays dark.
 - [ ] **C7. The Visualizer cuts after a wake.** Pause, dark, wake, resume: the hold is dropped while its frame is still
   drawn at 1.0, and the next fade is 0.0, then a fade in. Displays off and on with no pause cuts the same way. The
   paused case came with `5972822bd` (`_drop_recovery_hold` in the already-ended branch); the tests ask only for "reveal
@@ -470,8 +454,8 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
   are still dark. With C6. Tests: no presented step from 1.0 to 0.0 on either path, failing on today's code.
 - [ ] **Audit A (Sonnet High): every box above**, C1's change (`Docs/Contracts.md`, a monitor SRPSS is not shown on),
       R-292, C2's owed frame and C4's one rule for hidden work (decision 2), C5's wake guard and shield (decision 17),
-      the operator's three issues reproduced the way they were reported, the related set, then a hidden D1 run of pause,
-      dark, wake and resume.
+      C6's takeover by Settings and held lift (decisions 11 and 13), the operator's three issues reproduced the way they
+      were reported, the related set, then a hidden D1 run of pause, dark, wake and resume.
 - [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
   the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
   about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).

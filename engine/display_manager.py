@@ -302,6 +302,9 @@ SETTINGS_PAUSED_FADE_MS = 600
 #: The PAUSED glow's one gentle pulse (design decision 13): after the dim's fade in when pausing, before its fade out
 #: when resuming (the resume's fade holds for it). The start-up reveal's coordinator and easing, sin-shaped.
 PAUSED_GLOW_PULSE_MS = 1100        # operator, 12 Dec: 300 ms gentler and slower than the first 800
+#: The longest a resume holds PAUSED for the Visualizer's renewed session (decision 13): its helper takes about 1 s, and
+#: the pulse covers that; past this the rest of the display is worth more than the wait.
+RESUME_LIFT_DEADLINE_MS = 3000
 #: PAUSED moves (burn-in; decision 16 of Docs/Future_Work/Pause_Controls_and_Hidden_Work.md; opt-in,
 #: ``accessibility.pause.move_enabled``): every 10 minutes while the overlay is fully in and Float is off, one move
 #: dips PAUSED's own opacity out and back in, changing its spot at the bottom (the dim stays). The spots (the centre,
@@ -430,6 +433,9 @@ class DisplayManager(QObject):
     _paused_resumable = False       # what the live displays were last told about a click on PAUSED
     _overlay_controls_held = False  # what they were last told about the overlay glyphs (the Settings session's pause)
     _settings_paused_faded = None
+    # The resume's wait for the Visualizer's renewed session: its serial (moved on when it ends or is dropped), its bound.
+    _paused_lift_wait = 0
+    _paused_lift_deadline = None
     _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
     _settings_exit_fade_out = None  # the close's fade-out of the old layer (QuickStartupRevealCoordinator)
     _settings_exit_faded_out = None
@@ -4138,6 +4144,7 @@ class DisplayManager(QObject):
             # Visualizer's own split may move (6B-1: a pause reason other than the Settings session's ends its session).
             return self._apply_visualizer_pause(state)
         self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
+        lift = False
         if not self._retired:
             self._project_paused_shield()
             if paused:
@@ -4146,8 +4153,8 @@ class DisplayManager(QObject):
                 self._cancel_settings_exit_reveal(open_gates=True)        # reopened during the exit's reveal
                 opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
                 self._fade_settings_paused(1.0, start=not opening)
-            elif not self._settings_exit_reveal_pending and self._settings_exit_reveal is None:
-                self._fade_settings_paused(0.0, start=True)     # no renewal (an abandoned open): the overlay lifts alone
+            else:       # not the Settings exit's, whose reveal lifts the overlay later
+                lift = not self._settings_exit_reveal_pending and self._settings_exit_reveal is None
             self._project_widget_work_held()
             try:
                 self._refresh_all_quick_context_menus()     # no Edit while paused: the menus' Edit row
@@ -4155,7 +4162,10 @@ class DisplayManager(QObject):
                 logger.exception("[PAUSE] Context menu refresh failed paused=%s", paused)
         logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",
                     ",".join(sorted(state.reasons)) or "-")
-        return self._apply_visualizer_pause(state)
+        changed = self._apply_visualizer_pause(state)
+        if lift:
+            self._fade_settings_paused(0.0, start=True)     # once the Visualizer renews: PAUSED lifts on its first frame
+        return changed
 
     def _apply_visualizer_pause(self, state: PauseState) -> bool:
         """The Visualizer's part of the pause state (Pause_Controls_and_Hidden_Work.md decision 2, 6B-1): the
@@ -4187,6 +4197,56 @@ class DisplayManager(QObject):
             return
         # Resuming from a full PAUSED: the glow's pulse plays first and the dim's fade out holds for it (decision 13).
         hold_ms = self._start_paused_glow_pulse() if (target < origin and origin >= 1.0 and start) else 0
+        if target < origin and start and self._lift_waits_for_the_visualizer():
+            return
+        self._run_settings_paused_fade(origin, target, delay_ms=hold_ms, start=start)
+
+    def _lift_waits_for_the_visualizer(self) -> bool:
+        """The resume's one sequence (decision 13): PAUSED lifts once the pulse has settled and the Visualizer's renewed
+        session has brought a frame, so it never leaves an old, frozen picture behind; after ``RESUME_LIFT_DEADLINE_MS``
+        it lifts all the same. False when no renewal is waiting (no Visualizer, the Settings session's warm park, dark
+        displays): the fade runs at once."""
+
+        owner = self._quick_visualizer_owner
+        wait = getattr(owner, "call_when_renewed", None)
+        if not callable(wait):
+            return False
+        serial, manager_ref = self._paused_lift_wait, weakref.ref(self)
+
+        def lift(cause: str) -> None:
+            manager = manager_ref()
+            if manager is not None:
+                manager._lift_after_the_visualizer(serial, cause)
+
+        if not wait(lambda: lift("the Visualizer's first frame")):
+            return False
+
+        def _due() -> None:
+            lift("the deadline")
+
+        _due._srpss_runtime_generation = self._runtime_generation
+        from core.threading.manager import ThreadManager
+
+        scheduler = self._thread_manager or ThreadManager
+        self._paused_lift_deadline = scheduler.single_shot(RESUME_LIFT_DEADLINE_MS, _due)
+        return True
+
+    def _drop_paused_lift_wait(self) -> None:
+        self._paused_lift_wait += 1
+        deadline, self._paused_lift_deadline = self._paused_lift_deadline, None
+        if deadline is not None:
+            deadline.cancel()
+
+    def _lift_after_the_visualizer(self, serial: int, cause: str) -> None:
+        if serial != self._paused_lift_wait or self._retired or self._pause_state.paused:
+            return                  # already lifted, or paused again: that edge owns the overlay
+        self._drop_paused_lift_wait()
+        pulse = self._paused_glow_pulse
+        delay_ms = int(pulse.remaining_ms) if pulse is not None else 0
+        logger.info("[PAUSE] PAUSED lifts: %s, in %d ms", cause, delay_ms)
+        self._run_settings_paused_fade(self._settings_paused_opacity, 0.0, delay_ms=delay_ms, start=True)
+
+    def _run_settings_paused_fade(self, origin: float, target: float, *, delay_ms: int, start: bool) -> None:
         generation = int(self._runtime_generation or 0)
         manager_ref = weakref.ref(self)
 
@@ -4201,7 +4261,7 @@ class DisplayManager(QObject):
             runtime_generation=generation,
             opacity_sink=_opacity_sink,
             duration_ms=SETTINGS_PAUSED_FADE_MS,
-            delay_ms=hold_ms,
+            delay_ms=delay_ms,
             parent=self,
         )
         coordinator.completed.connect(self._on_settings_paused_fade_finished)
@@ -4240,6 +4300,7 @@ class DisplayManager(QObject):
             self._release_settings_input_hold()
 
     def _cancel_settings_paused_fade(self) -> None:
+        self._drop_paused_lift_wait()           # a lift still waiting for the Visualizer goes with it
         fade, self._settings_paused_fade = self._settings_paused_fade, None
         self._settings_paused_faded = None
         self._release_settings_input_hold()
