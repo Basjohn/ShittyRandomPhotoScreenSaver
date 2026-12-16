@@ -194,6 +194,29 @@ def test_report_keeps_latency_per_screen_and_counts_repeat_draws(tmp_path: Path)
     assert "screen=1 render_begin->draw_ms n=1 median=1.000" in out
 
 
+def test_report_keeps_a_renewed_sessions_revisions_apart_from_the_first_ones(tmp_path: Path) -> None:
+    """A pause's end renews the Visualizer's session inside one runtime generation and its revisions restart at 1: the
+    second session's frames were measured from the first one's publications (a 167 s median, 14 Dec)."""
+    trace_path = tmp_path / "trace.bin"
+    header, record = struct.Struct("<8sHHI"), struct.Struct("<QHhqqq")
+    ms, rows = 1_000_000, []
+    for session_at in (0, 60_000):                              # the same three revisions, a minute apart
+        for revision in (1, 2, 3):
+            at = (session_at + revision * 10) * ms
+            rows += [(at, 1, 0, revision, at, 3), (at + 4 * ms, 5, 0, revision, at, 3)]
+    rows.insert(6, (55_000 * ms, 5, 0, 3, 30 * ms, 3))          # the first session's last frame, drawn while paused
+    payload = bytearray(header.pack(b"SRPSSFT1", 1, record.size, 512))
+    for row in rows:
+        payload.extend(record.pack(*row))
+    trace_path.write_bytes(payload)
+    out = subprocess.run([sys.executable, "tools/frame_trace_report.py", str(trace_path)], text=True,
+                         cwd=Path(__file__).resolve().parents[1], capture_output=True, check=True).stdout
+    assert "publisher_session_restarts=1" in out
+    assert "screen=0 publish->draw_correlation publications=6 matched_occurrences=7 unmatched_downstream=0" in out
+    assert "screen=0 publish->draw_ms n=7 median=4.000" in out and "max=54970.000" in out     # the paused frame's age
+    assert "screen=0 draws=7 unique_revisions=6 repeat_draws=1" in out
+
+
 def test_report_correlates_parent_prefetch_handoffs_with_late_visualizer_work(
     tmp_path: Path,
 ) -> None:

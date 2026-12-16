@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
 import statistics
@@ -1013,6 +1014,39 @@ def _print_render_cycle_attribution(
             )
 
 
+class _PublicationSessions:
+    """Which publisher session a logical revision belongs to. A renewed Visualizer session (a pause's end, the
+    displays' return, a recovery) restarts its revisions at 1 inside the same runtime generation, so a publication is
+    (screen, generation, session, revision): one key for all of them measured the second session's frames from the
+    first one's publications (a 167 s median, 14 Dec)."""
+
+    def __init__(self, raw: bytes, records: int) -> None:
+        publishes: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
+        for index in range(records):
+            ts_ns, event, screen, revision, _logical_ns, aux = RECORD.unpack_from(raw, HEADER.size + index * RECORD.size)
+            if event == 1 and screen >= 0 and revision >= 0:
+                publishes[(int(screen), int(aux))].append((ts_ns, int(revision)))
+        self._at: dict[tuple[int, int, int], list[tuple[int, int]]] = defaultdict(list)  # -> (timestamp, session)
+        self.restarts = 0
+        for (screen, generation), rows in publishes.items():
+            session, last = 0, -1
+            for ts_ns, revision in sorted(rows):
+                if revision < last:
+                    session += 1
+                    self.restarts += 1
+                last = revision
+                self._at[(screen, generation, revision)].append((ts_ns, session))
+
+    def generation(self, screen: int, generation: int, revision: int, ts_ns: int) -> tuple[int, int]:
+        """(generation, session) of an event of this revision: the newest session that had published it by then, or the
+        first that ever did (an event before its publication stays visible as unmatched)."""
+        rows = self._at.get((screen, generation, revision))
+        if not rows:
+            return generation, 0
+        index = bisect_right(rows, ts_ns, key=lambda row: row[0])
+        return generation, rows[max(0, index - 1)][1]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("trace", type=Path)
@@ -1035,11 +1069,12 @@ def main() -> int:
 
     counts = Counter()
     # Every visualizer display owns an independent logical revision counter.
-    # Publication identity is therefore screen + runtime generation + revision;
-    # merging equal revision numbers across QQuickWindows would fabricate latency.
-    publish_by_window_revision: dict[tuple[int, int, int], int] = {}
+    # Publication identity is therefore screen + (runtime generation, publisher
+    # session) + revision; merging equal revision numbers across QQuickWindows or
+    # across a renewed session would fabricate latency (``_PublicationSessions``).
+    publish_by_window_revision: dict[tuple[int, tuple[int, int], int], int] = {}
     unscoped_logical_publishes = 0
-    by_window_revision: dict[tuple[int, int, int], dict[int, list[int]]] = defaultdict(
+    by_window_revision: dict[tuple[int, tuple[int, int], int], dict[int, list[int]]] = defaultdict(
         lambda: defaultdict(list)
     )
     worker_events: dict[tuple[int, int], dict[int, list[int]]] = defaultdict(
@@ -1069,8 +1104,8 @@ def main() -> int:
     )
     draws_by_screen = Counter()
     swaps_by_screen = Counter()
-    unique_draw_revisions: dict[int, set[tuple[int, int]]] = defaultdict(set)
-    unique_swap_revisions: dict[int, set[tuple[int, int]]] = defaultdict(set)
+    unique_draw_revisions: dict[int, set[tuple[tuple[int, int], int]]] = defaultdict(set)
+    unique_swap_revisions: dict[int, set[tuple[tuple[int, int], int]]] = defaultdict(set)
     draw_timestamps_by_screen: dict[int, list[int]] = defaultdict(list)
     swap_timestamps_by_screen: dict[int, list[int]] = defaultdict(list)
     lifecycle_edges: list[tuple[int, int]] = []
@@ -1084,6 +1119,7 @@ def main() -> int:
             f"warning: trailing_bytes={trailing_bytes}; "
             "incomplete final record ignored"
         )
+    sessions = _PublicationSessions(raw, records)
     for index in range(records):
         offset = HEADER.size + index * RECORD.size
         ts_ns, event, screen, revision, logical_ns, aux = RECORD.unpack_from(raw, offset)
@@ -1111,7 +1147,7 @@ def main() -> int:
             background_events[key][event].append(ts_ns)
             background_transition_by_key[key] = int(aux)
         elif revision >= 0:
-            identity = (int(aux), int(revision))
+            identity = (sessions.generation(int(screen), int(aux), int(revision), ts_ns), int(revision))
             if event == 1:
                 if screen >= 0:
                     publish_by_window_revision.setdefault(
@@ -1128,14 +1164,18 @@ def main() -> int:
             draws_by_screen[screen] += 1
             draw_timestamps_by_screen[screen].append(ts_ns)
             if revision >= 0:
-                unique_draw_revisions[screen].add((int(aux), revision))
+                unique_draw_revisions[screen].add(
+                    (sessions.generation(int(screen), int(aux), int(revision), ts_ns), revision))
         elif event == 6:
             swaps_by_screen[screen] += 1
             swap_timestamps_by_screen[screen].append(ts_ns)
             if revision >= 0:
-                unique_swap_revisions[screen].add((int(aux), revision))
+                unique_swap_revisions[screen].add(
+                    (sessions.generation(int(screen), int(aux), int(revision), ts_ns), revision))
 
     print(f"records={records} capacity={capacity}")
+    if sessions.restarts:
+        print(f"publisher_session_restarts={sessions.restarts}")
     print(_capture_health_line(capture_health))
     if trace_segments > 1:
         print(f"trace_segments={trace_segments} retention=rolling_oldest_to_newest")
