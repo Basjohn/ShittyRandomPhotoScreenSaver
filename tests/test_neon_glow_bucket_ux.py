@@ -18,6 +18,7 @@ def test_neon_buckets_group_existing_glow_wave_and_material_controls():
         "reaction": ("terrain_reaction_enabled", "terrain_reaction_strength", "terrain_pulses", "terrain_peaks",
                      "terrain_swell", "terrain_growth", "terrain_growth_shape", "terrain_growth_density",
                      "terrain_growth_region", "terrain_spire_glow", "terrain_spire_glow_color", "terrain_indents",
+                     "vertex_trace", "vertex_trace_color", "vertex_trace_start", "vertex_trace_length",
                      "terrain_motion_speed", "terrain_growth_attack", "terrain_growth_release"),
         "render": ("wire_display", "glass_tint", "glass_strength", "glass_roughness",
                    "vertex_color", "vertex_accent_color", "vertex_outline_color", "density", "depth_scale", "contour_lines",

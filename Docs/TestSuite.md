@@ -1063,6 +1063,10 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   own summit (with the unsettled lattice as control), no two sites share a summit, level land keeps the lattice, a long
   steep slope carries none; the record's `growth_ground` follows the land and Growth's settings alone; the native core
   dispatches the two entries once a change and never for the music.
+- `tests/test_neon_vertex_trace.py` — Vertex Trace: its controls, which hits launch a front and how one runs and leaves,
+  pace and depth that ease and never pin, no starvation over a long loud stretch, off collecting nothing, the curving
+  ground's horizon, the lake's middle, and native pixels: each Trace Start runs the way it says, deeper with the front
+  and the amount, nothing at 0.
 - `tests/test_neon_spire_glow.py` — Spire Glow: its controls beside Growth, the hit's ramp and release, the shaders'
   amount only while there is something to light, and the native pixels' chosen colour on a hit.
 - `tests/test_neon_celestial.py` holds beat stars to the Stars colour at Star Glow Colour alpha 0, to that colour at

@@ -31,6 +31,7 @@ from rendering.gl_programs.shockwave_grid_program import (
     shockwave_passage_share,
     shockwave_strength,
 )
+from rendering.gl_programs.neon_vertex_trace import TRACE_FRONTS, TRACE_LEAD
 from widgets.spotify_visualizer.frame_runtime_lifecycle import retirement_fenced
 from widgets.spotify_visualizer.spectrum_frame_runtime import SpectrumFrameRuntime
 from widgets.spotify_visualizer.transient_bus import audible, musical_emphasis
@@ -77,6 +78,31 @@ def forms_hit(loudness: float) -> float:
     return audible(loudness) * (musical_emphasis(loudness) / FORMS_HIT_FULL) ** FORMS_HIT_CURVE
 
 
+# Vertex Trace reads the same fixed scale. An onset that stands out launches a front; what the music gives a front is
+# settled at its launch: how fast it runs and how deep its colour goes, each easing toward its end, never reaching it.
+TRACE_HIT = (0.22, 0.47)      # the weakest hit (``trace_hit``) that stands out, in a silent and in the loudest passage
+TRACE_CROSSING = (2.6, 0.9)   # seconds to run through the whole order: in silence, and the loudest music's limit
+TRACE_SPACING = (0.5, 0.26)   # the least seconds between two launches, in a silent and in the loudest passage
+TRACE_DEPTH = (0.2, 0.95)     # how deep the colour goes: the faintest front, and the hardest hit's limit
+
+
+def trace_hit(loudness: float, magnitude: float) -> float:
+    """How hard an onset hits the trace, 0..1: how loud it is on the fixed scale and how sharply it came."""
+    return forms_hit(loudness) * (0.4 + 0.6 * max(0.0, min(1.0, float(magnitude))))
+
+
+def trace_crossing(intensity: float) -> float:
+    """The seconds a front launched in a passage of ``intensity`` takes through the whole order."""
+    slow, fast = TRACE_CROSSING
+    return fast + (slow - fast) * math.exp(-1.6 * max(0.0, float(intensity)))
+
+
+def trace_depth(hit: float) -> float:
+    """How deep a front launched by ``hit`` colours the points it reaches, before the amount."""
+    faint, deep = TRACE_DEPTH
+    return faint + (deep - faint) * (1.0 - math.exp(-2.5 * max(0.0, float(hit))))
+
+
 @dataclass(frozen=True, slots=True)
 class TerrainReactionResolved:
     bands: tuple[float, ...]
@@ -84,6 +110,7 @@ class TerrainReactionResolved:
     changed: bool
     pending: bool
     forms: tuple[float, float, float] = (0.0, 0.0, 0.0)     # Growth, Indents, the hit alone (Spire Glow)
+    trace: tuple[tuple[float, float], ...] = ()             # Vertex Trace: (how far it has run, depth), newest first
 
 
 def reaction_lane_targets(energies, recent, musical_gain: float) -> tuple[float, ...]:
@@ -143,6 +170,12 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._forms_hit = 0.0
         self._forms_onset = 0.0
         self._forms = (0.0, 0.0, 0.0)
+        # Vertex Trace: the fronts alive, newest first, as [how far it has run, its pace, its depth]; the seconds since
+        # the last launch; and the hardest onset taken since the last step (collected only while the trace is on).
+        self._trace_on = False
+        self._trace_fronts: list[list[float]] = []
+        self._trace_rest = math.inf
+        self._trace_onset = 0.0
 
     @property
     def terrain_reaction_pending(self) -> bool:
@@ -153,11 +186,12 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
     def advance_terrain_reaction(self, spectrum, *, now_ts: float, playing: bool,
                                  identity: tuple[int, int, int], source_identity: tuple[int, int],
                                  attack: float, release: float, motion_speed: float, enabled: bool = True,
-                                 musical_gain: float = 1.0, forms: bool = False,
+                                 musical_gain: float = 1.0, forms: bool = False, trace: float = 0.0,
                                  passage_intensity: float = 0.0) -> TerrainReactionResolved | None:
         """Five lane drives eased on the capture clock, the landforms' wander phase, and with ``forms`` the
         Growth and Indents drives (the passage's fixed-scale intensity eased by Rise / Settle, each onset's hit
-        on top: ``forms_level`` / ``forms_hit``) and that hit by itself, which lights Spire Glow.
+        on top: ``forms_level`` / ``forms_hit``) and that hit by itself, which lights Spire Glow. ``trace`` above 0
+        (Trace Length) runs Vertex Trace's fronts too (``_advance_trace``).
 
         The phase advances only while the music drives the land, so silence holds the land still.
         Disabled, nothing is kept or computed; re-enabling starts from rest.
@@ -169,7 +203,7 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
             raise ValueError("terrain reaction capture time must be finite")
         previous = (self._terrain_bands, self._terrain_phase, self._forms)
         if not enabled:
-            if self._terrain_last_ts is not None or self._forms_on:
+            if self._terrain_last_ts is not None or self._forms_on or self._trace_on:
                 self._reset_terrain_reaction()
             return TerrainReactionResolved(self._terrain_bands, self._terrain_phase, False, False)
         source_ready = (source_identity == identity[1:] and all(value >= 0 for value in identity))
@@ -212,11 +246,12 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
         self._terrain_bands = tuple(bands)
         self._terrain_last_ts = now
         forms_pending = self._advance_forms(dt, attack, release, playing, bool(forms), float(passage_intensity))
-        self._terrain_pending = (rate > 0.0 or forms_pending
+        fronts = self._advance_trace(dt, playing, float(trace), float(passage_intensity))
+        self._terrain_pending = (rate > 0.0 or forms_pending or bool(fronts)
                                  or any(abs(a - b) >= 0.0001 for a, b in zip(bands, targets)))
-        changed = previous != (self._terrain_bands, self._terrain_phase, self._forms)
+        changed = bool(fronts) or previous != (self._terrain_bands, self._terrain_phase, self._forms)
         return TerrainReactionResolved(self._terrain_bands, self._terrain_phase, changed, self._terrain_pending,
-                                       self._forms)
+                                       self._forms, fronts)
 
     def _advance_forms(self, dt: float, attack: float, release: float, playing: bool, enabled: bool,
                        intensity: float) -> bool:
@@ -253,6 +288,28 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
                        max(0.0, min(1.0, hit)))
         return level != target or self._forms_hit_target > 0.0 or hit > 0.0
 
+    def _advance_trace(self, dt: float, playing: bool, length: float, intensity: float):
+        """Run Vertex Trace's fronts on the capture clock and launch one when an onset stands out; the fronts alive.
+        A front keeps the pace and depth it was launched with and leaves once its tail (``length``) has run out, so a
+        song that stops lets its last fronts finish. Off, nothing is kept and no onset is collected."""
+        if length <= 0.0:
+            self._trace_on = False
+            self._trace_fronts, self._trace_rest, self._trace_onset = [], math.inf, 0.0
+            return ()
+        self._trace_on = True
+        hit, self._trace_onset = self._trace_onset, 0.0
+        for front in self._trace_fronts:
+            front[0] += dt * front[1]
+        self._trace_fronts = [front for front in self._trace_fronts if front[0] < 1.0 + length]
+        self._trace_rest += dt
+        level = max(0.0, min(1.0, intensity))
+        rest, stands_out = (quiet + (loud - quiet) * level for quiet, loud in (TRACE_SPACING, TRACE_HIT))
+        if playing and hit >= stands_out and self._trace_rest >= rest and len(self._trace_fronts) < TRACE_FRONTS:
+            self._trace_fronts.insert(0, [-TRACE_LEAD, (1.0 + TRACE_LEAD) / trace_crossing(intensity),
+                                          trace_depth(hit)])
+            self._trace_rest = 0.0
+        return tuple((head, depth) for head, _pace, depth in self._trace_fronts)
+
     @property
     def onset_serial(self) -> int:
         """The last onset serial taken: ask the engine only for the onsets after it."""
@@ -277,6 +334,8 @@ class ShockwaveGridFrameRuntime(SpectrumFrameRuntime):
             if self._forms_on and playing:
                 # Growth / Indents take every onset (a wave's spacing gap is the water's, not theirs).
                 self._forms_onset = max(self._forms_onset, forms_hit(onset.loudness))
+            if self._trace_on and playing:
+                self._trace_onset = max(self._trace_onset, trace_hit(onset.loudness, onset.magnitude))
             birth = min(now, float(onset.timestamp))
             if not playing or birth - self._last_event_ts < gap:
                 continue

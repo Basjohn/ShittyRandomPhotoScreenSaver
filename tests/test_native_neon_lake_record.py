@@ -62,7 +62,8 @@ def _moved(snapshot):
     logical, state = snapshot.logical, snapshot.logical.mode_state
     state = replace(state, animation_time=float(state.animation_time) + 7.25,
                     events=((0.2, 0.3, 0.4, 0.9), (1.1, -0.5, 0.7, 0.6)),
-                    terrain_bands=(0.3, 0.1, 0.6, 0.2, 0.5), terrain_phase=1.7, terrain_forms=(0.4, 0.2, 0.3))
+                    terrain_bands=(0.3, 0.1, 0.6, 0.2, 0.5), terrain_phase=1.7, terrain_forms=(0.4, 0.2, 0.3),
+                    terrain_trace=((0.3, 0.8), (0.9, 0.5)))
     common = replace(logical.common, bars=tuple(0.9 - 0.01 * i for i in range(len(logical.common.bars))))
     return replace(snapshot, logical=replace(logical, mode_state=state, common=common))
 

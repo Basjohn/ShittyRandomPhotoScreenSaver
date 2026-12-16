@@ -11,3 +11,6 @@ BASIN_SURFACE_STYLES = MappingProxyType({
 BASIN_BODY_MODES = MappingProxyType({"Sun": 0, "Moon": 1})
 # Where Terrain Reaction's Growth may rise (the shader's uGrowthRegion): 0 is the neutral, no weighting at all.
 BASIN_GROWTH_REGIONS = MappingProxyType({"Everywhere": 0, "Far Land": 1, "By Elevation": 2})
+# Vertex Trace's start: the order its fronts take the land's points in (``neon_vertex_trace``).
+BASIN_TRACE_STARTS = MappingProxyType(
+    {"Random": 0, "Left To Right": 1, "Back To Front": 2, "Front To Back": 3, "Center Out": 4})

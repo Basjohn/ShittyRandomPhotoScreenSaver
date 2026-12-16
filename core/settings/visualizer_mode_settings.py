@@ -62,7 +62,7 @@ from rendering.gl_programs.spectrum_options import (
     SPECTRUM_PATTERNS, SPECTRUM_RIM_PLACEMENTS,
 )
 from rendering.gl_programs.neon_lake_basin_options import (
-    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_SURFACE_STYLES, NEON_LAKE_MAX_BANDS,
+    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_SURFACE_STYLES, BASIN_TRACE_STARTS, NEON_LAKE_MAX_BANDS,
 )
 from core.constants.neon_lake_world import TILT_RANGE as NEON_TILT_RANGE, TURN_RANGE as NEON_TURN_RANGE
 # The Field of View sliders admit exactly their framed camera spec's lens range (one owner per mode).
@@ -879,6 +879,7 @@ def shared_family_entries(mode_id: str) -> tuple[Control, ...]:
 
 _BASIN_WIRE_CHOICES = tuple(BASIN_SURFACE_STYLES)
 NEON_GROWTH_REGIONS = tuple(BASIN_GROWTH_REGIONS)
+NEON_TRACE_STARTS = tuple(BASIN_TRACE_STARTS)
 _BASIN_GLASS = tuple(value for value,bits in BASIN_SURFACE_STYLES.items() if bits&4)
 _BASIN_PLAIN_POINTS = tuple(value for value,bits in BASIN_SURFACE_STYLES.items() if bits&2 and not bits&4)
 _BASIN_GLASS_POINTS = tuple(value for value,bits in BASIN_SURFACE_STYLES.items() if bits&6==6)
@@ -988,6 +989,18 @@ _SHOCKWAVE_GRID = ModeSettings(
         Slider("shockwave_grid_terrain_indents", "Indents:", 0.0, 1.0,
                "Dents pressed into the land with the music: hollows open in loud passages and deepen on each hit, "
                "never below the land's floor. 0 turns it off.", bucket="reaction", when=_TERRAIN_REACTION),
+        Slider("shockwave_grid_vertex_trace", "Vertex Trace:", 0.0, 1.0,
+               "Hits send a front of colour through the land's points and contour lines, faster and deeper the louder "
+               "the music. This is how far they take the colour. 0 turns it off.", bucket="reaction",
+               when=_TERRAIN_REACTION),
+        Colour("shockwave_grid_vertex_trace_color", "Trace Colour:", "Choose Trace Colour",
+               "The colour a trace runs in.", bucket="reaction", when=_TERRAIN_REACTION),
+        Choice("shockwave_grid_vertex_trace_start", "Trace Start:", NEON_TRACE_STARTS,
+               "Where a trace begins and which way it runs, as the camera sees it. Random lights scattered points "
+               "instead.", bucket="reaction", when=_TERRAIN_REACTION),
+        Slider("shockwave_grid_vertex_trace_length", "Trace Length:", 0.1, 1.0,
+               "How long the colour trails behind a trace's front, as a share of its whole run.", bucket="reaction",
+               when=_TERRAIN_REACTION),
         Custom("terrain_shaper", "reaction", keys=("shockwave_grid_terrain_shaper",)),
         Slider("shockwave_grid_terrain_motion_speed", "Motion Speed:", 0.0, 1.0,
                "How quickly the reshaping wanders while the music plays; it holds still in silence.",

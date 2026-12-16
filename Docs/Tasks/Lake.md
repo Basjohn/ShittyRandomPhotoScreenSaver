@@ -5,10 +5,8 @@
 ## Summary
 
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
-than tearing it down, with one preparation-bound item left. The main body is the Neon Lake round 3 in a fixed order:
-a Vertex Trace reaction, then the
-sky (once a frame, moving and richer), each with its own proof and lead review. Last, a direct Sun/Moon drag in the
-Studio preview.
+than tearing it down, with one preparation-bound item left. The main body is Neon Lake's sky (once a frame, moving and
+richer), with its own proof and lead review. Last, a direct Sun/Moon drag in the Studio preview.
 
 ## Index
 
@@ -54,39 +52,6 @@ Studio preview.
 - Everything ramps and fades; nothing pins at its ceiling on loud music and nothing mutes mid-song kicks in continuous
   play (judge on whole songs with `tools/visualizer_replay/neon_lake_music_response.py --continuous`).
 
-#### Vertex trace
-
-**Context**
-
-- Operator: "would a vertex trace reaction also be viable? When on and a colour is chosen vertexes react to music
-  by changing colour to the chosen colour and you could select 'Random', 'Left to Right', 'Back To Front',
-  'Front To Back' and 'Center Out' as their starting points. Their speed and colour deepness effected by
-  intensity, making sure not to pin."
-- Viable and cheap: the land's vertex points are already drawn by a vertex shader that knows each point's
-  position, and the mode already carries a small ring of travelling wave fronts from the tick to the shader.
-
-- [ ] Design note first (half a page in `Neon_Lake_Basin.md`, seen by the lead before code): each vertex gets an
-  order key in 0..1 from its position by the chosen start: Left To Right (basin x), Back To Front and Front To
-  Back (depth from the saved camera's forward axis, so it reads the same from the default view), Center Out
-  (distance from the lake's centre), Random (a stable hash of the cell, so it never shimmers frame to frame). A
-  trace is a front that travels along the key; a vertex's colour moves toward the chosen colour as the front
-  passes and relaxes back behind it over a set tail length.
-- [ ] Fronts are launched by the music in the tick (a hit above the passage's own level launches one), kept in
-  a small fixed ring (as the wave ring is), advanced on the logical tick, sent as one uniform array; the vertex
-  shader does a few operations per vertex per live front and nothing when the ring is empty.
-- [ ] Intensity drives two things, both through soft knees so neither pins: the front's speed (faster on
-  louder passages, bounded so a front is always seen to travel) and the colour's depth (how far a vertex moves
-  toward the chosen colour; never fully replacing the land's own colour unless the control asks for it).
-- [ ] Spec controls in the Reaction workspace: "Vertex Trace" (amount, 0 = off), "Trace Colour" (editable),
-  "Trace Start" (Random, Left To Right, Back To Front, Front To Back, Center Out; Title Case as written here),
-  "Trace Length" (the tail). Whether land vertices only or the water's vertices too: the agent renders both
-  and the lead picks.
-- [ ] It composes with Growth, Indents and Spire Glow without double-brightening (the trace recolours the
-  vertex; glow adds emission; together they stay under the bloom ceiling on `heavy1`).
-- [ ] Evidence: one WebP of two Trace Starts on Preset 1 with a test colour from its dominant accents, one
-  continuous-play run over three songs (launch counts per third, no starvation after loud passages), cost per
-  frame against the overhead baseline; lead pixel review.
-
 ### Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's call)
 
 - [ ] Over the nine whole recordings the Growth drive's median is 0.04 (1985_loud1), 0.08 (human_heavy1), 0.14
@@ -110,6 +75,8 @@ Studio preview.
   slow drift.
 - [ ] The uplift, spent from what the map saves: a still sheet of today's sky on each preset first, then depth and finer
   structure in the nebula and the horizon, with the frame's cost no higher than before the saving.
+- [ ] Side defect, seen 17 Dec with no trace running: thick solid streaks where Preset 3's hills meet the near shore,
+  and a white streak on Preset 4's near land. Look at what draws them while the sheets are up.
 
 ### Drag the Sun/Moon in the Studio preview (operator, 6 Nov)
 

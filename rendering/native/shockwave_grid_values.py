@@ -26,6 +26,8 @@ import struct
 import zlib
 from typing import Any
 
+import numpy as np
+
 #: The programs, in the order of a frame.
 PROGRAMS = ("sky", "basin", "skyline")
 #: The per-draw flips, each a compile-time variant of the native pass (never a record or settings value).
@@ -37,7 +39,8 @@ _REACTION_STATE = frozenset({"uReaction", "uReactionBands", "uReactionPhase", "u
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
 STATE_MEMBERS: dict[str, frozenset] = {
     "basin": _POSE | _CELESTIAL_TIME | _REACTION_STATE | {
-        "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime"},
+        "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime",
+        "uTraceCount", "uTraceHeads", "uTraceDepths"},
     "skyline": _POSE | _REACTION_STATE | {"uMidband"},
     "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells"},
 }
@@ -288,6 +291,10 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     basin["uLightStrength"] = (float(parameter(parameters, "shockwave_grid_sun_rays_strength"))
                                if ng._rays_admitted(parameters) else 0.0)
     reaction(basin, "basin")
+    ng.bind_trace(basin, parameters, state, view, half_width)
+    for member in ("uTraceHeads", "uTraceDepths"):
+        basin[member] = _padded(basin[member], _array_numbers("basin", member))
+    basin["uTraceCentre"] = _lake_middle(terrain, half_width)
     basin["uTerrainSize"] = int(terrain["size"])
     basin["uLand"] = sky["uLand"]
     basin["uTime"] = float(state.animation_time)
@@ -365,22 +372,48 @@ def shaft_reach(parameters) -> float:
     return float(max(0.0, min(1.0, ng._shaft_light(parameters, front, (0.0, 0.0, 0.0)).reach)))
 
 
-_GROUNDS: list = []
+_GROUNDS: list = []          # (cells, overlay, place, mark, the lake's middle in basin uv)
 #: The terrains whose marks are kept (newest first): one for each card drawing at once, and the last edits.
 _GROUNDS_KEPT = 4
 
 
-def _ground_mark(terrain) -> int:
-    """A terrain's cells, overlay and place as one number, worked out once for each (its bytes are compared by
-    identity: a brush stroke or another preset brings new ones)."""
+def _ground_facts(terrain) -> tuple[int, tuple[float, float]]:
+    """A terrain's cells, overlay and place as one number, and where its water lies (the middle of the water cells in
+    the basin's uv; the basin's own middle without water). Worked out once for each: its bytes are compared by
+    identity, as a brush stroke or another preset brings new ones."""
     data, delta, place = terrain["data"], terrain.get("delta"), (terrain.get("grid"), terrain.get("origin_rect"))
     for entry in _GROUNDS:
         if entry[0] is data and entry[1] is delta and entry[2] == place:
-            return entry[3]
+            return entry[3:]
     mark = zlib.crc32(repr(place).encode("ascii"), zlib.crc32(delta or b"", zlib.crc32(data)))
-    _GROUNDS.insert(0, (data, delta, place, mark))
+    _GROUNDS.insert(0, (data, delta, place, mark, _water_middle(terrain)))
     del _GROUNDS[_GROUNDS_KEPT:]
-    return mark
+    return _GROUNDS[0][3:]
+
+
+def _water_middle(terrain) -> tuple[float, float]:
+    size = int(terrain["size"])
+    heights = np.frombuffer(terrain["data"], np.float32).reshape(size, size, -1)[..., 0]
+    rows, columns = np.nonzero(heights == 0.0)                  # ``sceneHeightfieldWater``
+    if len(rows):
+        grid_x, grid_y, scale = _terrain_place(terrain)["uTerrainGrid"]
+        u, v = columns / (size - 1) / scale - grid_x, rows / (size - 1) / scale - grid_y
+        inside = (u >= 0.0) & (u <= 1.0) & (v >= 0.0) & (v <= 1.0)
+        if inside.any():
+            return float(u[inside].mean()), float(v[inside].mean())
+    return 0.5, 0.5
+
+
+def _ground_mark(terrain) -> int:
+    return _ground_facts(terrain)[0]
+
+
+def _lake_middle(terrain, half_width: float) -> tuple[float, float]:
+    """The lake's middle on the ground (world x, z)."""
+    from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_DEPTH
+
+    u, v = _ground_facts(terrain)[1]
+    return (2.0 * u - 1.0) * half_width, -v * SHOCKWAVE_DEPTH
 
 
 def growth_ground(parameters, basin: dict) -> int:

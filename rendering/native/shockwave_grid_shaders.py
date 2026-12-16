@@ -217,7 +217,7 @@ def basin_vertex(text: str, variant: str) -> str:
         text = _replaced(text, "layout(location=0) in vec2 aUv;\n",
                          "layout(location=0) in vec2 aUv;\nlayout(location=1) in vec2 aCorner;\n")
         text = _replaced(text, "layout(location = 6) out float vPointPx;\n",
-                         "layout(location = 6) out float vPointPx;\nlayout(location = 8) out vec2 vCorner;\n")
+                         "layout(location = 6) out float vPointPx;\nlayout(location = 9) out vec2 vCorner;\n")
         text = _replaced(text, point, "    gl_Position = srpssSpriteClip(clip, aCorner, vPointPx, u_target_px);\n"
                                       "    vCorner = aCorner;\n")
         return _depth_wrapped(text, SRPSS_GEOMETRY_GLSL)
@@ -262,7 +262,7 @@ def scene_fragment(text: str, program: str, variant: str, *, emission: bool) -> 
         if variant in MARKS:
             text = _with_marks_members(text)
             text = _replaced(text, "layout(location = 6) in float vPointPx;\n",
-                             "layout(location = 6) in float vPointPx;\nlayout(location = 8) in vec2 vCorner;\n")
+                             "layout(location = 6) in float vPointPx;\nlayout(location = 9) in vec2 vCorner;\n")
             text = text.replace("gl_PointCoord", "vCorner")
         else:
             text = text.replace("gl_PointCoord", "vec2(0.5)")

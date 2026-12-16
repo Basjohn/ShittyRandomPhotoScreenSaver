@@ -17,8 +17,9 @@ from rendering.gl_programs.neon_lake_basin_program import NEON_BLOCK
 from rendering.gl_programs.neon_celestial import basin_body_position, celestial_placement
 from rendering.gl_programs.neon_terrain_reaction import growth_cell_scale
 from rendering.gl_programs.neon_lake_basin_options import (
-    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_SURFACE_STYLES,
+    BASIN_BODY_MODES, BASIN_GROWTH_REGIONS, BASIN_SURFACE_STYLES, BASIN_TRACE_STARTS,
 )
+from rendering.gl_programs.neon_vertex_trace import trace_horizon
 from rendering.gl_programs.shockwave_grid_program import (
     shockwave_amplitude, shockwave_grid_cells, shockwave_idle, shockwave_wave_speed,
 )
@@ -68,6 +69,21 @@ def spire_glow_amount(parameters) -> float:
     if float(parameter(parameters, "shockwave_grid_terrain_growth")) <= 0.0:
         return 0.0
     return max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_terrain_spire_glow"))))
+
+
+def bind_trace(values, parameters, mode_state, view, half_width) -> None:
+    """Vertex Trace: the fronts alive this frame (how far each has run, how deep its colour goes, times the amount and
+    the colour's own opacity) and, from the Settings, its colour, order, tail and the card's horizon."""
+    *colour, opacity = rgba(parameter(parameters, "shockwave_grid_vertex_trace_color"))
+    share = opacity * max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_vertex_trace"))))
+    fronts = mode_state.terrain_trace if share > 0.0 else ()
+    values["uTraceCount"] = len(fronts)
+    values["uTraceHeads"] = tuple(head for head, _depth in fronts)
+    values["uTraceDepths"] = tuple(depth * share for _head, depth in fronts)
+    values["uTraceColor"] = tuple(colour)
+    values["uTracePlace"] = (
+        float(BASIN_TRACE_STARTS.get(str(parameter(parameters, "shockwave_grid_vertex_trace_start")), 1)),
+        max(0.05, float(parameter(parameters, "shockwave_grid_vertex_trace_length"))), trace_horizon(view, half_width), 0.0)
 
 
 def basin_water_bank_band(cells: tuple[int, int]) -> float:
@@ -225,5 +241,5 @@ def _rays_admitted(parameters):
                 and float(parameter(parameters,"shockwave_grid_sun_rays_strength"))>0.0)
 
 
-__all__ = ["basin_water_bank_band", "bind_celestial", "bind_reaction", "bind_wave", "shockwave_quality",
+__all__ = ["basin_water_bank_band", "bind_celestial", "bind_reaction", "bind_trace", "bind_wave", "shockwave_quality",
            "spire_glow_amount", "water_lines_amount"]

@@ -150,11 +150,11 @@ def test_another_land_is_another_ground():
 
     data = np.zeros((4, 4, 2), np.float32).tobytes()
     painted = np.ones((4, 4, 2), np.float32).tobytes()
-    marks = {values._ground_mark({"data": cells, "delta": delta, "grid": grid})
+    marks = {values._ground_mark({"size": 4, "data": cells, "delta": delta, "grid": grid})
              for cells in (data, painted) for delta in (None, b"\0" * 64) for grid in ((0.0, 0.0, 1.0), (0.1, 0.0, 0.8))}
     assert len(marks) == 8
-    assert values._ground_mark({"data": data, "grid": (0.0, 0.0, 1.0)}) == values._ground_mark(
-        {"data": bytes(bytearray(data)), "grid": (0.0, 0.0, 1.0)})      # its content, whichever process holds it
+    assert values._ground_mark({"size": 4, "data": data, "grid": (0.0, 0.0, 1.0)}) == values._ground_mark(
+        {"size": 4, "data": bytes(bytearray(data)), "grid": (0.0, 0.0, 1.0)})      # its content, whichever process holds it
 
 
 @pytest.mark.qt

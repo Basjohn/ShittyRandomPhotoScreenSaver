@@ -414,6 +414,9 @@ class ShockwaveGridFrame(SpectrumFrame):
     # Growth and Indents: the music's eased fixed-scale drive (0..1) of each, then the eased hit alone, which lights
     # Spire Glow (all zero while both amounts are).
     terrain_forms: tuple[float, ...] = (0.0, 0.0, 0.0)
+    # Vertex Trace: each front alive as (how far it has run through the land's order, how deep its colour goes), the
+    # newest first; none while the trace is off or the music is silent.
+    terrain_trace: tuple[tuple[float, float], ...] = ()
 
     def __post_init__(self) -> None:
         SpectrumFrame.__post_init__(self)
@@ -425,6 +428,10 @@ class ShockwaveGridFrame(SpectrumFrame):
         if len(forms) != 3 or any(value < 0.0 or value > 1.0 for value in forms):
             raise ValueError("terrain reaction requires the Growth, Indents and hit drives within 0..1")
         object.__setattr__(self, "terrain_forms", forms)
+        trace = tuple((float(head), float(depth)) for head, depth in self.terrain_trace)
+        if len(trace) > 8 or not all(math.isfinite(head) and 0.0 < depth <= 1.0 for head, depth in trace):
+            raise ValueError("Vertex Trace carries at most eight fronts, each a finite place and a depth within 0..1")
+        object.__setattr__(self, "terrain_trace", trace)
         phase = float(self.terrain_phase)
         if not math.isfinite(phase):
             raise ValueError("terrain reaction phase must be finite")

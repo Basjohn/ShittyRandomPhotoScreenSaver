@@ -247,7 +247,8 @@ def _reaction_parameters(**changes):
             "shockwave_grid_terrain_swell": 0.0, "shockwave_grid_terrain_motion_speed": 0.5,
             "shockwave_grid_terrain_growth_attack": 0.35, "shockwave_grid_terrain_growth_release": 1.2,
             "shockwave_grid_terrain_growth": 0.0, "shockwave_grid_terrain_growth_shape": 0.5,
-            "shockwave_grid_terrain_indents": 0.0,
+            "shockwave_grid_terrain_indents": 0.0, "shockwave_grid_vertex_trace": 0.0,
+            "shockwave_grid_vertex_trace_length": 0.35,
             "shockwave_grid_sky_enabled": False, **changes}
 
 

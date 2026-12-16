@@ -25,6 +25,7 @@ from rendering.gl_programs.heightfield_volume_glsl import HEIGHTFIELD_VOLUME_GLS
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL as _SKY_HEIGHTFIELD_GLSL
 from rendering.gl_programs.neon_celestial import NEON_CELESTIAL_GLSL
 from rendering.gl_programs.neon_terrain_reaction import REACTION_GLSL
+from rendering.gl_programs.neon_vertex_trace import TRACE_EDGE_GLSL, TRACE_GLSL, TRACE_LIGHT, TRACE_MARK_GROWTH
 from rendering.gl_programs.neon_lake_basin_options import NEON_LAKE_MAX_BANDS
 from rendering.gl_programs.scene3d import SCENE3D_GLSL, SCENE3D_ORBIT_GLSL, SCENE_OUTPUT_DITHER_GLSL
 from rendering.gl_programs.shockwave_grid_program import (
@@ -528,7 +529,7 @@ vec3 basinVisibleSkyRadiance(vec3 eye,vec3 ray,BasinSkyWidths widths) {{
 NEON_VERTEX_SOURCE = (
     "#version 460 core\nlayout(location=0) in vec2 aUv;\n"
     + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_GLSL + _PROJECTION + SHOCKWAVE_WAVE_GLSL + _POSE
-    + _DEPTH_SCALE + _TERRAIN
+    + _DEPTH_SCALE + _TERRAIN + TRACE_EDGE_GLSL + TRACE_GLSL
     + """
 out vec3 vWorld;
 out vec2 vUv;
@@ -538,10 +539,12 @@ out float vCurvedBase;
 out vec3 vSurfaceNormal;
 out float vPointPx;
 out float vSpire;                        // Spire Glow at this point (0 = none)
+out float vTrace;                        // Vertex Trace at this point: how far it takes the trace's colour
 uniform int uSmoothGlass;
 void main() {
     vec3 world = basinSurface(aUv, vCrest, vEnergy, vCurvedBase);
     vSpire = uReactionForms.w > 0.0 ? basinSpireGlow() : 0.0;   // of this point, before the normal's neighbours
+    vTrace = uTraceCount > 0 ? basinTrace(aUv) : 0.0;
     vSurfaceNormal=vec3(0.0,1.0,0.0);
     // Glass triangles and the direct land marks (whose brightness follows the relief) take the true normal.
     if (uPass==1 && uDepthOnly==0 && (uMarks==1 || uSmoothGlass==1)) {
@@ -566,6 +569,7 @@ void main() {
     vec4 clip = basinClip(world);
     if (uMarks == 1) clip.z -= 0.0001*clip.w;
     vPointPx=uPointPx*basinDepthGrowth(clip.w);
+    if (vTrace>0.0) vPointPx*=1.0+""" + repr(TRACE_MARK_GROWTH) + """*basinTraceEdge(vTrace,clip.w);
     gl_PointSize=vPointPx;
     gl_Position = clip;
 }
@@ -607,7 +611,7 @@ const float SPIRE_RIDGE_LIGHT = 1.4;
 
 NEON_FRAGMENT_SOURCE = (
     "#version 460 core\nlayout(location=0) out vec4 FragColor;\nlayout(location=1) out vec4 Emission;\n"
-    + _SPIRE_GLSL + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_WIRE_GLSL + _PROJECTION + HEIGHTFIELD_VOLUME_GLSL + SHOCKWAVE_WAVE_GLSL + _POSE + _TERRAIN + NEON_CELESTIAL_GLSL + _BODY_VISIBILITY + _SHORELINE_GLSL + _SURFACE_NORMAL_GLSL
+    + _SPIRE_GLSL + TRACE_EDGE_GLSL + f"const float TRACE_LIGHT = {TRACE_LIGHT!r};\n" + SHOCKWAVE_EVENTS.glsl(3) + SCENE3D_GLSL + SCENE3D_ORBIT_GLSL + HEIGHTFIELD_WIRE_GLSL + _PROJECTION + HEIGHTFIELD_VOLUME_GLSL + SHOCKWAVE_WAVE_GLSL + _POSE + _TERRAIN + NEON_CELESTIAL_GLSL + _BODY_VISIBILITY + _SHORELINE_GLSL + _SURFACE_NORMAL_GLSL
     + """
 in vec3 vWorld;
 in vec2 vUv;
@@ -617,7 +621,9 @@ in float vCurvedBase;
 in vec3 vSurfaceNormal;
 in float vPointPx;
 in float vSpire;
+in float vTrace;
 uniform vec4 uSpireGlowColor;     // Spire Glow's colour; alpha scales it
+uniform vec3 uTraceColor;         // Vertex Trace's colour
 uniform vec4 uLineColor;
 uniform vec4 uCrestColor;
 uniform vec4 uWaterColor;
@@ -906,11 +912,16 @@ void main() {
                            *smoothstep(-0.5,0.6,sin(reflectionPlane.z*95.0+uTime*0.16));
         float alpha=coverage*pointColour.a*distanceFade*detailFade;
         vec3 markLight=palette*gain;
+        // Vertex Trace: the mark takes the trace's colour, with a light at the front's edge.
+        if (vTrace>0.0) markLight=mix(markLight,uTraceColor,vTrace);
         // Spire Glow: a raised mark takes the chosen colour and adds its light.
         float spire=vSpire>0.0 ? vSpire*uSpireGlowColor.a : 0.0;
         if (spire>0.0) markLight=mix(markLight,uSpireGlowColor.rgb,min(spire,1.0));
         FragColor=vec4(min(markLight,vec3(1.0)),alpha);
         Emission=sceneEmission(markLight*alpha*uGlow);
+        // Where both light one mark the spire's light stands and the trace's gives way: one light, not their sum.
+        if (vTrace>0.0) Emission+=sceneEmission(uTraceColor*TRACE_LIGHT*basinTraceEdge(vTrace,distance(uEye,vWorld))*alpha
+                                                *(1.0-min(spire,1.0)));
         if (spire>0.0) Emission+=sceneEmission(uSpireGlowColor.rgb*spire*alpha*SPIRE_MARK_LIGHT);
         return;
     }
@@ -1165,10 +1176,13 @@ void main() {
                       *basinContourRegion(vUv,base);
         float contourAlpha=clamp(contour*uContourLines*0.7*(0.75+1.1*vEnergy),0.0,1.0)*dry;
         vec3 contourColour=mix(uLineColor.rgb,palette,0.3+0.4*smoothstep(0.4,0.9,base));
+        if (vTrace>0.0) contourColour=mix(contourColour,uTraceColor,vTrace);    // the lines stand in the marks' rows
         if (spire>0.0) contourColour=mix(contourColour,uSpireGlowColor.rgb,min(spire,1.0));
         premult=premult*(1.0-contourAlpha)+contourColour*contourAlpha;
         alpha=alpha*(1.0-contourAlpha)+contourAlpha;
         landLineGlow=contourColour*contourAlpha*0.9;
+        if (vTrace>0.0) landLineGlow+=uTraceColor*contourAlpha*TRACE_LIGHT*basinTraceEdge(vTrace,distance(uEye,vWorld))
+                                     *(1.0-min(spire,1.0));
         if (spire>0.0) landLineGlow+=uSpireGlowColor.rgb*contourAlpha*spire*SPIRE_LINE_LIGHT;
     }
     // Shore Glow: light along the actual visible shoreline, spreading over the water (a short lip up the

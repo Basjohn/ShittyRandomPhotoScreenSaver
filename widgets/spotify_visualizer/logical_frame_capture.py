@@ -357,7 +357,9 @@ def _capture_shockwave_grid(
     # Growth / Indents read only the passage's fixed-scale intensity and the onsets (the runtime's own step).
     forms_enabled = reaction_on and any(float(parameters[f"shockwave_grid_terrain_{part}"]) > 0.0
                                         for part in ("growth", "indents"))
-    reaction_enabled = lanes_enabled or forms_enabled
+    trace_enabled = (bool(parameters["shockwave_grid_terrain_reaction_enabled"])
+                     and float(parameters["shockwave_grid_vertex_trace"]) > 0.0)
+    reaction_enabled = lanes_enabled or forms_enabled or trace_enabled
     reaction_gain = 0.0
     reaction_spectrum = ()
     if lanes_enabled:
@@ -395,13 +397,14 @@ def _capture_shockwave_grid(
         enabled=reaction_enabled,
         musical_gain=reaction_gain,
         forms=forms_enabled,
+        trace=float(parameters["shockwave_grid_vertex_trace_length"]) if trace_enabled else 0.0,
         passage_intensity=intensity,
     )
     if reaction is None or controller.peek_logical_mode_state("shockwave_grid") is not runtime:
         return None
     extra["_quick_mode_changed"] = bool(extra.get("_quick_mode_changed", False) or reaction.changed)
     return replace(frame, terrain_bands=reaction.bands, terrain_phase=reaction.phase,
-                   terrain_forms=reaction.forms), extra
+                   terrain_forms=reaction.forms, terrain_trace=reaction.trace), extra
 
 
 def _capture_extruded_bubble(

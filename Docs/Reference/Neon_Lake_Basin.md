@@ -296,6 +296,31 @@ them like the other amounts):
   colour alone drowned the lines. At 0, with Growth or React to Music off, or between hits, the shaders skip it.
   Evidence: `visualizers/shockwave_grid/20261216_spire_glow` (a driven WebP on samesea, its stills, the staged hits).
   Tests: `tests/test_neon_spire_glow.py`.
+- **Vertex Trace** (`shockwave_grid_vertex_trace`, 0..1, 0 by default and in every shipped preset, with
+  `_vertex_trace_color`, `_vertex_trace_start`, `_vertex_trace_length`; operator, 17 Dec 2026; owner
+  `rendering/gl_programs/neon_vertex_trace.py`): hits send fronts of a chosen colour through the land's points and its
+  contour lines (which stand in the points' rows), the water's points too where Water Shine leaves them.
+  - **The order.** Every point has a place from 0 to 1, worked out in the vertex stage from where it stands on the bare
+    ground, so land the music moves never changes it. Trace Start picks it, as the camera sees it and not by the world's
+    axes: Left To Right is the card's own width; Front To Back and Back To Front run between the card's foot and the
+    curving ground's horizon (`trace_horizon`; the flat plane's horizon stood far above it and half the run was never
+    seen); Center Out is the distance from the middle of the lake's water over the ground; Random is a fixed scatter of
+    each point's own place, the same every frame.
+  - **The fronts** live in the frame runtime on the capture clock (`_advance_trace`, `ShockwaveGridFrame.terrain_trace`,
+    at most `TRACE_FRONTS` 8): how far each has run and how deep its colour goes. An onset launches one when it stands
+    out for its passage (`trace_hit`: loudness on the fixed scale times how sharply it came; the bar rises from 0.22 to
+    0.47 with the passage's intensity) and at least 0.5 s (quiet) to 0.26 s (loud) after the last. Intensity gives a
+    front its pace for life (2.6 s to run through in silence, easing toward 0.9 s) and the hit its depth (0.2 easing
+    toward 0.95). Nine recordings: 19 to 39 launches a 20 s third, level across the thirds, three alive on average;
+    crossing p10/50/90 1.2 to 2.6 s, depth 0.55 to 0.84; neither reaches its limit. A stopped song's fronts run out.
+  - **The look.** A point takes the colour as the front reaches it and lets go over the tail (Trace Length). Fronts that
+    overlap show the deeper, never their sum. The front's edge adds light to the bloom and swells the marks a little,
+    both falling with distance, where crowded marks' lights added up to a solid block. Where Spire Glow lights the same
+    mark its light stands and the trace's gives way.
+  - With no front alive, at 0, or with React to Music off, the stages skip it. Cost: none that shows, off or with four
+    fronts running (1300x750, the code before it and after in turns on a card shared with other work, 17 Dec: Preset 1
+    2.8 ms a frame either way, Preset 3 3.8, Preset 4 6.8); with it off the frames are those from before it.
+  - Evidence: `visualizers/shockwave_grid/20261217_vertex_trace`. Tests: `tests/test_neon_vertex_trace.py`.
 - Both are terms of the one height owner (`basinLandHeight`): vertices, normals, skyline, depth and reflections
   follow; zero on water, faded at the shore and with distance like the rest of the reaction.
 
