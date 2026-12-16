@@ -382,6 +382,7 @@ class DisplayManager(QObject):
     monitors_changed = Signal(int)  # new monitor count
     pointer_moved = Signal()  # one pointer move on any display (AUTO-PAUSE's idle stamp)
     display_lost = Signal(str)  # a display SRPSS is shown on disconnected (its screen key; AUTO-PAUSE, decision 19)
+    displays_kept = Signal()  # a settled monitor change that left every running display alone (no monitors_changed)
     # Not retired until retire_runtime; __init__ owns the instance value (a class default, like the owner's
     # display-power defaults, so a route reached on a manager built without __init__ reads it too).
     _retired = False
@@ -619,6 +620,11 @@ class DisplayManager(QObject):
         self._monitor_resume_revalidation_pending = False
         self._monitor_detection_screens: list[QScreen] = []
         self._screen_signature: tuple[tuple[object, ...], ...] = ()
+        # The screen list this generation was built on (``_screen_facts``), by the index its displays carry.
+        self._generation_screens: tuple[tuple[str, int, int, float], ...] = ()
+        # Its identities, once a monitor change left the running displays alone: their numbers are no longer the
+        # live list's, so a route resolves against the list they came from.
+        self._kept_screen_identities: tuple[str, ...] | None = None
         self._selection_suspended = False
         
         # Monitor hotplug detection
@@ -861,6 +867,30 @@ class DisplayManager(QObject):
             dpr,
         )
 
+    def _screen_facts(self, screen: QScreen) -> tuple[str, int, int, float]:
+        """What is a display's own: its identity, size and scale. Its place in the list, its position and which one is
+        primary are not: a monitor SRPSS is not shown on moves them."""
+        from rendering.custom_layout_contract import get_screen_signature, normalize_screen_signature
+
+        geometry = screen.geometry()
+        return (normalize_screen_signature(get_screen_signature(screen)), int(geometry.width()),
+                int(geometry.height()), round(float(screen.devicePixelRatio()), 3))
+
+    def _shown_displays_unchanged(self) -> bool:
+        """Whether the displays the selection asks for now are exactly the ones running (``Docs/Contracts.md``, "Runtime
+        replacement and monitor topology"). The caller has ruled out a lost screen binding."""
+        units = self._live_quick_units()
+        if not units or len(units) != len(self.displays):
+            return False
+        try:
+            shown = {self._generation_screens[unit.screen_index] for unit in units}
+            screens = [self._screen_facts(screen) for screen in QGuiApplication.screens()]
+            wanted = [screens[index] for index in self._get_allowed_screen_indices(len(screens))]
+        except Exception:
+            logger.warning("[DISPLAY_MANAGER] Screen facts unreadable; the displays are rebuilt", exc_info=True)
+            return False
+        return len(wanted) == len(units) and set(wanted) == shown
+
     def _current_screen_signature(self) -> tuple[tuple[object, ...], ...]:
         try:
             screens = QGuiApplication.screens()
@@ -959,6 +989,17 @@ class DisplayManager(QObject):
             if resume_revalidation:
                 self._revalidate_quick_display_geometry_after_resume()
             logger.debug("[DISPLAY_MANAGER] Monitor reconcile no-op reason=%s count=%d", reason, new_count)
+            return
+
+        if not binding_loss_screens and self._shown_displays_unchanged():
+            self.screen_count = new_count
+            self._screen_signature = new_signature
+            self._kept_screen_identities = tuple(facts[0] for facts in self._generation_screens)
+            logger.info("[DISPLAY_MANAGER] Monitor change left the running displays alone reason=%s old_count=%d "
+                        "new_count=%d shown=%s old_signature=%s new_signature=%s", reason, old_count, new_count,
+                        [unit.screen_index for unit in self.displays], old_signature, new_signature)
+            self._revalidate_quick_display_geometry_after_resume()      # the settled position, as after a resume
+            self.displays_kept.emit()
             return
 
         if new_count < old_count:           # the topology-loss edge (the reconcile's own, beside screenRemoved)
@@ -4434,6 +4475,7 @@ class DisplayManager(QObject):
         # every assigned screen is absent. No Quick/provider owner is needed
         # until a normal topology replacement can admit a selected screen.
         allowed_indices = self._get_allowed_screen_indices(screen_count)
+        self._generation_screens = tuple(self._screen_facts(screen) for screen in screens)
         self._selection_suspended = not allowed_indices
         if self._selection_suspended:
             logger.info("[DISPLAY] No selected physical screens present; awaiting topology change")
@@ -4555,7 +4597,8 @@ class DisplayManager(QObject):
         return requested
 
     @classmethod
-    def _resolve_visualizer_requested_screen_index(cls, widgets: object) -> int:
+    def _resolve_visualizer_requested_screen_index(
+            cls, widgets: object, screens: tuple[str, ...] | None = None) -> int:
         """Resolve the visualizer's canonical effective monitor route.
 
         Delegates to the descriptor/effective-routing authority so the product
@@ -4563,7 +4606,8 @@ class DisplayManager(QObject):
         ``spotify_visualizer`` edge follows Media's effective monitor route, while
         CUSTOM ownership makes the visualizer's own persisted monitor route
         authoritative. The resolved ``ALL``/1-based value is normalised to a
-        zero-based requested screen index (``ALL`` -> first participant).
+        zero-based requested screen index (``ALL`` -> first participant). ``screens``: the identities by the index the
+        running displays carry (the list now, when omitted).
         """
 
         from rendering.widget_descriptors import (
@@ -4582,7 +4626,7 @@ class DisplayManager(QObject):
             section = get_effective_monitor_settings_key_for_widget("spotify_visualizer", widgets)
             identity = bound_monitor_identity(widgets, section, effective_monitor)
             if identity is not None:
-                return bound_monitor_index(identity, current_screen_identities())
+                return bound_monitor_index(identity, screens or current_screen_identities())
         return cls._requested_visualizer_screen_index(effective_monitor)
 
     def _set_quick_visualizer_construct_outcome(
@@ -4747,7 +4791,7 @@ class DisplayManager(QObject):
                 reason="visualizer_capability_not_effective",
             )
 
-        requested = self._resolve_visualizer_requested_screen_index(widgets)
+        requested = self._resolve_visualizer_requested_screen_index(widgets, self._kept_screen_identities)
 
         from rendering.quick.visualizer_admission import (
             resolve_quick_visualizer_owner_unit,

@@ -234,6 +234,13 @@
   dark, whether wake input reaches the saver, and the first seconds after wake (a stale frame, a jump or a hitch). Run
   with `--frame-trace --usage`; when something shows, read that trace and reopen here.
 
+#### The primary monitor off while the saver runs on the other (needs the operator's main monitor to go)
+
+- Since 16 Dec a monitor SRPSS is not shown on no longer rebuilds the saver. Proven with the TV gone and back beside a
+  saver on Display 0; the operator's own case (the MSI off, so the TV turns primary, moves to the origin and becomes
+  screen 0) is covered by tests only. Notice: the MSI off leaves the TV's saver untouched, with `Monitor change left the
+  running displays alone` in the log. Its return still rebuilds when Windows puts it where the TV was (R-79's rule).
+
 #### The saver on Winlogon's own desktop (what the private desktop cannot reach)
 
 - The harness reaches a desktop that is not the user's (`d1_run.py --private-desktop`), but not the lock, the unlock,

@@ -781,7 +781,7 @@ def test_s4_no_unit_chosen_ends_with_no_owner_as_a_fresh_start_would(vrig, monke
     caplog = display_log
     m = vrig
     _start_off(m)
-    monkeypatch.setattr(m.manager, "_resolve_visualizer_requested_screen_index", lambda _widgets: 7)
+    monkeypatch.setattr(m.manager, "_resolve_visualizer_requested_screen_index", lambda _widgets, _screens=None: 7)
     with caplog.at_level(logging.INFO):
         _session(m, True)
         _close(m.rig)

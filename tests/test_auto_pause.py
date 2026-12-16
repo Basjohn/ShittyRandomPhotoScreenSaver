@@ -456,6 +456,7 @@ def _manager(old_signature, new_signature, *, shown=("a", "b")):
         _live_screen_keys=lambda: set(shown), _present_screen_keys=lambda: set(new_signature),
         monitors_changed=_Emit(), display_lost=_Emit(),
         _revalidate_quick_display_geometry_after_resume=lambda: None,
+        _shown_displays_unchanged=lambda: False,      # decided in test_qtquick_monitor_wake_reconcile.py
         _disconnect_monitor_screen=lambda screen: None, _schedule_monitor_reconcile=lambda reason: None)
 
 
@@ -535,13 +536,14 @@ def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(
                            on_displays_changed=lambda: calls.append("changed"))
     engine = SimpleNamespace(auto_pause=auto)
     routes = dict(ScreensaverEngine._auto_pause_routes(engine))
-    assert set(routes) == {"pointer_moved", "display_lost", "monitors_changed"}
+    assert set(routes) == {"pointer_moved", "display_lost", "monitors_changed", "displays_kept"}
     assert all(hasattr(DisplayManager, name) for name in routes)
     routes["display_lost"]("tv")
     routes["monitors_changed"](2)
+    routes["displays_kept"]()               # a lost display back while the running ones stay
     engine = SimpleNamespace(auto_pause=auto, _display_initializing=True, display_manager=None, _runtime_generation=0)
     ScreensaverEngine._on_displays_ready(engine, 1)
-    assert calls == ["tv", "changed", "changed"]
+    assert calls == ["tv", "changed", "changed", "changed"]
     from PySide6.QtGui import QGuiApplication
 
     from rendering.custom_layout_contract import get_screen_signature

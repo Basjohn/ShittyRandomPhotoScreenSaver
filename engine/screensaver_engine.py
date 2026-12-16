@@ -1756,7 +1756,8 @@ class ScreensaverEngine(QObject):
         auto = self.auto_pause
         return (("pointer_moved", auto.note_move),
                 ("display_lost", auto.on_display_lost),
-                ("monitors_changed", lambda _count: auto.on_displays_changed()))
+                ("monitors_changed", lambda _count: auto.on_displays_changed()),
+                ("displays_kept", auto.on_displays_changed))
 
     @staticmethod
     def _screen_key_present(key: str) -> bool:

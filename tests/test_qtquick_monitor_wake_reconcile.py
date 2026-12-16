@@ -381,3 +381,114 @@ def test_distinct_settled_wake_topologies_reconcile_independently(monkeypatch):
     assert [part[1] for part in manager._screen_signature] == ["MSI", "LG"]
     manager.disconnect_monitor_detection()
 
+
+
+# A monitor SRPSS is not shown on changes nothing (decision 19, C1, operator's overnight run of 15 Dec) -----------------
+def _running_on(monkeypatch, tmp_path, screens, shown, *, selection=None):
+    """A manager whose generation was built on ``screens`` and runs on the ``shown`` indices; its real selection,
+    resolved against the live list by identity. Returns it with the app, the scheduler, its units and both edges."""
+    from core.settings import SettingsManager, monitor_routes
+    from rendering.custom_layout_contract import get_screen_signature
+
+    manager, app, scheduler = _manager(monkeypatch, screens)
+    monkeypatch.setattr(monitor_routes, "current_screen_identities",
+                        lambda: tuple(get_screen_signature(screen) for screen in app.screens))
+    monkeypatch.setattr(display_module, "QuickDisplayUnit", _Unit)
+    settings = SettingsManager(application="KeptDisplaysTest", storage_base_dir=tmp_path)
+    settings.set("display.show_on_monitors", [index + 1 for index in shown] if selection is None else selection)
+    manager.settings_manager = settings
+    manager.displays = [_Unit(index) for index in shown]
+    manager._generation_screens = tuple(manager._screen_facts(screen) for screen in screens)      # as initialize does
+    rebuilt, kept = [], []
+    manager.monitors_changed.connect(rebuilt.append)
+    manager.displays_kept.connect(lambda: kept.append(True))
+    return manager, app, scheduler, rebuilt, kept
+
+
+def _settle(app, scheduler, screens, primary):
+    app.screens, app.primary = list(screens), primary
+    app.primaryScreenChanged.emit(primary)
+    scheduler.run_next()
+
+
+def test_a_monitor_it_is_not_shown_on_leaves_returns_and_becomes_primary_without_a_teardown(monkeypatch, tmp_path):
+    """15 Dec 00:31 and 15:49: the MSI went, the TV became screen 0, primary, at the origin, and its saver was rebuilt."""
+    msi, tv = _Screen("MSI", 0), _Screen("TV", 2560, 2560, 1440)
+    manager, app, scheduler, rebuilt, kept = _running_on(monkeypatch, tmp_path, [msi, tv], [1])
+    unit = manager.displays[0]
+    lost = []
+    manager.display_lost.connect(lost.append)
+
+    tv.set_geometry(QRect(0, 0, 2560, 1440))
+    _settle(app, scheduler, [tv], tv)
+    assert (rebuilt, len(kept), manager.screen_count) == ([], 1, 1)
+    assert [part[1] for part in manager._screen_signature] == ["TV"]
+    assert (unit.screen_index, unit.runtime.window.revalidations, unit.reanchors) == (1, 1, 1)
+
+    tv.set_geometry(QRect(2560, 0, 2560, 1440))
+    _settle(app, scheduler, [msi, tv], msi)
+    _settle(app, scheduler, [msi, tv], tv)
+    _settle(app, scheduler, [tv, msi], tv)
+    assert (rebuilt, len(kept), manager.screen_count, lost) == ([], 4, 2, [])
+    assert manager.displays == [unit] and not unit.is_retired
+    manager.disconnect_monitor_detection()
+
+
+def test_what_still_rebuilds(monkeypatch, tmp_path):
+    def rebuilds(name, change, *, shown=(1,), selection=None, serial=True):
+        msi, tv = _Screen("MSI", 0), _Screen("TV", 2560, 2560, 1440)
+        if not serial:
+            tv.serialNumber = lambda: ""
+        manager, app, scheduler, rebuilt, kept = _running_on(
+            monkeypatch, tmp_path / name, [msi, tv], list(shown), selection=selection)
+        screens = change(manager, msi, tv)
+        _settle(app, scheduler, screens, screens[0])
+        manager.disconnect_monitor_detection()
+        assert bool(rebuilt) != bool(kept), name
+        return bool(rebuilt)
+
+    def moved(_manager, _msi, tv):
+        tv.set_geometry(QRect(0, 0, 2560, 1440))
+        return [tv]
+
+    def resized(_manager, msi, tv):
+        tv.set_geometry(QRect(2560, 0, 1920, 1080))
+        return [msi, tv]
+
+    def rescaled(_manager, msi, tv):
+        tv.devicePixelRatio = lambda: 1.5
+        return [msi, tv]
+
+    def displaced(manager, msi, tv):
+        # 15 Dec 09:17 and 15:51: the MSI came back where the TV was and Qt put the TV's window on it. A live
+        # generation is never rebound (R-79), though its own screen is still there.
+        manager.displays[0].runtime.binding_loss = object()
+        tv.set_geometry(QRect(0, 0, 2560, 1440))
+        return [tv]
+
+    assert not rebuilds("control", moved)
+    assert rebuilds("shown one resized", resized)
+    assert rebuilds("shown one rescaled", rescaled)
+    assert rebuilds("shown one gone", lambda _m, msi, _tv: [msi])
+    assert rebuilds("window on another screen", displaced)
+    assert rebuilds("one of two shown gone", moved, shown=(0, 1))
+    assert rebuilds("a display to add", lambda _m, msi, tv: [msi, tv, _Screen("NEW", 9000)], shown=(0, 1), selection="ALL")
+    assert rebuilds("no serial, so its saved layout is keyed by its position", moved, serial=False)
+    assert rebuilds("nothing shown yet", moved, shown=(), selection=[2])
+
+
+def test_a_kept_generation_resolves_its_visualizer_route_by_the_numbers_it_started_with(monkeypatch, tmp_path):
+    from core.settings.monitor_routes import BINDINGS_KEY
+    from rendering.custom_layout_contract import get_screen_signature
+
+    msi, tv = _Screen("MSI", 0), _Screen("TV", 2560, 2560, 1440)
+    manager, app, scheduler, _rebuilt, _kept = _running_on(monkeypatch, tmp_path, [msi, tv], [1])
+    widgets = {"spotify_visualizer": {"position": "Custom", "monitor": "2"},
+               BINDINGS_KEY: {"spotify_visualizer": {"monitor": "2", "screen": get_screen_signature(tv)}}}
+    assert manager._kept_screen_identities is None                     # nothing changed yet: the live list, as always
+    tv.set_geometry(QRect(0, 0, 2560, 1440))
+    _settle(app, scheduler, [tv], tv)
+    resolve = manager._resolve_visualizer_requested_screen_index
+    assert resolve(widgets, manager._kept_screen_identities) == manager.displays[0].screen_index == 1
+    assert resolve(widgets) == 0                                       # control: the live list calls it 0 now
+    manager.disconnect_monitor_detection()

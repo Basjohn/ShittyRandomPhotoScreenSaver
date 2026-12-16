@@ -452,7 +452,8 @@ frame-time jitter never flips it. The frames between return at once. A working t
       apart in a saved layout, but for "is it here" a display the desktop moved is the same display (audit, 14 Dec: a
       survivor shifted by another's loss read as lost, and a display back at another position never cleared the pause).
       The display manager emits `display_lost(key)` on `screenRemoved` for a live display's screen and on the
-      reconcile's count loss for each live display whose screen is gone. An unselected display's change emits nothing.
+      reconcile's count loss for each live display whose screen is gone. An unselected display's change emits nothing,
+      and since 16 Dec rebuilds nothing either (`Docs/Contracts.md`, "Runtime replacement and monitor topology").
     - Grace: a loss arms one single-shot grace (`DISPLAY_LOSS_GRACE_S`, 15 s, on AUTO-PAUSE's scheduler). At its end
       AUTO-PAUSE looks once at the screen list: a lost display that is back gives no pause; one still gone sets
       `auto_display`.

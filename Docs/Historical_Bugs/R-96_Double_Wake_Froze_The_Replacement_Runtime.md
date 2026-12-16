@@ -84,8 +84,10 @@ paths that a wedged replacement triggers, and from the interaction that followed
 
 - **Adding a monitor without rebuilding the healthy display's runtime.** Screen indices shift on add (the existing
   display moved from index 0 to 1 in the evidence), and routing, Visualizer ownership and CUSTOM layout are
-  generation-wide. An incremental add would need a second topology authority. The rebuild stays whole-generation.
-  Its cost is bounded by the fixes above, not by skipping it.
+  generation-wide. An incremental add would need a second topology authority. The rebuild stays whole-generation. Its
+  cost is bounded by the fixes above, not by skipping it. (16 Dec 2026: this is about a display to show. A monitor SRPSS
+  is not shown on adds nothing, so its coming and going no longer rebuilds; the running displays keep the numbers they
+  started with.)
 - **Longer debounce, delays or retries.** None of the mechanisms is timing-dependent in a way a delay would remove.
 
 ## Side Findings Fixed In The Same Investigation

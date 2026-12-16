@@ -816,9 +816,17 @@ A replacement generation has exactly one first-image admission owner. A monitor-
 image through the ordinary image-change owner, and `start(show_first_image=False)` schedules no parallel startup retry.
 Only a rejected replay hands the first image to the bounded startup retry, and it says so loudly
 (`[DISPLAY][FALLBACK]`). A work-area-only change (taskbar or app-bar) is not a topology change: the monitor signature
-excludes `availableGeometry`, and each window re-applies its bound screen geometry on that edge. Adding a monitor still
-rebuilds the whole generation, because screen indices shift and routing, Visualizer ownership and CUSTOM layout are
-generation-wide (R-96). A selected display's loss and return, its power-on handshake included, rebuilds too: retargeting
+excludes `availableGeometry`, and each window re-applies its bound screen geometry on that edge. **A monitor SRPSS is
+not shown on changes nothing** (decision 19, 16 Dec): the running displays stay when none of them lost its screen, each
+still has its identity, size and scale, and the displays the selection now asks for are exactly those
+(`DisplayManager._shown_displays_unchanged`). Such a change moves their place in the list, their position or which one
+is primary; the window follows its own screen's position, and the generation keeps the numbers it started with
+(`_generation_screens`); from then on its Visualizer route resolves against that list (`_kept_screen_identities`).
+Anything else rebuilds the whole generation: a display to add (screen indices shift and routing, Visualizer ownership
+and CUSTOM layout are generation-wide, R-96), a monitor without a serial that moved (its saved layout is keyed by
+position), and a shown window Qt put on another screen, its own still there or not: a live generation is never rebound
+(R-79). Windows does that when a returning primary monitor takes the desktop position the shown display had, so that
+return still rebuilds. A selected display's loss and return, its power-on handshake included, rebuilds too: retargeting
 the live window to the returned screen was weighed and rejected (lead and operator, 14 Dec), because the rebuild is
 clean and unseen on a display that is itself dark, and a generation outliving its `QScreen` would be an unproven GPU and
 lifecycle path. Every application quit is queued through `engine.runtime_destruction.request_application_quit(reason)`

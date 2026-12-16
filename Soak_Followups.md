@@ -407,18 +407,9 @@ displays off and monitor changes are three mechanisms that do not know of each o
 | --- | --- |
 | O1: Settings over a pause leaves PAUSED up and no Visualizer | C2 (the Visualizer) and C6 (the resume) |
 | O2: clicks pass through PAUSED | C5 |
-| O3a: a display loss ends the frozen saver on black | its own box, after C1, which only makes it rarer |
+| O3a: a display loss ends the frozen saver on black | its own box; fewer rebuilds since 16 Dec only make it rarer |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **C1. Any monitor change rebuilds the whole saver.** `_screen_signature_part` covers every screen, its index and
-  which one is primary, so a monitor SRPSS is not shown on tears the shown one down. It contradicts decision 19 ("a
-  different display does nothing"). Overnight run: the MSI returned at 09:17:24, 27 s after a resume, and the TV's saver
-  was rebuilt. Fix: compare the shown displays by presence key, size and scale; when only an index, a position or the
-  primary moved, rebind them. R-96 rejected adding a display without a rebuild and R-85 a longer delay: both stand,
-  since nothing is added here. First map what is keyed by `screen_index` (`display_manager.py` most of all); if a rebind
-  cannot be made whole, record why and keep the rebuild. Tests: an unshown display leaves, returns and becomes primary
-  with no teardown; a shown one leaves or changes size or scale with one rebuild. A D1 display-loss run (operator's yes,
-  16 Dec).
 - [ ] **O3a. A display loss can end the frozen saver on a black screen.** Not a native crash and not the display-loss
   pause: at 15:54:00 the LG left, the rebuild waited for generation 4 to drain, and 8 s later the barrier timed out (one
   `scheduled_single_shot` of generation 4 still counted) and exited with code 1, as its fail-closed policy says. On the
@@ -427,12 +418,20 @@ displays off and monitor changes are three mechanisms that do not know of each o
   turn is rejected (`_run_tracked_ui_callable`) and the count is never given back. Reproduced 16 Dec in a probe with the
   timeout's own signature (the other three orders drain). The caller is inferred, not logged: the prefetcher's source
   stagger (`image_pipeline._defer_next_source_batch`, from the image worker's response thread), as a photo change had
-  just finished. The grace timer carries no generation and is not it. C1 makes the rebuild rarer; it does not cure this,
-  since a shown display that really leaves still rebuilds. Fix: a rejected creation settles its handle, releases its
-  payload and gives its count back; the timeout line names the owner of what it waited for. Same exit as R-169, R-175
-  and R-178, a different cause: a new R record. Tests: a two-display run on the private desktop
-  (`d1_run.py --private-desktop`); the four orders of call and retirement; a real barrier that completes with a worker's
-  call queued at the teardown; the control fails on today's code.
+  just finished. The grace timer carries no generation and is not it. A monitor SRPSS is not shown on no longer rebuilds
+  (16 Dec), which makes this rarer and no more: a shown display that leaves still does. **A second way to the same
+  black, found 16 Dec on the private desktop:** the TV's saver survived the loss, rebuilt with nothing to show and
+  waited; 8 s later the TV was back and the process never heard (no `Screen added`, nothing to its end 23 s later),
+  while a saver that still had a window heard it at once
+  (`.artifacts/evidence/display/d1_run/20261216_shown_display_lost_return_never_heard`). On the user's own desktop the
+  same wait did hear the return (13 Dec soak, 14:07:57). Not known: whether the cause is having no window, the desktop
+  not being the active one (then Winlogon's, which is active, is safe), or both. One probe settles it, in the same
+  single TV loss as this box's own test: a process with no window and one with, on each desktop. Fix: a rejected
+  creation settles its handle, releases its payload and gives its count back; the timeout line names the owner of what
+  it waited for. Same exit as R-169, R-175 and R-178, a different cause: a new R record. Tests: a two-display run on the
+  private desktop (`d1_run.py --private-desktop`) through one `display_control.py lose 8`; the four orders of call and
+  retirement; a real barrier that completes with a worker's call queued at the teardown; the control fails on today's
+  code.
 - [ ] **C2. A rebuild while paused loses the frozen Visualizer.** `_on_monitors_changed` asks neither pause nor power,
   and the new owner is built parked without ever having drawn: an empty card until the resume, against decision 2
   ("visible but frozen"). `configure` also runs before the park reasons are set (`visualizer_host_binding.py`), so a
@@ -478,8 +477,9 @@ displays off and monitor changes are three mechanisms that do not know of each o
   paused case came with `5972822bd` (`_drop_recovery_hold` in the already-ended branch); the tests ask only for "reveal
   from hidden". Seen in a rig, not on a display. Fix: the drawn frame leaves by a fade, or is hidden while the displays
   are still dark. With C6. Tests: no presented step from 1.0 to 0.0 on either path, failing on today's code.
-- [ ] **Audit A (Sonnet High): every box above**, the operator's three issues reproduced the way they were reported, the
-      related set, then a hidden D1 run of pause, dark, wake and resume.
+- [ ] **Audit A (Sonnet High): every box above**, C1's change (`Docs/Contracts.md`, a monitor SRPSS is not shown on),
+      the operator's three issues reproduced the way they were reported, the related set, then a hidden D1 run of pause,
+      dark, wake and resume.
 - [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
   the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
   about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).
