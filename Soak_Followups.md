@@ -491,10 +491,6 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 - [ ] **C10. A display loss is acted on in the dark.** A monitor leaving the list while the displays are off rebuilds
   the saver and, 15 s later, adds `auto_display`. Fix: in the dark, note the change and settle it once at the wake.
   Tests: gone and back in the dark, nothing; gone at the wake, one rebuild and one pause.
-- [ ] **C11. The missing Steam artwork is fetched again and again.** One portrait (`url_hash=9b4a68b51c5f`) was
-  requested 19 times in the overnight run despite the 6 h miss memo (`07569549e`). `_remember_artwork_miss` runs only
-  when the Store lookup also says NOT_FOUND; why it does not take here is not known. Find it, then fix. Test: that case,
-  one request in 6 h.
 - [ ] **C12. The owner docs describe the old warm resume.** `Spec.md` (Displays off), `Docs/Contracts.md`,
   `Docs/Architecture/Compositor_Architecture.md` (Display power), `Docs/Guardrails/Visualizer_Presentation.md` section
   13 and section 7's note that displays off during a pause keeps the held frame. Each is corrected with the C box that

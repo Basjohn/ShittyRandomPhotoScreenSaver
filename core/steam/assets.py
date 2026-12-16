@@ -50,6 +50,10 @@ _STORE_ITEM_ASSET_KEYS = {
     "square": ("library_capsule",),
     "portrait": ("library_capsule",),
 }
+# The schema names every achievement icon at the old community path, which has lost some of them (16 Dec: 2 of 5 games
+# tried); Steam's shared host serves the same file by the same app id and hash, and had all five.
+_ACHIEVEMENT_ICON_PATH = re.compile(r"/steamcommunity/public/images/apps/(\d{1,10}/[0-9a-f]{40}\.jpg)")
+_SHARED_ACHIEVEMENT_ICON_URL = "https://shared.akamai.steamstatic.com/community_assets/images/apps/{icon}"
 _STORE_ITEM_ASSET_FILE = re.compile(r"(?:[0-9a-f]{40}/)?[A-Za-z0-9_]+\.(?:jpg|png)")
 MAX_STORE_ITEMS_BYTES = 64_000
 
@@ -373,7 +377,9 @@ def fetch_steam_achievement_icon(
     url: str,
     fetcher: Callable[[str], bytes] | None = None,
 ) -> SteamAssetRecord | SteamResult:
-    """Load one HTTPS achievement icon from Steam's schema-owned asset hosts."""
+    """Load one HTTPS achievement icon from Steam's schema-owned asset hosts. One the schema's own URL no longer has is
+    taken from Steam's shared host, cached under the schema's URL; one neither has is a complete miss, remembered as an
+    app artwork's is (C11: one missing icon was asked for 19 times in a night, and never shown)."""
 
     safe_url = str(url or "").strip()
     parsed = urlparse(safe_url)
@@ -393,11 +399,25 @@ def fetch_steam_achievement_icon(
             bytes_written=cached.stat().st_size,
             image_kind=cached.suffix.lstrip("."),
         )
-    return fetch_and_cache_asset(
-        cache_dir=cache_dir,
-        url=safe_url,
-        fetcher=fetcher or _default_fetch_asset,
-    )
+    if _artwork_miss_remembered(cache_dir, safe_url):
+        return SteamResult(status=SteamResultStatus.NOT_FOUND, message="Steam asset was not found.", http_status=404)
+    selected_fetcher = fetcher or _default_fetch_asset
+    primary = fetch_and_cache_asset(cache_dir=cache_dir, url=safe_url, fetcher=selected_fetcher)
+    if isinstance(primary, SteamAssetRecord) or primary.status is not SteamResultStatus.NOT_FOUND:
+        return primary
+    icon = _ACHIEVEMENT_ICON_PATH.fullmatch(parsed.path)
+    if icon is not None:
+        try:
+            data = selected_fetcher(_SHARED_ACHIEVEMENT_ICON_URL.format(icon=icon.group(1)))
+        except urllib.error.HTTPError as exc:
+            if int(exc.code) != 404:
+                return primary                        # the shared host has not said it lacks it: asked again later
+        except Exception:
+            return primary
+        else:
+            return cache_asset_from_bytes(cache_dir=cache_dir, url=safe_url, data=data)
+    _remember_artwork_miss(cache_dir, safe_url)
+    return primary
 
 
 def fetch_steam_avatar(

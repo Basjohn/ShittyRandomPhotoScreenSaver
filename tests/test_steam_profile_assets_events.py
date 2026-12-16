@@ -317,3 +317,62 @@ def test_wide_steam_artwork_cached_hero_requires_no_fallback(tmp_path: Path) -> 
     )
     assert isinstance(record, SteamAssetRecord)
     assert len(urls) == 1 and urls[0].endswith("/library_hero.jpg")
+
+
+# ---------------------------------------------------------------- an achievement icon Steam's old path has lost (C11)
+_ICON = "2054970/f73a45653008d60e1e0fa7b788882512c4ffb246.jpg"
+_SCHEMA_ICON_URL = f"https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/{_ICON}"
+_SHARED_ICON_URL = f"https://shared.akamai.steamstatic.com/community_assets/images/apps/{_ICON}"
+
+
+def _icon_host(answers, asked):
+    """A fetcher answering each URL with its bytes or an HTTP status."""
+    import urllib.error
+
+    def fetch(url):
+        asked.append(url)
+        answer = answers[url]
+        if isinstance(answer, int):
+            raise urllib.error.HTTPError(url, answer, "status", None, None)
+        return answer
+
+    return fetch
+
+
+def test_an_icon_the_schemas_url_lost_comes_from_the_shared_host_once(tmp_path):
+    asked = []
+    fetch = _icon_host({_SCHEMA_ICON_URL: 404, _SHARED_ICON_URL: b"\xff\xd8\xff icon"}, asked)
+    first = fetch_steam_achievement_icon(cache_dir=tmp_path, url=_SCHEMA_ICON_URL, fetcher=fetch)
+    again = fetch_steam_achievement_icon(cache_dir=tmp_path, url=_SCHEMA_ICON_URL, fetcher=fetch)
+    assert first.path == again.path and first.path.read_bytes() == b"\xff\xd8\xff icon"
+    assert asked == [_SCHEMA_ICON_URL, _SHARED_ICON_URL]
+
+
+def test_an_icon_neither_host_has_is_asked_for_once_in_six_hours(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from core.steam import assets
+
+    now, asked = [1000.0], []
+    monkeypatch.setattr(assets, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(assets, "_ARTWORK_MISSES", {})
+    fetch = _icon_host({_SCHEMA_ICON_URL: 404, _SHARED_ICON_URL: 404}, asked)
+    for _ in range(19):
+        result = fetch_steam_achievement_icon(cache_dir=tmp_path, url=_SCHEMA_ICON_URL, fetcher=fetch)
+        assert result.http_status == 404
+        now[0] += 60.0
+    assert asked == [_SCHEMA_ICON_URL, _SHARED_ICON_URL]
+    now[0] += 6 * 3600.0
+    fetch_steam_achievement_icon(cache_dir=tmp_path, url=_SCHEMA_ICON_URL, fetcher=fetch)
+    assert len(asked) == 4
+
+
+def test_a_shared_host_in_trouble_is_no_miss(tmp_path, monkeypatch):
+    from core.steam import assets
+
+    monkeypatch.setattr(assets, "_ARTWORK_MISSES", {})
+    asked = []
+    for trouble in ({_SCHEMA_ICON_URL: 404, _SHARED_ICON_URL: 503}, {_SCHEMA_ICON_URL: 503, _SHARED_ICON_URL: 404}):
+        fetch_steam_achievement_icon(cache_dir=tmp_path, url=_SCHEMA_ICON_URL, fetcher=_icon_host(trouble, asked))
+    assert asked == [_SCHEMA_ICON_URL, _SHARED_ICON_URL, _SCHEMA_ICON_URL]      # the second never reached it
+    assert assets._ARTWORK_MISSES == {}
