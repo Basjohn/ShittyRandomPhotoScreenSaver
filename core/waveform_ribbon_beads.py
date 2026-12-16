@@ -180,6 +180,7 @@ class WaveformBeads:
         self.slots = [None] * RIBBON_CAPACITY     # each: [ribbon, x, share, glow drive]
         self.on = self.awake = self.pace = self.breathing = 0.
         self.breath = .5
+        self.idling = None                        # how far Bead While Idle is on, faded when switched
         self.serial = 0
         self.controls = None
         self.payload = b''
@@ -203,6 +204,7 @@ class WaveformBeads:
         self.awake = ease(self.awake, max(0., min(1., float(presence))), dt, WAKE, SLEEP)
         self.pace = ease(self.pace, activity(power, hit, 0.), dt, PACE_ATTACK, PACE_DECAY)
         self.breathing = ease(self.breathing, min(MOST_BREATHING, c.breathing), dt, FADE, FADE)
+        self.idling = float(c.idle) if self.idling is None else ease(self.idling, float(c.idle), dt, FADE, FADE)
         if controls is not None and c.breathing:
             self.breath = max(0., min(1., float(breath)))      # switched off: the last breath fades with it
         packet = snapshot.packet
@@ -211,7 +213,8 @@ class WaveformBeads:
         awake = self.awake
         size = IDLE_SIZE + (1. - IDLE_SIZE) * awake
         radius = .5 * c.size * size * (1. + self.breathing * BREATH * (2. * self.breath - 1.))
-        rest = c.idle_speed if c.idle else c.speed       # without an idle bead, the one fading out keeps its speed
+        # Without an idle bead, the one that fades out in silence keeps its speed.
+        rest = self.idling * c.idle_speed + (1. - self.idling) * c.speed
         speed = (rest + (c.speed - rest) * awake) * (1. + c.speed_reactivity * PACE_GAIN * self.pace)
         spacing = max(least_spacing(self.breathing), c.echo_spacing) * c.size
         low, high = DEFAULT_VIEW if view is None else view
@@ -265,11 +268,10 @@ class WaveformBeads:
             xs = ribbon.places(here + order * spacing)
             fade = _smooth((xs - ribbon.first) / END_FADE) * _smooth((ribbon.last - xs) / END_FADE)
             light = self.on * slot[2] * ribbon.share * fade
-            if c.idle:
-                light = light * (IDLE_LIGHT + (1. - IDLE_LIGHT) * awake)
-                light[1:] *= _smooth(1.6 * awake)          # idle is one small bead: its echoes wait for music
-            else:
-                light = light * float(_smooth(1.6 * awake))
+            # Idle is one small bead: its echoes wait for music, and so does the bead itself with Bead While Idle off.
+            music, resting = float(_smooth(1.6 * awake)), IDLE_LIGHT + (1. - IDLE_LIGHT) * awake
+            light[:1] *= self.idling * resting + (1. - self.idling) * music
+            light[1:] *= (self.idling * resting + (1. - self.idling)) * music
             seen = np.flatnonzero((light > .002) & (xs < high + radius))
             if not len(seen):
                 continue

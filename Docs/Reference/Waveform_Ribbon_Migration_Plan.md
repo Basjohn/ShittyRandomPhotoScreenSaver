@@ -504,7 +504,9 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
 - **Idle Speed** (operator, 16 Dec: "we generally want a very different speed") is the idle bead's own speed, 0.1 to 20
   world units a second on top of the stream, and Speed is a playing bead's. The bead eases from one to the other as it
   wakes or falls asleep, so neither jumps. With Bead While Idle off there is no idle bead: one that fades out in silence
-  keeps Speed until it is gone, and Idle Speed is neither read nor shown.
+  keeps Speed until it is gone, and Idle Speed is neither read nor shown. The switch itself fades too, also in silence.
+- **Known and left:** in a view wider than about 33 world units either side, where a ribbon's history ends in sight, a
+  fast bead loses most of its light in one tick at that end.
 - **Speed Reactivity** goes to 3.0 (operator, 16 Dec: "increase the bead travel speed reactivity clamp by 50%"). Only
   the slider limits it. The bead runs 1 + 2.5 x reactivity x level times as fast, and the level's shares keep it under
   0.88, so loud music never pins it: at 3.0 the loudest moments run about seven times as fast. At Speed 20 and 3.0 a

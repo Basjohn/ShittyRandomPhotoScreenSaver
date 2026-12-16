@@ -404,6 +404,21 @@ def test_a_bead_that_fades_out_in_silence_keeps_its_speed():
     assert len(speeds) > 60 and speeds == pytest.approx([3.] * len(speeds), rel=.05)
 
 
+def test_bead_while_idle_fades_when_it_is_switched_in_silence():
+    beads = BeadControls('W1', idle=True)
+
+    def light(shot):
+        return max((float(record[7]) for record in _records(shot)), default=0.)
+    shots, model = _play(beads, _steady(SILENT, 40.))
+    last, full = light(shots[-1]), max(map(light, shots))
+    for idle in (False, True):
+        shots, model = _play(replace(beads, idle=idle), _steady(SILENT, 1.2), model=model)
+        lights = [last, *map(light, shots)]
+        assert max(abs(b - a) for a, b in zip(lights, lights[1:])) < .1 * full
+        assert lights[-1] > .9 * full if idle else lights[-1] < .02
+        last = lights[-1]
+
+
 def test_the_whole_of_speed_reactivity_reaches_the_motion():
     """Nothing on the way flattens its upper end: at one level the gain grows with the setting, up to the slider's top.
     Without music it does nothing."""
