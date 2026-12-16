@@ -30,7 +30,7 @@ import pytest
 
 from core.authored_clock import pinned_authored_clock
 from core.visualizer_engine.engine_worker import EngineSession
-from widgets.spotify_visualizer import logical_edges, quick_display_visualizer_owner, tick_pipeline
+from widgets.spotify_visualizer import logical_edges, quick_display_visualizer_owner, tick_pipeline, visualizer_park
 from widgets.spotify_visualizer.feature_replay import configure_offline_controller, offline_activation_request
 from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
@@ -178,7 +178,7 @@ class _OwnerHost:
         owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
         owner._controller = self.controller
         owner._retired, owner._started, owner._configured, owner._bound = False, False, False, False
-        owner._display_power_on, owner._engine_acquired, owner._engine_released_for_display_power = True, False, False
+        owner._unparked, owner._engine_acquired, owner._engine_released_for_park = True, False, False
         owner._transition_clock = lambda: 0.0
         owner._refresh_backdrop = lambda: log.append(("owner.refresh_backdrop", (), {}))
         owner._edit_layout_profile_activator = None
@@ -254,7 +254,7 @@ class _OwnerHost:
     def display(self, on: bool) -> None:
         # The owner's warm park, the session's display power edge (6B-1: the owner's own display power and pauses end
         # the session instead, renewed as a new session's configure, which ``_end_session_for_park`` owns).
-        self.owner.set_park_reason(quick_display_visualizer_owner.PARK_REASON_SETTINGS_SESSION, not on)
+        self.owner.set_park_reason(visualizer_park.PARK_REASON_SETTINGS_SESSION, not on)
 
     def activate(self, mode: str, preset: int) -> None:
         kind = "preset" if mode == self.controller.mode_id else "mode"
@@ -474,7 +474,7 @@ def test_unparking_before_the_resume_fails_the_pinned_park_order(monkeypatch):
                                                       on_reacquired=on_reacquired)
 
     monkeypatch.setattr(logical_edges, "unpark_logical_side", unpark_first)
-    monkeypatch.setattr(quick_display_visualizer_owner, "unpark_logical_side", unpark_first)
+    monkeypatch.setattr(visualizer_park, "unpark_logical_side", unpark_first)
     for host_type in (_OwnerHost, _SessionHost):
         sequence = _park_sequence(host_type, monkeypatch)
         assert sequence != _PARK_ORDER and ("rebase", ()) not in sequence

@@ -663,9 +663,9 @@ def test_the_owners_first_mode_reservation_is_released_when_it_settles_or_the_di
     waveform_prefetch.release()
     waveform_prefetch.reserve()
     parked = owner("waveform_ribbon")
-    parked._display_power_on, parked._recovery_stage = True, 0
+    parked._unparked, parked._recovery_stage = True, 0
     parked._project_expanded_overlays = lambda: None
-    parked._set_display_power_on_worker = lambda on: True
+    parked._set_unparked_on_worker = lambda on: True
     parked._worker = object()
     parked.set_park_reason("settings_session", True)             # the warm park (6B-1: a pause ends the session)
     assert not parked._first_preparation_held and not waveform_prefetch.pending()

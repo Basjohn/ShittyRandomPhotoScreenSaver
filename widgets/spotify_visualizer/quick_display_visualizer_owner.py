@@ -47,8 +47,8 @@ from widgets.spotify_visualizer.logical_edges import (
     prepare_engine_start,
     release_engine_started_parked,
     start_logical_cadence,
-    unpark_logical_side,
 )
+from widgets.spotify_visualizer.visualizer_park import PARK_REASON_DISPLAY_POWER, OwedFrame, VisualizerPark
 
 logger = get_logger(__name__)
 
@@ -80,43 +80,6 @@ _ACTIVATION_TRANSACTION_DEADLINE_MS = 6000
 # once and draws the target, a busy GUI or a loaded machine only delays the reply). Such a deadline is extended, at
 # most this many times; a target with no progress in a whole window fails as before (one fenced reconstruction).
 _SLOW_TARGET_DEADLINE_EXTENSIONS = 4
-
-
-class _OwedFrame:
-    """The one frame a paused card is owed (C2, ``_owes_paused_frame``), and when it may be frozen: fully shown and,
-    while music plays, with the engine's first second of sound behind it (it fades its reactivity in over that second,
-    ``beat_engine._PLAY_RAMP_DURATION_S``, so a frame frozen at the reveal shows every bar flat). Judged on the
-    presentations it paces, never a timer."""
-
-    #: Seconds of analysed sound the frame waits for; the most it waits, fully shown, for a source that brings none.
-    MUSIC_S = 1.2
-    LIMIT_S = 4.0
-
-    __slots__ = ("_music_from", "_shown_at", "_undrawn")
-
-    def __init__(self) -> None:
-        self._music_from: float | None = None
-        self._shown_at: float | None = None
-        self._undrawn: tuple[int, float] | None = None      # preparation units completed, since when
-
-    def given_up(self, now: float, progress: int, running: bool) -> bool:
-        """The renderer has drawn nothing yet: whether it also prepared nothing for the prepared reveal's own bound
-        (``_PREPARED_REVEAL_DEADLINE_S``), so a window that draws nothing keeps no paused Visualizer running."""
-        if self._undrawn is None or running or progress != self._undrawn[0]:
-            self._undrawn = (progress, now)
-        return now - self._undrawn[1] >= _PREPARED_REVEAL_DEADLINE_S
-
-    def settled(self, logical: Any, now: float, *, shown: bool) -> bool:
-        """After one presentation of ``logical``; ``shown``: the card was drawn in full."""
-        source = logical.source_timestamp
-        if source is not None and self._music_from is None:
-            self._music_from = float(source)
-        if not shown:
-            return False
-        if self._shown_at is None:
-            self._shown_at = now
-        return (not logical.playing or now - self._shown_at >= self.LIMIT_S
-                or source is not None and float(source) - self._music_from >= self.MUSIC_S)
 
 
 class _TakeoverFade:
@@ -244,37 +207,9 @@ def _note_in_process_path() -> None:
         logger.info("[PLATFORM] Visualizer engine worker: this platform's default is the in-process path")
 
 
-#: Why the Visualizer's logical side may be parked (``set_park_reason``): the console displays are off, the saver is
-#: paused by the user, AUTO-PAUSE or Minimize (``paused``: the pause owner's reasons other than the Settings session's,
-#: ``engine.pause_owner``), a Settings session is open (``settings_session``), or the display is covered (named for the
-#: design's third reason; nothing sets it yet). It is parked while any is present.
-PARK_REASON_DISPLAY_POWER = "display_power"
-PARK_REASON_PAUSED = "paused"
-PARK_REASON_SETTINGS_SESSION = "settings_session"
-PARK_REASON_COVERED = "covered"
-PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED)
-#: The park reasons that also end the Visualizer's session (Pause_Controls_and_Hidden_Work.md decision 2, 6B-1, operator
-#: 14 Dec): its frame stays on screen, frozen, and its session ends (``_end_session_for_park``), so it holds no capture,
-#: analysis or helper process while parked; the last one's end renews it with a gentle handover (``_renew_session``).
-#: The Settings session's park stays warm: the session's close renews the Visualizer with everything else.
-SESSION_ENDING_PARK_REASONS = frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED})
-
-
-class QuickDisplayVisualizerOwner:
+class QuickDisplayVisualizerOwner(VisualizerPark):
     """Own + bind one visualizer controller for one Quick display generation."""
 
-    # Parking reasons present now (empty: running); the instance value starts empty.
-    _park_reasons: frozenset = frozenset()
-    # Console display power defaults (on); __init__ and set_display_power own the instance values.
-    _display_power_on = True
-    _engine_released_for_display_power = False
-    # 6B-1 (decision 2): the session ended for a park and its renewal's path; ``set_park_reason`` owns the instance values.
-    _session_ended = False
-    _renew_on_worker = False
-    # Paused with nothing of this Visualizer on screen (``_owes_paused_frame``): it runs until this frame is shown, then
-    # parks for the reasons it has (``_park_on_shown_frame``).
-    _park_frame_owed: "_OwedFrame | None" = None
-    _on_renewed: "Callable[[], None] | None" = None     # ``call_when_renewed``
     _configured = False
     # Expanded Visualizer route defaults (ordinary); __init__ and set_expanded_display own the instance values.
     _expanded_display = False
@@ -301,9 +236,7 @@ class QuickDisplayVisualizerOwner:
     _worker_commit: "dict[str, Any] | None" = None
     _bind_deferred = False
     _recovery_stage = 0
-    _recovery_counts_for_run = True
     _worker_playback_edges = 0
-    _display_power_edges = 0
     _frame_completion: Any = None
     # The fade a crossfade's fade-out starts from: the fade drawn at the request (1.0 whenever the owner is idle).
     _fade_out_from = 1.0
@@ -405,8 +338,8 @@ class QuickDisplayVisualizerOwner:
         self._retired = False
         self._render_identity: Any = None
         # Console display power (core.display_power), applied by DisplayManager.
-        self._display_power_on = True
-        self._engine_released_for_display_power = False
+        self._unparked = True
+        self._engine_released_for_park = False
         # Expanded Visualizer (plan 01 M2): the display-wide viewport is a presentation route, swapped at event
         # edges only. ``_expanded_display`` is the committed route; ``_takeover`` a fade-through in flight;
         # ``_expanded_source`` the ordinary record the last display-wide one derived from (its metrics, never the
@@ -460,309 +393,24 @@ class QuickDisplayVisualizerOwner:
         self._fade_out_from = 1.0
         # Audit 8: the display-power edges sent to the worker (only the newest one's reply acts, A8-L3) and the reader's
         # frame completion (the reflected wallpaper, per session, released with it: A8-L1).
-        self._display_power_edges = 0
+        self._park_edges = 0
         self._frame_completion: Any = None
 
     @property
     def controller(self) -> Any:
         return self._controller
 
-    @property
-    def display_power_on(self) -> bool:
-        return self._display_power_on
-
-    def set_display_power(self, on: bool) -> bool:
-        """The console displays off or back on: the ``display_power`` park reason (``set_park_reason``).
-
-        Off parks the Visualizer and ends its session as a pause does (6B-1, ``_end_session_for_park``), holding no
-        frame for the return (A7-L3); once no session-ending reason is left, the session is renewed and revealed from
-        hidden (``_renew_session``). Ordinary Play/Pause keeps its own owner; an activation that lands while off starts
-        parked. Returns whether the state changed.
-        """
-
-        if self._retired:
-            return False
-        return self.set_park_reason(PARK_REASON_DISPLAY_POWER, not bool(on))
-
-    @property
-    def park_reasons(self) -> frozenset[str]:
-        """The reasons the Visualizer is parked now (empty: it runs)."""
-        return self._park_reasons
-
-    def set_park_reason(self, reason: str, active: bool) -> bool:
-        """Add or clear one parking reason; the Visualizer is parked exactly while any reason is present.
-
-        Reasons compose: it parks when the first is added and resumes only when the last is cleared, so closing a
-        Settings session does not unpark displays that are off. The first session-ending reason
-        (``SESSION_ENDING_PARK_REASONS``) also ends the session (``_end_session_for_park``, 6B-1); it stays ended while
-        any reason is present (a Settings session's close renews the Visualizer with everything else) and the last
-        reason's end renews it (``_renew_session``). Without one the park is warm (``_apply_park``). Adding a present
-        reason or clearing an absent one changes nothing. An unknown reason is refused (``ValueError``). Whether the
-        state changed.
-
-        A paused card is visible, never empty (decision 2; C2, 16 Dec): a ``paused`` reason that finds nothing of this
-        Visualizer on screen (built under the pause, or still fading in) and the displays' return under any reason let
-        it run until one frame is fully shown (``_OwedFrame``); it parks then, for the reasons it has. Dark displays
-        cancel that.
-        """
-        if reason not in PARK_REASONS:
-            raise ValueError(f"unknown Visualizer parking reason {reason!r}; known: {PARK_REASONS}")
-        if self._retired:
-            return False
-        reasons = set(self._park_reasons)
-        before = frozenset(reasons)
-        reasons.add(reason) if active else reasons.discard(reason)
-        reasons = frozenset(reasons)
-        if reasons == before:
-            return False
-        self._park_reasons = reasons
-        dark = PARK_REASON_DISPLAY_POWER in reasons
-        if self._park_frame_owed and reasons and not dark:
-            return False                              # running: it parks for all of them at its first shown frame
-        self._park_frame_owed = None
-        if self._session_ended:
-            if reasons:
-                if dark:
-                    recovery = self._worker_recovery
-                    if recovery is not None and recovery["held"] is not None:
-                        self._hide_in_the_dark(recovery["held"], recovery["revision"])
-                    self._drop_recovery_hold()        # A7-L3: dark displays keep no frame; the return reveals
-                elif self._owes_paused_frame():
-                    self._park_frame_owed = _OwedFrame()
-                    return self._renew_session()
-                self._project_expanded_overlays()     # the displays' power may have moved under the ended session
-                return False
-            return self._renew_session()
-        if PARK_REASON_PAUSED in reasons and not dark and self._owes_paused_frame():
-            self._park_frame_owed = _OwedFrame()
-            return self._apply_park(True)             # under a warm park it runs again; else it runs already
-        if reasons & SESSION_ENDING_PARK_REASONS:
-            return self._end_session_for_park()
-        return self._apply_park(not reasons)
-
-    def call_when_renewed(self, callback: Callable[[], None]) -> bool:
-        """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,
-        or with nothing held its own first frame fades in). False when no renewal is waiting for one. The newest caller
-        wins; a park or the retirement drops it, so the caller keeps a deadline of its own."""
-        if self._retired or not self._renewal_waits():
-            return False
-        self._on_renewed = callback
-        return True
-
-    def _renewal_waits(self) -> bool:
-        """The session was renewed and nothing of it has reached the screen yet."""
-        if self._session_ended or not self._display_power_on:
-            return False
-        recovery = self._worker_recovery
-        if self._mode_transition_phase == "recovering":
-            return recovery is not None and recovery["started_at"] is None
-        return self._recovery_stage > 0 and self._mode_transition_phase == "waiting_target"
-
-    def _owes_paused_frame(self) -> bool:
-        """Whether a pause finds nothing of this Visualizer to freeze: no frame yet, or one still on its way in (the
-        first appearance, a reveal). A frame on its way out is one, kept at the fade it is drawn at."""
-        if not self._bound or self._mode_transition_phase == "failed":
-            return False
-        if self._mode_transition_phase == "recovering":
-            recovery = self._worker_recovery
-            return recovery is None or recovery["held"] is None or bool(recovery["done"])
-        return (self._mode_transition_phase in ("waiting_target", "fading_in")
-                or getattr(self._controller.logical_mailbox, "last_taken", None) is None
-                or self._activation_scene_fade() < 1.0)
-
-    def _paused_frame_drawn(self, owed: _OwedFrame, now: float) -> bool:
+    def _paused_frame_drawn(self, owed: OwedFrame, now: float) -> bool:
         """Whether the renderer has drawn the current activation (the native route: the core's first drawn frame, not
-        the records that only make its pipelines), or will not (``_OwedFrame.given_up``)."""
+        the records that only make its pipelines), or will not (``OwedFrame.given_up``)."""
         identity = self._render_identity
         if identity is None:
             return False
         prepared = getattr(self._presentation_runtime.scene_controller.visualizer_item, "renderer_prepared", None)
         if not callable(prepared) or prepared(identity.mode_id, identity.activation_id):
             return True
-        return owed.given_up(now, self._target_preparation_progress(), self._target_preparation_running())
-
-    def _park_on_shown_frame(self) -> None:
-        """The frame a pause was owed is on screen: the park it put off, for the reasons present now."""
-        self._park_frame_owed = None
-        logger.info("[SPOTIFY_VIS][PAUSE] First frame shown under a pause; parking reasons=%s mode=%s",
-                    ",".join(sorted(self._park_reasons)), self._controller.mode_id)
-        if self._park_reasons & SESSION_ENDING_PARK_REASONS:
-            self._end_session_for_park()
-        elif self._park_reasons:
-            self._apply_park(False)
-
-    def _apply_park(self, on: bool) -> bool:
-        """Park (``on`` False) or resume the logical side from the composed reasons; the display-power body that
-        used to be ``set_display_power``'s, unchanged. ``_display_power_on`` is "not parked for any reason"."""
-        if on == self._display_power_on:
-            return False
-        controller = self._controller
-        self._display_power_on = on
-        self._project_expanded_overlays()
-        if self._recovery_stage:
-            # An engine-worker recovery in flight (on the worker, or after its fallback in process): no held frame
-            # survives a park (A7-L3); the unpark re-arms its deadline.
-            if not on:
-                self._drop_recovery_hold()
-            else:
-                self._rearm_recovery_deadline()
-        if not on and self._first_preparation_held:
-            self._release_first_preparation()          # nothing draws while parked: no maps held for a draw
-        if self._worker is not None:
-            return self._set_display_power_on_worker(on)
-        if not on:
-            if park_logical_side(controller, engine_acquired=self._engine_acquired,
-                                 clear_reader=controller.logical_mailbox.clear):
-                self._engine_acquired = False
-                self._engine_released_for_display_power = True
-            logger.info("[SPOTIFY_VIS][DISPLAY_POWER] Visualizer parked mode=%s", controller.mode_id)
-            return True
-        unpark_logical_side(
-            controller,
-            started=self._started,
-            released_for_display_power=self._engine_released_for_display_power,
-            on_reacquired=self._on_engine_reacquired_for_display_power,
-        )
-        logger.info("[SPOTIFY_VIS][DISPLAY_POWER] Visualizer resumed mode=%s", controller.mode_id)
-        return True
-
-    def _on_engine_reacquired_for_display_power(self) -> None:
-        self._engine_acquired = True
-        self._engine_released_for_display_power = False
-
-    def _end_session_for_park(self) -> bool:
-        """The first session-ending park reason (6B-1, Pause_Controls_and_Hidden_Work.md decision 2, operator 14 Dec:
-        "the visualizer is visible but frozen during pause and does not take up memory"): the frame on screen stays,
-        frozen, and the session ends.
-
-        The session is replaced as a failed one is, with the replacement deferred to the renewal and never counted as a
-        failure: the frame on screen is held (the newest one taken, at the fade it is drawn at; nothing while the
-        displays are off, A7-L3) and the recovery phase begins (``_begin_worker_recovery``: no activation is admitted,
-        its deadline is inert while parked). On the engine worker the session's stop is sent and its reader closed (its
-        lease released: the helper retires once no lease is left); in process the logical side parks, the engine's
-        reference is released and its session ended (``BeatEngine.end_session``: the next frame is analysed cold, never
-        from samples kept from before the pause, R-290). A request still fading out never committed: it is dropped,
-        as at a failure. Whether the state changed (always: the first ending reason parks or ends the session)."""
-        controller = self._controller
-        was_running = self._display_power_on
-        self._on_renewed = None
-        link, self._worker = self._worker, None
-        self._session_ended = True
-        # Also a session never opened: configured while the displays are off (``configure``'s ``open_session``).
-        self._renew_on_worker = self._renew_on_worker or link is not None
-        self._abandon_worker_commit()
-        # The frame stays on screen, frozen, unless the displays went dark (A7-L3); also under a warm park (the
-        # Settings session's), whose frame is shown though ``_display_power_on`` is already False.
-        on_screen = PARK_REASON_DISPLAY_POWER not in self._park_reasons
-        if on_screen:
-            self._hold_for_recovery(link.mailbox if link is not None else controller.logical_mailbox,
-                                    on_screen=True)
-            recovery = self._worker_recovery
-            if recovery is not None and recovery["held"] is not None and not recovery["done"]:
-                # A recovery fading its held frame out: at the renewal the fade goes on from the fade drawn now,
-                # its clock restarting on the new session's first publication (never a jump to hidden).
-                recovery["fade_from"] = float(self._mode_transition_fade)
-                recovery["started_at"] = None
-        else:
-            recovery = self._worker_recovery
-            shown = (recovery["held"] if recovery is not None
-                     else getattr(link.mailbox if link is not None else controller.logical_mailbox, "last_taken", None))
-            if shown is not None:
-                self._hide_in_the_dark(shown, max(int(shown.revision), recovery["revision"] if recovery else 0))
-            self._drop_recovery_hold()                # a recovery's held frame too (A7-L3)
-        if self._mode_transition_phase == "fading_out":
-            self._pending_mode_activation = None          # never committed: the outgoing activation is the one renewed
-            if self._preparation_held:
-                self._release_preparation()               # prepared for the dropped request: nothing kept while parked
-        self._begin_worker_recovery(on_screen=on_screen)
-        if self._worker_recovery is not None:
-            # A renewal always reveals (fade in), also with nothing held: the displays were off, or this owner was
-            # built parked and never drew.
-            self._worker_recovery["reveal"] = True
-        if link is not None:
-            link.retire()
-            self._release_frame_completion()          # the session's reflected wallpaper goes with it (A8-L1)
-        elif was_running and not self._renew_on_worker:        # in process (a session never opened has no logical side here)
-            if park_logical_side(controller, engine_acquired=self._engine_acquired,
-                                 clear_reader=controller.logical_mailbox.clear):
-                self._engine_acquired = False
-                self._engine_released_for_display_power = True
-        if link is None:
-            end_session = getattr(controller.engine, "end_session", None)
-            if callable(end_session):
-                end_session()
-        self._display_power_on = False
-        self._project_expanded_overlays()
-        if self._first_preparation_held:
-            self._release_first_preparation()          # nothing draws while parked: no maps held for a draw
-        logger.info("[SPOTIFY_VIS][PAUSE] Visualizer session ended for the park reasons=%s held=%s mode=%s%s",
-                    ",".join(sorted(self._park_reasons)),
-                    self._worker_recovery is not None and self._worker_recovery["held"] is not None,
-                    controller.mode_id, " (engine worker)" if self._renew_on_worker else "")
-        return True
-
-    def _renew_session(self) -> bool:
-        """The last park reason's end after a session-ending one (6B-1): the Visualizer rebuilds on a fresh session
-        and the handover is gentle, the held frame fading out on the new session's first publications and the new
-        session then fading in (the recovery's own handover: ``_sync_recovery``, ``_finish_worker_recovery``); with
-        nothing held (the displays were off) it is revealed from hidden. On the engine worker a new session is
-        configured and, if this owner started, started, as a failed session's replacement is (the helper is spawned
-        again; a configure that fails falls back in process as a failed replacement's does); in process the logical
-        side unparks with the engine reacquired, cold since ``end_session``, and the engine's new identity is
-        revealed. Whether the state changed (always)."""
-        from widgets.spotify_visualizer import engine_worker_link as link_module
-
-        controller = self._controller
-        on_worker, self._renew_on_worker = self._renew_on_worker, False
-        self._session_ended = False
-        self._display_power_on = True
-        self._project_expanded_overlays()
-        if self._worker_recovery is None and self._bound and self._mode_transition_phase != "failed":
-            self._begin_worker_recovery()             # none began at the session's end (a phase that had none then)
-        else:
-            self._rearm_recovery_deadline()           # the recovery's deadline runs from the renewal
-        # A renewal is no failure: a helper slow to come back (its spawn waits for the old helper's retirement)
-        # falls back in process for this activation only, never turning the worker off for the run.
-        self._recovery_counts_for_run = False
-        if self._configured:
-            # A card that has not drawn yet (built parked or dark) has its maps made on the pool while the helper
-            # starts; the park dropped the first request, and the first draw then decoded them on this thread (156 ms,
-            # 15 Dec). Nothing is made again for a card that holds them.
-            self._prepare_first_mode(self._thread_manager)
-        logger.info("[SPOTIFY_VIS][PAUSE] Visualizer session renewing mode=%s%s", controller.mode_id,
-                    " (engine worker)" if on_worker else "")
-        if on_worker and link_module.worker_disabled_for_run():
-            self._fall_back_in_process("renewal: the engine worker is off for this run", count_for_run=False)
-            return True
-        if on_worker:
-            try:
-                replacement = self._open_engine_worker_session(
-                    self._activation_inputs, self._configure_services.get("process_supervisor"))
-                self._adopt_engine_worker_session(replacement, self._activation_inputs)
-                if self._started:
-                    replacement.start(bool(controller.playing))
-            except Exception as exc:
-                self._fall_back_in_process(f"renewal failed: {exc}")
-            return True
-        engine = unpark_logical_side(
-            controller,
-            started=self._started,
-            released_for_display_power=self._engine_released_for_display_power,
-            on_reacquired=self._on_engine_reacquired_for_display_power,
-        )
-        if engine is not None:
-            engine.set_playback_state(bool(controller.playing))   # Media's state, carried through the pause
-        recovery = self._worker_recovery
-        if recovery is not None:
-            # The engine's new activation (``end_session``). An owner bound before it had an engine (never configured)
-            # ended no analysis: it reveals the identity it is bound to.
-            bound = self._render_identity
-            recovery["identity"] = (
-                self.engine_identity() if controller.engine is not None
-                else (bound.engine_generation, bound.activation_id) if bound is not None else None)
-            if recovery["done"] and recovery["identity"] is not None:
-                self._finish_worker_recovery(float(self._transition_clock()))
-        return True
+        return owed.given_up(now, self._target_preparation_progress(), self._target_preparation_running(),
+                             _PREPARED_REVEAL_DEADLINE_S)
 
     @property
     def render_identity(self) -> Any:
@@ -2780,12 +2428,12 @@ class QuickDisplayVisualizerOwner:
             self._activation_fade_started_at = float(self._transition_clock())
             self._started = True
             self._start_logical_runtime(interval_s=interval_s)
-            if release_engine_started_parked(engine, display_on=self._display_power_on,
+            if release_engine_started_parked(engine, display_on=self._unparked,
                                              engine_acquired=self._engine_acquired):
                 # Started while the displays are off: the runtime started parked;
                 # hold no capture reference until they come back.
                 self._engine_acquired = False
-                self._engine_released_for_display_power = True
+                self._engine_released_for_park = True
         except Exception:
             self._started = False
             controller.stop_logical_runtime()
@@ -2965,32 +2613,6 @@ class QuickDisplayVisualizerOwner:
         one (a rig's scripted orbit) calls it at once. Whether a send went out."""
         link = self._worker
         return bool(link is not None and link.send_view())
-
-    def _set_display_power_on_worker(self, on: bool) -> bool:
-        """Display power on the engine worker (sent, never awaited): the session parks (cadence, capture) or resumes
-        warm. The park's reply follows the worker's last pre-park publish, so the reader drops its unread frame then,
-        never before it (checkpoint audit 6, A6-L8), and no pre-park frame is presented hours later. Logged on the
-        reply (A7-L5). Only the newest edge's reply acts (A8-L3): after OFF then ON, the OFF reply finds the displays
-        back on and must not drop a post-unpark frame. (A recovery's held frame and deadline at a park / unpark:
-        ``set_display_power``.)"""
-        controller = self._controller
-        link = self._worker
-        self._display_power_edges += 1
-        edge = self._display_power_edges
-
-        def applied(_reply: dict, _link: Any = link, _edge: int = edge) -> None:
-            if _link is not self._worker or _edge != self._display_power_edges:
-                return                                # a newer display-power edge was sent: its reply settles it
-            if not on:
-                controller.logical_mailbox.clear()
-            logger.info("[SPOTIFY_VIS][DISPLAY_POWER] Visualizer %s mode=%s (engine worker)",
-                        "resumed" if on else "parked", controller.mode_id)
-
-        try:
-            link.set_display_power(on, on_reply=applied)
-        except Exception as exc:
-            self._on_engine_worker_failed(f"display power: {exc}")
-        return True
 
     def _worker_set_playing(self, active: bool, observed_ts: float | None) -> None:
         """Media's play edge to the session (sent, never awaited). With the reactivity diagnostics on, the edge's T1
@@ -3261,7 +2883,7 @@ class QuickDisplayVisualizerOwner:
                 self._adopt_engine_worker_session(replacement, self._activation_inputs)
                 if self._worker is not replacement:
                     return
-                if not self._display_power_on:
+                if not self._unparked:
                     replacement.set_display_power(False)
                 if self._started:
                     replacement.start(bool(self._controller.playing))
@@ -3275,7 +2897,7 @@ class QuickDisplayVisualizerOwner:
         fade it is drawn at) for the recovery's fade-out; a recovery already running keeps the frame it holds. Nothing
         is held while parked (A7-L3: a held pre-park frame would be re-presented at the unpark), unless the caller
         knows it is still shown (``on_screen``: a session ending under a warm park, whose frame stays, frozen)."""
-        visible = self._display_power_on if on_screen is None else on_screen
+        visible = self._unparked if on_screen is None else on_screen
         if self._worker_recovery is not None or self._recovery_held is not None or not visible:
             return
         held = getattr(mailbox, "last_taken", None) if mailbox is not None else None
@@ -3292,18 +2914,6 @@ class QuickDisplayVisualizerOwner:
         commit(presentation)
         self._request_retained_present()
         return True
-
-    def _hide_in_the_dark(self, shown: Any, revision: int) -> None:
-        """The displays went off (C7): the frame on screen is presented once more, hidden, where nobody can see it go.
-        Left as it was drawn, the return showed it frozen until the renewed session's first frame cut it to nothing
-        before its own fade in."""
-        if self._mode_transition_fade <= 0.0:
-            return                                    # hidden already (a mode change, a reveal that had not begun)
-        self._mode_transition_fade = 0.0
-        try:
-            self._present_held(shown, int(revision) + 1)
-        except Exception:
-            logger.exception("[SPOTIFY_VIS][DISPLAY_POWER] Could not hide the parked frame")
 
     def _drop_recovery_hold(self) -> None:
         """The displays went off during a recovery: its held frame is dropped (A7-L3), and the replacement reveals
@@ -3366,7 +2976,7 @@ class QuickDisplayVisualizerOwner:
         )
         # Media's state, as the host binding commits it before ``start`` (the engine is not started yet).
         apply_playback_edge(controller, playing, started=False)
-        if not self._display_power_on:
+        if not self._unparked:
             park_logical_side(controller, engine_acquired=False, clear_reader=controller.logical_mailbox.clear)
         if self._started:
             engine = prepare_engine_start(controller)
@@ -3376,10 +2986,10 @@ class QuickDisplayVisualizerOwner:
 
             admit_engine_start(controller, engine, on_acquired=acquired, commit_playback=self.set_playing)
             self._start_logical_runtime()
-            if release_engine_started_parked(engine, display_on=self._display_power_on,
+            if release_engine_started_parked(engine, display_on=self._unparked,
                                              engine_acquired=self._engine_acquired):
                 self._engine_acquired = False
-                self._engine_released_for_display_power = True
+                self._engine_released_for_park = True
         identity = self.engine_identity()
         if self._bind_deferred and self._worker_recovery is None:
             # The first configure never answered: bind as the host binding would have, in process. (A session ended for
@@ -3415,7 +3025,7 @@ class QuickDisplayVisualizerOwner:
         if recovery is not None:
             recovery["identity"] = None              # a second replacement goes on with the same fade
             return
-        visible = self._display_power_on if on_screen is None else on_screen
+        visible = self._unparked if on_screen is None else on_screen
         if not visible:
             held = None
         reveal = (held is not None or self._mode_transition_phase != "idle" or self._mode_transition_fade < 1.0
@@ -3428,7 +3038,7 @@ class QuickDisplayVisualizerOwner:
         self._mode_transition_started_at = 0.0
         self._transition_request_serial += 1
         self._recovery_stage = 1
-        self._recovery_counts_for_run = True          # a failure's recovery; a renewal clears it
+        self._renewing = False                        # a failure's recovery; a renewal says so itself
         self._arm_recovery_deadline()
 
     def _finish_worker_recovery(self, now: float) -> None:
@@ -3496,7 +3106,7 @@ class QuickDisplayVisualizerOwner:
         """One generation-fenced single-shot per recovery stage (the transaction deadline's machinery, never a poll),
         fenced by the request serial; never armed while the displays are off or the session is ended for a park (a
         parked replacement publishes nothing: the unpark, or the renewal, arms it)."""
-        if self._retired or not self._display_power_on or self._session_ended:
+        if self._retired or not self._unparked or self._session_ended:
             return
         from core.threading.manager import ThreadManager
 
@@ -3519,7 +3129,7 @@ class QuickDisplayVisualizerOwner:
         pending, a stale request) leaves this owner in ``failed`` at fade 0 with its runtime running, and an
         activation that never reveals reloads about every deadline (checkpoint audit 9, A9-L3; a general follow-up in
         ``Current_Plan.md``, not an engine-worker one)."""
-        if self._retired or self._transition_request_serial != serial or not self._display_power_on:
+        if self._retired or self._transition_request_serial != serial or not self._unparked:
             return
         phase = self._mode_transition_phase
         if not self._recovery_stage or phase not in ("recovering", "waiting_target"):
@@ -3528,7 +3138,7 @@ class QuickDisplayVisualizerOwner:
             self._recovery_stage = 2
             logger.error("[SPOTIFY_VIS][ENGINE_WORKER] The replacement session did not come back in %d ms (phase=%s); "
                          "falling back in process", _ACTIVATION_TRANSACTION_DEADLINE_MS, phase)
-            self._fall_back_in_process(f"recovery deadline ({phase})", count_for_run=self._recovery_counts_for_run)
+            self._fall_back_in_process(f"recovery deadline ({phase})", count_for_run=not self._renewing)
             if self._mode_transition_phase in ("recovering", "waiting_target"):
                 self._transition_request_serial += 1
                 self._arm_recovery_deadline()

@@ -17,7 +17,7 @@ import pytest
 
 from tests.test_visualizer_owner_engine_worker import _InProcessSupervisor, _Log, _pump
 from tools.visualizer_replay import owner_worker_gate as gate
-from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
+from widgets.spotify_visualizer.visualizer_park import PARK_REASON_SETTINGS_SESSION
 
 #: The warm park, the one parking edge sent to the worker's session (6B-1: a pause and the displays' power end the
 #: session instead, ``_end_session_for_park``): the Settings session's.
@@ -445,7 +445,7 @@ def test_a_recovery_that_never_reveals_escalates_to_the_reconstruction_as_in_pro
         expiry = owner_class._on_recovery_deadline
 
         def old_second_expiry(self, serial):
-            if (not self._retired and serial == self._transition_request_serial and self._display_power_on
+            if (not self._retired and serial == self._transition_request_serial and self._unparked
                     and self._recovery_stage and self._worker is None
                     and self._mode_transition_phase == "waiting_target"):
                 self._recovery_stage = 0
@@ -621,8 +621,11 @@ def test_the_worker_path_logs_playback_edges_and_logs_a_park_only_once_applied(q
     from core.visualizer_engine.engine_worker import EngineSession
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
+    from widgets.spotify_visualizer import visualizer_park
+
     log = _Log()
     monkeypatch.setattr(owner_module, "logger", log)
+    monkeypatch.setattr(visualizer_park, "logger", log)
     monkeypatch.setattr(owner_module, "is_viz_diagnostics_enabled", lambda: True)
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
@@ -666,7 +669,7 @@ def test_a_park_reply_that_lands_after_the_unpark_never_clears_the_reader(qt_app
             link.set_display_power(on, on_reply=applied)
             return True
 
-        monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_set_display_power_on_worker", old_edge)
+        monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_set_unparked_on_worker", old_edge)
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
         _pump(rig, 0.3)
@@ -675,7 +678,7 @@ def test_a_park_reply_that_lands_after_the_unpark_never_clears_the_reader(qt_app
         cleared_while_on: list = []
 
         def recording_clear():
-            cleared_while_on.append(owner.display_power_on)
+            cleared_while_on.append(owner.is_unparked)
             clear()
 
         mailbox.clear = recording_clear

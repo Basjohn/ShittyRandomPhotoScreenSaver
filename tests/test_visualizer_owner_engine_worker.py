@@ -330,11 +330,9 @@ def test_the_park_clears_the_reader_after_the_park_reply_never_before(qt_app, pc
     # is the Settings session's since 6B-1 (a pause and display power end the session instead).
     from core.visualizer_engine.engine_worker import EngineSession
     from widgets.spotify_visualizer import engine_worker_link
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import (
-        PARK_REASON_SETTINGS_SESSION,
-        QuickDisplayVisualizerOwner,
-    )
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     from widgets.spotify_visualizer.tick_pipeline import logical_tick
+    from widgets.spotify_visualizer.visualizer_park import PARK_REASON_SETTINGS_SESSION
 
     park = EngineSession.set_display_power
 
@@ -346,7 +344,7 @@ def test_the_park_clears_the_reader_after_the_park_reply_never_before(qt_app, pc
         return changed
 
     monkeypatch.setattr(EngineSession, "set_display_power", park_then_one_more_publish)
-    original = QuickDisplayVisualizerOwner._set_display_power_on_worker
+    original = QuickDisplayVisualizerOwner._set_unparked_on_worker
 
     def clear_before(self, on):
         if not on:
@@ -360,7 +358,7 @@ def test_the_park_clears_the_reader_after_the_park_reply_never_before(qt_app, pc
 
     unread = {}
     for name, variant in (("after", original), ("before", clear_before), ("never", never_clear)):
-        monkeypatch.setattr(QuickDisplayVisualizerOwner, "_set_display_power_on_worker", variant)
+        monkeypatch.setattr(QuickDisplayVisualizerOwner, "_set_unparked_on_worker", variant)
         stand_in = _InProcessSupervisor()
         rig = gate.OwnerRig("spectrum", worker=True, supervisor=stand_in, cadence="thread")
         try:

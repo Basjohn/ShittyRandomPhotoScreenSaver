@@ -447,14 +447,11 @@ class VisualizerHostBinding:
             )
             return False
 
-        from widgets.spotify_visualizer.quick_display_visualizer_owner import (
-            PARK_REASON_PAUSED,
-            PARK_REASON_SETTINGS_SESSION,
-            QuickDisplayVisualizerOwner,
-        )
+        from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
         from widgets.spotify_visualizer.technical_config import (
             build_technical_cache,
         )
+        from widgets.spotify_visualizer.visualizer_park import PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION
 
         mode = str(model.mode)
         technical_cache = build_technical_cache(None, model)
@@ -771,10 +768,7 @@ class VisualizerHostBinding:
         owner = self._services.admitted_owner()
         if owner is None:
             return False
-        from widgets.spotify_visualizer.quick_display_visualizer_owner import (
-            PARK_REASON_PAUSED,
-            PARK_REASON_SETTINGS_SESSION,
-        )
+        from widgets.spotify_visualizer.visualizer_park import PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION
 
         changed = bool(owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, bool(settings_session)))
         return bool(owner.set_park_reason(PARK_REASON_PAUSED, bool(paused))) or changed

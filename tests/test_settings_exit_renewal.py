@@ -23,7 +23,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine import settings_session as s
-from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
+from widgets.spotify_visualizer.visualizer_park import PARK_REASON_SETTINGS_SESSION
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_family_presence_l3a import (  # noqa: F401  (fixtures)
     REBUILD,
@@ -939,7 +939,7 @@ def test_display_power_off_during_the_reveal_lets_it_finish_behind_the_dark_disp
 def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_power_on(real_owner_rig, monkeypatch):
     """Displays off while the old layer fades out: the renewed owner is built inheriting both parking reasons, the close
     clears only the session's, so it stays parked (no capture) until the power comes back."""
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import (
+    from widgets.spotify_visualizer.visualizer_park import (
         PARK_REASON_DISPLAY_POWER,
     )
 
@@ -954,10 +954,10 @@ def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_powe
     m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
-    assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.display_power_on is False
+    assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.is_unparked is False
     assert _gates(m) == {1.0} and _paused(m) == {0.0}
     m.manager.set_display_power(True, generation=2)
-    assert new.park_reasons == frozenset() and new.display_power_on is True
+    assert new.park_reasons == frozenset() and new.is_unparked is True
 
 
 def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_dark_displays(real_owner_rig,
@@ -973,7 +973,7 @@ def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_d
     m.manager.set_display_power(False, generation=1)
     monkeypatch.setattr(QuickDisplayVisualizerOwner, "set_display_power", lambda self, on: False)
     m.manager._settings_exit_fade_out._timeline.setCurrentTime(FADE_OUT_MS)
-    assert _running(m).park_reasons == frozenset() and _running(m).display_power_on is True
+    assert _running(m).park_reasons == frozenset() and _running(m).is_unparked is True
 
 
 def test_edit_entered_during_the_reveal_leaves_no_lane_hidden(frig):

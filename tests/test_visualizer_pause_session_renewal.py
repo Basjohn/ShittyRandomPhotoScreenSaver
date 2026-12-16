@@ -35,10 +35,8 @@ from tests.test_visualizer_owner_engine_worker import _pump
 from tests.test_visualizer_owner_engine_worker_liveness import _record_fades, _stand_in_rig
 from tools.visualizer_replay import owner_worker_gate as gate
 from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
-from widgets.spotify_visualizer.quick_display_visualizer_owner import (
-    PARK_REASON_PAUSED,
-    PARK_REASON_SETTINGS_SESSION,
-)
+from widgets.spotify_visualizer import visualizer_park
+from widgets.spotify_visualizer.visualizer_park import PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, OwedFrame, ParkState
 
 #: The largest step between two presented fades a gentle handover allows (its half is 0.25 s: a frame at 60 Hz moves
 #: it about 0.07; the GUI loop here is slower and coarser, never a whole jump).
@@ -133,7 +131,7 @@ def _handover(fades: list, held_state) -> dict:
 def test_a_pause_ends_the_worker_session_keeps_the_frame_frozen_and_its_end_rebuilds_it_gently(
         qt_app, pcm, monkeypatch, pre_fix):
     if pre_fix:
-        monkeypatch.setattr(owner_module, "SESSION_ENDING_PARK_REASONS", frozenset())    # the warm park of before
+        monkeypatch.setattr(visualizer_park, "SESSION_ENDING_PARK_REASONS", frozenset())    # the warm park of before
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
         _pump(rig, 1.0)
@@ -261,10 +259,10 @@ def test_the_settings_session_park_keeps_the_worker_session(qt_app, pcm):
         stops, configures = _sent(stand_in, "VIS_STOP"), _sent(stand_in, "VIS_CONFIGURE")
         assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
         rig.settle()
-        assert owner._worker is link and not owner._session_ended and not owner.display_power_on
+        assert owner._worker is link and not owner._session_ended and not owner.is_unparked
         assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False)
         rig.settle()
-        assert owner._worker is link and owner.display_power_on
+        assert owner._worker is link and owner.is_unparked
         assert _sent(stand_in, "VIS_STOP") == stops and _sent(stand_in, "VIS_CONFIGURE") == configures
     finally:
         rig.close()
@@ -299,7 +297,7 @@ def test_settings_opened_and_closed_during_a_pause_leaves_it_ended_and_the_pause
 def test_in_process_a_pause_ends_the_engine_session_and_its_end_rebuilds_it_gently(qt_app, pcm, monkeypatch,
                                                                                   pre_fix):
     if pre_fix:
-        monkeypatch.setattr(owner_module, "SESSION_ENDING_PARK_REASONS", frozenset())    # the warm park of before
+        monkeypatch.setattr(visualizer_park, "SESSION_ENDING_PARK_REASONS", frozenset())    # the warm park of before
     rig, owner = _in_process_rig(pcm)
     try:
         _pump(rig, 1.0)
@@ -482,6 +480,33 @@ def test_a_renewal_slow_to_come_back_falls_back_for_its_activation_only(qt_app, 
 
 
 @pytest.mark.qt
+def test_a_renewal_that_cannot_open_its_session_leaves_the_worker_on_for_the_run(qt_app, pcm, monkeypatch):
+    # C8: the renewal's exception path counted as a failure and turned the worker off for the rest of the run.
+    from widgets.spotify_visualizer import engine_worker_link
+
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
+            _pump(rig, 1.0)
+            assert owner.park_state is ParkState.RUNNING
+            assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True) and owner.park_state is ParkState.WARM
+            assert owner.set_park_reason(PARK_REASON_PAUSED, True) and owner.park_state is ParkState.ENDED
+            owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False)
+
+            def refuse(*_args):
+                raise RuntimeError("no helper")
+
+            monkeypatch.setattr(owner, "_open_engine_worker_session", refuse)
+            assert owner.set_park_reason(PARK_REASON_PAUSED, False) and owner.park_state is ParkState.RENEWING
+            _pump(rig, 4.0, until=lambda: owner._mode_transition_phase == "idle")
+        assert owner._worker is None and owner.park_state is ParkState.RUNNING          # in process, revealed
+        assert not engine_worker_link.worker_disabled_for_run()
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
 def test_a_renewal_with_media_stopped_during_the_pause_still_hands_over_gently(qt_app, pcm):
     from widgets.spotify_visualizer import engine_worker_link
 
@@ -541,27 +566,27 @@ def test_the_owed_frame_waits_for_the_music_and_never_for_ever():
     def frame(source, playing=True):
         return SimpleNamespace(source_timestamp=source, playing=playing)
 
-    owed = owner_module._OwedFrame()
+    owed = OwedFrame()
     assert not owed.settled(frame(10.0), 0.0, shown=False)               # the sound counts from its first frame
     assert not owed.settled(frame(10.9), 0.9, shown=True)                # still in the engine's first second
     assert owed.settled(frame(11.3), 1.3, shown=True)
-    assert not owner_module._OwedFrame().settled(frame(30.0), 5.0, shown=True)      # each owed frame counts its own
-    stopped = owner_module._OwedFrame()
+    assert not OwedFrame().settled(frame(30.0), 5.0, shown=True)      # each owed frame counts its own
+    stopped = OwedFrame()
     assert not stopped.settled(frame(None, playing=False), 0.0, shown=False)
     assert stopped.settled(frame(None, playing=False), 0.1, shown=True)  # nothing plays: its resting scene at once
-    silent = owner_module._OwedFrame()
+    silent = OwedFrame()
     assert not silent.settled(frame(None), 1.0, shown=True)
     assert not silent.settled(frame(None), 4.9, shown=True) and silent.settled(frame(None), 5.0, shown=True)
 
 
 def test_the_owed_frame_gives_up_on_a_window_that_draws_nothing_but_not_on_a_slow_one():
-    owed, bound = owner_module._OwedFrame(), owner_module._PREPARED_REVEAL_DEADLINE_S
-    assert not owed.given_up(10.0, 0, False) and not owed.given_up(10.0 + bound - 0.01, 0, False)
-    assert owed.given_up(10.0 + bound, 0, False)                         # nothing drawn, nothing prepared
-    slow = owner_module._OwedFrame()
-    assert not slow.given_up(10.0, 0, False)
-    assert not slow.given_up(19.0, 0, True) and not slow.given_up(20.0, 1, False)    # a cold compile is progress
-    assert slow.given_up(20.0 + bound, 1, False)
+    owed, bound = OwedFrame(), owner_module._PREPARED_REVEAL_DEADLINE_S
+    assert not owed.given_up(10.0, 0, False, bound) and not owed.given_up(10.0 + bound - 0.01, 0, False, bound)
+    assert owed.given_up(10.0 + bound, 0, False, bound)                         # nothing drawn, nothing prepared
+    slow = OwedFrame()
+    assert not slow.given_up(10.0, 0, False, bound)
+    assert not slow.given_up(19.0, 0, True, bound) and not slow.given_up(20.0, 1, False, bound)    # a cold compile is progress
+    assert slow.given_up(20.0 + bound, 1, False, bound)
 
 
 def _paused_with_its_frame(owner) -> bool:
@@ -573,7 +598,7 @@ def _assert_held_in_full(rig, owner) -> None:
     held = owner._worker_recovery["held"]
     assert held is not None and owner._worker_recovery["fade_from"] == pytest.approx(1.0)
     assert rig.phases[-1][1] == pytest.approx(1.0)
-    assert owner._worker is None and not owner.display_power_on
+    assert owner._worker is None and not owner.is_unparked
     frozen = len(rig.published)
     _pump(rig, 0.3)
     assert len(rig.published) == frozen > 0
@@ -633,7 +658,7 @@ def test_a_resume_before_the_owed_frame_leaves_it_running_on_its_session(qt_app,
     try:
         link = owner._worker
         owner.set_park_reason(PARK_REASON_PAUSED, False)
-        assert owner.park_reasons == frozenset() and not owner._park_frame_owed and owner.display_power_on
+        assert owner.park_reasons == frozenset() and not owner._park_frame_owed and owner.is_unparked
         _pump(rig, 0.8)
         assert owner._worker is link and owner._mode_transition_phase == "idle" and len(rig.published) > 3
         assert _sent(stand_in, "VIS_CONFIGURE") == 1 and _sent(stand_in, "VIS_STOP") == 0
@@ -689,7 +714,7 @@ def test_a_display_that_draws_nothing_keeps_no_paused_visualizer_running(qt_app,
     stand_in, rig, owner = _stand_in_rig(pcm, host_state={"paused": True})
     try:
         _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
-        assert _paused_with_its_frame(owner) and owner._worker is None and not owner.display_power_on
+        assert _paused_with_its_frame(owner) and owner._worker is None and not owner.is_unparked
         assert _sent(stand_in, "VIS_STOP") == 1
     finally:
         rig.close()

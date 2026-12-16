@@ -39,7 +39,7 @@ read of 11 Dec (file:line); recheck each before you build on it.
   Play/Pause, `rendering/runtime_input.py:450`).
 - **Several pause owners, not one:**
   - The Visualizer's park reasons are one composed set (`display_power`, `settings_session`, and `covered`, which
-    nothing sets yet) (`widgets/spotify_visualizer/quick_display_visualizer_owner.py:209-215`, `:444-466`).
+    nothing sets yet) (`widgets/spotify_visualizer/visualizer_park.py`).
   - Display power off stops the rotation timer, snaps transitions, parks the Visualizer and stops the clock ticker
     (`engine/screensaver_engine.py:1047-1079`, `rendering/quick/runtime.py:421-438`).
   - `QuickRuntimePhase.PAUSED` covers only a hidden window or a topology loss (`rendering/quick/state.py:30`).
@@ -553,7 +553,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
   - the Visualizer owner's park reasons (`VisualizerHostBinding.apply_paused`; an owner built while paused has its
     reasons before it starts, and parks at its first fully shown frame, `_park_frame_owed`; built while a Settings
     session holds the only pause it starts parked): `settings_session` for the Settings session's pause, `paused` for
-    every other reason. 6B-1, built 14 Dec and awaiting acceptance (`quick_display_visualizer_owner.py`,
+    every other reason. 6B-1, built 14 Dec and awaiting acceptance (`visualizer_park.py`,
     `SESSION_ENDING_PARK_REASONS`):
     - `paused` and `display_power` end the session. The first of them (`_end_session_for_park`) keeps the newest frame
       on screen, frozen (also under a warm park: the Settings session's frame stays shown; nothing while the displays

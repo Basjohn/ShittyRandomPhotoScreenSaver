@@ -340,10 +340,13 @@ older ones. No timer, polling or environment flag.
   destination once (`cancel_current`) and suspends `QuickFramePacer` demand (`power_suspended`, independent of the
   visibility pause, so neither can restart the other's frames); a run admitted while off finishes on its own deadline
   timer without frames;
-- Visualizer: `QuickDisplayVisualizerOwner.set_display_power(False)` parks the sole logical runtime (its thread blocks
-  on an event with no timeout; the call returns once no step is in flight), drops the unread publication and releases
-  the owner's engine reference (the last one stops capture and analysis). The park request lives on the
-  `VisualizerRuntimeController`, so a runtime started while off (activation, restart) starts parked;
+- Visualizer: `QuickDisplayVisualizerOwner.set_display_power(False)` ends the session, as a pause does
+  (`widgets/spotify_visualizer/visualizer_park.py`; `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` decision 2). On
+  the engine worker its stop is sent and the helper exits once no lease is left; in process the logical runtime parks
+  (its thread blocks on an event with no timeout; the call returns once no step is in flight), the engine reference is
+  released and its session ended. The card is presented once more at content fade 0 and no frame is held. The park
+  request lives on the `VisualizerRuntimeController`, so a runtime started while off (activation, restart) starts
+  parked;
 - Clock: `GlobalClockTicker` stops, so no 1 Hz frame of the whole scene (heavy Visualizer included) is rendered;
 - hidden work, the same as under a pause (16 Dec, C4; `PauseState.work_held`): every provider on the widget hosts'
   suspension edge (`QuickSceneController.set_ordinary_widgets_held`), the RSS wallpaper refresh and Media's 30 s
@@ -369,12 +372,16 @@ of that design); the rest
 of the transactional live Settings milestone keeps its place after M4,
 Theme Studio and the post-Concrete-Rain phase.
 
-**On resumes:** the engine reference and capture return, `arm_reentry_fresh_frame_fence` keeps a retained pre-off
-audio frame from being the first reactive result, `rebase_logical_clocks_after_park` resets every logical last-step
-clock (tick state plus each mode state's `rebase_clock()`) so the first resumed step integrates no parked gap while all
-simulation state stays warm, and the runtime resumes on a fresh deadline sequence (the parked interval is not counted as
-skipped deadlines). The clock ticks at once, then every second; rotation restarts from a full interval (a fresh hold,
-never a catch-up). Pure wall-time functions (Auto Rotate pose, shader time) simply read the current time.
+**On resumes:** the Visualizer opens a fresh session, hidden until it publishes a presentable frame and then faded in
+(`_renew_session`); under a pause it shows one frame and parks again. A renewal that fails or is slow falls back in
+process for that activation and is never counted against the worker. In process, and after a Settings session's park
+(the only warm one: its session is kept), the engine reference and capture return, `arm_reentry_fresh_frame_fence` keeps
+a retained pre-off audio frame from being the first reactive result, `rebase_logical_clocks_after_park` resets every
+logical last-step clock (tick state plus each mode state's `rebase_clock()`) so the first resumed step integrates no
+parked gap while all simulation state stays warm, and the runtime resumes on a fresh deadline sequence (the parked
+interval is not counted as skipped deadlines). The clock ticks at once, then every second; rotation restarts from a full
+interval (a fresh hold, never a catch-up). Pure wall-time functions (Auto Rotate pose, shader time) simply read the
+current time.
 
 **Interactions.** A generation built while off (topology rebuild, a Settings rebuild) inherits the state: new units
 suspend their pacer, the Visualizer owner parks before `start`, and `engine.start()` leaves rotation waiting. The

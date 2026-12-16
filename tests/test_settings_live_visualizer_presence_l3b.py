@@ -885,7 +885,7 @@ def test_settings_over_a_pause_closes_with_the_real_visualizer_running(real_owne
     _close(m.rig)
     owner = _running(m)
     assert pause.reasons == frozenset() and owner.park_reasons == frozenset()
-    assert owner.display_power_on and not owner._session_ended and m.rig.stops == []
+    assert owner.is_unparked and not owner._session_ended and m.rig.stops == []
 
 
 def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_a_retired_media_model(real_owner_rig):

@@ -106,7 +106,7 @@ def _styled_owner(manager, mode: str, style: str):
     """``_real_owner`` drawn display-wide in ``style``, its parking state and presentation route recorded."""
     owner = _real_owner(manager, mode)
     owner._park_reasons = frozenset()
-    owner._display_power_on = True
+    owner._unparked = True
     owner._recovery_stage = None
     owner._expanded_display = True
     owner._takeover = None

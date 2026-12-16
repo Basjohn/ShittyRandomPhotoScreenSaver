@@ -343,7 +343,7 @@ def _owner(engine):
     controller.playing = True
     owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
     owner._retired, owner._started, owner._controller = False, True, controller
-    owner._display_power_on, owner._engine_released_for_display_power = True, False
+    owner._unparked, owner._engine_released_for_park = True, False
     # Unbound (no render admission): a session's end holds and reveals nothing, so only the logical side is exercised.
     owner._bound, owner._mode_transition_phase = False, "idle"
     engine.acquire()
@@ -382,7 +382,7 @@ def _park_and_resume(park, unpark, *, ends_session):
         assert state._waiting_for_fresh_engine_frame is True and state._pending_engine_frame_epoch == 77
         assert state._last_update_ts == -1.0                    # rebased while parked
         assert not runtime.park_requested and controller.logical_runtime is runtime
-        assert owner._session_ended is False and owner.display_power_on
+        assert owner._session_ended is False and owner.is_unparked
     finally:
         controller.stop_logical_runtime()
 
@@ -393,7 +393,7 @@ def test_visualizer_off_ends_the_session_and_on_renews_it_fenced_and_rebased():
 
 
 def test_the_settings_session_park_is_warm_released_and_resumed_fenced_and_rebased():
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
+    from widgets.spotify_visualizer.visualizer_park import PARK_REASON_SETTINGS_SESSION
 
     _park_and_resume(lambda owner: owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True),
                      lambda owner: owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False), ends_session=False)

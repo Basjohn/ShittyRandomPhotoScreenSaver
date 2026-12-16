@@ -12,7 +12,7 @@ import pytest
 from core.settings.json_store import JsonSettingsStore
 from core.settings.session_changes import has_runtime_consumer, keys_needing_runtime_rebuild
 from tests.test_display_power import _Engine, _owner
-from widgets.spotify_visualizer.quick_display_visualizer_owner import (
+from widgets.spotify_visualizer.visualizer_park import (
     PARK_REASON_COVERED,
     PARK_REASON_DISPLAY_POWER,
     PARK_REASON_PAUSED,
@@ -25,7 +25,7 @@ REASONS = (PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER, PARK_REASON_COVERED, P
 
 
 def _parked(owner) -> bool:
-    return not owner.display_power_on
+    return not owner.is_unparked
 
 
 def test_the_reasons_are_exactly_the_ruled_ones_and_the_pauses_and_power_end_the_session():
@@ -125,7 +125,7 @@ def test_closing_settings_does_not_resume_displays_that_are_off():
         controller.stop_logical_runtime()
 
 
-def test_display_power_edges_and_the_settings_reason_share_one_set():
+def test_park_edges_and_the_settings_reason_share_one_set():
     engine = _Engine()
     owner, controller = _owner(engine)
     try:

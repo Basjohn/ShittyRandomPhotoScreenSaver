@@ -1395,14 +1395,14 @@ as cadence repair. Shared `QQmlEngine` is component/cache owner, not hidden runt
 `initialize`, retired in `cleanup`), is the only listener for console display power (Windows:
 `GUID_CONSOLE_DISPLAY_STATE`; dimmed counts as on). It is event-driven, coalesces each event-loop turn to its latest
 state and numbers edges by generation. While off: rotation stops, each display runtime snaps an in-flight transition to
-its destination and suspends transition frames, the Visualizer's logical runtime parks (no cadence, warm state) and
-releases capture, and the shared clock ticker stops. Windows stay visible and bound (wake input must reach them), and
-topology stays with the monitor reconciler; a generation built while off starts paused. Hidden work stops as it does
-under a pause (`PauseState.work_held`, one rule for both): every widget provider but Media, the RSS wallpaper refresh
-and Media's reconcile; Media's own events still arrive, and a content change still renders one frame. On: capture is
-re-acquired behind the fresh-frame fence, every logical last-step clock is rebased (no parked gap is integrated), the
-runtime resumes on a fresh deadline sequence, rotation restarts from a full interval, and the hidden work catches up
-once unless a pause still holds it. Detail: `Docs/Architecture/Compositor_Architecture.md` → Display power.
+its destination and suspends transition frames, the Visualizer's session ends as under a pause (no cadence, capture or
+helper process; its card is hidden, so the return has nothing to cut), and the shared clock ticker stops. Windows stay
+visible and bound (wake input must reach them), and topology stays with the monitor reconciler; a generation built while
+off starts paused. Hidden work stops as it does under a pause (`PauseState.work_held`, one rule for both): every widget
+provider but Media, the RSS wallpaper refresh and Media's reconcile; Media's own events still arrive, and a content
+change still renders one frame. On: the Visualizer opens a fresh session and fades in (under a pause it shows one frame,
+then parks), rotation restarts from a full interval, and the hidden work catches up once unless a pause still holds it.
+Detail: `Docs/Architecture/Compositor_Architecture.md` → Display power.
 
 **Worker processes die with their parent (R-91, R-284).** `daemon=True` reaps a multiprocessing child only on the
 parent's normal exit; after a crash or a kill every worker must notice by itself. The one watch is

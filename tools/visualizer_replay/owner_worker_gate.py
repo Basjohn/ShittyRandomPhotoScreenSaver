@@ -493,7 +493,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
     from core.visualizer_engine.recorded_capture import CaptureHistoryStream
     from widgets.spotify_visualizer import engine_worker_link, extruded_bubble_drift_log
     from widgets.spotify_visualizer.feature_replay import REPLAY_SEED
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import PARK_REASON_SETTINGS_SESSION
+    from widgets.spotify_visualizer.visualizer_park import PARK_REASON_SETTINGS_SESSION
 
     clock = [0.0]
     first = next(value for kind, value in script if kind == "input")

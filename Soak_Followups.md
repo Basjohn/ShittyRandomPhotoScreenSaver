@@ -172,8 +172,6 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
 - [ ] **The frame-trace report's publish-to-wake latency is wrong across Visualizer renewals (side defect, 14 Dec).**
   `tools/frame_trace_report.py` gave a 167 s median on `logse3bf67a3ac.zip` because each renewed session restarts
   its revisions at 1; pairing per session found no unmatched wake, duplicate publish or backwards timestamp.
-- [ ] **A Settings park is logged as `[SPOTIFY_VIS][DISPLAY_POWER] Visualizer parked/resumed` (side defect, 14 Dec).**
-  The tag names the display power owner for the Settings session's park.
 
 ## 7. The second soak (14 Dec)
 
@@ -249,8 +247,7 @@ paused.
   (`test_qtquick_visualizer_roundtrip_lifetime.py::test_visualizer_custom_transfer_retargets_same_owner_publication`
   fails after `test_qtquick_runtime_reality.py` or `test_qtquick_custom_layout_owner.py` with a deleted `QScreen`; it
   passes alone and passed with R-290's code). Step 3's notes, for the audit and the operator:
-  - Display power off during a user pause keeps the frame held at the pause (it stays on screen anyway) and fades it out
-    at the return; display power off alone holds nothing and the return reveals from hidden.
+  - Displays off hold nothing, under a pause too (corrected 16 Dec): the return reveals from hidden.
   - Mode and preset requests are refused while paused (the recovery phase).
   - An owner built paused on the worker (a Settings close during a user pause) configures a session and stops it at
     once: one helper start spent. Not yet measured.
@@ -484,17 +481,7 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
      new device ends it. One ABI step, through GitHub.
   3. Route: hold once the pause's last frame is drawn (`_end_session_for_park`), forget the sent resources, and fade the
      held card by the composite at the renewal. A layout or size change under the pause goes through the owed frame
-     (`_OwedFrame`, decision 2).
+     (`OwedFrame`, decision 2).
   Proof: held pixels identical before and after the release, on both APIs in the hidden host; then row 8 again.
-- [ ] **C8. A pause is built on the crash-recovery path.** `_end_session_for_park` and `_renew_session` reuse the failed
-  worker's phases, deadline and fallback, and they contradict themselves: a renewal "never" turns the worker off for the
-  run, yet its exception path calls `_fall_back_in_process` with `count_for_run=True`. Fix now: `count_for_run=False`.
-  Then give the pause its own named states beside the recovery's, in their own module (the owner is 3,496 lines), and
-  rename `_display_power_on`, which means "not parked for any reason"; the park log tag (section 6) goes with it. Tests:
-  a renewal that throws leaves the worker on for the next one; the existing renewal tests unchanged.
-- [ ] **C12. The owner docs describe the old warm resume.** `Spec.md` (Displays off), `Docs/Contracts.md`,
-  `Docs/Architecture/Compositor_Architecture.md` (Display power), `Docs/Guardrails/Visualizer_Presentation.md` section
-  13 and section 7's note that displays off during a pause keeps the held frame. Each is corrected with the C box that
-  changes it; this box closes when none is left.
 - [ ] **Audit B (Sonnet High): every box since Audit A**, R-291's change and the folder buttons (R-02, 16 Dec), then one
       frozen Diagnostic build through GitHub for the operator.
