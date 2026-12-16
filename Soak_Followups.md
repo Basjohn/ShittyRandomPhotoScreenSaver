@@ -158,20 +158,12 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   as well as the newest, so the active start of a long run survives rotation (the soak kept only the last 5.6 h of
   each).
 
-- [ ] **Test runs write into the live `logs/` folder (side defect, 14 Dec).** The hang watchdog's file
-  (`core/diagnostics/hang_watchdog.py`, `get_log_dir()`) and the runner's `pytest_collection_preflight.log`
-  (`tests/run_chunked.py`) land beside the product's logs: three `replacement_to_reveal:settings:generation=1` headers
-  at 22:37:41 and the preflight log came from a related test run into the operator's live run and its evidence zip
-  (`logse3bf67a3ac.zip`). Tests take their own log folder.
 - [ ] **The reactivity store refuses Bubble since `db7f8c9de` (proof tool only, found 16 Dec).** The opt-in Glow
   Brightness gave Bubble a second native program, which `VARIANT_ENUMERATORS` (`tools/visualizer_replay/
   reactivity_store.py`) does not list, so two tests of `tests/test_reactivity_store.py` are red and a Bubble capture is
   refused. The saver is not affected. Fix: enumerate the two programs through the production selector, add the edge
   `:bubble_particle_glow_brightness=4` and its sentinel on an admitted window where the glow is drawn, then capture that
   sentinel's L and P (Vulkan). The test's "one program" comment and its example of an unlisted mode change with it.
-- [ ] **The frame-trace report's publish-to-wake latency is wrong across Visualizer renewals (side defect, 14 Dec).**
-  `tools/frame_trace_report.py` gave a 167 s median on `logse3bf67a3ac.zip` because each renewed session restarts
-  its revisions at 1; pairing per session found no unmatched wake, duplicate publish or backwards timestamp.
 
 ## 7. The second soak (14 Dec)
 
@@ -443,6 +435,8 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | 6 | C7 | `displays:off`, `displays:on`, `grab` every 0.1 s for 3 s; the same under `pause:on`, then `pause:off` | the card empty, then a fade in; never an old frame that vanishes |
 | 7 | C10 | `displays:off`, the loss, `displays:on` | the rebuild in the dark, no pause there; none after the return if the TV is back within 15 s |
 | 8 | C3 | the base command with `--usage`, per mode: 60 s playing, then `pause:on` for 120 s; again with the Visualizer off | private bytes and VRAM of the two paused stretches: their difference is what a release could free |
+| 9 | all | `pause:on`, `displays:off`, `displays:on`, `pause:off`, a `grab` after each | PAUSED stands over a full card after the wake, then both leave together |
+| 10 | C9 | the real displays asleep by Windows' own timeout with the idle trigger due, woken by the mouse | no PAUSED: Windows counts the waking input before it says the displays are on (expected, not seen) |
 
 | The operator's issue | Fixed by |
 | --- | --- |
@@ -451,11 +445,6 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | O3a: a display loss ends the frozen saver on black | fixed 16 Dec (R-292) |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **Audit A (Sonnet High): every box above**, C1's change (`Docs/Contracts.md`, a monitor SRPSS is not shown on),
-      R-292, C2's owed frame and C4's one rule for hidden work (decision 2), C5's wake guard and shield (decision 17),
-      C6's takeover by Settings and held lift (decisions 11 and 13), C7's hidden frame (decision 2), the operator's
-      three issues reproduced the way they were reported, the related set, then a hidden D1 run of pause, dark, wake and
-      resume.
 - [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
   the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
   about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).
@@ -483,5 +472,5 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
      held card by the composite at the renewal. A layout or size change under the pause goes through the owed frame
      (`OwedFrame`, decision 2).
   Proof: held pixels identical before and after the release, on both APIs in the hidden host; then row 8 again.
-- [ ] **Audit B (Sonnet High): every box since Audit A**, R-291's change and the folder buttons (R-02, 16 Dec), then one
-      frozen Diagnostic build through GitHub for the operator.
+- [ ] **Audit B (Sonnet High): every box since Audit A** (16 Dec, `fd89ff881^..6e05d2a48`: no defect), R-291's change
+      and the folder buttons (R-02, 16 Dec), then one frozen Diagnostic build through GitHub for the operator.
