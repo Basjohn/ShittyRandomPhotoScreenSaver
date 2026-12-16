@@ -675,6 +675,12 @@ Item {
             enabled: displayScene.pausedShieldUp
             acceptedButtons: Qt.AllButtons
             onWheel: wheel => { wheel.accepted = true }
+            // Nor does hover: a card beneath would glow and offer glyphs that take no click. Nothing reads it.
+            HoverHandler {
+                objectName: "pausedShieldHover"
+                enabled: displayScene.pausedShieldUp
+                blocking: true
+            }
         }
 
         // The Motion Trail (decision 15): fading, blurred copies of the label and border, each a fixed path distance

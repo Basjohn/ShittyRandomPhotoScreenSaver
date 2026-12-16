@@ -171,6 +171,10 @@ def click_scene(qt_app):
               "        onPressed: displayScene.below += 1\n        onDoubleClicked: displayScene.below += 1\n"
               "        onWheel: displayScene.below += 1\n    }\n"
               "    TapHandler { onTapped: displayScene.below += 1 }                            // and one by handler\n"
+              "    readonly property bool hoverBelow: cardHover.hovered || glyphArea.containsMouse\n"
+              "    Item {\n        anchors.fill: parent                                   // a card: PAUSED's sibling, as in the scene\n"
+              "        HoverHandler { id: cardHover }\n"
+              "        MouseArea { id: glyphArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }\n    }\n"
               "    Item {\n        id: settingsPausedOverlay\n        anchors.fill: parent\n"
               "        enabled: displayScene.pausedClickResumes || displayScene.pausedShieldUp\n"
               + _shield_text() +
@@ -216,6 +220,26 @@ def test_a_click_on_paused_emits_the_resume_and_goes_no_further(click_scene):
     assert (root.property("resumes"), root.property("below")) == (1, 0)
     _click(window, 20, 20)                                           # off PAUSED: the dim has it
     assert (root.property("resumes"), root.property("below")) == (1, 0)
+
+
+def test_no_card_beneath_paused_is_hovered_and_paused_itself_still_is(click_scene, qt_app):
+    """16 Dec, in a real run: a card under PAUSED lit up and revealed its glyphs, none of which took a click."""
+    from PySide6.QtCore import QObject, QPoint
+    from PySide6.QtTest import QTest
+
+    window, root = click_scene
+    paused = root.findChild(QObject, "pausedResumeHover")
+    QTest.mouseMove(window, QPoint(20, 20))                          # over the dim
+    qt_app.processEvents()
+    assert root.property("hoverBelow") is False and paused.property("hovered") is False
+    QTest.mouseMove(window, QPoint(180, 130))                        # over PAUSED
+    qt_app.processEvents()
+    assert root.property("hoverBelow") is False and paused.property("hovered") is True
+    root.setProperty("pausedShieldUp", False)                        # the control: the pause is over
+    root.setProperty("pausedClickResumes", False)
+    QTest.mouseMove(window, QPoint(22, 22))
+    qt_app.processEvents()
+    assert root.property("hoverBelow") is True
 
 
 def _everything(window, x, y):

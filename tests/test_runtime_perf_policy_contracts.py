@@ -384,6 +384,7 @@ def test_cursor_halo_uses_native_cursor_and_cached_semantic_input():
     # The scene's HoverHandlers never read a pointer position, so the pointer never dirties the scene (only a hover edge
     # can change anything):
     # - PAUSED's resume hover (decision 17): a native cursor shape, enabled only while a click resumes, with no id.
+    # - The shield's hover (decision 17): blocks the widgets' hover beneath PAUSED, up with the shield, with no id.
     # - The overlay glyphs' corner reveal (Pause_Controls_and_Hidden_Work decision 7): read for its hover edge only.
     import re
 
@@ -391,7 +392,10 @@ def test_cursor_halo_uses_native_cursor_and_cached_semantic_input():
         re.search(r'objectName: "(\w+)"', body).group(1): body
         for body in re.findall(r"HoverHandler \{(.*?)\n\s*\}", display_scene, re.S)
     }
-    assert set(hovers) == {"pausedResumeHover", "overlayControlsHover"}
+    assert set(hovers) == {"pausedResumeHover", "pausedShieldHover", "overlayControlsHover"}
+    shield_hover = hovers["pausedShieldHover"]
+    assert "enabled: displayScene.pausedShieldUp" in shield_hover and "blocking: true" in shield_hover
+    assert set(re.findall(r"^\s*(\w+):", shield_hover, re.M)) == {"objectName", "enabled", "blocking"}
     paused_hover = hovers["pausedResumeHover"]
     assert "enabled: displayScene.pausedClickResumes" in paused_hover
     assert set(re.findall(r"^\s*(\w+):", paused_hover, re.M)) == {"objectName", "enabled", "cursorShape"}

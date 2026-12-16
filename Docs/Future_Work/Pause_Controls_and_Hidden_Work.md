@@ -438,10 +438,12 @@ frame-time jitter never flips it. The frames between return at once. A working t
       dim takes every left and middle click, double click and wheel meant for a widget beneath. What lies above it keeps
       working: the PAUSED box, the corner glyphs and the context menu (a right click still opens it). The window's own
       gestures stand down too: middle click on a link, the camera drag and pan, the Alt gestures, the click glow, the
-      double click's next image. It ends with the pause itself, not with the dim's fade. Exit on Click is untouched. As
-      built: `QuickSceneController.set_paused_shield` (from `DisplayManager`, and for a display built while paused) arms
-      `pausedShield` (a MouseArea over the dim, under the box) and the window (`QuickDisplayWindow`), which then hands
-      the event to Qt Quick alone, so the stacking order decides.
+      double click's next image. Hover stops there too (16 Dec, seen in a real run: a card under PAUSED lit up and
+      offered glyphs that took no click): the shield's `pausedShieldHover` blocks every hover beneath it, so no card
+      glows, reveals glyphs or changes the cursor. It ends with the pause itself, not with the dim's fade. Exit on Click
+      is untouched. As built: `QuickSceneController.set_paused_shield` (from `DisplayManager`, and for a display built
+      while paused) arms `pausedShield` (a MouseArea over the dim, under the box) and the window (`QuickDisplayWindow`),
+      which then hands the event to Qt Quick alone, so the stacking order decides.
     - Where a click reaches it: only where clicks reach the scene at all, in interaction mode or with Ctrl held, under
       the widgets' gate (admission open, not exiting, no context menu open; the scene controller's
       `apply_input_state`). Elsewhere a click exits the saver as it always did: PAUSED is no exception to Exit on Click.
