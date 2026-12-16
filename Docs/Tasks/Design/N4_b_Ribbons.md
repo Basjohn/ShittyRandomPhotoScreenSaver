@@ -25,6 +25,7 @@ when exposing the strip to Smoke Signals, Shadow Theatre or Rain-Slick Floor.
 - [ ] In `waveform_check.py`, exercise history wrap, one through multiple ribbons, repeated knots, steep turns,
   reversed travel and the camera-facing width variant. Compare centre, edges and reflected positions. Shift one
   continuous index as a control for attachment errors. Inspect near-end joins and silhouette motion.
+  `waveform_check.py` holds only the `item` round now, so these scenes are new harness work.
 - [ ] Compare packet bytes and pass timings. No second history, per-frame CPU readback or independently
   reconstructed strip. Verify the base picture and floor stay unchanged with new consumers disabled.
 

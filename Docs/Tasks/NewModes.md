@@ -41,7 +41,7 @@ focused brief.
 
 - A heavy viscous molten body in a real concrete chamber; must never read as Neon Lake (`shockwave_grid`) water.
 - Brief and hard gates H01-H14: `Docs/Future_Work/Melt_Pool.md` (mock in
-  `references/Reactive_Liquid_Audio_Melt_Pool_Concept_and_Architecture.zip`).
+  `references/Reactive_Liquid_Audio_Melt_Pool_Concept_Needs-Vulkan_Update.zip`).
 - Uses S3D-3 (chamber), S3D-4 (surface field), S3D-5 (reflections), S3D-2 (droplets).
 - **First new post-flip Vulkan-native Visualizer and preferred first production N6.7 consumer.** Its H01-H14 art,
   behaviour, camera, audio and acceptance contracts remain binding, but the implementation need not reproduce a

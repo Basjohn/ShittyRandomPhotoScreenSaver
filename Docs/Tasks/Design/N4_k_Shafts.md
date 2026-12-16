@@ -15,9 +15,11 @@ source models. It also carries the Blue Vault and Crescent Gap compositions, inc
 
 [Blue Vault concept](Mockups.md#extruded-bubble-studies) · [Crescent Gap](Mockups.md#crescent-gap)
 
-Both modes have native passes. `rendering/native/shockwave_grid_program.py` resolves a scene shaft source
-and filters half-size levels. `rendering/native/extruded_bubble_program.py` marches at half resolution and
-blurs before the backdrop. Preserve both physical source models.
+Both modes have native passes. `rendering/native/shockwave_grid_program.py` resolves a scene shaft source and filters
+half-size levels. `rendering/native/extruded_bubble_program.py` marches at half resolution and blurs before the
+backdrop. Preserve both physical source models. Checked 16 Dec: neither shaft pass takes an occluder or a depth input,
+so shafts interrupted by kelp are new work in EB's pass. Kelp needs no factoring into one owner, only EB's shaft stage
+cost recorded before it changes.
 
 - [ ] Capture asymmetric source and receiver frames in each mode. Compare target sizing, content versus
   allocation, clamping, pass order, light coordinates, resolve and blending. Trace the original shared

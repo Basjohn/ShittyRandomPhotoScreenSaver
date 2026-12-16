@@ -31,9 +31,9 @@ irradiance from up to 96 sources. Preserve squared radius, integrated RGB flux a
 - [ ] Add stable drifting colony identities to EB's scene, using [N4.c](N4_c_Populations.md) only if justified.
   Couple local emission to [actual bubble shading](N4_g_Optics.md). Treat reflection and transmission separately
   from diffuse irradiance. Test near versus far shells, moving highlights and energy under overlapping clusters.
-- [ ] Expose grouping, placement, movement, colour, radius, falloff, receiver and quality controls plus
-  independent sustained phrase travel and selected transient pulses with recovery. Reject scene-wide exposure
-  or stationary overlay light. Require [Studio, motion and performance review](README.md#shared-proof-for-primitive-sheets).
+- [ ] Expose grouping, placement, movement, colour, radius, falloff, receiver and quality controls plus independent
+  sustained phrase travel and selected transient pulses with recovery. Reject scene-wide exposure or stationary overlay
+  light. Require [Studio, motion and performance review](README.md#shared-proof-for-primitive-sheets).
 
 ## [Abyssal Lanterns lighting study](Plates/Abyssal_Lanterns.jpg)
 

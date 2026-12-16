@@ -20,10 +20,9 @@ Disintegrate and Volumetric Dissolve. `native/core/src/mesh_buffers.cpp` supplie
 `mode_content.cpp` refuses an unavailable indirect draw. Keep that refusal. The historical cull comparison
 belongs in the harness, without introducing a production fallback.
 
-- [ ] Run `compute_pass_check.py --rounds indirect` on both APIs, recording DrawIndirect and DrawIndirectMulti.
-  Hide support, require a specific refusal and no indirect pixels, then restore it. Confirm command count
-  and order against a CPU reference at zero, sparse, full and non-workgroup-aligned populations.
-- [ ] Check for existing same-count cost evidence. If missing, compare compacted indirect to maximum draw
+- [ ] The refusal control is proved on both APIs with validation (`native_core/n3_3/20261122_abi41_indirect`). Left:
+  command count and order against a CPU reference at zero, sparse, full and non-workgroup-aligned populations.
+- [ ] No same-count cost evidence exists: compare compacted indirect to maximum draw
   with vertex culling at one fixed population (playbook E11's million sprites). Use the same seed and visible
   set. Require equal pixels and record scan, scatter, draw and total cost. Do not infer this from direct equality alone.
 - [ ] For Rainfall Echo or optional lanterns, expose the count/scan/scatter recipe only where pool size pays

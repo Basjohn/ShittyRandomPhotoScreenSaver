@@ -14,7 +14,8 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
 
 ## Scope and status
 
-[Rain-Slick Floor concept](Mockups.md#rain-slick-floor) · [Probe Room](Mockups.md#extruded-bubble-studies) · [Shoreline](Mockups.md#neon-lake-studies)
+[Rain-Slick Floor concept](Mockups.md#rain-slick-floor) · [Probe Room](Mockups.md#extruded-bubble-studies) ·
+[Shoreline](Mockups.md#neon-lake-studies)
 
 **Reuse** Waveform's mipped mirror in `rendering/quick/visualizer/native_route.py::waveform_program`,
 `rendering/quick/scene3d/waveform_plan.py::floor_values` and EB's six-face probe in
@@ -23,7 +24,8 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
 
 - [ ] Close missing evidence first. Sweep a coloured strip across the plane, clip the wrong half and check
   reversed winding, grazing angles, receiver UV from the main clip position and Y orientation. Resize across
-  allocation boundaries, refuse an invalid target and ensure no stale mirror survives. Use `waveform_check.py`.
+  allocation boundaries, refuse an invalid target and ensure no stale mirror survives.
+  `waveform_check.py` holds only the `item` round now, so these scenes are new harness work.
 - [ ] For probe changes, run `eb_core_check.py --rounds probe` on both backends. Read every face and mip,
   check seam rays, swapped faces and a deliberately wrong roughness chain. Keep cone prefiltering for cubes.
 - [ ] Add an optional floor-space wet mask and continuous film, roughness and normal terms at the receiver.

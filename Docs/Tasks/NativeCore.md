@@ -88,8 +88,8 @@ global order.
 #### N0. Decisions, contracts and proofs (design and harness only; can start now)
 
 - [ ] N0.4's remainder (D5.5 points 2 and 5): the worker's tick calls `widgets/spotify_visualizer/framed_view_camera.py`
-  (today only its test calls it) and publishes the finished camera in the mode's native schema; the renderer stops
-  building one.
+  (today Waveform's native value owner calls it, `implementations/waveform_ribbon.py`) and publishes the finished camera
+  in the mode's native schema; the renderer stops building one.
   - [ ] D5.5's test "one owner": no perspective or tangent construction in the native sources or schemas (negative
     control: `tan(fov / 2)` added to a core file).
   - [ ] D5.5's test "resize edge": the packet carries the extent its camera was built for; a frame whose stamp
@@ -223,7 +223,7 @@ global order.
   - [ ] M3's draw-side form: one render pass reading a storage buffer two ways (as `storage` and as `instance_from` or
     `indirect`, in one draw or two draws of a run) is admitted, and QRhi keeps one access a resource a pass. Refuse it
     at admission with the reason (or split the run), proved under validation with shader accesses on.
-- [ ] N3.4 Transparency and post-processing (D17): source/proof complete; remaining investigation is non-blocking
+- N3.4 Transparency and post-processing (D17): source/proof complete; remaining investigation is non-blocking
   (operator, 16 Nov). Consumers retain their own parity, lifecycle and measured-cost requirements.
   - At Qt upgrades, recheck the private QRhi outside-pass `beginExternal`/`endExternal` contract against Qt source.
 - [ ] N3.6 Lifetime: lazy creation on first use, release at retirement and at a mode switch, device loss rebuilt

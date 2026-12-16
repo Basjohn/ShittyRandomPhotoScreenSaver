@@ -106,7 +106,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   - [ ] Side notes found before the port, not gates: NVIDIA reports `uTerrainDelta` active in programs that never
     read it (probe `uTerrainOrigin`); the cost probe miscounts aliases; far land at 6x shows a faint checker before
     any paint.
-  - [ ] Orbit-save residuals, recorded and not chased (feeds section 1's steps 7 and 8): the store writer's
+  - [ ] Orbit-save residuals, recorded and not chased (feeds step 8): the store writer's
     `json.dumps` holds the GIL about 6 ms after any settings write; while a Settings dialog is open a view write
     reaches its handler once per changed key (up to 6, about 2 ms each). Evidence
     `extruded_spectrum/orbit_save/20261129_after_*`.

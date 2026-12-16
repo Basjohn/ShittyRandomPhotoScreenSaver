@@ -20,6 +20,11 @@ the first consumers.
 **Harness first**, independent of any mode. Follow [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21).
 Sphere silhouettes and tile shadows remain [N4.l](N4_l_Grid_and_Shadows.md). Keep rejected Extruded cast shadows off.
 
+Checked 16 Dec: a scene target already carries a D32F depth a pass can sample, with the core's nearest resolve. Missing
+in the core: a depth-only target (a target needs 1 to 4 colour attachments) and a comparison sampler. The light's
+frustum fit, bias and softening are new too. Sphere's and Exploding Tiles' silhouette shadows cannot be reused for leaf
+shadows.
+
 - [ ] Trace `rendering/native/mode.py` target, sampler and pass declarations through
   `native/core/src/mode_schema.cpp`, `mode_content.cpp` and `scene_targets.cpp`. Add the smallest missing
   depth-only D32F target and single linear compare sampler support. Prove one-texel compare direction and

@@ -2,7 +2,7 @@
 
 Non-critical improvements noticed during work, kept here so they are not forgotten.
 
-The operator marks each one. Accepted entries move to `Current_Plan.md` as boxes (item 9, the QoL round) and leave
+The operator marks each one. Accepted entries move to `Docs/Tasks/QoL.md` as boxes and leave
 this file; rejected entries are deleted. Newest at the bottom.
 
 Each entry is its own short block, so it reads cleanly when word-wrapped:

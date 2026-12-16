@@ -1,6 +1,7 @@
 # Rendering primitives and shared services (catalogue)
 
-Written 12 Nov 2026 from `Current_Plan.md` item 8b (cited below by item and box name, never by line), the decisions
+Written 12 Nov 2026 from the plan's former item 8b (its open parts now live in `Docs/Tasks/NativeCore.md`,
+`Docs/Tasks/NativeModes.md` and `Docs/Tasks/Design/`), the decisions
 document `Docs/Future_Work/Native_Core_P3_Decisions.md` ("Decisions"), `Docs/Reference/Scene3D_Resources.md`
 ("Resources"), `Docs/Reference/Transitions.md` ("Lessons" = its section "3D foundation lessons", line 149) and the code.
 Anything not checked against code or a document is marked **unverified**. This file is the catalogue and the "what is it
@@ -120,8 +121,8 @@ Step by step:
 | N2.1 to N2.8 | N2 services and Spectrum built; remaining work and rehearsals in the N2 boxes | host adapter, frame driver, packet reader, composite, timer, rehearsal path |
 | N2b: N4.a, N3.8 jobs, N5.7a/b/c | N4.a (D13), N5.7a and N5.7b (D7) built and proved 14 Nov; N3.8 jobs built (section 4); N5.7c leftovers open | fullscreen pass, job service, background layer, backdrop pyramid |
 | N3.1 to N3.9 | N3.1 to N3.3 proved (D14 to D16); N3.4 audited/proved, remaining investigation non-blocking (D17); N3.6, N3.7 and N3.9 open; there is no N3.5 in the plan (numbering skips from N3.4 to N3.6) | targets, meshes, compute, post stages, lifetime, orientation, display move |
-| N4.b to N4.m | open (the N4 boxes) | ported with first consumer, or on the primitives track |
-| N6.1 to N6.6 | open (the N6 boxes) | never built, native only |
+| N4.b to N4.m | built: N4.b, N4.c, N4.f1, N4.g, N4.i, N4.l and the parts their modes use of N4.d, N4.e, N4.j, N4.k; open: N4.f2, N4.h, N4.m and the extensions in `Docs/Tasks/Design/` | ported with first consumer, or on the primitives track |
+| N6.1 to N6.8 | open (`Docs/Tasks/Design/`); N6.2 has its retained-scene harness (12 Dec) | native only |
 
 ## 3. Existing primitives (Python OpenGL renderer today)
 
@@ -220,7 +221,7 @@ directly); Exploding Tiles also measured with it (`Scene3D_Resources.md:323-325`
 transitions", N4.i's box), N5.2d. Notes: it was the first compute consumer because it removed passes (Scene3D_Resources
 "Compute seam", tile max: -14 GL calls per frame with motion blur, byte-identical output); the barrier order is tested,
 not pixels (NVIDIA hid a missing barrier, Lessons line 232-233); a target needing tiles over about 10,000 px high is a
-loud error. Native status: decided, not built (N4.i). Port rules and proof:
+loud error. Native status: built (N5.2d). Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e5).
 
 <a id="e6"></a>
@@ -229,7 +230,7 @@ loud error. Native status: decided, not built (N4.i). Port rules and proof:
 filtered into fading light lines laid under the pieces. Consumers: Block Spins, Crumble, Exploding Tiles, Glass
 Shatter, Pixel Accretion. Test: `test_scene3d_trails.py`. Native: **N4.i**. Notes: a ghost decides from its own motion
 whether to draw (Lessons line 190-192).
-Native status: decided, not built (N4.i). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e5).
+Native status: built (N5.2d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e5).
 
 <a id="e7"></a>
 ### E7. Photo and backdrop environments
@@ -241,7 +242,7 @@ Exploding Tiles, Glass Shatter, Jigsaw, Membrane, Page Curl, Volumetric Dissolve
 `BackdropEnvironment`: Extruded Spectrum, Sphere. Native: **N4.j**; N5.2c, N5.3.
 Notes: look up a reflection by the reflected ray, never by screen position (Lessons line 193-195); named construction
 allocates the complete mip chain; allocation or copy failure invalidates the cache identity.
-Native status: not built (N4.j); no decided design beyond the plan's box.
+Native status: built for the transitions, Extruded Spectrum and Sphere (N5.2f, N5.3).
 
 <a id="e8"></a>
 ### E8. Stream ring (persistently mapped)
@@ -394,7 +395,7 @@ caustics, Snell's window and medium absorption. Consumers: Extruded Bubble (`ext
 Bubble)"). No class stated. Notes: rough transmission and dispersion were evaluated and recorded unnecessary for the
 target (`Scene3D_Resources.md:511`); `scene3d_spheres.py:197` assumes OpenGL's -1..1 depth and is an open side defect
 (`Current_Plan.md` item 8b, N1.4's remainder); the vertex-stage variant compiles out the `fwidth` coverage overload
-because strict compilers reject derivatives in a vertex shader. Native status: not built (N4.g).
+because strict compilers reject derivatives in a vertex shader. Native status: built with Extruded Bubble (N5.6).
 
 <a id="e19"></a>
 ### E19. Defocus layer
@@ -415,7 +416,8 @@ downsample and two 16-tap radial gathers (256 effective taps). Consumer: Neon La
 (shafts). Native: **N4.k, high potential, "ported with Extruded Bubble, then used by Neon Lake"** (N4.k's box): Extruded
 Bubble has its **own second implementation** of shafts that the item merges onto one owner. Notes: the shaft source
 downsample reads `sampler2DMS` (an N1.8 resolve-first use, `Current_Plan.md` item 8b, N1.8's box). Native status:
-decided, not built (N4.k). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
+built in Extruded Bubble and Neon Lake, one pass each; a shared owner and an
+occluder input are not (N4.k). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
 
 <a id="e21"></a>
 ### E21. Shadows (planar and directional silhouettes)
@@ -438,7 +440,7 @@ proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e21).
 `gl_programs/scene3d.py`. A bendable grid surface drawn around an effect's displacement. Consumers: Membrane, Page
 Curl; Neon Lake draws its own lattice from `scene3d_grid_vertices`. Test: `test_scene3d_grid.py`. Native: **N4.l**
 ("the bendable grid (Membrane, Page Curl)"); N4.e's heightfield mesh is "the grid a dynamic surface field will share".
-Native status: not built (N4.l).
+Native status: built (N5.2e): Membrane and Page Curl.
 
 <a id="e23"></a>
 ### E23. Shared particle pass
@@ -446,8 +448,8 @@ Native status: not built (N4.l).
 soft-sprite pass added as light, depth untouched, with the per-tier budget. Consumers: Exploding Tiles' sparks;
 `RibbonBurstRenderer` (E12) draws Waveform's event sparks through it. Native: part of N4.l (Exploding Tiles' particles)
 and of N3.2 (instanced quads in place of `gl_PointSize`). Notes: point sprites are a restructured draw, not a missing
-feature (Decisions D5.6 row 11). Native status: built as instanced quads (D15 point 5); the pass itself is N4.l, not
-built. First product consumer of the instanced quads: Bubble (N5.1), its ambient points and hero-circle mask as two
+feature (Decisions D5.6 row 11). Native status: built as instanced quads (D15 point 5); no separate shared pass exists
+(N4.l). First product consumer of the instanced quads: Bubble (N5.1), its ambient points and hero-circle mask as two
 instance streams from its record (`native_route.bubble_program`); the second: the Oscilloscope's beam, one instanced
 quad a segment over a storage stream of the traces' points (`native_route.oscilloscope_program`; D12 "As built:
 Oscilloscope"). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e2).
@@ -463,8 +465,8 @@ basin; the grid a dynamic surface field shares). No class stated. Notes: no shar
 cache; the volume is "not a shadow map or a fluid simulation" and may miss thin ridges between taps
 (`Scene3D_Resources.md:118-123`); Neon Lake's driver memory at its first draw (about +280 MB committed) is unattributed
 (`Current_Plan.md` item 8b, P2 remainders, a P2 remainder). Native status: partly built: the R32F/RGBA32F float item
-texture (ABI 48, N5.5); vertex-stage sampling and the basin mesh come with Neon Lake's port. Port rules and proof:
-[playbook](../Guides/Native_Port_Playbook.md#pb-e24).
+texture (ABI 48, N5.5); vertex-stage sampling and the basin mesh ship with Neon Lake; sharing the grid is N4.e. Port
+rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e24).
 
 <a id="e25"></a>
 ### E25. Soft-light array
@@ -496,8 +498,8 @@ and driver (R-180: Neon Lake's basin ~6 s cold, ~30 ms loaded). Store in `<LOCAL
 bounded to 64 MB. Test: `tests/test_gl_program_cache.py`. Native: replaced by Qt's pipeline cache and `qsb` bakes (D5.6
 row 5); N3.6 owns warm-up. Notes: the conventions buffer registry here is keyed by the native context pointer
 (`gl_resources.py:147-196`, R-198, `Docs/Historical_Bugs/R-198_*.md`); see contradiction list in section 7 for the plan
-box that still shows it open. Native status: replaced by Qt's pipeline cache; warm-up N3.6 decided, not built. Port
-rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e1).
+box that still shows it open. Native status: replaced by Qt's pipeline cache; the warm-up class is built (N3.6, ABI 59).
+Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e1).
 
 <a id="e28"></a>
 ### E28. Backdrop pyramid (card surface materials)
@@ -548,7 +550,7 @@ the product module holds today.
 | **Conventions include** `srpss_conventions.glsl` (N0.3) | `rendering/gl_programs/conventions.py`; Decisions line 1358-1371 | built in Python (N1.4: OpenGL values make it an identity); the three backend scenes proved 12 Nov (Vulkan, OpenGL, D3D11, D3D12; Metal on the Watchlist) | the only place a shader learns a backend convention: `fragPixel/fragTexel/fragUv`, `ndcToUv/uvToNdc`, `viewDepthFromDepthTexture`; `SrpssConventions` block at binding 17, written once per context |
 | **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py`; `scene3d/uniforms.py` `PassBlocks` | built, converting group by group; `LEGACY_GL_ONLY` was 16 after D4 (N1.6's box) | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched so OpenGL pixels are identical (`tools/conventions_identity.py`) |
 | **Shader readiness ratchet** | `tests/test_vulkan_shader_readiness.py`; `qsb` bakes | active; "discovers compute sources and bakes every target" (N1.6's box) | no non-bakeable shader can be added silently |
-| **Pipeline and warm-up policy** (N3.6) | N3.6's box | decided; unbuilt | every state combination is a pre-built pipeline warmed gradually; `VK_EXT_device_fault` logged once |
+| **Pipeline and warm-up policy** (N3.6) | `pipeline_prime.cpp`, `gl_warm.cpp` | the warm-up class is built (ABI 59) | every state combination is a pre-built pipeline warmed gradually; `VK_EXT_device_fault` logged once |
 | **Rehearsal path** (D10, N2.7) | D10 "As built"; the N2.7 leftovers box | built 13-14 Nov (`rendering/quick/bootstrap.py`, `--graphics-backend=vulkan`; reveal on the first presented frame; Settings greys unported modes); N2.8's lead runs on Display 1 | a diagnostic switch for Vulkan on Display 1 before the flip; unported modes not offered |
 | **Framed camera** (D5.5, N0.4) | `core/settings/framed_camera.py`; Decisions line 1466+ | decided; the worker publishes the finished camera, built with N5.4 then N5.6 (N0.4's remainder box) | one camera for every framed 3D mode (section 7) |
 
@@ -571,7 +573,7 @@ query helpers (`rendering/quick/gl_query.py`, raw getters for CPU-cheap reads; L
 | S3D-6 | N4.h | shared shadows |
 | S3D-7 | N4.f1, N4.f2 | reduced-resolution volumes; its smoke is N6.3, its lightning N6.6 |
 
-### Six approved real-mode demonstrations (23 Nov 2026, artistic use AFTER native/Studio flip)
+### Six approved real-mode demonstrations (23 Nov 2026; the native and Studio flip is done)
 
 These six are an **approved eventual integration backlog**, not candidate-only or immediate pre-flip requirements.
 Original-mode ports, Studio N5.8 and NF finish first; independent high-potential primitive harnesses can proceed on the
@@ -586,7 +588,7 @@ direction" below. No new mode renderer, camera, clock, audio analysis lane or ba
 
 | Approved demonstration | Host mode | Primary shared primitives | What becomes possible |
 |---|---|---|---|
-| **Kelp Cathedral** | Extruded Bubble | N6.7 mesh shaders where useful; N6.2, N4.h | Rooted underwater curved stalks and attached independently lagging leaves with depth, lighting and phrase-responsive current/flutter. Optional Vulkan-only kelp is permitted; original EB remains OpenGL-capable. |
+| **Kelp Cathedral** | Extruded Bubble | N6.2, N4.h, N4.k; N6.7 mesh shaders only where useful | Rooted underwater curved stalks and attached independently lagging leaves with depth, lighting and phrase-responsive current/flutter. Optional Vulkan-only kelp is permitted; original EB remains OpenGL-capable. |
 | **Smoke Signals** | Waveform Ribbon | N6.3, N4.f2 | Real 3D smoke emitted by moving ribbons, advected and dissipated with musical phrases and transients, preserving source history. |
 | **Rainfall Echo** | Neon Lake (`shockwave_grid`) | N6.1, N4.d, optional N4.c | Music-driven local water impacts, interfering physical ripples and reflection-normal response without replacing the accepted basin. |
 | **Shadow Theatre** | Waveform Ribbon | N4.h | True shadow-casting ribbons and stable soft floor contact, driven principally by the existing reactive geometry. |
@@ -676,31 +678,26 @@ proof of reactivity. Operator signs off live music response and editable authore
 
 **The seven demonstrations**
 
-**1. Extruded Bubble: Kelp Cathedral (N6.7 mesh shaders if valuable, N6.2 geometry, N4.h shadows,
-existing N4.k shafts).** Use the operator-selected [Kelp Cathedral original](Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png)
-as the primary composition and fidelity target. Keep the dark rooted shelves, translucent blade edges, open
-turquoise water, surface caustics, refracted foliage and bubbles at multiple depths. Canopy Cut isolates
-directional shadows only. Build a genuine small underwater kelp habitat in the same scene coordinate
-frame as the bubbles: individually rooted and tapered curved stalks with physically attached
-fronds, coherent variation in height, spacing, branching, shape, leaf size, curl, translucency,
-surface normals, light interception and real depth/occlusion. Spatial composition should
-leave clear routes for the bubbles instead of turning the entire view into a green curtain;
-near and distant kelp should separate naturally as the framed camera moves. Stalk bases
-resist displacement while tips sweep; fronds inherit host-stalk velocity and attachment,
-lag with their own bending/recoil and gradually settle. Water current varies continuously
-across the environment rather than all stalks performing an identical sine-wave dance.
-Reactivity: distinct mappings for slow background current, sustained phrase-driven bending
-and bounded phrase/onset flourishes in tip speed/leaf flutter; quiet scene remains alive,
-peaks have headroom and recovery retains inertia. Never detach leaves, tunnel stalks
-through bubbles without depth, billboard them to the camera, reset old stalks on a hit,
-or conflate their motion with newly spawned bubbles only. Studio: enable, habitat coverage,
-root zones, stalk count/spacing, height, thickness/taper, curvature/stiffness, frond
-density/size/curl, tint/material/transmission, optional shadow/shaft influence and
-orientation; current direction/base speed, sustained bend quiet-to-peak range, onset
-influence, leaf flutter/lag, response attack/relax, spatial coherence and turbulence
-limit. Segments, draw dispatch and shadow participation are bounded by quality.
-**Mesh-shader kelp is a genuine optional Vulkan-only feature if that fidelity warrants
-it; the existing accepted EB remains untouched on OpenGL.**
+**1. Extruded Bubble: Kelp Cathedral (N6.7 mesh shaders if valuable, N6.2 geometry, N4.h shadows, existing N4.k
+shafts).** Use the operator-selected [Kelp Cathedral original](Extruded_Bubble/Targets/Originals/Kelp_Cathedral.png) as
+the primary composition and fidelity target. Keep the dark rooted shelves, translucent blade edges, open turquoise
+water, surface caustics, refracted foliage and bubbles at multiple depths. Canopy Cut isolates directional shadows only.
+Build a genuine small underwater kelp habitat in the same scene coordinate frame as the bubbles: individually rooted and
+tapered curved stalks with physically attached fronds, coherent variation in height, spacing, branching, shape, leaf
+size, curl, translucency, surface normals, light interception and real depth/occlusion. Spatial composition should leave
+clear routes for the bubbles instead of turning the entire view into a green curtain; near and distant kelp should
+separate naturally as the framed camera moves. Stalk bases resist displacement while tips sweep; fronds inherit
+host-stalk velocity and attachment, lag with their own bending/recoil and gradually settle. Water current varies
+continuously across the environment rather than all stalks performing an identical sine-wave dance. Reactivity: distinct
+mappings for slow background current, sustained phrase-driven bending and bounded phrase/onset flourishes in tip
+speed/leaf flutter; quiet scene remains alive, peaks have headroom and recovery retains inertia. Never detach leaves,
+tunnel stalks through bubbles without depth, billboard them to the camera, reset old stalks on a hit, or conflate their
+motion with newly spawned bubbles only. Studio: enable, habitat coverage, root zones, stalk count/spacing, height,
+thickness/taper, curvature/stiffness, frond density/size/curl, tint/material/transmission, optional shadow/shaft
+influence and orientation; current direction/base speed, sustained bend quiet-to-peak range, onset influence, leaf
+flutter/lag, response attack/relax, spatial coherence and turbulence limit. Segments, draw dispatch and shadow
+participation are bounded by quality. **Mesh-shader kelp is a genuine optional Vulkan-only feature if that fidelity
+warrants it; the existing accepted EB remains untouched on OpenGL.**
 
 **2. Waveform Ribbon: Smoke Signals (N6.3 advected smoke, N4.f2 reduced-res volumes).**
 Real volumetric smoke emerges from art-directable sources ON the moving ribbons
@@ -843,11 +840,11 @@ orbitable and travelable direction it feels like a true scene without gaps, neve
 the default view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills
 from each.
 - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
-  [Existing EB ice mock](../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png) (local, outside Git). Seen from
-  under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly frozen,
-  rime and frost crystals grown over one side of the shell (the large foreground bubble heavily, small ones barely);
-  flat faceted ice chunks drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust and
-  microbubbles. The research names which parts are compositions (EB's shafts and stream, N4.d refraction, N6.1's
+  [Existing EB ice mock](../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png) (local, outside Git). Seen
+  from under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly
+  frozen, rime and frost crystals grown over one side of the shell (the large foreground bubble heavily, small ones
+  barely); flat faceted ice chunks drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust
+  and microbubbles. The research names which parts are compositions (EB's shafts and stream, N4.d refraction, N6.1's
   surface for the sheet) and which need new primitives (the frost growth on a shell, the faceted chunk), more than one
   if needed.
 - **Every effect customizable (operator, 8 Dec)**, spec-declared in `visualizer_mode_settings.py` like EB's other

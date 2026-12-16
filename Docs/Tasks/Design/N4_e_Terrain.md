@@ -23,11 +23,12 @@ Separate first-entry preparation in the optimisation plan from the grid reuse ne
   mirrored passes. Preserve the current linear terrain sampler's format requirements. For a new discrete
   field use a supported R16F/R32F format, vertex-stage visibility and explicit texelFetch. Prove compute-write
   to vertex-read ordering on both APIs before sharing a grid.
-- [ ] Use `float_texture_check.py` plus a synthetic ramp, corner spike and cross-tile brush stroke. Check
+- [ ] Add a synthetic ramp, corner spike and cross-tile brush stroke to `float_texture_check.py` (it has none). Check
   refinement boundaries, normals, edges, reflections and shoreline from above and grazing poses. Reverse an
   axis or omit the delta to show the check fails. Reject unsupported formats before drawing.
 - [ ] Measure cold construction, retained bytes, uploads and steady draw cost. A camera orbit must not recreate
-  unchanged terrain. Keep authored terrain independent of mutable water state. Apply [shared proof](README.md#shared-proof-for-primitive-sheets).
+  unchanged terrain. Keep authored terrain independent of mutable water state. Apply [shared
+  proof](README.md#shared-proof-for-primitive-sheets).
 
 ## [Contour Map · bottom](Plates/Lake_Studies.jpg)
 
