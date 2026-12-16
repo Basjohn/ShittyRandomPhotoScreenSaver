@@ -6,11 +6,13 @@ where the browser cannot be opened by the current process.
 """
 from __future__ import annotations
 
+import ctypes
 import os
 import webbrowser
+from pathlib import Path
 
 from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from core import platform_paths
 from core.build_profile import is_diagnostic_build
@@ -30,6 +32,8 @@ SIGN_IN_NEEDS_USER_DESKTOP = (
     "Connect from Settings on your desktop."
 )
 LINK_OPENS_AFTER_SAVER = "The page opens once the screen saver closes."
+FOLDER_COPIED = "The folder's path is copied. Paste it into File Explorer once the screen saver closes."
+FOLDER_NEEDS_USER_DESKTOP = "Open this folder in File Explorer once the screen saver closes."
 
 
 def on_secure_desktop() -> bool:
@@ -53,6 +57,38 @@ def _runs_on_user_desktop() -> bool:
 
     return not platform_paths.IS_WINDOWS or (
         bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop())
+
+
+def _wake_helper(source: str) -> bool:
+    """Ask the installed interactive-only task to start the helper on the user's desktop."""
+    if is_diagnostic_build():
+        # ``ensure_helper_runtime`` starts nothing in this build, which has no helper of its own; the installed task is
+        # still the only safe way to the user's desktop. That module is built into the helper: an edit there replaces
+        # the helper's executable, so this case lives here.
+        return bool(reddit_helper_runtime._run_helper_scheduled_task(source=f"scr_url_handoff_{source}"))
+    return bool(reddit_helper_runtime.ensure_helper_runtime(
+        source=f"scr_url_handoff_{source}", owner_pid=None, idle_exit_seconds=60, allow_system=True))
+
+
+def open_folder(folder: Path | str) -> str:
+    """Show *folder* in the file manager, or return what to tell the user instead ("" when it was opened).
+
+    Explorer started from a secure desktop opens there unseen and outlives the saver (R-02), so nothing is started:
+    the path goes to the clipboard, which the window station's desktops share."""
+    path = str(folder)
+    if not on_secure_desktop():
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+            logger.warning("[URL-LAUNCH] The file manager rejected a folder")
+        return ""
+    logger.info("[URL-LAUNCH] Folder not opened on a secure desktop; its path is copied")
+    try:
+        QGuiApplication.clipboard().setText(path)
+        # Qt hands the text over only when it is pasted; the saver is gone by then.
+        copied = ctypes.windll.ole32.OleFlushClipboard() == 0
+    except Exception:
+        logger.warning("[URL-LAUNCH] Folder path could not be copied", exc_info=True)
+        copied = False
+    return f"{FOLDER_COPIED if copied else FOLDER_NEEDS_USER_DESKTOP}\n\n{path}"
 
 
 def open_steam_target(
@@ -160,13 +196,7 @@ def open_url(
                     # never let helper heartbeat/readiness leak back into saver
                     # teardown. The helper waits for this saver/session boundary
                     # before opening the browser on the user's desktop.
-                    woke = bool(reddit_helper_runtime.ensure_helper_runtime(
-                        source=f"scr_url_handoff_{source}",
-                        owner_pid=None,
-                        idle_exit_seconds=60,
-                        allow_system=True,
-                    ))
-                    if not woke:
+                    if not _wake_helper(source):
                         logger.warning(
                             "[URL-LAUNCH] URL queued; scheduled helper wake was not confirmed "
                             "source=%s (handoff remains durable)", source,

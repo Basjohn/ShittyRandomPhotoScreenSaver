@@ -32,11 +32,15 @@ def test_on_a_secure_desktop_every_build_hands_every_link_to_the_helper(monkeypa
                         "Console" if name == "SESSIONNAME" else default)
     with patch.object(launcher.reddit_helper_bridge, "is_bridge_available", return_value=True), \
          patch.object(launcher.reddit_helper_bridge, "enqueue_url", return_value=True) as queued, \
-         patch.object(launcher.reddit_helper_runtime, "ensure_helper_runtime", return_value=True), \
+         patch.object(launcher.reddit_helper_runtime, "ensure_helper_runtime", return_value=True) as ensured, \
+         patch.object(launcher.reddit_helper_runtime, "_run_helper_scheduled_task", return_value=True) as task, \
          patch.object(launcher.QDesktopServices, "openUrl", return_value=True) as native, \
          patch.object(launcher.webbrowser, "open") as browser:
         assert launcher.open_url("https://example.com", prefer_direct=prefer_direct, source="x") is True
         queued.assert_called_once_with("https://example.com", source="scr_click_x")      # it waits for the saver's exit
+        # The Diagnostic build has no helper of its own (``ensure_helper_runtime`` starts nothing there): the installed
+        # task is woken directly.
+        assert (task.call_count, ensured.call_count) == ((1, 0) if build == "diagnostic" else (0, 1))
         native.assert_not_called()
         browser.assert_not_called()
 
@@ -45,6 +49,37 @@ def test_on_a_secure_desktop_every_build_hands_every_link_to_the_helper(monkeypa
         assert launcher.open_url("https://example.com", prefer_direct=True, source="x") is True
         native.assert_called_once()
         assert queued.call_count == 1
+
+
+@pytest.mark.parametrize("copies", [True, False])
+def test_a_folder_starts_nothing_on_a_secure_desktop_and_its_path_is_copied(monkeypatch, tmp_path, copies) -> None:
+    """Explorer started there shows the folder unseen and outlives the saver (R-02, measured 16 Dec)."""
+    from core.windows import secure_url_launcher as launcher
+
+    clipboard, flushed = [], []
+
+    class _Clipboard:
+        def setText(self, text):
+            clipboard.append(text)
+
+    monkeypatch.setattr(launcher.QGuiApplication, "clipboard", staticmethod(_Clipboard))      # never the user's own
+
+    class _Ole:
+        def OleFlushClipboard(self):
+            flushed.append(len(clipboard))
+            return 0 if copies else -1
+
+    monkeypatch.setattr(launcher.ctypes, "windll", type("_Dlls", (), {"ole32": _Ole()}), raising=False)
+    with patch.object(launcher.QDesktopServices, "openUrl", return_value=True) as native:
+        assert launcher.open_folder(tmp_path) == ""                                         # the user's desktop
+        assert (native.call_count, clipboard) == (1, [])
+        assert native.call_args.args[0].toLocalFile() == tmp_path.as_posix()
+
+        monkeypatch.setattr(launcher, "is_interactive_user_desktop", lambda: False)
+        said = launcher.open_folder(tmp_path)
+        assert native.call_count == 1
+    assert (clipboard, flushed) == ([str(tmp_path)], [1])                                   # kept past the saver's end
+    assert said == f"{launcher.FOLDER_COPIED if copies else launcher.FOLDER_NEEDS_USER_DESKTOP}\n\n{tmp_path}"
 
 
 @patch("core.windows.secure_url_launcher.reddit_helper_runtime.ensure_helper_runtime", return_value=True)

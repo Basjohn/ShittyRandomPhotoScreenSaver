@@ -289,26 +289,6 @@ class TestRedditHelperRuntime:
 
         assert runtime.ensure_helper_runtime(source="diagnostic") is False
 
-    def test_a_diagnostic_builds_secure_desktop_link_wakes_the_installed_task_only(self, monkeypatch):
-        from core.windows import reddit_helper_runtime as runtime
-
-        monkeypatch.setattr(runtime.os, "name", "nt")
-        monkeypatch.setattr(runtime, "is_diagnostic_build", lambda: True)
-        monkeypatch.setattr(runtime, "is_dashboard_build", lambda: False)
-        monkeypatch.setattr(runtime, "_running_as_system", lambda: False)
-        monkeypatch.setattr(runtime.reddit_helper_bridge, "is_bridge_available", lambda: True)
-        monkeypatch.setattr(runtime, "is_helper_healthy", lambda: False)
-        monkeypatch.setattr(runtime, "reap_stale_helper", lambda: False)
-        monkeypatch.setattr(runtime, "_recent_launch_attempt", lambda: False)
-        monkeypatch.setattr(runtime, "_record_launch_attempt", lambda **_kw: None)
-        monkeypatch.setattr(runtime, "_log_helper_event", lambda *_a, **_kw: None)
-        monkeypatch.setattr(runtime, "_launch_helper", lambda *_a: (_ for _ in ()).throw(AssertionError("own helper")))
-        woken = []
-        monkeypatch.setattr(runtime, "_run_helper_scheduled_task", lambda *, source: woken.append(source) or True)
-
-        assert runtime.ensure_helper_runtime(source="scr_url_handoff_gmail", allow_system=True) is True
-        assert woken == ["scr_url_handoff_gmail"]
-
     def test_ensure_helper_runtime_reaps_stale_helper_and_relaunches(self, tmp_path, monkeypatch):
         from core.windows import reddit_helper_runtime as runtime
 

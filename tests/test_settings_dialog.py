@@ -9,6 +9,7 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import Shiboken
 import ui.settings_dialog as settings_dialog_module
+from core.windows import secure_url_launcher
 from ui.settings_dialog import SettingsDialog, CustomTitleBar, TabButton
 from core.settings.settings_manager import SettingsManager
 from core.settings.capability_activation import set_widget_family_activated
@@ -745,11 +746,8 @@ def test_open_logs_folder_uses_resolved_log_dir(
     log_dir = tmp_path / "runtime_logs"
 
     monkeypatch.setattr(settings_dialog_module, "get_log_dir", lambda: log_dir)
-    monkeypatch.setattr(
-        settings_dialog_module.QDesktopServices,
-        "openUrl",
-        lambda url: opened.append(url) or True,
-    )
+    monkeypatch.setattr(secure_url_launcher, "on_secure_desktop", lambda: False)
+    monkeypatch.setattr(secure_url_launcher.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
 
     dialog._open_logs_folder()
 
@@ -758,17 +756,28 @@ def test_open_logs_folder_uses_resolved_log_dir(
     assert log_dir.exists()
 
 
+def test_a_folder_button_on_a_secure_desktop_says_where_the_folder_is(
+    qapp, settings_manager, animation_manager, tmp_path, monkeypatch
+):
+    dialog = SettingsDialog(settings_manager, animation_manager)
+    said = []
+    monkeypatch.setattr(settings_dialog_module, "get_log_dir", lambda: tmp_path)
+    monkeypatch.setattr(secure_url_launcher, "open_folder", lambda folder: f"copied {folder}")
+    monkeypatch.setattr(settings_dialog_module.StyledPopup, "show_info", lambda *args, **_kw: said.append(args[1:]))
+
+    dialog._open_logs_folder()
+
+    assert said == [("Open Folder", f"copied {tmp_path}")]
+
+
 def test_open_settings_folder_uses_public_settings_dir(
     qapp, settings_manager, animation_manager, monkeypatch
 ):
     dialog = SettingsDialog(settings_manager, animation_manager)
     opened = []
 
-    monkeypatch.setattr(
-        settings_dialog_module.QDesktopServices,
-        "openUrl",
-        lambda url: opened.append(url) or True,
-    )
+    monkeypatch.setattr(secure_url_launcher, "on_secure_desktop", lambda: False)
+    monkeypatch.setattr(secure_url_launcher.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
 
     dialog._open_settings_folder()
 

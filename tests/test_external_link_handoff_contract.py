@@ -128,7 +128,7 @@ def test_settings_opens_web_pages_only_through_the_launcher() -> None:
     for path in [*(ROOT / "ui").rglob("*.py"), *(ROOT / "core" / "gmail").rglob("*.py")]:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if "webbrowser.open" in line or "os.startfile(" in line or (
-                    "QDesktopServices.openUrl(" in line and "QUrl.fromLocalFile(" not in line):
+                    "QDesktopServices.openUrl(" in line):
                 offenders.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
     assert offenders == []
 

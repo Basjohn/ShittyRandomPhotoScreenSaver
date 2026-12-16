@@ -419,12 +419,10 @@ def _on_gmail_authorize_clicked(tab: WidgetsTab) -> None:
 
 
 def _continue_gmail_authorize(tab: WidgetsTab, backend, mgr) -> None:
-    from core.windows.secure_url_launcher import SIGN_IN_NEEDS_USER_DESKTOP, on_secure_desktop, open_url
+    from core.windows.secure_url_launcher import (
+        SIGN_IN_NEEDS_USER_DESKTOP, on_secure_desktop, open_folder, open_url)
 
     if not mgr.client_id:
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-
         app_data = backend.app_data_path
         popup = StyledPopup(
             tab,
@@ -448,7 +446,9 @@ def _continue_gmail_authorize(tab: WidgetsTab, backend, mgr) -> None:
         if result == "console":
             open_url("https://console.cloud.google.com/apis/credentials", prefer_direct=True, source="gmail_settings")
         elif result == "folder":
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(app_data)))
+            message = open_folder(app_data)
+            if message:
+                StyledPopup.show_info(tab, "Open Folder", message)
         elif result == "retry":
             _on_gmail_authorize_clicked(tab)
         else:

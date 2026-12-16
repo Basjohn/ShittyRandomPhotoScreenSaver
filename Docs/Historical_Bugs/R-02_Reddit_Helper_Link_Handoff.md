@@ -91,8 +91,11 @@
   anything there either: it only left its Explorer behind. So a route that passes there is shown to reach the user's
   desktop and no more. Why a process left on the saver's desktop ended in a black screen was never established, here or
   in a web search (16 Dec); what is known is which routes did it (above) and that the helper's does not. So on a secure
-  desktop the folder buttons start nothing and copy the path (`Soak_Followups.md` O4); asking the user's Explorer stays
-  unused, and the helper is not extended to folders (operator, 16 Dec: it "works and is fragile").
+  desktop Settings' folder buttons start nothing and copy the path (`secure_url_launcher.open_folder`, fixed 16 Dec). Qt
+  alone loses that text when the saver is ended; with `OleFlushClipboard` it was still there for a process on another
+  desktop of the same window station (measured in a window station of its own, so no one's clipboard was touched);
+  asking the user's Explorer stays unused, and the helper is not extended to folders (operator, 16 Dec: it "works and is
+  fragile").
 
 ## Record Provenance
 

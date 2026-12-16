@@ -542,8 +542,7 @@ def ensure_helper_runtime(
     desktop instead of as a saver-owned child process. Direct process launch is
     retained only for non-SYSTEM/dev contexts.
     """
-    if is_diagnostic_build() and not str(source).strip().lower().startswith("scr_url_handoff_"):
-        # It starts no helper of its own; a link clicked on a secure desktop still wakes the installed task.
+    if is_diagnostic_build():
         logger.debug(
             "[REDDIT-HELPER] Skipping helper bootstrap in diagnostic build (%s)",
             source,

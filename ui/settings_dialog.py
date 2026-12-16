@@ -18,8 +18,8 @@ from PySide6.QtWidgets import (
     QFileDialog, QMenu, QScrollArea, QStyle, QStyleOptionButton,
     QStylePainter,
 )
-from PySide6.QtCore import Qt, QPoint, QRect, QRectF, Signal, QUrl, QEvent, QPointF
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QGuiApplication, QPainterPath, QDesktopServices
+from PySide6.QtCore import Qt, QPoint, QRect, QRectF, Signal, QEvent, QPointF
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QGuiApplication, QPainterPath
 
 from core.logging.logger import get_log_dir, get_logger, is_perf_metrics_enabled
 from core.build_profile import is_diagnostic_build
@@ -2635,13 +2635,20 @@ class SettingsDialog(QDialog):
             }}
         """
     
+    def _open_folder(self, folder: Path) -> None:
+        from core.windows.secure_url_launcher import open_folder
+
+        message = open_folder(folder)
+        if message:
+            StyledPopup.show_info(self, "Open Folder", message)
+
     def _open_logs_folder(self) -> None:
         """Open the logs folder in file explorer."""
         try:
             logs_path = get_log_dir()
             if not logs_path.exists():
                 logs_path.mkdir(parents=True, exist_ok=True)
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(logs_path)))
+            self._open_folder(logs_path)
         except Exception:
             logger.debug("Failed to open logs folder", exc_info=True)
     
@@ -2651,7 +2658,7 @@ class SettingsDialog(QDialog):
             settings_path = self._settings.get_settings_dir()
             if not settings_path.exists():
                 settings_path.mkdir(parents=True, exist_ok=True)
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(settings_path)))
+            self._open_folder(settings_path)
         except Exception:
             logger.debug("Failed to open settings folder", exc_info=True)
 

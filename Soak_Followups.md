@@ -410,20 +410,6 @@ displays off and monitor changes are three mechanisms that do not know of each o
 | O3a: a display loss ends the frozen saver on black | its own box, after C1, which only makes it rarer |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **O4. Settings' folder buttons start Explorer on the saver's own desktop.** First, because it is small. "Open Logs
-  Folder", "Open Settings Folder" and Gmail's "Open App Data" call Qt's `openUrl`. Measured 16 Dec from a private
-  desktop: Windows starts a second `explorer.exe` on the saver's desktop, shows the folder there unseen, answers
-  success, and that Explorer outlives the saver, the kind of leftover R-02 names. Fix, on a secure desktop only: start
-  nothing, copy the folder's path and show it with "Copied: paste it into Explorer once the screen saver closes".
-  Everywhere else the buttons stay as they are. **The Reddit helper is not touched** (operator, 16 Dec: "reddit helper
-  works and is fragile"; "don't fuck with the parts that aren't broken unless there is a clear flaw and no historical
-  bug proving it as optimal"). Considered and dropped the same day: the helper opening folders (a new unsigned
-  executable with file handling, for a button hardly ever pressed there), and asking the user's Explorer while the saver
-  runs (R-02). With it, as its first commit: `e26460581` edited `core/windows/reddit_helper_runtime.py`, which is built
-  into the helper, so the next build would make a new helper for nothing. That file goes back to what it was, and the
-  Diagnostic build's wake moves to the saver's side (`secure_url_launcher.py`). Tests: no process started on a secure
-  desktop; the path still on the clipboard after the saver's process is ended (private desktop); the user's desktop
-  unchanged; the helper's build fingerprint as before `e26460581`.
 - [ ] **C1. Any monitor change rebuilds the whole saver.** `_screen_signature_part` covers every screen, its index and
   which one is primary, so a monitor SRPSS is not shown on tears the shown one down. It contradicts decision 19 ("a
   different display does nothing"). Overnight run: the MSI returned at 09:17:24, 27 s after a resume, and the TV's saver
@@ -521,5 +507,5 @@ displays off and monitor changes are three mechanisms that do not know of each o
   `Docs/Architecture/Compositor_Architecture.md` (Display power), `Docs/Guardrails/Visualizer_Presentation.md` section
   13 and section 7's note that displays off during a pause keeps the held frame. Each is corrected with the C box that
   changes it; this box closes when none is left.
-- [ ] **Audit B (Sonnet High): every box since Audit A**, and R-291's change, then one frozen Diagnostic build through
-      GitHub for the operator.
+- [ ] **Audit B (Sonnet High): every box since Audit A**, R-291's change and the folder buttons (R-02, 16 Dec), then one
+      frozen Diagnostic build through GitHub for the operator.

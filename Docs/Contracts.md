@@ -154,9 +154,11 @@ teardown.** A missing/unwritable queue fails closed without falling through to Q
 Dashboard, the Diagnostic build and Settings links keep their separate direct route, except on a secure desktop: there
 every build and every link takes this hand-off. `secure_url_launcher.on_secure_desktop()` decides by the thread's
 desktop name, since `SESSIONNAME` can read `Console` there, and an unknown desktop counts as secure. Settings opens web
-pages only through `open_url`. The two sign-ins that must return to SRPSS's local callback page (Steam ID, Gmail OAuth)
-say so there instead of starting, because the hand-off opens the browser only after this process has gone. Gmail
-authorization requested from the saver routes to interactive Settings rather than starting OAuth on the saver desktop.
+pages only through `open_url` and folders only through `open_folder`, which starts nothing on a secure desktop: it
+copies the path and says so, since an Explorer started there opens unseen and outlives the saver (R-02). The two
+sign-ins that must return to SRPSS's local callback page (Steam ID, Gmail OAuth) say so there instead of starting,
+because the hand-off opens the browser only after this process has gone. Gmail authorization requested from the saver
+routes to interactive Settings rather than starting OAuth on the saver desktop.
 
 The existing user-desktop helper consumes only admitted queue work, waits for the session ticket to clear **and**, for
 `scr_click_` or Winlogon/Services URL entries with a known sender PID, for that saver process to exit before calling
