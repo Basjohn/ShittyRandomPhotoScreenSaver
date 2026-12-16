@@ -282,7 +282,7 @@ def _body(source: str, signature: str) -> str:
 #: The hidden host's lost path, in Qt's threaded loop's order: Qt Quick's target and scene graph go while the old QRhi
 #: lives (the invalidation's slot gives the new device), then Qt's QRhi, then the lost device, then Qt's QRhi again.
 RECOVER_ORDER = ("target.reset();", "control->invalidate();", "resetRhi(", "lostDevice->destroy()",
-                 "control->initialize()", "createColorTarget(")
+                 "initializeControl()", "createColorTarget(")
 
 
 def recover_order_problems(body: str) -> list[str]:
@@ -341,7 +341,7 @@ def pending_problems(body: str) -> list[str]:
     """Audit 11 M2: a replacement that could not be made leaves recover() before Qt's QRhi is made again (the lost
     device is never handed to Qt), and the next frame's recover() retries it."""
     problems = []
-    pending, initialize = body.find("if (replacementPending) {"), body.find("control->initialize()")
+    pending, initialize = body.find("if (replacementPending) {"), body.find("initializeControl()")
     if pending < 0 or initialize < 0 or pending > initialize or "return false;" not in body[pending:initialize]:
         problems.append("Qt's QRhi is made again on a device that could not be replaced")
     retry = re.search(r"\} else \{(.*?)\n        \}", body, re.S)

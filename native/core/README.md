@@ -8,7 +8,8 @@ build selection; current host and composite proof lives here.
   default source); never on this machine. `build.cmd` is the workflow's one CMake invocation.
 - `src/`: the C++ module. `abi.h` holds the ABI that `rendering/native/loader.py` speaks (`EXPECTED_ABI`).
   - `host_adapter.*`: the host adapter (D5.1): the Qt Quick window host and the hidden host (a render control on the
-    core's own render thread) behind one interface.
+    core's own render thread) behind one interface. The hidden host's OpenGL fallback window is made on the GUI
+    thread and lent to the render control: a thread of ours never owns a Qt window (R-293).
   - `frame_driver.*`: the frame driver (D5.2), connected in C++ to each window's `beforeRendering` with a direct
     connection; it records the core's work for the frame there and releases on the render thread.
   - `conventions.*`: N0.3's decided conventions (F1 to F3): the upload correction of a core-owned target, the matrix
