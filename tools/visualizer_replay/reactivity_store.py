@@ -379,6 +379,9 @@ SENTINELS: dict[str, tuple[Sentinel, ...]] = {
         Sentinel('es_smooth1_translucent_reflection1_ghost0', ':es_smooth1_translucent_reflection1_ghost0', ("human_heavy1", "es_branch"), ("L", "P")),
         Sentinel('es_smooth1_translucent_reflection1_ghost1', ':es_smooth1_translucent_reflection1_ghost1', ("human_heavy1", "es_branch"), ("L", "P")),
     ),
+    "bubble": (
+        Sentinel("glow_brightness", ":bubble_particle_glow_brightness=4", ("human_heavy1", "bubble_branch"), ("L", "P")),
+    ),
     "oscilloscope": (
         Sentinel("glow_off", ":osc_glow=0", ("nightsolong_acousticsoft1", "osc_glow_off"), ("L", "P")),
     ),
@@ -517,6 +520,26 @@ def _eb_variant_of_configuration(configuration) -> tuple:
     snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
     variant_of, _build = GENERIC_MODE_PROGRAM_VARIANTS['extruded_bubble']
     return variant_of(snapshot)
+
+
+def _bubble_variants() -> dict[bool | None, str]:
+    return {None: 'Glow Brightness at 1', True: 'Glow Brightness above 1'}
+
+
+def _bubble_variant_of_configuration(configuration) -> bool | None:
+    """The program the production selector picks for the presentation parameters this configuration resolves to."""
+    from types import SimpleNamespace
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+    from widgets.spotify_visualizer import config_applier
+    from widgets.spotify_visualizer.render_state import BubbleFrame, freeze_render_fields
+    from tools.visualizer_replay.reactivity_settings import projected_presentation
+
+    try:
+        parameters = config_applier.spec_mode_parameters(projected_presentation(configuration), 'bubble')
+    except AttributeError as error:
+        raise Refused('bubble: incomplete presentation parameter projection') from error
+    snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=BubbleFrame(parameters=freeze_render_fields(parameters))))
+    return GENERIC_MODE_PROGRAM_VARIANTS['bubble'][0](snapshot)
 
 
 def _osc_variants() -> dict[bool, str]:
@@ -683,6 +706,7 @@ def _waveform_variant_of_configuration(configuration) -> tuple:
 #: proof that a native pass drew; material admission still requires observed draw controls. A mode without an entry
 #: is not enumerated: ``uncovered_variants`` fails closed for it.
 VARIANT_ENUMERATORS = {
+    "bubble": (_bubble_variants, _bubble_variant_of_configuration),
     "extruded_bubble": (_eb_variants, _eb_variant_of_configuration),
     "oscilloscope": (_osc_variants, _osc_variant_of_configuration),
     "extruded_spectrum": (_es_material_variants, _es_variant_of_configuration),

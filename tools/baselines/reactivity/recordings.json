@@ -354,6 +354,19 @@
           },
           "selection": "Lead admission 1 Dec 2026, Fast_Reactivity_Baselines.md18.6: missing High program tuple sentinels. Original prefix[0,32), selected[20,32), actual independently expanded4K/DPR1.5/default owner. All21 missing tuples drew32prefix inputs and hashed12selected with teardown; selected base eligibility29/ghost eligibility>=25 as relevant. Receipt20261201_es_branch_controls/coverage_receipt.json. Shader-entry eligibility and native readback, not isolated visible pass contribution or wallpaper crossfade. Never reselect at compare time."
         },
+        "bubble_branch": {
+          "start_input": 20,
+          "length": 12,
+          "start_s": 0.221527,
+          "end_s": 0.341416,
+          "modes": {
+            "bubble": [
+              "L",
+              "P"
+            ]
+          },
+          "selection": "Lead admission 16 Dec 2026, Fast_Reactivity_Baselines.md 18.10: the Glow Brightness program (db7f8c9de), missing from the set. Original prefix [0,32), selected [20,32): the window whose ambient points and light the 1 Dec owner receipt already shows drawn with the frozen fixture (20261201_bubble_expanded_control/eligibility_receipt.json). Never reselect at compare time."
+        },
         "waveform_sustained_width": {
           "start_input": 4500,
           "length": 540,

@@ -1673,6 +1673,16 @@ Material, fixture, recording, settings, presentation and input provenance are un
 preserved, and all other 15 reference files (including all L files) remain byte-identical. Receipt:
 `.artifacts/evidence/native_core/fast_proof/20261202_bubble_border/slice_receipt.json`.
 
+**Glow Brightness sentinel (16 Dec, an admission, no rebaseline).** The opt-in Glow Brightness (`db7f8c9de`, 12 Dec,
+after that morning's re-capture) gave Bubble a second program that the set did not list, so every Bubble capture was
+refused. `glow_brightness` (`:bubble_particle_glow_brightness=4`, L and P) runs on `human_heavy1` inputs [20,32), where the
+1 Dec owner receipt shows the ambient points and light drawn. Its 12 frames repeat exactly and all differ from plain
+Bubble's at the same inputs. The nine L readings and the one P reading from before are identical in the new files; the
+canonical L take and one L window were compared again on ABI 63 and match. `bubble_L.json.xz` is 364,444 bytes, SHA
+`8b85e47c302464e353e883fb69e7f41cedabafb3622c5e1f7bf0683682c30af7`; `bubble_P_vulkan.json.xz` is 47,116 bytes, SHA
+`eb63060b5d906908eb30163597d252f6e67972d5cc8170eaea46a1fdaf2872c1`. Receipt:
+`.artifacts/evidence/native_core/fast_proof/20261216_bubble_glow_brightness/`.
+
 **Class isolation.** `tests/test_bubble_outline_controls.py` checks Settings and Studio against the same
 presentation controls. Each width multiplier affects only its own class, including its ghost, on card and
 expanded synthetic inputs. Border Scaling governs their shared viewport growth. The seam check witnesses

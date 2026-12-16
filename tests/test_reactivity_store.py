@@ -237,8 +237,13 @@ def test_extruded_bubble_sentinels_cover_production_choice_offers():
 def test_every_native_program_variant_is_covered_or_fails_closed(monkeypatch):
     from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
 
+    for mode in set(GENERIC_MODE_PROGRAM_VARIANTS) - set(rs.DEFERRED_MODES):
+        assert mode in rs.VARIANT_ENUMERATORS, f"{mode} has several programs; list them"
     assert rs.uncovered_variants("extruded_bubble") == []
-    assert rs.uncovered_variants("bubble") == []                             # one program
+    assert rs.uncovered_variants("bubble") == []
+    with monkeypatch.context() as bare:                                        # control: Glow Brightness has its case
+        bare.setitem(rs.SENTINELS, "bubble", ())
+        assert len(rs.uncovered_variants("bubble")) == 1
     # High-only coverage must inspect the production variant, not infer it solely from a tier label.
     from rendering.quick.visualizer import native_route
     original, build = native_route.GENERIC_MODE_PROGRAM_VARIANTS['extruded_bubble']
@@ -246,8 +251,8 @@ def test_every_native_program_variant_is_covered_or_fails_closed(monkeypatch):
     assert rs.uncovered_variants('extruded_bubble')
     monkeypatch.setitem(native_route.GENERIC_MODE_PROGRAM_VARIANTS, 'extruded_bubble', (original, build))
     # A multi-program mode nobody enumerated fails closed.
-    other = next(m for m in GENERIC_MODE_PROGRAM_VARIANTS if m not in rs.VARIANT_ENUMERATORS)
-    assert rs.uncovered_variants(other) == [f"{other}: program variants not enumerated"]
+    monkeypatch.delitem(rs.VARIANT_ENUMERATORS, "bubble")
+    assert rs.uncovered_variants("bubble") == ["bubble: program variants not enumerated"]
 
 
 def test_each_acceptance_fixture_names_its_mode_and_tier():

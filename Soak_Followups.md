@@ -158,13 +158,6 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   as well as the newest, so the active start of a long run survives rotation (the soak kept only the last 5.6 h of
   each).
 
-- [ ] **The reactivity store refuses Bubble since `db7f8c9de` (proof tool only, found 16 Dec).** The opt-in Glow
-  Brightness gave Bubble a second native program, which `VARIANT_ENUMERATORS` (`tools/visualizer_replay/
-  reactivity_store.py`) does not list, so two tests of `tests/test_reactivity_store.py` are red and a Bubble capture is
-  refused. The saver is not affected. Fix: enumerate the two programs through the production selector, add the edge
-  `:bubble_particle_glow_brightness=4` and its sentinel on an admitted window where the glow is drawn, then capture that
-  sentinel's L and P (Vulkan). The test's "one program" comment and its example of an unlisted mode change with it.
-
 ## 7. The second soak (14 Dec)
 
 The operator's overnight soak of `75666ae20` (`logs/evidence_chest/logs75666ae20f.zip`): 8 h 14 min, a 6.6 h idle
