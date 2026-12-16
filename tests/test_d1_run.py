@@ -555,6 +555,7 @@ def done(result):
                                                             int(image.height() * fy)).name()
                              for fx, fy in ((0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75))}
             out["render_thread_ms"] = grabs[0].render_thread_ms
+            out["rhi_memory"] = grabs[0].memory
     except Exception as exc:
         out["error"] = repr(exc)
     print("RESULT " + json.dumps(out), flush=True)
@@ -613,6 +614,7 @@ def test_a_grab_reads_the_drawn_frame_back_on_both_backends_and_makes_the_image_
     assert out["pixels"] == {"0.25,0.25": "#ff0000", "0.75,0.25": "#00ff00", "0.25,0.75": "#0000ff",
                              "0.75,0.75": "#ffffff"}
     assert out["render_thread_ms"] is not None
+    assert set(out["rhi_memory"]) == {"used_mb", "unused_mb", "blocks", "allocations"}
     expected_old = "ok" if backend == "opengl" else "no current OpenGL context in afterRendering"
     assert out["old_path"] == expected_old
 

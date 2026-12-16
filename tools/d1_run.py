@@ -742,6 +742,15 @@ def frame_image(frame):
     return QImage(pixels, frame.width, frame.height, stride, image_format)
 
 
+def rhi_memory(window) -> dict:
+    """Render thread: what this window's graphics allocator holds (``QRhi.statistics``; Vulkan, zeros on OpenGL).
+    ``unused`` is the part it keeps from the driver though no resource uses it: the process's VRAM and private bytes
+    count it, so a release that only raises it frees nothing anybody can see."""
+    stats = window.rhi().statistics()
+    return {"used_mb": round(stats.usedBytes / 2**20, 1), "unused_mb": round(stats.unusedBytes / 2**20, 1),
+            "blocks": int(stats.blockCount), "allocations": int(stats.allocCount)}
+
+
 class _FrameGrab:
     """One frame of a window, read back on its render thread (``afterRendering``) and handed to the GUI thread.
 
@@ -760,6 +769,7 @@ class _FrameGrab:
 
         self.window, self.on_done, self.pending = window, on_done, True
         self.render_thread_ms: float | None = None
+        self.memory: dict | None = None
         self._readback = None                          # the QRhiReadbackResult Qt fills (kept alive here)
         self.relay = Relay()
         self.relay.ready.connect(self._deliver, Qt.ConnectionType.QueuedConnection)
@@ -781,6 +791,9 @@ class _FrameGrab:
         except Exception as exc:                      # handed over and recorded as the step's failure
             result = exc
         self.render_thread_ms = (self.render_thread_ms or 0.0) + (time.perf_counter() - began) * 1000.0
+        if self.memory is None and not isinstance(result, Exception):
+            with contextlib.suppress(Exception):       # an extra figure, never a failed grab
+                self.memory = rhi_memory(self.window)
         if result is None:
             self.relay.again.emit()                    # one more frame, from the GUI thread
             return
@@ -1012,7 +1025,7 @@ class D1Driver:
                 # The scene geometry is read now, on the GUI thread; the pixels come from the next rendered frame.
                 record.update(self._frame_facts(window))
                 grab = _FrameGrab(window, lambda result: self._grabbed(window, step, record, result,
-                                                                       grab.render_thread_ms))
+                                                                       grab.render_thread_ms, grab.memory))
                 self._grabs.append(grab)
                 return
             if step.kind == "screen":
@@ -1035,7 +1048,10 @@ class D1Driver:
             record.update(ok=False, error=repr(exc))
         self._complete(record)
 
-    def _grabbed(self, window, step: Step, record: dict, result, render_thread_ms: float | None = None) -> None:
+    def _grabbed(self, window, step: Step, record: dict, result, render_thread_ms: float | None = None,
+                 memory: dict | None = None) -> None:
+        if memory is not None:
+            record["rhi_memory"] = memory
         if render_thread_ms is not None:
             record["render_thread_ms"] = round(render_thread_ms, 3)
         if isinstance(result, Exception):
