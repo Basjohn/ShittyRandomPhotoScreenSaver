@@ -65,10 +65,11 @@
   defect in the plan is this box.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14, AC-15 and AC-16 (same checklist).
-- [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report,
-  so it ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
-  `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for
-  an unowned file; its build proof joins the next build worth making (section 5's frozen release gate).
+- [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it
+  ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
+  `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for an
+  unowned file; its build proof joins the next build worth making (the [frozen release
+  gate](Watchlist.md#frozen-release-gate-operator-scheduled)).
 
 ### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
 

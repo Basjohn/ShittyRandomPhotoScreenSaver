@@ -1,5 +1,37 @@
 # SRPSS | Current Plan
 
+**Every plan, subplans included, starts with a rough summary and an index (operator, 16 Dec 2026).** A plan without both
+is not finished being written. How: [live plan
+policy](Docs/Guides/Documentation_Maintenance.md#live-plan-and-task-checklists); `python tools/plan_index.py --fix FILE`
+writes the index.
+
+## Summary
+
+This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. Work runs
+in this order: Studio controls and Studio acceptance (9), primitives for the existing modes (10), product fixes and
+quality of life (11), appearance and themes (14), then new modes (12). Vulkan performance (8), switch gaps (6) and
+Studio latency (13) run alongside. Loose defects and checks are listed by scope below the order. The music player (SMP)
+is deferred, and accepted reactivity stays closed.
+
+## Index
+
+- [How this plan works](#how-this-plan-works)
+- [0. Scope and rules](#0-scope-and-rules)
+  - [Rules](#rules)
+  - [Agents](#agents)
+  - [Linux compatibility](#linux-compatibility)
+  - [Accepted baseline (not live work)](#accepted-baseline-not-live-work)
+  - [Architecture checklist](#architecture-checklist)
+  - [Packaging](#packaging)
+- [1. Order of work (strict)](#1-order-of-work-strict)
+  - [Run order](#run-order)
+  - [Step 13](#step-13)
+- [Related work by scope](#related-work-by-scope)
+- [Conditional work](#conditional-work)
+- [Operator execution and evidence rules](#operator-execution-and-evidence-rules)
+
+## How this plan works
+
 Live, ordered work only.
 
 - `[ ]` work remains; `[~]` a candidate exists but is unaccepted (awaiting validation, never an implicit pass).
@@ -12,8 +44,8 @@ Follow the [live plan policy](Docs/Guides/Documentation_Maintenance.md#live-plan
 Read only the assigned checklist and relevant prerequisites. Section numbers in linked documents are task IDs.
 
 - Accepted reactivity stays closed unless the operator reports a new defect; no music-response changes are admitted.
-- An open question a test can answer is a box naming that test; one no test can answer is a Watchlist entry (section
-  5), never a box. Only Winlogon is out of agent reach (operator, 7 Dec).
+- An open question a test can answer is a box naming that test; one no test can answer is a
+  [Watchlist](Docs/Tasks/Watchlist.md) entry, never a box. Only Winlogon is out of agent reach (operator, 7 Dec).
 
 - [SMP admission](Future_Work.md#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026)
   remains deferred. [Plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
@@ -76,7 +108,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 ### Packaging
 
 - Ownership and build-output rules: `Docs/Guides/GitHub_Remote_Build.md`, including `release/gitpack` and batch
-  receipts. What the next requested batch checks is in section 5's frozen release gate.
+  receipts. What the next requested batch checks is in the Watchlist's [frozen release
+  gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled).
 
 ## 1. Order of work (strict)
 

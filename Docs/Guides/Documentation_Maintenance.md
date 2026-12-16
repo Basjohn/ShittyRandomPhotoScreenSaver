@@ -41,9 +41,20 @@ into the existing subject owner and link to that owner from the short `Docs/Guar
 [Current Plan](../../Current_Plan.md) is the **only** place that admits work and orders it globally.
 A reader should be able to choose the next task there without loading the whole backlog.
 
-1. **Route the work.** Give each admitted outcome a short action, any dependency or hold that affects
-   scheduling, and a link to the next check when needed. A small, self-contained fix can stay in one box.
-   Keep one run order. Remove competing summaries, repeated progress lists and historical introductions.
+**Every plan, subplans included, starts with a rough summary and an index** (operator, 16 December 2026), directly under
+its title and its link back:
+
+- `## Summary`: two to five plain sentences on what the plan is for, roughly where it stands and what comes next. It
+  names no figure, date or box that the next landing would make wrong; the boxes own the status.
+- `## Index`: a link to each section. `python tools/plan_index.py --fix FILE` writes it from the headings, so it is
+  never edited by hand. Run it after adding, renaming or removing a section.
+
+This covers `Current_Plan.md`, `Linux_Plan.md`, `Future_Work.md` and everything under `Docs/Tasks/`, `Docs/Future_Work/`
+and `Docs/Historical_Work/`. `tools/plan_index.py` without a file checks them all.
+
+1. **Route the work.** Give each admitted outcome a short action, any dependency or hold that affects scheduling, and a
+   link to the next check when needed. A small, self-contained fix can stay in one box. Keep one run order. Beyond the
+   summary at the top, remove competing summaries, repeated progress lists and historical introductions.
 2. **Split by work someone can take independently.** When investigation, alternatives, evidence or acceptance
    steps would obscure the next action, move them to one focused file under [Docs/Tasks](../Tasks/).
    Link it from the plan or an existing subject index. Link back to the plan. Use descriptive relative links.

@@ -67,8 +67,8 @@ The build fails, naming the cause, when the notices cannot describe it honestly:
   configure line, and six Ubuntu packages through `dpkg` (libbz2-1.0, libffi8, liblzma5, libssl3, libuuid1,
   libzstd1). The DEB's copyright names the payload folder; the AppImage is assembled from the same stage, which
   requires the folder.
-- Windows installers: checked at the next build worth making (`Current_Plan.md` section 5, frozen release gate),
-  not a build of its own.
+- Windows installers: checked at the next build worth making (the [frozen release
+  gate](../Tasks/Watchlist.md#frozen-release-gate-operator-scheduled)), not a build of its own.
 - Not covered: the Reddit helper (PyInstaller, installed to `{commonappdata}\SRPSS\helper`) writes no Nuitka report,
   so it ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer without notices
   (`Current_Plan.md` item 6).
