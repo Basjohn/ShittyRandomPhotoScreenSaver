@@ -227,13 +227,12 @@
 
 - Contract: `Docs/Architecture/Compositor_Architecture.md` -> Display power.
 
-- When a heavy preset (Waveform Ribbon (`waveform_ribbon`) Preset 1 or Neon Lake (`shockwave_grid`)) is left
-  overnight and Windows' screen timeout turns both displays off (not the panels' own buttons: an HDMI panel that
-  stays enumerated gives no display signal and the TV rejects DDC/CI queries, though a networked TV's DLNA device
-  leaves at standby, `Soak_Followups.md` section 4; operator decision 6 Nov: no Screens Off
-  command, the burden stays off the user; they enabled the power plan's display timeout), notice the saver's CPU/GPU
-  in Task Manager while dark, whether wake input reaches the saver, and the first seconds after wake (a stale frame,
-  a jump or a hitch). Run with `--frame-trace --usage`; when something shows, read that trace and reopen here.
+- When a heavy preset (Waveform Ribbon (`waveform_ribbon`) Preset 1 or Neon Lake (`shockwave_grid`)) is left overnight
+  and Windows' screen timeout turns both displays off (not the panels' own buttons: an HDMI panel that stays enumerated
+  gives no display signal and the TV rejects DDC/CI queries; operator decision 6 Nov: no Screens Off command, the burden
+  stays off the user; they enabled the power plan's display timeout), notice the saver's CPU/GPU in Task Manager while
+  dark, whether wake input reaches the saver, and the first seconds after wake (a stale frame, a jump or a hitch). Run
+  with `--frame-trace --usage`; when something shows, read that trace and reopen here.
 
 #### Installed builds as an ordinary Windows user (no such account or fresh install exists to test on)
 

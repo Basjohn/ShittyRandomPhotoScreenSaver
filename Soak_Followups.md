@@ -50,23 +50,12 @@ shows what that list sees on this machine:
   (Watchlist, 6 Nov). Its only HDMI event is a removal and return 3-6 s apart at power-on. The soak's three "display
   losses" were these (04:35:20 and 14:07:52 ended off-and-on cycles of 7 s and 22 s; 14:00:42 was the morning's
   power-on), so the pause landed as the operator came back.
-- The TV's network presence does change. Windows' own DLNA device for it ("[LG] webOS TV UK6300PVB", class
-  `DigitalMediaDevices`, Model "LG TV", the same as the monitor's EDID name) is removed at standby, 2-6 s before the
-  MSI every night, and returns at power-on.
 
 The idle pause covers a display that gives no signal.
 
 - [~] **Only displays SRPSS is shown on count; the same display returning resumes (operator, 13 Dec); a short drop
   and return is a power-on, not a loss.** Landed 14 Dec as decision 19 of
   `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. Awaiting the operator's acceptance; on it, this box leaves.
-- [ ] **A networked TV's standby is its loss (Decided, lead, 13 Dec).** A selected display whose monitor name matches
-  exactly one present Windows network media renderer (`DigitalMediaDevices`, Model or friendly name equal to the
-  EDID friendly name) is lost when that device is removed and returns with it; the box above then applies. The
-  edge comes from the existing display-power notifier window (`core/windows/display_power_notifier.py`, a top-level
-  window, so it receives `WM_DEVICECHANGE`), one devnode lookup per matched display per change, no polling. No match
-  (network discovery off, a TV without DLNA, two candidates) keeps today's behaviour. Linux: an explicit inert path
-  (Current_Plan, Linux compatibility). No pairing: the webOS control API is not needed. Test: an injected devnode
-  probe drives loss and return for a matched display, and an unmatched or ambiguous one is ignored.
 
 ## 5. Feeds
 
