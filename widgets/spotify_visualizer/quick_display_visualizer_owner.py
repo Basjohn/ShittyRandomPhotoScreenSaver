@@ -2915,6 +2915,16 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._request_retained_present()
         return True
 
+    def _stand_empty_in_the_dark(self) -> None:
+        """Built while the displays are off (a display lost and back rebuilds there): its card stands empty from the
+        first lit frame, as one the dark parked does (``_hide_in_the_dark``), and the renewed session fades in on it.
+        Left out, the wake showed no card for about a second and then, at that session's first frame, all of it at
+        once (16 Dec, a real loss)."""
+        try:
+            self._reapply_route()
+        except Exception:
+            logger.exception("[SPOTIFY_VIS][DISPLAY_POWER] Could not place the empty card")
+
     def _drop_recovery_hold(self) -> None:
         """The displays went off during a recovery: its held frame is dropped (A7-L3), and the replacement reveals
         from hidden after the unpark."""

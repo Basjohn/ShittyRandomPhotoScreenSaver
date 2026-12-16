@@ -306,6 +306,8 @@ class VisualizerPark:
                      else getattr(link.mailbox if link is not None else controller.logical_mailbox, "last_taken", None))
             if shown is not None:
                 self._hide_in_the_dark(shown, max(int(shown.revision), recovery["revision"] if recovery else 0))
+            elif self._bound:
+                self._stand_empty_in_the_dark()
             self._drop_recovery_hold()                # a recovery's held frame too (A7-L3)
         if self._mode_transition_phase == "fading_out":
             self._pending_mode_activation = None          # never committed: the outgoing activation is the one renewed

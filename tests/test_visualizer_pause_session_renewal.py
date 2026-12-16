@@ -761,6 +761,11 @@ def test_built_while_the_displays_are_off_it_opens_no_session_until_they_return(
     try:
         _pump(rig, 0.4)
         assert stand_in.sent == [] and owner._worker is None and owner._session_ended and rig.published == []
+        # The card stands there already, empty and in its place: the wake put all of it up at once, a second late.
+        root = owner._presentation_runtime.scene_controller._visualizer_root
+        assert root is not None and root.property("presentationActive") is True
+        assert root.property("cardShellEnabled") is True and float(root.property("sceneOpacity")) == pytest.approx(1.0)
+        placed = root.property("drawnCardRect")
         fades = _record_fades(rig, owner)
         assert owner.set_display_power(True) is True
         assert _sent(stand_in, "VIS_CONFIGURE") == 1 and owner._worker is not None
@@ -768,6 +773,7 @@ def test_built_while_the_displays_are_off_it_opens_no_session_until_they_return(
               else owner._mode_transition_phase == "idle" and len(fades) > 3)
         values = [fade for fade, _logical in fades]
         assert values[0] < 0.5 and values[-1] == pytest.approx(1.0), values            # revealed from hidden, in full
+        assert root.property("drawnCardRect") == placed                                # and the card never moved
         if paused:
             _assert_held_in_full(rig, owner)
         else:
