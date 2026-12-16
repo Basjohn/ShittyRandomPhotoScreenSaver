@@ -4,7 +4,8 @@ A side plan for what the operator's 10.7-hour soak (13 Dec, `logs/evidence_chest
 `65ceb852ed`) found. It runs apart from [Current_Plan.md](Current_Plan.md) (operator, 13 Dec: "I'd rather not derail
 the whole project"). When every box is done, fold each durable rule into its owner doc and delete this file.
 
-**Resume here:** the first box with `[ ]` or `[~]`. The lead works alone, slowly, one box per commit.
+**Resume here:** section 8, its boxes in order (operator, 16 Dec: all of them are to be fixed), then the first `[ ]`
+elsewhere. The lead works alone, slowly, one box per commit, with a Sonnet High audit at the two points section 8 names.
 
 ## Rules for every box
 
@@ -389,3 +390,93 @@ paused.
      to a fresh frame); nothing to build. (5) Feeds: their due refresh fell inside an Expanded session, waited for the
      cover's lift, queued behind Gmail's fetch, and the layout slot load 5 s later dropped it; after that load three
      anime feeds refreshed twice, 27 s apart (trigger unknown).
+
+## 8. Pause, wake and Settings conflicts (16 Dec)
+
+The operator's three issues (O1 to O3) and the lead's six code findings (C1 to C6), merged by cause. The logs are the
+frozen run `logs/evidence_chest/12_15_PowerrecoverycrashSS/` and the script run `logs4c6e7b43952.zip`, both 15 Dec.
+
+| Issue | Same cause as | Boxes |
+| --- | --- | --- |
+| O1: Settings over a pause leaves PAUSED up and no Visualizer | C2 (a Visualizer born paused draws nothing) | 2, 5 |
+| O2: clicks pass through PAUSED | C5 (the input that wakes the displays is not guarded) | 4 |
+| O3a: a display loss ends the frozen saver on a black screen | its own cause; C1 multiplies the chances | 1, 6 |
+| O3b: Settings over the frozen saver is black, not PAUSED | its own cause (the old Settings route) | 3 |
+| C1: any monitor change rebuilds everything | | 6 |
+| C3: a pause keeps the main process's memory | | 9 |
+| C4: paused and dark each stop half the work | | 7 |
+| C6: the resume has no coordinator; the cut after a wake | O1's exit uses the coordinated path | 8 |
+
+- [ ] **1. A display loss can end the saver (O3a).** Not a native crash and not the display-loss pause: at 15:54:00 the
+  LG left, the rebuild waited for generation 4 to drain, and 8 s later the barrier timed out (one
+  `scheduled_single_shot` of generation 4 still counted) and exited with code 1, as its fail-closed policy says. On the
+  saver's own desktop nothing is left to draw: black, with a cursor. Cause: `ThreadManager.single_shot` called off the
+  GUI thread counts the timer at the call and creates it in a queued GUI turn. If the generation is retired first, that
+  turn is rejected (`_run_tracked_ui_callable`) and the count is never given back. Reproduced 16 Dec in a probe with the
+  timeout's own signature (the other three orders drain). The run also logged a rejected callback at that teardown,
+  which alone proves nothing: generation 3's teardown logged one and completed. The caller is inferred, not logged: the
+  prefetcher's source stagger (`image_pipeline._defer_next_source_batch`, from the image worker's response thread): a
+  photo change had just finished. The display-loss grace timer carries no generation and is not it. Fix: a rejected
+  creation settles its handle, releases its payload and gives its count back. The barrier's timeout line names the owner
+  of what it waited for. Same exit as R-169, R-175 and R-178, a different cause: a new R record. Tests: the four orders
+  of call and retirement, off and on the GUI thread; a real barrier that completes with a worker's call queued at the
+  teardown; the control fails on today's code.
+- [ ] **2. Opening Settings takes the pause over (O1; operator, 16 Dec: "Once settings have opened it's a settings pause
+  and follows that path of resume regardless of how it started").** Seen at 15:58:51 to 15:59:04 in the script run: the
+  close cleared `settings_session`, `user` stayed, and the renewed Visualizer was admitted parked with no session
+  (`visualizer_resumed=False`). Fix in `PauseOwner`, so both Settings routes get it: adding `settings_session` clears
+  `user` and every `auto_*` reason in the same edge (`minimized` and display power stay), and the idle clock and the
+  lost displays reset as at a manual resume. Nothing adds them while it holds. An abandoned open resumes too. Docs
+  first: decisions 11, 12 and 19. Tests: each reason, then Settings, then close: no reason left, the coordinated reveal
+  runs, PAUSED lifts, the Visualizer runs; the old route's rebuild is not born paused; displays off through it stay
+  dark.
+- [ ] **3. Settings over the frozen saver shows PAUSED (O3b).** The frozen run logged "Session route refused: Diagnostic
+  build; existing Settings route": that route destroys every display before it builds the dialog, so the screen is
+  black. a. The Diagnostic build takes the session route. b. The log names the desktop the saver runs on. c. The saver's
+  own restricted desktop takes it too, with the account, browser and credential gates still keyed on
+  `is_interactive_user_desktop`. This replaces the operator's 5 Dec scope (Diagnostic "does not need this", Winlogon
+  "can stay as a rebuild"). Docs first: `Spec.md` (Settings route), `Docs/Contracts.md`, the route table in
+  `Docs/Future_Work/Live_Settings_L2_Readiness.md`. Tests: the selector for each build and desktop name; the gates
+  refuse on a restricted desktop with the session open. The real Winlogon run is the operator's: a Watchlist entry.
+- [ ] **4. PAUSED guards the display's input (O2, C5).** a. While PAUSED shows, the dim takes every click, double click,
+  middle click and wheel meant for what is beneath. Today only the PAUSED box takes a left click; the dim passes
+  everything, and double, middle and wheel are hit-tested in `rendering/quick/window.py`, which does not know of the
+  pause. Still working: the PAUSED box, the corner glyphs, the context menu, and Exit on Click outside interaction mode.
+  b. A resume by click holds the 700 ms pointer guard, as the Pause glyph does, so a double click's second press reaches
+  nothing. c. The input that wakes the displays only wakes them: the first key or click after a dark spell neither
+  resumes, plays nor opens. Outside interaction mode it exits the saver as today. Docs first: decision 17. Tests: each
+  input kind on the dim, the box and a widget beneath; the guard after a resume; wake by key and by click, with the
+  displays-on control.
+- [ ] **Audit A (Sonnet High): boxes 1 to 4**, then one frozen Diagnostic build through GitHub for the operator.
+- [ ] **5. A rebuild while paused keeps the Visualizer visible (C2).** An owner built while paused draws its first
+  frame, then parks with it held, in place of an empty card; it spends its one helper start on that. Built while dark it
+  waits for the displays. Tests: built under each pause reason, drawn and held; built dark, nothing spawned; the resume
+  fades from the held frame.
+- [ ] **6. A monitor change rebuilds only when a display SRPSS is shown on changed (C1).** The signature covers every
+  screen, its index and which one is primary, so the MSI coming and going rebuilt the TV's saver (09:17:24 on 15 Dec, 27
+  s after a resume). Compare the shown displays by presence key, size and scale; when only an index, a position or the
+  primary moved, rebind them. R-96 rejected adding a display without a rebuild and R-85 a longer delay: both stand,
+  since nothing is added here. First map what is keyed by `screen_index` (`display_manager.py` most of all); if a rebind
+  cannot be made whole, record why and keep the rebuild. Tests: an unshown display leaves, returns and becomes primary,
+  with no teardown; a shown one leaves or changes size or scale, with one rebuild. D1 display-loss run (operator's yes,
+  16 Dec).
+- [ ] **7. Paused and dark stop the same hidden work (C4).** One rule for both: widget providers, the RSS refresh timer
+  and Media's reconcile stop, and catch up once on the return. Rotation while paused is the operator's design and stays.
+  Docs first: decision 2 and `Spec.md`, Displays off. Tests: each producer under pause, dark and both; one catch-up.
+- [ ] **8. One coordinated resume (C6).** PAUSED lifts, the widgets restart and the Visualizer returns as one sequence:
+  PAUSED holds until the new session has published or its deadline passes. The wake that cuts (pause, dark, wake,
+  resume: the held frame is dropped but still drawn, then jumps to 0; since `5972822bd`) fades. Docs first: decision 13.
+  Tests: the order with a slow and a failed helper; no presented step from 1.0 to 0.0 on any path. Cadence untouched.
+- [ ] **9. A pause releases the Visualizer's memory (C3; operator, 14 Dec: "does not take up memory").** Paused all
+  night the main process held about 1.7 GB private, against 1.19 GB for a generation born paused (one sample). The held
+  item frees its content and keeps its drawn target in the native core (section 7's step 5; no grab, no route close).
+  A freed content cannot redraw, so a layout or size change under a pause goes through box 5's first frame. Native build
+  through GitHub. Proof: held pixels identical before and after the release; paused private and VRAM on one hidden run.
+- [ ] **10. Small ones.** a. A time trigger that came due in the dark renews the Visualizer and pauses it 1 ms later:
+  decide before the renewal. b. `auto_display` can rebuild and pause in the dark: hold it to the wake. c.
+  `_renew_session`'s failure path turns the worker off for the run against its own comment: `count_for_run=False`. d.
+  The same missing Steam artwork was requested 19 times in one night despite its 6 h memo (`core/steam/assets.py`,
+  `_remember_artwork_miss`): find why, fix. e. The park log tag is section 6's box. f. `Spec.md`, `Docs/Contracts.md`,
+  `Compositor_Architecture.md` and `Docs/Guardrails/Visualizer_Presentation.md` section 13 still describe the warm
+  resume.
+- [ ] **Audit B (Sonnet High): boxes 5 to 10**, the related set, then a hidden D1 run of pause, dark, wake and resume.
