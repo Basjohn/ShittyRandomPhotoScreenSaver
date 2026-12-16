@@ -18,6 +18,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QThread>
 #include <QtGui/QColor>
+#include <QtGui/QOffscreenSurface>
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QOpenGLFunctions>
 #include <QtQuick/QQuickGraphicsConfiguration>
@@ -779,6 +780,8 @@ struct HiddenHost::State
 #ifdef Q_OS_LINUX
     LinuxVulkanAdmission admission; // graphics-only: never acquires a platform window or surface
 #endif
+    // OpenGL: the window Qt's context falls back to. The GUI thread's, as Qt's threaded loop keeps it (see below).
+    QOffscreenSurface *fallbackSurface = nullptr;
     ColorTarget target; // Qt Quick's own target (render thread)
     QPointer<QQuickItem> content;
     bool initialized = false;
@@ -809,6 +812,40 @@ struct HiddenHost::State
     QJsonArray losses;
 
     QSizeF logicalSize() const { return QSizeF(width / dpr, height / dpr); }
+
+    // GUI thread, before the first initialize(). On OpenGL a QRhi needs a surface to be current on, which is a hidden
+    // QWindow on Windows and X11. Qt's threaded loop makes it on the GUI thread (QSGThreadedRenderLoop::handleExposure),
+    // but a render control makes its own where initialize() runs: here, the render thread. Windows then tells that
+    // thread about a display change too, Qt removes and deletes the QScreen there, and every GUI-thread slot of
+    // screenRemoved gets a dead pointer: heap corruption at a display loss (R-293). So the host makes it and lends it.
+    void createFallbackSurface()
+    {
+#if QT_CONFIG(opengl)
+        if (QQuickWindow::graphicsApi() == QSGRendererInterface::OpenGL)
+            fallbackSurface = QRhiGles2InitParams::newFallbackSurface(window->requestedFormat());
+#endif
+    }
+    // The render control deletes the surface it holds with its QRhi (resetRhi), on whichever thread that runs: it holds
+    // the host's only while a QRhi is being made on it. The QRhi keeps its own pointer.
+    void lendFallbackSurface()
+    {
+        if (fallbackSurface)
+            QQuickRenderControlPrivate::get(control)->offscreenSurface = fallbackSurface;
+    }
+    void withdrawFallbackSurface()
+    {
+        QQuickRenderControlPrivate *d = QQuickRenderControlPrivate::get(control);
+        if (fallbackSurface && d->offscreenSurface == fallbackSurface)
+            d->offscreenSurface = nullptr;
+    }
+    // initialize() on the host's surface, on the render thread.
+    bool initializeControl()
+    {
+        lendFallbackSurface();
+        const bool made = control->initialize();
+        withdrawFallbackSurface();
+        return made;
+    }
 
     // N3.6, render thread, inside recover()'s invalidation (the old QRhi alive, the GUI thread waiting): what Qt's
     // threaded loop does through WindowRecord's slot, here from the hidden host's own sceneGraphInvalidated slot on the
@@ -902,7 +939,7 @@ struct HiddenHost::State
                          .arg(reason, loss.value(QStringLiteral("error")).toString());
             return false;
         }
-        if (!control->initialize()) {
+        if (!initializeControl()) {
             initialized = false;
             loss.insert(QStringLiteral("error"), QStringLiteral("QQuickRenderControl::initialize failed after the "
                                                                 "loss"));
@@ -1003,6 +1040,7 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
         s.device->applyTo(s.window);
         s.deviceFacts = deviceFactsJson(*s.device);
     }
+    s.createFallbackSurface();
     // N3.6: the lost path's device replacement, from the scene graph's invalidation on the render thread (direct).
     State *state = &s; // the state outlives the window (close() deletes the window first)
     QObject::connect(s.window, &QQuickWindow::sceneGraphInvalidated, s.window, [state]() { state->onInvalidated(); },
@@ -1014,7 +1052,7 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
     QString failure;
     s.thread->run([&s, &failure]() {
         s.renderThread = currentThreadNumber();
-        if (!s.control->initialize()) {
+        if (!s.initializeControl()) {
             failure = QStringLiteral("QQuickRenderControl::initialize failed");
             return;
         }
@@ -1336,6 +1374,8 @@ QJsonObject HiddenHost::close()
     delete s.control; // Qt's QRhi on this window goes with it
     s.control = nullptr;
     steps.append(QStringLiteral("render control deleted (Qt's QRhi)"));
+    delete s.fallbackSurface; // after the QRhi that was current on it, on the thread that made it
+    s.fallbackSurface = nullptr;
     delete s.window;
     s.window = nullptr;
     steps.append(QStringLiteral("window deleted"));
