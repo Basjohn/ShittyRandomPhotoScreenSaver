@@ -82,7 +82,8 @@ against 4.2 ms on native OpenGL. The other process's slices are counted in.
 
 ## Where a follow-up would start
 
-- The GUI stalls it left open are boxes in `Docs/Tasks/Switches.md`.
+- Not worth work (operator, 16 Dec): a hover Rotate outside Edit holds the GUI thread 160 to 180 ms, which an
+  orientation flip hides, and the first visit to a mode after a Settings change costs about 55 ms once.
 - Extruded Bubble's shells were its largest unit and did not grow with the size, so they are not fill-bound. Splitting
   them needs a per-draw GPU capture tool, which is not installed.
 - A visible window was never compared with a hidden one under controlled conditions.

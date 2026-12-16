@@ -233,11 +233,8 @@ global order.
   addresses, Qt 6.12) is logged once, so a lost device on a user's machine is diagnosable. The pipeline cache,
   device-loss and release-timing designs are built (research N3 sections 10 to 12; R-268 for the `qqpc_vulkan` file).
   Open from checkpoint audits 11 and 12 (`git show 5aef6ee6d:Docs/Future_Work/Checkpoint_Audits_Nov21.md`):
-  - [ ] Audit 12, small and none failing today: no hardware round covers a resize or a device loss on a target that
-        clears its depth between runs; that clear and the load prime share one counter, so the depth-prime control
-        cannot tell them apart; a missing `depthClearTarget` falls back to a plain run without a reason
-        (`mode_content.cpp`); a swap that differs only by such a clear rebuilds the whole target. Take them with the
-        next ABI round.
+  - [ ] Audit 12's one gap worth a check: Sphere's silhouettes after a resize and after a forced device loss. Only
+        Sphere clears a target's depth between passes; the code reads right, but no hardware round covers it.
   - [ ] A real loss injection cannot reach: on a really lost device Qt's own renderer rebuild may fail and retry
     without the scene-graph invalidation the replacement listens for, so no replacement is made. Mesh readiness, M1, M2
     and L2 are proved at ABI 50 (`native_core/n3_6/20261129_order2_abi50/`).

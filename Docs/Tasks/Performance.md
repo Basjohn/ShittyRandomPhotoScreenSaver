@@ -144,7 +144,7 @@ is historical. Separate runs do not establish the cause of the difference.
     rejected (1 LSB on Vulkan at 12 of 16 values).
   - The native core and Vulkan audit is closed: Vulkan costs the GPU what OpenGL does. Its figures and the rejected
     resolve change (never repeat it) are in `Docs/Historical_Work/Native_Core_Vulkan_Audit.md`. Extruded Bubble's
-    remaining cost is 8.4; the GUI stalls it found are in [Switches](Switches.md).
+    remaining cost is 8.4.
 
 ## Conditional and side investigations
 
