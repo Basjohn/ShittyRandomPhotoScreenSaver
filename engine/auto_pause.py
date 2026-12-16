@@ -16,7 +16,7 @@ A move only stamps (one float); when the timer fires it asks the platform for th
 ``core.user_activity.system_idle_seconds``; activity elsewhere, or an app holding the display on, moves the stamp) and
 checks, and an idle deadline that has moved on is re-armed to the new one, so the cost is at most one wake per idle
 period. It is disarmed when AUTO-PAUSE or the trigger is switched off,
-at display power off (re-armed at on), while Settings holds its pause (re-armed at its exit, with the idle stamp taken
+at display power off (re-armed at on, what came due in the dark decided just before: ``settle_before_wake``), while Settings holds its pause (re-armed at its exit, with the idle stamp taken
 there) and at ``close()``. Nothing is evaluated while off. Each reason is cleared by a manual resume
 (``PauseOwner.manual_resume``); a time trigger fires once per run and an idle trigger re-arms at the resume.
 Settings are read from the store when evaluated, so an edit applies at once. Qt-free; the clock and the scheduler are
@@ -143,10 +143,27 @@ class AutoPause:
         self._handle = None
         if not self._may_run():
             return
+        self._fire_due()
+        self.rearm()                    # an idle deadline that has moved on is re-armed to the new one
+
+    def settle_before_wake(self) -> None:
+        """The displays are about to return (the engine, before it tells the pause owner): a trigger that came due in the
+        dark pauses now, so the wake is one edge, to a paused saver. Decided after it, everything resumed and was paused
+        again about 1 ms later (C9). Where the platform has no idle time the return itself is the activity: somebody woke
+        the displays."""
+        state = self._owner.state
+        if (self._closed or state.display_power_on or PAUSE_SETTINGS_SESSION in state.reasons
+                or not self._on("auto_enabled")):
+            return
+        self._fire_due(answer_missing=self._stamp)
+
+    def _fire_due(self, answer_missing: Callable[[], None] | None = None) -> None:
+        """Add the reason of every time trigger due now. ``answer_missing``: the PC's idle time is unknown."""
         now = self._clock()
         idle_pending = not self._idle_fired and self._on("auto_idle_enabled")
         if idle_pending and now - self._last_move >= self._seconds("auto_idle_minutes"):
-            self._take_platform_activity(now)
+            if not self._take_platform_activity(now) and answer_missing is not None:
+                answer_missing()
         if not self._time_fired and self._on("auto_time_enabled") and now - self._started >= self._seconds("auto_time_minutes"):
             self._time_fired = True
             logger.info("[AUTO_PAUSE] time trigger")
@@ -155,24 +172,25 @@ class AutoPause:
             self._idle_fired = True
             logger.info("[AUTO_PAUSE] idle trigger")
             self._owner.set_reason(PAUSE_AUTO_IDLE, True)
-        self.rearm()                    # an idle deadline that has moved on is re-armed to the new one
 
     # ------------------------------------------------------------------------------------------------ edges
     def _stamp(self) -> None:
         self._last_move = self._clock()
 
-    def _take_platform_activity(self, now: float) -> None:
+    def _take_platform_activity(self, now: float) -> bool:
         """At a due idle deadline only: activity elsewhere on the PC (or an app holding the display on) that is newer
-        than the saver's own stamp moves it. No answer, or a failed probe, keeps the stamp."""
+        than the saver's own stamp moves it. No answer, or a failed probe, keeps the stamp. Whether it answered."""
         if self._activity is None:
-            return
+            return False
         try:
             idle = self._activity()
         except Exception:
             logger.debug("[AUTO_PAUSE] activity probe failed", exc_info=True)
-            return
-        if idle is not None:
-            self._last_move = max(self._last_move, now - max(0.0, float(idle)))
+            return False
+        if idle is None:
+            return False
+        self._last_move = max(self._last_move, now - max(0.0, float(idle)))
+        return True
 
     def _on_reason_edge(self, reason: str, active: bool) -> None:
         """The owner's edges: Settings' pause holding disarms the deadline; its clearing stamps the idle clock (input

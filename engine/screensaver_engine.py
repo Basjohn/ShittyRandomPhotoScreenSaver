@@ -1099,6 +1099,8 @@ class ScreensaverEngine(QObject):
                     logger.info("[DISPLAY_POWER] Rotation paused")
             except Exception:
                 logger.debug("[DISPLAY_POWER] Rotation pause failed", exc_info=True)
+        if on:
+            self.auto_pause.settle_before_wake()        # a trigger due in the dark pauses before the wake is applied
         # Registered with the pause owner, which has the live generation apply it (``set_display_power``'s effects).
         self.pause_owner.set_display_power(bool(on), generation=int(generation))
         from widgets.clock_ticker import get_global_clock_ticker

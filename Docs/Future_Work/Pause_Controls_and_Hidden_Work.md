@@ -241,13 +241,15 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - No timer, no per-frame work. If the decode path cannot give it cheaply, it is omitted.
 9. **AUTO-PAUSE (default OFF).**
    - One master toggle and three triggers, each with its minutes control shown only when the trigger is on.
-   - Time-based triggers run on one single-shot deadline (the lead, 12 Dec, because the rotation interval reaches
-     3600 s: a trigger evaluated on the rotation tick would be late by up to an hour). One single-shot `QTimer`
+   - Time-based triggers run on one single-shot deadline (the lead, 12 Dec, because the rotation interval reaches 3600
+     s: a trigger evaluated on the rotation tick would be late by up to an hour). One single-shot `QTimer`
      (`ThreadManager.single_shot`) is armed at the nearest pending deadline, `started + auto_time` or
-     `last_move + auto_idle`, only while AUTO-PAUSE and at least one time trigger are on, nothing pending has fired,
-     the displays are on and Settings does not hold its pause. It is disarmed when AUTO-PAUSE or the trigger is
-     switched off, at display power off (re-armed at on), while Settings holds its pause (re-armed at its exit, with
-     the idle stamp taken there) and at cleanup. There is no rotation-tick check: one path.
+     `last_move + auto_idle`, only while AUTO-PAUSE and at least one time trigger are on, nothing pending has fired, the
+     displays are on and Settings does not hold its pause. It is disarmed when AUTO-PAUSE or the trigger is switched
+     off, at display power off (re-armed at on; a trigger that came due in the dark pauses just before the wake is
+     applied, `AutoPause.settle_before_wake`, so the wake never resumes and pauses again: 16 Dec, C9), while Settings
+     holds its pause (re-armed at its exit, with the idle stamp taken there) and at cleanup. There is no rotation-tick
+     check: one path.
    - Idle input uses a monotonic stamp per move, the cursor controller's pattern without its Halo condition, and at the
      deadline the PC's own last activity (decision 18). A move only stamps and never re-arms; when the timer fires it
      checks, and an idle deadline that has moved on is re-armed to the new one, so the cost is at most one wake per idle
@@ -255,6 +257,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - A display disconnection is the `screenRemoved` or topology-loss edge of the reconcile, which is Qt's own and
      works on Linux.
    - When AUTO-PAUSE is off nothing is evaluated.
+   - The displays' return counts as activity where the platform has no idle time to give (Linux); where it has, its
+     answer decides.
 10. **Accessibility PAUSE section** (the tab's second, after Background Dimming and before Widget Pixel Shift;
     operator, 14 Dec).
     - Border: on/off; thickness with "Scale With Resolution" (on: the rule above, off: a fixed px slider); colour;

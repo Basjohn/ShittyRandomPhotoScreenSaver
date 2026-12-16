@@ -534,6 +534,13 @@ def test_a_pause_never_loads_media_that_is_switched_off(qt_app, monkeypatch):
     assert "widgets.media_runtime" not in sys.modules
 
 
+def _auto_pause_off(owner):
+    """The engine's AUTO-PAUSE, switched off (its default)."""
+    from engine.auto_pause import AutoPause
+
+    return AutoPause(owner, lambda _key: False)
+
+
 def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypatch):
     from engine.screensaver_engine import EngineState, ScreensaverEngine
     import widgets.clock_ticker as clock_ticker
@@ -566,6 +573,7 @@ def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypa
 
     # The edge registers with the pause owner, whose sink (the live generation) applies it.
     engine.pause_owner = PauseOwner()
+    engine.auto_pause = _auto_pause_off(engine.pause_owner)
     engine.pause_owner.bind(SimpleNamespace(apply_pause_state=lambda state, previous: applied.append(
         (state.display_power_on, state.display_power_generation)) if previous is not None else None))
     engine._display_selection_suspended = lambda: False
@@ -614,6 +622,7 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
         engine = ScreensaverEngine.__new__(ScreensaverEngine)
         engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager
         engine.pause_owner = bound_pause_owner(manager)
+        engine.auto_pause = _auto_pause_off(engine.pause_owner)
         engine._display_power = authority
         engine._display_selection_suspended = lambda: False
         authority.power_changed.connect(engine._on_display_power_changed)
@@ -636,6 +645,33 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     finally:
         controller.stop_logical_runtime()
         authority.retire()
+
+
+def test_the_engine_settles_auto_pause_before_it_applies_the_wake(monkeypatch):
+    """C9: due in the dark, the wake is one edge, to a paused saver; nothing is told "on and running" in between."""
+    import widgets.clock_ticker as clock_ticker
+    from engine.auto_pause import AutoPause
+    from engine.pause_owner import PauseOwner
+    from engine.screensaver_engine import EngineState, ScreensaverEngine
+
+    monkeypatch.setattr(clock_ticker, "get_global_clock_ticker",
+                        lambda: SimpleNamespace(set_display_power_suspended=lambda _s: None))
+    now, told = [0.0], []
+    values = {"auto_enabled": True, "auto_time_enabled": True, "auto_time_minutes": 5}
+    engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine._state, engine._rotation_timer, engine.pause_owner = EngineState.RUNNING, None, PauseOwner()
+    engine.auto_pause = AutoPause(engine.pause_owner, lambda key: values.get(key.rsplit(".", 1)[1], False),
+                                  clock=lambda: now[0], schedule=lambda _s, _cb: SimpleNamespace(cancel=lambda: None))
+    engine.auto_pause.begin_run()
+    engine.pause_owner.bind(SimpleNamespace(
+        apply_pause_state=lambda state, _previous: told.append((state.display_power_on, state.paused)) or False))
+    engine._display_power = SimpleNamespace(generation=1, is_on=False)
+    engine._on_display_power_changed(False, 1)
+    now[0] = 3600.0
+    told.clear()
+    engine._display_power = SimpleNamespace(generation=2, is_on=True)
+    engine._on_display_power_changed(True, 2)
+    assert (True, False) not in told and told[-1] == (True, True)
 
 
 def test_engine_start_while_off_leaves_rotation_waiting():

@@ -832,6 +832,60 @@ def test_disarmed_while_the_displays_are_off_and_rearmed_when_they_come_back():
     assert PAUSE_AUTO_TIME in rig.owner.reasons
 
 
+class _Edges:
+    """What the live generation is told, state by state."""
+
+    def __init__(self) -> None:
+        self.states = []
+
+    def apply_pause_state(self, state, previous):
+        self.states.append((state.display_power_on, state.paused))
+        return False
+
+
+@pytest.mark.parametrize("trigger", ["time", "idle"])
+def test_a_trigger_due_in_the_dark_pauses_before_the_wake_never_just_after_it(trigger):
+    """C9: the wake resumed everything, then the re-armed deadline paused it again about 1 ms later."""
+    rig = _Rig(auto_enabled=True, activity=lambda: 3600.0, **{f"auto_{trigger}_enabled": True,
+                                                             f"auto_{trigger}_minutes": 5})
+    edges = _Edges()
+    rig.owner.bind(edges)
+    rig.owner.set_display_power(False)
+    rig.tick(60)
+    edges.states.clear()
+    rig.auto.settle_before_wake()
+    rig.owner.set_display_power(True)
+    assert (True, False) not in edges.states and edges.states[-1] == (True, True)      # never awake and unpaused
+    rig.tick(60)
+    assert rig.owner.reasons == {f"auto_{trigger}"}
+
+
+def test_a_wake_is_activity_where_the_platform_knows_none_and_by_its_own_answer_where_it_does():
+    for activity in (None, lambda: None, lambda: 0.2):              # no probe, no answer (Linux), the waking input
+        rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5, activity=activity)
+        rig.owner.set_display_power(False)
+        rig.tick(60)
+        rig.auto.settle_before_wake()
+        rig.owner.set_display_power(True)
+        rig.tick(4.9)
+        assert rig.owner.reasons == frozenset()                      # counted from the wake
+        rig.tick(0.2)
+        assert (PAUSE_AUTO_IDLE in rig.owner.reasons) is (activity is None or activity() is None)
+
+
+def test_nothing_is_settled_before_a_wake_while_off_under_settings_or_awake():
+    for values, prepare in (({"auto_enabled": False}, lambda rig: rig.owner.set_display_power(False)),
+                            ({}, lambda rig: (rig.owner.set_reason("settings_session", True),
+                                              rig.owner.set_display_power(False))),
+                            ({}, lambda rig: None)):
+        rig = _Rig(schedule_fires=False, **{"auto_enabled": True, "auto_time_enabled": True, "auto_time_minutes": 5,
+                                            **values})
+        prepare(rig)
+        rig.tick(60)
+        rig.auto.settle_before_wake()
+        assert PAUSE_AUTO_TIME not in rig.owner.reasons
+
+
 def test_negative_control_the_displays_staying_on_never_disarm():
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=5)
     rig.owner.set_display_power(True)                                       # no change of power: no edge, still armed

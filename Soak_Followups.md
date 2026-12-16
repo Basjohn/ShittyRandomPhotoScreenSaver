@@ -492,9 +492,6 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
   Then give the pause its own named states beside the recovery's, in their own module (the owner is 3,496 lines), and
   rename `_display_power_on`, which means "not parked for any reason"; the park log tag (section 6) goes with it. Tests:
   a renewal that throws leaves the worker on for the next one; the existing renewal tests unchanged.
-- [ ] **C9. A time trigger that came due in the dark resumes, then pauses again about 1 ms later.** `AutoPause.rearm`
-  runs on the power edge with no delay left, after the Visualizer has begun to renew. On Linux, with no idle probe, the
-  idle trigger can do the same. Fix: decide what is due before the wake is applied. Test: due in the dark, no renewal.
 - [ ] **C10. A display loss is acted on in the dark.** A monitor leaving the list while the displays are off rebuilds
   the saver and, 15 s later, adds `auto_display`. Fix: in the dark, note the change and settle it once at the wake.
   Tests: gone and back in the dark, nothing; gone at the wake, one rebuild and one pause.
