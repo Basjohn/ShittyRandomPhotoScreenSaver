@@ -44,10 +44,11 @@ def _fresh(values, at=AT, extent=None):
 
 
 def _converge(evaluator, at, values, limit=5000):
+    """Evaluated as the Studio does it, with a revision token: without one each call is a new edit, shown anew."""
     frames = []
     while True:
         before = evaluator.steps_run
-        frame = evaluator.evaluate(at, values)
+        frame = evaluator.evaluate(at, values, revision="the edit")
         frames.append((frame, evaluator.steps_run - before))
         if not evaluator.converging or len(frames) > limit:
             return frames
