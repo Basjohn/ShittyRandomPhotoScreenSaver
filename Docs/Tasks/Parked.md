@@ -2,6 +2,23 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The parked backlog, which agents are not briefed on and the lead promotes by plan box. It holds reactivity records on
+hold until the operator asks, audit lows, the Bubble conditional optimisation gate, one-line leftovers of the native
+core phases N2.2 to N5.7c, and a triage list of failing or timing-out tests to investigate on real Qt before changing
+anything.
+
+## Index
+
+- [Backlog (parked; agents are not briefed on this section; the lead promotes an item
+  back…](#backlog-parked-agents-are-not-briefed-on-this-section-the-lead-promotes-an-item-back-by-plan-box)
+  - [Bubble conditional optimisation gate (the N5.1 Bubble box keeps a
+    pointer)](#bubble-conditional-optimisation-gate-the-n51-bubble-box-keeps-a-pointer)
+  - [Native core leftovers (N2.2 to N5.7c; item 8b keeps one verdict line
+    each)](#native-core-leftovers-n22-to-n57c-item-8b-keeps-one-verdict-line-each)
+  - [Test-failure triage (19 Nov)](#test-failure-triage-19-nov)
+
 ## Backlog (parked; agents are not briefed on this section; the lead promotes an item back by plan box)
 
 - Reactivity records on hold (operator, 6 Dec: reactivity is not changed unless the operator asks): Waveform Ribbon's

@@ -1,5 +1,17 @@
 # N4.l · Existing silhouette, grid and tile paths
 
+## Summary
+
+A set of separate conditional checks for existing silhouette, grid and tile paths. They apply only if a change touches
+soft shadow silhouettes, the bendable grid behind Membrane and Page Curl, or Exploding Tiles. A later ruling supersedes
+the proposed shared silhouette port, and a new caster needs its own admission.
+
+## Index
+
+- [Checks](#checks)
+
+## Checks
+
 **Separate conditional checks.** The later N5.3 ruling supersedes the proposed shared silhouette port.
 `rendering/native/extruded_spectrum_program.py` excludes cast shadows. Sphere already uses
 `sphere_program.py` soft and shadow passes with depth clears. A new caster needs its own admission.

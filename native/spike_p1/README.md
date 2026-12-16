@@ -8,7 +8,7 @@ The validation-layer directory under `D:/Temp/Scratch/SRPSS/native_spike/` retai
 ## Historical P1 record
 
 Throwaway spike for the Graphics Backend Decision's piece B (P1, go/no-go). Findings and the verdict are in
-`Docs/Future_Work/Native_Core_P1_Spike.md`. Nothing here is product code.
+`Docs/Historical_Work/Native_Core_P1_Spike.md`. Nothing here is product code.
 
 ## What it builds
 

@@ -8,6 +8,48 @@ the archive's additional alternate; the copied brief below is unchanged.
 
 # Waveform Ribbon — SRPSS concept package
 
+## Summary
+
+The operator's concept brief for Waveform Ribbon, kept word for word. The mode has shipped, and the brief still owns its
+intent and the hard gates in section 7. Its OpenGL implementation notes, settings list and build order are out of date:
+the mode now runs on the native core, and the live work is in the Waveform checklist.
+
+## Index
+
+- [Included image](#included-image)
+- [1. Concept summary](#1-concept-summary)
+- [2. What should react](#2-what-should-react)
+- [3. What should stay stable](#3-what-should-stay-stable)
+- [4. OpenGL 4.6-achievable implementation approach](#4-opengl-46-achievable-implementation-approach)
+  - [4.1 Core rendering model](#41-core-rendering-model)
+  - [4.2 Ribbon geometry options](#42-ribbon-geometry-options)
+  - [4.3 Shading and blending](#43-shading-and-blending)
+  - [4.4 Reflections and bloom](#44-reflections-and-bloom)
+  - [4.5 Particle accents](#45-particle-accents)
+- [5. Architecture needed inside SRPSS](#5-architecture-needed-inside-srpss)
+  - [5.1 Shared capabilities it should reuse](#51-shared-capabilities-it-should-reuse)
+  - [5.2 New shared or semi-shared capability likely needed](#52-new-shared-or-semi-shared-capability-likely-needed)
+  - [5.3 Recommended mode structure](#53-recommended-mode-structure)
+- [6. Important characteristics for it to remain achievable](#6-important-characteristics-for-it-to-remain-achievable)
+  - [6.1 Keep the geometry bounded](#61-keep-the-geometry-bounded)
+  - [6.2 Keep the reactivity readable](#62-keep-the-reactivity-readable)
+  - [6.3 Prioritize continuity](#63-prioritize-continuity)
+  - [6.4 Preserve low-react beauty](#64-preserve-low-react-beauty)
+  - [6.5 Avoid overcomplicating the camera](#65-avoid-overcomplicating-the-camera)
+- [7. Hard gates / non-negotiables](#7-hard-gates--non-negotiables)
+  - [Gate A — Same-scene low/high integrity](#gate-a--same-scene-lowhigh-integrity)
+  - [Gate B — No second renderer](#gate-b--no-second-renderer)
+  - [Gate C — One logical clock](#gate-c--one-logical-clock)
+  - [Gate D — Real dormancy and cleanup](#gate-d--real-dormancy-and-cleanup)
+  - [Gate E — Bounded cost](#gate-e--bounded-cost)
+  - [Gate F — Live music legibility](#gate-f--live-music-legibility)
+  - [Gate G — Stable transparency quality](#gate-g--stable-transparency-quality)
+  - [Gate H — Low-react still attractive](#gate-h--low-react-still-attractive)
+- [8. Recommended settings (minimal useful set)](#8-recommended-settings-minimal-useful-set)
+- [9. Suggested implementation order](#9-suggested-implementation-order)
+- [10. Risks / failure modes to avoid](#10-risks--failure-modes-to-avoid)
+- [11. Bottom line](#11-bottom-line)
+
 ## Included image
 - `Waveform_Ribbon_Concept.png`
 

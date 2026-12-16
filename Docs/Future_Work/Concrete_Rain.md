@@ -1,6 +1,27 @@
 # Concrete Rain — deferred Visualizer concept
 
-**Status:** queued third in `Current_Plan.md` §7 (after Waveform Ribbon and Melt Pool), built lab-first (§7.0) on the shared 3D primitives of §6. This document records the visual target, likely shared architecture and the guardrails for future admission.
+## Summary
+
+The deferred concept brief for Concrete Rain, a low-angle night street Visualizer in which music changes the pavement's
+water (density, impact energy, ripple complexity, reflection disturbance) while the street, camera and lights stay
+fixed. It records the visual contract, the shared wet-surface and impact primitives to build first, the admission
+guardrails, and a later section on Vulkan-native construction and a bounded 360-degree orbit.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Concept](#1-concept)
+- [2. Visual contract](#2-visual-contract)
+- [3. Reactivity](#3-reactivity)
+- [4. Shared architecture to side-build first](#4-shared-architecture-to-side-build-first)
+- [5. Admission guardrails](#5-admission-guardrails)
+- [6. Likely implementation sequencing when promoted](#6-likely-implementation-sequencing-when-promoted)
+- [7. Post-flip Vulkan-native construction and camera proof (operator, 23 Nov
+  2026)](#7-post-flip-vulkan-native-construction-and-camera-proof-operator-23-nov-2026)
+
+## Scope and status
+
+**Status:** queued after Melt Pool ([New modes](../Tasks/NewModes.md), step 12 of `Current_Plan.md`), built lab-first (§7.0) on the shared 3D primitives of §6. This document records the visual target, likely shared architecture and the guardrails for future admission.
 
 **Reference image:** `references/Low and High Reactivity Concrete Rain Comparison.png` (operator-owned local reference; intentionally omitted from GODZIP payloads). The left panel is the low-reactivity target and the right panel is the high-reactivity target.
 

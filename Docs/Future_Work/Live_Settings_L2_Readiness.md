@@ -1,12 +1,74 @@
 # Live Settings: baseline inventory and implemented rung contracts
 
+## Summary
+
+The record of how live Settings was built: what each stage (L2 to L7) does as built, its limits and its evidence. The
+work is finished, but current rules still live here, and Contracts, Spec and the code cite them. The opening inventory
+is history from before the build; the "as built" sections are the part that counts. It will be cut once those rules have
+moved to their owners, which is a box in Hygiene.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Current route inventory (6 Dec, source audit)](#current-route-inventory-6-dec-source-audit)
+- [Interactive saver admission proof (6 Dec)](#interactive-saver-admission-proof-6-dec)
+- [Retained stored geometry boundary (6 Dec)](#retained-stored-geometry-boundary-6-dec)
+- [Current fade ownership and Widget theme boundary (6 Dec)](#current-fade-ownership-and-widget-theme-boundary-6-dec)
+- [1. Historical dialog semantics](#1-historical-dialog-semantics)
+- [2. Appearance keys, consumers, read time, existing live
+  entries](#2-appearance-keys-consumers-read-time-existing-live-entries)
+- [3. Smallest owner-scoped apply per group with no live
+  entry](#3-smallest-owner-scoped-apply-per-group-with-no-live-entry)
+- [4. The parked Visualizer](#4-the-parked-visualizer)
+- [5. State outside the store touched by an appearance edit](#5-state-outside-the-store-touched-by-an-appearance-edit)
+- [6. Studio from Settings today](#6-studio-from-settings-today)
+- [7. What a revert journal needs from the store](#7-what-a-revert-journal-needs-from-the-store)
+- [8. Defects and hazards seen (cited, not fixed)](#8-defects-and-hazards-seen-cited-not-fixed)
+- [9. Settings Arrange: Apply to the store](#9-settings-arrange-apply-to-the-store)
+- [10. Edit mode while a Settings session is open](#10-edit-mode-while-a-settings-session-is-open)
+- [11. Dialogs Settings can open over the live generation](#11-dialogs-settings-can-open-over-the-live-generation)
+- [Constraints that most shape L2](#constraints-that-most-shape-l2)
+- [L2-e as built: Undo covers theme clicks and Arrange Apply](#l2-e-as-built-undo-covers-theme-clicks-and-arrange-apply)
+- [L2-b as built](#l2-b-as-built)
+- [L2-c as built](#l2-c-as-built)
+- [L2-d as built](#l2-d-as-built)
+- [L3-d as built](#l3-d-as-built)
+- [L3-d audit (5 Dec)](#l3-d-audit-5-dec)
+- [L3-b as built](#l3-b-as-built)
+- [L3-b audit (6 Dec)](#l3-b-audit-6-dec)
+- [L3-e as built](#l3-e-as-built)
+- [L3-c as built](#l3-c-as-built)
+- [L3-c audit (6 Dec)](#l3-c-audit-6-dec)
+- [L3-a as built](#l3-a-as-built)
+- [L3-g as built](#l3-g-as-built)
+- [L7-a as built (7 Dec)](#l7-a-as-built-7-dec)
+- [L7-c as built (7 Dec)](#l7-c-as-built-7-dec)
+- [L7-b as built (7 Dec)](#l7-b-as-built-7-dec)
+- [L7-d (7 Dec)](#l7-d-7-dec)
+- [Settings window checks (7 Dec, offscreen)](#settings-window-checks-7-dec-offscreen)
+- [Bounded native resource evidence](#bounded-native-resource-evidence)
+- [Operator run review (6 Dec, 05:51:52–06:01:12)](#operator-run-review-6-dec-055152060112)
+- [Viewport clipping evidence (6 Dec, 13:47:29–13:49:54)](#viewport-clipping-evidence-6-dec-134729134954)
+- [Paused commit architecture assessment (6 Dec)](#paused-commit-architecture-assessment-6-dec)
+- [Live settings plan boxes closed through 7 Dec (moved from Current_Plan.md, 7
+  Dec)](#live-settings-plan-boxes-closed-through-7-dec-moved-from-current_planmd-7-dec)
+  - [Live settings L4: fades and the explicit generation
+    fallback](#live-settings-l4-fades-and-the-explicit-generation-fallback)
+  - [Live settings L5: the Dashboard and the interactive
+    saver](#live-settings-l5-the-dashboard-and-the-interactive-saver)
+  - [Live settings L6: resource and resume checks](#live-settings-l6-resource-and-resume-checks)
+  - [Remaining Settings interaction cases](#remaining-settings-interaction-cases)
+  - [Closed 7 Dec without boxes of their own (the plan's step 7, item
+    9)](#closed-7-dec-without-boxes-of-their-own-the-plans-step-7-item-9)
+
+## Scope and status
+
 Reading rule (6 Dec): the opening inventory is the historical pre-L2 baseline from 5 Dec; its line numbers and
 "today"/PROVED labels are not current implementation claims. Later "as built" sections own the implemented rung
 contracts and evidence limits. Records of rungs built before the exit's renewal (6 Dec) describe close stages the
-renewal replaced; "L7-b as built" names what was retired. Use live source before carrying an inventory observation
-into new work.
-`Current_Plan.md` owns remaining tasks; `Live_Settings_L0_Impact_Map.md` is the older baseline and
-`Live_Settings_Transactional_Runtime_2026-11-23.md` the target design. This file is not a second live checklist.
+renewal replaced; "L7-b as built" names what was retired. Use live source before carrying an inventory observation into
+new work. `Current_Plan.md` owns remaining tasks; `Live_Settings_Transactional_Runtime_2026-11-23.md` is the target
+design. This file is not a second live checklist.
 
 ## Current route inventory (6 Dec, source audit)
 
@@ -1275,7 +1337,7 @@ no intervening generation replacement is recorded. Screen 1 uses DPR 1.5 and log
 overscan is three device pixels at the top. Teardown reports logical window origin (2560,-2) and auxiliary pixel
 shift (-2,4). The logged Visualizer draft parent remains identical before/after the commit attempt, but there is
 no post-overlay-close painted-position receipt for it or untouched cards. Neither overscan nor pixel shift is a
-proven cause. Current_Plan owns the cross-transform reproduction and repair; do not add compensation speculatively.
+proven cause. Fixed the same day (`dff65e814`).
 
 Memory sampling is useful context, not allocation-root attribution: main private memory was 1050.5 MB at 05:52:10,
 2361.6 MB at 05:55:10, 1460.2 MB at 05:59:10 and 2034.8 MB at 06:00:55. These 15-second samples mix dialog
@@ -1304,9 +1366,8 @@ camera, crop or rendered-body correctness. Operator follow-up: switching to anot
 viewport; Settings was not opened before the defect. This makes reinitialization a concrete positive control. Verify the
 switch leaves the relevant persisted geometry unchanged, then compare broken/repaired camera, viewport, crop and
 admitted-publication state. It favors a live invalidation/reinitialization defect over an inherently unusable saved
-viewport, but does not yet identify the stale state or prove which smallest reset suffices. Current_Plan owns
-reproduction across draft/save/ fresh admission and separating persistent state from retained projection or stale
-publication defects. Do not retune EB or invalidate its authored presets to hide this.
+viewport, but does not yet identify the stale state or prove which smallest reset suffices. Fixed in the core the same
+day (`141d4c721`): a kept scene and a fresh one are pixel-identical on the hidden host.
 
 ## Paused commit architecture assessment (6 Dec)
 

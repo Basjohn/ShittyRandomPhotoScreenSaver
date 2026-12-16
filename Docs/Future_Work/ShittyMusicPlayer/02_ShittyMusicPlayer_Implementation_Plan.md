@@ -1,5 +1,23 @@
 # 02 | ShittyMusicPlayer: Dashboard-First Implementation Plan
 
+## Summary
+
+The deferred, Dashboard-first plan for ShittyMusicPlayer (SMP). Admission needs the native flip, Melt Pool, Concrete
+Rain, substantial current-product QoL and explicit renewed operator instruction. It owns the milestone order from M0
+re-entry through the native media core, workspace, library, playback, media sessions, hosts, settings, release and skin
+authoring, and routes each topic to its linked chapter. Nothing here authorises current player code.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov
+  review)](#0a-prerequisites-the---smp-gate-phase-ladder-owners-and-budgets-7-nov-review)
+  - [0A.3 Phase ladder with entry and exit gates](#0a3-phase-ladder-with-entry-and-exit-gates)
+- [10. Strict milestone ladder and completion criteria](#10-strict-milestone-ladder-and-completion-criteria)
+- [Original section routes](#original-section-routes)
+
+## Scope and status
+
 **Deferred.** [Future Work §2.5](../../../Future_Work.md) owns admission. The native flip, Melt Pool,
 Concrete Rain, substantial current-product QoL and **explicit renewed operator instruction** precede M0.
 The November instruction to start immediately after the flip was superseded on 23 November 2026.

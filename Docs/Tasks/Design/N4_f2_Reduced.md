@@ -1,5 +1,19 @@
 # N4.f2 · Reduced volumes and mixed-resolution soft layers
 
+## Summary
+
+The checklist for reduced-resolution volumes and mixed-resolution soft layers. It follows the fog volume sheet and
+precedes Smoke Signals and Expanded Visualizer M6. The work is to port the detail march to a bounded reduced target with
+depth-aware reconstruction, apply the same rules to bloom and glows where touched, and compare against the reference. It
+also carries the Veil Study composition.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Veil Study](#veil-study)
+
+## Scope and status
+
 [Veil Study concept](Mockups.md#veil-study) · [Smoke Signals](Mockups.md#smoke-signals)
 
 After [N4.f1](N4_f1_Fog.md), before [Smoke Signals](N6_3_Smoke.md) and Expanded Visualizer M6.

@@ -2,6 +2,21 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist of the lead's own verification runs and tooling clean-up. It lists a long Display 1 session
+(cursor after exit, expanded Visualizer, Now Playing, windows, widgets, materials, Studio), frozen-build and
+audio-endpoint checks, a tooling consolidation and retirement list, and one housekeeping note about missing Extruded
+Bubble evidence media.
+
+## Index
+
+- [1B.14 Lead verification runs (operator, 11 Nov: "why can you not make tests that
+  exercise…](#1b14-lead-verification-runs-operator-11-nov-why-can-you-not-make-tests-that-exercise-these)
+- [1B.16 Tooling (Docs/Reference/Tooling.md)](#1b16-tooling-docsreferencetoolingmd)
+- [1B.15 Housekeeping the lead decided (engineering choices, not operator
+  decisions)](#1b15-housekeeping-the-lead-decided-engineering-choices-not-operator-decisions)
+
 ### 1B.14 Lead verification runs (operator, 11 Nov: "why can you not make tests that exercise these?")
 
 **Context**

@@ -714,7 +714,7 @@ or pack count in tests.
 built.)
 
 - **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
-  inventory](Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
+  inventory](../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
   independent Settings/widget/fullscreen surfaces, then give missing eligible elements typed roles **where the
   element genuinely has an authored surface/ink purpose**, especially the Media Control Bar (distinct from the Media
   card), volume child, branded headers, seekbar track/fill and overlay controls. Seed every new role with the

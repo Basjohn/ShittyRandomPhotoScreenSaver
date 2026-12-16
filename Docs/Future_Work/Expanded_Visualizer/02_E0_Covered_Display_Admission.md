@@ -1,5 +1,26 @@
 # E0: covered-display image admission (design proof for M4, 8 Nov 2026)
 
+## Summary
+
+The design proof for what a covered display should do while a fullscreen Visualizer sits over it, answering plan 01
+section E0. It traces how one image change spans every display, compares four options and first chose to exclude the
+covered display, then records that on 30 Nov the operator replaced this with a gentle Crossfade on the covered display,
+which was built. The exclusion rules are kept as history, with a few that carry over.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [What the source does today](#what-the-source-does-today)
+- [What a covered display looks like](#what-a-covered-display-looks-like)
+- [The policy: one admission set at the existing seam](#the-policy-one-admission-set-at-the-existing-seam)
+- [State diagram](#state-diagram)
+- [Built (30 Nov): option C, the covered display crossfades](#built-30-nov-option-c-the-covered-display-crossfades)
+- [Cost (30 Nov)](#cost-30-nov)
+- [Built (8 Nov, replaced 30 Nov)](#built-8-nov-replaced-30-nov)
+- [Gate (M4 "Gate 4", restated as tests)](#gate-m4-gate-4-restated-as-tests)
+
+## Scope and status
+
 Answers plan 01 §E0 before any suppression code. Source traced at main e5960416. Owner: lead. The operator's complaint
 this closes: under a fullscreen (Expanded) Visualizer the covered display "still fire[s] complex transitions which
 wastes resources".

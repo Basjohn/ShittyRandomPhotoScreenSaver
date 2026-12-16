@@ -2,6 +2,21 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist of what remained after the 13 Nov audit merged and the Linux credential port landed. It holds a
+C++ item for the next native build round and the open credential leftovers (fixed temp paths for Steam and OAuth writes,
+plain:: bytes from load_encrypted, a wrong popup after a cancelled IMAP save, Sign Out racing an in-flight save, stray
+temp siblings). Linux is best effort.
+
+## Index
+
+- [1D. Operator requests (12 Nov, evening)](#1d-operator-requests-12-nov-evening)
+  - [1D.10 Audit of 13 Nov: what is left after its merge (14
+    Nov)](#1d10-audit-of-13-nov-what-is-left-after-its-merge-14-nov)
+  - [1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best
+    effort)](#1d9-linux-credential-encryption-ported-and-merged-leftovers-linux-is-best-effort)
+
 ## 1D. Operator requests (12 Nov, evening)
 
 ### 1D.10 Audit of 13 Nov: what is left after its merge (14 Nov)

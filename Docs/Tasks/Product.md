@@ -2,6 +2,20 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for operator-reported defects and expanded display gaps. It holds item 1 defects (a Waveform
+floor fix awaiting an OpenGL fullscreen check, Foundry UX findings, lean guard output, the Dashboard halo and Studio
+stall checks), the Expanded Visualizer M2 onward items, and card and theme legibility follow-ups from item 5.
+
+## Index
+
+- [Item 1. Operator-reported defects first](#item-1-operator-reported-defects-first)
+- [Item 3. Expanded Visualizer M2 onward (plan 01; operator's M1 amendment: a mode
+  switch…](#item-3-expanded-visualizer-m2-onward-plan-01-operators-m1-amendment-a-mode-switch-never-re-expands)
+- [Item 5. Card/theme legibility beyond item 1.7 (details at section
+  4)](#item-5-cardtheme-legibility-beyond-item-17-details-at-section-4)
+
 ### Item 1. Operator-reported defects first
 
 - [~] Defect (operator, 8 Dec, a dual-display run): "The floor of waveform has degraded in fidelity tremendously when
@@ -42,8 +56,9 @@ Checklist
   rule is built (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, round(1.2 x) bars, cap 64, resampled by the
   renderer); the width-ratio DSP recompute of plan 01 M2b stays open and needs the hidden activation transaction (an
   engine bar-count change bumps its generation). Spectrum's own edge fade is part of it.
-- [ ] Bright-area text switch (operator's long-term item, plan 01 §G): overlay text white with a soft shadow should
-  sampling the already-rendered frame, or a tiny luminance probe only while an overlay shows). Not built.
+- [ ] Bright-area text switch (operator's long-term item, plan 01 §G): overlay text white with a soft shadow should turn
+      black where the Visualizer behind it is bright, with no per-frame read-back (a `ShaderEffect` on the text sampling
+      the already-rendered frame, or a tiny luminance probe only while an overlay shows). Not built.
 - [ ] M4 (plan 01 `02_E0_Covered_Display_Admission.md`): the GPU/render-thread measurement with photo changes on the
   other display.
 - [ ] M4: the two-monitor look, as a D1 run (1B.14 harness, Expanded Visualizer on D1 with a hidden D0-side owner); what

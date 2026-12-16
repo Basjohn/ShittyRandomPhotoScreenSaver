@@ -2,6 +2,22 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for the Settings and Studio window corners that bleed, the preset look work and the Extruded
+Bubble speed swing. Corner work continues the Settings corner item with the Studio window and a border-material ring.
+Preset work is low priority and judged by the lead on pixels; two Neon Lake defects are listed, and a measure-only
+investigation of the weak Extruded Bubble speed swing awaits validation.
+
+## Index
+
+- [1B.9 Settings and Studio window corners bleed (continues
+  1.9)](#1b9-settings-and-studio-window-corners-bleed-continues-19)
+- [1B.10 Presets (low priority, when nothing more significant waits; the lead judges
+  the…](#1b10-presets-low-priority-when-nothing-more-significant-waits-the-lead-judges-the-pixels)
+- [1B.10a Extruded Bubble stream and particle response (after the native
+  port)](#1b10a-extruded-bubble-stream-and-particle-response-after-the-native-port)
+
 ### 1B.9 Settings and Studio window corners bleed (continues 1.9)
 
 **Context**
@@ -9,9 +25,19 @@
 - Measurements, rejected alternatives and the residue no layered window can remove:
   `Docs/Architecture/Settings_Theme_Architecture.md` (native corners).
 
-- [ ] Studio's outer corners to match the visible Settings improvement: UI-1 of
-  `Docs/Future_Work/Studio_Corners_Card_Rim_and_Visualizer_Rotate_2026-11-09.md` (its live checklist).
-  Do it with this section's corner work, as one owner.
+- [ ] **Studio's outer corners match the visible Settings improvement** (operator, 9 Nov). Do it with this section's
+      corner work, as one owner. `ui/studio/chrome.py` `StudioWindowEdge` already calls Settings' painter
+      (`ui.settings_window_edge.paint_forged_window_edge`), so never build a second corner renderer, and never call it
+      fixed because the painter is shared.
+  - [ ] Reproduce: Settings and the Studio at the same state (normal, maximised), DPI and theme, opaque and on
+        Glass/Acrylic. Compare the four extreme corner pixels, the border beside them and the desktop just outside.
+  - [ ] Find which it is: the painted edge (its size, cached texture, `forgedEdge` and `outerBorder` colours, stacking
+        in `StudioShell.qml`) or the native backdrop showing past the rounded shape.
+  - [ ] Fix it at the one Settings painter and native composition owner. If Windows' own clipping of a rounded material
+        is the cause, keep that open here; never cover it with more opaque caps, and no window-region tricks (they break
+        the material).
+  - [ ] Prove it at 100 % and 150 %, on both operator wallpapers, dark and light, through resize and maximise/restore:
+        no gap, square bleed, damaged shadow or lost mouse area. Keep hidden renders and real window captures apart.
 
 - [ ] Side defect: the Studio window shows only blur (no title bar or content) in native captures by
   `tools/settings_native_corners.py --window studio`; find whether it is the capture setup or the Studio.
@@ -46,11 +72,12 @@
 
 ### 1B.10a Extruded Bubble stream and particle response (after the native port)
 
-- [~] Awaiting validation. Measure only, with accepted response held fixed. **Investigate the remaining weak speed swing after N5.6** (operator, 23 Nov). Isolate the visible
-  population first. Compare the global stream and shell transport with bead chains, wake fizz, snow
-  and ambient specks on the same recorded passage. Measure each active layer's velocity through quiet and
-  loud input against its own transport owner, then record any mismatch for a separate operator ruling.
-  - The historical bundle `logs/evidence_chest/logs8acd9d88e9.zip` (absent locally) recorded the 22:46 Studio edits and preset save.
-    Its Studio and timing logs establish the control path. The visible layer and achieved velocity remain
-    unmeasured. [R-251](../Historical_Bugs/R-251_Extruded_Bubble_Stream_Speed_Range_Was_Attenuated.md) covers
-    the narrower global-stream endpoint repair.
+- [~] Awaiting validation. Measure only, with accepted response held fixed. **Investigate the remaining weak speed swing
+  after N5.6** (operator, 23 Nov). Isolate the visible population first. Compare the global stream and shell transport
+  with bead chains, wake fizz, snow and ambient specks on the same recorded passage. Measure each active layer's
+  velocity through quiet and loud input against its own transport owner, then record any mismatch for a separate
+  operator ruling.
+  - The historical bundle `logs/evidence_chest/logs8acd9d88e9.zip` (absent locally) recorded the 22:46 Studio edits and
+    preset save. Its Studio and timing logs establish the control path. The visible layer and achieved velocity remain
+    unmeasured. [R-251](../Historical_Bugs/R-251_Extruded_Bubble_Stream_Speed_Range_Was_Attenuated.md) covers the
+    narrower global-stream endpoint repair.

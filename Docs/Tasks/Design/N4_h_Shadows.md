@@ -1,5 +1,20 @@
 # N4.h · Shared directional shadow map
 
+## Summary
+
+The checklist for one shared directional shadow map, built harness first and independent of any mode. It adds the
+smallest missing depth target and compare sampler, fits and stabilises the light frustum, and proves bias, acne and
+crawl behaviour on both graphics APIs. Waveform strip shadows (Shadow Theatre) and Kelp leaf shadows (Canopy Cut) are
+the first consumers.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Shadow Theatre](#shadow-theatre)
+- [Two directional studies](#two-directional-studies)
+
+## Scope and status
+
 [Shadow Theatre concept](Mockups.md#shadow-theatre) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
 
 **Harness first**, independent of any mode. Follow [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21).

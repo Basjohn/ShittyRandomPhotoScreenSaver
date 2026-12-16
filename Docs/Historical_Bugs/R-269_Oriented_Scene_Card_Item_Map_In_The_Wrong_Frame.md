@@ -4,7 +4,7 @@
 ABI 35's oriented-scene branch. Owner: `native/core/src/mode_content.cpp` `sceneAnchor`. Regression bars:
 `tests/test_native_waveform_port_core.py::test_an_oriented_scenes_item_lies_on_its_scene_target` and its control
 `::test_control_the_windows_item_map_puts_an_oriented_item_off_its_scene_target` (the P card's real values). Audit:
-checkpoint audit 14 (`Docs/Future_Work/Checkpoint_Audits_Nov21.md`). Evidence: the ES worktree's
+checkpoint audit 14 (`git show 5aef6ee6d:Docs/Future_Work/Checkpoint_Audits_Nov21.md`). Evidence: the ES worktree's
 `.artifacts/evidence/visualizers/extruded_spectrum/native_port/20261129_turned_diagnosis/` and `20261129_p_lean_built/`.
 
 ## Symptom

@@ -105,7 +105,7 @@ Existing sidecars remain the first destinations for their domains:
   field to trust: read a % at its clock, since a low clock inflates it. Both PDH figures, the saver's and the
   system's, under-read OpenGL work by about half against `nvidia-smi` on the RTX 4090 machine (30 Nov), so compare
   them only within one API; a `gpu_busy_pct` far under the PDH 3D share means another process shares the GPU
-  (Native_Core_Vulkan_Audit.md, G2).
+  (`Docs/Historical_Work/Native_Core_Vulkan_Audit.md`, G2).
 - `--handle-attribution` → `screensaver_usage.log` + `screensaver_handles.log` (Windows helper process; implies
   `--usage`)
 - `--viz` → `screensaver_spotify_vis.log`, `screensaver_spotify_vol.log`

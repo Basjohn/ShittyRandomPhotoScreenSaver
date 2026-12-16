@@ -1,5 +1,30 @@
 # Foundry UX Audit (14 Nov 2026)
 
+## Summary
+
+An audit of the Build Foundry and the Godzip Foundry as tools used many times a day: what slows or misleads the person
+running them, ranked. Some findings are fixed since. The rest, and the Build Foundry's move from Tkinter to PySide6, are
+one box in the Product checklist.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Build Foundry](#build-foundry)
+  - [High](#high)
+  - [Medium](#medium)
+  - [Low](#low)
+  - [CLI (`--help`)](#cli---help)
+- [Godzip Foundry](#godzip-foundry)
+  - [High](#high-1)
+  - [Medium](#medium-1)
+  - [Low](#low-1)
+  - [CLI (`--help`)](#cli---help-1)
+- [Cross-tool](#cross-tool)
+- [Quick wins (under an hour each)](#quick-wins-under-an-hour-each)
+- [Not verified](#not-verified)
+
+## Scope and status
+
 Scope: the **Build Foundry** (`tools/build_runner.py`, plus `tools/github_remote_build.py` for the GitHub path) and
 the **Godzip Foundry** (`tools/godzip_foundry.py`). Audit only: no code was changed, nothing was built, zipped,
 dispatched or published. Judged as the operator who runs a GitHub build, a native-module build or a zip many times a day.

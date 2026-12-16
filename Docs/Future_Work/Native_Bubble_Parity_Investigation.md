@@ -1,5 +1,27 @@
 # Native Bubble parity investigation
 
+## Summary
+
+The investigation into how closely the native Bubble matches the Python one: the remaining pixel differences, the causes
+already ruled out and the measured frame timing. The upload fault it found is fixed. It stays as the evidence for the
+Bubble boxes still open in the native modes checklist.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Reproduced owner residual](#reproduced-owner-residual)
+- [Ownership and eliminated explanations](#ownership-and-eliminated-explanations)
+- [Light-composition control](#light-composition-control)
+- [Reflected CPU packing and live upload](#reflected-cpu-packing-and-live-upload)
+- [After the unsigned-vector repair](#after-the-unsigned-vector-repair)
+- [Fade and geometry controls](#fade-and-geometry-controls)
+- [Input-346 component capture](#input-346-component-capture)
+- [Mask antialias repair: accepted](#mask-antialias-repair-accepted)
+- [Display 1 HUD timing control, 23 Nov 2026](#display-1-hud-timing-control-23-nov-2026)
+- [Current-source scene-switch checks, 23 Nov 2026](#current-source-scene-switch-checks-23-nov-2026)
+
+## Scope and status
+
 The live acceptance sequence is `Current_Plan.md` item 8b, N5.1 Bubble; the common pixel rule is D12 in `Docs/Future_Work/Native_Core_P3_Decisions.md`. The unsigned-word upload defect is repaired, and owner rule (a) passes under D12's Bubble scatter (what is still open is in the plan box). This document retains the classification, failed avenues and remaining evidence without changing the tolerance. Bubble's native route is registered and offered on Vulkan since 17 Nov (rule (b) passed); its live run, long-take rule (b), cost and rehearsal gates remain in the plan.
 
 ## Reproduced owner residual

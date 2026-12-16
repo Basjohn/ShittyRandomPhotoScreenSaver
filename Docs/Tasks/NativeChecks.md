@@ -2,7 +2,21 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
-Use the native Vulkan audit’s I5 and displays-on H findings. PDH under-reports OpenGL.
+## Summary
+
+The temporary checklist of remaining native and tooling findings: Python-renderer deletion residuals, Waveform
+follow-ups, transition warm-up side defects, the Vulkan path's CPU cost inside transition runs, an intermittent Studio
+test failure to watch, and the resource packs Qt refused (a fix marked unaccepted). It also carries rules for evidence
+folders and for how turned cards are judged.
+
+## Index
+
+- [Checks](#checks)
+
+## Checks
+
+Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
+`Docs/Guardrails/Performance_Optimization_Contract.md` says.
 - [ ] Python-renderer deletion residuals: Mist/Floor `preview_hidden` native support; Bubble P frame 0 against a valid
   replacement store.
 - Follow the native proof guide section 3. Turned cards

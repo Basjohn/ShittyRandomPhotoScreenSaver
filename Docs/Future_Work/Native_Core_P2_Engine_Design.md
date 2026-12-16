@@ -1,11 +1,42 @@
 # Native core P2: the out-of-process visualizer engine (design, 7 Nov 2026)
 
+## Summary
+
+The design record for P2, the out-of-process Visualizer engine worker that takes the logical tick off the main process
+so the GUI and render threads stop competing for the GIL. It specifies the cut, the shared-memory frame packet ABI,
+control and lifecycle, the four gates with their recorded results, and a numbered work order with as-built notes, a 11
+Nov reconciliation and risks. P3's native renderer reads P2's packets.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [What runs where today (source audit, main e885f896 + 7
+  Nov)](#what-runs-where-today-source-audit-main-e885f896--7-nov)
+- [The cut: capture, DSP and tick in one engine worker; the main process only reads
+  frames](#the-cut-capture-dsp-and-tick-in-one-engine-worker-the-main-process-only-reads-frames)
+- [The frame packet ABI (shared memory; portable headers for
+  P3)](#the-frame-packet-abi-shared-memory-portable-headers-for-p3)
+  - [Extruded Bubble's drift descriptor boundary](#extruded-bubbles-drift-descriptor-boundary)
+  - [Activation-time frame capacity](#activation-time-frame-capacity)
+- [Control: main -> worker (rare, latest wins, sequenced)](#control-main---worker-rare-latest-wins-sequenced)
+- [Lifecycle](#lifecycle)
+- [Gates (from the Decision; nothing ships without them)](#gates-from-the-decision-nothing-ships-without-them)
+- [Measured (8 Nov, work orders 1-2 landed)](#measured-8-nov-work-orders-1-2-landed)
+- [Work order](#work-order)
+- [11 Nov reconciliation (audit M4, M5, L2-L5, the POSIX transfer
+  lifetime)](#11-nov-reconciliation-audit-m4-m5-l2-l5-the-posix-transfer-lifetime)
+- [Risks](#risks)
+  - [H2 diagnostic and STOP-report boundary](#h2-diagnostic-and-stop-report-boundary)
+
+## Scope and status
+
 P2 of the [Graphics Backend Decision](Graphics_Backend_Decision_2026-11-05.md) addendum (option A): the Visualizer's
 logical tick leaves the main process, so the GUI and render threads stop competing with it for the GIL. P1 (the native
-toolchain) is [GO with conditions](Native_Core_P1_Spike.md); P2 needs none of P1's downloads and does not wait for them.
-P3 (the native render core) reads P2's packets straight from shared memory, so P2 fixes the packet ABI P3 builds on.
-Audited 8 Nov (the audit was deleted 11 Dec 2026; in git history; two critical findings in the cross-process
-wake and the seqlock reader, the gates' coverage, the main-process cost of the snapshot path, work order 5's gaps).
+toolchain) is [GO with conditions](../Historical_Work/Native_Core_P1_Spike.md); P2 needs none of P1's downloads and does
+not wait for them. P3 (the native render core) reads P2's packets straight from shared memory, so P2 fixes the packet
+ABI P3 builds on. Audited 8 Nov (the audit was deleted 11 Dec 2026; in git history; two critical findings in the
+cross-process wake and the seqlock reader, the gates' coverage, the main-process cost of the snapshot path, work order
+5's gaps).
 
 ## What runs where today (source audit, main e885f896 + 7 Nov)
 
@@ -162,10 +193,10 @@ those values per tick, so they define the equivalence.
 1. **Identity:** byte-identical packets on all recordings x all modes, worker against in-process (the existing replay
    paths: feature replay for the six feature-frame modes, `waveform_fidelity_frames` / the Studio recorded inputs for
    Waveform Ribbon and Extruded Bubble). The codec round-trip test runs per mode on every canonical frame type.
-2. **No visual change:** the existing pixel oracles and BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history) checks unchanged (P2 changes no drawing). **Recorded 11
-   Nov** ("11 Nov reconciliation" below): the production owner's drawn pixels on the worker path equal the in-process
-   path's at non-default settings for all nine modes, with the scene targets single-sampled; it found and fixed R-184
-   first. BTF checks were not rerun.
+2. **No visual change:** the existing pixel oracles and BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git
+   history) checks unchanged (P2 changes no drawing). **Recorded 11 Nov** ("11 Nov reconciliation" below): the
+   production owner's drawn pixels on the worker path equal the in-process path's at non-default settings for all nine
+   modes, with the scene targets single-sampled; it found and fixed R-184 first. BTF checks were not rerun.
 3. **Gain:** GIL share and frame age before/after in ONE game60 run of at most 10 minutes, only after the operator's
    yes (lead only); `--usage`/PERF instrumentation, compared against the stored baselines. **Measured 8 Nov** (the
    Gate 3 record under work order 6): main's GIL share 0.85 -> 0.08, frame age down; the pair's GPU conditions are not
@@ -218,23 +249,23 @@ are specified above.
    `EngineSession` hosts one activation (the runtime controller and tick state configured from Settings, a post-DSP
    input engine, the mailbox's writer side attached to the main process's mapping by name); `VisualizerEngineWorker`
    runs it as `WorkerType.VISUALIZER` under `ProcessSupervisor` (`VIS_CONFIGURE` / `VIS_INPUT` / `VIS_STOP`). Fed the
-   recorded post-DSP inputs (`FeatureFrame`, the live engine's own recording schema), the worker ticks frames
-   identical to the production owner's in-process tick for all nine modes, in process and across processes
+   recorded post-DSP inputs (`FeatureFrame`, the live engine's own recording schema), the worker ticks frames identical
+   to the production owner's in-process tick for all nine modes, in process and across processes
    (`tests/test_visualizer_engine_worker.py`; a different runtime generation fails it). Found and fixed on the way:
-   Spline Curve's logical colours were `QColor`s (now the `(r, g, b, a)` tuple the frame always froze them to) and
-   Neon Lake's terrain baker imported a Settings widget for a pure helper (now `utils/curve_nodes.py`). The runtime
+   Spline Curve's logical colours were `QColor`s (now the `(r, g, b, a)` tuple the frame always froze them to) and Neon
+   Lake's terrain baker imported a Settings widget for a pure helper (now `utils/curve_nodes.py`). The runtime
    generation is a control input (every frame carries it). Gate on every recording: `tools/visualizer_replay/
-   engine_worker_gate.py` (each recording's first seconds x every mode, in-process vs worker, at below-normal
-   priority; report under `.artifacts/evidence/architecture/native_core_p2/`). **Result (8 Nov, 20 s per recording):**
-   all 160 replayable (recording, mode) pairs identical, 291,024 frames, 19 recordings x 9 modes; Waveform Ribbon is
-   skipped on the 11 recordings without native PCM (it replays only from PCM, in process too). Report:
+   engine_worker_gate.py` (each recording's first seconds x every mode, in-process vs worker, at below-normal priority;
+   report under `.artifacts/evidence/architecture/native_core_p2/`). **Result (8 Nov, 20 s per recording):** all 160
+   replayable (recording, mode) pairs identical, 291,024 frames, 19 recordings x 9 modes; Waveform Ribbon is skipped on
+   the 11 recordings without native PCM (it replays only from PCM, in process too). Report:
    `.artifacts/evidence/architecture/native_core_p2/20261108_worker_gate/report_rerun.json` (re-run after the audit's
    C1/C2 fixes with the current script: 160 pairs, 291,024 frames, 0 mismatching, exit 0, 34 min at below-normal
-   priority). The first `report.json` predates the skip and records the 11 rows as errors (audit M4).
-   **Live inputs: the lossless engine snapshot (built 8 Nov; deleted in work order 5 slice 5.6, when P2b's live input,
-   the worker owning capture, DSP and the tick, had replaced it; kept here as the record):** `FeatureFrame` is the replay contract, not the live
-   one: the recorder's capture (`tools/visualizer_replay/record.py` `_frame`) clamps lanes to 0..1, resamples bars and
-   waveform to fixed counts and consumes scheduler events. `core/visualizer_engine/engine_snapshot.py` instead:
+   priority). The first `report.json` predates the skip and records the 11 rows as errors (audit M4). **Live inputs: the
+   lossless engine snapshot (built 8 Nov; deleted in work order 5 slice 5.6, when P2b's live input, the worker owning
+   capture, DSP and the tick, had replaced it; kept here as the record):** `FeatureFrame` is the replay contract, not
+   the live one: the recorder's capture (`tools/visualizer_replay/record.py` `_frame`) clamps lanes to 0..1, resamples
+   bars and waveform to fixed counts and consumes scheduler events. `core/visualizer_engine/engine_snapshot.py` instead:
    - The main process keeps the beat engine. Per tick, `EngineSnapshotSource.capture` steps it (`engine.tick()`, which
      the tick itself calls first) and captures every value the tick can read, unclamped and unresampled
      (`CAPTURED_GETTERS`, the read surface `tools/visualizer_replay/engine_read_audit.py` measured: every mode calls the
@@ -265,14 +296,13 @@ are specified above.
    - `EngineSession(inputs="snapshot", initial_snapshot=...)` ticks snapshots (`tick_snapshot` -> revision;
      `VIS_INPUT {"snapshot": ...}` across processes); `inputs="lanes"` is the in-process reference on production DSP
      (`ProductionLaneEngine`).
-   Gate (`tests/test_visualizer_engine_snapshot.py`): the snapshot path ticks frames identical to the in-process tick
-   on production DSP for all nine modes, in process and in a `WorkerType.VISUALIZER` process. Mutations caught: no
+   Gate (`tests/test_visualizer_engine_snapshot.py`): the snapshot path ticks frames identical to the in-process tick on
+   production DSP for all nine modes, in process and in a `WorkerType.VISUALIZER` process. Mutations caught: no
    scheduler replay (Bubble), no onsets (Extruded Bubble), no spectrum (Sphere), the main side declaring no samples
-   (Oscilloscope).
-   **Independent audit (8 Nov; the audit file was deleted 11 Dec 2026):** fixed the same day: C1 (wake: one byte per publish across
-   processes; a free-running writer stranded the reader after frame 7 on the old edge rule), C2 (seqlock read order:
-   `sequence_end` first, `sequence_begin` last; an interleaved overwrite was accepted torn), H3a, H4, H6, M2. Open:
-   4b, 4c and 5 below.
+   (Oscilloscope). **Independent audit (8 Nov; the audit file was deleted 11 Dec 2026):** fixed the same day: C1 (wake:
+   one byte per publish across processes; a free-running writer stranded the reader after frame 7 on the old edge rule),
+   C2 (seqlock read order: `sequence_end` first, `sequence_begin` last; an interleaved overwrite was accepted torn),
+   H3a, H4, H6, M2. Open: 4b, 4c and 5 below.
 4P. **P2b (decided 8 Nov, 4c): the worker owns audio capture, DSP and the tick.** The main process keeps no beat
    engine on the product path; it sends control edges and takes frames.
    - **Worker side:** `WorkerType.VISUALIZER` hosts the production `_SpotifyBeatEngine` with its
@@ -431,28 +461,29 @@ are specified above.
    - **Slice 2 follow-ups (8 Nov): checkpoint audit 4's open findings** (the P2 audit, "Checkpoint audit
      4"; A4-M1 landed first on main, e66644c1; A4-M5's evidence copied to the cited paths):
      - *A4-H1, one owner for activation and the engine edges:* `widgets/spotify_visualizer/logical_edges.py` (QtCore at
-       most at import time, in the import-weight probe; a configuration loads QtGui at call time, A5-L2 below) holds the sequences once and both hosts call them:
-       `apply_logical_configuration` (the owner's `_apply_configuration`, its backdrop passed in as the presentation
-       step), `commit_logical_activation` (the owner's `_activate_pending_mode` from the outgoing runtime's stop through
-       the engine transaction, a preset's view motion and the reset to the pending identity; the owner passes its Edit
-       profile switch, its own configure entry and its failure recovery, which runs inside the failed transaction as
-       before), `apply_playback_edge` (`set_playing`), `prepare_engine_start` / `admit_engine_start` (`start`),
-       `release_engine_for_park` / `resume_engine_after_park` (`set_display_power`). The owner keeps its Edit profile,
-       backdrop, scene binding, crossfade, cadence park and reader-side mailbox; the session keeps its capture-lane
-       completion edge. `feature_replay.switch_offline_controller_mode` is deleted (`offline_activation_request` builds
-       only the activation's inputs) and the session's `_start_playback`, `_set_playing`, `set_display_power` and
-       mode switch are calls into the module. What the copy had diverged on now follows the owner: the activation stops
-       the outgoing runtime (`stop_logical_runtime`: render admission closed, the writer's unread record and every
-       logical mode state dropped, so a switch back starts the mode fresh, as production; `PacketMailbox.clear` is
-       writer-safe), unpark re-acquires only what park released, `start`'s engine reference and `ThreadManager` binding
-       are taken at the first input (the owner's `start`), separate logical / presentation kwargs. A test-side copy of
-       the activation (`test_visualizer_audio_source_freshness._production_hot_swap`) now calls the commit too.
-       Gate: `tests/test_visualizer_logical_edges_parity.py` drives two edge scripts (start, pause/resume, park/unpark
-       playing and paused, mode switch, same-mode preset, switch back; parked before start, started paused) through the
-       owner's methods and the session's on two recording engines and controllers configured alike and compares the
-       engine and controller call logs and the fence state step by step; negative controls: the pre-change session
-       fails it (`set_thread_manager` / `acquire` at the first input, `stop_logical_runtime` at a switch) and a
-       drifted hand copy of the session's play edge fails it.
+       most at import time, in the import-weight probe; a configuration loads QtGui at call time, A5-L2 below) holds the
+       sequences once and both hosts call them: `apply_logical_configuration` (the owner's `_apply_configuration`, its
+       backdrop passed in as the presentation step), `commit_logical_activation` (the owner's `_activate_pending_mode`
+       from the outgoing runtime's stop through the engine transaction, a preset's view motion and the reset to the
+       pending identity; the owner passes its Edit profile switch, its own configure entry and its failure recovery,
+       which runs inside the failed transaction as before), `apply_playback_edge` (`set_playing`),
+       `prepare_engine_start` / `admit_engine_start` (`start`), `release_engine_for_park` / `resume_engine_after_park`
+       (`set_display_power`). The owner keeps its Edit profile, backdrop, scene binding, crossfade, cadence park and
+       reader-side mailbox; the session keeps its capture-lane completion edge.
+       `feature_replay.switch_offline_controller_mode` is deleted (`offline_activation_request` builds only the
+       activation's inputs) and the session's `_start_playback`, `_set_playing`, `set_display_power` and mode switch are
+       calls into the module. What the copy had diverged on now follows the owner: the activation stops the outgoing
+       runtime (`stop_logical_runtime`: render admission closed, the writer's unread record and every logical mode state
+       dropped, so a switch back starts the mode fresh, as production; `PacketMailbox.clear` is writer-safe), unpark
+       re-acquires only what park released, `start`'s engine reference and `ThreadManager` binding are taken at the
+       first input (the owner's `start`), separate logical / presentation kwargs. A test-side copy of the activation
+       (`test_visualizer_audio_source_freshness._production_hot_swap`) now calls the commit too. Gate:
+       `tests/test_visualizer_logical_edges_parity.py` drives two edge scripts (start, pause/resume, park/unpark playing
+       and paused, mode switch, same-mode preset, switch back; parked before start, started paused) through the owner's
+       methods and the session's on two recording engines and controllers configured alike and compares the engine and
+       controller call logs and the fence state step by step; negative controls: the pre-change session fails it
+       (`set_thread_manager` / `acquire` at the first input, `stop_logical_runtime` at a switch) and a drifted hand copy
+       of the session's play edge fails it.
      - *A4-M3:* a `VIS_SET_MODE` for the current mode is the owner's same-mode preset activation (new settings and
        engine activation; never acknowledged and dropped). Test in `test_visualizer_engine_live_off_steady.py` (the
        pre-change session fails it: activation unchanged).
@@ -486,19 +517,19 @@ are specified above.
        `configure` (the activation's resolved inputs recorded by `record_activation_inputs`, the one recording step the
        activation commit uses too, then `apply_logical_configuration` with separate logical / presentation kwargs, the
        technical config, the mode's logical state and the warm re-entry fence; Media's `playing` as the host binding
-       passes it, False). `visualizer_host_binding` hands the owner the activation's inputs (`configure(activation=...)`)
-       instead of writing them onto the controller itself. `EngineSession._configure` calls the same function and then
-       the owner's bind step (render admission for the configured identity); the session's start is the host
-       binding's (`set_playing` with Media's state, then `start`, including `start`'s release when the displays are
-       off). `feature_replay.configure_offline_controller` stays the offline replays' configure (Studios, replay tools,
-       the evidence owner replay: no owner, bind or start, so playing from the first frame and admission open at once)
-       and nothing on the product path calls it. The session's frames are unchanged for the feature and snapshot inputs
-       (the worker and snapshot identity tests still equal the owner replay for all nine modes); on the live rig the
-       fence test's control now disables the arm as the cold path does (the configure arms it too). The parity test
-       configures each host through its own path (the owner's `configure` + bind as the host binding drives them; the
-       session's `_configure`) and compares the call logs and the logical state from the configure on (primitive tick
-       state, settings model, technical cache, resolved activation); negative control: the session configured with the
-       replay copy fails it.
+       passes it, False). `visualizer_host_binding` hands the owner the activation's inputs
+       (`configure(activation=...)`) instead of writing them onto the controller itself. `EngineSession._configure`
+       calls the same function and then the owner's bind step (render admission for the configured identity); the
+       session's start is the host binding's (`set_playing` with Media's state, then `start`, including `start`'s
+       release when the displays are off). `feature_replay.configure_offline_controller` stays the offline replays'
+       configure (Studios, replay tools, the evidence owner replay: no owner, bind or start, so playing from the first
+       frame and admission open at once) and nothing on the product path calls it. The session's frames are unchanged
+       for the feature and snapshot inputs (the worker and snapshot identity tests still equal the owner replay for all
+       nine modes); on the live rig the fence test's control now disables the arm as the cold path does (the configure
+       arms it too). The parity test configures each host through its own path (the owner's `configure` + bind as the
+       host binding drives them; the session's `_configure`) and compares the call logs and the logical state from the
+       configure on (primitive tick state, settings model, technical cache, resolved activation); negative control: the
+       session configured with the replay copy fails it.
      - *A5-L1, the parity test's blind spots:* scripts on warm and cold engines; start while the displays are off (the
        owner's tail release is `logical_edges.release_engine_started_parked`, the session runs it too); the owner's
        Edit-profile and backdrop steps logged and placed (the profile discard and commit inside the transaction before
@@ -539,16 +570,16 @@ are specified above.
      audit A3-M5): P3's Visualizer port alone leaves them. Nothing P2b adds may put Python back on the render thread
      for good: today's decode at sync (audit A2-H3) is P2's interim cost and disappears when the core reads packets
      itself.
-   - **Zero-Python uploads:** the core copies a frame slot from shared memory straight into a host-visible Vulkan /
-     QRhi buffer (std430-compatible blocks, 16-byte aligned: the ABI already aligns payloads). So the P3-facing
-     payload is per mode and fixed-layout (`payload_schema` per mode, audit H5), with the writer filling each slot's
-     own identity and flags per publish, so the core can validate a slot without Python. The per-frame identity
-     (activation, mode code) lives in each slot's head under the slot's seqlock, not only in the mapping header,
-     which the seqlock does not cover (audit A3-M4: with an in-place mode switch a header read could pair a frame with
-     the wrong identity). **Built (slice 2, ABI 2):** the identity is per slot under its seqlock, flags and source
-     timestamp per publish, the header the configure-time identity. The tagged codec stays the Python-to-Python transport until a mode's core
-     port lands; Spectrum (P3's first port) gets its fixed layout first, defined from its `SpectrumFrame` fields, as
-     part of P3's first slice, never as a second codec for the same consumer.
+   - **Zero-Python uploads:** the core copies a frame slot from shared memory straight into a host-visible Vulkan / QRhi
+     buffer (std430-compatible blocks, 16-byte aligned: the ABI already aligns payloads). So the P3-facing payload is
+     per mode and fixed-layout (`payload_schema` per mode, audit H5), with the writer filling each slot's own identity
+     and flags per publish, so the core can validate a slot without Python. The per-frame identity (activation, mode
+     code) lives in each slot's head under the slot's seqlock, not only in the mapping header, which the seqlock does
+     not cover (audit A3-M4: with an in-place mode switch a header read could pair a frame with the wrong identity).
+     **Built (slice 2, ABI 2):** the identity is per slot under its seqlock, flags and source timestamp per publish, the
+     header the configure-time identity. The tagged codec stays the Python-to-Python transport until a mode's core port
+     lands; Spectrum (P3's first port) gets its fixed layout first, defined from its `SpectrumFrame` fields, as part of
+     P3's first slice, never as a second codec for the same consumer.
    - **The 8 GLSL compute shaders:** shaders stay QRhi-portable (GLSL 460 that `qsb` compiles to SPIR-V), so the
      core can run them through QRhi's compute passes; no new GL-only extension use in modes the core will port.
      QRhi exposes no separate async compute queue (the core would need raw Vulkan through the native handles for
@@ -630,14 +661,14 @@ are specified above.
    | Extruded Bubble | 1.12 x .045 | .039 | .56 | 3.52 | 4.01 (4.98) | .75 | ~3.26 |
    | Waveform Ribbon | 2.20 x .037 | .040 | .63 | 2.97 | 3.66 (4.63) | .53 | ~3.13 |
 
-   - **DSP per capture callback:** a callback costs .02-.045 ms (blocks per tick follow the mode's resolved Block
-     Size, about 128 / 256 / 512 samples here); the analysis runs once per *consumed* block, not per callback (the capture triple buffer
-     keeps the newest block; the 90 Hz tick consumes it), .51-.77 ms each, at .76 per tick on the recorded cadence
-     (~69 analyses per second): ~.4-.6 ms of DSP per tick, ~35-55 ms of GIL per second of audio. With one analysis
-     per new block the live DSP per tick (callbacks + step + .76 analyses) is .58 (Spectrum), .74 (Extruded Spectrum)
-     and .63 (Neon Lake); on 4c's tick and take that is P2b ~.74 / ~.91 / ~.68 ms, so the corrected ~.8 ms stands
-     (this run's busier ticks give 1.0-1.3). For the other six the live DSP (.47-.60) matches 4c's one-pass column
-     (.46-.60), so their 4c "P2b saves" stand.
+   - **DSP per capture callback:** a callback costs .02-.045 ms (blocks per tick follow the mode's resolved Block Size,
+     about 128 / 256 / 512 samples here); the analysis runs once per *consumed* block, not per callback (the capture
+     triple buffer keeps the newest block; the 90 Hz tick consumes it), .51-.77 ms each, at .76 per tick on the recorded
+     cadence (~69 analyses per second): ~.4-.6 ms of DSP per tick, ~35-55 ms of GIL per second of audio. With one
+     analysis per new block the live DSP per tick (callbacks + step + .76 analyses) is .58 (Spectrum), .74 (Extruded
+     Spectrum) and .63 (Neon Lake); on 4c's tick and take that is P2b ~.74 / ~.91 / ~.68 ms, so the corrected ~.8 ms
+     stands (this run's busier ticks give 1.0-1.3). For the other six the live DSP (.47-.60) matches 4c's one-pass
+     column (.46-.60), so their 4c "P2b saves" stand.
    - **GIL share:** the production analysis (`compute_bars_from_samples`, Spectrum and Bubble configurations) holds the
      GIL for essentially all its wall time: against a pure-Python counter at a fine switch interval it leaves the
      counter the same share a pure-Python loop does (calibrated against a sleep). NumPy's `rfft` at capture sizes
@@ -653,17 +684,17 @@ are specified above.
    - **The take with the worker out of process** is .13-.75 ms p50 (Extruded Bubble .75, Waveform Ribbon .53, Neon Lake
      .43), above 4c's in-process take (.07-.37): the reader copies a slot another process just wrote. Under P2b this
      runs at sync on the render thread (A2-H3), so where the decode runs is part of work order 5.
-5. Production wiring and lifecycle. Must specify (audit H2, M5): a main -> worker latest-wins snapshot mapping (the
-   ABI with roles swapped, a wake byte to the worker; the supervisor's FIFO request queue carries edges only); an
-   in-place `set_mode` (built at the session, P2b slice 2: `VIS_SET_MODE`) and a resolved-settings delta applied to
-   the existing session at a tick boundary (a rebuild per slider step would reset the mode); playing / framed-view / park controls (the main process's capture is the
-   cadence); fail-closed handling of `session_closed` and of heartbeat loss, with a fade; the owner closing its wake
-   sender after configure; the label-namespace counter's owner; the presentation-config reads moved to logical config
-   (QtCore only); the worker in the dormancy receipt; frozen spawn (operator); frame age defined from the capture
-   timestamp on both paths (M3).
-   **Work order 5 slices (lead, 8 Nov; in order, each audited before the next):** under P2b the main process sends
-   only control edges (no per-frame inputs), so audit H2's latest-wins input mapping is not needed: the control
-   queue carries edges, frames come back through the ABI and the wake.
+5. Production wiring and lifecycle. Must specify (audit H2, M5): a main -> worker latest-wins snapshot mapping (the ABI
+   with roles swapped, a wake byte to the worker; the supervisor's FIFO request queue carries edges only); an in-place
+   `set_mode` (built at the session, P2b slice 2: `VIS_SET_MODE`) and a resolved-settings delta applied to the existing
+   session at a tick boundary (a rebuild per slider step would reset the mode); playing / framed-view / park controls
+   (the main process's capture is the cadence); fail-closed handling of `session_closed` and of heartbeat loss, with a
+   fade; the owner closing its wake sender after configure; the label-namespace counter's owner; the presentation-config
+   reads moved to logical config (QtCore only); the worker in the dormancy receipt; frozen spawn (operator); frame age
+   defined from the capture timestamp on both paths (M3). **Work order 5 slices (lead, 8 Nov; in order, each audited
+   before the next):** under P2b the main process sends only control edges (no per-frame inputs), so audit H2's
+   latest-wins input mapping is not needed: the control queue carries edges, frames come back through the ABI and the
+   wake.
    - 5.1 Worker-paced ticks: the worker runs the logical runtime's cadence itself (the in-process cadence owner,
      moved, not copied); frames reach the owner through the existing mailbox reader and wake; a stalled owner never
      blocks the worker (latest wins in the ABI already).
@@ -787,10 +818,10 @@ are specified above.
      **Built (8 Nov), with the core of 5.3:**
      - *Admission:* `experiment_flags.visualizer_engine_worker_admitted` (argv `--viz-engine-worker`, default off, never
        an environment variable; superseded 8 Nov: the worker is the default on Windows and `--viz-in-process` the
-       control, step 6's "Default" record), read once per owner construction (`QuickDisplayVisualizerOwner.__init__`). Off: no
-       link, no worker process, no worker-path import (`engine_worker_link` is imported only on the worker path); every
-       edge runs in process as before (owner, binding and sync suites and the production-path frame test green; the
-       one off-path additions are per-edge `self._worker is not None` checks, the binding reading
+       control, step 6's "Default" record), read once per owner construction (`QuickDisplayVisualizerOwner.__init__`).
+       Off: no link, no worker process, no worker-path import (`engine_worker_link` is imported only on the worker
+       path); every edge runs in process as before (owner, binding and sync suites and the production-path frame test
+       green; the one off-path additions are per-edge `self._worker is not None` checks, the binding reading
        `owner.engine_identity()` (the same two engine reads in process), and the controller's layout-metrics observer
        slot, one attribute read per metrics write).
      - *The main-process side:* `widgets/spotify_visualizer/engine_worker_link.py`. One `EngineWorkerLink` per
@@ -900,18 +931,18 @@ are specified above.
      - *Decided: follow the audio, on the cadence's own edge, in the worker.* The one IMMNotificationClient in the
        codebase (`core/media/core_audio_callback_probe.py`) belongs to the Media/OSD system-audio owner: the main
        process's GUI COM apartment, registered only while a Media or OSD consumer is active. Following the default is
-       also not the goal. A player pinned to the old output keeps rendering there, and moving capture to the new
-       default would lose the music (test). What the picture needs is capture where the audio is, and one signal for
-       "the audio is not here" covers the switch, the unplug and the stale stream when the player is the endpoint's
-       only renderer: no capture publication while Media says playing (its limits, checkpoint audit 11's A11-L6, are
-       under *Known limits* below). `EngineSession._watch_device_delivery` (device sessions only) compares the engine's capture
+       also not the goal. A player pinned to the old output keeps rendering there, and moving capture to the new default
+       would lose the music (test). What the picture needs is capture where the audio is, and one signal for "the audio
+       is not here" covers the switch, the unplug and the stale stream when the player is the endpoint's only renderer:
+       no capture publication while Media says playing (its limits, checkpoint audit 11's A11-L6, are under *Known
+       limits* below). `EngineSession._watch_device_delivery` (device sessions only) compares the engine's capture
        publications (`capture_publications`, one counter read) with the previous step's on every cadence step. After
        `SILENT_CAPTURE_STEPS_BEFORE_REOPEN = 180` consecutive playing steps with none (about 2 s at 90 Hz), it reopens
-       the stream once through `_SpotifyBeatEngine.restart_stale_capture`. That is new, and nothing in process calls
-       it. 180 steps is twice the stream's own first-callback grace, so a stream that is still opening, or a player
-       still buffering after its play edge, is not bounced. `restart_stale_capture` is the audio worker's own
-       stale-capture restart, the one `wake` makes: gated by `is_capture_stale`, restarted on the capture lane, and the
-       smoothing clock restarted as `wake` restarts it, so the first analysis after the gap is smoothed, not snapped.
+       the stream once through `_SpotifyBeatEngine.restart_stale_capture`. That is new, and nothing in process calls it.
+       180 steps is twice the stream's own first-callback grace, so a stream that is still opening, or a player still
+       buffering after its play edge, is not bounced. `restart_stale_capture` is the audio worker's own stale-capture
+       restart, the one `wake` makes: gated by `is_capture_stale`, restarted on the capture lane, and the smoothing
+       clock restarted as `wake` restarts it, so the first analysis after the gap is smoothed, not snapped.
        - *Why in the worker, not the owner's recovery:* the capture lane is the device's one owner, and a reopen costs
          one restart there (20 ms on the stand-in), invisible beyond the gap. The owner's recovery would fade,
          reconfigure a whole session onto the same device path, and count a strike.
@@ -1035,12 +1066,12 @@ are specified above.
      - *Inventory (what the worker's capture read from a presentation state it never received):* the view records
        (held-key orbit, framed flight, drag inertia, Auto Rotate: `view_orbit`), the mode's presentation-only controls
        (turn and tilt, framed camera position and lens, scene transform, mirror, finish...; written at runtime by Edit's
-       orbit and drag, the camera keys, Home and a preset's activation), the 3D Detail tier, and the reflected wallpaper.
-       Waveform Ribbon's camera, `zoom_hold` and `view_span` derive from those (its camera keys are presentation-only
-       controls, and the view span from the forwarded layout metrics). Expanded Visualizer: nothing; the display-wide
-       route is presentation only and the controller keeps the ordinary metrics the tick reads (already forwarded);
-       since 21 Nov the layout metrics also carry the display-wide card's drawn world extent while it is drawn
-       (`VIS_SET_VIEW` version 3), which Bubble's world reads.
+       orbit and drag, the camera keys, Home and a preset's activation), the 3D Detail tier, and the reflected
+       wallpaper. Waveform Ribbon's camera, `zoom_hold` and `view_span` derive from those (its camera keys are
+       presentation-only controls, and the view span from the forwarded layout metrics). Expanded Visualizer: nothing;
+       the display-wide route is presentation only and the controller keeps the ordinary metrics the tick reads (already
+       forwarded); since 21 Nov the layout metrics also carry the display-wide card's drawn world extent while it is
+       drawn (`VIS_SET_VIEW` version 3), which Bubble's world reads.
      - *One forwarding path for the view inputs (A7-M2):* `VIS_SET_VIEW` carries, with the layout metrics, the
        presentation inputs that changed since the last send (`logical_edges.presentation_inputs_snapshot`: the records
        and the mode's presentation-only controls, plain data only; `apply_presentation_inputs` on the worker refuses any
@@ -1058,14 +1089,14 @@ are specified above.
      - *The reflected wallpaper (A7-M1), decided: the main side completes the frame.* The wallpaper is presentation data
        the owner makes on the GUI thread from the displayed photograph; shipping its pixels to the worker only to have
        them shipped back in the frame would be the wrong owner, so the worker never sees it. The reader mailbox runs a
-       frame completion (`PacketMailbox.set_frame_completion`, set by the owner): `backdrop.FrameBackdropCompletion` puts
-       the owner's wallpaper (frozen once per wallpaper) and its crossfade into a reflecting frame's parameters (Sphere,
-       Extruded Spectrum), exactly where the in-process capture puts them; frames with no wallpaper are untouched (no
-       work). With a wallpaper (the common case for these modes) it replaces the two entries only and rebuilds the
-       frame around them without re-validation, as the codec builds a decoded frame (A8-L1: it used to re-freeze the
-       whole parameter map and re-validate both frames on every frame, 132 / 104 us median, Sphere / Extruded
-       Spectrum; now 17 / 15 us, evidence `20261108_audit8_l1_l6_timings/`). One per owner session, released on retire
-       and on the fallback (the module-level cache that kept the last wallpaper for the process's life is gone).
+       frame completion (`PacketMailbox.set_frame_completion`, set by the owner): `backdrop.FrameBackdropCompletion`
+       puts the owner's wallpaper (frozen once per wallpaper) and its crossfade into a reflecting frame's parameters
+       (Sphere, Extruded Spectrum), exactly where the in-process capture puts them; frames with no wallpaper are
+       untouched (no work). With a wallpaper (the common case for these modes) it replaces the two entries only and
+       rebuilds the frame around them without re-validation, as the codec builds a decoded frame (A8-L1: it used to
+       re-freeze the whole parameter map and re-validate both frames on every frame, 132 / 104 us median, Sphere /
+       Extruded Spectrum; now 17 / 15 us, evidence `20261108_audit8_l1_l6_timings/`). One per owner session, released on
+       retire and on the fallback (the module-level cache that kept the last wallpaper for the process's life is gone).
      - *Settings deltas, decided:* in process a preset or settings change is an activation (`commit_logical_activation
        (kind="preset")`: the runtime stop, the engine's resets, the crossfade), and the worker path does the same
        (`VIS_SET_MODE` for the current mode); a logical delta that kept the engine's state would differ from in process,
@@ -1217,15 +1248,16 @@ are specified above.
        `engine_read_audit.py` (the tick's engine read surface per mode) does not depend on the snapshot and stays.
      - *Bubble's own generator (A2-M2):* `BubbleSimulation(seed=None)` owns a `random.Random` (None: OS entropy, as the
        process RNG seeds at import); every draw, 57 call sites (15 in the spawn helpers, which now take the caller's
-       generator, 42 in the simulation), keeps its call, arguments and order and reads it instead of the module
-       (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history: only the generator's source changed). `seed_generator` re-seeds it (a reset keeps
-       the stream). `BubbleFrameRuntime(seed=...)` / `seed_generator` carry the seed to the simulation it builds, and
-       `VisualizerRuntimeController.seed_mode_generators(seed)` seeds the mode states built before and after it, per
-       controller (only Bubble's runtime draws at random from a live generator: Extruded Bubble's simulation is
-       seeded by its runtime, and Bubble's ambient layers and Extruded Bubble's wake use fixed-seed generators). Production never calls it (test: the owner, host binding and worker
-       link never seed). The session's `seed` control input seeds its controller (live: the gates pass
-       `REPLAY_SEED`, production none; recorded-input sessions default to `REPLAY_SEED`, as every offline replay);
-       `deterministic_clock` no longer seeds or restores the process RNG; `configure_offline_controller(seed=
+       generator, 42 in the simulation), keeps its call, arguments and order and reads it instead of the module (Bubble
+       Temporal Fidelity, retired 11 Dec 2026; in git history: only the generator's source changed). `seed_generator`
+       re-seeds it (a reset keeps the stream). `BubbleFrameRuntime(seed=...)` / `seed_generator` carry the seed to the
+       simulation it builds, and `VisualizerRuntimeController.seed_mode_generators(seed)` seeds the mode states built
+       before and after it, per controller (only Bubble's runtime draws at random from a live generator: Extruded
+       Bubble's simulation is seeded by its runtime, and Bubble's ambient layers and Extruded Bubble's wake use
+       fixed-seed generators). Production never calls it (test: the owner, host binding and worker link never seed). The
+       session's `seed` control input seeds its controller (live: the gates pass `REPLAY_SEED`, production none;
+       recorded-input sessions default to `REPLAY_SEED`, as every offline replay); `deterministic_clock` no longer seeds
+       or restores the process RNG; `configure_offline_controller(seed=
        REPLAY_SEED)` seeds the replay's controller. The gates and replays seed their own controllers: the owner gate's
        in-process owner (after its build, before any tick), `owner_production_replay`, the Bubble Studio evaluator
        (which no longer swaps the app's process-RNG state around its steps) and its recorded-input extract. Bubble's
@@ -1265,30 +1297,30 @@ are specified above.
      shuts down; the production supervisor reaches the display manager after the displays initialise, so an owner
      built before it runs in process (logged once).
      **Built (8 Nov, with checkpoint audit 9's A9-L1..L3):**
-     - *Lifetime (dormancy), decided: leases, and a hold across display reloads.* The worker was already spawned
-       lazily (the first link that finds it not running starts it on an IO task; off the admission nothing imports or
-       spawns it). New, `widgets/spotify_visualizer/engine_worker_lifetime.py`: every link holds a lease from its
-       configure to its close; when the last one goes the worker is retired at the end of that GUI turn (one queued
-       settle event; the retirement is an IO task: `supervisor.stop`, behind the session's queued `VIS_STOP`, then the
-       graceful `SHUTDOWN` and the reaping). A link replaced inside one turn keeps the worker (a recovery retires the
-       failed link and opens its replacement in the same call); mode and preset activations never touch the link. A
-       display reload rebuilds the owner several turns later (teardown, destruction barrier, replacement), so a CUSTOM
-       layout commit or a monitor topology change holds the worker from `engine_lifecycle.stop` (reasons
-       `custom_edit`, `monitor_topology`) until `_construct_and_start_replacement_runtime` has built the replacement
-       (its owner leases the running worker synchronously inside `initialize_displays`); a replacement with no owner on
-       the worker ends the hold and retires it. Settings holds nothing: its dialog can stay open for minutes with no
-       Visualizer, so the worker is retired with its owner and respawned at the close, off the GUI thread (spawn
-       to ready, idle: 0.29 s from the production entry since checkpoint audit 10's A10-M1, 1.6 s before it; the
-       first configure now imports what the old preload had loaded, 1.69-1.72 s against 1.03-1.16 s, so ready plus
-       configure is about 0.7 s faster, not 1.3 s: A11-L1; the Visualizer shows after that, the configure, the
-       session's build, its first presentable frame and its fade; the first configure's deadline bounds it). Why this policy: it is event-driven (no idle timer),
-       it never thrashes on the frequent edges (mode/preset changes are in-session; a recovery swaps links within a
-       turn; reloads are held) and it leaves no worker where no Visualizer runs. The retirement is fenced: the task
-       re-checks under the lifetime lock that no lease or hold arrived and marks the role retiring; a link that
-       configures meanwhile spawns afresh, and its start (`serialised_start`) waits for the retirement's stop (one lock
-       orders the two IO tasks). A hold that is never ended (a replacement that was never constructed) keeps the
-       worker until the next hold ends or the supervisor shuts down; a newer reload replaces an older hold; the exit
-       ends it. Off the admission the engine's two calls are a flag read per reload and nothing is imported.
+     - *Lifetime (dormancy), decided: leases, and a hold across display reloads.* The worker was already spawned lazily
+       (the first link that finds it not running starts it on an IO task; off the admission nothing imports or spawns
+       it). New, `widgets/spotify_visualizer/engine_worker_lifetime.py`: every link holds a lease from its configure to
+       its close; when the last one goes the worker is retired at the end of that GUI turn (one queued settle event; the
+       retirement is an IO task: `supervisor.stop`, behind the session's queued `VIS_STOP`, then the graceful `SHUTDOWN`
+       and the reaping). A link replaced inside one turn keeps the worker (a recovery retires the failed link and opens
+       its replacement in the same call); mode and preset activations never touch the link. A display reload rebuilds
+       the owner several turns later (teardown, destruction barrier, replacement), so a CUSTOM layout commit or a
+       monitor topology change holds the worker from `engine_lifecycle.stop` (reasons `custom_edit`, `monitor_topology`)
+       until `_construct_and_start_replacement_runtime` has built the replacement (its owner leases the running worker
+       synchronously inside `initialize_displays`); a replacement with no owner on the worker ends the hold and retires
+       it. Settings holds nothing: its dialog can stay open for minutes with no Visualizer, so the worker is retired
+       with its owner and respawned at the close, off the GUI thread (spawn to ready, idle: 0.29 s from the production
+       entry since checkpoint audit 10's A10-M1, 1.6 s before it; the first configure now imports what the old preload
+       had loaded, 1.69-1.72 s against 1.03-1.16 s, so ready plus configure is about 0.7 s faster, not 1.3 s: A11-L1;
+       the Visualizer shows after that, the configure, the session's build, its first presentable frame and its fade;
+       the first configure's deadline bounds it). Why this policy: it is event-driven (no idle timer), it never thrashes
+       on the frequent edges (mode/preset changes are in-session; a recovery swaps links within a turn; reloads are
+       held) and it leaves no worker where no Visualizer runs. The retirement is fenced: the task re-checks under the
+       lifetime lock that no lease or hold arrived and marks the role retiring; a link that configures meanwhile spawns
+       afresh, and its start (`serialised_start`) waits for the retirement's stop (one lock orders the two IO tasks). A
+       hold that is never ended (a replacement that was never constructed) keeps the worker until the next hold ends or
+       the supervisor shuts down; a newer reload replaces an older hold; the exit ends it. Off the admission the
+       engine's two calls are a flag read per reload and nothing is imported.
      - *Park (verified, measured):* the existing park covers capture (the engine reference released) and cadence (the
        runtime parked with no wake). A real worker, Spectrum on recorded PCM (evidence
        `.artifacts/evidence/architecture/native_core_p2/20261108_p2b_57_dormancy/dormancy_probe.json`): running 12% of
@@ -1325,13 +1357,13 @@ are specified above.
        .FAILED_STEPS_BEFORE_CLOSE = 60` consecutive failed steps (a count: about 0.67 s at 90 Hz; a successful step
        resets it; a shorter run of failures stays the runtime's retry, as in process. A longer one, which in process
        recovers silently, is a visible recovery here: fade out, reconfigure, fade in. Corrected by checkpoint audit 10,
-       A10-L4, which also stopped it counting toward the owner's two strikes for life: a recovery whose reveal
-       completes starts the count again; bounded by checkpoint audit 11, A11-M1: at most
+       A10-L4, which also stopped it counting toward the owner's two strikes for life: a recovery whose reveal completes
+       starts the count again; bounded by checkpoint audit 11, A11-M1: at most
        `engine_worker_link.MAX_RECOVERIES_PER_RUN = 3` recoveries per run, and the failure after them keeps the
-       Visualizer in process for the run): the session records why, requests a
-       park from inside its own step (`VisualizerLogicalRuntime.request_park`, the non-waiting half of `park`) and closes
-       its wake sender, so the owner's listener sees the session's end (the existing recovery: hold, fade, reconfigure
-       once); a later edge closes it and replies `session_closed`, and `VIS_STOP`'s report carries `failed`.
+       Visualizer in process for the run): the session records why, requests a park from inside its own step
+       (`VisualizerLogicalRuntime.request_park`, the non-waiting half of `park`) and closes its wake sender, so the
+       owner's listener sees the session's end (the existing recovery: hold, fade, reconfigure once); a later edge
+       closes it and replies `session_closed`, and `VIS_STOP`'s report carries `failed`.
      - *Wiring order:* `ScreensaverEngine._initialize_display` wires the supervisor into the display manager before
        `initialize_displays` (the Visualizer owner is admitted synchronously inside it and reads the supervisor at its
        configure). For both paths: in process the controller only stores the supervisor, so nothing else changes.
@@ -1432,19 +1464,19 @@ are specified above.
        `test_process_supervisor.py`, `_availability`, `test_usage_sampler.py`, `test_worker_parent_death.py`,
        `test_optional_worker_startup.py`, the build/frozen-audit/layout suites and the engine replacement suites
        (Settings round trips, display selection, replacement hang window, S hotkey, no display shown).
-     - **Left for step 6 / gate 3:** gate 3's game60 run (lead, operator's yes); the operator's frozen check above
-       (now also confirming the frozen worker loads no Qt GUI stack: A10-M1 is proven on the source spawn path and
-       on the entry module run as `__parents_main__`, not on a build; timed as ready plus the first configure, A11-L1;
-       done 8 Nov, with a confirming build left: step 6's "Frozen check");
-       the production worker's RSS and threads inside a session (from source: the Gate 4 record under 6); 5.3's
-       operator device checks, the real-device reopen
-       timing and what its record leaves (5.3 above, A11-L5/L6); the reply handlers outside the one-frame gate (the configure's reply,
-       161-209 ms); the render-thread decode and completion cost with a real window; gate 4's 20 Settings open/close
-       and 20 mode switches (done 8 Nov: the Gate 4 record under 6, which found and fixed R-178); `BaseWorker`'s
-       100 ms queue wait (10 wakes/s in an idle or parked worker, every role). Carried from 5.5: an established session's hung-worker bound is the production heartbeat's (~17 s, the
-       held frame frozen meanwhile), and recovery onto a fresh worker after a production-timed hang is unmeasured (since
-       5.7 the heartbeat retires and the owner's next link starts the fresh worker, so the race the 5.5 record named is
-       gone, but the timing is not measured).
+     - **Left for step 6 / gate 3:** gate 3's game60 run (lead, operator's yes); the operator's frozen check above (now
+       also confirming the frozen worker loads no Qt GUI stack: A10-M1 is proven on the source spawn path and on the
+       entry module run as `__parents_main__`, not on a build; timed as ready plus the first configure, A11-L1; done 8
+       Nov, with a confirming build left: step 6's "Frozen check"); the production worker's RSS and threads inside a
+       session (from source: the Gate 4 record under 6); 5.3's operator device checks, the real-device reopen timing and
+       what its record leaves (5.3 above, A11-L5/L6); the reply handlers outside the one-frame gate (the configure's
+       reply, 161-209 ms); the render-thread decode and completion cost with a real window; gate 4's 20 Settings
+       open/close and 20 mode switches (done 8 Nov: the Gate 4 record under 6, which found and fixed R-178);
+       `BaseWorker`'s 100 ms queue wait (10 wakes/s in an idle or parked worker, every role). Carried from 5.5: an
+       established session's hung-worker bound is the production heartbeat's (~17 s, the held frame frozen meanwhile),
+       and recovery onto a fresh worker after a production-timed hang is unmeasured (since 5.7 the heartbeat retires and
+       the owner's next link starts the fresh worker, so the race the 5.5 record named is gone, but the timing is not
+       measured).
 
 6. Measurement (gate 3), then decide P2b. P3 note (audit H5): the tagged codec is P2's Python-to-Python transport,
    not a C layout; P3 gets per-mode fixed layouts under new `payload_schema` values, and the native reader validates
@@ -1454,16 +1486,16 @@ are specified above.
      with the engine-worker admission on and the same procedure off as the control.
      - *Method:* the invisible MC saver (`tools/visualizer_live_check.py`: recorded music `anything_mixed2`,
        `--load none`, `--usage` as always), Spectrum P1 for the Settings and Visualizer-off runs, the production cycle
-       gesture through all nine enabled modes for the switch runs. Added for this gate (`tests/test_live_check_resources.py`):
-       `--app-arg=--viz-engine-worker` (the worker plays the clip's first 20 s, looped, on its own audio clock through
-       the link's recorded-capture control, never the device), `--mode-switch` (`tools/live_check_mode_switch.py`: the
-       double-click cycle, one switch at a time, completion where production persists it) and `--resource-readings`
-       (`tools/live_check_resources.py`: read from the parent, never inside the saver: psutil per process, handles by
-       object type, pagefile-backed section views, the session's named `srpss_viz_` mappings; every second, and 5 s
-       after each reveal or completed switch, so a lifecycle spike is never a reading; slope per cycle and a growth
-       verdict). `--roundtrip-memory` now also classifies at each completed switch. Conditions: other processes used
-       ~20-27% of the CPU (median) and the GPU was ~40-50% busy throughout (other sessions); every comparison is
-       ON against OFF under the same conditions.
+       gesture through all nine enabled modes for the switch runs. Added for this gate
+       (`tests/test_live_check_resources.py`): `--app-arg=--viz-engine-worker` (the worker plays the clip's first 20 s,
+       looped, on its own audio clock through the link's recorded-capture control, never the device), `--mode-switch`
+       (`tools/live_check_mode_switch.py`: the double-click cycle, one switch at a time, completion where production
+       persists it) and `--resource-readings` (`tools/live_check_resources.py`: read from the parent, never inside the
+       saver: psutil per process, handles by object type, pagefile-backed section views, the session's named
+       `srpss_viz_` mappings; every second, and 5 s after each reveal or completed switch, so a lifecycle spike is never
+       a reading; slope per cycle and a growth verdict). `--roundtrip-memory` now also classifies at each completed
+       switch. Conditions: other processes used ~20-27% of the CPU (median) and the GPU was ~40-50% busy throughout
+       (other sessions); every comparison is ON against OFF under the same conditions.
      - *Found first and fixed (R-178, `e713dd74`):* with the admission on, the first Settings round trip timed the
        destruction barrier out (8.3 s) and the saver exited (code 1): `retire()` left the controller's layout-metrics
        observer, a bound method of the owner, so owner -> controller -> observer -> owner kept the owner alive. Any
@@ -1529,8 +1561,8 @@ are specified above.
      - *Memory, classified as R-175:* the Settings slope is R-175's open shared-path residual, not the worker. With the
        admission on, a census at each reveal (`--roundtrip-memory census,collect`, 8 round trips) finds no worker-path
        object accumulating (no `EngineWorkerLink`, `PacketMailbox`, `SharedMemory`, `mmap` or pipe `Connection` in the
-       per-trip type deltas), no retired display-generation object alive, and a collection that frees 62 objects and
-       0 MB; each trip adds ~1,710 tuples and ~1,710 weakrefs to the tracked heap, as R-175's own in-process census after
+       per-trip type deltas), no retired display-generation object alive, and a collection that frees 62 objects and 0
+       MB; each trip adds ~1,710 tuples and ~1,710 weakrefs to the tracked heap, as R-175's own in-process census after
        its fix (~1,790 each). The on/off slope gap (+0.9 MB private, +1.0 MB RSS a trip) is inside the run-to-run spread
        R-175 recorded for the same mode (Spectrum P1 +6.5 / +9.1 MB a trip).
      - *Not the worker's, found by the control (recorded in `Current_Plan.md`):* in process, cycling modes grows main's
@@ -1541,8 +1573,8 @@ are specified above.
        main's private bytes stay flat and the worker plateaus. **Superseded 11 Nov (audit M5):** over three laps the
        same mode's private bytes rise only from its first visit to its second (+61 to +177 MB for the seven modes
        visited first, -46 and -5.5 MB for the two visited last: the lap's driver allocations for each mode's GPU
-       resources) and then hold (-10 to +32 MB from the second visit to the third); the worker path's main process
-       takes the same first-lap step. It is a high-water mark of the rendering process, not growth, and not specific to the
+       resources) and then hold (-10 to +32 MB from the second visit to the third); the worker path's main process takes
+       the same first-lap step. It is a high-water mark of the rendering process, not growth, and not specific to the
        in-process path.
      - Evidence: `.artifacts/evidence/architecture/native_core_p2/20261108_gate4_dormancy/` (`per_cycle_tables.md`, one
        folder per run with `resource_readings.json`, `resource_samples.jsonl`, `resource_summary.json`, the drivers'
@@ -1555,16 +1587,16 @@ are specified above.
    - **Gate 3 preparation (8 Nov): the live check reads the same age chain on both paths.** Gate 4 found the main
      process's frame trace blind on the worker path: no publish events for worker frames (revisions/s 0, publish -> swap
      and the logical tick's GIL share empty).
-     - *How the publish time crosses:* each frame slot carries `publish_ns` (ABI 2, slot bytes 56-63, until then the zero
-       padding before the payload; the ABI section above), the writer's `time.perf_counter_ns()` at publish, under the
-       slot's seqlock. No field moved and 0 means "not stamped", so the version stays 2. `perf_counter` is
+     - *How the publish time crosses:* each frame slot carries `publish_ns` (ABI 2, slot bytes 56-63, until then the
+       zero padding before the payload; the ABI section above), the writer's `time.perf_counter_ns()` at publish, under
+       the slot's seqlock. No field moved and 0 means "not stamped", so the version stays 2. `perf_counter` is
        QueryPerformanceCounter on Windows, system-wide with no per-process origin: the worker's stamp is on the main
        process's own trace clock (a stamp made in a spawned writer lies between two parent readings around it; a
-       per-process clock does not). Zero cost at rest: the link's `VIS_CONFIGURE` asks for stamps
-       (`publish_stamps`) only while the main process's `--frame-trace` is admitted (`PacketMailbox
-       .traces_publications`, read once per reader); otherwise the writer reads no clock and the field is 0. The
-       reader records the trace's `LOGICAL_PUBLISH` when it takes a stamped frame, at the stamp, with the frame's
-       revision (the worker's publication count) and logical timestamp; a peek and a superseded frame record nothing.
+       per-process clock does not). Zero cost at rest: the link's `VIS_CONFIGURE` asks for stamps (`publish_stamps`)
+       only while the main process's `--frame-trace` is admitted (`PacketMailbox
+       .traces_publications`, read once per reader); otherwise the writer reads no clock and the field is 0. The reader
+       records the trace's `LOGICAL_PUBLISH` when it takes a stamped frame, at the stamp, with the frame's revision (the
+       worker's publication count) and logical timestamp; a peek and a superseded frame record nothing.
      - *The live check* (`tools/visualizer_live_check.py`) reports the same fields on both paths, labelled
        (`path`, `publish_records`). On the worker path revisions/s comes from the revision numbering (the worker's own
        rate; `publish_records_per_s` counts the frames main took), and the waiting count and the newest age at sync see
@@ -1602,11 +1634,11 @@ are specified above.
 
        Both summaries carry the same age-chain fields. Main's per-frame GIL time falls from the tick's 1.3 ms to the
        take's 0.25 ms; the tick itself costs about the same in either process (0.6-0.75 ms to its publish). The
-       in-process tick's `logical_tick_ms` exceeds its `tick_to_publish_ms` by the GUI wake after the publish (a
-       queued signal handed to the GUI thread), which the trace's publish record precedes. Evidence:
+       in-process tick's `logical_tick_ms` exceeds its `tick_to_publish_ms` by the GUI wake after the publish (a queued
+       signal handed to the GUI thread), which the trace's publish record precedes. Evidence:
        `.artifacts/evidence/architecture/native_core_p2/20261108_gate3_prep/` (`worker_on/`, `worker_off/`: summary,
-       phases, frame trace and logs; `console_worker_*.txt`; profile copies deleted by the tool).
-       Tests: `tests/test_visualizer_engine_publish_stamp.py`, `tests/test_visualizer_live_check.py` (Docs/TestSuite.md).
+       phases, frame trace and logs; `console_worker_*.txt`; profile copies deleted by the tool). Tests:
+       `tests/test_visualizer_engine_publish_stamp.py`, `tests/test_visualizer_live_check.py` (Docs/TestSuite.md).
      - *Gate 3's run:* `--load game60` with and without `--app-arg=--viz-engine-worker`, the same mode, preset, clip
        and seconds; compare `main_gil_share`, the age chain and hitches, with `tick_gil_share` / `worker_gil_share`
        labelled by process.
@@ -1667,18 +1699,19 @@ are specified above.
 
      - *Conditions:*
        - *CPU (matched):* system CPU ~87% on both: the off run's sampler 87.4% median (others 87.3%, max 95.4%); the on
-         run's own `--usage` `cpu_system_pct` 87.35% median of its non-zero samples (86.7-89.3, one 57.1), the off
-         run's 87.5% by the same field, so the field agrees with the sampler where both exist. The generator's 22 CPU workers
-         settled at duty 0.64 (on) and 0.66 (off). The saver: main 101.8% of a core on the worker path against 136.5%
-         in process; the engine worker 59.8%; the app's tree 162% against 137%.
-       - *GPU (not established equal):* the off run: 1710 MHz median (1920 max), 95% busy, 51 C. The on run recorded
-         no clock or busy share (they were in the crashed report's memory). The generator sizes its frame by GPU
-         *time* at startup (12 timed frames, then the iteration count is fixed): 118 iterations (off) and 65 (on) for
-         the same 6.7 ms, against 156-214 (mostly 205-214) in every earlier game60 run (reference state: 2760 MHz,
-         55-81% busy, system CPU 65-80%). So at both calibrations the GPU gave far less per iteration than usual (clocked down or shared with
-         another client), at the on run's even less; whether each state held through its run is not recorded. The one
-         GPU figure the on run kept agrees with the off run: the saver's own GPU time per presented frame (`--usage`
-         `gpu_engine_sum_pct` / frames/s) 1.59 ms (7.5% at 47.3/s) against 1.52 ms (4.3% at 28.3/s), within 5%.
+         run's own `--usage` `cpu_system_pct` 87.35% median of its non-zero samples (86.7-89.3, one 57.1), the off run's
+         87.5% by the same field, so the field agrees with the sampler where both exist. The generator's 22 CPU workers
+         settled at duty 0.64 (on) and 0.66 (off). The saver: main 101.8% of a core on the worker path against 136.5% in
+         process; the engine worker 59.8%; the app's tree 162% against 137%.
+       - *GPU (not established equal):* the off run: 1710 MHz median (1920 max), 95% busy, 51 C. The on run recorded no
+         clock or busy share (they were in the crashed report's memory). The generator sizes its frame by GPU *time* at
+         startup (12 timed frames, then the iteration count is fixed): 118 iterations (off) and 65 (on) for the same 6.7
+         ms, against 156-214 (mostly 205-214) in every earlier game60 run (reference state: 2760 MHz, 55-81% busy,
+         system CPU 65-80%). So at both calibrations the GPU gave far less per iteration than usual (clocked down or
+         shared with another client), at the on run's even less; whether each state held through its run is not
+         recorded. The one GPU figure the on run kept agrees with the off run: the saver's own GPU time per presented
+         frame (`--usage` `gpu_engine_sum_pct` / frames/s) 1.59 ms (7.5% at 47.3/s) against 1.52 ms (4.3% at 28.3/s),
+         within 5%.
        - *Machine state:* both runs were busier than the stored references (system CPU 87% against 65-80%, memory 74.8%
          used in the off run against 58-71%); the off run is below the 7 Nov in-process reference on every figure (tick
          11.25 against 8.24 ms, 75 against 89 revisions/s, 28 against 41 frames/s).
@@ -1860,8 +1893,8 @@ are specified above.
 
 ## 11 Nov reconciliation (audit M4, M5, L2-L5, the POSIX transfer lifetime)
 
-Details, numbers and tests for each item: the phase-boundary audit, "11 Nov" (deleted 11 Dec 2026; in git history). What changes in this
-design:
+Details, numbers and tests for each item: the phase-boundary audit, "11 Nov" (deleted 11 Dec 2026; in git history). What
+changes in this design:
 
 - **Gate 2 record.** Method: `tools/visualizer_replay/owner_render_parity.py`. The real owner on each path over the
   same recorded inputs; every presentation mirrored into the production `DisplayScene.qml`, drawn through

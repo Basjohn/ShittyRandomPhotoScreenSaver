@@ -1,5 +1,20 @@
 # N6.2 · Static geometry and materials
 
+## Summary
+
+The checklist for static geometry and materials (step 10), centred on the Kelp Cathedral habitat in Extruded Bubble. It
+records that the retained-scene source proof covers uploads, resize and loss on both graphics APIs while API validation
+and cost remain open. It then builds the rooted kelp, its bend controls and the stepped receiver shelves, and judges the
+result against the operator-selected target.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Kelp Cathedral](#kelp-cathedral)
+- [Operator-selected primary goal · Kelp Cathedral](#operator-selected-primary-goal--kelp-cathedral)
+
+## Scope and status
+
 [Kelp Cathedral concept](Mockups.md#kelp-cathedral) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
 
 **Step 10.** Build retained geometry for an actual scene. `rendering/native/mode.py`,

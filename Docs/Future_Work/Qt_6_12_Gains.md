@@ -1,5 +1,35 @@
 # Qt 6.12 / PySide6 6.12: what it gives SRPSS (research, 12 Nov 2026)
 
+## Summary
+
+Research from primary sources on what Qt and PySide 6.12 give the project, with an inventory by area (QRhi, Qt Quick,
+Windows windowing, multimedia, PySide), a ranked list of what is worth using, a watch list of behaviour changes, and
+what could not be confirmed. Variable Rate Shading has since moved to the Vulkan performance research. It is a
+reference, not a work queue.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Box 1: inventory](#box-1-inventory)
+  - [QRhi (touches: Current_Plan item 8b native QRhi core, Vulkan front face, Neon Lake
+    /…](#qrhi-touches-current_plan-item-8b-native-qrhi-core-vulkan-front-face-neon-lake--extruded-bubble--spectrum-draw-paths)
+  - [Qt Quick and scene graph (touches: product QML host, Studio/Settings windows,
+    protected…](#qt-quick-and-scene-graph-touches-product-qml-host-studiosettings-windows-protected-qsgclip-commits)
+  - [Windowing on Windows (touches: translucent Settings/Studio, SMP
+    desktop-through-material…](#windowing-on-windows-touches-translucent-settingsstudio-smp-desktop-through-material-window)
+  - [Multimedia and audio research](#multimedia-and-audio-research)
+  - [Qt Quick 3D (project uses framed 3D; only listed because they
+    exist)](#qt-quick-3d-project-uses-framed-3d-only-listed-because-they-exist)
+  - [PySide6 6.12 (S2)](#pyside6-612-s2)
+  - [Behaviour changes and deprecations summary (all from S1 unless
+    noted)](#behaviour-changes-and-deprecations-summary-all-from-s1-unless-noted)
+- [Box 2: recommendation](#box-2-recommendation)
+  - [Worth using (ranked)](#worth-using-ranked)
+  - [Watch](#watch)
+  - [Could not confirm](#could-not-confirm)
+
+## Scope and status
+
 Documents-only research from primary sources (doc.qt.io, code.qt.io, qt.io). No project detail was sent anywhere.
 Statements are "confirmed" when read on the cited page, "unconfirmed" otherwise. A class page that carries no
 version note proves nothing about 6.12; "no 6.12 tag" below means exactly that.

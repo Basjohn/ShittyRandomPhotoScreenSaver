@@ -1,5 +1,59 @@
 # 01 | Expanded Visualizer: SRPSS / Dashboard Implementation Plan
 
+## Summary
+
+The detailed design and evidence plan for the Expanded Visualizer, which takes one Visualizer over a whole display. It
+holds the phase ladder with gates, ownership, dormancy, lifecycle, performance budgets and risks, then the product
+behaviour, invariants and takeover state machine, wallpaper suppression, widget fading, the Now Playing overlay and
+milestones M0 to M6 with their as-built records. The live plan is the authority for status; M2b, GPU-load measurement,
+lifecycle evidence and 4K acceptance are not thereby complete.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [0. Phase ladder, prerequisites, owners and budgets (7 Nov
+  review)](#0-phase-ladder-prerequisites-owners-and-budgets-7-nov-review)
+  - [0.1 Prerequisites from the architecture checklist](#01-prerequisites-from-the-architecture-checklist)
+  - [0.2 Phase ladder with entry and exit gates](#02-phase-ladder-with-entry-and-exit-gates)
+  - [0.3 SSOT owners (who owns what; nothing gets a second
+    owner)](#03-ssot-owners-who-owns-what-nothing-gets-a-second-owner)
+  - [0.4 Dormancy: nothing costs anything while full display is
+    off](#04-dormancy-nothing-costs-anything-while-full-display-is-off)
+  - [0.5 Lifecycle contracts the takeover must honour](#05-lifecycle-contracts-the-takeover-must-honour)
+  - [0.6 2D/3D consistency at full display](#06-2d3d-consistency-at-full-display)
+  - [0.7 Performance budgets, including 4K, and the backend
+    triggers](#07-performance-budgets-including-4k-and-the-backend-triggers)
+  - [0.8 Full rearrangement](#08-full-rearrangement)
+  - [0.9 Risks](#09-risks)
+- [A. Source audit and interpretation](#a-source-audit-and-interpretation)
+- [B. Product behaviour / scoped definitions](#b-product-behaviour--scoped-definitions)
+  - [B1. Input and chrome priority](#b1-input-and-chrome-priority)
+  - [B2. Mode policy vs authored state](#b2-mode-policy-vs-authored-state)
+- [C. Hard invariants / fail-closed rules](#c-hard-invariants--fail-closed-rules)
+- [D. State machine, authority and atomic transactions](#d-state-machine-authority-and-atomic-transactions)
+  - [D1. Enter expanded (ordered)](#d1-enter-expanded-ordered)
+  - [D2. Exit expanded (ordered)](#d2-exit-expanded-ordered)
+  - [D3. Mode requests](#d3-mode-requests)
+  - [D4. Monitor transfer / loss](#d4-monitor-transfer--loss)
+  - [D5. Startup / Settings / Edit / shutdown](#d5-startup--settings--edit--shutdown)
+- [E. Per-display wallpaper/transition suppression: the critical architectural
+  gate](#e-per-display-wallpapertransition-suppression-the-critical-architectural-gate)
+  - [E0. Required design proof **before** a suppression
+    implementation](#e0-required-design-proof-before-a-suppression-implementation)
+  - [E1. Implementation order and fallbacks](#e1-implementation-order-and-fallbacks)
+- [F. Widget fading and service dormancy: two different
+  contracts](#f-widget-fading-and-service-dormancy-two-different-contracts)
+- [G. Now-playing HUD: single data source and deterministic event
+  windows](#g-now-playing-hud-single-data-source-and-deterministic-event-windows)
+  - [Fullscreen presentation options](#fullscreen-presentation-options)
+- [H. Milestones with live checklists and explicit completion
+  gates](#h-milestones-with-live-checklists-and-explicit-completion-gates)
+- [I. Automated verification matrix (new test filenames are
+  PROPOSED)](#i-automated-verification-matrix-new-test-filenames-are-proposed)
+- [J. Rollback, explicit non-goals, acceptance report](#j-rollback-explicit-non-goals-acceptance-report)
+
+## Scope and status
+
 **Prepared:** 2026-11-05. **Live tracked document since 2026-11-07** (extracted from the plans zip, which was never  
 tracked; this file is the one source of truth). Reviewed 7 Nov against `a295697c` with the  
 [Architecture Checklist](../../Reference/Architecture_Checklist.md); §0 below holds the phase ladder, gates, owners,  

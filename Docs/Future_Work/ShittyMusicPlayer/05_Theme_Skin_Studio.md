@@ -1,5 +1,28 @@
 # 05 | Unified Theme, Optional ZIP Skins and Theme & Skin Studio
 
+## Summary
+
+The deferred design for SMP's appearance layers: one Appearance Theme shared with the current product, plus optional
+safe ZIP skin packages and a skin extension of Theme Studio. It covers timing and ownership, scoped opt-in, the skin
+package format, the Studio, migration and acceptance. It builds on the current-product Theme Studio and applies only
+after renewed SMP admission.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Two layers and deliberately small skin scope](#1-two-layers-and-deliberately-small-skin-scope)
+- [2. Timing and ownership](#2-timing-and-ownership)
+- [3. One Themes tab and scoped opt-in](#3-one-themes-tab-and-scoped-opt-in)
+- [4. `.srskin` is a safe, self-contained ZIP](#4-srskin-is-a-safe-self-contained-zip)
+- [5. Visual Theme & Skin Studio](#5-visual-theme--skin-studio)
+- [6. Migration and acceptance](#6-migration-and-acceptance)
+  - [8.2A Theme, shape and motion skeleton: built with M1, edited richly later (operator,
+    16…](#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
+  - [8.2B Skinning boundaries, packages and future visual Studio (operator, 16
+    Nov)](#82b-skinning-boundaries-packages-and-future-visual-studio-operator-16-nov)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

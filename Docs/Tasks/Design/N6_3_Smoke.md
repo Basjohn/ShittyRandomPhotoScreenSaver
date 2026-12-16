@@ -1,5 +1,20 @@
 # N6.3 · Advected smoke and haze
 
+## Summary
+
+The checklist for advected smoke and haze (step 10), built on the fog and reduced-detail sheets. It specifies a bounded
+world volume with injection, advection and dissipation, proves it against known flows, marches it through the reduced
+path, and emits from ribbon positions for Smoke Signals. The evolving density stays separate from the view-dependent
+fog.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Smoke Signals](#smoke-signals)
+- [Smoke Signals composition](#smoke-signals-composition)
+
+## Scope and status
+
 [Smoke Signals concept](Mockups.md#smoke-signals)
 
 **Step 10.** Build on [fog](N4_f1_Fog.md) and [reduced detail](N4_f2_Reduced.md). Keep evolving world

@@ -1,5 +1,18 @@
 # N4.a · Fullscreen sampling and textures
 
+## Summary
+
+The checklist for Bubble's fullscreen sampling and textures. The ambient coverage and radiance samplers already exist in
+Bubble's pass, so the work is to trace the sampler path, test for a mismatch in the harness, and end with no renderer
+change if they match. It also carries the Cold Sparks proof-preset composition.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Cold Sparks](#cold-sparks)
+
+## Scope and status
+
 [Bubble sampling concept](Mockups.md#bubble) · [Dedicated proof presets](ProofPresets.md)
 
 **Existing port.** The old N2.9 request is already represented in Bubble's pass. Binding 0 samples

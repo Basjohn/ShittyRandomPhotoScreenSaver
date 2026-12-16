@@ -2,6 +2,22 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for runtime side requests: a slow-startup side defect (a prefetch batch asked for before the
+optional worker is ready is not retried), theming the Weather detail icons for pale cards, and the Extruded Bubble deep
+red ocean preset. The preset checklist lists the gaps against its mock and awaits the lead's side-by-side review. A
+release-media side defect for Waveform Ribbon showcases is also listed.
+
+## Index
+
+- [4. Runtime side requests (operator, 5 Nov; run alongside the order
+  above)](#4-runtime-side-requests-operator-5-nov-run-alongside-the-order-above)
+  - [Slow startup (operator, 6 Nov)](#slow-startup-operator-6-nov)
+  - [Widget theme legibility (open)](#widget-theme-legibility-open)
+  - [Extruded Bubble: a deep red ocean preset that truly matches the mock (operator 6 Nov,
+    not…](#extruded-bubble-a-deep-red-ocean-preset-that-truly-matches-the-mock-operator-6-nov-not-urgent)
+
 ## 4. Runtime side requests (operator, 5 Nov; run alongside the order above)
 
 #### Slow startup (operator, 6 Nov)

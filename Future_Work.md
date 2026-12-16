@@ -1,5 +1,39 @@
 # Future Work
 
+## Summary
+
+The single router for deferred work; the live plan owns active sequencing and nothing here is admitted until the
+operator or the plan promotes it. It sets admission rules, routes the graphics horizon, visual concepts and the
+long-term player work (SMP, which needs renewed operator instruction), and lists deferred maintenance items and ideas
+moved out of the plan. Landed items move to their owners and leave this file.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Admission rules](#1-admission-rules)
+- [2. Graphics API horizon.](#2-graphics-api-horizon)
+- [3. Visual concepts](#3-visual-concepts)
+  - [Usu Moonscape: character/world foundations (deferred until
+    §7.4)](#usu-moonscape-characterworld-foundations-deferred-until-74)
+- [4. Deferred maintenance / product work](#4-deferred-maintenance--product-work)
+  - [EB composition-lab clean](#eb-composition-lab-clean)
+  - [2.5 SMP: deferred long-term work, not an active milestone (operator, 23 Nov
+    2026)](#25-smp-deferred-long-term-work-not-an-active-milestone-operator-23-nov-2026)
+  - [Remaining non-code organization](#remaining-non-code-organization)
+  - [Qt distance-field antialiasing set through the environment (moved from the 6
+    Dec…](#qt-distance-field-antialiasing-set-through-the-environment-moved-from-the-6-dec-foundations-audit-11-dec-2026)
+- [5. Boundary](#5-boundary)
+  - [Shared widget glyph reveal / developer captures: R38 follow-up (not
+    closed)](#shared-widget-glyph-reveal--developer-captures-r38-follow-up-not-closed)
+  - [Release catalogue/showcase work — explicit request only](#release-catalogueshowcase-work--explicit-request-only)
+  - [EB vectorised logical simulation (deferred by the operator,
+    2026-10-31)](#eb-vectorised-logical-simulation-deferred-by-the-operator-2026-10-31)
+  - [Orthographic camera projection — removed 5 Nov 2026 (operator), not
+    deferred](#orthographic-camera-projection--removed-5-nov-2026-operator-not-deferred)
+- [Moved from the plan, 5 Dec 2026](#moved-from-the-plan-5-dec-2026)
+
+## Scope and status
+
 The single router for **deferred** work. `Current_Plan.md` owns active sequencing. Implemented capability belongs in
 `Spec.md` / Architecture / Guardrail / Guide / Reference documents; rejected mechanisms belong in Historical Bugs.
 

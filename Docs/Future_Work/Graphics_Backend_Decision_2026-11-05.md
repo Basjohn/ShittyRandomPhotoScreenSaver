@@ -1,5 +1,34 @@
 # Graphics backend decision: Vulkan backend vs SMP & Full Display (5 Nov 2026)
 
+## Summary
+
+The dated decision record on the graphics backend, first made on 5 Nov and extended by addenda. It records the original
+trade-offs, triggers for a native Vulkan core, port-readiness rules and a universal Visualizer performance architecture,
+then the 12 Nov direction that Vulkan is the default with OpenGL selectable, the 23 Nov split between port parity and
+new Vulkan-native art, and the deferral of SMP. The original text is historical evidence; later addenda supersede parts
+of it.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Decision](#decision)
+- [Why](#why)
+- [Triggers that start the native Vulkan render core (any one, measured, recorded
+  in…](#triggers-that-start-the-native-vulkan-render-core-any-one-measured-recorded-in-current_planmd)
+- [Meanwhile: cheap wins on OpenGL](#meanwhile-cheap-wins-on-opengl)
+- [Port-readiness rules (all new GPU code, from 5 Nov 2026)](#port-readiness-rules-all-new-gpu-code-from-5-nov-2026)
+- [Addendum, 7 Nov 2026: a universal visualizer performance architecture (operator
+  direction)](#addendum-7-nov-2026-a-universal-visualizer-performance-architecture-operator-direction)
+- [Re-decision points](#re-decision-points)
+- [Addendum, 12 Nov 2026: the operator's direction and what it supersedes here
+  (milestone…](#addendum-12-nov-2026-the-operators-direction-and-what-it-supersedes-here-milestone-audit)
+- [Addendum, 23 Nov 2026: separate port parity from new Vulkan-native
+  art](#addendum-23-nov-2026-separate-port-parity-from-new-vulkan-native-art)
+- [Addendum, 23 Nov 2026 (later operator sequencing supersession): defer SMP behind the
+  art…](#addendum-23-nov-2026-later-operator-sequencing-supersession-defer-smp-behind-the-art-and-qol-programme)
+
+## Scope and status
+
 **Status:** DECIDED by the lead at the operator's request ("ideally you should render that decision"), 5 Nov 2026.
 Supersedes the open question in `Future_Work.md` §2 / §2.5 and `Current_Plan.md` §0 step 4. The operator may overrule.
 

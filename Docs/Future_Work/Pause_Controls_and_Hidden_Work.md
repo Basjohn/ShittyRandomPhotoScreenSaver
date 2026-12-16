@@ -1,5 +1,23 @@
 # Pause, overlay controls and hidden work (operator, 11 Dec 2026)
 
+## Summary
+
+The design owner for the one pause state, what PAUSED suspends, the PAUSED indicator, the Accessibility PAUSE section
+with AUTO-PAUSE, the overlay control glyphs and the widget work done under a fullscreen Visualizer. It sets out the
+operator's requirements, what existed on 11 Dec, the numbered decisions, the proof and the owner as built. The plan owns
+the boxes and order; Minimize was later parked.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. The operator's requirements](#1-the-operators-requirements)
+- [2. What exists (11 Dec)](#2-what-exists-11-dec)
+- [3. Decisions (lead, 11 Dec)](#3-decisions-lead-11-dec)
+- [4. Proof](#4-proof)
+- [5. The owner as built (steps 13.3 and 13.4)](#5-the-owner-as-built-steps-133-and-134)
+
+## Scope and status
+
 Owner of the design for: one pause state, what PAUSED suspends, the PAUSED indicator's look, the Accessibility
 PAUSE section with AUTO-PAUSE, the compositor's overlay control glyphs, and the widget work done under the fullscreen
 Visualizer. `Current_Plan.md` owns the boxes and the order (section 1, steps 13 and 11). Code facts are from a

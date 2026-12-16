@@ -2,6 +2,22 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The backlog checklist for the two new Visualizer modes, Melt Pool then Concrete Rain, admitted one at a time. Both are
+Vulkan-native with no OpenGL twin, built production-components-first on a thin Lab host, with the mesh-shader harness of
+N6.7 brought online first. Each mode has staged work with stop points and acceptance against its reference and its
+focused brief.
+
+## Index
+
+- [7. Visualizer modes (backlog; when admitted, one at a time in this
+  order)](#7-visualizer-modes-backlog-when-admitted-one-at-a-time-in-this-order)
+  - [7.0 Method: production components first, Lab host first, then product
+    admission](#70-method-production-components-first-lab-host-first-then-product-admission)
+  - [7.2 Reactive Liquid / Audio Melt Pool](#72-reactive-liquid--audio-melt-pool)
+  - [7.3 Concrete Rain](#73-concrete-rain)
+
 ## 7. Visualizer modes (backlog; when admitted, one at a time in this order)
 
 ### 7.0 Method: production components first, Lab host first, then product admission

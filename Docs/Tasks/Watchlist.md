@@ -2,6 +2,62 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The watchlist of observations to make during normal use, reopened only on matching evidence. Entries cover test reds
+seen once, display and monitor power and wake behaviour, Steam and feed observations, Neon Lake and Bubble oddities, the
+saver on the locked desktop, and installed builds as an ordinary user. Each entry is deleted when its evidence closes
+it, and the frozen release gate is the only box.
+
+## Index
+
+- [5. Watchlist (observe during normal use; reopen only on
+  evidence)](#5-watchlist-observe-during-normal-use-reopen-only-on-evidence)
+  - [Native first-draw variance under load](#native-first-draw-variance-under-load)
+  - [Test reds seen once, never reproduced](#test-reds-seen-once-never-reproduced)
+  - [UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56,
+    Extruded…](#ui-frozen-after-closing-a-studio-recovered-by-itself-operator-6-nov-2156-extruded-bubble-wine-ice-acrylic)
+  - [R-192's enclosed axis (physical topology)](#r-192s-enclosed-axis-physical-topology)
+  - [Freeform fullscreen shell composition (Sphere / Extruded
+    Spectrum)](#freeform-fullscreen-shell-composition-sphere--extruded-spectrum)
+  - [Intermittent freeform cursor/Visualizer trapping (operator, 1–2 Dec; ES /
+    Sphere)](#intermittent-freeform-cursorvisualizer-trapping-operator-12-dec-es--sphere)
+  - [Extruded Bubble response during sustained playback (operator, 23
+    Nov)](#extruded-bubble-response-during-sustained-playback-operator-23-nov)
+  - [Engine worker and platform (reopen only on evidence; no simple test
+    exists)](#engine-worker-and-platform-reopen-only-on-evidence-no-simple-test-exists)
+  - [Neon Lake (`shockwave_grid`) camera step on real music
+    (pre-existing)](#neon-lake-shockwave_grid-camera-step-on-real-music-pre-existing)
+  - [Neon render tests load-sensitive under parallel runs (5-6
+    Nov)](#neon-render-tests-load-sensitive-under-parallel-runs-5-6-nov)
+  - [4x MSAA repeat-render noise (driver, 5 Nov)](#4x-msaa-repeat-render-noise-driver-5-nov)
+  - [Display Settings capacity (physical hotplug)](#display-settings-capacity-physical-hotplug)
+  - [R38 hover display-transfer glyphs (physical topology)](#r38-hover-display-transfer-glyphs-physical-topology)
+  - [Steam Games You Follow images](#steam-games-you-follow-images)
+  - [Steam artwork 404](#steam-artwork-404)
+  - [Monitor power/wake](#monitor-powerwake)
+  - [Refresh contention](#refresh-contention)
+  - [15 s usage-sample hitch (unexplained, not reproduced)](#15-s-usage-sample-hitch-unexplained-not-reproduced)
+  - [Cross-display Media shortcuts](#cross-display-media-shortcuts)
+  - [Music recorder](#music-recorder)
+  - [Helper breadcrumb diagnostics unavailable](#helper-breadcrumb-diagnostics-unavailable)
+  - [GitHub Remote builds](#github-remote-builds)
+  - [Bubble / Extruded Bubble "terrible performance" reports](#bubble--extruded-bubble-terrible-performance-reports)
+  - [Displays off -> presentation pauses entirely, resumes clean (needs the machine's
+    own…](#displays-off---presentation-pauses-entirely-resumes-clean-needs-the-machines-own-screen-timeout)
+  - [The primary monitor off while the saver runs on the other (needs the operator's
+    main…](#the-primary-monitor-off-while-the-saver-runs-on-the-other-needs-the-operators-main-monitor-to-go)
+  - [A wake from Windows' own display timeout](#a-wake-from-windows-own-display-timeout)
+  - [Feeds refreshed twice after a layout load (seen once, 14
+    Dec)](#feeds-refreshed-twice-after-a-layout-load-seen-once-14-dec)
+  - [The saver on Winlogon's own desktop (what the private desktop cannot
+    reach)](#the-saver-on-winlogons-own-desktop-what-the-private-desktop-cannot-reach)
+  - [Installed builds as an ordinary Windows user (no such account or fresh install exists
+    to…](#installed-builds-as-an-ordinary-windows-user-no-such-account-or-fresh-install-exists-to-test-on)
+  - [Frozen release gate (operator scheduled)](#frozen-release-gate-operator-scheduled)
+  - [Extruded Bubble's first-draw import stall](#extruded-bubbles-first-draw-import-stall)
+  - [Conditional evidence only](#conditional-evidence-only)
+
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
 
 #### Native first-draw variance under load

@@ -1,5 +1,27 @@
 # Minimize: the options (parked 14 Dec 2026, deferred until SMP needs it)
 
+## Summary
+
+The parked fact sheet for the Minimize overlay glyph, which is built but not drawn and deferred until the player project
+needs it. It records why the built route (hiding the display windows to the tray) is unsafe, then four options (native
+minimize, hide with persistent graphics, retire and rebuild, drop behind other windows) with their unknowns. It decides
+nothing; the operator chooses the option.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. What was asked](#1-what-was-asked)
+- [2. Why it is parked](#2-why-it-is-parked)
+- [3. Why these four](#3-why-these-four)
+- [4. The options](#4-the-options)
+  - [A. The native minimize](#a-the-native-minimize)
+  - [B. Hide, with the graphics kept for the hidden span](#b-hide-with-the-graphics-kept-for-the-hidden-span)
+  - [C. Retire and rebuild](#c-retire-and-rebuild)
+  - [D. Leave the topmost band (stay mapped, drop behind)](#d-leave-the-topmost-band-stay-mapped-drop-behind)
+- [5. What SMP's choice needs first](#5-what-smps-choice-needs-first)
+
+## Scope and status
+
 Owner of Minimize's open architecture choice. The glyph is built but not drawn: `rendering/quick/overlay_controls.py`
 leaves it out of every product's set, so no click reaches it. Its code stays (the engine's `_on_minimize_requested` and
 `restore_from_minimized`, the tray's Restore and double click, the `minimized` pause reason). It is not in

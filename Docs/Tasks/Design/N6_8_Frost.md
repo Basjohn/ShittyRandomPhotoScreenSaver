@@ -1,5 +1,22 @@
 # N6.8 · Extruded Bubble frost and ice
 
+## Summary
+
+The checklist for Extruded Bubble frost and ice, the step 10 exit review. Ice belongs to Extruded Bubble only and
+ordinary Bubble stays untouched. It starts with isolated proofs for shell frost and the broken ice sheet, then faceted
+chunks and fracture, then assembly and a whole-scene Ice Passage preset judged against the operator's mock, with any
+remaining gap kept explicit.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Research and isolated proofs](#research-and-isolated-proofs)
+- [Demonstration 7 · Faceted chunks and fracture](#demonstration-7--faceted-chunks-and-fracture)
+- [Integration and judgement](#integration-and-judgement)
+- [Ice Passage composition](#ice-passage-composition)
+
+## Scope and status
+
 **Step 10 exit review and demonstration 7.** Ice chunks, fragments and their wakes belong exclusively to
 **Extruded Bubble**. Use the operator's [existing EB ice mock](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
 (local, outside Git), the [whole-scene target](../../Reference/Extruded_Bubble/Target.md) and the

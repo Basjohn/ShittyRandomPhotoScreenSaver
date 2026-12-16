@@ -2,6 +2,27 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for the step 8 optimisation plan: attributing Vulkan frame cost and removing redundant work
+without touching the Visualizer's cadence, refresh, vsync or pacer. It covers shared runtime and mode switching, Vulkan
+path attribution, the broad per-frame fault, quality controls (3D Quality architecture and granular user controls, VRS
+last), and per-mode items for Neon Lake and Extruded Bubble. Waveform performance is recorded as closed.
+Fidelity-preserving exact cuts come first and lossy levers last.
+
+## Index
+
+  - [Step 8: optimisation plan (the 4K survey of 29 Nov)](#step-8-optimisation-plan-the-4k-survey-of-29-nov)
+- [8.W Waveform reference](#8w-waveform-reference)
+- [Shared runtime and mode switching](#shared-runtime-and-mode-switching)
+- [8.V Vulkan path](#8v-vulkan-path)
+- [8.0 Shared per-frame work](#80-shared-per-frame-work)
+- [Conditional and side investigations](#conditional-and-side-investigations)
+- [8.10 Quality controls](#810-quality-controls)
+- [8.3 Neon Lake](#83-neon-lake)
+- [8.4 Extruded Bubble](#84-extruded-bubble)
+- [Proof and conditional quality work](#proof-and-conditional-quality-work)
+
 #### Step 8: optimisation plan (the 4K survey of 29 Nov)
 
 Context
@@ -29,13 +50,10 @@ Context
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized hidden
   host, the json and per-key settings residuals.
 
-Checklist
-
-
 ## 8.W Waveform reference
 
 Waveform performance is closed. Reopen only for a demonstrated regression or tuning needed by a
-later primitive. Earlier experiments and receipts remain in this file at commit `0a6dc66d6`.
+later primitive. What was done, measured and disproved: `Docs/Historical_Work/Waveform_Performance_Investigation.md`.
 
 Latest 4K expanded preset 1 game60 check (12 Dec, 670716100, hidden Display 1,
 local evidence `visualizers/waveform_ribbon/live_check/20261212_current_p1_game60/summary.json`):
@@ -124,9 +142,9 @@ is historical. Separate runs do not establish the cause of the difference.
     removes an 8-bit quantisation, the Vulkan uplift rule: stills and a diff map to the operator at merge):
     evaluate against `composite.h`'s reasons; step 6 is merged. Dimming folded into the background draw:
     rejected (1 LSB on Vulkan at 12 of 16 values).
-  - Native core / Vulkan audit: follow its latest operator-session I5 and displays-on H findings; use nvidia-smi for
-    cross-API comparisons. The earlier PDH-derived Vulkan/OpenGL overhead is disproved. Remaining GPU and first-frame
-    work is routed in Resume here and 8.4; no repeat of the rejected resolve-change experiment.
+  - The native core and Vulkan audit is closed: Vulkan costs the GPU what OpenGL does. Its figures and the rejected
+    resolve change (never repeat it) are in `Docs/Historical_Work/Native_Core_Vulkan_Audit.md`. Extruded Bubble's
+    remaining cost is 8.4; the GUI stalls it found are in [Switches](Switches.md).
 
 ## Conditional and side investigations
 

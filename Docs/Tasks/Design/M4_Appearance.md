@@ -1,5 +1,22 @@
 # M4 · One Appearance Theme
 
+## Summary
+
+The step-by-step sheet for M4, the single Appearance Theme. It starts from a measured baseline of today's Settings and
+Widget theme paths, defines one schema with two projections, migrates and activates it transactionally with user data
+protected, then finishes the Themes page controls and proof. It needs the material-border rendering and overlay roles
+first, and Theme Studio consumes its result. Detailed requirements live in the Settings Theme Architecture doc.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Establish the effective baseline](#1-establish-the-effective-baseline)
+- [2. Resolve one schema into two projections](#2-resolve-one-schema-into-two-projections)
+- [3. Migrate and activate transactionally](#3-migrate-and-activate-transactionally)
+- [4. Finish user controls and proof](#4-finish-user-controls-and-proof)
+
+## Scope and status
+
 **Step 14, first.** Require M3 / 1.7b material-border rendering and proof plus step 11 overlay roles.
 [Settings Theme Architecture](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-planned-design-detail)
 owns the detailed semantic requirements and colour findings. Keep the native Settings HWND and retained Quick

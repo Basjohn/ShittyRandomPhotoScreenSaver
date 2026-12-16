@@ -1,5 +1,27 @@
 # Usu — remaining Blender work
 
+## Summary
+
+The authoring companion for the Usu Moonscape vertical, listing the Blender work still needed (model, materials, rig,
+clips, export preparation) and how to preview Usu without Blender experience. The rough stage of ground, ear clearance
+and new clips is recorded as done, with polish, export preparation and the export script still ahead. It owns no runtime
+decisions.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Previewing Usu yourself (no Blender experience needed)](#1-previewing-usu-yourself-no-blender-experience-needed)
+- [2. Where the asset stands (2026-10-10)](#2-where-the-asset-stands-2026-10-10)
+- [3. Remaining work, in order](#3-remaining-work-in-order)
+  - [B1–B4 — done for the rough stage (2026-10-10)](#b1b4--done-for-the-rough-stage-2026-10-10)
+  - [B4b — Polish (when the clips are refined by hand)](#b4b--polish-when-the-clips-are-refined-by-hand)
+  - [B5 — Export preparation (needs the S19 contract)](#b5--export-preparation-needs-the-s19-contract)
+  - [B6 — Export script and proof (S19 gate C2)](#b6--export-script-and-proof-s19-gate-c2)
+  - [B7 — Optional look-development scene](#b7--optional-look-development-scene)
+- [4. Working rules for this file](#4-working-rules-for-this-file)
+
+## Scope and status
+
 **Scope:** everything the Usu Moonscape vertical still needs from **Blender** (model, materials, rig, clips, export
 preparation), in order, with what "done" means. The vertical's behaviour, runtime architecture (S19–S27) and gates live in
 [`Usu_Moonscape.md`](Usu_Moonscape.md); this file is its authoring companion and owns no runtime decisions. The

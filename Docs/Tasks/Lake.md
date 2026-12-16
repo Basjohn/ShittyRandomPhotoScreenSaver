@@ -2,6 +2,23 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
+than tearing it down, with one preparation-bound item left. The main body is the Neon Lake round 3 in a fixed order: two
+repairs first, then Spire Glow on hits, a Vertex Trace reaction, and optional Islands that rise only on exceptional
+music. Each feature has its own proof and lead review.
+
+## Index
+
+- [1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is
+  not…](#1c-operators-diagnostic-run-11-nov-evening-ahead-of-everything-in-1b-that-is-not-already-in-flight)
+  - [1C.2 Display moves retarget the live Visualizer (R-194)](#1c2-display-moves-retarget-the-live-visualizer-r-194)
+  - [1C.8 Neon Lake: the water's edge and face lines can be hidden
+    completely](#1c8-neon-lake-the-waters-edge-and-face-lines-can-be-hidden-completely)
+  - [1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this
+    order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
+
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
 
 **Context**

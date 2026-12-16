@@ -118,7 +118,8 @@ Follow the [live plan policy](#live-plan-and-task-checklists) when promoting wor
 ### Completed plans
 
 Operator, 16 December 2026. A completed plan is **deleted outright**. The one exception is a plan with likely related
-follow-ups, kept so that the work stays traceable:
+follow-ups, or with real long-term value to compare against (measured figures, rejected approaches and their reasons),
+kept so that the work stays traceable:
 
 - it moves to `Docs/Historical_Work/`, its title starting with `HISTORICAL WORK:`, and leaves `Current_Plan.md` and
   every task list;

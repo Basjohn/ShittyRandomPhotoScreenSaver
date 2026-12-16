@@ -1,5 +1,20 @@
 # Disposable implementation checklists
 
+## Summary
+
+The index of the disposable implementation checklists that break the primitive catalogue, integrations and appearance
+work into reviewable changes. It gives the dependency order for the step 10 demonstrations, names the parked sheets, and
+holds the shared proof every primitive sheet follows. Enduring rules move to their owner and the sheets are pruned at
+completion; no second progress log is kept here.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Dependency order](#dependency-order)
+- [Shared proof for primitive sheets](#shared-proof-for-primitive-sheets)
+
+## Scope and status
+
 [Current plan](../../../Current_Plan.md) schedules work. These sheets break the [primitive catalogue](../../Reference/Primitives.md),
 integrations and [appearance](../Appearance.md) checklists into reviewable changes.
 Use only the section needed by the admitted consumer. A reuse check is conditional on touching that

@@ -2,6 +2,22 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for persistence, hygiene and load findings. It holds the remaining Settings persistence audits
+and validation, a set of tooling and baseline clean-ups (one finished document to cut, Linux smoke diagnostics, a
+re-baseline after the Qt bump), replacing preset-dependent tests with synthetic fixtures, the one root-cause box for
+state leaking between tests, and follow-ups from the 11 Nov load session. The boxes own the status.
+
+## Index
+
+- [Item 6. Hygiene](#item-6-hygiene)
+  - [Settings persistence: remaining defects and validation](#settings-persistence-remaining-defects-and-validation)
+  - [Other hygiene](#other-hygiene)
+- [Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`,
+  "Load…](#item-7-load-session-of-11-nov-run-figures-in-docsreferencebenchmarksmd-load-session-11-nov)
+- [Item 8. §8 Accepted-mode follow-ups](#item-8-8-accepted-mode-follow-ups)
+
 ### Item 6. Hygiene
 
 #### Settings persistence: remaining defects and validation
@@ -29,9 +45,11 @@
 
 #### Other hygiene
 
-- [ ] Retire the stale agent worktree `agent-a934755428b7824f5` (8 Dec, step 7 rung 3; its branch is in main, no
-  journal) with `tools/agent_handover.py --retire`. Its `.artifacts\webp` is a junction to
-  `D:\Temp\Scratch\SRPSS\worktrees\agent-a934755428b7824f5\webp`: never remove it by hand.
+- [ ] `Docs/Future_Work/Live_Settings_L2_Readiness.md` is finished work that still owns current rules (Contracts, Spec
+      and the code cite it). Move those to Contracts and Spec first: the route inventory, the fade and Widget theme
+      boundary, "L3-c as built", and the "as built" rules for the observer, the drain, Revert and stored geometry. Check
+      hazards D4 (a theme file changed on disk before Settings opens) and D8 (popups that run inside the close) against
+      the code. Then cut it to historical work with its measured costs.
 - [ ] `tools/media_key_matrix_harness.py` waits for an old `[DISPLAY_WIDGET]` window-flag message whose producer has
   been removed. Replace the oracle with the current window-policy evidence and exercise a failing control.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of

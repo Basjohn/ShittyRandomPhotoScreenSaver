@@ -89,7 +89,7 @@ payload.
 | `Docs/Guides/` | maintained authoring/change procedures |
 | `Docs/Reference/` | current lookup/reference material and harness routing |
 | `Docs/Historical_Bugs/` | permanent regression/root-cause/failed-method evidence |
-| `Docs/Historical_Work/` | completed plans with likely follow-ups: what was done and its commits, never current authority |
+| `Docs/Historical_Work/` | completed plans with likely follow-ups or lasting figures: what was done, measured and rejected, and the commits; never current authority |
 | `Docs/Audits/` | dated audit/decision snapshots and design packs; evidence only, never current authority (durable rules move to their owner; a routing row may cite one as the evidence behind a rule, never as the rule) |
 | `Docs/Future_Work/` | deferred concept briefs and packages routed from `Future_Work.md` |
 
@@ -144,7 +144,7 @@ handbook do.
 | native core P3 contracts and proofs (D1–D17): transport, ownership, Parity+, async jobs, rollout, generic programs, targets, meshes/buffers, compute and post stages; scoped progress estimate | `Docs/Future_Work/Native_Core_P3_Decisions.md` |
 | native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guides/Native_Parity_And_Timing_Proof.md` |
 | native Bubble owner parity: reproduced residual, component controls, statistics and eliminated explanations | `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` |
-| native core P3 decisions, history (drafts, superseded text, round-by-round evidence, answered questions; not instructions) | `Docs/Future_Work/Native_Core_P3_Decisions_History.md` |
+| native core history (not instructions): the P1 spike, the P3 decisions' evidence and rejected alternatives, the Vulkan audit's figures | `Docs/Historical_Work/Native_Core_P1_Spike.md`, `Native_Core_P3_Decisions_History.md`, `Native_Core_Vulkan_Audit.md` |
 | the native core module `_srpss_native_core` (what it holds, its ABI (`EXPECTED_ABI` in `rendering/native/loader.py`), mesh-shader readiness in the device facts, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Docs/Tasks/NativeCore.md` |
 | the Visualizer's native route (every mode draws through it: per-mode settings, program variants, resources, held history and overflow), and its offscreen capture (`NativeFrameCapture`) | `rendering/quick/visualizer/native_route.py`; `rendering/quick/visualizer/native_capture.py`; `Docs/Guides/Native_Port_Playbook.md` |
 | per-mode native record schemas and shader packs (Extruded Bubble, Extruded Spectrum, Neon Lake, Sphere; bake or check the packs) | `core/visualizer_engine/*_native_schema.py`; `tools/eb_native_shaders.py`, `tools/es_native_shaders.py`, `tools/neon_native_shaders.py`, `tools/sphere_native_shaders.py`; `Docs/Reference/Tooling.md` |
@@ -172,7 +172,7 @@ handbook do.
 | Shared lab context/target, production-host input experiments, bounded capture and retirement | `Docs/Guides/Visualizer_Labs.md`; `tools/labs/render_target.py` |
 | Shared ribbon history/width frames, oriented GPU prototype and open admission gates | `Docs/Reference/Ribbon_Path.md`; `core/ribbon_geometry.py` |
 | Shared planar reflection ownership, mirrored camera and rough receiver filtering | `Docs/Reference/Scene3D_Resources.md` → Planar reflections; `rendering/quick/scene3d/reflection.py` |
-| Waveform native performance findings, ranked theories and bounded experiments | `Docs/Future_Work/Waveform_Performance_Investigation.md` (accepted slices, cost limits and follow-up evidence) |
+| Waveform native performance (closed): accepted savings, cost per part, disproved causes | `Docs/Historical_Work/Waveform_Performance_Investigation.md`; latest figures in `Docs/Tasks/Performance.md` 8.W |
 | Waveform Ribbon lab, current visual gaps (§0B), preferred checkpoint, mock custody and generated floor maps | `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`; `tools/labs/waveform_ribbon_targets.py`; `Docs/Future_Work/Waveform_Ribbon.md` |
 | Waveform Ribbon rejected mist image, failure analysis and full-scene night-fog replacement proposals | `Docs/Reference/Waveform_Ribbon_Mist_Failure_and_Replacement.md` |
 | Waveform Ribbon latest Preset 3/four-ribbon, paired peak range and unified mist/floor targets | `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` section 1.1; `references/Preset3Goal1.png`; `references/Preset3ReactivityGoalExample.png`; `references/Mist Goal.png` |

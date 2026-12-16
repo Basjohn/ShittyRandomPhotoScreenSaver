@@ -1,5 +1,24 @@
 # M5–M6 · Media integration and Dashboard takeover
 
+## Summary
+
+The deferred chapter for M5 and M6: an internal SMP Media provider with outbound Windows media sessions and exactly one
+command recipient, then the Dashboard Expanded Media takeover that must be complete before the player profile separates.
+It covers provider arbitration, session direction, UI modes and glyph meanings, and lifecycle gates. All of it is future
+work.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+  - [4.2 Source and Media provider arbitration](#42-source-and-media-provider-arbitration)
+- [6. Windows playback media session: outbound vs inbound](#6-windows-playback-media-session-outbound-vs-inbound)
+- [7. Dashboard Expanded Media: **complete before SMP profile
+  separation**](#7-dashboard-expanded-media-complete-before-smp-profile-separation)
+  - [7.1 UI modes and glyph semantics](#71-ui-modes-and-glyph-semantics)
+  - [7.2 Technical and lifecycle gates](#72-technical-and-lifecycle-gates)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

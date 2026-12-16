@@ -2,6 +2,25 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for giving every visualizer a Studio that replaces its builder, with the Waveform Studio as the
+framework bar. Remaining work is Waveform Studio acceptance and extracting Waveform-shaped assumptions, then lead
+acceptance reviews of the Neon Lake, Extruded Spectrum, Spectrum, Spline Curve and Oscilloscope Studios and of Open
+Studio and Save To. It also holds the seamless clip loop review and a direct Sun/Moon drag for Neon Lake.
+
+## Index
+
+- [9. Studio for every visualizer (replaces the builders)](#9-studio-for-every-visualizer-replaces-the-builders)
+  - [Spline Curve Studio: awaiting the lead's acceptance
+    review](#spline-curve-studio-awaiting-the-leads-acceptance-review)
+  - [Oscilloscope Studio: awaiting the lead's acceptance
+    review](#oscilloscope-studio-awaiting-the-leads-acceptance-review)
+  - [Open Studio and Save To (Edit Preset's replacement)](#open-studio-and-save-to-edit-presets-replacement)
+  - [Operator side requests (6 Nov, "important eventually"; queue after the running
+    work)](#operator-side-requests-6-nov-important-eventually-queue-after-the-running-work)
+  - [Neon Lake: drag the Sun/Moon in the Studio preview](#neon-lake-drag-the-sunmoon-in-the-studio-preview)
+
 ## 9. Studio for every visualizer (replaces the builders)
 
 **Context**

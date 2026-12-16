@@ -1,5 +1,19 @@
 # N4.d · Planar reflection, probe and wet receivers
 
+## Summary
+
+The checklist for planar reflection, the probe and wet receivers. It reuses Waveform's mipped mirror and Extruded
+Bubble's six-face probe, closes missing evidence first, then adds an optional floor-space wet mask. It also carries the
+Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Rain-Slick Floor](#rain-slick-floor)
+- [Views to reproduce](#views-to-reproduce)
+
+## Scope and status
+
 [Rain-Slick Floor concept](Mockups.md#rain-slick-floor) · [Probe Room](Mockups.md#extruded-bubble-studies) · [Shoreline](Mockups.md#neon-lake-studies)
 
 **Reuse** Waveform's mipped mirror in `rendering/quick/visualizer/native_route.py::waveform_program`,

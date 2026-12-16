@@ -1,5 +1,35 @@
 # M7 · Product profiles, desktop hosts and SMP Edit
 
+## Summary
+
+The deferred chapter for M7, SMP's product profiles, desktop host and Edit. It plans the explicit SMP profile and native
+desktop window, the optional Pop Out, toasts, one Visualizer surface across hosts, an environment source for
+backgrounds, power and single-instance rules, and the full visual rearrangement. All of it is checklist for future work
+behind the --smp gate.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+  - [Implement in dependency order](#implement-in-dependency-order)
+- [8. Standalone SMP product: native host, not a renamed
+  screensaver](#8-standalone-smp-product-native-host-not-a-renamed-screensaver)
+  - [8.1 Profile + settings/storage + packaging](#81-profile--settingsstorage--packaging)
+  - [8.2 Real desktop UI and pane geometry](#82-real-desktop-ui-and-pane-geometry)
+  - [8.3 Visualizer Pop Out: SMP-only product feature](#83-visualizer-pop-out-smp-only-product-feature)
+  - [8.4 SMP-only toasts](#84-smp-only-toasts)
+  - [8.5 One Visualizer surface, many hosts (operator-approved, 13
+    Dec)](#85-one-visualizer-surface-many-hosts-operator-approved-13-dec)
+  - [8.6 Environment source for backgrounds and reflections (operator-approved, 13
+    Dec)](#86-environment-source-for-backgrounds-and-reflections-operator-approved-13-dec)
+  - [8.7 Power, single instance and files (SMP profile; operator-approved, 13
+    Dec)](#87-power-single-instance-and-files-smp-profile-operator-approved-13-dec)
+- [16. Full visual rearrangement: every widget and panel, on par with our app and
+  beyond…](#16-full-visual-rearrangement-every-widget-and-panel-on-par-with-our-app-and-beyond-musicbee-operator)
+  - [16A. SMP fullscreen arrangement (operator, 7 Nov 2026; lead's design
+    proposal)](#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

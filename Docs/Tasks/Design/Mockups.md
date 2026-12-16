@@ -1,5 +1,38 @@
 # Visualizer concept gallery
 
+## Summary
+
+A gallery of generated concept studies that serve as briefs for future Visualizer presets, grouped by host: Extruded
+Bubble, Waveform Ribbon, Neon Lake, Bubble, Sphere, Extruded Spectrum and the new Melt Pool and Concrete Rain modes.
+Each view names the primitive sheet that owns it and the isolation test that would prove it. The stills cannot establish
+motion, native fidelity or cost, and no preset files were created from them.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Kelp Cathedral](#kelp-cathedral)
+- [Smoke Signals](#smoke-signals)
+- [Rainfall Echo](#rainfall-echo)
+- [Shadow Theatre](#shadow-theatre)
+- [Abyssal Lanterns](#abyssal-lanterns)
+- [Rain-Slick Floor](#rain-slick-floor)
+- [Frost and ice](#frost-and-ice)
+- [Extruded Bubble studies](#extruded-bubble-studies)
+- [Waveform Ribbon studies](#waveform-ribbon-studies)
+  - [Bias Cut](#bias-cut)
+  - [Lightwell](#lightwell)
+  - [Veil Study](#veil-study)
+- [Neon Lake studies](#neon-lake-studies)
+- [Crescent Gap](#crescent-gap)
+- [Bubble](#bubble)
+- [Backdrops](#backdrops)
+- [Melt Pool](#melt-pool)
+- [Concrete Rain](#concrete-rain)
+- [Violet Storm](#violet-storm)
+- [Source views](#source-views)
+
+## Scope and status
+
 [Proof preset matrix](ProofPresets.md) · [Implementation order](README.md) · [Art direction](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction)
 
 Use these generated studies to choose a view that makes each effect legible. **Ice Passage** keeps the

@@ -1,5 +1,20 @@
 # N6.7 · Dense procedural geometry
 
+## Summary
+
+The checklist for dense procedural geometry using Vulkan mesh shaders (step 12), opening with a native harness. It
+verifies capability plumbing and refusal, adds mesh and task shader compilation, owns the pipeline inside the existing
+frame graph, and runs a deterministic triangle-count scene. Melt Pool is the preferred first consumer and Concrete Rain
+follows.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Hand-off to Melt Pool](#hand-off-to-melt-pool)
+- [New-mode views after harness admission](#new-mode-views-after-harness-admission)
+
+## Scope and status
+
 [Molten Crown concept](Mockups.md#melt-pool) · [Kerbside](Mockups.md#concrete-rain)
 
 **Step 12 opens with a native harness.** [Melt Pool](../../Future_Work/Melt_Pool.md) is the preferred first

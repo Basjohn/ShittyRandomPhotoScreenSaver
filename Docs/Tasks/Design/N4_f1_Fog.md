@@ -1,5 +1,18 @@
 # N4.f1 · Fog volume
 
+## Summary
+
+The checklist for Waveform's fog volume. The native producer already exists, so the work is to trace grid and depth
+mapping, compare synthetic density slices with the reference, and check storage and dispatch counts. Fine detail is
+routed to the reduced-volume sheet. It also carries the Lightwell proof-preset composition.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Lightwell](#lightwell)
+
+## Scope and status
+
 [Lightwell concept](Mockups.md#lightwell) · [Smoke Signals](Mockups.md#smoke-signals)
 
 **Existing native producer.** `rendering/quick/visualizer/native_route.py::waveform_program` declares the main

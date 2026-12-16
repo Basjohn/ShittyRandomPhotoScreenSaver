@@ -3,6 +3,51 @@
 
 # SRPSS | Reactive Liquid / Audio Melt Pool
 
+## Summary
+
+The operator's concept and acceptance brief for Reactive Liquid / Audio Melt Pool: one heavy viscous molten body in a
+real 3D concrete chamber, built on the shared framed camera and kept distinct from Neon Lake's water. It carries the
+scene identity, the low/high behaviour table, the audio mapping, hard gates H01 to H14 and staged stop points. A later
+addendum makes it a Vulkan-native mode and the preferred first consumer of mesh shaders.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Non-negotiable scene identity](#1-non-negotiable-scene-identity)
+- [2. The mock's intended low/high behaviour](#2-the-mocks-intended-lowhigh-behaviour)
+- [3. What makes this **different from Neon Lake's water**](#3-what-makes-this-different-from-neon-lakes-water)
+- [4. Actual SRPSS architecture: reuse before adding](#4-actual-srpss-architecture-reuse-before-adding)
+  - [4.1 Sole 3D rendering and presentation authority](#41-sole-3d-rendering-and-presentation-authority)
+  - [4.2 **Shared 3D framed system and 3D framed camera:
+    mandatory**](#42-shared-3d-framed-system-and-3d-framed-camera-mandatory)
+  - [4.3 Static 3D scene geometry and materials: mandatory](#43-static-3d-scene-geometry-and-materials-mandatory)
+  - [4.4 Liquid simulation: bounded and primarily 2.5D](#44-liquid-simulation-bounded-and-primarily-25d)
+  - [4.5 Fluid shading and reflected environment](#45-fluid-shading-and-reflected-environment)
+  - [4.6 Audio-to-material behaviour, not music-driven scene
+    swaps](#46-audio-to-material-behaviour-not-music-driven-scene-swaps)
+- [5. Settings and art authority](#5-settings-and-art-authority)
+- [6. Hard gates: no unearned completion](#6-hard-gates-no-unearned-completion)
+  - [( ) H01 — Correct identity, no Neon Lake clone](#--h01--correct-identity-no-neon-lake-clone)
+  - [( ) H02 — **Real surrounding concrete and real 3D
+    background**](#--h02--real-surrounding-concrete-and-real-3d-background)
+  - [( ) H03 — Canonical framed 3D architecture](#--h03--canonical-framed-3d-architecture)
+  - [( ) H04 — Same exact scene in low/high comparison](#--h04--same-exact-scene-in-lowhigh-comparison)
+  - [( ) H05 — Continuous liquid geometry](#--h05--continuous-liquid-geometry)
+  - [( ) H06 — Real crest displacement and return](#--h06--real-crest-displacement-and-return)
+  - [( ) H07 — Musical mapping actually reaches native pixels](#--h07--musical-mapping-actually-reaches-native-pixels)
+  - [( ) H08 — Low-react beauty and high-react power](#--h08--low-react-beauty-and-high-react-power)
+  - [( ) H09 — Stable heavy material identity and lighting](#--h09--stable-heavy-material-identity-and-lighting)
+  - [( ) H10 — Bounded, tiered and measured cost](#--h10--bounded-tiered-and-measured-cost)
+  - [( ) H11 — Zero-cost dormancy and reliable retirement](#--h11--zero-cost-dormancy-and-reliable-retirement)
+  - [( ) H12 — Native framed UI + preset authoring](#--h12--native-framed-ui--preset-authoring)
+  - [( ) H13 — Source correctness and regression boundary](#--h13--source-correctness-and-regression-boundary)
+  - [( ) H14 — Image-to-runtime disclosure](#--h14--image-to-runtime-disclosure)
+- [7. Recommended staged implementation / stop points](#7-recommended-staged-implementation--stop-points)
+- [8. Implementation routing addendum (operator, 23 Nov 2026; supersedes obsolete
+  GL-era…](#8-implementation-routing-addendum-operator-23-nov-2026-supersedes-obsolete-gl-era-route-only)
+
+## Scope and status
+
 **Status:** proposed Visualizer concept and architecture/acceptance brief. **Not implemented, not accepted, not an instruction to modify the repo or its current plan.**
 
 **Supplied mock:** `Reactive_Liquid_Audio_Melt_Pool_Low_High_Concept.png` (1672 × 941). This is the specific two-panel **REACTIVE LIQUID / AUDIO MELT POOL** illustration with a dark concrete chamber, low-react continuous molten pool at left and high-react tall pressure peaks at right. It is an *art direction target*, not proof that the illustrated lighting, peak shape, or performance has been implemented.

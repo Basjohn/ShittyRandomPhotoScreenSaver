@@ -2,6 +2,33 @@
 
 # 03 · MC native media core, M3 playback, analysis and the native renderer
 
+## Summary
+
+The deferred design chapter for SMP's native media core (built headless first), M3 playback, PCM analysis for the
+Visualizer and the native renderer seams. It records what already exists and must stay independent, the core's
+build-and-falsify steps, output and device handling, the plan's acceptance insertions and an audio quality target. It is
+a design for later admission; no player dependency follows from it today.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. What already exists, and what must stay independent](#1-what-already-exists-and-what-must-stay-independent)
+- [MC · Native media core, built first (operator, 13 Dec 2026)](#mc--native-media-core-built-first-operator-13-dec-2026)
+  - [Build and falsify one slice at a time](#build-and-falsify-one-slice-at-a-time)
+  - [Output-device hotplug](#output-device-hotplug)
+- [2. PCM analysis source seam (admit and implement with SMP
+  M3)](#2-pcm-analysis-source-seam-admit-and-implement-with-smp-m3)
+- [3. Playback output is a separate responsibility](#3-playback-output-is-a-separate-responsibility)
+  - [Plan 02 §4 · Playback after Library and Playlist
+    acceptance](#plan-02-4--playback-after-library-and-playlist-acceptance)
+  - [4.1 Service/queue contracts](#41-servicequeue-contracts)
+- [4. Native core and compositor seam](#4-native-core-and-compositor-seam)
+- [5. Milestone/acceptance insertion into plan 02](#5-milestoneacceptance-insertion-into-plan-02)
+  - [Prove output without relying on listening](#prove-output-without-relying-on-listening)
+- [13. Audio quality: on par with or beyond MusicBee](#13-audio-quality-on-par-with-or-beyond-musicbee)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

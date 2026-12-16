@@ -1,5 +1,19 @@
 # N4.m · Bounded soft-light array
 
+## Summary
+
+The checklist for a bounded soft-light array of up to 96 sources. It is harness first: convert the loose arrays to the
+production block layout, compare against a CPU calculation, and derive quality caps by measured cost. The Abyssal
+Lanterns scene then drives it in Extruded Bubble.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Abyssal Lanterns](#abyssal-lanterns)
+- [Abyssal Lanterns lighting study](#abyssal-lanterns-lighting-study)
+
+## Scope and status
+
 [Abyssal Lanterns concept](Mockups.md#abyssal-lanterns)
 
 **Harness first.** `rendering/gl_programs/lighting.py::SOFT_LIGHT_GLSL` is the lab reference for unshadowed

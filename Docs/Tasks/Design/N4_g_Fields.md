@@ -1,5 +1,17 @@
 # N4.g · Edge and propagation fields
 
+## Summary
+
+The checklist for the edge and propagation fields used by the ported Edge Bloom and Capillary Bloom transitions. Changes
+are limited to a demonstrated consumer defect. The sheet traces recipe inputs and readiness, probes edge cases, and
+checks stale-job cancellation and cost at 4K.
+
+## Index
+
+- [Checks](#checks)
+
+## Checks
+
 **Ported transition work.** Limit changes to a demonstrated consumer defect. The independent EB work is
 [optics](N4_g_Optics.md). See [playbook E16/E17](../../Guides/Native_Port_Playbook.md#pb-e16).
 

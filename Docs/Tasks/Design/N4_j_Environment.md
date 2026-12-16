@@ -1,5 +1,19 @@
 # N4.j · Photo and backdrop environments
 
+## Summary
+
+The checklist for photo and backdrop environments. Both the Sphere and Extruded Spectrum consumers already have native
+programs, so the work is to decide whether an actual image input is needed beyond Extruded Bubble's scene probe, test
+image transitions and replacement, and confirm no recurring decode or upload. It also carries the Facet Atlas and Night
+Skyline compositions.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Backdrop studies](#backdrop-studies)
+
+## Scope and status
+
 [Facet Atlas and Night Skyline concepts](Mockups.md#backdrops)
 
 **Both consumers have a native pair.** `rendering/native/extruded_spectrum_program.py` and

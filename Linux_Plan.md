@@ -1,5 +1,37 @@
 # SRPSS | Linux Plan
 
+## Summary
+
+The Linux follow-up plan. The native-core port and the Debian WSL2 software-Vulkan product route have cleared the old
+gate, and Linux is not a prerequisite for Windows work. What remains is Linux release and distribution integration (DEB,
+AppImage, a bounded Flatpak assessment), packaged credential checks, the Linux test-suite defects, and a watch list for
+a physical desktop that cannot be tested. Windows stays the reference product.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [0. How to run, use and build](#0-how-to-run-use-and-build)
+- [1. Status by area](#1-status-by-area)
+- [2. Completed 8.20 milestone and residual follow-up](#2-completed-820-milestone-and-residual-follow-up)
+  - [8.20 closeout: native-core compatibility, Debian testing and packaged
+    execution](#820-closeout-native-core-compatibility-debian-testing-and-packaged-execution)
+  - [Existing Linux backlog (not promoted as a new global
+    gate)](#existing-linux-backlog-not-promoted-as-a-new-global-gate)
+  - [Phase 1: boot](#phase-1-boot)
+  - [Phase 2: runtime correctness](#phase-2-runtime-correctness)
+  - [Phase 3: test suite on Linux](#phase-3-test-suite-on-linux)
+  - [Phase 4: Linux backends](#phase-4-linux-backends)
+  - [Phase 5: build and desktop integration](#phase-5-build-and-desktop-integration)
+  - [Phase 6: keep up with the default branch](#phase-6-keep-up-with-the-default-branch)
+- [3. Physical Linux desktop: watch list, no boxes](#3-physical-linux-desktop-watch-list-no-boxes)
+- [4. Windows regression gates](#4-windows-regression-gates)
+- [5. Verification (Linux)](#5-verification-linux)
+- [6. Merge / checkpoint / rebase](#6-merge--checkpoint--rebase)
+- [7. Unrelated findings (not Linux work)](#7-unrelated-findings-not-linux-work)
+- [Bounded packaging follow-ups](#bounded-packaging-follow-ups)
+
+## Scope and status
+
 Linux compatibility and distribution follow-up. The native-core port and the WSL2 software-Vulkan product route
 have cleared the former 8.20 gate; Linux is **not** a global prerequisite for Settings or the Windows work queue.
 `Current_Plan.md` owns global priority. This file now owns residual Linux distribution/release integration,

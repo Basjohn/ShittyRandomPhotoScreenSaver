@@ -1,5 +1,25 @@
 # HISTORICAL WORK: pause, wake, display loss and Settings (13 to 16 December 2026)
 
+## Summary
+
+A closed historical record of the work on pause, wake, display loss and Settings that followed the operator's long soak
+run. It lists what was done with commits, grouped as pause, wake and display loss, feeds and images, and tests and
+tools, and notes the choices decided against. Nothing in it is open or authoritative; live follow-ups are in the
+Watchlist and Side Defects lists.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [What was done](#what-was-done)
+  - [Pause](#pause)
+  - [Wake, display loss and Settings](#wake-display-loss-and-settings)
+  - [Feeds, images and logs](#feeds-images-and-logs)
+  - [Tests and tools](#tests-and-tools)
+- [Decided against](#decided-against)
+- [Where a follow-up would start](#where-a-follow-up-would-start)
+
+## Scope and status
+
 Closed by the operator on 16 December 2026. Nothing here is open or authoritative: the owners named below hold the
 current rules, and the live lists hold what may come back. The plan was `Soak_Followups.md`; its full text is at
 `git show c60626c4e:Soak_Followups.md`. Every commit: `git log 13622bc30^..c60626c4e`.

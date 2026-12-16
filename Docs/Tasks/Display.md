@@ -2,6 +2,26 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for the 11 Nov operator display defects and requests: Edit and exit behaviour, cursor shape
+after exit, Neon Lake brush editing and land reaction, and the fullscreen Now Playing geometry contract with the Media
+widget. Nothing here waits on the operator; the lead proves it with harnesses. What is open is mostly side defects,
+evidence gaps and the Now Playing app-mixer volume child request.
+
+## Index
+
+- [1B. Operator defects and requests (11 Nov; backlog under section 1's Order, in
+  this…](#1b-operator-defects-and-requests-11-nov-backlog-under-section-1s-order-in-this-internal-order)
+  - [1B.1 Edit edits the display it was entered on (contract: plan 01
+    M3c)](#1b1-edit-edits-the-display-it-was-entered-on-contract-plan-01-m3c)
+  - [1B.2 Cursor keeps its changed shape after exit until a click (R-183; proof in
+    1B.14)](#1b2-cursor-keeps-its-changed-shape-after-exit-until-a-click-r-183-proof-in-1b14)
+  - [1B.5 Neon Lake: all visible land is brush-editable](#1b5-neon-lake-all-visible-land-is-brush-editable)
+  - [1B.6 Neon Lake: smooth land reaction, Growth and Indents](#1b6-neon-lake-smooth-land-reaction-growth-and-indents)
+  - [1B.7 Fullscreen Now Playing: one geometry contract with the Media widget (plan 01
+    M3c)](#1b7-fullscreen-now-playing-one-geometry-contract-with-the-media-widget-plan-01-m3c)
+
 ## 1B. Operator defects and requests (11 Nov; backlog under section 1's Order, in this internal order)
 
 - Order: the Edit/exit defects, the Studio work, the fullscreen overlay contract, window material and corners, presets

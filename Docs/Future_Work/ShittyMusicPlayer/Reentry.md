@@ -1,5 +1,31 @@
 # M0 · Revalidate the architecture
 
+## Summary
+
+The deferred M0 chapter: how to revalidate the architecture when SMP is readmitted. It collects distant consumer
+boundaries from the current plan, prerequisites by consumer, a repo audit of accepted contracts and gaps, the --smp
+launch gate, single-owner rules, product invariants and the ownership map, including one player per user session. M0
+leaves no feature code.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+  - [Distant consumer boundaries transferred from the current plan (6
+    Dec)](#distant-consumer-boundaries-transferred-from-the-current-plan-6-dec)
+  - [0A.1 Prerequisites by consumer](#0a1-prerequisites-by-consumer)
+- [0. Repo audit: accepted contracts and gaps](#0-repo-audit-accepted-contracts-and-gaps)
+  - [Read only the relevant sections](#read-only-the-relevant-sections)
+  - [0A.2 The `--smp` gate (operator: "Gate SMP/Library/Playlist behind --smp until
+    production…](#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)
+  - [0A.4 SSOT owners](#0a4-ssot-owners)
+- [1. Product invariants (not negotiable)](#1-product-invariants-not-negotiable)
+- [2. Target ownership map (one application, many
+  presentations)](#2-target-ownership-map-one-application-many-presentations)
+  - [2A. One player per user session (operator-approved, 13 Dec
+    2026)](#2a-one-player-per-user-session-operator-approved-13-dec-2026)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

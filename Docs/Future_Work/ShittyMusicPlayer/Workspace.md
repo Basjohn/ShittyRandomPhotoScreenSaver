@@ -1,5 +1,22 @@
 # M1–M2 · Dashboard workspace and storage
 
+## Summary
+
+The deferred chapter for M1 and M2: a Library and Playlists Settings entry with two independently movable panes and no
+player backend, then the identity and schema decision, the first usable UI and the persistence layout with an initial
+database. M1 is the first SMP feature after the native media core. All boxes are future work.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [3. First visible deliverable: one Library & Playlists widget entry, TWO movable
+  panes](#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes)
+  - [3.1 Identity/schema decision (mandatory preflight)](#31-identityschema-decision-mandatory-preflight)
+  - [3.2 Initial working UI with no music engine yet](#32-initial-working-ui-with-no-music-engine-yet)
+  - [3.3 Persistence layout and initial DB](#33-persistence-layout-and-initial-db)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

@@ -2,6 +2,22 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist of side defects: tooling and lab follow-ups, a display that keeps the last 3D mode's content
+after the Visualizer moves away, Waveform tick-cut findings, the Settings dialog heap per open and close, Studio replay
+stalls for three modes that should take the frame budget, tests that still build real windows, and several lead reviews
+of the expanded Visualizer card. It also notes a test that fails in worktrees only because untracked originals exist
+solely in the main checkout.
+
+## Index
+
+- [3. Side defects](#3-side-defects)
+  - [Active or paused](#active-or-paused)
+  - [Environmental test note](#environmental-test-note)
+  - [Side defects (Studio stall / clip selection)](#side-defects-studio-stall--clip-selection)
+  - [Expanded Visualizer: the lead's looks and one test](#expanded-visualizer-the-leads-looks-and-one-test)
+
 ## 3. Side defects
 
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs;

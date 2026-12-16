@@ -1,5 +1,5 @@
 """tools/plan_index.py: every plan starts with a rough summary and an index of its own headings (operator, 16 Dec)."""
-from tools.plan_index import ROOT, check
+from tools.plan_index import ROOT, check, plan_files
 
 PLAN = """# A plan
 
@@ -51,6 +51,16 @@ def test_a_plan_without_a_summary_or_index_is_named_and_a_summary_is_never_inven
     assert check(empty, fix=True)[1] == ["its summary is empty"]
 
 
-def test_the_live_plan_starts_with_both():
-    text = (ROOT / "Current_Plan.md").read_text(encoding="utf-8")
-    assert check(text)[1] == []
+def test_text_between_the_index_and_the_first_section_is_named_and_never_removed():
+    fixed, _ = check(PLAN, fix=True)
+    for intro in ("Read this first.", "- [ ] an open box", "- [elsewhere](Other.md)"):
+        with_intro = fixed.replace("\n## First", f"\n{intro}\n\n## First")
+        text, problems = check(with_intro, fix=True)
+        assert text == with_intro and "heading" in problems[0]
+
+
+def test_every_plan_starts_with_both():
+    """The operator's rule for every plan and subplan; ``python tools/plan_index.py --fix FILE`` writes an index."""
+    lacking = {path.relative_to(ROOT).as_posix(): problems for path in plan_files()
+               if (problems := check(path.read_text(encoding="utf-8"))[1])}
+    assert lacking == {}

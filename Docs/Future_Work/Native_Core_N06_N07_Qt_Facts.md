@@ -1,5 +1,34 @@
 # N0.6 / N0.7 facts: our own Vulkan device under Qt Quick 6.12, and a job thread beside it
 
+## Summary
+
+A facts sheet, from primary Qt and Khronos sources, prepared for the agents building the N0.6 and N0.7 proofs: bringing
+the core's own Vulkan device under Qt Quick 6.12, queue submission, a second QRhi for the job thread, translucent Vulkan
+windows and validation layers. It later gained measured findings under validation and host lifecycle facts. Where it
+disagrees with the decisions record, it is a finding for the lead, not an edit.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [A. Bringing our own Vulkan device to Qt Quick](#a-bringing-our-own-vulkan-device-to-qt-quick)
+- [B. `QRhi::setQueueSubmitParams` and gating Qt's frame from a second
+  queue](#b-qrhisetqueuesubmitparams-and-gating-qts-frame-from-a-second-queue)
+- [C. A second QRhi on the same VkDevice, on another queue, for the job
+  thread](#c-a-second-qrhi-on-the-same-vkdevice-on-another-queue-for-the-job-thread)
+- [D. Translucent Vulkan windows on Windows](#d-translucent-vulkan-windows-on-windows)
+- [E. Validation layers with an imported device](#e-validation-layers-with-an-imported-device)
+- [F. Findings that change the plan or D6 / D9](#f-findings-that-change-the-plan-or-d6--d9)
+- [G. Unconfirmed (state each as unknown in the proof's output until
+  measured)](#g-unconfirmed-state-each-as-unknown-in-the-proofs-output-until-measured)
+- [H. What to build first (the order for the harness; no
+  code)](#h-what-to-build-first-the-order-for-the-harness-no-code)
+- [I. Measured under validation: whose each finding is (N0.7, 12 Nov 2026; added by the
+  N0.7…](#i-measured-under-validation-whose-each-finding-is-n07-12-nov-2026-added-by-the-n07-agent)
+- [J. What a host's create-and-destroy cycle keeps, by owner (N2.2 lifecycle, 13 Nov
+  2026…](#j-what-a-hosts-create-and-destroy-cycle-keeps-by-owner-n22-lifecycle-13-nov-2026-added-by-the-n22-agent)
+
+## Scope and status
+
 Prepared 12 Nov 2026 for the engineering agent who builds plan boxes N0.6 (D6's proof) and N0.7 (D9's proof) in the
 P1 harness (`native/spike_p1/`). Facts only, from primary sources; nothing from the project was sent anywhere. Where
 this file and `Native_Core_P3_Decisions.md` (D6, D9) disagree, this file is a finding for the lead, not an edit.

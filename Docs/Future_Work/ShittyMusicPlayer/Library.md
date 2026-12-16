@@ -1,5 +1,24 @@
 # M4 · Library maturity and artwork
 
+## Summary
+
+The deferred chapter for M4, library maturity and artwork: favourites, at most three group memberships per track
+enforced in the database, browse modes, one filter owner, audiobooks as a special group, artwork and metadata through
+the native probe, and safe handling of partial failure. All boxes are future work with their gate and proof
+requirements.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [5. Library maturity is a pre-profile acceptance gate, not future
+  hand-waving](#5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving)
+  - [5.1 First-class favorites, groups and browse modes](#51-first-class-favorites-groups-and-browse-modes)
+  - [5.2 Artwork and metadata](#52-artwork-and-metadata)
+  - [5.3 Storage safety and partial failure](#53-storage-safety-and-partial-failure)
+- [15. SMP icon and artwork rules](#15-smp-icon-and-artwork-rules)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

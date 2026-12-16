@@ -1,5 +1,20 @@
 # M8 · Player-specific live Settings and earlier tab work
 
+## Summary
+
+The deferred chapter for M8, player-specific live Settings: reversible live changes, service and device reconfiguration,
+preserved retirement barriers, and the SMP Settings tab with pills. It sits on today's shared Settings foundations and
+keeps the Appearance Theme and skins from owning player state. All boxes are future work.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [9. Player-oriented Settings: preserve SRPSS dormancy, add safe live
+  policy](#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy)
+- [14. The SMP Settings tab with pills](#14-the-smp-settings-tab-with-pills)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Deferred
 

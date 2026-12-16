@@ -1,5 +1,18 @@
 # N4.c · Compacted sprites and streaks
 
+## Summary
+
+The checklist for compacted sprites and streaks. The indirect draw path already ships for two transitions, so the work
+is to prove it on both graphics APIs, find or produce same-count cost evidence, and add a count/scan/scatter pool for
+Rainfall Echo or lanterns only where pool size pays for it. It also carries the First Drops proof-preset composition.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [First Drops · top](#first-drops--top)
+
+## Scope and status
+
 [First Drops concept](Mockups.md#neon-lake-studies) · [Rainfall Echo](Mockups.md#rainfall-echo)
 
 **The indirect path ships.** `rendering/quick/transitions/native_scene.py::NativeScenePopulation` binds

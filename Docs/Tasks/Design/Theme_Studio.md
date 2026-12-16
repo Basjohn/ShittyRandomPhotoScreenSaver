@@ -1,5 +1,22 @@
 # Theme Studio · Current-product appearance authoring
 
+## Summary
+
+The sheet for Theme Studio (step 14, after M4): a Qt Quick editor opened from Settings, Themes, OPEN STUDIO, over the M4
+loader and projections. It covers launch and return through the existing session, a reversible draft with
+inherited-versus-override display, previews proved against the real product surfaces, and save, cancel and exchange
+through the production IO.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Launch and return through the existing session](#1-launch-and-return-through-the-existing-session)
+- [2. Author a reversible draft](#2-author-a-reversible-draft)
+- [3. Prove production previews](#3-prove-production-previews)
+- [4. Save, cancel and exchange](#4-save-cancel-and-exchange)
+
+## Scope and status
+
 **Step 14, after [M4](M4_Appearance.md).** Enter from **Settings → Themes → OPEN STUDIO** beside the
 unified selector. Use one Qt Quick editor with the interaction quality of Visualizer Studio. The M4 loader,
 resolver and two production projections remain authoritative. Keep future player skins outside this work.

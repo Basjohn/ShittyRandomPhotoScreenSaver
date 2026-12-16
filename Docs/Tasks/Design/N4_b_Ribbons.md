@@ -1,5 +1,18 @@
 # N4.b · Ribbon and strip reuse
 
+## Summary
+
+The checklist for reusing Waveform's native ribbon and strip geometry for smoke, shadow and floor consumers. It traces
+the ribbon history and frame geometry into the native route, exercises it in the harness, and compares packet bytes and
+timings, with no second history or reconstructed strip. It also carries the Bias Cut proof-preset composition.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Bias Cut](#bias-cut)
+
+## Scope and status
+
 [Bias Cut concept](Mockups.md#bias-cut) · [Smoke Signals](Mockups.md#smoke-signals)
 
 **Waveform already draws native ribbons.** Use [shared proof](README.md#shared-proof-for-primitive-sheets)

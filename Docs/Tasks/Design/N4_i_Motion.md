@@ -1,5 +1,17 @@
 # N4.i · Motion blur and trails
 
+## Summary
+
+The checklist for motion blur and trails, which are already ported. No new motion stage is scheduled; the sheet applies
+only if a transition change touches velocity, trail draws or tile particles, and then traces the geometry, tests moving
+neighbours in the route harness, and compares cost with motion on and off.
+
+## Index
+
+- [Checks](#checks)
+
+## Checks
+
 **Ported.** Use [playbook E5/E6](../../Guides/Native_Port_Playbook.md#pb-e5) if a transition change touches
 velocity, trail draws or [tile particles](N4_l_Grid_and_Shadows.md). No new motion stage is scheduled.
 

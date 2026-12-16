@@ -1,5 +1,29 @@
 # SMP full-player mock (operator, restored 11 Nov 2026)
 
+## Summary
+
+The design reference for the full-size ShittyMusicPlayer window, the operator's long-range goal. It transcribes the
+annotated mock as requirements, keeps the lead's UX adjustments apart as proposals, lists open questions, and records
+the product shape, the SMP Edit contract route and long-term audio and library goals. Nothing here is scheduled; plan 02
+owns the order and SMP awaits renewed operator admission.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Layout of the mock](#1-layout-of-the-mock)
+- [2. The operator's annotations, as requirements](#2-the-operators-annotations-as-requirements)
+- [3. Where each requirement lands in plan 02](#3-where-each-requirement-lands-in-plan-02)
+- [4. The lead's UX adjustments (proposals, kept apart from the operator's
+  requirements)](#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)
+- [5. Material direction (against the example image)](#5-material-direction-against-the-example-image)
+- [6. Open questions for the operator (no action needed now)](#6-open-questions-for-the-operator-no-action-needed-now)
+- [7. Product shape (operator, 11 Nov 2026, evening)](#7-product-shape-operator-11-nov-2026-evening)
+- [8. SMP Edit: the contract route (the lead's design; the operator left the route to
+  the…](#8-smp-edit-the-contract-route-the-leads-design-the-operator-left-the-route-to-the-lead)
+- [9. Long-term audio and library parity (P6)](#9-long-term-audio-and-library-parity-p6)
+
+## Scope and status
+
 **Status:** design reference for the full-size ShittyMusicPlayer window, the long-range goal ("far far ahead of
 us"). It is a mock: one example of the layout, coloured by one theme. The lead may adjust it for better UX and
 functionality, and adjust the plans with it. Nothing here is scheduled; the order of work is plan 02

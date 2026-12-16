@@ -2,6 +2,20 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for the quality of life round that precedes the new modes. It has overlay control glyphs (built,
+with a background-aware colour left), Extruded Bubble preset whole-scene checks, the accepted suggestions with their
+alignment, backdrop and Studio material rules, and the Context Menu pill for configuring the context menu. It also lists
+Guided Setup follow-ups and a theme catalogue release question.
+
+## Index
+
+- [The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's
+  Order…](#the-qol-round-operator-23-nov-placed-before-the-new-modes-29-nov-section-1s-order-step-11)
+- [QoL round, accepted suggestions (operator, 29 Nov; from
+  `Docs/QoLSuggestions.md`):](#qol-round-accepted-suggestions-operator-29-nov-from-docsqolsuggestionsmd)
+
 #### The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 11)
 
 **Context**

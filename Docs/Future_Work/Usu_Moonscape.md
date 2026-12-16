@@ -1,5 +1,34 @@
 # Usu Moonscape — long-horizon Visualizer vertical
 
+## Summary
+
+The single plan for Usu Moonscape, a deferred long-horizon Visualizer vertical in which the plush rabbit Usu travels
+across a round moon under a starscape, driven by live music. It sets the concept, art direction, behaviour and music
+mapping, the scene, the missing shared foundations (S19 to S27), the asset gates, settings and tests. It is not admitted
+for runtime work; the foundations are side-built by other work first.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Concept](#1-concept)
+- [2. Character and art direction (supersedes the 2026-10-02 "no fur"
+  direction)](#2-character-and-art-direction-supersedes-the-2026-10-02-no-fur-direction)
+- [3. Behaviour](#3-behaviour)
+  - [3.1 States and clips](#31-states-and-clips)
+  - [3.2 Music mapping (binding reactivity rules carried from the old
+    snapshot)](#32-music-mapping-binding-reactivity-rules-carried-from-the-old-snapshot)
+  - [3.3 Camera](#33-camera)
+- [4. Scene](#4-scene)
+- [5. Architecture required — what does not exist yet](#5-architecture-required--what-does-not-exist-yet)
+  - [5.1 Effects that could also use these slices (ideas, not
+    prerequisites)](#51-effects-that-could-also-use-these-slices-ideas-not-prerequisites)
+- [6. Asset pipeline and gates](#6-asset-pipeline-and-gates)
+- [7. Settings, quality and resources](#7-settings-quality-and-resources)
+- [8. Tests before acceptance](#8-tests-before-acceptance)
+- [9. Traps (carried forward)](#9-traps-carried-forward)
+
+## Scope and status
+
 **Status:** deferred vertical. Not admitted for runtime implementation; `Future_Work.md` routes it and `Current_Plan.md` owns
 any promoted slice. The shared 3D foundations it needs are being **side-built by transitions and Visualizer modes first**
 (`Current_Plan.md` §6 shared 3D architecture and §7.4; the character/world foundations S19–S27 are listed in `Future_Work.md` §3). This document is the single plan for the vertical: the

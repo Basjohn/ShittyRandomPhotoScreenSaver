@@ -1,30 +1,134 @@
 # Native core P3: decisions before any C++ (P3.0)
 
+## Summary
+
+The current record of the native core decisions made before and during the C++ work, D1 to D17, covering the core's
+shape, Vulkan device ownership, the card-material backdrop, what Parity+ means, async GPU jobs, the flip gate, the Qt
+version, generic mode content, scene targets, meshes, compute and post-processing, plus the conventions and camera. Each
+section states the decided rule with its as-built record. Superseded text and drafts live in the history file, and the
+plan owns the order of work.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Scope and progress assessment (16 Nov 2026)](#scope-and-progress-assessment-16-nov-2026)
+- [D4. Extruded Bubble's drift solver without 64-bit shader
+  floats](#d4-extruded-bubbles-drift-solver-without-64-bit-shader-floats)
+  - [The problem](#the-problem)
+  - [What the doubles are actually for](#what-the-doubles-are-actually-for)
+  - [The decision: no double in any shader, on any backend; precision goes where it is free
+    or…](#the-decision-no-double-in-any-shader-on-any-backend-precision-goes-where-it-is-free-or-is-rebuilt-exactly)
+  - [What "equal quality" means here, and how it is proved](#what-equal-quality-means-here-and-how-it-is-proved)
+  - [First numeric check of (3) (lead, 12 Nov 2026; not yet the D4.1
+    test)](#first-numeric-check-of-3-lead-12-nov-2026-not-yet-the-d41-test)
+  - [Consequences](#consequences)
+  - [As built (D4.1 to D4.3, merged 12 Nov 2026; moved here from the plan when its boxes
+    were…](#as-built-d41-to-d43-merged-12-nov-2026-moved-here-from-the-plan-when-its-boxes-were-deleted)
+- [D5. The core's shape (decided 12 Nov 2026; the full resource and lifetime contract,
+  N0.5…](#d5-the-cores-shape-decided-12-nov-2026-the-full-resource-and-lifetime-contract-n05-was-drafted-and-accepted-the-same-day-d5-the-rest-and-lead-decisions-on-the-n0-drafts)
+- [D6. Real Vulkan, and who owns the Vulkan device (decided 12 Nov
+  2026)](#d6-real-vulkan-and-who-owns-the-vulkan-device-decided-12-nov-2026)
+- [D7. The card-material backdrop on the native core (decided 12 Nov
+  2026)](#d7-the-card-material-backdrop-on-the-native-core-decided-12-nov-2026)
+  - [Point 1 as built (N5.7a, 14 Nov 2026): the image presenter and background as the
+    core's…](#point-1-as-built-n57a-14-nov-2026-the-image-presenter-and-background-as-the-cores-background-layer)
+  - [Points 2 to 6 as built (N5.7b, 14 Nov 2026; written before its build round at ABI
+    16)](#points-2-to-6-as-built-n57b-14-nov-2026-written-before-its-build-round-at-abi-16)
+- [D8. What Parity+ means, and the ranked plus (decided 12 Nov
+  2026)](#d8-what-parity-means-and-the-ranked-plus-decided-12-nov-2026)
+- [D9. Async GPU jobs (decided 12 Nov 2026)](#d9-async-gpu-jobs-decided-12-nov-2026)
+- [D10. The Vulkan rehearsal path and the flip gate (decided 12 Nov
+  2026)](#d10-the-vulkan-rehearsal-path-and-the-flip-gate-decided-12-nov-2026)
+- [D11. The Qt version the core is built against (decided 12 Nov
+  2026)](#d11-the-qt-version-the-core-is-built-against-decided-12-nov-2026)
+- [D12. Generic mode content: a mode drawn by the core from data alone (N2.9, 14 Nov
+  2026…](#d12-generic-mode-content-a-mode-drawn-by-the-core-from-data-alone-n29-14-nov-2026-proposed-by-the-high-agent)
+- [D13. The fullscreen pass and image sampling as a primitive (N4.a, 14 Nov 2026;
+  proposed…](#d13-the-fullscreen-pass-and-image-sampling-as-a-primitive-n4a-14-nov-2026-proposed-by-the-high-agent)
+- [D14. Scene targets (N3.1, decided 15 Nov 2026; proposed by the High agent, choices A to
+  G…](#d14-scene-targets-n31-decided-15-nov-2026-proposed-by-the-high-agent-choices-a-to-g-answered-by-the-lead)
+- [D15. Meshes and buffers (N3.2, decided 15 Nov 2026; proposed by the High agent, choices
+  A…](#d15-meshes-and-buffers-n32-decided-15-nov-2026-proposed-by-the-high-agent-choices-a-to-j-answered-by-the-lead)
+- [D16. Compute passes (N3.3, decided 15 Nov 2026; proposed by the High agent, choices A
+  to…](#d16-compute-passes-n33-decided-15-nov-2026-proposed-by-the-high-agent-choices-a-to-l-answered-by-the-lead)
+- [D17. Transparency and post-processing as shared stages (N3.4, decided 15 Nov
+  2026…](#d17-transparency-and-post-processing-as-shared-stages-n34-decided-15-nov-2026-proposed-by-the-high-agent-choices-a-to-i-answered-by-the-lead)
+- [D1, D2, D3 and the transport rule](#d1-d2-d3-and-the-transport-rule)
+  - [What exists today (the ground the three contracts stand
+    on)](#what-exists-today-the-ground-the-three-contracts-stand-on)
+  - [D1. The native reader against the GUI thread closing the mapping (proposed; decided
+    by…](#d1-the-native-reader-against-the-gui-thread-closing-the-mapping-proposed-decided-by-the-lead-12-nov)
+  - [D2. One consuming reader, a non-consuming head read, and the drop edge (proposed;
+    decided…](#d2-one-consuming-reader-a-non-consuming-head-read-and-the-drop-edge-proposed-decided-by-the-lead-12-nov)
+  - [D3. Extruded Bubble geometry once per revision (proposed; decided by the lead 12
+    Nov)](#d3-extruded-bubble-geometry-once-per-revision-proposed-decided-by-the-lead-12-nov)
+  - [The transport rule (proposed)](#the-transport-rule-proposed)
+  - [Questions for the lead (D1 to D3 and the transport rule)](#questions-for-the-lead-d1-to-d3-and-the-transport-rule)
+- [D5, the rest: resources, lifetime, admission, device loss, and what a mode may not
+  do…](#d5-the-rest-resources-lifetime-admission-device-loss-and-what-a-mode-may-not-do-n05)
+  - [Today, in source](#today-in-source)
+  - [Resource ownership and lifetime (proposed)](#resource-ownership-and-lifetime-proposed)
+  - [Admission and dormancy (proposed)](#admission-and-dormancy-proposed)
+  - [Device loss (proposed)](#device-loss-proposed)
+  - [What a mode's native renderer may not do (proposed)](#what-a-modes-native-renderer-may-not-do-proposed)
+  - [Questions for the lead (N0.5)](#questions-for-the-lead-n05)
+  - [D5.6 The dependency table: what OpenGL gives that QRhi does not, and the route for
+    each…](#d56-the-dependency-table-what-opengl-gives-that-qrhi-does-not-and-the-route-for-each-n02)
+- [N0.3. Conventions, written once and tested per backend](#n03-conventions-written-once-and-tested-per-backend)
+  - [The conventions, per backend](#the-conventions-per-backend)
+  - [The rules (proposed)](#the-rules-proposed)
+  - [What today assumes OpenGL conventions (inventory, `rendering/` and `core/settings/`,
+    at…](#what-today-assumes-opengl-conventions-inventory-rendering-and-coresettings-at-7ac980d7)
+  - [The three test scenes (hidden host, run on OpenGL, Vulkan, D3D11 and D3D12
+    where…](#the-three-test-scenes-hidden-host-run-on-opengl-vulkan-d3d11-and-d3d12-where-available-metal-watchlist)
+  - [Questions for the lead (N0.3)](#questions-for-the-lead-n03)
+  - [As proved (N0.3 harness, `native/spike_p1`, run 1, 12 Nov
+    2026)](#as-proved-n03-harness-nativespike_p1-run-1-12-nov-2026)
+  - [As proved (run 2, 12 Nov 2026): all three scenes pass on all four
+    backends](#as-proved-run-2-12-nov-2026-all-three-scenes-pass-on-all-four-backends)
+  - [Run 1's findings (decided by the lead 12 Nov 2026; drafted as proposals, kept below
+    with…](#run-1s-findings-decided-by-the-lead-12-nov-2026-drafted-as-proposals-kept-below-with-their-evidence)
+- [N0.4. The camera (proposed D5.5; decided by the lead 12
+  Nov)](#n04-the-camera-proposed-d55-decided-by-the-lead-12-nov)
+  - [What is true in source](#what-is-true-in-source)
+  - [Per-frame cost today (evidence)](#per-frame-cost-today-evidence)
+  - [Proposed D5.5](#proposed-d55)
+  - [Tests that fail without it](#tests-that-fail-without-it)
+  - [Questions for the lead (N0.4)](#questions-for-the-lead-n04)
+- [Lead decisions on the N0 drafts (12 Nov 2026)](#lead-decisions-on-the-n0-drafts-12-nov-2026)
+- [Long-term risks of this direction, and what holds each (audit, 12 Nov
+  2026)](#long-term-risks-of-this-direction-and-what-holds-each-audit-12-nov-2026)
+- [Where the audit of 12 Nov disagreed, in one place](#where-the-audit-of-12-nov-disagreed-in-one-place)
+
+## Scope and status
+
 **Status (14 Nov 2026; consolidated).** D4 is decided and built. D5 (the core's shape), D6 (device ownership), D7 (the
-card-material backdrop), D8 (what Parity+ means), D9 (async GPU jobs), D10 (the Vulkan rehearsal path and the flip
-gate) and D11 (the Qt version) were decided by the one-off architectural audit of 12 Nov 2026 (Fable 5.2, at the
-lead's request, answering the operator's direction of 11 and 12 Nov). D12 and D13 (14 Nov) were proposed by the High
-agent for N2.9 and N4.a, and D14 (15 Nov, scene targets) for N3.1 with the lead's answers. They bind until the lead or the operator supersedes one in writing here. D1 to D3 and the
-transport rule, the rest of D5 (N0.5), N0.3 and N0.4 (D5.5) were drafted as proposals and accepted by the lead on
-12 Nov; this file states each as decided, with the lead's answers folded in. What each decision built is under its
-"As built" or "As proved" record. The ordered work is `Current_Plan.md`, item 8b. **Operator supersession, 23 Nov 2026:** SMP does not immediately follow NF. After the flip, the active
-new-mode sequence is Melt Pool then Concrete Rain, followed by substantial QoL and explicit operator review.
+card-material backdrop), D8 (what Parity+ means), D9 (async GPU jobs), D10 (the Vulkan rehearsal path and the flip gate)
+and D11 (the Qt version) were decided by the one-off architectural audit of 12 Nov 2026 (Fable 5.2, at the lead's
+request, answering the operator's direction of 11 and 12 Nov). D12 and D13 (14 Nov) were proposed by the High agent for
+N2.9 and N4.a, and D14 (15 Nov, scene targets) for N3.1 with the lead's answers. They bind until the lead or the
+operator supersedes one in writing here. D1 to D3 and the transport rule, the rest of D5 (N0.5), N0.3 and N0.4 (D5.5)
+were drafted as proposals and accepted by the lead on 12 Nov; this file states each as decided, with the lead's answers
+folded in. What each decision built is under its "As built" or "As proved" record. The ordered work is
+`Current_Plan.md`, item 8b. **Operator supersession, 23 Nov 2026:** SMP does not immediately follow NF. After the flip,
+the active new-mode sequence is Melt Pool then Concrete Rain, followed by substantial QoL and explicit operator review.
 SMP's entire M0-M10 implementation plan is deferred to `Future_Work.md` §2.5 and plan 02; existing
-native/compositor/host-agnostic contracts remain. Any pre-SMP progress percentages or references in dated
-native-port records are evidence, not permission to start SMP.
+native/compositor/host-agnostic contracts remain. Any pre-SMP progress percentages or references in dated native-port
+records are evidence, not permission to start SMP.
 
-**This file is the current record only.** Superseded text, drafts, round-by-round evidence and the questions the
-lead answered are in `Native_Core_P3_Decisions_History.md` (history, not instructions); each section below names
-what moved. A later decision that overrides an earlier one is stated once, in the earlier section as the current
-rule with a pointer. The pre-consolidation file is in git at `05d3d079e`.
+**This file is the current record only.** Superseded text, drafts, round-by-round evidence and the questions the lead
+answered are history, not instructions. Each section below names what moved to "the History file":
+`Docs/Historical_Work/Native_Core_P3_Decisions_History.md` for the evidence and the rejected alternatives, and
+`git show 5aef6ee6d:Docs/Future_Work/Native_Core_P3_Decisions_History.md` for the drafts, inventories and questions too.
+A later decision that overrides an earlier one is stated once, in the earlier section as the current rule with a
+pointer. The pre-consolidation file is in git at `05d3d079e`.
 
-Inputs: `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md` section 3, the P2 phase-boundary audit (deleted 11 Dec 2026),
-`Graphics_Backend_Decision_2026-11-05.md` (with its addendum of 12 Nov), `Native_Core_P1_Spike.md`, and the lead's
-research of 12 Nov outside the repository (`D:\Temp\Scratch\SRPSS\research\20261112\`:
-`native_core_capability_matrix.md`, `native_core_qrhi_gaps_and_conventions.md`). Qt facts marked *header* were
-read in the Qt 6.11.2 SDK headers the P1 spike uses (`D:\Temp\Scratch\SRPSS\native_spike\qt\include`); facts marked
-*unverified* are from knowledge of Qt's source and are proved in the step named beside them before anything is
-built on them.
+Inputs: the P2 closeout and its phase-boundary audit (both in git history), `Graphics_Backend_Decision_2026-11-05.md`
+(with its addendum of 12 Nov), `Docs/Historical_Work/Native_Core_P1_Spike.md`, and the lead's research of 12 Nov outside
+the repository (`D:\Temp\Scratch\SRPSS\research\20261112\`: `native_core_capability_matrix.md`,
+`native_core_qrhi_gaps_and_conventions.md`). Qt facts marked *header* were read in the Qt 6.11.2 SDK headers the P1
+spike uses (`D:\Temp\Scratch\SRPSS\native_spike\qt\include`); facts marked *unverified* are from knowledge of Qt's
+source and are proved in the step named beside them before anything is built on them.
 
 ## Scope and progress assessment (16 Nov 2026)
 
@@ -39,12 +143,13 @@ The scopes overlap and must not be added.
 | Full admitted pre-SMP native/compositor/primitive programme | 20–35% | 65–80% |
 
 The foundation already supplies hosts, frame/packet services, generic programs, compositing, targets, mesh/buffer,
-compute, post stages and async jobs. Spectrum, Spline Curve, Bubble and the Oscilloscope use native routes (Bubble registered and
-offered on Vulkan since 17 Nov, its live run and long-take proofs remain; the Oscilloscope since 21 Nov; plan N5.1). Most mode/transition ports, lifetime/device-loss and orientation/display-history work, shared N4 primitives,
+compute, post stages and async jobs. Spectrum, Spline Curve, Bubble and the Oscilloscope use native routes (Bubble
+registered and offered on Vulkan since 17 Nov, its live run and long-take proofs remain; the Oscilloscope since 21 Nov;
+plan N5.1). Most mode/transition ports, lifetime/device-loss and orientation/display-history work, shared N4 primitives,
 Studio/tools migration and installed acceptance remain. The full scope additionally includes admitted N6 high-potential
-primitives and compositor/material work before SMP. Conditional mesh-shader work and low-potential primitives
-without a consumer are not an indefinite blocker. `Current_Plan.md` owns admission and ordering; the actual routes
-are in `rendering/quick/visualizer/native_route.py`.
+primitives and compositor/material work before SMP. Conditional mesh-shader work and low-potential primitives without a
+consumer are not an indefinite blocker. `Current_Plan.md` owns admission and ordering; the actual routes are in
+`rendering/quick/visualizer/native_route.py`.
 
 Recent gains are correctness and reusable capability: partial-resource accounting, sample/capability admission,
 complete and correctly bounded mip readbacks, finite parity checks, scissor controls and executable byte/matrix
@@ -362,18 +467,18 @@ History file, "D6"):
 Long-term risk (driver variance): on NVIDIA 617.42 a device rebuild costs 3 process handles that are never returned,
 so the product never rebuilds a device except on device loss or window replacement (point 4 already says so).
 
-**Current proof owner:** `native/core/python/host_check.py` and `composite_check.py` replace the P1 build path.
-Both accept `--require-validation` and `--layer-path`; required validation aborts before any round if its layer did
-not load. Their default rounds stay invisible. The explicit `--rounds translucent --display <exact Qt screen name>
---visible-seconds <seconds> --backdrop none|system|glass` round (0 < seconds <= 60) refuses a missing or primary display and is bounded by
-the child watchdog. It uses the module's own device, with a half-opacity native surface in `composite_check`.
-No Vulkan `grabWindow` is used (defect D is avoided). The round requests an alpha buffer, resizes down and restores
-within the named screen, and requires frames across both changes. The lead reviews desktop see-through and resize
-appearance; harness PASS does not prove composed desktop alpha. DPI and sleep/wake are explicitly unexercised:
-the lead's separate 60-second named-display rounds change that display's scale, then sleep and wake it, retaining
-the sampled size/DPR/exposure/frame records and inspecting recovery before closing those plan steps.
-A timeout or failed child can never pass from a JSON record; stale records are removed before launch.
-The P1 source remains evidence.
+**Current proof owner:** `native/core/python/host_check.py` and `composite_check.py` replace the P1 build path. Both
+accept `--require-validation` and `--layer-path`; required validation aborts before any round if its layer did not load.
+Their default rounds stay invisible. The explicit `--rounds translucent --display <exact Qt screen name>
+--visible-seconds <seconds> --backdrop
+none|system|glass` round (0 < seconds <= 60) refuses a missing or primary display and is bounded by the child watchdog.
+It uses the module's own device, with a half-opacity native surface in `composite_check`. No Vulkan `grabWindow` is used
+(defect D is avoided). The round requests an alpha buffer, resizes down and restores within the named screen, and
+requires frames across both changes. The lead reviews desktop see-through and resize appearance; harness PASS does not
+prove composed desktop alpha. DPI and sleep/wake are explicitly unexercised: the lead's separate 60-second named-display
+rounds change that display's scale, then sleep and wake it, retaining the sampled size/DPR/exposure/frame records and
+inspecting recovery before closing those plan steps. A timeout or failed child can never pass from a JSON record; stale
+records are removed before launch. The P1 source remains evidence.
 
 ## D7. The card-material backdrop on the native core (decided 12 Nov 2026)
 
@@ -410,31 +515,30 @@ its pass, so on the native core the source must change. Everything a card sees s
 6. **Cards do not change.** The backdrop is a texture provider; `MaterialSurface` samples it in screen space and
    fails closed to Normal by its alpha exactly as today (transparent until the first build, after a resize, or
    when a build is refused).
-7. **Rejected (operator, 29 Nov): no glass over the live Visualizer.** Surfaces that overlap it keep what they
-   have: Now Playing draws the Normal material (theme RGBA translucency), and the Context Menu keeps its current
-   material over the shared wallpaper backdrop, already cheap samples. Frosted glass that shows what is really behind
-   a surface belongs to SMP only, where it samples the real desktop (D7 point 8). Invariant 6 of section 2 stands. The proposal
-   was: A material surface that overlaps
-   the Visualizer (overlays on the expanded Visualizer, the Context Menu, an SMP section) may blend in a blurred
-   copy of the Visualizer layer, bounded to the overlap rectangle, refreshed per Visualizer frame only while such
-   a surface is shown, and absent otherwise. This supersedes invariant 6 of section 2 ("the Visualizer's content
-   is never read back; nothing runs per Visualizer frame") for the native core only: there the Visualizer is
-   already a core texture, so nothing is read back. Gate: at most 0.3 ms at the overlap sizes that occur, and
-   the lead's review of the look. The Visualizer card's *own* material keeps showing the wallpaper: its glass is
-   behind its content, which is correct for a framed card.
-8. **SMP.** In the compositor host (saver and Dashboard builds) the backdrop is this one: the core's own background layer
-   through the same pyramid and card shader. In the SMP build's desktop window the material shows the desktop behind
-   the window (operator, 12 Nov 2026: "Artwork Backdrop if running MC or Screensaver Profile/Builds. Desktop when
-   running dedicated SMP builds. Material is meant to show what is behind, and that is the consistent way to it.").
-   The artwork-and-Visualizer layer (a background layer made from the current artwork, with the Visualizer layer
-   where a section overlaps it) remains only as the fallback for a device or backend on which the window cannot be
-   made see-through, never the chosen look. Routes, in order, proved in N0.6 before SMP depends on them: (1) the Qt
-   Quick Vulkan window with a per-pixel alpha swapchain (composite alpha other than opaque) and the DWM system
-   backdrop behind it; (2) if the swapchain is opaque on Windows, presenting through DirectComposition (the frame
-   shared to a D3D11 swapchain for composition by external memory); (3) the OpenGL backend for that one window. The
-   desktop pixels are never captured by us: the window is see-through and the system composes, so the cost is the
-   system's. Whether such a window can be see-through at all is proved in N0.6 and matters before SMP: the Studio's
-   window is translucent today (`ui/studio/surface.py:181,242`) and changes backend with everything else at the flip.
+7. **Rejected (operator, 29 Nov): no glass over the live Visualizer.** Surfaces that overlap it keep what they have: Now
+   Playing draws the Normal material (theme RGBA translucency), and the Context Menu keeps its current material over the
+   shared wallpaper backdrop, already cheap samples. Frosted glass that shows what is really behind a surface belongs to
+   SMP only, where it samples the real desktop (D7 point 8). Invariant 6 of section 2 stands. The proposal was: A
+   material surface that overlaps the Visualizer (overlays on the expanded Visualizer, the Context Menu, an SMP section)
+   may blend in a blurred copy of the Visualizer layer, bounded to the overlap rectangle, refreshed per Visualizer frame
+   only while such a surface is shown, and absent otherwise. This supersedes invariant 6 of section 2 ("the Visualizer's
+   content is never read back; nothing runs per Visualizer frame") for the native core only: there the Visualizer is
+   already a core texture, so nothing is read back. Gate: at most 0.3 ms at the overlap sizes that occur, and the lead's
+   review of the look. The Visualizer card's *own* material keeps showing the wallpaper: its glass is behind its
+   content, which is correct for a framed card.
+8. **SMP.** In the compositor host (saver and Dashboard builds) the backdrop is this one: the core's own background
+   layer through the same pyramid and card shader. In the SMP build's desktop window the material shows the desktop
+   behind the window (operator, 12 Nov 2026: "Artwork Backdrop if running MC or Screensaver Profile/Builds. Desktop when
+   running dedicated SMP builds. Material is meant to show what is behind, and that is the consistent way to it."). The
+   artwork-and-Visualizer layer (a background layer made from the current artwork, with the Visualizer layer where a
+   section overlaps it) remains only as the fallback for a device or backend on which the window cannot be made
+   see-through, never the chosen look. Routes, in order, proved in N0.6 before SMP depends on them: (1) the Qt Quick
+   Vulkan window with a per-pixel alpha swapchain (composite alpha other than opaque) and the DWM system backdrop behind
+   it; (2) if the swapchain is opaque on Windows, presenting through DirectComposition (the frame shared to a D3D11
+   swapchain for composition by external memory); (3) the OpenGL backend for that one window. The desktop pixels are
+   never captured by us: the window is see-through and the system composes, so the cost is the system's. Whether such a
+   window can be see-through at all is proved in N0.6 and matters before SMP: the Studio's window is translucent today
+   (`ui/studio/surface.py:181,242`) and changes backend with everything else at the flip.
 
 **During the migration.** The product's OpenGL window keeps today's blit until the whole background family is
 native in that window (D10); the native backdrop is built with the native presenter and runs from the start on
@@ -448,26 +552,26 @@ History file ("D7").
 
 ### Point 1 as built (N5.7a, 14 Nov 2026): the image presenter and background as the core's background layer
 
-**The Python presenter (read at 899c4475; still the OpenGL route until the background family switches).** One
-immutable `PresentationImage` (`rendering/quick/image_state.py`: RGBA8, rows top first) per display generation, owned
-by the scene's `BackgroundRenderItem.presentation_image` (one identity, one content). The fit and crop (FILL, FIT,
-SHRINK) happen in the image worker at the display's device pixels; the presenter's own rule is the processed image's
-whole pixel rect over the item's whole logical rect (linear, no mips, opaque). A display under the Expanded Visualizer stays a
-destination and runs the batch as Crossfade (`DisplayManager._display_transition_spec`, plan 01 E0 option C, 30 Nov). `QuickDisplayRuntime.set_presentation_image` publishes the base
-and a run's finalization publishes its destination. The protected retained-background path (07486d83, in the lineage
-of ce07b991 and 985b9d53) at rest is a `QSGImageNode` under an opacity node retained by Qt with no Python per frame;
-the custom `BackgroundRenderNode` sits behind an opacity-0 node, drawn only for a run, a proof or a pixel oracle. On
-Vulkan (D10 point 2) neither exists and the window shows black where the wallpaper will be. The read-first detail is
-in the History file ("D7").
+**The Python presenter (read at 899c4475; still the OpenGL route until the background family switches).** One immutable
+`PresentationImage` (`rendering/quick/image_state.py`: RGBA8, rows top first) per display generation, owned by the
+scene's `BackgroundRenderItem.presentation_image` (one identity, one content). The fit and crop (FILL, FIT, SHRINK)
+happen in the image worker at the display's device pixels; the presenter's own rule is the processed image's whole pixel
+rect over the item's whole logical rect (linear, no mips, opaque). A display under the Expanded Visualizer stays a
+destination and runs the batch as Crossfade (`DisplayManager._display_transition_spec`, plan 01 E0 option C, 30 Nov).
+`QuickDisplayRuntime.set_presentation_image` publishes the base and a run's finalization publishes its destination. The
+protected retained-background path (07486d83, in the lineage of ce07b991 and 985b9d53) at rest is a `QSGImageNode` under
+an opacity node retained by Qt with no Python per frame; the custom `BackgroundRenderNode` sits behind an opacity-0
+node, drawn only for a run, a proof or a pixel oracle. On Vulkan (D10 point 2) neither exists and the window shows black
+where the wallpaper will be. The read-first detail is in the History file ("D7").
 
 **As built (boxes 2 and 3, ABI 15, merged at 07433be2) and proved on the GitHub build at d7d2d0f9 (evidence
 `.artifacts/evidence/native_core/n5_7a/`).** `background_layer_check.py`: N57A PASS (OpenGL native equals the Python
 presenter on 12 photo, fit and dpr combinations under the overscan placement; Vulkan equal; nothing recorded at rest;
 the GPU cost equal to the protected retained-background path's); N38 and N25 PASS; the fullscreen pass verdict
 unchanged; 865 tests on the merge. Still owed: the lead's Display 1 and Display 0 rehearsal (`Current_Plan.md`).
-1. *One owner of the fit and crop* (`rendering/quick/background_placement.py`): the worker's processed image's whole pixel
-   rect over the background item's whole logical rect. The Python presenter's `QSGImageNode` reads its source rect and
-   rect from it (the same values as before: the protected path is not retuned), and the native layer its pass's
+1. *One owner of the fit and crop* (`rendering/quick/background_placement.py`): the worker's processed image's whole
+   pixel rect over the background item's whole logical rect. The Python presenter's `QSGImageNode` reads its source rect
+   and rect from it (the same values as before: the protected path is not retuned), and the native layer its pass's
    `u_source_uv`. A test moves the owner and sees both paths move.
 2. *The layer is N4.a's fullscreen pass, as a still* (`mode_content.h`, "Stills"): a generic mode item with no stream,
    its frame its textures, settings and card; its program is checked against an empty schema. It records only when what
@@ -479,17 +583,17 @@ unchanged; 865 tests on the merge. Still owed: the lead's Display 1 and Display 
    node samples it; replace.
 4. *The composite* takes two options: `layer` ("background": the frame driver records the window's background-layer
    surfaces before every other, D5.2's order, so N5.7b builds its pyramid from a layer drawn first in the frame) and
-   `opaque` (the material without blending: Qt draws it in its opaque pass, as the retained image node it stands for, and
-   blends it while its opacity is below one).
+   `opaque` (the material without blending: Qt draws it in its opaque pass, as the retained image node it stands for,
+   and blends it while its opacity is below one).
 5. *The photo's textures are the core's*: the item's `PresentationImage` is copied once into the core (GUI thread) and
    uploaded by N3.8's job service on a Vulkan device with a second queue (in the frame elsewhere). The wrapped-texture
    bridge (PR-04) is OpenGL only and is not used; it retires with the Python presenter.
 6. *The route* (`rendering/quick/render/native_background.py`): on the native background's backend (Vulkan)
-   `BackgroundRenderItem` makes the layer, a composite item in itself, at its first image, and hands it every image at the
-   same edge the Python presenter takes it, so image ownership, the identity rule, covered-display admission and the
+   `BackgroundRenderItem` makes the layer, a composite item in itself, at its first image, and hands it every image at
+   the same edge the Python presenter takes it, so image ownership, the identity rule, covered-display admission and the
    timing stay the item's and the runtime's. The layer fades in with its first photo and out when the image goes or the
-   core's content fails; a lost texture is sent again from the item's image; the scene's retirement closes it before
-   the root. On OpenGL nothing native is made. Known limit until N5.2a: on Vulkan a transition is not drawn (D10 point 2),
+   core's content fails; a lost texture is sent again from the item's image; the scene's retirement closes it before the
+   root. On OpenGL nothing native is made. Known limit until N5.2a: on Vulkan a transition is not drawn (D10 point 2),
    so the base photo changes at the run's end as a cut from one photo to the next, never through a blank.
 7. *What the build round must prove* (`native/core/python/background_layer_check.py`): rule (a) OpenGL native equal to
    the Python presenter's frames on real photos (landscape, a FILL crop, portrait and a 3:1 aspect, FILL and FIT) at dpr
@@ -535,22 +639,22 @@ unchanged; 865 tests on the merge. Still owed: the lead's Display 1 and Display 
    not in the backdrop (the cards see the full photo while the layer fades in with its first photo); point 7 was
    rejected.
 
-*As proved (ABI 16 build, round 1; `.artifacts/evidence/native_core/n5_7b/20261114_n57b_round1*/`).* N57B PASS on
-OpenGL and Vulkan with validation (Qt 6.12.0's excused defect A only). Levels: the OpenGL native levels equal the
-emulation before the build (the outputs within 1 level of the Python pyramid; at the product's R-63 placement one
-first-level texel at 2); Vulkan within 1 level of OpenGL. Cards: the five materials' cards on the dark and the bright
-wallpaper, native on OpenGL equal to today's and Vulkan equal to OpenGL but for a handful of grain-hash pixels (the
-look-review sheets `cards_review_{dark,bright}.png`). Cost per build (p90, the core's GPU timer): Vulkan 0.033 ms at
-2560 x 1440 and 0.050 ms at 3840 x 2160, OpenGL 0.038 and 0.059 ms, against the 0.3 and 0.6 ms budgets; the render
-thread 0.04 ms (Vulkan). Nothing at rest; one build per photo commit (none at the Vulkan hand-over) and per dimming
-change; cards exactly Normal before the first photo; parked: no QRhi object and no build. A Crossfade drawn on the layer
-(N5.2a): one build per layer frame (6 of 6), the glass card following every step, nothing after. The route, teardown and the
-regression harnesses (N57A, N38, N25, N52A) pass on the same module.
-Found on the way, today's OpenGL path (not the native one): after the Python backdrop's first publish its heavy level
-(level 1) is overwritten once before the next refresh (consistent with Qt generating the wrapped texture's mips from
-level 0, `surface_backdrop.py` `_publish_texture`), so Acrylic, Frosted, Mica and Smoked show a sharper blur than
-designed until the next refresh (up to 19 levels on the bright photo); the proof's cards round records it
-(`todays_first_publish_against_steady`) and compares against today's steady state.
+*As proved (ABI 16 build, round 1; `.artifacts/evidence/native_core/n5_7b/20261114_n57b_round1*/`).* N57B PASS on OpenGL
+and Vulkan with validation (Qt 6.12.0's excused defect A only). Levels: the OpenGL native levels equal the emulation
+before the build (the outputs within 1 level of the Python pyramid; at the product's R-63 placement one first-level
+texel at 2); Vulkan within 1 level of OpenGL. Cards: the five materials' cards on the dark and the bright wallpaper,
+native on OpenGL equal to today's and Vulkan equal to OpenGL but for a handful of grain-hash pixels (the look-review
+sheets `cards_review_{dark,bright}.png`). Cost per build (p90, the core's GPU timer): Vulkan 0.033 ms at 2560 x 1440 and
+0.050 ms at 3840 x 2160, OpenGL 0.038 and 0.059 ms, against the 0.3 and 0.6 ms budgets; the render thread 0.04 ms
+(Vulkan). Nothing at rest; one build per photo commit (none at the Vulkan hand-over) and per dimming change; cards
+exactly Normal before the first photo; parked: no QRhi object and no build. A Crossfade drawn on the layer (N5.2a): one
+build per layer frame (6 of 6), the glass card following every step, nothing after. The route, teardown and the
+regression harnesses (N57A, N38, N25, N52A) pass on the same module. Found on the way, today's OpenGL path (not the
+native one): after the Python backdrop's first publish its heavy level (level 1) is overwritten once before the next
+refresh (consistent with Qt generating the wrapped texture's mips from level 0, `surface_backdrop.py`
+`_publish_texture`), so Acrylic, Frosted, Mica and Smoked show a sharper blur than designed until the next refresh (up
+to 19 levels on the bright photo); the proof's cards round records it (`todays_first_publish_against_steady`) and
+compares against today's steady state.
 
 ## D8. What Parity+ means, and the ranked plus (decided 12 Nov 2026)
 
@@ -590,19 +694,15 @@ Multi-threaded command recording, which the lead listed as a CPU-side plus, is *
 frame here is a handful of passes and well under a millisecond of recording, and QRhi's command buffer is
 single-threaded. It is reconsidered only if a trace shows the render thread recording for more than 2 ms.
 
-**Where the plus sits in the order****23 Nov operator acceptance contract for D8 plus 6:** The six approved demonstrations are
-Kelp Cathedral (Extruded Bubble: N6.7/N6.2/N4.h), Smoke Signals (Waveform:
-N6.3/N4.f2), Rainfall Echo (Neon Lake: N6.1/N4.d), Shadow Theatre (Waveform:
-N4.h), Abyssal Lanterns (Extruded Bubble: N4.m/N4.c) and Rain-Slick Floor
-(Waveform: N4.d). Each is an **additional optional production feature** with
-authorable visual properties and independent musical response controls in its
-existing mode Studio, followed by a new freely editable example preset.
-The core can prove a high-potential primitive independently before use; the six
-artistic integrations wait for that mode's *accepted* native port, the **N5.8
-Studio-native switch, and NF**. No old preset has to change; no consumer may
-be made a native-flip gate. No automated test may use any real preset,
-including schema/read/save or demonstration acceptance: test-owned synthetic
-inputs and ephemeral test preset shapes only. See Current Plan N4/N6 box.
+**Where the plus sits in the order****23 Nov operator acceptance contract for D8 plus 6:** The six approved
+demonstrations are Kelp Cathedral (Extruded Bubble: N6.7/N6.2/N4.h), Smoke Signals (Waveform: N6.3/N4.f2), Rainfall Echo
+(Neon Lake: N6.1/N4.d), Shadow Theatre (Waveform: N4.h), Abyssal Lanterns (Extruded Bubble: N4.m/N4.c) and Rain-Slick
+Floor (Waveform: N4.d). Each is an **additional optional production feature** with authorable visual properties and
+independent musical response controls in its existing mode Studio, followed by a new freely editable example preset. The
+core can prove a high-potential primitive independently before use; the six artistic integrations wait for that mode's
+*accepted* native port, the **N5.8 Studio-native switch, and NF**. No old preset has to change; no consumer may be made
+a native-flip gate. No automated test may use any real preset, including schema/read/save or demonstration acceptance:
+test-owned synthetic inputs and ephemeral test preset shapes only. See Current Plan N4/N6 box.
 
  (the plan places each): 2 with the substrate, so every port is measured with
 it; 3 proved on the harness before the substrate and used first by the presenter; 5 with the presenter; 4 after
@@ -628,13 +728,14 @@ interleave it. It is measured before it is trusted, per vendor.
    transfer), command pool and resources. A job is self-contained: it uploads its own inputs and writes its own
    outputs. The thread and its QRhi are created at the first job (a device that never runs one holds neither), then
    parked on a condition variable; it wakes only for a job (no polling, no timer).
-2. **First consumers, in order of reward.** (a) An incoming photo: the texture upload, its mips, the reflection
-   copy, the backdrop seed, and what the next transition needs prepared (edge field, propagation field,
-   population scan). Two rules, both current. The photo upload (N3.8, built): a frame never waits for the job; the
-   old picture stays drawn until the item's textures commit together. A transition's start (N5.2g, not yet built):
-   the transition starts on the job's completion edge, with a deadline after which the in-frame form runs. (b) Warm-up: static meshes, heightfield builds, probe filtering, raw pipelines. (c) Simulation
-   steps (the drift solver, Waveform's five passes, fog, later the surface field and smoke) stay in the frame by
-   default: they are small and tied to the frame; one moves to a job only by its own measurement and a line here.
+2. **First consumers, in order of reward.** (a) An incoming photo: the texture upload, its mips, the reflection copy,
+   the backdrop seed, and what the next transition needs prepared (edge field, propagation field, population scan). Two
+   rules, both current. The photo upload (N3.8, built): a frame never waits for the job; the old picture stays drawn
+   until the item's textures commit together. A transition's start (N5.2g, not yet built): the transition starts on the
+   job's completion edge, with a deadline after which the in-frame form runs. (b) Warm-up: static meshes, heightfield
+   builds, probe filtering, raw pipelines. (c) Simulation steps (the drift solver, Waveform's five passes, fog, later
+   the surface field and smoke) stay in the frame by default: they are small and tied to the frame; one moves to a job
+   only by its own measurement and a line here.
 3. **Synchronisation route: latched publication.** Job outputs are raw resources of the core, shared between the
    graphics and job queue families. A job writes a back slot. The job thread waits for its own submission on its
    own thread and then publishes one atomic "generation N is complete" edge; the frame driver reads it at the
@@ -755,16 +856,16 @@ first job is a photo's upload and its GPU mips into one of N4.a's core-owned tex
     atomic read of the window's retire count.
 
 *Amended by the N3.8 audit of 14 Nov (fixed in ABI 15 with N5.7a; the closed report is in git history,
-`git show 66e64a363:Docs/Future_Work/Audit_2026-11-14_N38.md`).* Point 6: a
-window's frame edges are counted once per rendered frame whatever number of drivers sees it (M1: the first driver's
-`beforeRendering` counts, the window's `afterRendering` opens the next count), and the retire list asks its window for
-the frames its release waits for (M2: a queued `update()` per frame while an entry is left; before, a window at rest
-after a photo change held the replaced 4K output). Point 8: the barrier waits for work in flight only (M3: jobs queued or
-running, releases pending, outputs retiring; textures and fronts that live items hold are process-wide and are proved
-released by each item's destruction). Point 4 and 1: an upload's completion is fenced on the job queue and a lost device
-fails the service closed (L1); a thread that does not start fails it closed too (L3). Point 3: a failed import switches
-none of the item's textures (L5, two phases). The running job is read by its constant fields only (L2); the lost
-listener goes with the owner's retire (L4).
+`git show 66e64a363:Docs/Future_Work/Audit_2026-11-14_N38.md`).* Point 6: a window's frame edges are counted once per
+rendered frame whatever number of drivers sees it (M1: the first driver's `beforeRendering` counts, the window's
+`afterRendering` opens the next count), and the retire list asks its window for the frames its release waits for (M2: a
+queued `update()` per frame while an entry is left; before, a window at rest after a photo change held the replaced 4K
+output). Point 8: the barrier waits for work in flight only (M3: jobs queued or running, releases pending, outputs
+retiring; textures and fronts that live items hold are process-wide and are proved released by each item's destruction).
+Point 4 and 1: an upload's completion is fenced on the job queue and a lost device fails the service closed (L1); a
+thread that does not start fails it closed too (L3). Point 3: a failed import switches none of the item's textures (L5,
+two phases). The running job is read by its constant fields only (L2); the lost listener goes with the owner's retire
+(L4).
 
 **As built: point 2 (b), the warm-up class (ABI 59, 7 Dec 2026; `Current_Plan.md` step 6, "First pipeline creates
 off the render thread"; `native/core/src/pipeline_prime.h` has the contract).** Raw pipelines first, because a cold
@@ -861,9 +962,10 @@ stays selectable in Settings as the fallback.
 **As built (N2.7, 13 Nov 2026; Python only, on the module of 2bec597a).**
 - The owner is `rendering/quick/bootstrap.py`: `configure_quick_graphics` chooses once (the request, else
   `--graphics-backend=vulkan|opengl` from `core.diagnostics.experiment_flags`, else OpenGL) and every backend gets the
-  same OpenGL surface format and attributes; `start_quick_backend` (after the application, before any window, called
-  by `main.py`) loads the module and creates the process instance on Vulkan; `active_quick_backend()` and
-  `quick_backend_api()` answer for the process. The lead runs it with `tools/d1_run.py --app-arg=--graphics-backend=vulkan`.
+  same OpenGL surface format and attributes; `start_quick_backend` (after the application, before any window, called by
+  `main.py`) loads the module and creates the process instance on Vulkan; `active_quick_backend()` and
+  `quick_backend_api()` answer for the process. The lead runs it with
+  `tools/d1_run.py --app-arg=--graphics-backend=vulkan`.
 - D6 on the product window: `QuickDisplayWindow` hands itself to the module in its constructor
   (`host_or_quit_quick_window`; on OpenGL it connects the GL 4.6 validation instead, as before). A window that cannot
   be hosted quits through `request_application_quit`, as the OpenGL validation does. A destroyed window closes its
@@ -881,8 +983,8 @@ stays selectable in Settings as the fallback.
   A normal interpreter exit before Qt's quit edge (an early return, `sys.exit`, an exception) forgets a still-pending
   record (`atexit`); a hard crash or a kill leaves it pending, the case the record exists for.
 - "Available on this backend": `renderer_backends` on `VisualizerModeDescriptor` and `TransitionDescriptor` (every one
-  `("opengl",)`; a port adds `"vulkan"`), `BACKGROUND_FAMILY_BACKENDS` in `rendering/transition_registry.py`. On a backend
-  without a renderer: the Visualizer starts the next enabled mode with one or is not built
+  `("opengl",)`; a port adds `"vulkan"`), `BACKGROUND_FAMILY_BACKENDS` in `rendering/transition_registry.py`. On a
+  backend without a renderer: the Visualizer starts the next enabled mode with one or is not built
   (`resolve_backend_mode`, `VisualizerHostBinding.construct`); activation requests and the double-click cycle skip the
   mode; a transition resolves to Crossfade (`resolve_backend_transition_name` in `resolve_quick_transition_spec`); the
   background and backdrop items create no node. On OpenGL nothing changes: `tools/conventions_identity.py` recorded
@@ -893,16 +995,17 @@ stays selectable in Settings as the fallback.
   At idle it may retire that host when a request exceeds the retained extent and current screens support
   growth. Keep the maximum on both axes across replacements. J1 still rules out per-request recreation.
 - Not yet on Vulkan, and so not in the rehearsal: the wallpaper, the card backdrop and every transition (the background
-  family), every Visualizer mode but Spectrum, Spline Curve, Bubble and the Oscilloscope (Spectrum N2.5, 14 Nov: `renderer_backends` `("opengl", "vulkan")`, drawn by
-  the native core's item through `rendering/quick/visualizer/native_route.py`), and every mode's Studio: its preview
-  is the mode's Python renderer in an OpenGL render node, so `has_studio` answers False on a backend outside
-  `STUDIO_PREVIEW_BACKENDS` (`ui/studio/registry.py`, OpenGL only) until a native preview exists. Settings' Visualizers page keeps every mode listed (a selection there is a
-  persisted choice; the runtime resolves it as above) and, since 14 Nov, greys a mode with no renderer on the running
-  backend (its pill and admission checkbox, each with a one-line reason, and one line on Setup); on OpenGL nothing
-  is greyed. Qt Quick's own `.qsb` shaders (`surface_material`,
-  `widget_glow`, `text_legibility`) carried SPIR-V from the first (qsb always bakes it) beside GLSL 460; since 14 Nov
-  `tools/regen_qrc.py --shaders` bakes them for every shipped target (GLSL 460 kept first, so OpenGL draws with the
-  same variant), and `tests/test_quick_shader_packs.py` proves they draw on Vulkan in the hidden host.
+  family), every Visualizer mode but Spectrum, Spline Curve, Bubble and the Oscilloscope (Spectrum N2.5, 14 Nov:
+  `renderer_backends` `("opengl", "vulkan")`, drawn by the native core's item through
+  `rendering/quick/visualizer/native_route.py`), and every mode's Studio: its preview is the mode's Python renderer in
+  an OpenGL render node, so `has_studio` answers False on a backend outside `STUDIO_PREVIEW_BACKENDS`
+  (`ui/studio/registry.py`, OpenGL only) until a native preview exists. Settings' Visualizers page keeps every mode
+  listed (a selection there is a persisted choice; the runtime resolves it as above) and, since 14 Nov, greys a mode
+  with no renderer on the running backend (its pill and admission checkbox, each with a one-line reason, and one line on
+  Setup); on OpenGL nothing is greyed. Qt Quick's own `.qsb` shaders (`surface_material`, `widget_glow`,
+  `text_legibility`) carried SPIR-V from the first (qsb always bakes it) beside GLSL 460; since 14 Nov
+  `tools/regen_qrc.py --shaders` bakes them for every shipped target (GLSL 460 kept first, so OpenGL draws with the same
+  variant), and `tests/test_quick_shader_packs.py` proves they draw on Vulkan in the hidden host.
 - The reveal (14 Nov, 41671a42): with no background renderer on the backend no wallpaper frame can draw, so a
   display reveals on its first presented frame (`DisplayManager._startup_reveal_admits`, the one rule for both
   backends; `QuickSceneReadiness.frame_presented` is published only there); on OpenGL the reveal still waits for the
@@ -930,15 +1033,16 @@ of the ladder, through a scripted step: fetch the matching SDK, rebuild, both ba
 
 *Current rule (lead, 12 Nov 2026, then the operator): take Qt 6.12 before N2.1; the venv is bumped only while no agent
 is running tests. The operator made it a plain bump to 6.12: the checkpoint's whole-suite, GitHub frozen build and
-Display 1 card-edge check was not taken, and no frozen product has yet been built on 6.12 (the plan's 1B.14 owns
-that). The fallback if a regression is not ours is 6.11.3.* The project is on Qt 6.12 (PySide6 6.12.0, whose QRhi has `drawIndirect`, `drawIndexedIndirect`, `DrawIndirect`, `DrawIndirectMulti`
-and `ShaderDrawParameters`), so D5.3's indirect-draw service and D5.6 row 14's restructured pass are retired. Nothing
-else D5.3 or D5.6 lists is gained: 6.12 still has no RG16F, RG32F or R11G11B10F, still offers no sampling of a
-resolved multisample colour texture, and QRhi still has "no source or binary compatibility guarantees". Open
-risks recorded with the research: a `.0` release; a Qt Quick scene-graph or clip change could touch the protected
-optimisations (ce07b991, 07486d83, 985b9d53), which the suite and clip oracles must show unchanged;
-`DrawIndirectMulti` backend coverage (D3D11 in particular) needs a per-backend feature check. The research of the
-PyPI and Qt documentation facts and the recommendation text are in the History file ("D11").
+Display 1 card-edge check was not taken, and no frozen product has yet been built on 6.12 (the plan's 1B.14 owns that).
+The fallback if a regression is not ours is 6.11.3.* The project is on Qt 6.12 (PySide6 6.12.0, whose QRhi has
+`drawIndirect`, `drawIndexedIndirect`, `DrawIndirect`, `DrawIndirectMulti` and `ShaderDrawParameters`), so D5.3's
+indirect-draw service and D5.6 row 14's restructured pass are retired. Nothing else D5.3 or D5.6 lists is gained: 6.12
+still has no RG16F, RG32F or R11G11B10F, still offers no sampling of a resolved multisample colour texture, and QRhi
+still has "no source or binary compatibility guarantees". Open risks recorded with the research: a `.0` release; a Qt
+Quick scene-graph or clip change could touch the protected optimisations (ce07b991, 07486d83, 985b9d53), which the suite
+and clip oracles must show unchanged; `DrawIndirectMulti` backend coverage (D3D11 in particular) needs a per-backend
+feature check. The research of the PyPI and Qt documentation facts and the recommendation text are in the History file
+("D11").
 
 ## D12. Generic mode content: a mode drawn by the core from data alone (N2.9, 14 Nov 2026; proposed by the High agent)
 
@@ -992,11 +1096,12 @@ only, through its generic mode content").
    alone (`u_ambient_texture`, the water-decoration underlay, and `u_ambient_light`, the glowing particles' linear
    light, both from its offscreen ambient render). Reading an earlier pass or an image, depth, more targets, compute or
    a new resource is a primitive with its own C++ and harness, used by every mode as data afterwards: Bubble's two
-   textures wait for the sampling primitive (plan N4.a; superseded for samplers and the `vUv` input by D13). Oscilloscope's Quick renderer no longer draws
-   `oscilloscope.frag` (an instanced beam from a storage buffer, its own scene target and bloom): its port needs those
-   primitives too, whatever this pass admits.
+   textures wait for the sampling primitive (plan N4.a; superseded for samplers and the `vUv` input by D13).
+   Oscilloscope's Quick renderer no longer draws `oscilloscope.frag` (an instanced beam from a storage buffer, its own
+   scene target and bloom): its port needs those primitives too, whatever this pass admits.
 4. *A program keeps its settings.* A new program is packed against the settings given with it, else the current ones,
-   and is refused (the drawn one kept) when they do not fit. Spectrum's program follows the same rule (audit 14 Nov, L4).
+   and is refused (the drawn one kept) when they do not fit. Spectrum's program follows the same rule (audit 14 Nov,
+   L4).
 5. *The item.* `ModeSource`/`ModeContent` follow the Spectrum item's rules: bound by mapping name on the GUI thread,
    read at the item's sync on the render thread, retired without waiting and released by the render thread's retire
    job (D1), the same admission (a present frame, a current source while playing), nothing recorded at rest. One
@@ -1018,12 +1123,12 @@ arithmetic moves to its simulation, with its parity rerun, as one change.
 **How a new mode is built:** `native/core/README.md`, "How a new mode is built". The worked example is the harness-only
 mode `native/core/python/probe_rings/` (a simulation, two passes, a spec; never registered).
 
-**As proved (round 2, ABI 10, merged at 9181aafc; N29 PASS).** `generic_mode_check.py` on the built module (the blocks from the three sources against
-an independent packer with every refusal, the product packs' admission and Bubble's sampler refusal, the reader by the
-runtime schema, the draw on OpenGL and Vulkan at dpr 1 and 1.5 with shader, spec, shader-and-spec and simulation
-changes and no rebuild, a refused frame keeping the card, the latch, the fade, nothing at rest, GPU time per pass, the
-framebuffer at 2560x1440 at 150 % on both backends, Vulkan within 1 level of OpenGL, validation clean), with N2.3's,
-N2.5's and rule (a)'s harnesses unchanged.
+**As proved (round 2, ABI 10, merged at 9181aafc; N29 PASS).** `generic_mode_check.py` on the built module (the blocks
+from the three sources against an independent packer with every refusal, the product packs' admission and Bubble's
+sampler refusal, the reader by the runtime schema, the draw on OpenGL and Vulkan at dpr 1 and 1.5 with shader, spec,
+shader-and-spec and simulation changes and no rebuild, a refused frame keeping the card, the latch, the fade, nothing at
+rest, GPU time per pass, the framebuffer at 2560x1440 at 150 % on both backends, Vulkan within 1 level of OpenGL,
+validation clean), with N2.3's, N2.5's and rule (a)'s harnesses unchanged.
 
 **As built: Spline Curve (N5.1, ABI 16, no C++).** The first product mode on this content. Its record is a runtime
 schema (`core/visualizer_engine/devcurve_native_schema.py`: the four curves, the three specular slots, the specular
@@ -1051,163 +1156,162 @@ the surface stays premultiplied.
 
 **As built: Bubble (N5.1, ABI 25, no C++).** The first generic mode with more than one pass. Its record is a runtime
 schema (`core/visualizer_engine/bubble_native_schema.py`, 24,048 bytes, version 1): BubbleDraw's per-frame members
-(`BUBBLE_FRAME_MEMBERS`: positions, extras and trail samples as f64x4 arrays, the count, the four big-class words as
-one canonical `uvec4` (R-238), the wake's strength and opacity, the rainbow hue, the ambience's two switches) and the
+(`BUBBLE_FRAME_MEMBERS`: positions, extras and trail samples as f64x4 arrays, the count, the four big-class words as one
+canonical `uvec4` (R-238), the wake's strength and opacity, the rainbow hue, the ambience's two switches) and the
 ambient layer's two instance streams with their used lengths; the route's slot is whole 4096-byte steps of it
 (`_slot_bytes`). Its settings are the Python renderer's own `bubble_settings_values` and
 `bubble_ambient_settings_values` (the six members the Python renderer never writes are settings at 0). Its program
-(`native_route.bubble_program`, `GENERIC_MODE_PROGRAMS`) is three passes: the ambient points and the hero-circle mask
-as instanced quads (D15 point 5) into the ambient target (RGBA8 coverage premultiplied over, RGBA16F light added; the
-mask erases both), then the card's `bubble.frag` sampling both attachments. The ambient target's explicit size
-follows its content (`GENERIC_MODE_TARGET_SIZES`, sent through `NativeMode.target_size` only when it changes); with
-the ambience off it is held at the smallest bucket and its two passes draw no instance: one program, not an
-ambience-off variant (lead, 15 Nov: a program without the samplers is refused, and a second schema and shader variant
-would double what must be kept equal for about 32 KB). Proved by `native/core/python/bubble_check.py` (the generic
-modes' rounds of `devcurve_check.py` with Bubble's pieces): the `bubble` pass's block byte for byte over 13,642 frames
-of the widened run set (38 runs; 13,283 with the ambience on), comparing only what the shader reads; the item's
-contract on both APIs; on OpenGL rule (a) against the Python renderer within the composite's tolerance; and rule (b):
-Vulkan against native OpenGL over 684 sampled frames (dpr 1 and 1.5), every differing pixel exactly one level, at
-most 21 a frame, the largest group of touching ones 7, no tie; its bound, decided by the lead (17 Nov), is 32 scatter
-a frame in groups of at most 11 (the measured worst times 1.5; the card is opaque: no mask), validation clean. Its negative controls each fail in their own process: a position nudged, a
-big-class bit flipped, the sprite coordinate's y flipped, the whole-allocation sample, the mask pass dropped, the
-skipped release. Owner rule (a): `owner_render_parity.py --native --mode bubble` (the 5.5 s replay and the four 60 s
-recorded takes; the widened set ran on 17 Nov: 40 runs, variants a and b at both placements and the Choice offers at
-the display placement only, 38 passing and 2 tracked exceptions, see the plan's N5.1 Bubble box). Evidence
-`n5_1_bubble/20261117_rule_b/`. The Python renderer retires as Spline Curve's does.
+(`native_route.bubble_program`, `GENERIC_MODE_PROGRAMS`) is three passes: the ambient points and the hero-circle mask as
+instanced quads (D15 point 5) into the ambient target (RGBA8 coverage premultiplied over, RGBA16F light added; the mask
+erases both), then the card's `bubble.frag` sampling both attachments. The ambient target's explicit size follows its
+content (`GENERIC_MODE_TARGET_SIZES`, sent through `NativeMode.target_size` only when it changes); with the ambience off
+it is held at the smallest bucket and its two passes draw no instance: one program, not an ambience-off variant (lead,
+15 Nov: a program without the samplers is refused, and a second schema and shader variant would double what must be kept
+equal for about 32 KB). Proved by `native/core/python/bubble_check.py` (the generic modes' rounds of `devcurve_check.py`
+with Bubble's pieces): the `bubble` pass's block byte for byte over 13,642 frames of the widened run set (38 runs;
+13,283 with the ambience on), comparing only what the shader reads; the item's contract on both APIs; on OpenGL rule (a)
+against the Python renderer within the composite's tolerance; and rule (b): Vulkan against native OpenGL over 684
+sampled frames (dpr 1 and 1.5), every differing pixel exactly one level, at most 21 a frame, the largest group of
+touching ones 7, no tie; its bound, decided by the lead (17 Nov), is 32 scatter a frame in groups of at most 11 (the
+measured worst times 1.5; the card is opaque: no mask), validation clean. Its negative controls each fail in their own
+process: a position nudged, a big-class bit flipped, the sprite coordinate's y flipped, the whole-allocation sample, the
+mask pass dropped, the skipped release. Owner rule (a): `owner_render_parity.py --native --mode bubble` (the 5.5 s
+replay and the four 60 s recorded takes; the widened set ran on 17 Nov: 40 runs, variants a and b at both placements and
+the Choice offers at the display placement only, 38 passing and 2 tracked exceptions, see the plan's N5.1 Bubble box).
+Evidence `n5_1_bubble/20261117_rule_b/`. The Python renderer retires as Spline Curve's does.
 
-*Cost (17 Nov, `bubble_check.py --rounds cost`, `n5_1_bubble/20261117_cost_4k/`; RTX 4090, no validation layer, the
-GPU shared with the installed SRPSS and the desktop at 23 to 42 % utilisation before each child; each figure the
+*Cost (17 Nov, `bubble_check.py --rounds cost`, `n5_1_bubble/20261117_cost_4k/`; RTX 4090, no validation layer, the GPU
+shared with the installed SRPSS and the desktop at 23 to 42 % utilisation before each child; each figure the
 least-loaded of three rounds, median of at least 240 frames). "Ambience on" and "off" here are variant a's frame and
-variant b's (`bubble_check.py` `COST_RUNS`); variant b differs from a in many settings besides the ambience, so the
-pair is not a like-for-like ambience toggle (the plan's N5.1 Bubble box measures one).* The surface (all three passes)
-with the ambience on and off: the rig's card on a 4K display (840 x 560 device pixels) 0.236 / 0.299 ms on OpenGL, 0.181 / 0.241 ms on Vulkan,
-the Python renderer 0.230 / 0.293 ms; the card at a 4K frame's pixel count (3360 x 2240, ratio 8, the hidden host's
-largest) 3.10 / 4.23 ms on OpenGL, 2.59 / 3.66 ms on Vulkan, the Python renderer 2.94 / 4.08 ms. The `bubble` pass is
-all of it: the points pass 0.002 ms and the mask pass 0.001 ms on OpenGL (0.017 and 0.011 ms at the 4K frame), under
-a microsecond on Vulkan (at the 4K frame below the Vulkan figures' run-to-run spread, about 0.08 ms). The ambience-off
-empty pair (two passes into the 64 x 64 target, no instance; its cost does not depend on the card) adds 0.000 ms on
-OpenGL and 0.0008 ms on Vulkan, under the 0.02 ms rule, so the core keeps beginning them. Nothing is timed at rest.
-p90s in the evidence.
+variant b's (`bubble_check.py` `COST_RUNS`); variant b differs from a in many settings besides the ambience, so the pair
+is not a like-for-like ambience toggle (the plan's N5.1 Bubble box measures one).* The surface (all three passes) with
+the ambience on and off: the rig's card on a 4K display (840 x 560 device pixels) 0.236 / 0.299 ms on OpenGL, 0.181 /
+0.241 ms on Vulkan, the Python renderer 0.230 / 0.293 ms; the card at a 4K frame's pixel count (3360 x 2240, ratio 8,
+the hidden host's largest) 3.10 / 4.23 ms on OpenGL, 2.59 / 3.66 ms on Vulkan, the Python renderer 2.94 / 4.08 ms. The
+`bubble` pass is all of it: the points pass 0.002 ms and the mask pass 0.001 ms on OpenGL (0.017 and 0.011 ms at the 4K
+frame), under a microsecond on Vulkan (at the 4K frame below the Vulkan figures' run-to-run spread, about 0.08 ms). The
+ambience-off empty pair (two passes into the 64 x 64 target, no instance; its cost does not depend on the card) adds
+0.000 ms on OpenGL and 0.0008 ms on Vulkan, under the 0.02 ms rule, so the core keeps beginning them. Nothing is timed
+at rest. p90s in the evidence.
 
-**As built: Oscilloscope (N5.1, ABI 29: Glow 0's unread field at 26, the item-anchored bloom at 27, the scene's
-Python geometry at 28, the turned card's window-frame scene at 29; registered and offered on Vulkan, 21 Nov).** The first consumer of
-N3.4's bloom and composite, and the first instanced pass over a storage stream in a product mode. Its record is a
-runtime schema (`core/visualizer_engine/oscilloscope_native_schema.py`, 49,376 bytes, version 1; field names follow the
-core's identifier rule, lowercase): what follows the music, from the logical frame alone (`oscilloscope_frame_values`:
-each trace's alpha, the points per trace, the flare's widening `1 + 0.9 flare`, the brightness, the white-hot centre,
-the beam colour under Spectral, the composite's `u_bloom_strength`), the traces' points as a storage stream
-(`osc_points`, 16 x 384 float32 pairs, only the used floats written) and two draw counts (`osc_segments`, the beam's
-instances; `osc_graticule_vertices`, 4 or 0). Everything that follows the Settings and the card is a setting
-(`oscilloscope_settings_values`); the reach, the Trace's overrun past the item and the focus length mix the two, so the
-converted beam shader derives them from the settings' base values and the record's widening (checklist 16: both
-renderers draw the files `widgets/spotify_visualizer/shaders/oscilloscope_*`; against the shader as it was, 65 pixels
-of 270 sampled frames moved by one level, `n5_1_oscilloscope/20261120_shader_conversion/`). Every read of the points is
-clamped to the buffer's own length (no robust access). Its program (`native_route.oscilloscope_program`) is the
-graticule (one quad) and the beam (an instanced quad a segment) into a surface-sized single-sample overlay target,
-blended MAX on every attachment, then with Glow the bloom from the emission and the `overlay_glow` composite, else the
-target's colour alone and the `overlay` composite: two variants of one program, chosen at the Settings edge
-(`GENERIC_MODE_PROGRAM_VARIANTS`, D17 choice E), each fragment shipped with and without the emission output. The Glow 0
-variant names `u_bloom_strength` in its `"unread"` (ABI 26), so one record serves both. Proved by
-`native/core/python/oscilloscope_check.py` (the generic modes' rounds of `devcurve_check.py`): both passes' blocks byte
-for byte over the 2,513 frames of the widened run set (9 runs; 2,154 drawing the graticule); the item's contract on both
-APIs; rule (a) on OpenGL against the Python renderer under the composite's tolerance (63 sampled frames at dpr 1 and
-1.5: worst 71 one-level pixels on the mask, one tie at 2 levels); rule (b), Vulkan against native OpenGL over the 126
-sampled frames: every differing pixel on the mask, at most 103 a frame, one level but for ties at two levels (the bloom's
-float16 chain, two compilers), at most 2 a frame, no scatter. Rule (b)'s bound (the lead's decision, 21 Nov): 3 ties a
-frame at 2 levels, no scatter (the measured worst, 2, times 1.5; `oscilloscope_check.VULKAN_RULE_B`). The mask is the
-reference's translucent pixels and, with Glow, every pixel it lights (the
-glow is light the composite adds over the card with alpha untouched: D12 point 2's "pixels a blended layer sums into").
-Validation clean; its five negative controls each fail in their own process (the flare widening nudged, the live
-trace's alpha dropped, the beam's edge narrowed, the bloom strength dropped, the skipped release). Evidence
+**As built: Oscilloscope (N5.1, ABI 29: Glow 0's unread field at 26, the item-anchored bloom at 27, the scene's Python
+geometry at 28, the turned card's window-frame scene at 29; registered and offered on Vulkan, 21 Nov).** The first
+consumer of N3.4's bloom and composite, and the first instanced pass over a storage stream in a product mode. Its record
+is a runtime schema (`core/visualizer_engine/oscilloscope_native_schema.py`, 49,376 bytes, version 1; field names follow
+the core's identifier rule, lowercase): what follows the music, from the logical frame alone
+(`oscilloscope_frame_values`: each trace's alpha, the points per trace, the flare's widening `1 + 0.9 flare`, the
+brightness, the white-hot centre, the beam colour under Spectral, the composite's `u_bloom_strength`), the traces'
+points as a storage stream (`osc_points`, 16 x 384 float32 pairs, only the used floats written) and two draw counts
+(`osc_segments`, the beam's instances; `osc_graticule_vertices`, 4 or 0). Everything that follows the Settings and the
+card is a setting (`oscilloscope_settings_values`); the reach, the Trace's overrun past the item and the focus length
+mix the two, so the converted beam shader derives them from the settings' base values and the record's widening
+(checklist 16: both renderers draw the files `widgets/spotify_visualizer/shaders/oscilloscope_*`; against the shader as
+it was, 65 pixels of 270 sampled frames moved by one level, `n5_1_oscilloscope/20261120_shader_conversion/`). Every read
+of the points is clamped to the buffer's own length (no robust access). Its program
+(`native_route.oscilloscope_program`) is the graticule (one quad) and the beam (an instanced quad a segment) into a
+surface-sized single-sample overlay target, blended MAX on every attachment, then with Glow the bloom from the emission
+and the `overlay_glow` composite, else the target's colour alone and the `overlay` composite: two variants of one
+program, chosen at the Settings edge (`GENERIC_MODE_PROGRAM_VARIANTS`, D17 choice E), each fragment shipped with and
+without the emission output. The Glow 0 variant names `u_bloom_strength` in its `"unread"` (ABI 26), so one record
+serves both. Proved by `native/core/python/oscilloscope_check.py` (the generic modes' rounds of `devcurve_check.py`):
+both passes' blocks byte for byte over the 2,513 frames of the widened run set (9 runs; 2,154 drawing the graticule);
+the item's contract on both APIs; rule (a) on OpenGL against the Python renderer under the composite's tolerance (63
+sampled frames at dpr 1 and 1.5: worst 71 one-level pixels on the mask, one tie at 2 levels); rule (b), Vulkan against
+native OpenGL over the 126 sampled frames: every differing pixel on the mask, at most 103 a frame, one level but for
+ties at two levels (the bloom's float16 chain, two compilers), at most 2 a frame, no scatter. Rule (b)'s bound (the
+lead's decision, 21 Nov): 3 ties a frame at 2 levels, no scatter (the measured worst, 2, times 1.5;
+`oscilloscope_check.VULKAN_RULE_B`). The mask is the reference's translucent pixels and, with Glow, every pixel it
+lights (the glow is light the composite adds over the card with alpha untouched: D12 point 2's "pixels a blended layer
+sums into"). Validation clean; its five negative controls each fail in their own process (the flare widening nudged, the
+live trace's alpha dropped, the beam's edge narrowed, the bloom strength dropped, the skipped release). Evidence
 `n5_1_oscilloscope/20261120_n51_oscilloscope/`. Owner rule (a) did not pass at ABI 26: the bloom grid was anchored at
 the target's origin, and the route's quad-aligned surface puts the content one pixel into it where Python's
-`SceneTarget` starts at the item's own pixel, so the glow differed by up to 5 levels (`20261121_owner_variant_a/`).
-*The lead's decision (21 Nov): Python is the oracle and a systematic offset is not a tolerance class*, so the core
-anchors the grid at the item's own pixel (ABI 27, every bloom consumer): the core member `u_scene_item` is the item's
-cover in the drawn target's pixels from the card alone (`sceneItemRect`: Python's `item_pixel_rect`, outward to whole
-pixels); every composite form reads its texel, its glow and its dither key from there and draws nothing outside the item
-(as Python's `uOrigin`/`uExtent`); a bloom step from a surface-sized target draws its first downsample over a triangle
-whose uv starts at the item's pixel (`bloomTriangle`), so level 0 pairs Python's pixels and rows (the levels are
-Python's sizes while the surface stays in the item's 64-pixel bucket). An item that covers its target is drawn as
-before. Proof: `oscilloscope_check.py --rounds ... offsets` (odd and even offsets in each axis against the item's own
-rect and the Python renderer); negative control `old_origin` (stage_control `bloom_at_target_origin`). On the build (21
-Nov, `20261121_n51_oscilloscope_abi27/`): every placement within 2 levels of the item's own rect on both APIs, and rule
-(a) against Python on all of them; the control fails at all 8 (3 to 6 levels). The owner's 5.5 s replay then passes
-rule (a) over the Oscilloscope's shown inputs (at most 2 levels, at most 3 ties a frame; `20261121_owner_abi27/`). Owner rule (a)'s
-fade input 360 (10 levels) was not a fade rule: at the switch to Bubble the generic item's new stream rejected its first
-frame at admission, the core kept the Oscilloscope's record, packed it under Bubble's schema (refused) and showed the
-Oscilloscope's last frame; ABI 27 clears the old stream's frame at a new stream's first sync whatever that read is (the
-Python render host draws nothing for that frame: its content fade is 0).
-*Checkpoint audit 10 and the lead's decisions (21 Nov), ABI 28.* ABI 27 anchored the grid's phase but not what the
-target holds past the item: Python's `SceneTarget` draws through the window's viewport with no scissor, so a pass's
-light past the item's right and top edges lands in its allocation's slack (the bucket of the item, less the item) and is
-bloomed back into the item, while the native target (the quad-aligned surface) held a pixel or two of it on every side.
-The Trace display (its beam runs past the item) failed owner rule (a) at 8 levels (H1). The parenthesis above was
-wrong: what moves the glow is that light, not the bucket. Option (a): a surface-sized scene target of a program with a
-composite step takes Python's own geometry (`sceneAnchor`): the item's pixel at its content's bottom left, the content
-the 64-pixel bucket of the item's cover, its passes drawn under a card moved into its pixels, and the composite forms
-read the scene at the item's texel. So it holds exactly the light Python's allocation holds. The allocation still
-follows D14's rule: Python's grows only, so after an item shrinks by two buckets or more the native allocation is
-smaller than Python's (recorded, not matched). The item's rect has one owner (M2): the card's `scene_item`, Python's
-`item_pixel_rect` of Qt's float32 item matrix mapped into the target (`rendering/native/spectrum.py item_target_rect`).
-The core no longer re-derives it, because its own 1e-3 snap disagreed near whole pixels. A bloom or composite step under
-a turned card is refused (M3): the native surface of a turned card is itself turned against Python's physical
-`SceneTarget`, so the Oscilloscope on a turned display is refused until its turned anchoring is built (the plan's box).
-`oscilloscope_check.py` now draws its Python reference in a window 72 pixels larger than the item on every side (an
-item-sized window had cut the overrun on every side) and places every display (M1). On ABI 27 it fails as it should:
-rule (a) on OpenGL at both ratios, and the offsets round at every placement (`20261121_n51_oscilloscope_m1_abi27/`).
-*Turned cards (ABI 29; the turned-card box, checkpoint audit 10 M3).* The plan offered two designs: the scene target in
-physical pixels, or the composite and first downsample taking the turn as Python's `sceneTexel` does
-(`_ORIENTED_COMPOSITES`). Python's turned path settles it. `_ORIENTED_COMPOSITES` serve only scenes drawn in
-`orient_visualizer_scene_frame`'s turned virtual viewport (Waveform Ribbon, Extruded Bubble, Neon Lake, Extruded
-Spectrum). The Oscilloscope hands its `SceneTarget` the physical frame (`scene_output_rotation` 0) and turns its content
-at the vertex (`physicalPoint`), so its target, allocation slack, bloom pairs and levels, glow read and dither key are
-all in the window's physical pixels. A native scene kept in the turned surface with only its reads turned cannot match
-that: the target would hold the light past the turned item's right and top edges (other physical sides than Python's)
-and the bloom would pair pixels from another corner whenever a side is odd. *The choice: the scene stays in the frame
-Python draws it in, declared by the composite step.* A composite step may declare `"scene_frame": "window"` (the
-Oscilloscope's two programs do). Under a turned card the core then builds Python's physical `SceneTarget`
-(`sceneAnchor`): the item's window rect (the card's `scene_item` through its exact `window_from_target`), its
-bottom-left pixel at the content's bottom left, the content the bucket of that rect. The beam draws into it through
-`itemClipMatrix` unchanged, and the bloom runs on it unchanged. The composite forms read Python's texel through the core
-members `u_scene_from_target_x`/`_y`: the surface pixel's centre to the scene's texel, which under a turned card is the
-window pixel less the rect's origin (Python's `gl_FragCoord.xy - uOrigin`) and for an unturned card ABI 28's own local
-texel, in exact integer arithmetic. This is Python's arithmetic in Python's frame, so no tolerance class is added.
-Without the declaration a turned card's bloom or composite is still refused, fail closed. A later turned Scene3D consumer
-adds a second frame value: Python's `sceneTexel` in `u_scene_from_target` and the anchor in the turned viewport. The
-member and the anchor are already a general signed permutation, so that consumer brings only its frame value and its
-proof. Proof (`oscilloscope_check.py --rounds turned`): each run's first three samples at quarters 1 to 3 on odd sides
-(421 x 281 at dpr 1, 633 x 423 at 1.5), rule (a) on OpenGL against the Python renderer drawn through a window 72 pixels
-larger, rule (b) on Vulkan. Pre-change control: on the ABI 28 module every turned frame is refused (the M3 reason in the
-item's state), nothing is drawn, and rule (a) fails at all six (`20261121_n51_turned_abi28_refused/`). Negative control
-`scene_frame_surface` (the turned scene anchored in the surface's frame). The test
-`test_a_turned_card_keeps_the_scene_in_the_windows_frame` derives every expectation from Python's own `item_pixel_rect`
-and float32 item matrix. On the ABI 29 build (of 6cd5f3cf3): the native tests pass with it, and the round first failed
-at quarter 0 too: the graticule's tick band ended on a hard cut that ties exactly on odd sides (R-244, fixed with a
-half-pixel ramp in ff9c255c5; the round now draws quarter 0 at the same sides, so what the turn adds is read against
-it). With the ramp every round passes on both APIs (`20261121_n51_turned_abi29_band/`). Turned rule (a): at most 2
-levels at quarters 0 to 3 at both ratios, at most 5 scatter and 1 tie a frame. Turned rule (b): at most 2 levels.
-Validation is clean (none unexplained; the turned round's phase none at all). The unturned pixels round's native frames (OpenGL and Vulkan) and its Python references are
-hash-identical to ABI 28's (`20261121_n51_oscilloscope_abi28/`, 126 of 126 each). The offsets round's figures are
-identical at all 8 placements; ABI 28 kept no offset frames to hash. The control `scene_frame_surface` fails at quarters
-1 to 3 at both ratios, on 20 of 21 frames each, up to 41 levels; quarter 0 is untouched by it.
-*Rule (b)'s one red at the audit's edge sizes (checkpoint audit 10 L1; root-caused 21 Nov).* It is frame 918 at 32/35
-(384 x 256), not 48/35. The pair is one level each, outside the mask, and it counts as ties only because rule (b) admits
-no scatter. Cause: the `overlay_glow` composite's discard cut, Python's own (`scene.a <= 0 && max(glow) < 1/512`), meets
-float16 bloom values that the two compilers round apart. On the glow's faint fringe Vulkan keeps the pixel, its glow just
-over the cut, and shows its dither (the composite's hash at those texels reproduces the kept values), while OpenGL and
-Python discard it. The fringe is a contour, so its flips come in neighbouring runs. Over the 126 frames, all 10 rule (b)
-pixels outside the mask are such flips; the other 15 past their allowance are on-mask 2-level ties within the bound.
-With the mask taken from both frames (pixels either frame lights) every frame passes (evidence
-`n5_1_oscilloscope/20261121_l1_discard_flip/`, `l1_discard_flip.py` and `figures.json`). *The lead's decision (21
-Nov): rule (b) compares two peer APIs, neither the reference, so its mask is the union over both frames, for every
-mode* ("The pixel tolerance", rule (b)'s mask).
+`SceneTarget` starts at the item's own pixel, so the glow differed by up to 5 levels (`20261121_owner_variant_a/`). *The
+lead's decision (21 Nov): Python is the oracle and a systematic offset is not a tolerance class*, so the core anchors
+the grid at the item's own pixel (ABI 27, every bloom consumer): the core member `u_scene_item` is the item's cover in
+the drawn target's pixels from the card alone (`sceneItemRect`: Python's `item_pixel_rect`, outward to whole pixels);
+every composite form reads its texel, its glow and its dither key from there and draws nothing outside the item (as
+Python's `uOrigin`/`uExtent`); a bloom step from a surface-sized target draws its first downsample over a triangle whose
+uv starts at the item's pixel (`bloomTriangle`), so level 0 pairs Python's pixels and rows (the levels are Python's
+sizes while the surface stays in the item's 64-pixel bucket). An item that covers its target is drawn as before. Proof:
+`oscilloscope_check.py --rounds ... offsets` (odd and even offsets in each axis against the item's own rect and the
+Python renderer); negative control `old_origin` (stage_control `bloom_at_target_origin`). On the build (21 Nov,
+`20261121_n51_oscilloscope_abi27/`): every placement within 2 levels of the item's own rect on both APIs, and rule (a)
+against Python on all of them; the control fails at all 8 (3 to 6 levels). The owner's 5.5 s replay then passes rule (a)
+over the Oscilloscope's shown inputs (at most 2 levels, at most 3 ties a frame; `20261121_owner_abi27/`). Owner rule
+(a)'s fade input 360 (10 levels) was not a fade rule: at the switch to Bubble the generic item's new stream rejected its
+first frame at admission, the core kept the Oscilloscope's record, packed it under Bubble's schema (refused) and showed
+the Oscilloscope's last frame; ABI 27 clears the old stream's frame at a new stream's first sync whatever that read is
+(the Python render host draws nothing for that frame: its content fade is 0). *Checkpoint audit 10 and the lead's
+decisions (21 Nov), ABI 28.* ABI 27 anchored the grid's phase but not what the target holds past the item: Python's
+`SceneTarget` draws through the window's viewport with no scissor, so a pass's light past the item's right and top edges
+lands in its allocation's slack (the bucket of the item, less the item) and is bloomed back into the item, while the
+native target (the quad-aligned surface) held a pixel or two of it on every side. The Trace display (its beam runs past
+the item) failed owner rule (a) at 8 levels (H1). The parenthesis above was wrong: what moves the glow is that light,
+not the bucket. Option (a): a surface-sized scene target of a program with a composite step takes Python's own geometry
+(`sceneAnchor`): the item's pixel at its content's bottom left, the content the 64-pixel bucket of the item's cover, its
+passes drawn under a card moved into its pixels, and the composite forms read the scene at the item's texel. So it holds
+exactly the light Python's allocation holds. The allocation still follows D14's rule: Python's grows only, so after an
+item shrinks by two buckets or more the native allocation is smaller than Python's (recorded, not matched). The item's
+rect has one owner (M2): the card's `scene_item`, Python's `item_pixel_rect` of Qt's float32 item matrix mapped into the
+target (`rendering/native/spectrum.py item_target_rect`). The core no longer re-derives it, because its own 1e-3 snap
+disagreed near whole pixels. A bloom or composite step under a turned card is refused (M3): the native surface of a
+turned card is itself turned against Python's physical `SceneTarget`, so the Oscilloscope on a turned display is refused
+until its turned anchoring is built (the plan's box). `oscilloscope_check.py` now draws its Python reference in a window
+72 pixels larger than the item on every side (an item-sized window had cut the overrun on every side) and places every
+display (M1). On ABI 27 it fails as it should: rule (a) on OpenGL at both ratios, and the offsets round at every
+placement (`20261121_n51_oscilloscope_m1_abi27/`). *Turned cards (ABI 29; the turned-card box, checkpoint audit 10 M3).*
+The plan offered two designs: the scene target in physical pixels, or the composite and first downsample taking the turn
+as Python's `sceneTexel` does (`_ORIENTED_COMPOSITES`). Python's turned path settles it. `_ORIENTED_COMPOSITES` serve
+only scenes drawn in `orient_visualizer_scene_frame`'s turned virtual viewport (Waveform Ribbon, Extruded Bubble, Neon
+Lake, Extruded Spectrum). The Oscilloscope hands its `SceneTarget` the physical frame (`scene_output_rotation` 0) and
+turns its content at the vertex (`physicalPoint`), so its target, allocation slack, bloom pairs and levels, glow read
+and dither key are all in the window's physical pixels. A native scene kept in the turned surface with only its reads
+turned cannot match that: the target would hold the light past the turned item's right and top edges (other physical
+sides than Python's) and the bloom would pair pixels from another corner whenever a side is odd. *The choice: the scene
+stays in the frame Python draws it in, declared by the composite step.* A composite step may declare
+`"scene_frame": "window"` (the Oscilloscope's two programs do). Under a turned card the core then builds Python's
+physical `SceneTarget` (`sceneAnchor`): the item's window rect (the card's `scene_item` through its exact
+`window_from_target`), its bottom-left pixel at the content's bottom left, the content the bucket of that rect. The beam
+draws into it through `itemClipMatrix` unchanged, and the bloom runs on it unchanged. The composite forms read Python's
+texel through the core members `u_scene_from_target_x`/`_y`: the surface pixel's centre to the scene's texel, which
+under a turned card is the window pixel less the rect's origin (Python's `gl_FragCoord.xy - uOrigin`) and for an
+unturned card ABI 28's own local texel, in exact integer arithmetic. This is Python's arithmetic in Python's frame, so
+no tolerance class is added. Without the declaration a turned card's bloom or composite is still refused, fail closed. A
+later turned Scene3D consumer adds a second frame value: Python's `sceneTexel` in `u_scene_from_target` and the anchor
+in the turned viewport. The member and the anchor are already a general signed permutation, so that consumer brings only
+its frame value and its proof. Proof (`oscilloscope_check.py --rounds turned`): each run's first three samples at
+quarters 1 to 3 on odd sides (421 x 281 at dpr 1, 633 x 423 at 1.5), rule (a) on OpenGL against the Python renderer
+drawn through a window 72 pixels larger, rule (b) on Vulkan. Pre-change control: on the ABI 28 module every turned frame
+is refused (the M3 reason in the item's state), nothing is drawn, and rule (a) fails at all six
+(`20261121_n51_turned_abi28_refused/`). Negative control `scene_frame_surface` (the turned scene anchored in the
+surface's frame). The test `test_a_turned_card_keeps_the_scene_in_the_windows_frame` derives every expectation from
+Python's own `item_pixel_rect` and float32 item matrix. On the ABI 29 build (of 6cd5f3cf3): the native tests pass with
+it, and the round first failed at quarter 0 too: the graticule's tick band ended on a hard cut that ties exactly on odd
+sides (R-244, fixed with a half-pixel ramp in ff9c255c5; the round now draws quarter 0 at the same sides, so what the
+turn adds is read against it). With the ramp every round passes on both APIs (`20261121_n51_turned_abi29_band/`). Turned
+rule (a): at most 2 levels at quarters 0 to 3 at both ratios, at most 5 scatter and 1 tie a frame. Turned rule (b): at
+most 2 levels. Validation is clean (none unexplained; the turned round's phase none at all). The unturned pixels round's
+native frames (OpenGL and Vulkan) and its Python references are hash-identical to ABI 28's
+(`20261121_n51_oscilloscope_abi28/`, 126 of 126 each). The offsets round's figures are identical at all 8 placements;
+ABI 28 kept no offset frames to hash. The control `scene_frame_surface` fails at quarters 1 to 3 at both ratios, on 20
+of 21 frames each, up to 41 levels; quarter 0 is untouched by it. *Rule (b)'s one red at the audit's edge sizes
+(checkpoint audit 10 L1; root-caused 21 Nov).* It is frame 918 at 32/35 (384 x 256), not 48/35. The pair is one level
+each, outside the mask, and it counts as ties only because rule (b) admits no scatter. Cause: the `overlay_glow`
+composite's discard cut, Python's own (`scene.a <= 0 && max(glow) < 1/512`), meets float16 bloom values that the two
+compilers round apart. On the glow's faint fringe Vulkan keeps the pixel, its glow just over the cut, and shows its
+dither (the composite's hash at those texels reproduces the kept values), while OpenGL and Python discard it. The fringe
+is a contour, so its flips come in neighbouring runs. Over the 126 frames, all 10 rule (b) pixels outside the mask are
+such flips; the other 15 past their allowance are on-mask 2-level ties within the bound. With the mask taken from both
+frames (pixels either frame lights) every frame passes (evidence `n5_1_oscilloscope/20261121_l1_discard_flip/`,
+`l1_discard_flip.py` and `figures.json`). *The lead's decision (21 Nov): rule (b) compares two peer APIs, neither the
+reference, so its mask is the union over both frames, for every mode* ("The pixel tolerance", rule (b)'s mask).
 *Registered (21 Nov).* The operator accepted the mode for the route without more 1:1 polish (it is reworked after the
 flip, plan item 9): `GENERIC_MODE_SETTINGS["oscilloscope"]` and `renderer_backends` `("opengl", "vulkan")`, playbook
 checklist 18. Verdicts: owner rule (a) passes all six 60 s recorded takes and 14 of the 15 offers; layer L identical;
 layer C passed on a quiet machine with validation on (the whole surface on Vulkan under OpenGL's at 1440p and at a 4K
-frame's pixel count, clear, bloom and composite most of it); layer T on Display 1, 90 s of recorded music, no load: Vulkan
-keeps frame times level with the OpenGL control and no frame over 16.7 ms. Not matched, recorded in the plan's
+frame's pixel count, clear, bloom and composite most of it); layer T on Display 1, 90 s of recorded music, no load:
+Vulkan keeps frame times level with the OpenGL control and no frame over 16.7 ms. Not matched, recorded in the plan's
 Backlog (Oscilloscope parity and offers) and not owed a slot: rule (b)'s 60 s misses (2 to 6 levels, isolated, on edges)
 and the one offer input that fails. Its Studio preview is not offered on Vulkan (the Studio is OpenGL only until N5.8).
 Evidence: `n5_1_oscilloscope/` (cost `20261121_n51_oscilloscope_cost_quiet/`), `visualizers/oscilloscope/live_check/
@@ -1293,13 +1397,13 @@ each harness states its bounds beside their measured reasons:
 
 The bounds, each the measured worst times 1.5 or the decision it came from: the composite (rule (a) of every mode drawn
 through it) 1 level on the mask, 10 ties at 3 levels. Spline Curve's owner runs (variants a and b at both placements,
-the three offers): 5.1M to 39.2M differing pixels a run, every one on the mask but at most 8 ties a frame; Spectrum's
-(a and b at both placements): 6.3M to 17.6M, every one on the mask at 1 level, no tie. Bubble's owner rule (a): 68
-scatter (measured 45 on the four 60 s takes: 38, 36, 40 and 45; 34 on the 5.5 s replay; lead, 17 Nov, checkpoint
-audit 7 M3), spread: no group of touching scatter and tie pixels larger than 22 (ties join the groups they touch,
-checkpoint audit 8 M1; measured 15 on the 5.5 s replay's 2,430 pixels, 1,908 of them with no scatter neighbour, audit 7
-M1, and 17 on the four 60 s takes with ties joined: 13, 17, 15 and 13), no 16 x 16 window holding more than 26 scatter
-and tie pixels (audit 8 M1; measured 17 on the four 60 s takes: 16, 17, 16 and 17, times 1.5 rounded up; 21 Nov,
+the three offers): 5.1M to 39.2M differing pixels a run, every one on the mask but at most 8 ties a frame; Spectrum's (a
+and b at both placements): 6.3M to 17.6M, every one on the mask at 1 level, no tie. Bubble's owner rule (a): 68 scatter
+(measured 45 on the four 60 s takes: 38, 36, 40 and 45; 34 on the 5.5 s replay; lead, 17 Nov, checkpoint audit 7 M3),
+spread: no group of touching scatter and tie pixels larger than 22 (ties join the groups they touch, checkpoint audit 8
+M1; measured 15 on the 5.5 s replay's 2,430 pixels, 1,908 of them with no scatter neighbour, audit 7 M1, and 17 on the
+four 60 s takes with ties joined: 13, 17, 15 and 13), no 16 x 16 window holding more than 26 scatter and tie pixels
+(audit 8 M1; measured 17 on the four 60 s takes: 16, 17, 16 and 17, times 1.5 rounded up; 21 Nov,
 `fast_proof/20261120_m2_rule_a_60s_*`, `20261121_m2_rule_a_60s_*`), so a compact one-level patch, or ties inside one,
 fails by its group or its window. Scatter never takes a tie's isolation away: the 17 Nov clause that did (a tie with 3
 or more scatter pixels in its 3x3 not isolated) was retired by the lead on 21 Nov, once the joined groups and the
@@ -1307,20 +1411,21 @@ density bound covered the patch it was written for; a tie stays bounded by count
 or a content edge. A one-pixel line one level off that exact pixels split into groups within the cap (audit 8 M1's third
 case: 16 pixels in a window, under the bound) is accepted as scatter (lead, 21 Nov): one level along a line is the
 two-compiler rounding the class admits, bounded by its count. So are checkpoint audit 9 L1's diagonal line split the
-same way and its sparse one-level lattice of 16 a window (lead, 21 Nov): one level, sparse, within the count, the
-group and the window; the class's reason holds for them as for the straight line. Steady and fade; ties and flips as the composite (lead, 17 Nov: the
-`NativeFragmentPass` two-compiler case, Python's driver-compiled composed GLSL against the qsb pack; evidence
-`n5_1_bubble/20261117_steady_residual_classes/`, every pixel exactly one level, spread over the whole content).
-On the four 60 s recorded takes, judged on 17 Nov before the spread rule, it held on 21,107 of 21,108 judged frames;
-the operator accepted the one exception as measured (17 Nov, no bound or class change): `nightsolong_acousticsoft1`
-input 22, cold-start reveal, an adjacent pair at 2 levels on the mask (`n5_1_bubble/20261117_rule_a_60s_*`). Rejudged
-under the current rule (a) on 20 and 21 Nov (audit 8 M2; native against Python, variant a, display placement): ragdoll
-and anything_mixed2 pass; human_heavy1 fails inputs 2182 and 2223 and nightsolong input 2128, each one lone 2-level
-tie off a content edge with 3 or more scatter pixels in its 3x3 (the isolation clause, not the spread rule; they pass
-once the clause is retired, 21 Nov), and nightsolong input 22 as before. No bound changed. Two tracked exceptions of the same scene-fade
-double-rounding class (lead, 17 Nov, no bound or class change): the offer runs `stream_direction=2` and `=6`, input
-337 (the mode switch), adjacent 2-level ties on the mask off a content edge (`n5_1_bubble/20261117_offers/`,
-`20261117_offer_tie_classes/`). The 23 Nov post-R-242 replay retains input 337 as the sole failing frame for both
+same way and its sparse one-level lattice of 16 a window (lead, 21 Nov): one level, sparse, within the count, the group
+and the window; the class's reason holds for them as for the straight line. Steady and fade; ties and flips as the
+composite (lead, 17 Nov: the `NativeFragmentPass` two-compiler case, Python's driver-compiled composed GLSL against the
+qsb pack; evidence `n5_1_bubble/20261117_steady_residual_classes/`, every pixel exactly one level, spread over the whole
+content). On the four 60 s recorded takes, judged on 17 Nov before the spread rule, it held on 21,107 of 21,108 judged
+frames; the operator accepted the one exception as measured (17 Nov, no bound or class change):
+`nightsolong_acousticsoft1` input 22, cold-start reveal, an adjacent pair at 2 levels on the mask
+(`n5_1_bubble/20261117_rule_a_60s_*`). Rejudged under the current rule (a) on 20 and 21 Nov (audit 8 M2; native against
+Python, variant a, display placement): ragdoll and anything_mixed2 pass; human_heavy1 fails inputs 2182 and 2223 and
+nightsolong input 2128, each one lone 2-level tie off a content edge with 3 or more scatter pixels in its 3x3 (the
+isolation clause, not the spread rule; they pass once the clause is retired, 21 Nov), and nightsolong input 22 as
+before. No bound changed. Two tracked exceptions of the same scene-fade double-rounding class (lead, 17 Nov, no bound or
+class change): the offer runs `stream_direction=2` and `=6`, input 337 (the mode switch), adjacent 2-level ties on the
+mask off a content edge (`n5_1_bubble/20261117_offers/`, `20261117_offer_tie_classes/`). The 23 Nov post-R-242 replay
+retains input 337 as the sole failing frame for both
   offers at display and overscan. Keep the existing bounds and trace the remaining fade edge. The current receipt is
   indexed in [Native Bubble parity investigation](Native_Bubble_Parity_Investigation.md). The Oscilloscope's
 owner rule (a) (lead's decision, 21 Nov): one-level pixels outside the mask on its beam are judged against Python's own
@@ -1472,39 +1577,40 @@ to the GL limits.
    the target's attachments (`gl_FragDepth` only into a target with depth). A sampler binds a target's attachment by
    name (`<target>.<attachment>`), reading its single-sample texture or its resolve. One target is one QRhi render
    target with all its attachments; a pass writing fewer attachments masks the others (Python's `emission_writes` and
-   `shaft_writes` are masks too), so no pass switches render pass to change outputs. Refusals, with the reason, as D12's.
+   `shaft_writes` are masks too), so no pass switches render pass to change outputs. Refusals, with the reason, as
+   D12's.
 2. *Allocation per size.* One `SceneTargets` owner per content (render thread; surface scope, choice B: the content
    already lives and dies with its node, and with one Visualizer per window a window registry would add nothing). An
-   allocation is keyed by (allocated size, effective samples, the declaration), its size in 64 px buckets (choice A):
-   it grows at once, to the needed size's buckets, whenever the needed size passes the allocation on either axis; it
+   allocation is keyed by (allocated size, effective samples, the declaration), its size in 64 px buckets (choice A): it
+   grows at once, to the needed size's buckets, whenever the needed size passes the allocation on either axis; it
    shrinks, to the needed size's buckets, only when the needed size falls two or more buckets below the allocation on
-   either axis, so a drag across one bucket boundary does not reallocate back and forth. Each axis is decided on its
-   own (audit 2, L1): a grow on one axis keeps the other axis's allocation unless that one passes or falls two buckets
-   below it too. Both are decided at the size
-   edge (a new card or explicit size reaching the item's sync), never by a timer or a settle poll. An allocation is
-   made one attachment per step (N3.6 schedules the steps as warm-up units; until then the first record makes them),
-   never per frame. The content sits at image rows [H-h, H) and columns [0, w) of a bucketed allocation, the Python renderer's GL
-   bottom-left, so a linear read past the content's edge (refraction, a blur) reads what Python's reads. One function in
-   `scene_targets.h` (`contentViewport`) turns that rect into QRhi's viewport and scissor per backend; `conventions.h`
-   applies both to every draw, with `UsesScissor` on its pipeline. Clears, captures and nearest resolves cover the whole
-   allocation; content draws, including defocus sprites, are scissored to the content. QRhi's viewport origin is the
-   framebuffer's bottom-left, which on the core's OpenGL targets (F1's flip) is the image's top. A single-sample target
-   is a plain texture (the lesson: a 1-sample multisample object does not rasterise like a direct draw).
+   either axis, so a drag across one bucket boundary does not reallocate back and forth. Each axis is decided on its own
+   (audit 2, L1): a grow on one axis keeps the other axis's allocation unless that one passes or falls two buckets below
+   it too. Both are decided at the size edge (a new card or explicit size reaching the item's sync), never by a timer or
+   a settle poll. An allocation is made one attachment per step (N3.6 schedules the steps as warm-up units; until then
+   the first record makes them), never per frame. The content sits at image rows [H-h, H) and columns [0, w) of a
+   bucketed allocation, the Python renderer's GL bottom-left, so a linear read past the content's edge (refraction, a
+   blur) reads what Python's reads. One function in `scene_targets.h` (`contentViewport`) turns that rect into QRhi's
+   viewport and scissor per backend; `conventions.h` applies both to every draw, with `UsesScissor` on its pipeline.
+   Clears, captures and nearest resolves cover the whole allocation; content draws, including defocus sprites, are
+   scissored to the content. QRhi's viewport origin is the framebuffer's bottom-left, which on the core's OpenGL targets
+   (F1's flip) is the image's top. A single-sample target is a plain texture (the lesson: a 1-sample multisample object
+   does not rasterise like a direct draw).
 3. *Resize and retirement.* A new key re-creates the same QRhi objects at the new size (Qt's pattern, as `Surface` and
    the backdrop do), so bindings follow the textures' generation and the passes' bindings are made again with the
    pipelines kept (N3.8's rebind); a sample-count or format change needs a new render-pass descriptor and so new
    pipelines. Everything is released with the content (the node's deletion, a mode switch, retirement, the scene graph's
    invalidation) on the render thread, the QRhi alive; process-wide counts (targets, attachments, bytes, allocations)
    join `composite_live` (the destruction barrier reads only the jobs in flight, `rendering/native/loader.py`; audit 2,
-   L4). Counts include partial allocations after every attachment step, including a failed step awaiting release;
-   they are updated only at allocation/release edges. Nothing at rest: a target is recorded only when its surface is dirty.
+   L4). Counts include partial allocations after every attachment step, including a failed step awaiting release; they
+   are updated only at allocation/release edges. Nothing at rest: a target is recorded only when its surface is dirty.
 4. *The HDR intermediate is RGBA16F* (the Python renderer's: colour, emission, the HDR capture, Bubble's light). No
    R11G11B10F: QRhi lacks it and D5.3's formats service is admitted only on a measured cost. The tone map into the
    surface is N3.4's HDR resolve, not this primitive. Rules B and C hold for every attachment: preserved, cleared by a
    draw over the whole allocation, primed for the load on Vulkan.
 5. *The sampled depth and the capture.* Depth is always one D32F texture (the same 4 bytes as D24S8; the Python renderer
-   draws pixel-identically with either), preserved and cleared by a draw (rule B extended to depth; rule C's prime gets a
-   depth twin if synchronisation validation asks). The capture (D5.6 row 15) ends the scene's render pass, draws the
+   draws pixel-identically with either), preserved and cleared by a draw (rule B extended to depth; rule C's prime gets
+   a depth twin if synchronisation validation asks). The capture (D5.6 row 15) ends the scene's render pass, draws the
    capture pass into a target of its own (colour RGBA8 or RGBA16F with linear sampling, the nearest window depth R32F
    with nearest sampling, the whole allocation) and begins the scene's pass again with its colour and depth loaded.
    Single-sampled, the capture is a copy and rule (a) is exact.
@@ -1513,22 +1619,22 @@ to the GL limits.
    the pass that samples it always has a texture bound and `u_ambient_light_enabled` keeps the light unread when nothing
    glows (choice F).
 7. *One sampling policy, one clamp.* The request has one Python owner, beside the tier table in
-   `rendering/gl_programs/scene3d.py`: a transition's Antialiasing choice or Auto (the tier's `samples`), or a Visualizer's
-   tier `overlay_samples` times its declared factor (Extruded Spectrum's Smooth Edges) or its declared fixed count
-   (Waveform 4, the Oscilloscope 1); every caller listed above calls it and the Python pixels do not move (N1's last box
-   is closed by it). The request travels as the target's `samples`; the core's clamp is the only place it meets a device:
-   the largest of `QRhi::supportedSampleCounts()` not above it, 1 when the device offers no other. The effective count
-   is reported in the content's state. The Python renderer keeps its GL clamp until it retires. Waveform's 4 and the
-   Oscilloscope's 1 stay declared fixed requests (choice D: no pixel moves); whether they follow the tier is an operator
-   look and cost question for later, and blocks nothing.
-   *Amended 8 Dec 2026 (the operator: "even just going to 2x MSAA maximum would be a gain if nothing breaks"):* a
-   Visualizer's request is at most 2 (`SCENE_SAMPLES_MAX`, enforced by the same owner). High's `overlay_samples` is 2,
-   as Balanced's; Waveform's fixed count is 2; Extruded Spectrum's Smooth Edges is the tier's count on, single-sampled
-   off (no factor: doubling a 2x cap would leave the switch without effect). Transitions keep their own Antialiasing
-   choice and tier `samples`. Evidence (`visualizers/msaa_2x_vs_4x/20261208`): no mode breaks; 2x against the old count
-   is equivalent (EB) or slightly softer (Neon Lake, Sphere, Waveform, Extruded Spectrum from 8x); edge-on Waveform
-   sheets stay continuous; at 4K on Vulkan the frame saves 0.29 ms (EB), 0.35 (Neon Lake), 0.37 (Waveform), 0.08
-   (Extruded Spectrum), 0.03 (Sphere). The per-mode Anti-aliasing row (Auto / Off / 2x / 4x) is plan 8.10c's.
+   `rendering/gl_programs/scene3d.py`: a transition's Antialiasing choice or Auto (the tier's `samples`), or a
+   Visualizer's tier `overlay_samples` times its declared factor (Extruded Spectrum's Smooth Edges) or its declared
+   fixed count (Waveform 4, the Oscilloscope 1); every caller listed above calls it and the Python pixels do not move
+   (N1's last box is closed by it). The request travels as the target's `samples`; the core's clamp is the only place it
+   meets a device: the largest of `QRhi::supportedSampleCounts()` not above it, 1 when the device offers no other. The
+   effective count is reported in the content's state. The Python renderer keeps its GL clamp until it retires.
+   Waveform's 4 and the Oscilloscope's 1 stay declared fixed requests (choice D: no pixel moves); whether they follow
+   the tier is an operator look and cost question for later, and blocks nothing. *Amended 8 Dec 2026 (the operator:
+   "even just going to 2x MSAA maximum would be a gain if nothing breaks"):* a Visualizer's request is at most 2
+   (`SCENE_SAMPLES_MAX`, enforced by the same owner). High's `overlay_samples` is 2, as Balanced's; Waveform's fixed
+   count is 2; Extruded Spectrum's Smooth Edges is the tier's count on, single-sampled off (no factor: doubling a 2x cap
+   would leave the switch without effect). Transitions keep their own Antialiasing choice and tier `samples`. Evidence
+   (`visualizers/msaa_2x_vs_4x/20261208`): no mode breaks; 2x against the old count is equivalent (EB) or slightly
+   softer (Neon Lake, Sphere, Waveform, Extruded Spectrum from 8x); edge-on Waveform sheets stay continuous; at 4K on
+   Vulkan the frame saves 0.29 ms (EB), 0.35 (Neon Lake), 0.37 (Waveform), 0.08 (Extruded Spectrum), 0.03 (Sphere). The
+   per-mode Anti-aliasing row (Auto / Off / 2x / 4x) is plan 8.10c's.
 8. *Multisampled targets resolve first* (D5.6 row 7): each attachment a sampler reads gets a resolve texture
    (`QRhiColorAttachment::setResolveTexture`), and depth a depth resolve (`setDepthResolveTexture`, where the device
    reports `QRhi::ResolveDepthStencil`; one sample's depth, not the nearest; choice E; **the depth half is superseded
@@ -1562,8 +1668,8 @@ to the GL limits.
   ambient target follows its card through the allocation rule above, the pipelines kept; a new program would rebuild
   every pipeline at every card resize.
 - *The blend `additive`* (ONE, ONE on every channel) beside `replace`, `alpha`, `premultiplied` and `add` (which weighs
-  the source by its alpha and keeps the target's): the light attachments add so in the Python renderer (Extruded Bubble's
-  `emission_writes`, Bubble's ambient light).
+  the source by its alpha and keeps the target's): the light attachments add so in the Python renderer (Extruded
+  Bubble's `emission_writes`, Bubble's ambient light).
 - *At most 16 passes a program* (8 before), so a 3D scene's passes and its captures fit.
 
 **The lead's decisions after build round 2 (15 Nov 2026), on the two stops below.**
@@ -1605,12 +1711,13 @@ to the GL limits.
 `contentViewport`, `clampSamples`) and `SceneTargets`, the content's owner; `rendering/native/scene_targets.py` mirrors
 the rules for the GPU-free tests and `scene3d.scene_samples` is the one sampling request. The proof is
 `native/core/python/scene_target_check.py` (evidence under `.artifacts/evidence/native_core/n3_1/`):
-- N3.1c L3 (ABI 21, 16 Nov): parity includes a bucket-aligned card beside both unaligned DPR cases; the 1px-step
-  drag matches the allocation rule and the true native 1px-bucket control. The content-at-top control is rejected by
-  independent Python-renderer edge reads. Actual item destruction between attachment steps and render-thread scene
-  graph invalidation retire targets before host close; their skipped-edge controls fail the same zero-resource predicate
-  in separate processes. Partial objects are counted at every allocation edge ([R-227](../Historical_Bugs/R-227_Partial_Scene_Allocations_Invisible_To_Accounting.md)).
-  Evidence: `20261116_l3_positive`, `20261116_l3_placement_control`, `20261116_l3_resize_control`,
+- N3.1c L3 (ABI 21, 16 Nov): parity includes a bucket-aligned card beside both unaligned DPR cases; the 1px-step drag
+  matches the allocation rule and the true native 1px-bucket control. The content-at-top control is rejected by
+  independent Python-renderer edge reads. Actual item destruction between attachment steps and render-thread scene graph
+  invalidation retire targets before host close; their skipped-edge controls fail the same zero-resource predicate in
+  separate processes. Partial objects are counted at every allocation edge
+  ([R-227](../Historical_Bugs/R-227_Partial_Scene_Allocations_Invisible_To_Accounting.md)). Evidence:
+  `20261116_l3_positive`, `20261116_l3_placement_control`, `20261116_l3_resize_control`,
   `20261116_l3_retire_after_accounting`, `20261116_l3_partial_control_after_accounting` and
   `20261116_l3_invalidation_control_after_accounting`; Vulkan validation has only the recorded Qt defect A.
 - Single-sampled, both backends pass: rule (a) against the Python `SceneTarget` (exact but for `scene.colour`, 3 px one
@@ -1635,18 +1742,18 @@ the rules for the GPU-free tests and `scene3d.scene_samples` is the one sampling
   the nearest resolve reads the depth before the load); with it, none.
 - Cost (GPU, the harness scene's passes, module de12cb82; on a quiet GPU, `20261115_round3_quiet_parts` and
   `_quiet_cost`; figures taken while a game held 40% of the GPU moved by tenths of a millisecond and are kept only as
-  evidence). The light attachment's clear at 2048 x 1152 adds 0.01 to 0.02 ms (choice F: negligible). Four samples
-  minus one at 4K: the Python renderer 0.41 ms (OpenGL, `python_cost`); native, the scene with its capture, OpenGL
-  0.45 ms and Vulkan 0.58 ms (the full scene with the ambient target and the surface pass: Vulkan 0.58, OpenGL 0.44 at
-  p10); at 2560 x 1440 Python 0.15, native OpenGL 0.19, Vulkan 0.22. Round 2's Vulkan 1.25 ms was QRhi's depth
-  resolve. What is left, by part (`cost_parts`, 4x minus 1x, Vulkan / OpenGL): the clearing draw and a plane 0.29 /
-  0.13 ms, while a second full plane adds nothing at four samples (0.19 / 0.07 for both) and the other passes little:
-  the four-sample cost points to the target's first write of every sample (the parts cannot tell the clearing draw
-  from the load before it), the clearing draw over contents loaded first
-  (rule B: `PreserveColorContents` loads, then the draw writes every sample of two RGBA16F attachments and the D32F, about
-  660 MB at 4K, where the Python renderer's `glClear` is a fast clear). The capture split adds 0.36 / 0.30 ms (the
-  second run, the nearest resolve, the capture, a second colour resolve), as Python's `background()` does its own.
-  The fast clear this pointed to was built and rejected (point 12); the figures above stand (point 13).
+  evidence). The light attachment's clear at 2048 x 1152 adds 0.01 to 0.02 ms (choice F: negligible). Four samples minus
+  one at 4K: the Python renderer 0.41 ms (OpenGL, `python_cost`); native, the scene with its capture, OpenGL 0.45 ms and
+  Vulkan 0.58 ms (the full scene with the ambient target and the surface pass: Vulkan 0.58, OpenGL 0.44 at p10); at 2560
+  x 1440 Python 0.15, native OpenGL 0.19, Vulkan 0.22. Round 2's Vulkan 1.25 ms was QRhi's depth resolve. What is left,
+  by part (`cost_parts`, 4x minus 1x, Vulkan / OpenGL): the clearing draw and a plane 0.29 / 0.13 ms, while a second
+  full plane adds nothing at four samples (0.19 / 0.07 for both) and the other passes little: the four-sample cost
+  points to the target's first write of every sample (the parts cannot tell the clearing draw from the load before it),
+  the clearing draw over contents loaded first (rule B: `PreserveColorContents` loads, then the draw writes every sample
+  of two RGBA16F attachments and the D32F, about 660 MB at 4K, where the Python renderer's `glClear` is a fast clear).
+  The capture split adds 0.36 / 0.30 ms (the second run, the nearest resolve, the capture, a second colour resolve), as
+  Python's `background()` does its own. The fast clear this pointed to was built and rejected (point 12); the figures
+  above stand (point 13).
 - Checkpoint audit 2 (15 Nov; the closed report is in git history,
   `git show 66e64a363:Docs/Future_Work/Checkpoint_Audits_Nov15.md`), fixed:
   - H1: QRhi gives a resolve attachment an UNDEFINED initial layout with no external dependency whatever the flags,
@@ -1704,27 +1811,27 @@ of 4 over the item quad's `aPosition`, the instance as the seed, culled to `vec4
    rule extends to the draw: every count and selector is filled by name from exactly one of the record and the
    settings, and a name with two owners is refused. Indexed meshes are not built (no consumer draws indexed); the
    declaration keeps room for them.
-2. *The mesh resource and its lifetime.* A mesh is data from Python, as a texture is (D13 point 4): a name,
-   interleaved `f32` vertex bytes, its attributes (name, components, offset), its stride, optionally a per-instance
-   stream of the same shape. The GUI thread stores the bytes (a new generation); the render thread uploads them once,
-   at the next record, into an `Immutable` `QRhiBuffer` (`Static` keeps a staging buffer per frame slot for its whole life,
-   point 4; that `Immutable` releases its staging after the upload is recalled, not read, and the proof's counts show
-   it), then drops the core's copy. Nothing is uploaded
-   again at rest. A mesh object edge compares the exact consumed QRhi input layout against the existing pipeline;
-   compatible replacements keep pipelines, streams, arena and unwritten storage tails. Graphics binds the current
-   buffer per draw; compute mesh SRBs explicitly retarget. A simultaneous texture edge uses full resource rebinding;
-   failed retarget retains release/rebuild behavior. Existing redraw and retry generations remain authoritative.
-   `mesh_buffer_check.py --rounds retarget` proves these edges (R-236); physical device-fault recovery remains N3.6.
-   A replaced mesh is uploaded in the record that first draws it and the old buffer goes by
+2. *The mesh resource and its lifetime.* A mesh is data from Python, as a texture is (D13 point 4): a name, interleaved
+   `f32` vertex bytes, its attributes (name, components, offset), its stride, optionally a per-instance stream of the
+   same shape. The GUI thread stores the bytes (a new generation); the render thread uploads them once, at the next
+   record, into an `Immutable` `QRhiBuffer` (`Static` keeps a staging buffer per frame slot for its whole life, point 4;
+   that `Immutable` releases its staging after the upload is recalled, not read, and the proof's counts show it), then
+   drops the core's copy. Nothing is uploaded again at rest. A mesh object edge compares the exact consumed QRhi input
+   layout against the existing pipeline; compatible replacements keep pipelines, streams, arena and unwritten storage
+   tails. Graphics binds the current buffer per draw; compute mesh SRBs explicitly retarget. A simultaneous texture edge
+   uses full resource rebinding; failed retarget retains release/rebuild behavior. Existing redraw and retry generations
+   remain authoritative. `mesh_buffer_check.py --rounds retarget` proves these edges (R-236); physical device-fault
+   recovery remains N3.6. A replaced mesh is uploaded in the record that first draws it and the old buffer goes by
    `deleteLater` after that record, so no frame is drawn without one (D3 point 3's rule). Released with the content
    (choice A: content scope, as N3.1's targets and N4.a's textures), on the render thread, the QRhi alive. A content
    made again reports its meshes lost and draws nothing until the owner sends them again (D13 point 4's rule). Counted
    process-wide (meshes, bytes) for the lifecycle proofs and the destruction barrier's reading. Uploads stay in the
    frame: `QRhiBuffer` has no `createFrom` and no import of a native buffer in Qt 6.12.0, only the export-only
    `nativeBuffer()` (`qrhi.h:878-896` at v6.12.0, read by the research agent for the lead, 15 Nov; `createFrom` exists
-   only for textures, renderbuffers and shading-rate maps), so N3.8's job thread cannot hand Qt's QRhi a buffer it
-   made; meshes are small (the largest, Neon Lake's basin grid, is one warm-up unit). Closed. The built-in mesh `quad` is the item quad's four vertices exactly as `frame.quad_vao` holds them, so
-   Beam's streaks and the Oscilloscope's graticule keep reading `aPosition` unchanged (choice J, D13 point 1's way).
+   only for textures, renderbuffers and shading-rate maps), so N3.8's job thread cannot hand Qt's QRhi a buffer it made;
+   meshes are small (the largest, Neon Lake's basin grid, is one warm-up unit). Closed. The built-in mesh `quad` is the
+   item quad's four vertices exactly as `frame.quad_vao` holds them, so Beam's streaks and the Oscilloscope's graticule
+   keep reading `aPosition` unchanged (choice J, D13 point 1's way).
 3. *Dynamic buffers with dynamic offsets, and their limits.* Every block a content draws with (each pass's own, the
    conventions, the clears', the captures', the nearest resolves') lives in one `Dynamic` `UniformBuffer` per content,
    the *block arena*, each at an offset rounded up with `QRhi::ubufAligned`, bound with
@@ -1760,11 +1867,11 @@ of 4 over the item quad's `aPosition`, the instance as the seed, culled to `vec4
    VMA's copy into staging, then `vkCmdCopyBuffer`. On OpenGL it is `glBufferSubData` (`qrhigles2.cpp:2864-2871,
    3807-3809`), no staging, with `retainBufferData` appending a ref-counted holder to a `QVarLengthArray` of 4 that can
    grow on the heap past four uploads a frame. Two points are open and the choice-I counter reports them: whether
-   `QRhiBufferData::assign` reuses its heap block, and whether VMA's CPU_ONLY staging is persistently mapped. Each stream is sized at bind from its field's capacity and never resized; it is
-   written only by a record that draws, so nothing is uploaded at rest. A consumer whose shader reads one record per
-   instance (Extruded Spectrum's bars, Bubble's points) can take the instance form; one that reads neighbours
-   (Waveform's knots, the Oscilloscope's points) needs storage. A record field fills a block member or a stream, never
-   both.
+   `QRhiBufferData::assign` reuses its heap block, and whether VMA's CPU_ONLY staging is persistently mapped. Each
+   stream is sized at bind from its field's capacity and never resized; it is written only by a record that draws, so
+   nothing is uploaded at rest. A consumer whose shader reads one record per instance (Extruded Spectrum's bars,
+   Bubble's points) can take the instance form; one that reads neighbours (Waveform's knots, the Oscilloscope's points)
+   needs storage. A record field fills a block member or a stream, never both.
 5. *Instanced quads in place of point sprites* (D5.6 row 11), and their API. The draw is a triangle strip of 4
    vertices, one sprite per instance (`draw(4, n)`; choice F). The shader side is one include in the conventions
    (`srpss_conventions.glsl` and its Python twin `rendering/gl_programs/conventions.py`, a test holding them equal):
@@ -1841,17 +1948,17 @@ of 4 over the item quad's `aPosition`, the instance as the seed, culled to `vec4
    `createFrom` in 6.12 (point 2), so a buffer the core maps can never be bound through QRhi's bindings, and the pair
    would be a raw draw of that pass inside `beginExternal` on both backends (D5.3's service form), not a buffer swap.
    <a id="stream-ring-floor-protocol"></a>
-   The rule (choice E; current measurement protocol): measure QRhi's routes first and bound the pair from below without building it. The pair's floor is the
-   resident record plus one payload copy into already allocated and touched memory on CPU, and its GPU time without
-   the copy (the same pass with the data already resident). `mesh_buffer_check.py --rounds stream_ring` measures a
-   resident floor immediately before and after **each** route. GPU timestamps measure the surface pass; native
-   render-thread record counters measure CPU (per-record means over each 20-frame batch). GUI wall time is diagnostic only;
-   native counters must advance by **exactly one record per requested frame at each measured batch**, including a
-   final partial batch; missing, stalled, under-counted or over-counted batches fail loudly. Evidence records the
-   expected/observed batch count, actual covered frames and native record count (both must equal requested frames); CPU comparisons
-   require full batch coverage and at least 30 batches (GPU and copy distributions also require at least 30 samples).
-   The CPU floor adds the separately measured payload-copy distribution;
-   a partial payload copies only its used bytes.
+   The rule (choice E; current measurement protocol): measure QRhi's routes first and bound the pair from below without
+   building it. The pair's floor is the resident record plus one payload copy into already allocated and touched memory
+   on CPU, and its GPU time without the copy (the same pass with the data already resident).
+   `mesh_buffer_check.py --rounds stream_ring` measures a resident floor immediately before and after **each** route.
+   GPU timestamps measure the surface pass; native render-thread record counters measure CPU (per-record means over each
+   20-frame batch). GUI wall time is diagnostic only; native counters must advance by **exactly one record per requested
+   frame at each measured batch**, including a final partial batch; missing, stalled, under-counted or over-counted
+   batches fail loudly. Evidence records the expected/observed batch count, actual covered frames and native record
+   count (both must equal requested frames); CPU comparisons require full batch coverage and at least 30 batches (GPU
+   and copy distributions also require at least 30 samples). The CPU floor adds the separately measured payload-copy
+   distribution; a partial payload copies only its used bytes.
 
    All times and the unchanged material-admission margin are **milliseconds**: 0.05 ms. Each axis reports the raw
    route and both floor p10/median/p90 values, the route/floor median ratio (unitless), the raw median excess and
@@ -1861,12 +1968,12 @@ of 4 over the item quad's `aPosition`, the instance as the seed, culled to `vec4
    It is not a statistical confidence interval. This avoids judging a clock-changing run against one later floor
    while preserving D5.3's median criterion. GPU load and clocks before/after remain in evidence.
 
-   A route is `within` only when that sensitivity interval's upper end is below 0.05 ms on both axes. A lower end at
-   or above 0.05 ms is `material`: stop and report the figures to the lead. A crossing interval is `inconclusive`: repeat under
-   stated stable conditions (or warm to a stated clock); it fails the proof and cannot close the task. Missing,
-   nonfinite, unordered or empty measurements are `invalid` and also fail. Raw median exceedances remain visible
-   even in an inconclusive run; no automatic native-pair admission follows any outcome (handbook section 8 requires
-   the lead's line). QRhi remains until a material measured case receives that admission.
+   A route is `within` only when that sensitivity interval's upper end is below 0.05 ms on both axes. A lower end at or
+   above 0.05 ms is `material`: stop and report the figures to the lead. A crossing interval is `inconclusive`: repeat
+   under stated stable conditions (or warm to a stated clock); it fails the proof and cannot close the task. Missing,
+   nonfinite, unordered or empty measurements are `invalid` and also fail. Raw median exceedances remain visible even in
+   an inconclusive run; no automatic native-pair admission follows any outcome (handbook section 8 requires the lead's
+   line). QRhi remains until a material measured case receives that admission.
 
    p10/p90 tails remain descriptive and watchlisted separately from median admission. The observed floor spread
    spans the smaller floor p10 to the larger floor p90 (plus copy p10/p90 on CPU); the descriptive excess spread is
@@ -1893,10 +2000,10 @@ of 4 over the item quad's `aPosition`, the instance as the seed, culled to `vec4
    indexed meshes.
 
 **The lead's answers (15 Nov 2026), folded in above.** A to J as the agent recommended, with these notes:
-- A. Meshes are content-scoped. D5's ownership table is amended (its Device row no longer lists static meshes; its
-  Mode renderer row does, the scope the core's `ModeContent` is). The reason: a mode's meshes come from that mode's Python owner as
-  data and are drawn only by its content, as N3.1's targets and N4.a's textures are; a device cache would need a key
-  across modes and a release rule of its own for a re-upload that costs one warm-up unit at an activation.
+- A. Meshes are content-scoped. D5's ownership table is amended (its Device row no longer lists static meshes; its Mode
+  renderer row does, the scope the core's `ModeContent` is). The reason: a mode's meshes come from that mode's Python
+  owner as data and are drawn only by its content, as N3.1's targets and N4.a's textures are; a device cache would need
+  a key across modes and a release rule of its own for a re-upload that costs one warm-up unit at an activation.
 - B. A record field kind `f32`, std430 bytes copied verbatim.
 - C. Every pass moves to the block arena, but only with the existing proofs rerun bit-identical: `generic_mode_check`,
   `scene_target_check`, `fullscreen_pass_check`, `background_layer_check`, `backdrop_pyramid_check`,
@@ -1926,8 +2033,8 @@ choices the build made where D15 left room:
   `cmake/compose_shader.cmake`, replaces only `//@srpss_conventions`, so none of the core's shaders uses it).
 - *A batched pass's batch table is the one record field two readers share*: the core reads its counts, the shader its
   bases as a storage stream; any other field has one owner.
-- *Pack order*: a pass's fragment pack, then its vertex pack ("vertex": true), then a batched pass's draw-parameters pack
-  (empty bytes: none).
+- *Pack order*: a pass's fragment pack, then its vertex pack ("vertex": true), then a batched pass's draw-parameters
+  pack (empty bytes: none).
 
 **Decided by the lead from the first proofs (15 Nov 2026, `mesh_buffer_check.py` on 3a7fb6d3).**
 - *Rules (a) and (b) take the transitions' tie budget*: a frame passes with at most 8 pixels past 1 level. Exact is not
@@ -2026,13 +2133,13 @@ core's plan mirrored) and the geometry include (`srpss_geometry.glsl`, `SRPSS_GE
   0.064 ms at 4K, OpenGL 0.055 to 0.065 ms and 0.107 to 0.122 ms; the record's render-thread time 0.005 to 0.010 ms, and
   about 0.025 ms on OpenGL where a `Dynamic` vertex or indirect buffer is written (QRhi's GL fast path is a buffer
   update call). The stream ring: D5.3's row (not built).
-- Choice I, as measured: over the steady minute (a per-record instance stream, 159,696 records on OpenGL and 103,056
-  on Vulkan) no buffer was created and the process's private memory moved by one step (OpenGL 910.4 to 913.0 MiB,
-  Vulkan 1,010.6 to 1,011.5 MiB) and was flat on either side of it, so neither QRhi's `Static` route nor the driver
-  grows per record. Not built: a counting allocator for the core's own heap (N3.2's arena, streams and commands are
-  sized at the build; checkpoint audit 4, L3, found one list built per record, the drawn meshes' names for the
-  meshes-ready test, now read in place; `pack()`'s per-record facts JSON predates N3.2, audit 2 M5); the two Qt
-  points of point 4 (`QRhiBufferData::assign`'s heap reuse, VMA's mapping of the staging) are therefore read only through that flat
+- Choice I, as measured: over the steady minute (a per-record instance stream, 159,696 records on OpenGL and 103,056 on
+  Vulkan) no buffer was created and the process's private memory moved by one step (OpenGL 910.4 to 913.0 MiB, Vulkan
+  1,010.6 to 1,011.5 MiB) and was flat on either side of it, so neither QRhi's `Static` route nor the driver grows per
+  record. Not built: a counting allocator for the core's own heap (N3.2's arena, streams and commands are sized at the
+  build; checkpoint audit 4, L3, found one list built per record, the drawn meshes' names for the meshes-ready test, now
+  read in place; `pack()`'s per-record facts JSON predates N3.2, audit 2 M5); the two Qt points of point 4
+  (`QRhiBufferData::assign`'s heap reuse, VMA's mapping of the staging) are therefore read only through that flat
   private memory, not counted directly.
 - Choice C: N2.9's and N3.1's passes moved to the arena with their proofs' pictures unchanged (generic_mode_check,
   scene_target_check, fullscreen_pass_check, background_layer_check, backdrop_pyramid_check, transition_route_check and
@@ -2078,15 +2185,15 @@ compute; N0.7's edge field ran one as a job, one QRhi compute pass per dispatch,
    (`sampler2D`, and `sampler3D` for a 3D image). Inputs from Python: N3.2's storage streams (per record, now bindable
    in the compute stage) and meshes with storage usage (D3's geometry, once per revision). A buffer is never reached by
    a raw handle: every use is declared through QRhi, or the tracker never sees it (research Q7).
-3. *Barriers derived from binding access types.* Each binding declares `read`, `write` or `read_write`, mapped to
-   QRhi's `bufferLoad`/`bufferStore`/`bufferLoadStore` and `imageLoad`/`imageStore`/`imageLoadStore`, checked against the
+3. *Barriers derived from binding access types.* Each binding declares `read`, `write` or `read_write`, mapped to QRhi's
+   `bufferLoad`/`bufferStore`/`bufferLoadStore` and `imageLoad`/`imageStore`/`imageLoadStore`, checked against the
    pack's reflection (a block or image the shader can write, declared `read`, is refused). D5.6 row 12's rule: the
    `barriers` argument of `compute.py` is gone; the core never issues a barrier of its own. Vulkan: QRhi's pass tracker
-   emits one barrier per resource at the next pass's start, from its last access to its first in that pass, skipped
-   only for read after read, with the destination stage and access of the use (vertex input, indirect command, uniform,
-   shader read). OpenGL: QRhi's `BarriersForPass` issues `glMemoryBarrier` with every bit of the class (buffers:
-   vertex, element, uniform, buffer update, shader storage, command; textures: texture fetch, image access, pixel
-   buffer, texture update, framebuffer) for each resource last written, and inside a compute pass
+   emits one barrier per resource at the next pass's start, from its last access to its first in that pass, skipped only
+   for read after read, with the destination stage and access of the use (vertex input, indirect command, uniform,
+   shader read). OpenGL: QRhi's `BarriersForPass` issues `glMemoryBarrier` with every bit of the class (buffers: vertex,
+   element, uniform, buffer update, shader storage, command; textures: texture fetch, image access, pixel buffer,
+   texture update, framebuffer) for each resource last written, and inside a compute pass
    `GL_SHADER_STORAGE_BARRIER_BIT` or `GL_SHADER_IMAGE_ACCESS_BARRIER_BIT` before a dispatch touching an earlier
    dispatch's write.
 4. *Read-after-write and write-after-write inside a pass; write-after-read across passes.* Inside one QRhi compute
@@ -2151,36 +2258,36 @@ compute; N0.7's edge field ran one as a job, one QRhi compute pass per dispatch,
   the harness readback unused; the kernel without its error terms reported inexact. The judgement stays Python's.
 - H. QRhi's barriers on OpenGL (point 6), judged by GPU time against Python's; no raw `glMemoryBarrier` of the core's.
 - I. A content made again creates its storage zeroed, dispatches with `fresh`, and tells the owner once
-  (`NativeMode.on_state_lost`, as N3.8's `on_textures_lost`). A display move keeping the history is N3.9's.
-  As built (N3.9, ABI 58, 7 Dec): the copy goes through host memory inside the core, not the job thread. QRhi has no
-  copy between two devices, and the job thread's QRhi would add a device and a copy for nothing. The source's content
-  captures its storage buffers at the record after `composite_mode_storage_capture` (a buffers-only readback in its own
-  slot, never the harness readback's). It is asked as the move's fade-out begins, while the source still draws. The
-  fullscreen moves and the small card's arrow swaps run that fade-through. The arrow swaps hopped at full opacity
-  until 7 Dec, with no fade-out to capture in, so they lost the drift. A drag across the seam captures nothing, by
-  decision (plan 01's "other paths": the capture's frame cost while the card is visible, and a capture the core cannot
-  drop after a drag that turns back).
-  Vulkan completes it at a later frame, never waited on; OpenGL reads it when its batch runs, a stall at this
+  (`NativeMode.on_state_lost`, as N3.8's `on_textures_lost`). A display move keeping the history is N3.9's. As built
+  (N3.9, ABI 58, 7 Dec): the copy goes through host memory inside the core, not the job thread. QRhi has no copy between
+  two devices, and the job thread's QRhi would add a device and a copy for nothing. The source's content captures its
+  storage buffers at the record after `composite_mode_storage_capture` (a buffers-only readback in its own slot, never
+  the harness readback's). It is asked as the move's fade-out begins, while the source still draws. The fullscreen moves
+  and the small card's arrow swaps run that fade-through. The arrow swaps hopped at full opacity until 7 Dec, with no
+  fade-out to capture in, so they lost the drift. A drag across the seam captures nothing, by decision (plan 01's "other
+  paths": the capture's frame cost while the card is visible, and a capture the core cannot drop after a drag that turns
+  back). Vulkan completes it at a later frame, never waited on; OpenGL reads it when its batch runs, a stall at this
   lifecycle edge, as G's check. At the hop, `composite_mode_storage_carry` hands the landed capture to the target's
-  composite as a seed. The core keeps a seed on a composite's mode source, which its first program or bind makes, so
-  the route carries in the same GUI-thread call that applies the target's pending bind (program, bind, carry), before
-  the record that dispatches; carried at the adopt instead, a target that had never drawn the mode refused it and a
-  first move restarted the drift (found by the built proof). The bytes stay in the core's implicitly shared arrays, so
-  Python copies nothing (11,681,760 bytes, ten buffers, for Extruded Bubble at its canonical maximum). The target's next storage sync whose program declares a buffer of
-  the seed uploads each buffer of the same name and size whole before any pass, and drops the edge's zeroing of it.
-  Its compute entries over seeded buffers alone are marked as having dispatched over them, so they are not fresh,
-  and no lost edge is sent. The drift's header names the step it last applied, so the target's next dispatch applies
-  the window's steps after it, as the source would have; a gap past the window restarts it there, as any render gap
-  does. A seed the target did not bind for (a refused hop, another activation) is withdrawn at the route's next bind.
-  Storage images are not carried (made zeroed: Waveform's fog), as the operator scoped it.
-  Built proof (`storage_carry_check.py`, 7 Dec, both backends, Vulkan under validation, clean): Extruded Bubble's first
-  404 drawn inputs of human_heavy1 (tier 1 fixture, 4x), two hidden hosts, the capture asked at input 200 and the move
-  at 220. Every storage buffer at the end byte-equal to the run that never moved; the frames from the move byte-equal on
-  Vulkan, and on OpenGL three frames one level off in one or two pixels (its multisampled run-to-run noise). Control:
-  without the carry the drift restarts (four state buffers differ, every frame after the move, up to 244 levels). The
-  capture landed at the record that served it (no hold) and cost that record of the source 4 to 7 ms (12.6 against
-  8.3 ms on Vulkan, 13.5 against 6.1 ms on OpenGL); the seed adds nothing measurable to the target's first frame,
-  which builds its renderer (65 to 160 ms, seeded or not). Evidence: `.artifacts/evidence/native_core/n3_9/`.
+  composite as a seed. The core keeps a seed on a composite's mode source, which its first program or bind makes, so the
+  route carries in the same GUI-thread call that applies the target's pending bind (program, bind, carry), before the
+  record that dispatches; carried at the adopt instead, a target that had never drawn the mode refused it and a first
+  move restarted the drift (found by the built proof). The bytes stay in the core's implicitly shared arrays, so Python
+  copies nothing (11,681,760 bytes, ten buffers, for Extruded Bubble at its canonical maximum). The target's next
+  storage sync whose program declares a buffer of the seed uploads each buffer of the same name and size whole before
+  any pass, and drops the edge's zeroing of it. Its compute entries over seeded buffers alone are marked as having
+  dispatched over them, so they are not fresh, and no lost edge is sent. The drift's header names the step it last
+  applied, so the target's next dispatch applies the window's steps after it, as the source would have; a gap past the
+  window restarts it there, as any render gap does. A seed the target did not bind for (a refused hop, another
+  activation) is withdrawn at the route's next bind. Storage images are not carried (made zeroed: Waveform's fog), as
+  the operator scoped it. Built proof (`storage_carry_check.py`, 7 Dec, both backends, Vulkan under validation, clean):
+  Extruded Bubble's first 404 drawn inputs of human_heavy1 (tier 1 fixture, 4x), two hidden hosts, the capture asked at
+  input 200 and the move at 220. Every storage buffer at the end byte-equal to the run that never moved; the frames from
+  the move byte-equal on Vulkan, and on OpenGL three frames one level off in one or two pixels (its multisampled
+  run-to-run noise). Control: without the carry the drift restarts (four state buffers differ, every frame after the
+  move, up to 244 levels). The capture landed at the record that served it (no hold) and cost that record of the source
+  4 to 7 ms (12.6 against 8.3 ms on Vulkan, 13.5 against 6.1 ms on OpenGL); the seed adds nothing measurable to the
+  target's first frame, which builds its renderer (65 to 160 ms, seeded or not). Evidence:
+  `.artifacts/evidence/native_core/n3_9/`.
 - J. Group counts: a number, a name (record or settings), or `"over"` a resource (point 1).
 - K. Not built here; compute runs in the frame (D9 point 2c). A job's output handed to Qt's QRhi is a texture:
   `QRhiBuffer` has no `createFrom` in 6.12 (D15 point 2).
@@ -2352,21 +2459,22 @@ box carries the steps.*
   coverage (`:765-809`).
 - *Bloom and the HDR resolve*: `post.py` `BloomChain` (`:84-190`): four RGBA16F textures, one a level, each half the
   last from the scene's allocation (`:145-166`), a 13-tap downsample whose first pass keeps only the emitted light
-  (colour scaled to alpha's brightness, `:46-65`), and a 3x3 tent upsample added onto the next larger level
-  (`:67-81`, `:124-132` under `passes.py:11-23`'s blend: colour ONE, ONE; alpha ZERO, ONE); the glow is level 0, half
-  size, read linearly. `SceneTarget.end` (`:931-1007`) runs it from the resolved scene (opaque scenes: emitted
-  brightness in alpha) or from the emission resolve (overlays, `:1109-1123`), then composites: the overlay with glow
-  (`_OVERLAY_BLOOM_GLSL` `:222-243`; premultiplied under ONE, ONE_MINUS_SRC_ALPHA, `:1084-1086`), with HDR the ACES fit
-  on straight colour at the exposure (`:224-236`, `:1064-1065`, `:1072`) and an integer-hash dither where glow was
-  added (`:240`); the plain overlay (`:281-299`); the opaque composite with glow (`:142-153`). The HDR intermediate is
-  the RGBA16F colour (`:1190`), its capture and its resolve. Consumers: Extruded Bubble (above); Waveform Ribbon
-  (`rendering/quick/scene3d/waveform.py:382-383`: overlay, bloom unless flat, transparency, HDR at the recipe's exposure;
-  4 samples fixed, `:34`; emission under `emission_writes` `:391-398` and `:402-425`, its light, sparks and strays added;
-  the ribbon body under `transparent_writes` with `restore=False`, `:400-401`, `:42`, its fragment
-  `rendering/gl_programs/ribbon.py:765-770`); the Oscilloscope (`rendering/quick/visualizer/implementations/oscilloscope.py`:
-  one sample fixed, `:52`; bloom only when its glow setting is above 0, `:120`, with a strength that changes every
-  frame, `:161`; MAX blends on colour and emission, `:171-173`, `:213-217`); later Neon Lake (`shockwave_grid.py:413`, with
-  shafts, N4.k) and the opaque-scene transitions (`exploding_tiles.py:113`).
+  (colour scaled to alpha's brightness, `:46-65`), and a 3x3 tent upsample added onto the next larger level (`:67-81`,
+  `:124-132` under `passes.py:11-23`'s blend: colour ONE, ONE; alpha ZERO, ONE); the glow is level 0, half size, read
+  linearly. `SceneTarget.end` (`:931-1007`) runs it from the resolved scene (opaque scenes: emitted brightness in alpha)
+  or from the emission resolve (overlays, `:1109-1123`), then composites: the overlay with glow (`_OVERLAY_BLOOM_GLSL`
+  `:222-243`; premultiplied under ONE, ONE_MINUS_SRC_ALPHA, `:1084-1086`), with HDR the ACES fit on straight colour at
+  the exposure (`:224-236`, `:1064-1065`, `:1072`) and an integer-hash dither where glow was added (`:240`); the plain
+  overlay (`:281-299`); the opaque composite with glow (`:142-153`). The HDR intermediate is the RGBA16F colour
+  (`:1190`), its capture and its resolve. Consumers: Extruded Bubble (above); Waveform Ribbon
+  (`rendering/quick/scene3d/waveform.py:382-383`: overlay, bloom unless flat, transparency, HDR at the recipe's
+  exposure; 4 samples fixed, `:34`; emission under `emission_writes` `:391-398` and `:402-425`, its light, sparks and
+  strays added; the ribbon body under `transparent_writes` with `restore=False`, `:400-401`, `:42`, its fragment
+  `rendering/gl_programs/ribbon.py:765-770`); the Oscilloscope
+  (`rendering/quick/visualizer/implementations/oscilloscope.py`: one sample fixed, `:52`; bloom only when its glow
+  setting is above 0, `:120`, with a strength that changes every frame, `:161`; MAX blends on colour and emission,
+  `:171-173`, `:213-217`); later Neon Lake (`shockwave_grid.py:413`, with shafts, N4.k) and the opaque-scene transitions
+  (`exploding_tiles.py:113`).
 - *The defocus layer* (`rendering/quick/scene3d/defocus.py`): `SCENE_DEFOCUS_GLSL` (`:44-51`: premultiplied colour at
   location 0, the alpha-weighted circle at location 1); two full mip chains of RGBA16F at the card's exact size,
   reallocated at every size (`:250-297`); `begin` clears both to 0 and blends premultiplied over on colour and MAX on
@@ -2504,9 +2612,9 @@ read once (`:770-808`).
   gate/parity and actual forced-sorted SSBO alias draws with payload sensitivity and retirement checks. The live
   plan owns remaining cross-stage admission and N3.4 performance work.
 - **E. Turning a stage off.** (1) By program only (Python picks the program at the Settings edge); within a program the
-  stage records with every record. (2) Also skipped per record at strength 0, the composite then reading no glow. *Recommend
-  (1)*: no consumer's strength reaches 0 within a program (the Oscilloscope's is at least 0.55 times its glow setting,
-  EB's a constant, Waveform's from its recipe), and Python's overlay composite reads the glow unconditionally.
+  stage records with every record. (2) Also skipped per record at strength 0, the composite then reading no glow.
+  *Recommend (1)*: no consumer's strength reaches 0 within a program (the Oscilloscope's is at least 0.55 times its glow
+  setting, EB's a constant, Waveform's from its recipe), and Python's overlay composite reads the glow unconditionally.
 - **F. The composite into the surface.** (1) A core step with `target.py`'s composites. (2) Each mode's own last pass.
   *Recommend (1)*: those composites are shared by every 3D mode, carry the HDR resolve and the dither, and are where
   N3.7's orientation and N4.k's shafts join.
@@ -2572,11 +2680,12 @@ read once (`:770-808`).
 device gate (`transparencyGate`, `perTargetBlendReal`), the bloom chains, the defocus steps (`defocusReadLevelCap`), the
 stage shaders' getters, the counts and the harness controls (`stage_control`); `scene_targets.*` holds the transparency
 targets (`deriveTransparencyTargets`, borrowed attachments and depth, dormancy) and the mipped layer (every level read
-back); `mode_content.*` holds the steps' parse and checks, the composite step as an ordinary surface pass with the core's
-fragment, the fallback's sorted pipelines, and the record (`recordDefocus`, `effectiveTarget`, `decideTransparencyGate`);
-`vulkan_context.cpp` reads `independent_blend`, `sample_rate_shading` and `color_attachment_blend` once per device; the
-Python face is `rendering/native/mode.py` (`TransparencyTarget`, `TransparencyResolve`, `BloomStep`, `CompositeStep`,
-`DefocusStep`, `ModeTarget.mips`, `ModePass.sorted_pack`). Beyond the points above:
+back); `mode_content.*` holds the steps' parse and checks, the composite step as an ordinary surface pass with the
+core's fragment, the fallback's sorted pipelines, and the record (`recordDefocus`, `effectiveTarget`,
+`decideTransparencyGate`); `vulkan_context.cpp` reads `independent_blend`, `sample_rate_shading` and
+`color_attachment_blend` once per device; the Python face is `rendering/native/mode.py` (`TransparencyTarget`,
+`TransparencyResolve`, `BloomStep`, `CompositeStep`, `DefocusStep`, `ModeTarget.mips`, `ModePass.sorted_pack`). Beyond
+the points above:
 - *The core's shaders are Python's* (`tests/test_native_post_stages.py`, 17 GPU-free tests): the resolve with coverage
   read as stored, the 13-tap and tent filters with their taps mirrored to top-first rows, the clip, the gather (its
   sine negated), the sprites, the composites' ACES fit and integer-hash dither keyed at Python's pixel.
@@ -2595,14 +2704,15 @@ Python face is `rendering/native/mode.py` (`TransparencyTarget`, `TransparencyRe
     translucent pixels and the pixels its glow, transparent layers and defocus blend into): every single-sampled case
     within one level on the mask and exact elsewhere; the transparency accumulation and every defocus mip level bit for
     bit; tiles and the one-attachment owner (admitted and as the sorted fallback) bit for bit; float textures within one
-    float16 ulp (floored at 1/256) but the defocus-blended texels (5 ulps: the gather's 96 bilinear taps land at mirrored
-    subtexel positions, measured 4.84) and 2 texels at 2 ulps. Multisampled cases repeat exactly (D8 point 1).
+    float16 ulp (floored at 1/256) but the defocus-blended texels (5 ulps: the gather's 96 bilinear taps land at
+    mirrored subtexel positions, measured 4.84) and 2 texels at 2 ulps. Multisampled cases repeat exactly (D8 point 1).
   - Rule (b), Vulkan against OpenGL: the EB, tiles and one-attachment frames exact, the Oscilloscope's within one level;
-    float textures within one ulp but 36 texels at up to 3 (the backends' `sin()` on the trace's steep edge, measured 24);
-    the defocus mips exact at every level made from even sizes.
-  - Analytic: the stored coverage against Python's revealage within 0.56 ulp; two draw orders within 1 ulp and one level;
-    light up to 4.4 kept before the tone map; with no emission, no glow and no dither; the per-sample resolve within 0.96
-    ulp of Python's on 4,247 band pixels, and the first-sample control wrong on exactly those and nowhere else.
+    float textures within one ulp but 36 texels at up to 3 (the backends' `sin()` on the trace's steep edge, measured
+    24); the defocus mips exact at every level made from even sizes.
+  - Analytic: the stored coverage against Python's revealage within 0.56 ulp; two draw orders within 1 ulp and one
+    level; light up to 4.4 kept before the tone map; with no emission, no glow and no dither; the per-sample resolve
+    within 0.96 ulp of Python's on 4,247 band pixels, and the first-sample control wrong on exactly those and nowhere
+    else.
   - The gate: blend formats forced false falls back (one-attachment owner and EB's shape, recorded once, the
     transparency target holding nothing); sample shading forced false falls back at 4x and not at 1x; a Vulkan device
     made without `independentBlend` falls back for the one-attachment owner and refuses EB's shape by N3.1's check
@@ -2613,7 +2723,8 @@ Python face is `rendering/native/mode.py` (`TransparencyTarget`, `TransparencyRe
     mid-resize, the scene graph's invalidation and the skipped-release control.
   - Controls in their own phases: the depth prime skipped (READ_AFTER_WRITE on the transparency run's own depth load,
     attachment 3); the bloom chain as levels of one texture (layout and barrier errors); the read chain skipped
-    (WRITE_AFTER_READ on `near.colour`); the device without `independentBlend` (00605); the bloom prime's not observable.
+    (WRITE_AFTER_READ on `near.colour`); the device without `independentBlend` (00605); the bloom prime's not
+    observable.
   - Cost (GPU time, median ms of 240 records; Vulkan under the validation layer; RTX 4090 at P8 and 9 % before the run,
     displays on, no SRPSS running; the stage is the record with it less without it), EB's shape:
 
@@ -2629,54 +2740,52 @@ Python face is `rendering/native/mode.py` (`TransparencyTarget`, `TransparencyRe
     vertex stage 2.04 ms on OpenGL and 1.90 on Vulkan (Python's gather 1.02 plus its sprites 0.99), and the sprites'
     raster 2.6 ms at 1x (1.2 at 4x) on OpenGL against about 0 on Vulkan, for the same sprites (53,383 texels lit on both
     backends, the frames within one level). With only the highlight's few sprites the raster costs nothing. Why native
-    OpenGL rasterises them so slowly where Python on the same driver does not is not yet known (the plan's box).
-    The lead's first hypothesis, a stall on a per-record instance upload that QRhi's OpenGL backend rewrites in one
-    buffer, does not hold: the sprites have no instance stream (their pipeline has an empty vertex input layout; each
-    instance reads its texel by `gl_InstanceIndex`), the record's only upload is the block arena, and the "few sprites"
-    and "full" variants upload the same arena (they differ only in `u_defocus_highlight`) yet differ by the whole 2.6
-    ms. Its variants (a still record, a storage stream, a mesh) therefore have nothing to move. The `time_defocus_draws`
+    OpenGL rasterises them so slowly where Python on the same driver does not is not yet known (the plan's box). The
+    lead's first hypothesis, a stall on a per-record instance upload that QRhi's OpenGL backend rewrites in one buffer,
+    does not hold: the sprites have no instance stream (their pipeline has an empty vertex input layout; each instance
+    reads its texel by `gl_InstanceIndex`), the record's only upload is the block arena, and the "few sprites" and
+    "full" variants upload the same arena (they differ only in `u_defocus_highlight`) yet differ by the whole 2.6 ms.
+    Its variants (a still record, a storage stream, a mesh) therefore have nothing to move. The `time_defocus_draws`
     control (OpenGL; GL timestamps before the gather, between it and the sprites, after them, read back latched; built
     at 6ba2776d) ran once, on a GPU loaded by a game the operator was playing (P0, 50 to 60 %; evidence
-    `native_core/n3_4/20261115_n34_defocus_draws_loaded`, so the absolute figures are inflated about 1.5 to 3 times):
-    at 4K 1x the sprites' own interval was 3.14 ms with the sprites, 2.99 with the highlight's few and 3.08 with none
-    (the vertex stage over 2.09 million instances, culled or not), and the gather's 3.67, 3.13 and 3.05, while the
-    whole record took 10.68, 8.95 and 8.98 ms. So the record's extra time with the sprites (1.7 ms here) lies mostly
-    outside the sprites' own timestamp interval (only 0.06 ms of it; 0.6 in the gather's). GL's timestamp is taken
-    once the previous commands are "fully realized", so the raster itself is not the cost; where it lands is the
-    plan box's next step, on a quiet GPU.
-    **16 Nov diagnostic continuation (operator authorised available GPU activity):** ABI 21's unmarked split
-    reproduced +2.5785 ms at 1x and +0.9595 ms at 4x; the draw-query run did not. Its gather/sprite intervals are
-    means of 239 query results, not medians, and the high-threshold variant still submits the same instanced draw.
-    ABI 22 adds a boundary-only control at the same three sites, plus the required `ExternalContent` declaration
-    with one sync snapshot for flags and all marks. In `20261116_n34_boundaries_abi22`, off-before/off-after excess
-    was about 2.67/2.69 ms (1x) and 1.28/1.22 ms (4x); boundary-only and query modes were about 0.01/0.02 ms.
-    Every phase's pixels exactly match its corresponding off baseline; only query mode recorded queries (239,
-    skipped 0). Reported GPU conditions: 0% at 240 MHz before, 6% at 2775 MHz after, displays on, no SRPSS process.
-    This implicates the external-command boundaries, not timestamp retrieval alone; it does not identify a driver
-    defect or admit a production flush. Qt 6.12's [OpenGL implementation](https://github.com/qt/qtbase/blob/v6.12.0/src/gui/rhi/qrhigles2.cpp)
-    executes queued commands in `beginExternal` and resets cached state and pass tracking in `endExternal`.
-    ABI23 individual-site proof (`20261116_n34_individual_sites_abi23`) preserves exact pixels and measures 239
-    executed flushes for each isolated site, 0 queries. Only the gather→sprites boundary removes the excess:
-    1x off-before/off-after 2.2241/2.5262 ms versus −0.0492 ms between draws; 4x 1.2032/1.1878 versus 0.0072 ms.
-    Before-gather and after-sprites remain slow. GPU 18%/450 MHz before, 6%/2775 MHz after, displays on.
-    ABI25 flag isolation (`20261116_n34_flags_abi25`) keeps exact pixels, actual 1x/4x, 239 defocus records,
-    and zero flush/query counts for declaration-only and tracking-disabled phases; the latter scene has no compute.
-    Neither removes the excess: declaration-only 2.2959/1.1673 ms, tracking-disabled 2.3040/1.2195 ms (1x/4x).
-    Off brackets are 2.2333/2.2978 ms at 1x and 1.2094/1.2196 ms at 4x; between-only is 0.2181/−0.0062 ms.
-    GPU 14%/405 MHz before, 5%/2775 MHz after, displays on. Independent High evidence review.
-    Qt's boundary combines queued-command execution, cached-state reset, buffer/VAO unbinding and framebuffer
+    `native_core/n3_4/20261115_n34_defocus_draws_loaded`, so the absolute figures are inflated about 1.5 to 3 times): at
+    4K 1x the sprites' own interval was 3.14 ms with the sprites, 2.99 with the highlight's few and 3.08 with none (the
+    vertex stage over 2.09 million instances, culled or not), and the gather's 3.67, 3.13 and 3.05, while the whole
+    record took 10.68, 8.95 and 8.98 ms. So the record's extra time with the sprites (1.7 ms here) lies mostly outside
+    the sprites' own timestamp interval (only 0.06 ms of it; 0.6 in the gather's). GL's timestamp is taken once the
+    previous commands are "fully realized", so the raster itself is not the cost; where it lands is the plan box's next
+    step, on a quiet GPU. **16 Nov diagnostic continuation (operator authorised available GPU activity):** ABI 21's
+    unmarked split reproduced +2.5785 ms at 1x and +0.9595 ms at 4x; the draw-query run did not. Its gather/sprite
+    intervals are means of 239 query results, not medians, and the high-threshold variant still submits the same
+    instanced draw. ABI 22 adds a boundary-only control at the same three sites, plus the required `ExternalContent`
+    declaration with one sync snapshot for flags and all marks. In `20261116_n34_boundaries_abi22`, off-before/off-after
+    excess was about 2.67/2.69 ms (1x) and 1.28/1.22 ms (4x); boundary-only and query modes were about 0.01/0.02 ms.
+    Every phase's pixels exactly match its corresponding off baseline; only query mode recorded queries (239, skipped
+    0). Reported GPU conditions: 0% at 240 MHz before, 6% at 2775 MHz after, displays on, no SRPSS process. This
+    implicates the external-command boundaries, not timestamp retrieval alone; it does not identify a driver defect or
+    admit a production flush. Qt 6.12's [OpenGL
+    implementation](https://github.com/qt/qtbase/blob/v6.12.0/src/gui/rhi/qrhigles2.cpp) executes queued commands in
+    `beginExternal` and resets cached state and pass tracking in `endExternal`. ABI23 individual-site proof
+    (`20261116_n34_individual_sites_abi23`) preserves exact pixels and measures 239 executed flushes for each isolated
+    site, 0 queries. Only the gather→sprites boundary removes the excess: 1x off-before/off-after 2.2241/2.5262 ms
+    versus −0.0492 ms between draws; 4x 1.2032/1.1878 versus 0.0072 ms. Before-gather and after-sprites remain slow. GPU
+    18%/450 MHz before, 6%/2775 MHz after, displays on. ABI25 flag isolation (`20261116_n34_flags_abi25`) keeps exact
+    pixels, actual 1x/4x, 239 defocus records, and zero flush/query counts for declaration-only and tracking-disabled
+    phases; the latter scene has no compute. Neither removes the excess: declaration-only 2.2959/1.1673 ms,
+    tracking-disabled 2.3040/1.2195 ms (1x/4x). Off brackets are 2.2333/2.2978 ms at 1x and 1.2094/1.2196 ms at 4x;
+    between-only is 0.2181/−0.0062 ms. GPU 14%/405 MHz before, 5%/2775 MHz after, displays on. Independent High evidence
+    review. Qt's boundary combines queued-command execution, cached-state reset, buffer/VAO unbinding and framebuffer
     rebinding; it does not run EndFrame's attribute-disable loop. These facts do not identify which change matters.
-    Actual 1x command trace `20261116_n34_gl_trace` compares off/between/off and full/high-threshold, each with
-    16 changing records, exact pixels, actual sample/counter guards and zero final live resources; High reviewed.
-    The between boundary adds VAO/buffer unbinds, a memory barrier, same-FBO/draw-buffer rebind and full state replay.
-    Example steady calls: off gather8274→sprite8290; boundary gather32052→barrier32057→sprite32089.
-    Neither interval has glFlush/glFinish. Official apitrace14 late attach avoids its startup loader hook stripping
-    Python DLL-search flags; it also disables program-binary formats. Headless replay's individual draw profiling
-    does not reproduce the record-level excess, so neither capture nor replay timing is acceptance.
-    Pinned Qt's `enqueueBindFramebuffer` registers attachments only while `passNeedsResourceTracking` is true;
-    existing between-boundary and tracking-disabled controls therefore test barrier removal while retaining
-    state replay. Combined-control command confirmation and untraced no-compute measurements follow below.
-    No production flush or tracking exception admitted.
+    Actual 1x command trace `20261116_n34_gl_trace` compares off/between/off and full/high-threshold, each with 16
+    changing records, exact pixels, actual sample/counter guards and zero final live resources; High reviewed. The
+    between boundary adds VAO/buffer unbinds, a memory barrier, same-FBO/draw-buffer rebind and full state replay.
+    Example steady calls: off gather8274→sprite8290; boundary gather32052→barrier32057→sprite32089. Neither interval has
+    glFlush/glFinish. Official apitrace14 late attach avoids its startup loader hook stripping Python DLL-search flags;
+    it also disables program-binary formats. Headless replay's individual draw profiling does not reproduce the
+    record-level excess, so neither capture nor replay timing is acceptance. Pinned Qt's `enqueueBindFramebuffer`
+    registers attachments only while `passNeedsResourceTracking` is true; existing between-boundary and
+    tracking-disabled controls therefore test barrier removal while retaining state replay. Combined-control command
+    confirmation and untraced no-compute measurements follow below. No production flush or tracking exception admitted.
 
     **Research and causal isolation (16 Nov):** `20261116_n34_boundary_tracking_combo` proves the combined
     controls remove the inter-draw barrier while retaining the FBO rebind (34/34 tracked intervals have one;
@@ -2699,79 +2808,78 @@ Python face is `rendering/native/mode.py` (`TransparencyTarget`, `TransparencyRe
     hint only when the whole frame has no compute. No missing correctness barrier was established. This does
     not remove the separately proved Vulkan read-stage chaining requirement above.
 
-    NVIDIA documents [concurrent vertex/pixel shading](https://developer.nvidia.com/content/life-triangle-nvidias-logical-pipeline)
-    and [harmful overlap of workloads stressing shared cache/memory resources](https://developer.nvidia.com/blog/advanced-api-performance-async-compute-and-overlap/).
-    Its [P3 method](https://developer.nvidia.com/blog/the-peak-performance-analysis-method-for-optimizing-any-gpu-workload/)
+    NVIDIA documents [concurrent vertex/pixel
+    shading](https://developer.nvidia.com/content/life-triangle-nvidias-logical-pipeline) and [harmful overlap of
+    workloads stressing shared cache/memory
+    resources](https://developer.nvidia.com/blog/advanced-api-performance-async-compute-and-overlap/). Its [P3
+    method](https://developer.nvidia.com/blog/the-peak-performance-analysis-method-for-optimizing-any-gpu-workload/)
     identifies glMemoryBarrier as an explicit pipeline-drain control and calls for throughput/cache measurements.
-    Inference to test: gather's 96-tap fragments overlap the sprites' roughly8.36million vertex invocations,
-    contending for SM/TEX/cache resources; the barrier may prevent that overlap. Current data does not prove
-    contention or a driver defect. Python also differs in its empty VAO and real UBO updates, versus native's
-    shared VAO and loose GL uniforms. First compare whole-query native/Python pairs without draw-local queries;
-    hardware counters are optional if a specific ambiguity remains. Do not insert
-    production synchronization on this inference. Nsight Graphics2026.3 requires driver615+, so installed617.42
-    qualifies ([versioned release notes](https://archive.docs.nvidia.com/nsight-graphics/2026.3/ReleaseNotes/index.html));
-    2026.4 requires620+ and is unsuitable for this unchanged-driver investigation. Profiler startup/injection
-    troubleshooting is deferred: it is not a prerequisite. [R-232](../Historical_Bugs/R-232_Native_Defocus_Boundary_Barrier_Performance_Investigation.md)
-    retains the failed approaches and the distinction between diagnostic improvement and production performance.
-    The original Python draw split inserts a timestamp between gather and sprites (`python_defocus_steps`);
-    `python_cost` has a whole-scope query but previously lacked the full/high-threshold pair. Those observations
-    cannot establish an unperturbed Python sprite-raster cost. The highlight also changes the clipped texture
-    consumed by gather, so full-minus-high-threshold is a paired-workload difference, not pure raster cost.
-    An aligned3840×2176 native repeat retains the excess: off2.3542/2.2969ms, tracked boundary−0.0615ms,
-    untracked boundary2.2456ms; exact bracket pixels, 239 samples/records per case, actual1x and all guards PASS.
-    This rules out the2160→2176 allocation mismatch as the explanation for this fixture. Evidence:
-    `n3_4/20261116_n34_aligned_native_pair/`; GPU12%/390MHz before and86%/2775MHz after, so no quiet-GPU claim.
-    The unmodified Python owner under whole-frame queries on the same3840×2176 fixture gives full-minus-high
-    0.6953/0.6339ms before/after,240 samples each,244 begin/end/result/composite calls per case,zero draw timestamps,
-    exact corresponding bracket hashes and visible full/high RGB differences. Evidence:
-    `n3_4/20261116_n34_python_whole_pair/`; GPU30%/2595MHz before and6%/2790MHz after. Root viewed the frames;
-    independent High source/evidence review agrees. This establishes a smaller paired difference without the old
-    draw timestamps, not matched submission: Python blocks on query results and uses different UBO uploads.
-    Native `wait_for_results` control retains the excess: off2.1883/2.5662ms, tracked boundary0.1024ms,
-    untracked boundary2.2262ms. All eight cases verify enabled blocking mode,478 blocking reads and239 results,
-    no busy/abandoned slots, exact pixels and unchanged sample/count guards; independent High review is clear.
+    Inference to test: gather's 96-tap fragments overlap the sprites' roughly8.36million vertex invocations, contending
+    for SM/TEX/cache resources; the barrier may prevent that overlap. Current data does not prove contention or a driver
+    defect. Python also differs in its empty VAO and real UBO updates, versus native's shared VAO and loose GL uniforms.
+    First compare whole-query native/Python pairs without draw-local queries; hardware counters are optional if a
+    specific ambiguity remains. Do not insert production synchronization on this inference. Nsight Graphics2026.3
+    requires driver615+, so installed617.42 qualifies ([versioned release
+    notes](https://archive.docs.nvidia.com/nsight-graphics/2026.3/ReleaseNotes/index.html)); 2026.4 requires620+ and is
+    unsuitable for this unchanged-driver investigation. Profiler startup/injection troubleshooting is deferred: it is
+    not a prerequisite. [R-232](../Historical_Bugs/R-232_Native_Defocus_Boundary_Barrier_Performance_Investigation.md)
+    retains the failed approaches and the distinction between diagnostic improvement and production performance. The
+    original Python draw split inserts a timestamp between gather and sprites (`python_defocus_steps`); `python_cost`
+    has a whole-scope query but previously lacked the full/high-threshold pair. Those observations cannot establish an
+    unperturbed Python sprite-raster cost. The highlight also changes the clipped texture consumed by gather, so
+    full-minus-high-threshold is a paired-workload difference, not pure raster cost. An aligned3840×2176 native repeat
+    retains the excess: off2.3542/2.2969ms, tracked boundary−0.0615ms, untracked boundary2.2456ms; exact bracket pixels,
+    239 samples/records per case, actual1x and all guards PASS. This rules out the2160→2176 allocation mismatch as the
+    explanation for this fixture. Evidence: `n3_4/20261116_n34_aligned_native_pair/`; GPU12%/390MHz before
+    and86%/2775MHz after, so no quiet-GPU claim. The unmodified Python owner under whole-frame queries on the
+    same3840×2176 fixture gives full-minus-high 0.6953/0.6339ms before/after,240 samples each,244
+    begin/end/result/composite calls per case,zero draw timestamps, exact corresponding bracket hashes and visible
+    full/high RGB differences. Evidence: `n3_4/20261116_n34_python_whole_pair/`; GPU30%/2595MHz before and6%/2790MHz
+    after. Root viewed the frames; independent High source/evidence review agrees. This establishes a smaller paired
+    difference without the old draw timestamps, not matched submission: Python blocks on query results and uses
+    different UBO uploads. Native `wait_for_results` control retains the excess: off2.1883/2.5662ms, tracked
+    boundary0.1024ms, untracked boundary2.2262ms. All eight cases verify enabled blocking mode,478 blocking reads and239
+    results, no busy/abandoned slots, exact pixels and unchanged sample/count guards; independent High review is clear.
     Evidence `n3_4/20261116_n34_native_wait_control/`; GPU13%/330MHz before and41%/2775MHz after. Whole-pass
-    blocking-read cadence alone therefore does not explain this fixture's excess. A Python populated-VAO control
-    (owned four vertices, enabled float2 inputs0/1; setup outside queries, temporary borrowed name restored after
-    each composite) gives0.6789/0.7024ms, retaining all four baseline image hashes and owner-function hashes.
-    All244 query/composite/restoration checks per case and resource release pass; independent High review is clear.
-    Evidence `n3_4/20261116_n34_python_populated_vao/`; GPU5%/210MHz before and3%/2790MHz after. Populated unused
-    inputs in this Python setup do not reproduce native's excess; the full native shader/VAO/submission is not
-    reproduced. The actual native trace uses loose struct uniforms for gather and sprites; pinned Qt6.12's
-    `qrhigles2.cpp` stores QRhi uniform buffers in CPU QByteArrays and uploads reflected fields with `glUniform`.
-    The Python owner uses a real std140 UBO. This is an established submission difference, not a bad upload or
-    performance cause ([Qt buffer contract](https://doc.qt.io/qt-6/qrhibuffer.html),
-    [uniform reflection](https://doc.qt.io/qt-6/qshaderdescription-uniformblock.html)).
-    A sprite-only declaration control preserves every shader-body byte, the original owner calls and placebo
-    ring writes/binds. Actual buffered and loose modes retain all four original RGBA hashes; all cases have240
-    finite samples,244 whole-query/composite calls and zero draw-local timestamps. Full-minus-high before/after
-    medians are0.6902/0.7363ms buffered and0.7157/0.6318ms loose. The alternative's four real uniform locations
-    and values are read back, with setup in the first excluded warm frame. Deliberate half-size uSize fails exactly
-    both full-case pixel checks; both high hashes and every other guard pass. Independent High review is clear.
-    Evidence `n3_4/20261116_n34_uniform_submission/` retains helper/source hashes, shaders, research and all three
-    receipts. GPU before/after: buffered47%/870MHz→12%/2775MHz; loose49%/765MHz→54%/2775MHz;
-    negative48%/765MHz→13%/2775MHz, with SRPSS running. This is not quiet-GPU admission or timing equivalence.
-    Sprite declaration/storage alone did not reproduce native's multi-ms excess in this fixture. It does not
-    reproduce repeated Qt integer/sampler uploads, gather lowering, conventions or qsb-translated bodies, and
-    does not establish the cause. Compare those remaining compiled-source differences before another control;
-    no production synchronization or new core build is justified by this null result.
-    Compiled-source comparison confirms the same gather row conditional and x value in both paths; no additional
-    native-only branch, tap-count or discard defect was found. The required y mirror and sampled float32 literal
-    expansions remain consistent. A second control changes only Python sprite size derivation to native's
-    `textureSize(uColour,0)`, retaining the UBO declaration/data/ring and all steady calls. Uniform/query paired
-    medians are0.7322/0.5908ms and0.6717/0.6697ms, with all four original image hashes,240samples,244query/composite
-    calls and zero draw timestamps per case. Actual source mip0/1 and base level are checked in excluded warm-up;
-    the deliberately wrong mip1 fails only both full-case pixel checks. Independent High receipt review is clear.
-    Evidence `n3_4/20261116_n34_compiled_shader_comparison/`; GPU19%/420→6%/2790MHz for uniform,
-    0%/210→42%/2790MHz for query0. This expression alone did not reproduce native excess; no timing equivalence,
-    driver diagnosis or production improvement follows. Generated gather control flow, varying initialization and
-    full native compilation/submission remain unisolated before choosing the next falsifier (R-232).
-    A current official `b1451eb11` paired backend check retains OpenGL's2.3204–2.3746ms full/high excess while
-    Vulkan's is−0.0017–0.0024ms at aligned3840×2176/actual1x. All26 guards per API pass, including exact
-    corresponding bracket pixels,240/239 records/samples, no diagnostic controls/churn, provenance and retirement.
-    Vulkan validation has zero unexplained findings (ten QtA errors excused). This fixture avoids the observed
-    excess on Vulkan; it is not a mechanism finding, global guarantee or production-gate closure. R-232 owns
-    detailed timing, endpoint GPU conditions, pixel differences and limits; evidence `n3_4/20261116_backend_scope_b1451eb11/`.
+    blocking-read cadence alone therefore does not explain this fixture's excess. A Python populated-VAO control (owned
+    four vertices, enabled float2 inputs0/1; setup outside queries, temporary borrowed name restored after each
+    composite) gives0.6789/0.7024ms, retaining all four baseline image hashes and owner-function hashes. All244
+    query/composite/restoration checks per case and resource release pass; independent High review is clear. Evidence
+    `n3_4/20261116_n34_python_populated_vao/`; GPU5%/210MHz before and3%/2790MHz after. Populated unused inputs in this
+    Python setup do not reproduce native's excess; the full native shader/VAO/submission is not reproduced. The actual
+    native trace uses loose struct uniforms for gather and sprites; pinned Qt6.12's `qrhigles2.cpp` stores QRhi uniform
+    buffers in CPU QByteArrays and uploads reflected fields with `glUniform`. The Python owner uses a real std140 UBO.
+    This is an established submission difference, not a bad upload or performance cause ([Qt buffer
+    contract](https://doc.qt.io/qt-6/qrhibuffer.html), [uniform
+    reflection](https://doc.qt.io/qt-6/qshaderdescription-uniformblock.html)). A sprite-only declaration control
+    preserves every shader-body byte, the original owner calls and placebo ring writes/binds. Actual buffered and loose
+    modes retain all four original RGBA hashes; all cases have240 finite samples,244 whole-query/composite calls and
+    zero draw-local timestamps. Full-minus-high before/after medians are0.6902/0.7363ms buffered and0.7157/0.6318ms
+    loose. The alternative's four real uniform locations and values are read back, with setup in the first excluded warm
+    frame. Deliberate half-size uSize fails exactly both full-case pixel checks; both high hashes and every other guard
+    pass. Independent High review is clear. Evidence `n3_4/20261116_n34_uniform_submission/` retains helper/source
+    hashes, shaders, research and all three receipts. GPU before/after: buffered47%/870MHz→12%/2775MHz;
+    loose49%/765MHz→54%/2775MHz; negative48%/765MHz→13%/2775MHz, with SRPSS running. This is not quiet-GPU admission or
+    timing equivalence. Sprite declaration/storage alone did not reproduce native's multi-ms excess in this fixture. It
+    does not reproduce repeated Qt integer/sampler uploads, gather lowering, conventions or qsb-translated bodies, and
+    does not establish the cause. Compare those remaining compiled-source differences before another control; no
+    production synchronization or new core build is justified by this null result. Compiled-source comparison confirms
+    the same gather row conditional and x value in both paths; no additional native-only branch, tap-count or discard
+    defect was found. The required y mirror and sampled float32 literal expansions remain consistent. A second control
+    changes only Python sprite size derivation to native's `textureSize(uColour,0)`, retaining the UBO
+    declaration/data/ring and all steady calls. Uniform/query paired medians are0.7322/0.5908ms and0.6717/0.6697ms, with
+    all four original image hashes,240samples,244query/composite calls and zero draw timestamps per case. Actual source
+    mip0/1 and base level are checked in excluded warm-up; the deliberately wrong mip1 fails only both full-case pixel
+    checks. Independent High receipt review is clear. Evidence `n3_4/20261116_n34_compiled_shader_comparison/`;
+    GPU19%/420→6%/2790MHz for uniform, 0%/210→42%/2790MHz for query0. This expression alone did not reproduce native
+    excess; no timing equivalence, driver diagnosis or production improvement follows. Generated gather control flow,
+    varying initialization and full native compilation/submission remain unisolated before choosing the next falsifier
+    (R-232). A current official `b1451eb11` paired backend check retains OpenGL's2.3204–2.3746ms full/high excess while
+    Vulkan's is−0.0017–0.0024ms at aligned3840×2176/actual1x. All26 guards per API pass, including exact corresponding
+    bracket pixels,240/239 records/samples, no diagnostic controls/churn, provenance and retirement. Vulkan validation
+    has zero unexplained findings (ten QtA errors excused). This fixture avoids the observed excess on Vulkan; it is not
+    a mechanism finding, global guarantee or production-gate closure. R-232 owns detailed timing, endpoint GPU
+    conditions, pixel differences and limits; evidence `n3_4/20261116_backend_scope_b1451eb11/`.
   - The render thread's record (`stage_record_ns`, the whole record of a program with stages): on OpenGL 19 to 20 us
     for EB's shape at every size and count (6.7 to 9.5 us with no stage), 33 us mean over the steady minute at 4x; on
     Vulkan 1.1 to 1.4 ms, which is the validation layer's own CPU work (22 us with no stage under the same layer); the
@@ -2894,21 +3002,21 @@ injected, old buffers still drawn, logged once; control: delete-before-allocate)
 teardown, drop, mode switch, window destruction; control: skip the retire job); oracle off the wire.
 
 **As built (N5.6 box 2, ABI 42; built proof on the GitHub module of 6e9093f7a, 22 Nov 2026).** The reader is
-`native/core/src/geometry_arena.*` (a main-process mapping by name, the layout in its header, two banks a family,
-each read whole under its sequence) and `ModeStorage::syncGeometry` (`compute_passes.*`). A program declares a
-geometry buffer `{"name", "geometry": {"family", "key"}}` (read only), its key the record's u32 array of 8
-words (point 1's six fields); the owner names the activation's arena with `composite_mode_geometry_arena`. Point 3
-as built: a key is read and uploaded once; the old key stays bound (also as `"<name>@previous"`, the rebase
-record's) until a record drew the new one, then retires a frame later; a key the arena does not hold yet waits
-with the frame kept; a failed key (its object, an invalid bank, another family's key) is logged once and never
-retried; every residency goes at release, at a new arena name and when a program stops declaring it. The
-requested and uploading states are one record each (the read and the upload happen in the record that first
-names the key). The allocation-failure injection and the delete-before-allocate and retire-skipped controls are
-source predicates (`tests/test_native_eb_port_core.py`); the built proof (`native/core/python/eb_core_check.py
---rounds geometry`, both backends, validation clean; evidence under `.artifacts/evidence/native_core/n5_6/`) drives a harness writer of the
+`native/core/src/geometry_arena.*` (a main-process mapping by name, the layout in its header, two banks a family, each
+read whole under its sequence) and `ModeStorage::syncGeometry` (`compute_passes.*`). A program declares a geometry
+buffer `{"name", "geometry": {"family", "key"}}` (read only), its key the record's u32 array of 8 words (point 1's six
+fields); the owner names the activation's arena with `composite_mode_geometry_arena`. Point 3 as built: a key is read
+and uploaded once; the old key stays bound (also as `"<name>@previous"`, the rebase record's) until a record drew the
+new one, then retires a frame later; a key the arena does not hold yet waits with the frame kept; a failed key (its
+object, an invalid bank, another family's key) is logged once and never retried; every residency goes at release, at a
+new arena name and when a program stops declaring it. The requested and uploading states are one record each (the read
+and the upload happen in the record that first names the key). The allocation-failure injection and the
+delete-before-allocate and retire-skipped controls are source predicates (`tests/test_native_eb_port_core.py`); the
+built proof (`native/core/python/eb_core_check.py --rounds
+geometry`, both backends, validation clean; evidence under `.artifacts/evidence/native_core/n5_6/`) drives a harness writer of the
 layout: one upload for fifty records, the same revision under another namespace drawing its own bytes, the swap's
-previous binding, a capacity growth as a new key, an invalid bank failed once with the old drawn, zero residencies
-after a mode switch and after teardown. Point 2's worker writer, the slot shrink and the drifted run against
+previous binding, a capacity growth as a new key, an invalid bank failed once with the old drawn, zero residencies after
+a mode switch and after teardown. Point 2's worker writer, the slot shrink and the drifted run against
 `MaterialDriftReference` are the port's. A field only the core reads (a geometry key, a pass's `"when"`) is the
 program's read (`ModeProgram::coreReads`; the 6e9093f7a module refused it as unknown, fixed after that build).
 
@@ -3050,11 +3158,11 @@ fails).
 
 ### Admission and dormancy (proposed)
 
-- **Admission is lazy and edge-driven.** A window gets a device, a frame driver and layer targets when something
-  needs them; a mode renderer exists only after its first activation; the backdrop pyramid exists only while the
-  demand count is above zero (D7 point 2); the job thread and its QRhi are created at the first job, then parked (D9 point 1).
-  Admission of capacity-bound inputs stays what it is today for the frame stream (the activation-time capacity
-  envelope, `core/visualizer_engine/frame_capacity.py:12-42`); D3 adds the geometry arena to it.
+- **Admission is lazy and edge-driven.** A window gets a device, a frame driver and layer targets when something needs
+  them; a mode renderer exists only after its first activation; the backdrop pyramid exists only while the demand count
+  is above zero (D7 point 2); the job thread and its QRhi are created at the first job, then parked (D9 point 1).
+  Admission of capacity-bound inputs stays what it is today for the frame stream (the activation-time capacity envelope,
+  `core/visualizer_engine/frame_capacity.py:12-42`); D3 adds the geometry arena to it.
 - **Dormancy is a state with a definition:** a surface that is off, a display that is powered off, a mode that is
   not the active one, a transition that is not running. For each: no pass is recorded, no upload is issued, no
   wake-up is requested, no timer runs, no job is queued. The resources of an inactive *mode* are released at the
@@ -3078,9 +3186,9 @@ scene graph.
 
 1. **Detect once, at the frame edge**, from QRhi's result. The core marks the device lost with one atomic and stops
    recording for that device immediately (a lost device records nothing, even if the frame driver is called again).
-2. **Release without touching the device**: every window-scope, surface-scope and mode-scope resource is
-   dropped by the ownership table walk; destroy calls on a lost device are allowed to fail and their failures are not
-   errors. Nothing is read back (nothing is read back from the GPU in production anyway, `extruded_bubble_drift_log.py:11-12`).
+2. **Release without touching the device**: every window-scope, surface-scope and mode-scope resource is dropped by the
+   ownership table walk; destroy calls on a lost device are allowed to fail and their failures are not errors. Nothing
+   is read back (nothing is read back from the GPU in production anyway, `extruded_bubble_drift_log.py:11-12`).
 3. **The D9 job thread is quiesced by the D1 retire job** and its in-flight jobs are abandoned (D9 point 6).
 4. **Rebuild from the last packet, through the ordinary admission path**: after Qt re-initialises the scene graph,
    the frame driver is `Absent`, the next frame's admission creates the targets and the mode renderer, warm-up runs,

@@ -1,4 +1,4 @@
-"""The MSVC runtime origin check for the native core (P1 risk 4, `Docs/Future_Work/Native_Core_P1_Spike.md`).
+"""The MSVC runtime origin check for the native core (P1 risk 4, `Docs/Historical_Work/Native_Core_P1_Spike.md`).
 
 The module is compiled on GitHub's runner with that image's MSVC, but it runs in a process whose C++ runtime DLLs were
 loaded by others before it: ``msvcp140.dll`` is shiboken6's (PySide6's) copy, older than the compiler (P1 measured

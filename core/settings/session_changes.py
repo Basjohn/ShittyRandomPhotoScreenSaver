@@ -2,10 +2,10 @@
 
 The Dashboard keeps its display runtime alive while Settings is open (``engine/settings_session.py``). At close the
 runtime is rebuilt only if a key changed that something outside the Settings window reads. The ``ui`` bucket is
-dialog state (the remembered tab, the window geometry, bucket open/closed states, the Settings theme and borders): per
-``Docs/Future_Work/Live_Settings_L0_Impact_Map.md`` it is read by the Settings dialog, the Studio and onboarding only,
-and a search of ``engine``, ``rendering`` and ``widgets`` finds no runtime reader. A new bucket enters this list only
-with the same evidence; every other key counts, so an unknown key can only cause a rebuild, never skip one.
+dialog state (the remembered tab, the window geometry, bucket open/closed states, the Settings theme and borders): it
+is read by the Settings dialog, the Studio and onboarding only, and a search of ``engine``, ``rendering`` and
+``widgets`` finds no runtime reader (two diagnostics record it). A new bucket enters this list only with the same
+evidence; every other key counts, so an unknown key can only cause a rebuild, never skip one.
 """
 from __future__ import annotations
 

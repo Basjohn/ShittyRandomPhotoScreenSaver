@@ -2,6 +2,16 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for Studio controls and mode configuration (step 9). Two items are open: extending Trace Calm to
+Oscilloscope Phase, which is currently excluded, and deciding one model for the two Studio camera-saving buttons, Keep
+View and Save Camera, then checking every orbiting mode's round trip.
+
+## Index
+
+- [Step 9. Studio controls and mode configuration](#step-9-studio-controls-and-mode-configuration)
+
 ### Step 9. Studio controls and mode configuration
 
 **Open work**

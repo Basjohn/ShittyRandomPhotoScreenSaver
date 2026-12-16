@@ -2,6 +2,20 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for Bubble's open reviews and side defects. Bubble's drift, motion, ambient, direction and
+occlusion rules are accepted and not reopened; its performance work lives in the native Bubble GPU optimisation box
+elsewhere. Open here are a slow in-process fallback side defect under CPU load, the R-170 lead review on rendered WebPs,
+a compounding collision-cap side defect that needs an operator decision, and the particle glow review.
+
+## Index
+
+- [8. Accepted Bubble: open reviews and side defect](#8-accepted-bubble-open-reviews-and-side-defect)
+  - [R-170 lead review](#r-170-lead-review)
+  - [Side defect (found during R-170, not fixed)](#side-defect-found-during-r-170-not-fixed)
+  - [Particle glow (awaiting the lead's review)](#particle-glow-awaiting-the-leads-review)
+
 ## 8. Accepted Bubble: open reviews and side defect
 
 **Context**

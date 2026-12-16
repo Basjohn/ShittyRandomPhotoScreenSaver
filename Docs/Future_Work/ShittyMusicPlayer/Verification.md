@@ -1,5 +1,28 @@
 # Cross-phase proof and M9 release
 
+## Summary
+
+The deferred cross-phase proof chapter and M9 release gate for SMP. It sets the dormancy, lifecycle and performance
+rules for every milestone, lists risks, a planned test and verification matrix whose names are proposals, the handoff
+required after each milestone, decisions that stay evidence-gated and explicit non-goals. A planned harness is never
+evidence of a pass.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+  - [0A.5 Dormancy: nothing costs anything when SMP is off](#0a5-dormancy-nothing-costs-anything-when-smp-is-off)
+  - [0A.6 Lifecycle contracts](#0a6-lifecycle-contracts)
+  - [0A.7 Performance budgets](#0a7-performance-budgets)
+  - [0A.8 Risks](#0a8-risks)
+- [11. Automated test/verification matrix (names below are
+  PLANNED)](#11-automated-testverification-matrix-names-below-are-planned)
+- [12. Change-acceptance discipline and deferred risks](#12-change-acceptance-discipline-and-deferred-risks)
+  - [Required implementation handoff after each milestone](#required-implementation-handoff-after-each-milestone)
+  - [Decisions that must stay evidence-gated](#decisions-that-must-stay-evidence-gated)
+  - [Explicit non-goals](#explicit-non-goals)
+
+## Scope and status
+
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · Deferred
 
 Use the affected rows at each checkpoint. [M0](Reentry.md) identifies existing test entry points.

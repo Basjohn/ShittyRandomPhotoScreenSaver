@@ -1,5 +1,18 @@
 # N6.6 · Procedural lightning and local light
 
+## Summary
+
+A parked checklist for procedural lightning and local light. No consumer is admitted, and the need for both bolt
+geometry and light must be established before scheduling. The Violet Storm example for Neon Lake is illustrative only
+and creates no lightning path.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Violet Storm · parked example](#violet-storm--parked-example)
+
+## Scope and status
+
 [Violet Storm concept, illustrative only](Mockups.md#violet-storm)
 
 **Parked.** No admitted consumer. Establish the need for both bolt geometry and light before scheduling.

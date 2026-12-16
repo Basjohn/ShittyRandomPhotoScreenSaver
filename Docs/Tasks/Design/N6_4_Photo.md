@@ -1,5 +1,17 @@
 # N6.4 · Photo-textured shells and planes
 
+## Summary
+
+A parked checklist for photo-textured shells and planes. No consumer is admitted, so nothing is built until a named
+photo-driven transition or mode asks for it. At admission it would specify the photo requirements, prove a plane then
+the shell, and measure storage and upload cost.
+
+## Index
+
+- [Checks](#checks)
+
+## Checks
+
 **Parked.** No admitted consumer. Revisit only for a named photo-driven transition or mode under the
 [primitive catalogue](../../Reference/Primitives.md). Do not build an unused path.
 

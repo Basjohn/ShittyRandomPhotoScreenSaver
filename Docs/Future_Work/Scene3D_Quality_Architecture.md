@@ -1,5 +1,64 @@
 # Scene3D Quality Architecture and Granular Controls
 
+## Summary
+
+The admitted design for 3D Quality: keep the inherited tier from General down to each mode, and add a typed
+quality-feature registry with descriptor-driven controls instead of growing the existing detail struct. It defines the
+resolution order, the VRS and Render Method contracts (native MSAA first, no frame generation), the Settings UX, an
+implementation order Q0 to Q5, tests and non-goals. The plan owns the live sequencing.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Why this exists](#1-why-this-exists)
+- [2. Product contract](#2-product-contract)
+  - [2.1 Keep the inherited tier](#21-keep-the-inherited-tier)
+  - [2.2 Granular controls appear only where they matter](#22-granular-controls-appear-only-where-they-matter)
+  - [2.3 Quality implementation mechanisms are not automatically user
+    controls](#23-quality-implementation-mechanisms-are-not-automatically-user-controls)
+  - [2.4 Presentation quality is not authored art](#24-presentation-quality-is-not-authored-art)
+- [3. Target architecture: tier authority + quality-feature
+  registry](#3-target-architecture-tier-authority--quality-feature-registry)
+  - [3.1 Tier authority remains narrow](#31-tier-authority-remains-narrow)
+  - [3.2 New quality-feature registry](#32-new-quality-feature-registry)
+  - [3.3 Mode descriptors own membership](#33-mode-descriptors-own-membership)
+  - [3.4 Do not replace one god struct with another](#34-do-not-replace-one-god-struct-with-another)
+  - [3.5 Persistence](#35-persistence)
+- [4. Resolution order](#4-resolution-order)
+- [5. VRS user-facing contract](#5-vrs-user-facing-contract)
+  - [5.1 Choices](#51-choices)
+  - [5.2 Initial Auto policy](#52-initial-auto-policy)
+  - [5.3 UI status examples](#53-ui-status-examples)
+- [6. Render Method: one mutually exclusive reconstruction/AA
+  path](#6-render-method-one-mutually-exclusive-reconstructionaa-path)
+  - [6.1 Native MSAA is the first implementation](#61-native-msaa-is-the-first-implementation)
+  - [6.2 Reconstruction owns anti-aliasing for that path](#62-reconstruction-owns-anti-aliasing-for-that-path)
+  - [6.3 VRS interaction is admitted per combination](#63-vrs-interaction-is-admitted-per-combination)
+  - [6.4 Frame Generation is not part of 3D Quality](#64-frame-generation-is-not-part-of-3d-quality)
+- [7. Other granular features: admit only with a real
+  consumer](#7-other-granular-features-admit-only-with-a-real-consumer)
+- [8. Settings → 3D Quality target UX](#8-settings--3d-quality-target-ux)
+  - [General](#general)
+  - [3D Transitions](#3d-transitions)
+  - [3D Visualizers](#3d-visualizers)
+- [9. Implementation order: do the god-struct avoidance
+  first](#9-implementation-order-do-the-god-struct-avoidance-first)
+  - [Q0 — inventory and freeze current behaviour](#q0--inventory-and-freeze-current-behaviour)
+  - [Q1 — split tier policy from feature policy](#q1--split-tier-policy-from-feature-policy)
+  - [Q2 — descriptor-driven 3D Quality UI](#q2--descriptor-driven-3d-quality-ui)
+  - [Q3 — Render Method foundation, Native/MSAA first](#q3--render-method-foundation-nativemsaa-first)
+  - [Q4 — VRS product admission](#q4--vrs-product-admission)
+  - [Q5 — reconstruction providers and later quality features](#q5--reconstruction-providers-and-later-quality-features)
+- [10. Tests and negative controls](#10-tests-and-negative-controls)
+  - [Tier / resolution](#tier--resolution)
+  - [Feature registry](#feature-registry)
+  - [Settings UI](#settings-ui)
+  - [Runtime / ownership](#runtime--ownership)
+  - [VRS-specific](#vrs-specific)
+- [11. Non-goals](#11-non-goals)
+
+## Scope and status
+
 **Status:** admitted design / implementation work, operator 4 Dec 2026.  
 **Live sequencing:** `Current_Plan.md` 8.10.  
 **Vulkan/VRS measurement contract:** `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6.  

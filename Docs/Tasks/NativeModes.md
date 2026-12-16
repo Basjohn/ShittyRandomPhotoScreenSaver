@@ -2,6 +2,22 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for the native mode, background and post-flip defects: mode residuals for Oscilloscope, Bubble,
+Extruded Bubble, Neon Lake, and Extruded Spectrum and Sphere, then the background track (a pre-flip comparison pack,
+hitch rows and particle gaps), then the residuals of the Studio, release media and capture path after the flip. Bubble's
+parity is accepted and its late-frame tail is a post-port optimisation item. The boxes own the status.
+
+## Index
+
+- [N5, modes track (one High slot; each box is one port under the port
+  rule)](#n5-modes-track-one-high-slot-each-box-is-one-port-under-the-port-rule)
+- [N5, background track (one High slot; transitions grouped by what they share; needs are
+  in…](#n5-background-track-one-high-slot-transitions-grouped-by-what-they-share-needs-are-in-the-matrix-section-2)
+- [NF residuals (the flip is done, operator 29 Nov; these are needed fixes, section 1's
+  step…](#nf-residuals-the-flip-is-done-operator-29-nov-these-are-needed-fixes-section-1s-step-6-slot)
+
 #### N5, modes track (one High slot; each box is one port under the port rule)
 
 **Context**

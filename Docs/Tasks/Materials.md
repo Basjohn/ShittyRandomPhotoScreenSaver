@@ -2,6 +2,25 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for material density, borders and corners. It covers a mode switch with no known cause (waiting
+for logs), the Studio legibility follow-up, the material-aware widget border (1.7b, whose source candidate still needs
+its compiled shader baked and operator validation), and the unsolved clipping of Settings' native Accent material at
+rounded corners, where no candidate code ships.
+
+## Index
+
+- [1A. Fullscreen, Rotate, material and corner items (1.0 to
+  1.9)](#1a-fullscreen-rotate-material-and-corner-items-10-to-19)
+  - [1.1 Mode switch with no direct cause (Awaiting Logs)](#11-mode-switch-with-no-direct-cause-awaiting-logs)
+  - [1.7a Studio legibility follow-up](#17a-studio-legibility-follow-up)
+  - [1.7 Material density (separate reversible slice)](#17-material-density-separate-reversible-slice)
+  - [1.7b Material-aware widget border (near-term, independent material slice; 10
+    Nov)](#17b-material-aware-widget-border-near-term-independent-material-slice-10-nov)
+  - [1.9 Settings native corner clipping (next step is 1B.9: the operator's +2 px
+    border…](#19-settings-native-corner-clipping-next-step-is-1b9-the-operators-2-px-border-allowance)
+
 ## 1A. Fullscreen, Rotate, material and corner items (1.0 to 1.9)
 
 ### 1.1 Mode switch with no direct cause (Awaiting Logs)

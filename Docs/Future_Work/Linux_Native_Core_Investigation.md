@@ -1,5 +1,57 @@
 # Linux native-core compatibility investigation
 
+## Summary
+
+The evidence and history record for the native Linux port, which closed on 4 Dec for the environment available: both
+products built, installed and ran through the packaged native route in Debian WSL2 with software Vulkan. It collects
+source audits, build and ELF checks, transport and device-loss proofs, DEB and AppImage acceptance and receipts. It is
+not evidence of physical Linux GPU, desktop or audio behaviour; residual items live in the Linux plan.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Closeout (4 Dec 2026)](#closeout-4-dec-2026)
+- [Accepted build and bounded runtime milestone (2 Dec 2026)](#accepted-build-and-bounded-runtime-milestone-2-dec-2026)
+- [Per-user installer upgrade rollback (3 Dec 2026)](#per-user-installer-upgrade-rollback-3-dec-2026)
+- [Frozen product integration boundary (3 Dec 2026)](#frozen-product-integration-boundary-3-dec-2026)
+- [Starting evidence (2 Dec 2026, source 1e669d5e0)](#starting-evidence-2-dec-2026-source-1e669d5e0)
+  - [Worker-proof prerequisites found on 3 Dec](#worker-proof-prerequisites-found-on-3-dec)
+- [Source coupling audit](#source-coupling-audit)
+- [Vulkan single-queue loss proof (2 Dec 2026)](#vulkan-single-queue-loss-proof-2-dec-2026)
+- [Linux shader-tool layout (2 Dec 2026)](#linux-shader-tool-layout-2-dec-2026)
+- [Packet-reader lifetime receipt correction (2 Dec 2026)](#packet-reader-lifetime-receipt-correction-2-dec-2026)
+- [First bounded source slice](#first-bounded-source-slice)
+- [Environment bootstrap acceptance](#environment-bootstrap-acceptance)
+- [Linux SDK / presentation evidence limits](#linux-sdk--presentation-evidence-limits)
+- [First transport source checkpoint](#first-transport-source-checkpoint)
+- [Admitted platform services slice](#admitted-platform-services-slice)
+- [Actual Linux Python transport proof](#actual-linux-python-transport-proof)
+- [Admitted ELF preflight foundation](#admitted-elf-preflight-foundation)
+- [Build dependency inventory input](#build-dependency-inventory-input)
+- [Admitted pre-import dependency validation](#admitted-pre-import-dependency-validation)
+- [Admitted Linux Vulkan implementation](#admitted-linux-vulkan-implementation)
+- [Next loader/build integration boundary](#next-loaderbuild-integration-boundary)
+- [Dashboard install identity correction](#dashboard-install-identity-correction)
+  - [Linux remote artifact gate foundation (2 Dec)](#linux-remote-artifact-gate-foundation-2-dec)
+  - [Linux selected-API refusal and owner lifetime (2 Dec)](#linux-selected-api-refusal-and-owner-lifetime-2-dec)
+  - [Ubuntu native workflow and exact run identity (2 Dec)](#ubuntu-native-workflow-and-exact-run-identity-2-dec)
+- [Service capability and PyOpenGL inventory (3 Dec 2026)](#service-capability-and-pyopengl-inventory-3-dec-2026)
+- [Product-route proof admission correction (3 Dec 2026)](#product-route-proof-admission-correction-3-dec-2026)
+- [Immutable package deployment boundary (3 Dec 2026)](#immutable-package-deployment-boundary-3-dec-2026)
+- [Linux Spotify integration (3 Dec)](#linux-spotify-integration-3-dec)
+- [QtMultimedia runtime dependency (3 Dec)](#qtmultimedia-runtime-dependency-3-dec)
+- [Selected 3D Spotify captures and capture preparation (3
+  Dec)](#selected-3d-spotify-captures-and-capture-preparation-3-dec)
+- [Spectrum curved outline correction (3 Dec)](#spectrum-curved-outline-correction-3-dec)
+- [Selected heavy-mode capture boundary (3 Dec)](#selected-heavy-mode-capture-boundary-3-dec)
+- [DEB dependency receipt boundary (3 Dec)](#deb-dependency-receipt-boundary-3-dec)
+- [Actual DEB acceptance slice (3 Dec)](#actual-deb-acceptance-slice-3-dec)
+- [AppImage format boundary (3 Dec)](#appimage-format-boundary-3-dec)
+  - [Second-monitor Wayland startup: reproduced and source-corrected (3
+    Dec)](#second-monitor-wayland-startup-reproduced-and-source-corrected-3-dec)
+
+## Scope and status
+
 `Linux_Plan.md` owns residual Linux follow-up; `Current_Plan.md` owns global priority. This document is the
 evidence/history owner for the native Linux port and its limits. Windows continuity and platform isolation follow
 the Linux compatibility guardrail.

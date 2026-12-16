@@ -1,5 +1,31 @@
 # Live Settings without global display teardown | cross-profile implementation plan
 
+## Summary
+
+The target design for changing settings while the displays keep running, for the screensaver, the Dashboard and later
+the music player. Its stages are built for the first two, and Settings' exit became a gentle partial rebuild instead of
+the resume described here. It stays because the deferred player chapters build on it; where it differs from Contracts or
+Spec, those win.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Outcome, priority and non-negotiables](#1-outcome-priority-and-non-negotiables)
+- [2. Existing code and proof the architect MUST read first](#2-existing-code-and-proof-the-architect-must-read-first)
+- [3. Architecture: one explicit SettingsSession and owner-classified change
+  plan](#3-architecture-one-explicit-settingssession-and-owner-classified-change-plan)
+- [4. Dormancy, Visualizer, Media and source rules](#4-dormancy-visualizer-media-and-source-rules)
+- [4A. The frozen heap and garbage collection (operator, 30 Nov: "how will live
+  settings…](#4a-the-frozen-heap-and-garbage-collection-operator-30-nov-how-will-live-settings-change-frozen-gc)
+- [5. Secure desktop / Winlogon / screensaver admission](#5-secure-desktop--winlogon--screensaver-admission)
+- [6. Staged implementation, measurable gates and backout](#6-staged-implementation-measurable-gates-and-backout)
+- [6A. AUTOMATED acceptance gates (do not create routine operator
+  checks)](#6a-automated-acceptance-gates-do-not-create-routine-operator-checks)
+- [7. Negative controls and failure criteria](#7-negative-controls-and-failure-criteria)
+- [8. Scope exclusions and unmodified commitments](#8-scope-exclusions-and-unmodified-commitments)
+
+## Scope and status
+
 **Superseded for the close (operator, 6 Dec):** Settings exit is a gentle partial rebuild that reinitializes everything
 but the compositor with a fade-in (no warm Visualizer resume); live edits while open stay teardown-free and the full
 teardown is only the critical fallback. Where this document says a close keeps the generation's owners, read

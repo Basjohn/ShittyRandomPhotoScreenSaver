@@ -2,6 +2,22 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for finishing the material work (light themes still nearly opaque in the saver, fullscreen Now
+Playing fills), then the M4 Unified Appearance Theme, then Theme Studio. M4 folds the separate Settings and Widget
+themes into one typed, versioned theme with separate Settings and Widget projections, and carries bordered/borderless
+theme semantics and the Style Overrides move. Theme Studio is delivered only after M4 meets its requirements. The boxes
+below own the status.
+
+## Index
+
+- [1B.8 Light themes are practically opaque in the saver (M3 waits behind the native
+  core)](#1b8-light-themes-are-practically-opaque-in-the-saver-m3-waits-behind-the-native-core)
+  - [Material track](#material-track)
+  - [M4 Unified Appearance Theme](#m4-unified-appearance-theme)
+  - [Theme Studio](#theme-studio)
+
 ### 1B.8 Light themes are practically opaque in the saver (M3 waits behind the native core)
 
 #### Material track

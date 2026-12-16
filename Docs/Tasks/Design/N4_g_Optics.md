@@ -1,5 +1,18 @@
 # N4.g · Sphere impostors, optics and underwater light
 
+## Summary
+
+The checklist for Extruded Bubble's sphere impostors, optics and underwater light, shared by the frost and lantern work.
+It maps shell-local terms across shell variants, probes single and overlapping spheres with negative controls, and
+measures cost per effect. It also carries the Glass Choir proof-preset composition.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Glass Choir · upper right](#glass-choir--upper-right)
+
+## Scope and status
+
 [Glass Choir concept](Mockups.md#extruded-bubble-studies) · [Abyssal Lanterns](Mockups.md#abyssal-lanterns)
 
 EB's shell draws already run through `rendering/native/extruded_bubble_program.py`. Follow

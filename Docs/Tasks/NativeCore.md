@@ -2,15 +2,40 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The temporary checklist for the native core (item 8b): one C++ core for everything drawn, Vulkan by default and OpenGL
+selectable. Its context lists the decisions and records, and its standing rules say the native module is built only by
+the GitHub workflow. The open work is the remainders of the worker, N0 decisions and proofs, N1 portable shaders, N2 and
+N2b, and the N3 3D substrate (capture cost, trigger handling, lifetime and device loss). Section 1's Order is the only
+global order.
+
+## Index
+
+- [Item 8b. The native core: one C++ core for everything we draw; Vulkan the default,
+  OpenGL…](#item-8b-the-native-core-one-c-core-for-everything-we-draw-vulkan-the-default-opengl-selectable)
+  - [Standing rules of this item (not boxes)](#standing-rules-of-this-item-not-boxes)
+  - [P2 remainders (the worker is the default; none of these holds N0 to N2
+    open)](#p2-remainders-the-worker-is-the-default-none-of-these-holds-n0-to-n2-open)
+  - [N0. Decisions, contracts and proofs (design and harness only; can start
+    now)](#n0-decisions-contracts-and-proofs-design-and-harness-only-can-start-now)
+  - [N1. Every shader portable, in the existing OpenGL renderer (no C++; can start
+    now)](#n1-every-shader-portable-in-the-existing-opengl-renderer-no-c-can-start-now)
+  - [N2. The substrate's 2D half and Spectrum (C++; `native/spike_p1` stays evidence, never
+    a…](#n2-the-substrates-2d-half-and-spectrum-c-nativespike_p1-stays-evidence-never-a-shipped-renderer)
+  - [N2b. The background layer, natively, and the first full
+    rehearsal](#n2b-the-background-layer-natively-and-the-first-full-rehearsal)
+  - [N3. The 3D substrate core (C++; harness scenes, no mode
+    yet)](#n3-the-3d-substrate-core-c-harness-scenes-no-mode-yet)
+
 ### Item 8b. The native core: one C++ core for everything we draw; Vulkan the default, OpenGL selectable
 
 **Context**
 
 - Decisions with their reasons: `Docs/Future_Work/Native_Core_P3_Decisions.md` (D1 to D11 decided) and
   `Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md` (its 12 Nov addendum says what is superseded).
-- Records: P1 `Native_Core_P1_Spike.md`; P2 `Native_Core_P2_Engine_Design.md`,
-  `Native_Core_P2_Closeout_and_P3_Entry_2026-11-09.md` (the P2 audit records were deleted 11 Dec 2026; in git history);
-  attribution baseline `tools/baselines/overhead/2026-11-11_4658981b.json`.
+- Records: P1 `Docs/Historical_Work/Native_Core_P1_Spike.md`; P2 `Docs/Future_Work/Native_Core_P2_Engine_Design.md` (its
+  audits and closeout are in git history); attribution baseline `tools/baselines/overhead/2026-11-11_4658981b.json`.
 - Research outside the repository: `D:\Temp\Scratch\SRPSS\research\20261112\native_core_capability_matrix.md` (which
   mode uses what) and `native_core_qrhi_gaps_and_conventions.md` (every OpenGL dependency with its routes; the
   conventions).
@@ -207,7 +232,12 @@
   audit rerun on it. On a lost device the Vulkan backend's `VK_EXT_device_fault` detail (vendor fault codes and
   addresses, Qt 6.12) is logged once, so a lost device on a user's machine is diagnosable. The pipeline cache,
   device-loss and release-timing designs are built (research N3 sections 10 to 12; R-268 for the `qqpc_vulkan` file).
-  Open from checkpoint audit 11 (`Docs/Future_Work/Checkpoint_Audits_Nov21.md`):
+  Open from checkpoint audits 11 and 12 (`git show 5aef6ee6d:Docs/Future_Work/Checkpoint_Audits_Nov21.md`):
+  - [ ] Audit 12, small and none failing today: no hardware round covers a resize or a device loss on a target that
+        clears its depth between runs; that clear and the load prime share one counter, so the depth-prime control
+        cannot tell them apart; a missing `depthClearTarget` falls back to a plain run without a reason
+        (`mode_content.cpp`); a swap that differs only by such a clear rebuilds the whole target. Take them with the
+        next ABI round.
   - [ ] A real loss injection cannot reach: on a really lost device Qt's own renderer rebuild may fail and retry
     without the scene-graph invalidation the replacement listens for, so no replacement is made. Mesh readiness, M1, M2
     and L2 are proved at ABI 50 (`native_core/n3_6/20261129_order2_abi50/`).

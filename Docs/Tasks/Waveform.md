@@ -2,6 +2,33 @@
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
+## Summary
+
+The single live list of Waveform Ribbon failures, proposed corrections and required evidence, awaiting native validation
+or operator judgement. It leads with two side defects (slow streams throwing tall arcs, travel never rebased) and
+reactivity findings that need the operator's word, then covers the recovery baseline, four-ribbon Preset 3, particles,
+strands, floor, atmosphere, camera and the loaded render budget. Tests establish mechanisms, not visual acceptance.
+
+## Index
+
+- [7.1 Waveform Ribbon](#71-waveform-ribbon)
+  - [Operator-selected recovery baseline (3 Nov)](#operator-selected-recovery-baseline-3-nov)
+  - [Four-ribbon maximum and Preset 3 (Awaiting Validation)](#four-ribbon-maximum-and-preset-3-awaiting-validation)
+  - [Particles (candidate)](#particles-candidate)
+  - [Strands: rare, 3-5 seconds TOTAL life](#strands-rare-3-5-seconds-total-life)
+  - [Colour, floor and mist (candidates; awaiting the lead's
+    review)](#colour-floor-and-mist-candidates-awaiting-the-leads-review)
+  - [Floor Give](#floor-give)
+  - [Pulse Rim](#pulse-rim)
+  - [Travel Direction](#travel-direction)
+  - [Idle and first-play blackout](#idle-and-first-play-blackout)
+  - [Grounded camera, near-flat tilt and infinite view](#grounded-camera-near-flat-tilt-and-infinite-view)
+  - [Floor coverage, collision, reflection and viewport
+    changes](#floor-coverage-collision-reflection-and-viewport-changes)
+  - [Unified atmosphere (candidate)](#unified-atmosphere-candidate)
+  - [Live performance and truthful evidence](#live-performance-and-truthful-evidence)
+  - [Loaded render budget](#loaded-render-budget)
+
 ### 7.1 Waveform Ribbon
 
 **Context**

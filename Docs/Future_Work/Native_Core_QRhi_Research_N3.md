@@ -1,5 +1,33 @@
 # QRhi research for N3 (scene targets, meshes and buffers, compute)
 
+## Summary
+
+Research, read from Qt's own QRhi source at the v6.12.0 tag, that answers open questions for N3 (scene targets, meshes
+and buffers, compute, transparency and post-processing, lifetime) and later for the N4 primitives (shadow maps, motion
+blur, reflections, heightfields, shafts, topology). It collects open items in one place and holds lead rulings moved
+from the plan. It is research with no product code.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [N3.1 scene targets](#n31-scene-targets)
+- [N3.2 meshes and buffers](#n32-meshes-and-buffers)
+- [N3.3 compute](#n33-compute)
+- [Round 2](#round-2)
+- [N3.4 transparency and post-processing](#n34-transparency-and-post-processing)
+- [N3.6 lifetime](#n36-lifetime)
+- [Round 3: N4 primitives](#round-3-n4-primitives)
+- [N4.h shadow maps](#n4h-shadow-maps)
+- [N4.i motion blur and trails](#n4i-motion-blur-and-trails)
+- [N4.d planar reflections and probes](#n4d-planar-reflections-and-probes)
+- [N4.e heightfields](#n4e-heightfields)
+- [N4.k light shafts and N4.f fog](#n4k-light-shafts-and-n4f-fog)
+- [Topology, lines and points](#topology-lines-and-points)
+- [Open items in one place](#open-items-in-one-place)
+- [Lead rulings moved from `Current_Plan.md` (12 Dec 2026)](#lead-rulings-moved-from-current_planmd-12-dec-2026)
+
+## Scope and status
+
 Prepared 15 Nov 2026. Research only; no product code. Answers come from Qt's own source at the tag `v6.12.0` (the
 module's Qt), fetched from `code.qt.io/cgit/qt/qtbase.git/plain/src/gui/rhi/<file>?h=v6.12.0`. The local SDK cache
 (`D:\Temp\Scratch\SRPSS\native_spike\qt\include`) and the venv's PySide6 hold only the 6.11.2 headers, no QRhi

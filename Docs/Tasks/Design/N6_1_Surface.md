@@ -1,5 +1,20 @@
 # N6.1 · Dynamic surface field
 
+## Summary
+
+The checklist for a dynamic surface field (step 10): a bounded height and velocity simulation proved against a CPU
+reference before Rainfall Echo is integrated. It then displaces Neon Lake's shared grid, derives normals, and binds
+droplets, crowns and spray to the real water. It reuses the terrain, receiver and population sheets and carries the
+Rainfall Echo composition.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Rainfall Echo](#rainfall-echo)
+- [Rainfall Echo composition](#rainfall-echo-composition)
+
+## Scope and status
+
 [Rainfall Echo concept](Mockups.md#rainfall-echo) · [EB ice reference](Mockups.md#frost-and-ice)
 
 **Step 10.** Prove the field before integrating Rainfall Echo. Reuse [terrain coordinates](N4_e_Terrain.md),

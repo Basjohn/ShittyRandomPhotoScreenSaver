@@ -365,6 +365,17 @@ without the windows and a `post_lifecycle_2s` poisoning line.
       `get_image_worker_usage_snapshot()` both queued behind it. A state lock is held for dictionary work only: anything
       that waits on a child process runs under the per-role lifecycle lock, and a role mid-transition reports "not
       available" instead of blocking its callers (`tests/test_process_supervisor_availability.py`).
+- [ ] **GPU cost across graphics APIs:** compare Vulkan with OpenGL only by `nvidia-smi`'s utilisation at its clock, or
+      by each API against itself. Windows' GPU engine counters (Task Manager, `gpu_busy_pct`, `--process-samples`) read
+      OpenGL at about half of its real GPU time on the RTX 4090 machine, and Vulkan correctly.
+- [ ] **A GPU percentage needs its clock:** the driver lowers the clock on a quiet machine, so the same frame reads 80 %
+      there and far less once other load raises it. Compare milliseconds a frame at a named clock, never bare
+      percentages.
+- [ ] **GPU timestamps are elapsed time, not busy time:** waits inside the queue count, and under another process's GPU
+      load they read about twice too high. They are absolute only on a quiet GPU; otherwise use them to rank parts of
+      one run.
+- [ ] **A hidden run leaves out what Windows spends composing a visible window,** so it makes no claim about a visible
+      one. The measurements behind these four rules: `Docs/Historical_Work/Native_Core_Vulkan_Audit.md`.
 - [ ] **Recreation latency:** stale pre-recreation timestamps can create absurd multi-second latency warnings
       immediately after a runtime rebuild. Fix/reset telemetry epochs before using those warnings as performance
       evidence.

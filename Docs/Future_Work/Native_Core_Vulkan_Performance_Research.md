@@ -1,5 +1,39 @@
 # Native Core and Vulkan: Performance Research (30 Nov 2026)
 
+## Summary
+
+Research on why a fullscreen 4K saver costs GPU time and which per-frame cost levers are known: the Windows present
+model and the RedirectedBlt copy, Qt RHI on Windows, GPU clocks at low load, Vulkan and QRhi traps, and a Vulkan
+opportunity ladder with variable rate shading and subgroup operations. A hard rule bars any change to refresh, vsync,
+the pacer or the 90 Hz cadence. Claims resting on one source are marked unverified and need proof on the real GPU.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [1. Summary](#1-summary)
+- [2. Windows present models](#2-windows-present-models)
+  - [2.1 What the flip model needs (Microsoft)](#21-what-the-flip-model-needs-microsoft)
+  - [2.2 Why Vulkan on NVIDIA shows RedirectedBlt](#22-why-vulkan-on-nvidia-shows-redirectedblt)
+  - [2.3 What else can force composition (check list, all cheap to
+    read)](#23-what-else-can-force-composition-check-list-all-cheap-to-read)
+  - [2.4 Experiments (present path)](#24-experiments-present-path)
+- [3. Qt RHI on Windows](#3-qt-rhi-on-windows)
+- [4. GPU clocks and the low-load penalty](#4-gpu-clocks-and-the-low-load-penalty)
+- [5. Vulkan and QRhi traps mapped to the core](#5-vulkan-and-qrhi-traps-mapped-to-the-core)
+- [6. Vulkan-specific opportunity ladder (operator research promotion, 4 Dec
+  2026)](#6-vulkan-specific-opportunity-ladder-operator-research-promotion-4-dec-2026)
+  - [6.1 Ranked admission](#61-ranked-admission)
+  - [6.2 VRS architecture rule](#62-vrs-architecture-rule)
+  - [6.3 VRS suitability matrix](#63-vrs-suitability-matrix)
+  - [6.4 VRS proof packet](#64-vrs-proof-packet)
+  - [6.5 Subgroup operations: targeted only](#65-subgroup-operations-targeted-only)
+  - [6.6 Attachment liveness / load-store-resolve audit](#66-attachment-liveness--load-store-resolve-audit)
+- [7. Ranked experiments to measure](#7-ranked-experiments-to-measure)
+- [8. Not proposed (timing, or poor value)](#8-not-proposed-timing-or-poor-value)
+- [9. Open caveats](#9-open-caveats)
+
+## Scope and status
+
 Scope: why a fullscreen 4K saver costs 10-25 % GPU, what the present path does, and which cost-per-frame levers are known.
 Grounding: Current_Plan.md 8.0 ("The present", line 167), `rendering/quick/` window and bootstrap, `native/core/src`.
 Nothing was run, opened or built for this document. Web findings are quoted from search summaries and fetched pages; where a

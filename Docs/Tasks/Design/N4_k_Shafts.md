@@ -1,5 +1,18 @@
 # N4.k · One owner for light shafts
 
+## Summary
+
+The checklist for giving light shafts one native owner. Neon Lake and Extruded Bubble each have their own pass, so the
+work is to compare them, factor shared target and filtering declarations one caller at a time, and keep both physical
+source models. It also carries the Blue Vault and Crescent Gap compositions, including the moon-phase shaft source.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [Two light sources](#two-light-sources)
+
+## Scope and status
+
 [Blue Vault concept](Mockups.md#extruded-bubble-studies) · [Crescent Gap](Mockups.md#crescent-gap)
 
 Both modes have native passes. `rendering/native/shockwave_grid_program.py` resolves a scene shaft source

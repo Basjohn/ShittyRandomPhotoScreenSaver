@@ -2,6 +2,21 @@
 
 [Return to the live plan](../../../Current_Plan.md) · [Implementation order](README.md)
 
+## Summary
+
+The list of dedicated proof presets to author as new, editable presets when each capability reaches production, split
+into new and extended effects and conditional extensions that are authored only when consumed. A recolour of a shipped
+preset fails review. A final section sets the acceptance rules for every row, and a row is pruned when accepted.
+
+## Index
+
+- [Scope and status](#scope-and-status)
+- [New and extended effects](#new-and-extended-effects)
+- [Conditional Visualizer extensions](#conditional-visualizer-extensions)
+- [Acceptance per row](#acceptance-per-row)
+
+## Scope and status
+
 Each row is a separate **new, editable preset** to author when its capability reaches production.
 The names are working titles. Where two modes share a primitive, each gets its own treatment.
 Keep the existing mode recognisable while changing composition, camera or distribution, material and
