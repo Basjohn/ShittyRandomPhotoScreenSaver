@@ -1,4 +1,4 @@
-"""A complete Steam artwork miss is asked once, not on every retry (14 Dec log, Soak_Followups 7f item 1).
+"""A complete Steam artwork miss is asked once, not on every retry (14 Dec log).
 
 Achievement Pulse asked for one game's missing portrait (a CDN 404, then a Store lookup without that shape) five times
 in three minutes, once per backoff retry and activation.

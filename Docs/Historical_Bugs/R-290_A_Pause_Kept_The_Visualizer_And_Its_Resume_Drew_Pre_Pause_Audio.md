@@ -1,6 +1,6 @@
 # R-290: A pause kept the Visualizer, and its resume's first frame carried pre-pause audio
 
-Status: [~] 6B-1 built 14 Dec, awaiting acceptance. The first fix (below) landed and was reverted 14 Dec.
+Status: fixed by 6B-1 (14 Dec), closed by the operator 16 Dec. The first fix (below) landed and was reverted 14 Dec.
 
 ## Symptom
 

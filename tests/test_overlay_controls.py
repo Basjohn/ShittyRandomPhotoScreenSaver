@@ -372,7 +372,7 @@ def test_the_lane_is_hosted_above_paused_below_the_menu_with_no_timer():
 
 # ---------------------------------------------------------------------------------------------------- hover Edit glyphs
 #
-# Soak_Followups step 4's side defect: the hover Edit glyphs (close, restore, lock, the transfer arrows, the Visualizer's
+# The hover Edit glyphs (close, restore, lock, the transfer arrows, the Visualizer's
 # Rotate) each open Edit, which is refused while paused or with the displays off, so they fade out there instead of
 # offering a click that does nothing.
 

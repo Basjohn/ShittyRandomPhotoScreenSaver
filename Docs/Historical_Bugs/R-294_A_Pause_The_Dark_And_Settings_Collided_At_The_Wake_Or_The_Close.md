@@ -1,8 +1,8 @@
 # R-294: a pause, dark displays and Settings collided at the wake or the close
 
-Status: [~] fixed in source 16 Dec; hidden tests, and real runs on both displays' full-size windows on a private
-desktop. Open in `Soak_Followups.md` section 8: the MSI's own power button, and a wake from Windows' own display
-timeout.
+Status: fixed 16 Dec and closed by the operator; hidden tests, and real runs on both displays' full-size windows on a
+private desktop. The MSI's own power button and a wake from Windows' own display timeout are Watchlist entries. The work
+and its commits: `Docs/Historical_Work/Pause_Wake_And_Settings_2026-12-16.md`.
 
 ## Symptom
 

@@ -89,6 +89,7 @@ payload.
 | `Docs/Guides/` | maintained authoring/change procedures |
 | `Docs/Reference/` | current lookup/reference material and harness routing |
 | `Docs/Historical_Bugs/` | permanent regression/root-cause/failed-method evidence |
+| `Docs/Historical_Work/` | completed plans with likely follow-ups: what was done and its commits, never current authority |
 | `Docs/Audits/` | dated audit/decision snapshots and design packs; evidence only, never current authority (durable rules move to their owner; a routing row may cite one as the evidence behind a rule, never as the rule) |
 | `Docs/Future_Work/` | deferred concept briefs and packages routed from `Future_Work.md` |
 

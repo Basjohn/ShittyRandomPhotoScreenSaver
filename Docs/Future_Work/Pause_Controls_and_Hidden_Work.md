@@ -132,13 +132,17 @@ read of 11 Dec (file:line); recheck each before you build on it.
      a frame the native core already held through the CPU and back (operator: "The whole grab was a waste of time and
      architecture"), the route close rebuilt every native item at each resume, the retirement hid the card so holding it
      would have needed a card without an owner, the release started a new helper at every Settings exit, and closing the
-     routes freed about 3 MB (run B); the helper and its session are what a pause frees. **A paused Visualizer with
-     nothing on screen draws first** (16 Dec, C2): a rebuild under a pause, the displays' return under one, and a pause
-     that lands during the first 1.3 s fade in. It runs until its first frame is fully shown and, while music plays,
-     carries 1.2 s of analysed sound (the engine fades its reactivity in over the first second; at most 4 s for a silent
-     source), then parks for the reasons it has; a resume before that leaves it running. A window that draws nothing and
-     prepares nothing for 1.5 s (the prepared reveal's own bound) parks it all the same. Built while the displays are
-     off it opens no session and starts no helper.
+     routes freed about 3 MB (run B); the helper and its session are what a pause frees. The native content stays loaded
+     (operator, 16 Dec: dropped). Measured paused against a saver with the Visualizer off: Spectrum and Oscilloscope
+     hold 6 to 17 MB more private memory and no VRAM, the Waveform Ribbon 254 and 152 MB, the four other 3D modes 253 to
+     270 and about 190 MB; but the window's allocator uses 143 MB on Extruded Bubble against 85 MB on Spectrum, so a
+     release could free at most about 58 MB, for a native `held` state and a rebuild of the mode at every resume. **A
+     paused Visualizer with nothing on screen draws first** (16 Dec, C2): a rebuild under a pause, the displays' return
+     under one, and a pause that lands during the first 1.3 s fade in. It runs until its first frame is fully shown and,
+     while music plays, carries 1.2 s of analysed sound (the engine fades its reactivity in over the first second; at
+     most 4 s for a silent source), then parks for the reasons it has; a resume before that leaves it running. A window
+     that draws nothing and prepares nothing for 1.5 s (the prepared reveal's own bound) parks it all the same. Built
+     while the displays are off it opens no session and starts no helper.
    - **Image rotation:** keeps its interval, but every transition becomes the crossfade. The imposed crossfade is
      given a frame only once its blend has moved half an 8-bit level (operator, 14 Dec: "lower their costs without
      making them jarring"; `IMPOSED_CROSSFADE_FRAME_STEP`, carried by the run's request as `frame_step` and gated in
@@ -403,7 +407,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
       14 paused samples): CPU 4.5 to 8.2 %, dedicated VRAM +15 MB, main-process private memory unchanged.
 
 16. **PAUSED moves (burn-in; operator, 13 Dec: "move to a different screen quadrant every 10 minutes or so"; opt-in,
-    operator 14 Dec; landed 14 Dec, the operator's acceptance pending).**
+    operator 14 Dec; landed 14 Dec, closed 16 Dec).**
     - Why: PAUSED and its border sit outside the pixel-shift layer, so a long pause (the soak's 8 h 50 min) held them in
       one place. Pixel Shift is off by default and moves 4 px at most, so tying PAUSED to it would protect nobody.
     - What: every 10 minutes while PAUSED is fully shown, PAUSED's own opacity dips out and back in (the dim stays) and
@@ -430,7 +434,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
       the power-off disarm and the running move it ends, the five-move cycle, the reset, the Float handover, the opt-in,
       the tab row and order); a contact sheet of the spots over the operator's wallpapers
       (`.artifacts/evidence/pause_move/contact_sheet/`).
-17. **Clicking PAUSED resumes (Soak_Followups.md; landed 14 Dec, the operator's acceptance pending).**
+17. **Clicking PAUSED resumes (landed 14 Dec, closed 16 Dec).**
     - What: while a user or `auto_*` reason holds and the Settings session's does not, a left click on the PAUSED box is
       the one manual resume (decision 11), the same as Space, and the cursor over it is a pointing hand. During the
       Settings pause it does nothing. A resume by that click holds the 700 ms pointer guard, as the Pause glyph's does:
@@ -472,7 +476,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
       that is no shortcut, a click and a move. `rendering/runtime_input.py` (`note_display_power`, from the engine's
       edge; `waking_input`).
 
-18. **Idle counts activity anywhere on the PC (Soak_Followups.md; landed 14 Dec, the operator's acceptance pending).**
+18. **Idle counts activity anywhere on the PC (landed 14 Dec, closed 16 Dec).**
     - Why: the idle clock saw only movement over the saver's own windows, so a person working on another display, or
       playing with a controller, was idle to SRPSS.
     - What: at the idle deadline (decision 9), and only then, the platform says how long the user has been idle
@@ -491,8 +495,8 @@ frame-time jitter never flips it. The frames between return at once. A working t
       the Windows probe itself (a held display reads as active) and the static guard.
 
 
-19. **Display loss: selected displays only, a grace for a power-on, and the same display's return (Soak_Followups.md;
-    the return is the operator's, 13 Dec; landed 14 Dec, the operator's acceptance pending).**
+19. **Display loss: selected displays only, a grace for a power-on, and the same display's return (the return is the
+    operator's, 13 Dec; landed 14 Dec, closed 16 Dec).**
     - Why: the soak's display losses were the TV's power-on handshake (a removal and return 3-6 s apart) and an
       unselected monitor's power-off (the MSI at 05:12, which paused the TV for 8 h 50 min).
     - Which displays: only one SRPSS is shown on, matched by the stable screen key the CUSTOM layout binds to
@@ -556,7 +560,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
   - the Visualizer owner's park reasons (`VisualizerHostBinding.apply_paused`; an owner built while paused has its
     reasons before it starts, and parks at its first fully shown frame, `_park_frame_owed`; built while a Settings
     session holds the only pause it starts parked): `settings_session` for the Settings session's pause, `paused` for
-    every other reason. 6B-1, built 14 Dec and awaiting acceptance (`visualizer_park.py`,
+    every other reason. 6B-1, built 14 Dec and closed 16 Dec (`visualizer_park.py`,
     `SESSION_ENDING_PARK_REASONS`):
     - `paused` and `display_power` end the session. The first of them (`_end_session_for_park`) keeps the newest frame
       on screen, frozen (also under a warm park: the Settings session's frame stays shown; nothing while the displays

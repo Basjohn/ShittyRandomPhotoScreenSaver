@@ -1,7 +1,7 @@
 # R-291: Settings over a Diagnostic build, or on a secure desktop, showed black instead of PAUSED
 
-Status: [~] fixed in source 16 Dec, proven on a private desktop; a frozen build on the real locked desktop is a
-Watchlist entry.
+Status: fixed 16 Dec and closed by the operator, proven on a private desktop; the real locked desktop is a Watchlist
+entry.
 
 ## Symptom
 

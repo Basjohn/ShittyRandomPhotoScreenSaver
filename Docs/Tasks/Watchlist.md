@@ -241,14 +241,24 @@
   screen 0) is covered by tests only. Notice: the MSI off leaves the TV's saver untouched, with `Monitor change left the
   running displays alone` in the log. Its return still rebuilds when Windows puts it where the TV was (R-79's rule).
 
+#### A wake from Windows' own display timeout
+
+- Let Windows turn the displays off by itself with AUTO-PAUSE's idle trigger due, then wake them with the mouse: no
+  PAUSED should show (C9, R-294). Reopen if it does; the `[PAUSE]` and `[DISPLAY_POWER]` lines say in which order.
+
+#### Feeds refreshed twice after a layout load (seen once, 14 Dec)
+
+- Three anime feeds refreshed twice, 27 s apart, after a layout slot load dropped a refresh that had waited behind
+  Gmail's (`logs/evidence_chest/logse3bf67a3ac.zip`; trigger unknown). Reopen if the `[FEEDS] Refresh` lines name one
+  source twice inside its interval without a manual refresh.
+
 #### The saver on Winlogon's own desktop (what the private desktop cannot reach)
 
 - The harness reaches a desktop that is not the user's (`d1_run.py --private-desktop`), but not the lock, the unlock,
-  real input or Windows ending a secure saver at the unlock. After section 8 of `Soak_Followups.md` lands in a
-  frozen Diagnostic build, notice on the locked desktop: a display switched off and on returns to the saver, never to a
-  black screen with a cursor; Settings opens over PAUSED; the input that wakes the displays does nothing else. If one
-  fails, keep the whole log folder: the `[STARTUP]` line names the desktop and the `[LIFECYCLE_BARRIER]
-  timeout` line what the rebuild waited for.
+  real input or Windows ending a secure saver at the unlock. In the operator's next frozen build, notice on the locked
+  desktop: a display switched off and on returns to the saver, never to a black screen with a cursor; Settings opens
+  over PAUSED; the input that wakes the displays does nothing else. If one fails, keep the whole log folder: the
+  `[STARTUP]` line names the desktop and the `[LIFECYCLE_BARRIER] timeout` line what the rebuild waited for.
 
 #### Installed builds as an ordinary Windows user (no such account or fresh install exists to test on)
 

@@ -1,4 +1,4 @@
-"""Gmail's cache stays fresh through an unchanged fetch (14 Dec log, Soak_Followups 7f item 1).
+"""Gmail's cache stays fresh through an unchanged fetch (14 Dec log).
 
 Gmail dates its cache by the file's modified time. An unchanged fetch skipped the write, so the time never moved: the
 cache read 28 h old at every activation and each resume fetched again (11 fetches in 19 minutes, none due).

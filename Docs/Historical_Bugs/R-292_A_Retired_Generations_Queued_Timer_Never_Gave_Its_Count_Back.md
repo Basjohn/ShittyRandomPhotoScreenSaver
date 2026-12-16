@@ -1,7 +1,7 @@
 # R-292: A retired generation's queued timer never gave its count back, and the saver ended on black
 
-Status: [~] fixed in source 16 Dec, proven by tests and one real display loss on private desktops; a frozen build on the
-real locked desktop is a Watchlist entry.
+Status: fixed 16 Dec and closed by the operator, proven by tests and one real display loss on private desktops; the real
+locked desktop is a Watchlist entry.
 
 ## Symptom
 

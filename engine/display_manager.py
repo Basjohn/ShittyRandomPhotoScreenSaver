@@ -4006,7 +4006,7 @@ class DisplayManager(QObject):
 
     def _paused_click_resumes(self) -> bool:
         """Clicking PAUSED resumes while a user or AUTO-PAUSE reason holds and the Settings session's does not (the
-        session's pause is never resumed by hand; Soak_Followups.md, "Clicking PAUSED resumes")."""
+        session's pause is never resumed by hand; Pause_Controls_and_Hidden_Work.md, decision 17)."""
         reasons = self._pause_state.reasons
         return (not self._retired and PAUSE_SETTINGS_SESSION not in reasons
                 and any(reason in reasons for reason in MANUAL_RESUME_REASONS))
@@ -4097,8 +4097,8 @@ class DisplayManager(QObject):
                 logger.debug("[PAUSE] Overlay glyph hold failed screen=%s", unit.screen_index, exc_info=True)
 
     def _project_hover_edit_held(self) -> None:
-        """Edit refused (paused, or the displays off) fades the hover Edit glyphs out on every display (Soak_Followups
-        step 4's side defect: each opens Edit, so a click there did nothing). Each controller writes only a change."""
+        """Edit refused (paused, or the displays off) fades the hover Edit glyphs out on every display (each
+        opens Edit, so a click there did nothing). Each controller writes only a change."""
         held = self._layout_edit_refused()
         for unit in self._live_quick_units():
             try:

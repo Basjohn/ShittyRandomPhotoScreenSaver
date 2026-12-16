@@ -49,7 +49,7 @@ The one-way bridge is `core/settings/resample_filter_input_compat.py`.
   no memory. The workers' 256 MB was never chosen: no commit set a limit there, and they inherited Qt's default when
   decoding moved to them, which brought that same failure back. No bug record credits either ceiling with preventing
   anything. The operator's second soak (14 Dec) held about 370 MB more main-process private memory while paused than the
-  first; that was the Visualizer's drawn frame, not the cap (`Soak_Followups.md`, section 7).
+  first; that was the Visualizer's drawn frame, not the cap.
 - **Only an oversized JPEG decodes reduced.** A source that fits the cap decodes whole, as before. Reducing every
   large JPEG that still covers its display was measured and rejected (13 Dec, the six library JPEGs a 4K fill could
   halve): the default Smooth path kept 0.50-1.03 of the whole decode's sharpness (Laplacian variance), Lanczos

@@ -12,7 +12,7 @@
 **Checklist**
 
 - [~] **Overlay control glyphs (operator, 11 Dec; design `Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decisions
-      6-8).** Built 14 Dec under `Soak_Followups.md` step 7c: Pause (Resume while paused), Settings and Exit top right
+      6-8).** Built 14 Dec: Pause (Resume while paused), Settings and Exit top right
   with tooltips, the role `overlay.control.glyph` (the button role comes with M4). Minimize is parked, built but not
   drawn, deferred until SMP needs it (`Docs/Future_Work/Minimize_Options.md`). Left: background-aware colour, last and
   optional (decision 8: once per image on the decode path; omitted if it costs anything recurring).

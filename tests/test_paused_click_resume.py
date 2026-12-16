@@ -1,4 +1,4 @@
-"""Clicking PAUSED resumes (``Soak_Followups.md``, "Clicking PAUSED resumes"): the PAUSED box takes a left click
+"""Clicking PAUSED resumes (``Pause_Controls_and_Hidden_Work.md``, decision 17): the PAUSED box takes a left click
 while a user or AUTO-PAUSE reason holds and the Settings session's does not, and only where clicks reach the scene at
 all (interaction mode or Ctrl, the widgets' own gate). The click is the one manual resume, like Space, and goes no
 further. Driven on the real manager; the click goes through a display's own window (never shown)."""
