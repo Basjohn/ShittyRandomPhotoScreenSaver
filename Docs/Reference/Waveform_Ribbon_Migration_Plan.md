@@ -515,6 +515,8 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
   is not drawn.
 - **Before it:** `b94282876` (operator: "so if beads has any problems it can be reverted or checked against its older
   version"); every Bead commit says "Waveform's Bead" in its title.
+- **Evidence:** `visualizers/waveform_ribbon/bead/20261216_showcase` (a clip on recorded music, rendered by
+  `tools/release_media.py`), `display/d1_run/20261216_bead_settings` (the saver and Settings on a private desktop).
 - **Cost** (RTX at 2.8 GHz, recorded music, 16 Dec): on costs 0.04 ms of GPU time a frame at card size and at 4K on
   Vulkan, the same for one bead as for 52; a logical tick of 1.5 ms gains 0.35 ms for one ribbon and 0.9 ms for four,
   whatever the echo count. Off draws nothing and is pixel-identical to the version before it (`b94282876`).

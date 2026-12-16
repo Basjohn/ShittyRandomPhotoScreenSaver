@@ -51,5 +51,3 @@ release-media side defect for Waveform Ribbon showcases is also listed.
 - [ ] Faint surface ripples at the top.
 - [ ] Side defect: the near (defocus) layer stair-steps the rim of a large near shell on some frames (seen with Lit
   Glass off as well).
-- [ ] `tools/release_media.py` now drives the PCM reanalysis Waveform's replay needs (3 Dec): render one Waveform Ribbon
-  showcase through it to prove it.
