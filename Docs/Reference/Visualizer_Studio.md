@@ -444,9 +444,10 @@ when both toolbar groups cannot fit side by side.
   is applied to the running history, as the saver applies a changed setting, and the history runs on (`_plays_on`): the
   next frame shows it, the music never jumps (Pulse Speed at 4K on Display 1, playing: 94 ms over 2 frames, no gap;
   `.artifacts/evidence/studio/harness/20261216_pulse_playing/`). Such a history is *carried*: it ran under other values
-  before the edit, so it records no checkpoints. Pausing keeps it on screen; a paused edit, a seek, a longer step or any
-  step back replaces it with the exact one. Every Studio evaluator follows the rule, for the audio analysis controls too
-  (Bubble's reached the preview only through an exact replay).
+  before the edit, so it records no checkpoints. Pausing keeps it on screen. A paused edit, a jump of more than
+  `RESTART_BACKLOG_S` (a seek, playing or paused) or a step back replaces it with the exact one. An undo many passes
+  later replays the pass on screen, never every pass since the edit. Every Studio evaluator follows the rule, for the
+  audio analysis controls too (Bubble's reached the preview only through an exact replay).
 - **New inputs while playing restart the pass.** New answers, a re-analysed clip or a new extent have no history to run
   on from. A replay of more than `RESTART_BACKLOG_S` goes to the start of the pass; the controller takes the restart
   (`take_restart`) and puts the transport there (`StudioTransport.restart_pass`). While any exact replay converges, the

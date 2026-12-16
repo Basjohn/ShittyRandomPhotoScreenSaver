@@ -296,6 +296,8 @@ Rectangle {
         property real to: 1
         property real value: 0
         property bool integer: false
+        // An arrow key moves a count by one; a whole number shown as a share (an opacity) by a hundredth of it.
+        property bool counts: integer
         property int decimals: 2
         property real dragValue: 0
         // An edit the preview follows only on release (the engine re-analyses it once, when the drag ends).
@@ -310,7 +312,7 @@ Rectangle {
             return integer ? Math.round(v) : v
         }
         function step(sign, coarse) {
-            var s = integer ? 1 : (to - from) / (coarse ? 10 : 100)
+            var s = counts ? 1 : (to - from) / (coarse ? 10 : 100)
             var next = Math.max(from, Math.min(to, value + sign * s))
             if (toolName !== "") studio.setBrushValue(toolName, next)
             else studio.commitValue(propId, 0, next)
@@ -2247,6 +2249,7 @@ Rectangle {
             width: parent.width - 118 - 72 - 16 - shell.rowActionSlots * 30
             anchors.verticalCenter: parent.verticalCenter
             propId: row.id; label: row.label; from: row.min; to: row.max; integer: row.integer
+            counts: row.integer && row.shownScale === 1
             releaseOnly: row.releaseOnly === true
             value: studio.values[row.id] !== undefined ? studio.values[row.id] : row.min
         }

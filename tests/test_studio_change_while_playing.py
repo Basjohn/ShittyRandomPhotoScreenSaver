@@ -179,11 +179,17 @@ def test_new_inputs_landing_while_playing_never_freeze_the_preview(playing_studi
     assert _plays_on(controller, surface, now)
 
 
+#: Sliders that change the history in a mode whose spec marks none: Extruded Bubble's simulation reads the frozen
+#: renderer parameters (``extruded_bubble_frame_runtime.controls_from_parameters``).
+SIMULATED = {"extruded_bubble": frozenset({"extruded_bubble_large_size", "extruded_bubble_bubble_spread"})}
+
+
 def _edit_for(controller):
-    """(property, value) of a test-owned edit the preview follows live: a numeric slider moved well across its range, a
-    logical one (it changes the history) where the mode marks any."""
+    """(property, value) of a test-owned edit the preview follows live: a numeric slider moved well across its range,
+    one that changes the history where the mode has any."""
     from core.settings.visualizer_mode_settings import require_mode_settings
-    logical = {c.key for c in require_mode_settings(controller.adapter.mode_id).controls if c.logical}
+    mode = controller.adapter.mode_id
+    logical = {c.key for c in require_mode_settings(mode).controls if c.logical} | SIMULATED.get(mode, frozenset())
 
     def live(prop):
         key, value = prop.path[0], controller.session.values.get(prop.path[0])
@@ -275,6 +281,49 @@ def test_an_edit_that_played_on_is_replayed_exactly_once_paused(playing_studio):
     expected = fresh.evaluate(controller.evaluation_time(), controller.evaluation_values()).packet.payload
     fresh.release()
     assert controller.last_frame.packet.payload == expected
+
+
+@pytest.mark.parametrize("mode", ["waveform_ribbon", "bubble", "extruded_bubble"])
+def test_a_jump_after_an_edit_that_played_on_is_exact_again(playing_studio, mode):
+    """A seek has an instant to replay to, so it never keeps the carried history, playing or not: the running history is
+    not stepped across the part that was skipped, and the transport stays at the instant asked for."""
+    controller, surface, now = playing_studio(mode)
+    controller.select_fixture("peak")
+    _play_to(controller, surface, now, 2.0, cycles=0)
+    evaluator = controller.evaluator
+    budget = getattr(evaluator, "set_frame_budget", None)
+    if callable(budget):
+        budget(None)
+    prop, value = _edit_for(controller)
+    _plays_through(controller, surface, now, lambda: controller.bridge.commitValue(prop.id, 0, value), frames=20)
+    assert evaluator._carried
+    controller.seek(AT)
+    _frame(surface, now, 0.0)
+    assert not evaluator._carried
+    assert controller.transport.time >= AT
+    _frame(surface, now, 1.0 / 60.0)
+    assert not evaluator._carried and controller.transport.time >= AT
+
+
+def test_an_undo_many_passes_later_replays_one_pass_at_most(playing_studio):
+    """A carried history records no checkpoints, so the last ones of the values undone to are from before the edit: the
+    undo replays the pass on screen, not every pass played since."""
+    controller, surface, now = playing_studio("waveform_ribbon")
+    inputs = _select_clip(controller, "waveform")
+    evaluator = controller.evaluator
+    evaluator.set_frame_budget(None)
+    _play_to(controller, surface, now, 2.0, cycles=0)
+    prop, value = _edit_for(controller)
+    controller.bridge.commitValue(prop.id, 0, value)
+    _play_to(controller, surface, now, 2.0, cycles=4)
+    controller.set_playing(False)
+    steps = evaluator.steps_run
+    controller.bridge.undo()
+    for _ in range(4):
+        _frame(surface, now, 1.0 / 60.0)
+    assert not evaluator.converging and not evaluator._carried
+    from ui.studio import clip_loop
+    assert evaluator.steps_run - steps <= (inputs.fixture.duration + clip_loop.PREROLL_S) * TICK_HZ
 
 
 def test_a_change_while_paused_still_replays_to_the_instant_shown(playing_studio):

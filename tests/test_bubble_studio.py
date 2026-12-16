@@ -213,7 +213,7 @@ def test_an_audio_analysis_edit_reaches_the_running_history(qt_app, suffix, live
         steps = evaluator.steps_run
         for tick in range(1, 91):
             frame = evaluator.evaluate(3.0 + tick / 60.0, changed, exact=not live)
-        assert evaluator.steps_run - steps < 150                        # it ran on, it did not replay
+        assert evaluator.steps_run - steps < 3.0 * 90                   # it ran on: one replay alone is 3 s of ticks
         evaluator.release()
         return frame_digest(frame)
 

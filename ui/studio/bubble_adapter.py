@@ -459,11 +459,11 @@ class BubbleStudioEvaluator(PassRestart):
         stale = signature != self._signature or self._approximate
         if self._controller is None or time < self._time or (
                 exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale)):
-            back = time < self._time           # a seek back (anything else is a change: values, inputs, extent)
+            new = self._controller is None     # new inputs (anything else has an instant to replay to: a seek, an edit)
             self._start(values)
             if anchor.looped:
                 time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
-            if not back:
+            if new:
                 time = self._restart_point(time)   # new inputs while playing restart the pass
         elif stale:
             if signature != self._signature:

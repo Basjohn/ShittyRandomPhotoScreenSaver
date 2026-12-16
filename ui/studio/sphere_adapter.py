@@ -419,11 +419,11 @@ class SphereStudioEvaluator(PassRestart):
         stale = key != self._values_key
         if self._controller is None or time < self._time or (
                 exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale)):
-            back = time < self._time           # a seek back (anything else is a change: values, inputs)
+            new = self._controller is None     # new inputs (anything else has an instant to replay to: a seek, an edit)
             self._start(values)
             if anchor.looped:
                 time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
-            if not back:
+            if new:
                 time = self._restart_point(time)   # new inputs while playing restart the pass
         elif stale:
             from widgets.spotify_visualizer.feature_replay import configure_offline_controller

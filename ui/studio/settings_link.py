@@ -174,7 +174,7 @@ class VisualizerSettingsStore:
         return self.snapshot()
 
     def _commit_view_only(self, config: Mapping[str, Any], changed: frozenset[str]) -> bool:
-        """Store a commit whose changed keys are all view keys (a lens edit, an orbit release with Include View) as
+        """Store a commit whose changed keys are all view keys (an orbit release with Include View, a saved lens) as
         the view write the live orbit uses: the view's leaves in one revision, one notice per changed leaf, with
         no whole-section normalisation and no whole-root ``widgets`` notice (camera save stall, ruling B).
 

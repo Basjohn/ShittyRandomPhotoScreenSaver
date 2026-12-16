@@ -34,8 +34,9 @@ the preview for seconds (7 Nov); restarting the pass instead still froze it for 
 music back to the start (Pulse Speed, 12 Dec: 2 s). So an edit while playing is applied to the running history and the
 history runs on from that instant, which is what the live product does with a changed setting (``_plays_on``). Such a
 history is ``_carried``: it ran under other values before the edit, so it records no checkpoints, and it is replaced by
-the exact one as soon as nothing needs to keep moving: an edit, a seek or a longer step while paused, or any step back
-(a plain loop's wrap included). Pausing itself changes nothing on screen.
+the exact one as soon as nothing needs to keep moving: an edit while paused, a seek or a step of more than
+``RESTART_BACKLOG_S`` (playing or paused), or any step back (a plain loop's wrap included). Pausing itself changes
+nothing on screen.
 
 **New inputs while playing restart the pass.** A new history (new answers or inputs, a new extent) has nothing to run on
 from: while the transport plays, a replay of more than ``RESTART_BACKLOG_S`` of it goes to the start of the pass and
@@ -66,7 +67,11 @@ class PassRestart:
         the values asked for. ``stale``: it has not been run under those values yet (an edit, a gesture's release)."""
         if not math.isfinite(since) or time < since:
             return False
-        return self._playing or (self._carried and not stale and time - since <= self.RESTART_BACKLOG_S)
+        if stale:
+            return self._playing
+        # Carried already: it goes on frame by frame. A jump (a seek) has an instant to replay to, so it is exact again,
+        # unless the history is only behind because a busy machine is still catching up.
+        return time - since <= self.RESTART_BACKLOG_S or (self._playing and bool(getattr(self, "converging", False)))
 
     def set_playing(self, playing: bool) -> None:
         """The transport plays and no live gesture is running."""
@@ -185,6 +190,10 @@ class ExactReplay(PassRestart):
         replay to (a loop re-anchors to the pass the instant is in when it has to start over)."""
         best = self._best_checkpoint(signature, time)
         anchor = self._loop_anchor()
+        if best is not None and anchor.looped and best[1] < time - 2.0 * anchor.period:
+            # An undo long after the edit: a carried history records no checkpoints, so the latest of these values may
+            # be many passes old. The pass the instant is in is the shorter replay.
+            best = None
         if best is None and anchor.looped:
             time = anchor.rebase(self._unrolled)
             best = self._best_checkpoint(signature, time)
