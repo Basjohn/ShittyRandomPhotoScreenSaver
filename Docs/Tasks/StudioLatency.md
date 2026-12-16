@@ -4,10 +4,9 @@
 
 ## Summary
 
-The temporary checklist for step 13, Studio latency and frame correctness. It opens with a regression where Studio
-replays while playing leave the preview frozen, to be bisected and fixed at the owner while the tests stay. The rest
-repeats the hidden Display 1 recipe under recorded load and attributes the replay cost, the open and commit gaps and
-Settings' open time. A standalone Settings preview cadence measurement is on hold at the operator's request.
+The temporary checklist for step 13, Studio latency and frame correctness. It repeats the hidden Display 1 recipe under
+recorded load and attributes the replay cost, the open and commit gaps and Settings' open time. A standalone Settings
+preview cadence measurement is on hold at the operator's request.
 
 ## Index
 
@@ -15,13 +14,6 @@ Settings' open time. A standalone Settings preview cadence measurement is on hol
 
 ## Scope and status
 
-- [ ] **Side defect (13 Dec full suite, reproduced alone): Studio replays while playing regressed.**
-  `tests/test_studio_change_while_playing.py` fails for all six modes ("the preview was still frozen after 275
-  frames": a re-analysed clip landing 6 s into a pass leaves the preview frozen past the lead-in bound), and
-  `tests/test_waveform_studio_replay_budget.py` fails twice (under a budget a commit no longer shows live frames before
-  the exact replay lands; a gesture release no longer keeps the last live frame). The product regressed or the tests'
-  drive did: candidates since 12 Dec include `3bd19108f` (recordings discovered once per mode session), `f4bfc5b7a`
-  and `68120d7e5`. Bisect on a detached checkout (never a worktree with a junction), fix at the owner; the tests stay.
 - [ ] 13.2t. Repeat the same hidden D1 recipe under recorded load. Compare against
   `.artifacts/evidence/studio/harness/20261212_s132t_calm_*`. Measure open to visible (1.8 s), first frame (0.75 s),
   worst preview gap (0.8 s), and stalls (10–12). Preserve frame-budgeted replay and background warm-up.

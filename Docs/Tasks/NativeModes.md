@@ -78,12 +78,6 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   - [ ] Conditional optimisation gate (operator, 16 Nov; after accepted parity and the per-pass cost check, before
     NF): name the measured Bubble-owned cost and its baseline first; a no-change result closes it. Full text
     (baseline, music matrix, exact-fidelity and speed proofs) in the Backlog section.
-  - [ ] **Side defect (13 Dec full suite): Bubble's reactivity proofs refuse capture.** The particle glow brightness
-    (`db7f8c9de`) made Bubble a two-program mode (`native_route.GENERIC_MODE_PROGRAM_VARIANTS["bubble"]`), but
-    `tools/visualizer_replay/reactivity_store.VARIANT_ENUMERATORS` has no Bubble enumerator, so
-    `uncovered_variants("bubble")` fails closed ("program variants not enumerated") and
-    `tests/test_reactivity_store.py` is red (two tests). Reactivity proof material: only on the operator's word. Then
-    add the enumerator (unity and boosted glow) with the sentinel that reaches the boosted variant.
 <a id="n5-6-extruded-bubble"></a>
 
 - [ ] **N5.6 Extruded Bubble residuals** (the port is merged; the mode is native and registered on Vulkan). The

@@ -76,8 +76,8 @@ Studio and Save To. It also holds the seamless clip loop review and a direct Sun
 **Context**
 
 - `ui/studio/oscilloscope_adapter.py`, registered.
-- Evidence `.artifacts/evidence/oscilloscope/studio/` (two presets, on Human and on Rag Doll: every workspace with the
-  live traces).
+- Its earlier evidence is no longer on disk (checked 16 Dec): render two presets again, on Human and on Rag Doll, with
+  every workspace and the live traces, before the review.
 - Recorded engine answers with the capture history recorded by identity (binary sidecar;
   `Docs/Reference/Visualizer_Studio.md` section 3).
 
