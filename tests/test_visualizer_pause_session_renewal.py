@@ -422,6 +422,42 @@ def test_the_displays_going_dark_during_a_pause_drop_the_held_frame_and_their_re
 
 
 @pytest.mark.qt
+@pytest.mark.parametrize("paused", (False, True))
+@pytest.mark.parametrize("worker", (True, False))
+def test_a_wake_never_cuts_the_visualizer(qt_app, pcm, worker, paused):
+    """C7: the frame on screen when the displays went off was still drawn in full at their return, and the renewed
+    session's first frame cut it to nothing before its own fade in. It is hidden as they go dark, once."""
+    stand_in = None
+    if worker:
+        stand_in, rig, owner = _stand_in_rig(pcm)
+    else:
+        rig, owner = _in_process_rig(pcm)
+    try:
+        _pump(rig, 1.0)
+        assert rig.phases[-1][1] == pytest.approx(1.0)
+        if paused:
+            owner.set_park_reason(PARK_REASON_PAUSED, True)
+        shown = len(rig.phases)
+        owner.set_display_power(False)
+        assert [fade for _phase, fade in rig.phases[shown:]] == [0.0]                 # one presentation, in the dark
+        _pump(rig, 0.3)
+        assert len(rig.phases) == shown + 1                                           # and nothing more while dark
+        owner.set_display_power(True)
+        if paused:
+            _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
+            assert rig.phases[-1][1] == pytest.approx(1.0)                            # C2: a paused card is not empty
+            owner.set_park_reason(PARK_REASON_PAUSED, False)
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(rig.phases) > shown + 4)
+        lit = [fade for _phase, fade in rig.phases[shown:]]
+        steps = [abs(later - earlier) for earlier, later in zip(lit, lit[1:])]
+        assert lit[-1] == pytest.approx(1.0) and max(steps) <= GENTLE_STEP, lit
+    finally:
+        rig.close()
+        if stand_in is not None:
+            stand_in.close()
+
+
+@pytest.mark.qt
 def test_a_renewal_slow_to_come_back_falls_back_for_its_activation_only(qt_app, pcm, monkeypatch):
     # The renewed session never publishes (a helper slow to spawn): the renewal's deadline falls back in process for
     # this activation, and the worker stays on for the run (a renewal is no failure; one counted deadline would turn
@@ -668,7 +704,7 @@ def test_the_displays_going_dark_before_the_owed_frame_end_it_holding_nothing(qt
         assert owner._session_ended and not owner._park_frame_owed and owner._worker is None
         assert owner._worker_recovery["held"] is None
         _pump(rig, 0.3)
-        assert rig.published == []
+        assert all(fade == 0.0 for _phase, fade in rig.phases) and len(rig.phases) <= 1   # at most the hiding itself
     finally:
         rig.close()
         stand_in.close()

@@ -158,8 +158,9 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - **PAUSED overlay:** shown for every pause reason.
    - **Display power:** keeps its existing effects (rotation stopped, transitions snapped), plus the hidden work above.
      It parks the Visualizer and ends its session with no frame held (operator, 14 Dec: nothing is drawn while the
-     displays are off), and the displays' return rebuilds it from hidden; under a pause it then parks again once its
-     frame is shown (16 Dec, C2).
+     displays are off); the frame on screen is presented once more, hidden, as they go dark (16 Dec, C7: left drawn, it
+     stood frozen at the return and was then cut away), and the displays' return rebuilds it from hidden; under a pause
+     it then parks again once its frame is shown (16 Dec, C2).
    - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused"): the shortcut does nothing and the
      context menu offers no Edit Widget Layout. Settings' open ends an open Edit first through Edit's own Cancel. A
      pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park (operator, 14

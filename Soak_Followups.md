@@ -163,6 +163,12 @@ Audit of 14 Dec (Sonnet, high; read-only, 111 focused tests passed):
   (`tests/run_chunked.py`) land beside the product's logs: three `replacement_to_reveal:settings:generation=1` headers
   at 22:37:41 and the preflight log came from a related test run into the operator's live run and its evidence zip
   (`logse3bf67a3ac.zip`). Tests take their own log folder.
+- [ ] **The reactivity store refuses Bubble since `db7f8c9de` (proof tool only, found 16 Dec).** The opt-in Glow
+  Brightness gave Bubble a second native program, which `VARIANT_ENUMERATORS` (`tools/visualizer_replay/
+  reactivity_store.py`) does not list, so two tests of `tests/test_reactivity_store.py` are red and a Bubble capture is
+  refused. The saver is not affected. Fix: enumerate the two programs through the production selector, add the edge
+  `:bubble_particle_glow_brightness=4` and its sentinel on an admitted window where the glow is drawn, then capture that
+  sentinel's L and P (Vulkan). The test's "one program" comment and its example of an unlisted mode change with it.
 - [ ] **The frame-trace report's publish-to-wake latency is wrong across Visualizer renewals (side defect, 14 Dec).**
   `tools/frame_trace_report.py` gave a 167 s median on `logse3bf67a3ac.zip` because each renewed session restarts
   its revisions at 1; pairing per session found no unmatched wake, duplicate publish or backwards timestamp.
@@ -437,8 +443,9 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | 3 | C4 | pause, dark, wake, resume, no loss needed | no provider line between the two edges, then one refresh each |
 | 4 | C5 | `pause:on`, then `click`, `dblclick` and `mpress` on a card under the dim, `click` on PAUSED; `displays:off`, `key:SPACE`, `displays:on` | nothing beneath reacts, PAUSED resumes; the waking Space neither resumes nor plays |
 | 5 | C6 | `pause:on`, `settings:open`, `settings:close`; then `pause:on`, `pause:off` with `grab` every 0.3 s over 3 s, on Waveform too | no PAUSED and a moving Visualizer after each; PAUSED leaves as the picture starts to move, no `gui_stall` at the resume |
-| 6 | C7 | the run the box names | as the box says |
+| 6 | C7 | `displays:off`, `displays:on`, `grab` every 0.1 s for 3 s; the same under `pause:on`, then `pause:off` | the card empty, then a fade in; never an old frame that vanishes |
 | 7 | C10 | `displays:off`, the loss, `displays:on` | nothing in the dark, then one rebuild or none |
+| 8 | C3 | the base command with `--usage`, per mode: 60 s playing, then `pause:on` for 120 s; again with the Visualizer off | private bytes and VRAM of the two paused stretches: their difference is what a release could free |
 
 | The operator's issue | Fixed by |
 | --- | --- |
@@ -447,22 +454,38 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | O3a: a display loss ends the frozen saver on black | fixed 16 Dec (R-292) |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **C7. The Visualizer cuts after a wake.** Pause, dark, wake, resume: the hold is dropped while its frame is still
-  drawn at 1.0, and the next fade is 0.0, then a fade in. Displays off and on with no pause cuts the same way. The
-  paused case came with `5972822bd` (`_drop_recovery_hold` in the already-ended branch); the tests ask only for "reveal
-  from hidden". Seen in a rig, not on a display. Fix: the drawn frame leaves by a fade, or is hidden while the displays
-  are still dark. With C6. Tests: no presented step from 1.0 to 0.0 on either path, failing on today's code.
 - [ ] **Audit A (Sonnet High): every box above**, C1's change (`Docs/Contracts.md`, a monitor SRPSS is not shown on),
       R-292, C2's owed frame and C4's one rule for hidden work (decision 2), C5's wake guard and shield (decision 17),
-      C6's takeover by Settings and held lift (decisions 11 and 13), the operator's three issues reproduced the way they
-      were reported, the related set, then a hidden D1 run of pause, dark, wake and resume.
+      C6's takeover by Settings and held lift (decisions 11 and 13), C7's hidden frame (decision 2), the operator's
+      three issues reproduced the way they were reported, the related set, then a hidden D1 run of pause, dark, wake and
+      resume.
 - [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
   the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
   about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).
-  Fix: the held item frees its content and keeps its drawn target in the native core (section 7's step 5, withdrawn 14
-  Dec, reopened by the operator's "all" of 16 Dec; no grab, no route close). A freed content cannot redraw, so a layout
-  or size change under a pause goes through the owed frame (`_OwedFrame`, decision 2). Native build through GitHub.
-  Proof: held pixels identical before and after the release; paused private and VRAM on one hidden run.
+  Wanted: the held item frees its content and keeps its drawn target in the native core (section 7's step 5, withdrawn
+  14 Dec, reopened by the operator's "all" of 16 Dec; no grab, no route close).
+  Read 16 Dec, nothing built; what the core has today and what stands in the way:
+  - `Surface::release` (`native/core/src/surfaces.cpp`) frees the content and its target together.
+    `ModeContent::release` forgets the target it drew (`m_drawnTexture`), so `holdsFrame` is false after it and the next
+    record clears the card: freeing the content alone, with today's calls, makes the picture vanish.
+  - The content fade is drawn by the mode's shader, never by the composite (`native_route.py`, `scene_opacity`), so a
+    freed content cannot fade its held frame out at the resume. `composite.set(visible=False, fade_ms=...)` can, and is
+    what a failed route already uses.
+  - A content made again finds its meshes, textures and storage lost and the owner sends them again (the path a device
+    change takes), so the way back exists. Its cost falls on the resume, behind the fade.
+  Order of work:
+  1. Measure first; it needs the displays (row 8 of the table). Three figures per mode, for Waveform, Extruded Bubble
+     and Spectrum: playing, paused, and paused with the Visualizer switched off. The last two differ by what a release
+     could free. The 1.7 GB against 1.19 GB compares two different generations, so it may not be the Visualizer's: the
+     theories are its content, the image cache, and private bytes the driver keeps once a generation has drawn. Under
+     about 50 MB, close this box with the figures.
+  2. Core: a surface state `held`, set at the sync and only over a frame of the content's own. It releases the content,
+     keeps the target and Qt's binding to it, and makes `record` return at once; the next bound stream, a new size or a
+     new device ends it. One ABI step, through GitHub.
+  3. Route: hold once the pause's last frame is drawn (`_end_session_for_park`), forget the sent resources, and fade the
+     held card by the composite at the renewal. A layout or size change under the pause goes through the owed frame
+     (`_OwedFrame`, decision 2).
+  Proof: held pixels identical before and after the release, on both APIs in the hidden host; then row 8 again.
 - [ ] **C8. A pause is built on the crash-recovery path.** `_end_session_for_park` and `_renew_session` reuse the failed
   worker's phases, deadline and fallback, and they contradict themselves: a renewal "never" turns the worker off for the
   run, yet its exception path calls `_fall_back_in_process` with `count_for_run=True`. Fix now: `count_for_run=False`.

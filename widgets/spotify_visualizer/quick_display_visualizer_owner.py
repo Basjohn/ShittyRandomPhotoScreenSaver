@@ -275,6 +275,7 @@ class QuickDisplayVisualizerOwner:
     # parks for the reasons it has (``_park_on_shown_frame``).
     _park_frame_owed: "_OwedFrame | None" = None
     _on_renewed: "Callable[[], None] | None" = None     # ``call_when_renewed``
+    _configured = False
     # Expanded Visualizer route defaults (ordinary); __init__ and set_expanded_display own the instance values.
     _expanded_display = False
     _takeover: "_TakeoverFade | None" = None
@@ -522,6 +523,9 @@ class QuickDisplayVisualizerOwner:
         if self._session_ended:
             if reasons:
                 if dark:
+                    recovery = self._worker_recovery
+                    if recovery is not None and recovery["held"] is not None:
+                        self._hide_in_the_dark(recovery["held"], recovery["revision"])
                     self._drop_recovery_hold()        # A7-L3: dark displays keep no frame; the return reveals
                 elif self._owes_paused_frame():
                     self._park_frame_owed = _OwedFrame()
@@ -660,6 +664,11 @@ class QuickDisplayVisualizerOwner:
                 recovery["fade_from"] = float(self._mode_transition_fade)
                 recovery["started_at"] = None
         else:
+            recovery = self._worker_recovery
+            shown = (recovery["held"] if recovery is not None
+                     else getattr(link.mailbox if link is not None else controller.logical_mailbox, "last_taken", None))
+            if shown is not None:
+                self._hide_in_the_dark(shown, max(int(shown.revision), recovery["revision"] if recovery else 0))
             self._drop_recovery_hold()                # a recovery's held frame too (A7-L3)
         if self._mode_transition_phase == "fading_out":
             self._pending_mode_activation = None          # never committed: the outgoing activation is the one renewed
@@ -3273,6 +3282,29 @@ class QuickDisplayVisualizerOwner:
         if held is not None:
             self._recovery_held = (held, float(self._mode_transition_fade))
 
+    def _present_held(self, held: Any, revision: int) -> bool:
+        """Present ``held`` (a frame already shown) once more at the content fade set now."""
+        resolve, commit = self._route_pair()
+        presentation = resolve()
+        if presentation is None or not self._controller.publish_render_snapshot(
+                held.state, presentation, logical_revision=revision):
+            return False
+        commit(presentation)
+        self._request_retained_present()
+        return True
+
+    def _hide_in_the_dark(self, shown: Any, revision: int) -> None:
+        """The displays went off (C7): the frame on screen is presented once more, hidden, where nobody can see it go.
+        Left as it was drawn, the return showed it frozen until the renewed session's first frame cut it to nothing
+        before its own fade in."""
+        if self._mode_transition_fade <= 0.0:
+            return                                    # hidden already (a mode change, a reveal that had not begun)
+        self._mode_transition_fade = 0.0
+        try:
+            self._present_held(shown, int(revision) + 1)
+        except Exception:
+            logger.exception("[SPOTIFY_VIS][DISPLAY_POWER] Could not hide the parked frame")
+
     def _drop_recovery_hold(self) -> None:
         """The displays went off during a recovery: its held frame is dropped (A7-L3), and the replacement reveals
         from hidden after the unpark."""
@@ -3450,18 +3482,8 @@ class QuickDisplayVisualizerOwner:
         progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
         if progress < 1.0:
             self._mode_transition_fade = float(recovery["fade_from"]) * (1.0 - progress)
-            resolve, commit = self._route_pair()
-            presentation = resolve()
-            if presentation is None:
-                return False
             recovery["revision"] += 1
-            held = recovery["held"]
-            if not self._controller.publish_render_snapshot(held.state, presentation,
-                                                            logical_revision=recovery["revision"]):
-                return False
-            commit(presentation)
-            self._request_retained_present()
-            return True
+            return self._present_held(recovery["held"], recovery["revision"])
         recovery["done"] = True
         self._mode_transition_fade = 0.0
         if recovery["identity"] is not None:
