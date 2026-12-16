@@ -1,0 +1,80 @@
+"""``tools/private_desktop.py``: a process on a desktop that is not the user's, seen by nobody (operator, 16 Dec).
+
+The children here are real and create no window; the saver itself is ``tools/d1_run.py --private-desktop``.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows desktops")
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT = """\
+import sys
+sys.path.insert(0, sys.argv[1])
+from core.windows.desktop_context import _NativeDesktopWin32, is_interactive_user_desktop
+from core.windows.secure_url_launcher import on_secure_desktop
+print(_NativeDesktopWin32().current_thread_desktop_name(), is_interactive_user_desktop(), on_secure_desktop())
+sys.exit(7)
+"""
+
+
+def _report(tmp_path, start) -> tuple[list[str], int]:
+    script = tmp_path / "report.py"
+    script.write_text(REPORT, encoding="utf-8")
+    with open(tmp_path / "out.txt", "w", encoding="utf-8") as log:
+        process = start([sys.executable, str(script), str(ROOT)], cwd=ROOT, stdout=log)
+        code = process.wait(60)
+    return (tmp_path / "out.txt").read_text(encoding="utf-8").split(), code
+
+
+def test_the_product_sees_a_secure_desktop_there_and_the_users_own_everywhere_else(tmp_path):
+    from tools.private_desktop import PrivateDesktop, active_desktop_name
+
+    before = active_desktop_name()
+    with PrivateDesktop() as desktop:
+        words, code = _report(tmp_path, desktop.start)
+        assert words == [desktop.name, "False", "True"] and code == 7
+        assert desktop.violation() == [] and active_desktop_name() == before       # never switched to
+
+    def plain(command, *, cwd, stdout):                                            # control: the same report, here
+        return subprocess.Popen(command, cwd=cwd, stdout=stdout, creationflags=subprocess.CREATE_NO_WINDOW)
+
+    from core.windows.desktop_context import _NativeDesktopWin32
+
+    words, code = _report(tmp_path, plain)
+    assert words[0] == _NativeDesktopWin32().current_thread_desktop_name() != desktop.name and code == 7
+
+
+def test_a_process_there_is_polled_waited_for_and_killed_like_any_other(tmp_path):
+    from tools.private_desktop import PrivateDesktop
+
+    with PrivateDesktop() as desktop:
+        process = desktop.start([sys.executable, "-c", "import time; time.sleep(120)"])
+        assert process.poll() is None
+        with pytest.raises(subprocess.TimeoutExpired):
+            process.wait(0.05)
+        process.kill()
+        assert process.wait(15) == 1 == process.poll() == process.returncode
+
+
+def test_the_guard_names_the_private_desktop_only_when_it_is_the_active_one(monkeypatch):
+    from tools import private_desktop
+
+    desktop = private_desktop.PrivateDesktop("SRPSS_Test")
+    for active, found in (("Default", []), (None, []), ("Winlogon", []),
+                          ("SRPSS_Test", ["the private desktop SRPSS_Test became the active one"])):
+        monkeypatch.setattr(private_desktop, "active_desktop_name", lambda active=active: active)
+        assert desktop.violation() == found
+
+
+@pytest.mark.parametrize("name", ["Default", "default", "Winlogon", "Screen-saver"])
+def test_windows_own_desktops_are_refused(name):
+    from tools.private_desktop import PrivateDesktop
+
+    with pytest.raises(ValueError):
+        PrivateDesktop(name)

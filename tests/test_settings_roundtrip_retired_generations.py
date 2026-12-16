@@ -93,16 +93,15 @@ def _cyclic_display_manager_class():
 
 @pytest.mark.qt
 def test_settings_round_trips_leave_no_retired_generation_reachable(monkeypatch, qt_app, qtbot, tmp_path, caplog):
-    from core import build_profile
     from core.performance.gc_policy import RuntimeGCPolicy
     from core.settings import SettingsManager
-    from engine import engine_handlers
+    from engine import engine_handlers, settings_session
     from engine.screensaver_engine import EngineState, ScreensaverEngine
     from ui.settings_dialog import SettingsDialog
     from ui.styled_popup import StyledPopup
 
-    monkeypatch.setattr(build_profile, "_DIAGNOSTIC_BUILD", False)
-    build_profile.activate_diagnostic_build()  # The retained legacy route is what this retirement regression exercises.
+    # The stop-and-restart route is what this retirement regression exercises.
+    monkeypatch.setattr(settings_session, "use_session_route", lambda _engine: False)
     engine = ScreensaverEngine()
     engine.settings_manager = SettingsManager(
         organization="Test", application=f"RetiredGenerations_{uuid.uuid4().hex}", storage_base_dir=tmp_path,

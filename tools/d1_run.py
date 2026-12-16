@@ -43,6 +43,11 @@ and its path printed. ``--hidden`` (agents): the same run with the saver's windo
 (``visualizer_live_check.install_invisible_windows``): it proves the plumbing, not what the panel shows.
 A ``--hidden`` run whose display is absent (Display 1 switched off) runs on the primary display instead, every window
 still invisible under the same guard, and says so (operator, 12 Dec); a visible run still refuses.
+
+``--private-desktop`` (operator, 16 Dec; agents too): the same run on a desktop that is not the user's, where a secure
+screen saver runs (``tools/private_desktop.py``, which says what it cannot reproduce). Its windows are ordinary ones
+that no display shows, so posted input and grabs work, any display may be named, and the guard only checks that the
+desktop never became the active one.
 """
 from __future__ import annotations
 
@@ -70,7 +75,8 @@ from tools import visualizer_live_check as live_check  # noqa: E402
 from tools.live_check_settings_roundtrip import EXIT_AFTER_REASON  # noqa: E402
 from tools.run_matrix import FAULT_RE, SAFE_FLAGS  # noqa: E402
 
-ENTRIES = {"dashboard": ("main_dashboard.py", "Dashboard", "SRPSS_Dashboard"), "main": ("main.py", "Screensaver", "SRPSS")}
+ENTRIES = {"dashboard": ("main_dashboard.py", "Dashboard", "SRPSS_Dashboard"), "main": ("main.py", "Screensaver", "SRPSS"),
+           "diagnostic": ("main_diagnostic.py", "Screensaver", "SRPSS")}
 # --frame-trace is always on; --fresh is pointless (logs go to the run's own folder); the short aliases are left out.
 DIAG_FLAGS = frozenset(flag for flag in SAFE_FLAGS - {"--fresh", "--frame-trace"} if flag.startswith("--"))
 
@@ -155,6 +161,16 @@ in place with one fade-through (0.25 s out, 0.25 s in; nothing rebuilt):
       --step 21:set:widgets.spotify_visualizer.fullscreen_overlays.display_style=\"default\"
       --step 21.25:grab:back_swap --step 23:grab:back_steady
       --crop top-left --crop right-mid --crop bottom-mid --zoom 4
+
+Recipe: the saver where a secure screen saver runs, on a desktop that is not the user's (--private-desktop, 16 Dec).
+Nothing is shown on any display, so it may name Display 0 and two displays without --allow-primary, and agents may run
+it. The Diagnostic build opens Settings, closes it and shows the live scene again (tools/private_desktop.py says what
+it does not reproduce: lock and unlock, the job object, real input, cadence):
+
+  .venv\Scripts\python.exe tools\d1_run.py --private-desktop --display 1 --entry diagnostic --seconds 34
+      --setting input.interaction_mode=true --diag life --diag verbose --label private_desktop_settings
+      --step 5:grab:running --step 8:settings:open --step 13:grab:settings_open --step 15:settings:close
+      --step 26:grab:resumed
 
 Agents prove it only with --hidden added (every window invisible); never without it, and never with --allow-primary.
 Frames land in frames/: <step>.png (the whole window), <step>__<crop>_x4.png, and d1_state.json records each item's
@@ -300,6 +316,9 @@ IN_PROCESS_KINDS = ("hover", "press", "mpress")
 # A live setting change (1D.2): ``set:DOTTED.KEY=JSON`` writes one persisted setting through the running saver's own
 # SettingsManager (the copied profile's), as a Settings write would, so the product's live settings route reacts.
 SETTING_KIND = "set"
+# The product's own Settings (16 Dec): ``settings:open`` makes the request the display input makes, ``settings:close``
+# closes the open dialog as its title bar's close button does.
+SETTINGS_KIND, SETTINGS_ACTIONS = "settings", ("open", "close")
 # A declared sleep window (NF rehearsal, 29 Nov): ``AT:sleep:N`` announces that the displays go away for up to N s
 # (the lead runs display_control.py off/on; the step itself never sleeps a display). The guard admits the saver's
 # window off the chosen display only inside it, while that monitor is gone or back for less than SLEEP_SETTLE_S; the
@@ -307,7 +326,7 @@ SETTING_KIND = "set"
 SLEEP_KIND = "sleep"
 SLEEP_SETTLE_S = 15.0           # after the chosen screen rejoins: the product's topology rebuild (about 5 s) and margin
 SLEEP_STATE_SLACK_S = 5.0       # the parent's own bound past N s, should the runner never close the window
-STEP_KINDS = ("grab", "screen", "key", *POINTER_KINDS, *IN_PROCESS_KINDS, SETTING_KIND, SLEEP_KIND)
+STEP_KINDS = ("grab", "screen", "key", *POINTER_KINDS, *IN_PROCESS_KINDS, SETTING_KIND, SETTINGS_KIND, SLEEP_KIND)
 
 
 @dataclass(frozen=True)
@@ -383,6 +402,10 @@ def parse_step(text: str) -> Step:
             virtual_key(arg)
         elif kind == SETTING_KIND:
             parse_key_value(arg)
+        elif kind == SETTINGS_KIND:
+            if arg not in SETTINGS_ACTIONS or display is not None:
+                raise ValueError(f"a settings step is {' or '.join(f'settings:{name}' for name in SETTINGS_ACTIONS)}, "
+                                 f"got {parts[1]}:{arg}")
         elif kind == SLEEP_KIND:
             seconds = float(arg)
             if not 0.0 < seconds <= MAX_SECONDS or display is not None:
@@ -466,14 +489,14 @@ def check_plan(args) -> None:
         if step.kind == SLEEP_KIND and step.at + float(step.arg) + 3.0 > args.seconds:
             raise Refusal(f"step {step.text()}: the sleep window must close at least 3 s before the self-exit "
                           f"(--seconds {args.seconds:g})")
-        if step.kind == "screen" and args.hidden:
-            raise Refusal("a screen step grabs the desktop of that display; a --hidden run would grab what lies "
-                          "beneath its invisible window")
+        if step.kind == "screen" and (args.hidden or args.private_desktop):
+            raise Refusal("a screen step grabs what that display shows; a --hidden or --private-desktop run's window is "
+                          "not shown")
         if step.display is not None and step.display != args.display:
             if step.display != getattr(args, "with_hidden_display", None):
                 raise Refusal(f"step {step.text()} names display {step.display}, which is neither --display nor "
                               "--with-hidden-display")
-            if step.kind not in ("grab", *IN_PROCESS_KINDS):
+            if step.kind not in ("grab", *IN_PROCESS_KINDS) and not args.private_desktop:
                 raise Refusal(f"step {step.text()}: the always-invisible display takes only grab and in-process "
                               "(posted input is dropped by its empty region; its desktop shows something else)")
         if step.kind == SETTING_KIND:
@@ -959,6 +982,11 @@ class D1Driver:
                 record["ok"] = True
                 self._complete(record)
                 return
+            if step.kind == SETTINGS_KIND:
+                record.update(self._settings(step.arg))
+                record["ok"] = True
+                self._complete(record)
+                return
             window = self._window(step.display)
             if step.kind in IN_PROCESS_KINDS:
                 record.update(self._send_pointer(window, step.kind, parse_target(step.arg)))
@@ -1175,6 +1203,24 @@ class D1Driver:
             raise RuntimeError(f"setting {key}={value!r} read back as {after!r}")
         return {"setting": key, "before": before, "value": value}
 
+    # the product's Settings ---------------------------------------------------------------------------------------
+
+    def _settings(self, action: str) -> dict:
+        from engine import engine_handlers
+
+        engine = self._engine
+        dialog = getattr(engine, "_active_settings_dialog", None)
+        if action == "open":
+            if dialog is not None:
+                raise RuntimeError("Settings is already open")
+            engine_handlers.request_settings_requested(engine)
+            return {}
+        if dialog is None or not dialog.isVisible():
+            raise RuntimeError("no Settings dialog is open")
+        session = getattr(engine, "_settings_session", None) is not None
+        dialog.close()                                  # the real closeEvent, as the title bar's close button
+        return {"live_session": session, "pause_reasons": sorted(engine.pause_owner.reasons)}
+
     # posted input -------------------------------------------------------------------------------------------------
 
     def _receive(self, window) -> None:
@@ -1318,6 +1364,11 @@ def _runner(args) -> int:
     from tools import eb_live_phases as phases
 
     os.chdir(ROOT)
+    if args.private_desktop:
+        from core.windows.desktop_context import is_interactive_user_desktop
+        if is_interactive_user_desktop():
+            print("REFUSED: --private-desktop, and this process is on the user's own desktop", file=sys.stderr)
+            return 6
     out = Path(args.out)
     entry, application, _folder = ENTRIES[args.entry]
     live_check.isolate_profile_paths(out)
@@ -1342,7 +1393,7 @@ def _runner(args) -> int:
                 *only, *args.app_arg, "/s"]
     if args.hidden:
         live_check.install_invisible_windows()
-    elif hidden_display is not None and not getattr(args, "second_display_visible", False):
+    elif hidden_display is not None and not (args.second_display_visible or args.private_desktop):
         live_check.install_invisible_windows({int(hidden_display)})
     driver = D1Driver(args.step, display=args.display, out=out, crops=args.crop, item=args.item,
                       crop_size=args.crop_size, zoom=args.zoom)
@@ -1383,6 +1434,7 @@ def runner_command(args, out: Path) -> list[str]:
                "--clip-start", f"{args.clip_start:g}", "--item", args.item, "--crop-size", str(args.crop_size),
                "--zoom", str(args.zoom)]
     command += ["--hidden"] if args.hidden else []
+    command += ["--private-desktop"] if args.private_desktop else []
     if getattr(args, "with_hidden_display", None) is not None:
         command += ["--with-hidden-display", str(args.with_hidden_display)]
     if getattr(args, "second_display_visible", False):
@@ -1528,16 +1580,18 @@ def sleep_window_guard(guard, monitor: Monitor, state_path: Path, *, monitors=No
 
 
 def supervise(command: list[str], *, log_path: Path, deadline_s: float, guard=None, poll_s: float = 0.25,
-              kill=None, tree=None) -> dict:
+              kill=None, tree=None, start=None) -> dict:
     """Run ``command``; end it on a guard violation or at the deadline; always leave nothing running.
 
-    ``guard(pids) -> list[str]`` names violations; ``kill(pid)`` ends a process tree (``taskkill /T /F``).
+    ``guard(pids) -> list[str]`` names violations; ``kill(pid)`` ends a process tree (``taskkill /T /F``);
+    ``start(command, cwd=, stdout=)`` starts it elsewhere (``PrivateDesktop.start``).
     """
     kill = kill or live_check._kill_tree
     tree = tree or live_check._process_tree
     started = time.monotonic()
     with open(log_path, "w", encoding="utf-8") as log:
-        process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        process = (start(command, cwd=ROOT, stdout=log) if start is not None
+                   else subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT))
         ended, violation = "exited", None
         try:
             while process.poll() is None:
@@ -1574,7 +1628,8 @@ def analyse_run(out: Path, outcome: dict, steps: list[Step], *, hidden: bool = F
     if outcome["ended"] == "watchdog":
         failures.append("the watchdog ended the run: --exit-after did not end it in time")
     elif outcome["ended"] == "guard":
-        failures.append("a saver window left the chosen display: " + "; ".join(outcome["violation"] or ()))
+        failures.append("the guard ended the run (a window where it may not be): "
+                        + "; ".join(outcome["violation"] or ()))
     elif outcome["returncode"] != 0:
         failures.append(f"the saver process exited with code {outcome['returncode']}")
     state_path = out / STATE_NAME
@@ -1629,7 +1684,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="permit the primary display (rare: the lead only, for a specific check nothing else can make; never in a test, recipe or automated run; agents never pass it)")
     parser.add_argument("--seconds", type=float, default=30.0, help="--exit-after for the saver (default 30, max 600)")
     parser.add_argument("--entry", choices=sorted(ENTRIES), default="dashboard",
-                        help="dashboard (main_dashboard.py, interaction mode; default) or main (main.py: input exits the saver)")
+                        help="dashboard (main_dashboard.py, interaction mode; default), main (main.py: input exits the "
+                             "saver) or diagnostic (main_diagnostic.py, the Diagnostic build's flavour of main)")
     parser.add_argument("--profile", type=Path,
                         help="a folder holding SRPSS and SRPSS_Dashboard (as %%APPDATA%% does); copied, never edited "
                              "(default: the one frozen set, tests/fixtures/saver_frozen_profile; %%APPDATA%% only to "
@@ -1653,7 +1709,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--step", action="append", default=[], type=parse_step, metavar="AT:KIND:ARG",
                         help="AT s after the first reveal: grab:LABEL, screen:LABEL, key:NAME, move|click|rclick|"
                              "dblclick:X,Y (device px) or :@objectName, hover|press|mpress (in process; mpress the "
-                             "middle button) at the same targets, set:DOTTED.KEY=JSON (a setting, or a member "
+                             "middle button) at the same targets, settings:open and settings:close (the product's "
+                             "Settings), set:DOTTED.KEY=JSON (a setting, or a member "
                              "of a mapping setting, written live through the saver's own SettingsManager), sleep:N "
                              "(a declared sleep window of up to N s: the guard admits the display leaving and "
                              "rejoining; the window must be back on --display when it closes; it never sleeps one)")
@@ -1664,10 +1721,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--zoom", type=int, default=4, help="nearest-neighbour zoom of each crop (default 4)")
     parser.add_argument("--hidden", action="store_true",
                         help="agents: the saver's windows presented but invisible (proves plumbing, not pixels)")
+    parser.add_argument("--private-desktop", action="store_true",
+                        help="run on a desktop that is not the user's, as a secure screen saver does: ordinary windows, "
+                             "shown on no display (the guard kills the run if that desktop became the active one); "
+                             "posted input and grabs work, --allow-primary is never needed, never with --hidden")
     parser.add_argument("--with-hidden-display", type=int, metavar="N",
                         help="a second display in the run whose window is ALWAYS invisible (presented, empty region, "
                              "the guard kills the run if it could show a pixel): a Visualizer can move between it and "
-                             "--display; steps reach it as KIND@N with grab, hover or press (in process)")
+                             "--display; steps reach it as KIND@N with grab, hover or press (in process). With "
+                             "--private-desktop it is an ordinary window")
     parser.add_argument("--second-display-visible", action="store_true",
                         help="the lead's two-display run: the --with-hidden-display window is shown, not invisible "
                              "(always needs --with-hidden-display and --allow-primary, never --hidden; never in tests, "
@@ -1719,6 +1781,9 @@ def parse_args(argv=None):
         parser.error("--with-hidden-display names another display than --display")
     if args.second_display_visible and (args.with_hidden_display is None or not args.allow_primary or args.hidden):
         parser.error("--second-display-visible needs --with-hidden-display and --allow-primary, and not --hidden")
+    if args.private_desktop and (args.hidden or args.allow_primary or args.second_display_visible):
+        parser.error("--private-desktop shows nothing on any display: it needs none of --hidden, --allow-primary and "
+                     "--second-display-visible")
     if args.salt_floats and args.salt_packs is None:
         parser.error("--salt-floats needs --salt-packs")
     if args.salt_packs is not None:
@@ -1757,16 +1822,17 @@ def main(argv=None) -> int:
         if reason:
             raise Refusal(reason)
         displays = enumerate_displays()
-        fallback = hidden_fallback_display(displays, args.display, hidden=args.hidden)
+        unseen = args.hidden or args.private_desktop
+        fallback = hidden_fallback_display(displays, args.display, hidden=unseen)
         if fallback is not None:
             if args.with_hidden_display is not None:
                 raise Refusal(f"display {args.display} is absent; a two-display run cannot fall back to one display")
-            print(f"NOTE: display {args.display} is absent; this --hidden run uses display {fallback}, every window "
-                  "invisible (operator, 12 Dec)")
+            print(f"NOTE: display {args.display} is absent; this run shows nothing and uses display {fallback} "
+                  "(operator, 12 Dec)")
             args.display = fallback
-        chosen = check_display_choice(displays, args.display, allow_primary=args.allow_primary,
-                                      hidden_fallback=fallback is not None)
-        monitor = match_monitor(chosen, win32_monitors(), allow_primary=args.allow_primary or fallback is not None)
+        anywhere = fallback is not None or args.private_desktop      # nothing is shown: any display present will do
+        chosen = check_display_choice(displays, args.display, allow_primary=args.allow_primary, hidden_fallback=anywhere)
+        monitor = match_monitor(chosen, win32_monitors(), allow_primary=args.allow_primary or anywhere)
         if args.with_hidden_display is not None and not any(
                 display.index == args.with_hidden_display for display in displays):
             raise Refusal(f"no display {args.with_hidden_display} for --with-hidden-display "
@@ -1781,7 +1847,14 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     profile_root = args.profile.resolve() if args.profile else None
     entry_folder = ENTRIES[args.entry][2]
-    if args.hidden:
+    desktop = None
+    if args.private_desktop:
+        from tools.private_desktop import PrivateDesktop              # Windows only
+        desktop = PrivateDesktop()
+
+        def guard(_pids):
+            return desktop.violation()
+    elif args.hidden:
         guard = live_check._visible_window_violations
     elif args.second_display_visible:
         # The lead's two-display run: a window violates only when it is on neither of the two named monitors.
@@ -1801,14 +1874,17 @@ def main(argv=None) -> int:
         plan = {"display": asdict(chosen), "monitor": asdict(monitor), "entry": args.entry, "mode": args.mode,
                 "preset": args.preset, "viz_set": viz, "setting": dict(args.setting), "seconds": args.seconds,
                 "steps": [step.text() for step in args.step], "crops": args.crop, "item": args.item,
-                "hidden": args.hidden, "with_hidden_display": args.with_hidden_display,
+                "hidden": args.hidden, "private_desktop": desktop.name if desktop is not None else None,
+                "with_hidden_display": args.with_hidden_display,
                 "diag": args.diag, "app_arg": args.app_arg, "clip": args.clip,
                 "salt_packs": args.salt_packs, "salt_floats": args.salt_floats,
                 "studio_session": json.loads(args.studio_session) if args.studio_session else None,
                 "destination": str(destination)}
         (out / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
-        outcome = supervise(runner_command(args, out), log_path=out / "runner.txt",
-                            deadline_s=args.startup_grace + args.seconds + args.teardown_grace, guard=guard)
+        with desktop if desktop is not None else contextlib.nullcontext():
+            outcome = supervise(runner_command(args, out), log_path=out / "runner.txt",
+                                deadline_s=args.startup_grace + args.seconds + args.teardown_grace, guard=guard,
+                                start=desktop.start if desktop is not None else None)
         if hasattr(guard, "record"):
             outcome["sleep_guard"] = guard.record
             print(f"sleep window: chosen monitor {guard.record['topology'] or 'never left'}; "

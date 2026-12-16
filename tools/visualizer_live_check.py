@@ -670,7 +670,10 @@ def isolate_profile_paths(out: Path) -> None:
     storage_paths._appdata_root=lambda:profile_root
     json_store._default_appdata_dir=lambda:profile_root
     from core.logging import logger
-    logger._FORCED_LOG_DIR=(out/'logs').resolve()
+    logs=(out/'logs').resolve()
+    logger._FORCED_LOG_DIR=logs
+    # The Diagnostic flavour does not read the forced folder (it logged into the checkout's own ``logs``).
+    logger._select_diagnostic_log_dir=lambda _exe_path:logger._select_log_dir(logs, logger._BASE_DIR)
 
 
 def install_invisible_windows(screens: set[int] | None = None) -> None:

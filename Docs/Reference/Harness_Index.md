@@ -26,21 +26,21 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
 
 - `<area>` is the declared vocabulary in the owner (`visualizers/<mode id>`, `transitions/<name>`, `settings`,
   `widgets`, `studio`, `display`, `performance`, `memory`, `lifecycle`, `media`, `input`, `network`, `build`,
-  `onboarding`, `themes`, `tests`, `architecture`, `native_core`, `materials`); an unknown area raises. Visualizer folders use mode ids;
-  the product name (or the Studio title) is accepted and resolves to the id: `spectrum` (Spectrum),
-  `oscilloscope` (Oscilloscope), `bubble` (Bubble), `devcurve` (Spline Curve), `sphere` (Voxel Sphere),
-  `extruded_spectrum` (Extruded Spectrum), `shockwave_grid` (Neon Lake; also `neon_lake`),
-  `extruded_bubble` (Extruded Bubble), `waveform_ribbon` (Waveform Ribbon), plus `shared` and the retired
-  `blob`/`sine_wave`. `python tools/artifact_paths.py areas` prints the current list. The layout resolves to the
-  `.artifacts` of the checkout the tool runs from, a linked worktree's own included (no redirect); a worktree agent
-  lists its evidence paths and the lead copies them into the main checkout when merging. On first use a linked
-  worktree's missing `.artifacts/{webp,evidence,scratch}` become junctions to
-  `D:\Temp\Scratch\SRPSS\worktrees\<worktree>\<folder>` (heavy output never lands on F:); an existing real folder is
-  never moved, a junction target outside `D:\Temp\Scratch\SRPSS` is refused, and `agent_handover --retire` copies the
-  keep group through them, then deletes that worktree's D: targets (links inside are never entered). A tree whose
-  branch holds nothing main lacks (the lead's wide-gate tree, or a stopped helper whose work is already in main) retires
-  with `--retire --nothing-to-merge <name>`, refused if its branch holds a commit main lacks; a helper that has just
-  started has the same shape, so the flag is passed by name, never by default.
+  `onboarding`, `themes`, `tests`, `architecture`, `native_core`, `materials`); an unknown area raises. Visualizer
+  folders use mode ids; the product name (or the Studio title) is accepted and resolves to the id: `spectrum`
+  (Spectrum), `oscilloscope` (Oscilloscope), `bubble` (Bubble), `devcurve` (Spline Curve), `sphere` (Voxel Sphere),
+  `extruded_spectrum` (Extruded Spectrum), `shockwave_grid` (Neon Lake; also `neon_lake`), `extruded_bubble` (Extruded
+  Bubble), `waveform_ribbon` (Waveform Ribbon), plus `shared` and the retired `blob`/`sine_wave`.
+  `python tools/artifact_paths.py areas` prints the current list. The layout resolves to the `.artifacts` of the
+  checkout the tool runs from, a linked worktree's own included (no redirect); a worktree agent lists its evidence paths
+  and the lead copies them into the main checkout when merging. On first use a linked worktree's missing
+  `.artifacts/{webp,evidence,scratch}` become junctions to `D:\Temp\Scratch\SRPSS\worktrees\<worktree>\<folder>` (heavy
+  output never lands on F:); an existing real folder is never moved, a junction target outside `D:\Temp\Scratch\SRPSS`
+  is refused, and `agent_handover --retire` copies the keep group through them, then deletes that worktree's D: targets
+  (links inside are never entered). A tree whose branch holds nothing main lacks (the lead's wide-gate tree, or a
+  stopped helper whose work is already in main) retires with `--retire --nothing-to-merge <name>`, refused if its branch
+  holds a commit main lacks; a helper that has just started has the same shape, so the flag is passed by name, never by
+  default.
 - A tool's output argument defaults to the layout. An explicit one must lie inside it: anything else
   (elsewhere in the repository, `logs/`, `%TEMP%`, a Claude session scratchpad, another drive) is refused
   with a usage error. Programmatic APIs that tests call still take `tmp_path`.
@@ -50,14 +50,12 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   scratch. On failure the scratch is kept and its path printed. Keeping a frame sequence as evidence is a
   deliberate step: encode it with `evidence_media.animated_webp` (24 fps, under 10 MB, reduced size) into
   `webp/<area>/<topic>/` and delete the frames once it is verified.
-- `python tools/artifact_paths.py prune-scratch [--apply] [--max-age-h 24]` lists every
-  `scratch/<owner>/<run>` with size and age and, with `--apply`, deletes runs older than the age whose
-  process has exited. It only reports (never deletes) PNG frame sequences (12 or more numbered frames in one folder), WebPs over
-  10 MB and `profile/` folders
-  under `evidence/` or `webp/`. The lead runs it at milestones; nothing schedules it. Nothing deletes `logs/`.
-  **Protected, never deleted by any cleanup:** `D:\Temp\Scratch\SRPSS\fast_proof\references` (the cached Python
-  references) and every accepted `native_render_parity.json` (`artifact_paths.is_protected`; `prune-scratch` refuses
-  to delete either).
+- `python tools/artifact_paths.py prune-scratch [--apply] [--max-age-h 24]` lists every `scratch/<owner>/<run>` with
+  size and age and, with `--apply`, deletes runs older than the age whose process has exited. It only reports (never
+  deletes) PNG frame sequences (12 or more numbered frames in one folder), WebPs over 10 MB and `profile/` folders under
+  `evidence/` or `webp/`. The lead runs it at milestones; nothing schedules it. Nothing deletes `logs/`. **Protected,
+  never deleted by any cleanup:** `D:\Temp\Scratch\SRPSS\fast_proof\references` (the cached Python references) and every
+  accepted `native_render_parity.json` (`artifact_paths.is_protected`; `prune-scratch` refuses to delete either).
 - **Relocation.** `.artifacts/evidence`, `.artifacts/webp` and `.artifacts/scratch` may each be a Windows
   directory junction to another drive (the archive on the HDD, e.g. `D:\Temp\Scratch\SRPSS\evidence`, scratch
   on a fast NVMe). The owner resolves both the layout roots and every candidate path, so paths written through
@@ -74,37 +72,67 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
 - `tools/artifact_migration.py` is the one-off move of the pre-layout flat folders (`plan` / `refs` dry runs,
   `apply` copies, verifies size and count, then deletes; resumable).
 
-**Native Bubble diagnostics:** [Native Bubble Diagnostics](../Guides/Native_Bubble_Diagnostics.md) names Bubble's own tool for each proof layer and its Display 1 timing control.
+**Native Bubble diagnostics:** [Native Bubble Diagnostics](../Guides/Native_Bubble_Diagnostics.md) names Bubble's own
+tool for each proof layer and its Display 1 timing control.
 
 ## 1. Targeted tests first
 
-**Original Bubble settings parity:** `python -m tools.visualizer_replay.bubble_parity --output .artifacts/scratch/<owner>/bubble_before --gpu`
-captures full native-clip logical/presentation/physics records, source/settings provenance and GPU stills
-using frozen test settings. Run again with a new `--output` and `--compare .artifacts/scratch/<owner>/bubble_before` after migration
-(published unchanged; PNGs stay PNG).
-It fails on full-frame, resolved-settings or GPU drift; it does not establish live cadence or audible timing.
+**Original Bubble settings parity:**
+`python -m tools.visualizer_replay.bubble_parity --output .artifacts/scratch/<owner>/bubble_before --gpu` captures full
+native-clip logical/presentation/physics records, source/settings provenance and GPU stills using frozen test settings.
+Run again with a new `--output` and `--compare .artifacts/scratch/<owner>/bubble_before` after migration (published
+unchanged; PNGs stay PNG). It fails on full-frame, resolved-settings or GPU drift; it does not establish live cadence or
+audible timing.
 
-**Neon Lake GPU comparison:** `& ".\.venv\Scripts\python.exe" tools/neon_lake_capture.py --suite` (default output `.artifacts/evidence/visualizers/shockwave_grid/capture/`)
-captures current Preset 1 through the production render host, including admitted camera,
-size, embedded-card and DPR views. `--set KEY=JSON` overrides memory only; `--size`,
-`--dpr` and `--window` select logical card, physical mapping and whole-window viewport.
-PNG/JSON pairs record actual GL pixels and effective settings/target dimensions.
-`--clip PATH --start SECONDS --duration SECONDS --fps FPS --gif` replays native PCM
-through the existing music source into one retained production host. `--resize` with
-`--resize-smooth` exercises continuous card resize; metadata records scene/resource
-identity and upload counts. GIFs are silent; they do not establish audible timing or
-physical-window acceptance. Captures are comparison artifacts, never artistic goldens.
-Use `--all-frames` for lossless RGB PNGs and `--rgb-roi x0,y0,x1,y1` for normalized
-region measurements before GIF palette quantization; GIF colour bands are not material evidence.
+**Neon Lake GPU comparison:** `& ".\.venv\Scripts\python.exe" tools/neon_lake_capture.py --suite` (default output
+`.artifacts/evidence/visualizers/shockwave_grid/capture/`) captures current Preset 1 through the production render host,
+including admitted camera, size, embedded-card and DPR views. `--set KEY=JSON` overrides memory only; `--size`, `--dpr`
+and `--window` select logical card, physical mapping and whole-window viewport. PNG/JSON pairs record actual GL pixels
+and effective settings/target dimensions. `--clip PATH --start SECONDS --duration SECONDS --fps FPS --gif` replays
+native PCM through the existing music source into one retained production host. `--resize` with `--resize-smooth`
+exercises continuous card resize; metadata records scene/resource identity and upload counts. GIFs are silent; they do
+not establish audible timing or physical-window acceptance. Captures are comparison artifacts, never artistic goldens.
+Use `--all-frames` for lossless RGB PNGs and `--rgb-roi x0,y0,x1,y1` for normalized region measurements before GIF
+palette quantization; GIF colour bands are not material evidence.
 
-For retained ordinary Edit changes, the shared native painter test (`tests/test_qtquick_child_mapped_geometry.py`) covers clipped/applied transforms and repeated family-owned normalization values. Combine it with the specific family scene tests (Clock, System Stats, Friend Pulse, Weather, Achievement Pulse or Abandonment Issues) and the import-free lifetime/paint source contracts. Stable role identity and real painted bounds must both pass; a green source scan cannot certify native gesture responsiveness.
+For retained ordinary Edit changes, the shared native painter test (`tests/test_qtquick_child_mapped_geometry.py`)
+covers clipped/applied transforms and repeated family-owned normalization values. Combine it with the specific family
+scene tests (Clock, System Stats, Friend Pulse, Weather, Achievement Pulse or Abandonment Issues) and the import-free
+lifetime/paint source contracts. Stable role identity and real painted bounds must both pass; a green source scan cannot
+certify native gesture responsiveness.
 
 Ordinary widget pixels and resize geometry: `python -m tools.ordinary_widget_resize_capture
 --output .artifacts/scratch/<owner>/resize_before`. The retained long-term harness,
 comparison command and evidence boundaries are documented in
 [Ordinary_Widget_Resize_Capture.md](../Guides/Ordinary_Widget_Resize_Capture.md).
 
-Offline Visualizer reactivity evidence is test/fixture-owned: `python -m pytest tests/test_visualizer_replay.py -q` exercises deterministic replay assertions against retained fixtures/goldens. The **old physical-host** Visualizer replay executable is retired; do not recreate its deleted physical host merely for convenience. This does **not** retire the active deterministic post-DSP `tools.visualizer_replay` module/CLI or `tests/test_visualizer_replay.py`; those consume independent frozen test settings and reviewed replay floors (see `Docs/TestSuite.md` §7). Use live PERF/installed evidence for scheduler/delivery/presentation questions. Real-scale input is recorded, not synthesised: `python -m tools.visualizer_replay.record NAME --seconds 60` (play music first) captures live loopback through a private, Settings-configured BeatEngine with no window and writes a schema 2 clip (`RealScaleLanes` plus full native `capture_history`) to `logs/visualizer_recordings/` (local: it is the operator's music) plus a summary of the real ranges; `replay_clip(clip, "sphere", preset=N)` replays it. Purpose: the S19 Sphere golden and ramp retune. On those clips, `python -m tools.visualizer_replay.sphere_ramp` measures Sphere's reaction rate and size per passage-intensity band, and `python -m tools.visualizer_replay.mode_audit` audits the modes in its `MODES` (Spectrum, Oscilloscope, DevCurve, Shockwave Grid and Bubble; Sine Wave is retired) for the reactivity guide's warning signs (level, motion, ceiling/zero occupancy). New recordings replay the native history and its newest 256 samples without resampling. Older clips retain their reduced 64-sample waveform preview; their interpolation cannot validate full Oscilloscope fidelity (replay logs this limitation). On schema 2 clips the continuous lane is derived from raw bars through the replayed mode's own smoothing. A recording's bars are the recorder's own (it is configured as Sphere, and since R160 only the Spectrum family shapes bars, so full-history takes record zeros); for a Spectrum-family mode a clip with the capture history therefore replays its bars from the audio: the newest capture block (the mode's block size, or 10 ms when unspecified) through that mode's configured DSP, as production analyzes a tick. Older clips without the history keep their recorded bars. Schema 1 fixtures carry no musical level, so an audible v1 frame reads as ordinary music in a full passage (`SCHEMA_1_MUSIC`). DevCurve's level is constant by design (its reaction is a zero-mean undulation around the authored contour); judge it by swing from the resting contour per layer. `python -m tools.visualizer_replay.sphere_golden` is the S19 Sphere promotion golden (behavioural replay of the curated goldens on a deterministic clip, visual captures through the production render host; `--visual` review sheets; `--write`/`--write-visual` only for intended changes); `replay_clip(..., overrides=..., snapshots_at=...)` serves Settings-model overrides and published snapshots for such captures.
+Offline Visualizer reactivity evidence is test/fixture-owned: `python -m pytest tests/test_visualizer_replay.py -q`
+exercises deterministic replay assertions against retained fixtures/goldens. The **old physical-host** Visualizer replay
+executable is retired; do not recreate its deleted physical host merely for convenience. This does **not** retire the
+active deterministic post-DSP `tools.visualizer_replay` module/CLI or `tests/test_visualizer_replay.py`; those consume
+independent frozen test settings and reviewed replay floors (see `Docs/TestSuite.md` §7). Use live PERF/installed
+evidence for scheduler/delivery/presentation questions. Real-scale input is recorded, not synthesised:
+`python -m tools.visualizer_replay.record NAME --seconds 60` (play music first) captures live loopback through a
+private, Settings-configured BeatEngine with no window and writes a schema 2 clip (`RealScaleLanes` plus full native
+`capture_history`) to `logs/visualizer_recordings/` (local: it is the operator's music) plus a summary of the real
+ranges; `replay_clip(clip, "sphere", preset=N)` replays it. Purpose: the S19 Sphere golden and ramp retune. On those
+clips, `python -m tools.visualizer_replay.sphere_ramp` measures Sphere's reaction rate and size per passage-intensity
+band, and `python -m tools.visualizer_replay.mode_audit` audits the modes in its `MODES` (Spectrum, Oscilloscope,
+DevCurve, Shockwave Grid and Bubble; Sine Wave is retired) for the reactivity guide's warning signs (level, motion,
+ceiling/zero occupancy). New recordings replay the native history and its newest 256 samples without resampling. Older
+clips retain their reduced 64-sample waveform preview; their interpolation cannot validate full Oscilloscope fidelity
+(replay logs this limitation). On schema 2 clips the continuous lane is derived from raw bars through the replayed
+mode's own smoothing. A recording's bars are the recorder's own (it is configured as Sphere, and since R160 only the
+Spectrum family shapes bars, so full-history takes record zeros); for a Spectrum-family mode a clip with the capture
+history therefore replays its bars from the audio: the newest capture block (the mode's block size, or 10 ms when
+unspecified) through that mode's configured DSP, as production analyzes a tick. Older clips without the history keep
+their recorded bars. Schema 1 fixtures carry no musical level, so an audible v1 frame reads as ordinary music in a full
+passage (`SCHEMA_1_MUSIC`). DevCurve's level is constant by design (its reaction is a zero-mean undulation around the
+authored contour); judge it by swing from the resting contour per layer.
+`python -m tools.visualizer_replay.sphere_golden` is the S19 Sphere promotion golden (behavioural replay of the curated
+goldens on a deterministic clip, visual captures through the production render host; `--visual` review sheets;
+`--write`/`--write-visual` only for intended changes); `replay_clip(..., overrides=..., snapshots_at=...)` serves
+Settings-model overrides and published snapshots for such captures.
 
 **Music recorder UI:** choose **GODZIP Foundry → FOUNDRIES → TOOLS → MUSIC CLIP RECORDER**,
 or run `.venv\Scripts\python.exe tools\music_recorder.py`. Enter a friendly clip name,
@@ -130,15 +158,15 @@ The current Oscilloscope timebase requires 48 kHz: replay rejects different capt
 fixtures and local clips are retained unchanged; re-record music to obtain detail that their 64-sample preview lost.
 
 **Canonical local real-music corpus.** The operator-authored current set is `balanced.jsonl`, `heavy1.jsonl`,
-`quiet_intro.jsonl` and `quiet_intro2.jsonl` under `logs/visualizer_recordings/`. They are intentionally not normal GODZIP
-payload and must not be replaced by synthetic clips when a plan/guardrail asks for real recorded music. `recorded_clips()` is
-the selection authority: suffixed archived/derived takes such as `*_v1`, later `*_vN`, and `*_noevents` stay on disk for
-comparison/history but are excluded from the current corpus automatically. Keep committed fixtures/goldens and these local
-recordings conceptually separate: fixtures/goldens provide deterministic regression contracts; the four recordings provide
-real-scale musical dynamics for reaction/judder/ramp measurement.
+`quiet_intro.jsonl` and `quiet_intro2.jsonl` under `logs/visualizer_recordings/`. They are intentionally not normal
+GODZIP payload and must not be replaced by synthetic clips when a plan/guardrail asks for real recorded music.
+`recorded_clips()` is the selection authority: suffixed archived/derived takes such as `*_v1`, later `*_vN`, and
+`*_noevents` stay on disk for comparison/history but are excluded from the current corpus automatically. Keep committed
+fixtures/goldens and these local recordings conceptually separate: fixtures/goldens provide deterministic regression
+contracts; the four recordings provide real-scale musical dynamics for reaction/judder/ramp measurement.
 
-Bubble radius evidence uses production-object identity rather than nearest-position matching. The accepted render-release
-envelope has an instant-release negative control:
+Bubble radius evidence uses production-object identity rather than nearest-position matching. The accepted
+render-release envelope has an instant-release negative control:
 
 ```powershell
 python -m tools.visualizer_replay.bubble_judder --compare-release --px-per-unit 300 --min-px 0.5 --report .artifacts/evidence/visualizers/bubble/judder/<YYYYMMDD>_release/release_recordings.json
@@ -148,7 +176,8 @@ python -m pytest tests/test_bubble_render_judder.py tests/test_bubble_fidelity_r
 Add `--fixtures --frozen --clip broadband_noise` for committed fixture evidence. Reports retain input/settings/source
 fingerprints, all/tiny-radius alternation, dot/outline crossings, paired frame-aligned extrema/excursion and bounded
 input-window examples. `--px-per-unit` supplies a radius projection; the tool does not measure a display. First radius
-movement during already moving music is not a causal audio-latency oracle. Physical delivery and isolated response bars remain separate.
+movement during already moving music is not a causal audio-latency oracle. Physical delivery and isolated response bars
+remain separate.
 
 Prefer the smallest test set that can falsify the current slice:
 
@@ -164,8 +193,9 @@ For current destination-authority work, use the maintained profile owned by `Doc
 python tests/run_chunked.py --profile destination --chunks 4 --timeout-seconds 900 --log
 ```
 
-Maintained profiles isolate selected targets in fresh pytest subprocesses so queued Qt/QQuick teardown from one target cannot
-poison an unrelated result. `--chunks` groups/logs those isolated targets; it is not four giant shared Qt processes.
+Maintained profiles isolate selected targets in fresh pytest subprocesses so queued Qt/QQuick teardown from one target
+cannot poison an unrelated result. `--chunks` groups/logs those isolated targets; it is not four giant shared Qt
+processes.
 
 The whole suite, every file in its own process and failures rerun alone (`Docs/TestSuite.md` §3.2); `--changed`
 runs only the files a change can affect (`tools/impacted_tests.py`):
@@ -181,9 +211,9 @@ The test-level chunked wrapper is a broad **reconciliation/regression diagnostic
 python tests/run_chunked.py --chunks 4 --timeout-seconds 900 --log
 ```
 
-Do not treat a red whole-tree run as proof the active slice failed until the relevant failure/log and owner classification are
-inspected. A completed pytest summary followed by a process that never exits strongly suggests shutdown/lifecycle ownership and
-should be isolated rather than hidden with a longer timeout.
+Do not treat a red whole-tree run as proof the active slice failed until the relevant failure/log and owner
+classification are inspected. A completed pytest summary followed by a process that never exits strongly suggests
+shutdown/lifecycle ownership and should be isolated rather than hidden with a longer timeout.
 
 ### GODZIP Foundry operator commands
 
@@ -193,12 +223,27 @@ Launch buttons use the repository's Python environment and working directory, op
 without an extra Windows console, and never start a recording, repair or build automatically. The scrollable tab
 uses the shared Foundry theme and Qt logical sizing; it adds no tool imports, background workers or polling while idle.
 
-Launch `python tools\godzip_foundry.py` from the current repo environment. Normal CREATE hard-excludes root `assets/`, `ui/assets/`, `themes/` and `references/`, even when manually selected. Manifest v2 is a closed byte inventory of the ordinary repository payload actually shipped: each shipped ordinary file has exactly one path/hash/size record, undeclared ordinary ZIP members are invalid, and `.godzip/` remains metadata. Omission never means deletion; only an explicit `debris` record authorizes the delete-like move into `.deleteme`. The DIFF tab provides **LOCAL vs GIT HEAD** (complete staged + unstaged + untracked + deleted non-ignored worktree bytes) and **GODZIP vs LOCAL**. Agents can call the same read-only engine directly (`generate_local_diff` / `generate_godzip_diff` in `tools/godzip_foundry_core.py`); the former `--diff-local` / `--diff-godzip` / `--diff-output` command-line flags no longer exist (`godzip_foundry.py` accepts only `--repo` and `--open`). The CMD tab's **RUN CHUNKED SUITE** button enters and runs `python tests\run_chunked.py --chunks 4 --log` in captured PowerShell. It is a broad whole-tree reconciliation run, **not** the isolated `destination` product gate above. RUN SCRIPT accepts a deliberate pasted command, while CLEAR & PASTE only replaces the editor text. Captured mode provides Stop Run, a bounded transcript and results export; external-terminal mode does not capture results or report completion. The APPLY tab refreshes discovered ZIP locations on entry without re-inspecting the currently selected archive. These buttons do not change test authority or allow output to stand in for physical validation.
+Launch `python tools\godzip_foundry.py` from the current repo environment. Normal CREATE hard-excludes root `assets/`,
+`ui/assets/`, `themes/` and `references/`, even when manually selected. Manifest v2 is a closed byte inventory of the
+ordinary repository payload actually shipped: each shipped ordinary file has exactly one path/hash/size record,
+undeclared ordinary ZIP members are invalid, and `.godzip/` remains metadata. Omission never means deletion; only an
+explicit `debris` record authorizes the delete-like move into `.deleteme`. The DIFF tab provides **LOCAL vs GIT HEAD**
+(complete staged + unstaged + untracked + deleted non-ignored worktree bytes) and **GODZIP vs LOCAL**. Agents can call
+the same read-only engine directly (`generate_local_diff` / `generate_godzip_diff` in `tools/godzip_foundry_core.py`);
+the former `--diff-local` / `--diff-godzip` / `--diff-output` command-line flags no longer exist (`godzip_foundry.py`
+accepts only `--repo` and `--open`). The CMD tab's **RUN CHUNKED SUITE** button enters and runs
+`python tests\run_chunked.py --chunks 4 --log` in captured PowerShell. It is a broad whole-tree reconciliation run,
+**not** the isolated `destination` product gate above. RUN SCRIPT accepts a deliberate pasted command, while CLEAR &
+PASTE only replaces the editor text. Captured mode provides Stop Run, a bounded transcript and results export;
+external-terminal mode does not capture results or report completion. The APPLY tab refreshes discovered ZIP locations
+on entry without re-inspecting the currently selected archive. These buttons do not change test authority or allow
+output to stand in for physical validation.
 
-Runtime product builds leave their package evidence as direct loose files under `logs/`: `<build-stem>_report_<stamp>.xml`
-from Nuitka plus `<build-stem>_footprint_<stamp>.json` with current artifact/published bytes, largest files/top-level
-buckets and QRC source-reference sizes. Those files are deliberately picked up by ordinary LOGZIP. Use them to answer
-what the **current** build actually contains before changing Nuitka inclusion/exclusion policy.
+Runtime product builds leave their package evidence as direct loose files under `logs/`:
+`<build-stem>_report_<stamp>.xml` from Nuitka plus `<build-stem>_footprint_<stamp>.json` with current artifact/published
+bytes, largest files/top-level buckets and QRC source-reference sizes. Those files are deliberately picked up by
+ordinary LOGZIP. Use them to answer what the **current** build actually contains before changing Nuitka
+inclusion/exclusion policy.
 
 ## 1A. Qt/QML sidecar evidence
 
@@ -209,13 +254,23 @@ logs/screensaver.log
 logs/screensaver_qml.log
 ```
 
-A successful capture eagerly creates `screensaver_qml.log` with a session marker even when Qt emits zero messages. Missing sidecar therefore means the Qt/QML evidence plane is unavailable and the run cannot prove “no QML errors.”
+A successful capture eagerly creates `screensaver_qml.log` with a session marker even when Qt emits zero messages.
+Missing sidecar therefore means the Qt/QML evidence plane is unavailable and the run cannot prove “no QML errors.”
 
-Focused capture validation: `pytest tests/test_qt_message_capture_contract.py tests/test_qt_message_capture_qml_runtime.py -q --tb=short`. The second test requires real PySide6/QQmlEngine.
+Focused capture validation:
+`pytest tests/test_qt_message_capture_contract.py tests/test_qt_message_capture_qml_runtime.py -q --tb=short`. The
+second test requires real PySide6/QQmlEngine.
 
-Relevant Qt/QML warning/error lines must be correlated to the same timestamp window before calling a runtime/physical claim GREEN. Use `Docs/Guides/Qt_QML_Observability.md` for capture semantics and the raw-stderr boundary.
+Relevant Qt/QML warning/error lines must be correlated to the same timestamp window before calling a runtime/physical
+claim GREEN. Use `Docs/Guides/Qt_QML_Observability.md` for capture semantics and the raw-stderr boundary.
 
-For FEEDS source/artwork identity investigations, add `--feeds`. This opts into the bounded `screensaver_feeds.log` sidecar; FEEDS diagnostic INFO/DEBUG does not belong in the ordinary main/verbose logs. Expected source/artwork retirement is scheduler cancellation, not a task failure, and its diagnostic WARNING is sidecar-only while the FEEDS sidecar is active. Genuine FEEDS failures remain ERROR evidence in both central logging and the FEEDS sidecar. The sidecar is event-emitted by admitted FEEDS work only and creates no diagnostic polling cadence. Contract coverage lives in `tests/test_feed_diagnostics_sidecar.py`; current Custom reflow and cross-family clickable-affordance guards live in `tests/test_feed_custom_reflow_contract.py` and `tests/test_external_link_hover_affordance.py`.
+For FEEDS source/artwork identity investigations, add `--feeds`. This opts into the bounded `screensaver_feeds.log`
+sidecar; FEEDS diagnostic INFO/DEBUG does not belong in the ordinary main/verbose logs. Expected source/artwork
+retirement is scheduler cancellation, not a task failure, and its diagnostic WARNING is sidecar-only while the FEEDS
+sidecar is active. Genuine FEEDS failures remain ERROR evidence in both central logging and the FEEDS sidecar. The
+sidecar is event-emitted by admitted FEEDS work only and creates no diagnostic polling cadence. Contract coverage lives
+in `tests/test_feed_diagnostics_sidecar.py`; current Custom reflow and cross-family clickable-affordance guards live in
+`tests/test_feed_custom_reflow_contract.py` and `tests/test_external_link_hover_affordance.py`.
 
 ## 1B. Tooling authority
 
@@ -223,18 +278,28 @@ For Linux media service seams, `tools/linux_media_service_proof.py --mode mpris|
 uses a private synthetic bus/player or silent null sink. It is not real Spotify, operator audio,
 or desktop integration evidence; see Linux_Guide.md §8 for its runtime requirements.
 
-Use `Docs/Reference/Harness_Index.md` plus `Docs/TestSuite.md` before preserving an old script; absent retired tooling belongs to source history, not a recreated audit file. Production code must never import operator analysis tools (`R-72`). Built-in PERF/usage/QML telemetry is the primary application-health evidence; retain external parsers only for a narrow demonstrated cross-event question.
+Use `Docs/Reference/Harness_Index.md` plus `Docs/TestSuite.md` before preserving an old script; absent retired tooling
+belongs to source history, not a recreated audit file. Production code must never import operator analysis tools
+(`R-72`). Built-in PERF/usage/QML telemetry is the primary application-health evidence; retain external parsers only for
+a narrow demonstrated cross-event question.
 
 ### Bounded self-terminating RUN sessions
 
-For repeated startup, soak or teardown acceptance, prefer the RUN-only `--exit-after` CLI over an external process kill or window-close script:
+For repeated startup, soak or teardown acceptance, prefer the RUN-only `--exit-after` CLI over an external process kill
+or window-close script:
 
 ```powershell
 python main_dashboard.py --exit-after 15 /s
 python main_dashboard.py --exit-after=60 /s
 ```
 
-The value is seconds. The countdown is armed only after `ScreensaverEngine.start()` succeeds and immediately before the RUN Qt event loop begins. It owns one `QTimer.singleShot` callback and no recurring cadence, worker or ThreadManager task. The callback requests the existing terminal authority with `engine.stop(reason="cli_exit_after")`; Quick retirement, worker/service shutdown, persistence durability and `QApplication.quit()` therefore follow the normal product path. Without `--exit-after`, no timer/callback is created. The switch is ignored outside RUN mode. Invalid, non-finite or non-positive values fail RUN startup with exit code 2 rather than leaving an unattended test running forever.
+The value is seconds. The countdown is armed only after `ScreensaverEngine.start()` succeeds and immediately before the
+RUN Qt event loop begins. It owns one `QTimer.singleShot` callback and no recurring cadence, worker or ThreadManager
+task. The callback requests the existing terminal authority with `engine.stop(reason="cli_exit_after")`; Quick
+retirement, worker/service shutdown, persistence durability and `QApplication.quit()` therefore follow the normal
+product path. Without `--exit-after`, no timer/callback is created. The switch is ignored outside RUN mode. Invalid,
+non-finite or non-positive values fail RUN startup with exit code 2 rather than leaving an unattended test running
+forever.
 
 **One display: `--only-display <index>`** (RUN only, composes with `--exit-after`): the saver's display windows go on
 exactly that screen, numbered as the logs number them (`screen 0`, `screen 1`; 0 is the first screen Qt lists, normally
@@ -256,8 +321,9 @@ python tools/run_matrix.py --matrix <matrix.json> --output-dir <new-evidence-dir
 ```
 
 The version-1 JSON document contains 1–100 `cases`. Each case has a unique `name`, an optional canonical `entrypoint`
-(`main_dashboard.py` by default, or explicit `main.py`), an `argv` list containing `/s` exactly once plus admitted diagnostic flags,
-and a positive `exit_after_seconds` value (maximum 3600). The harness appends `--exit-after` itself. Example:
+(`main_dashboard.py` by default, or explicit `main.py`), an `argv` list containing `/s` exactly once plus admitted
+diagnostic flags, and a positive `exit_after_seconds` value (maximum 3600). The harness appends `--exit-after` itself.
+Example:
 
 ```json
 {
@@ -269,36 +335,39 @@ and a positive `exit_after_seconds` value (maximum 3600). The harness appends `-
 }
 ```
 
-Admitted optional flags are `--debug`/`-d`, `--verbose`/`-v`, `--perf`, `--usage`, `--handle-attribution`, `--viz`, `--geo`,
-`--life`, `--cache`, `--steam`, `--feeds`, `--noupdates`, `--set`, `--fresh`, `--frame-trace` and `--gui-stall-stacks`; the last
-requires `--frame-trace`. `--set` enables settings diagnostics. `--fresh` explicitly clears product log files at startup;
-completed snapshots in evidence subdirectories remain preserved. Arbitrary values and caller-supplied `--exit-after` are rejected.
+Admitted optional flags are `--debug`/`-d`, `--verbose`/`-v`, `--perf`, `--usage`, `--handle-attribution`, `--viz`,
+`--geo`, `--life`, `--cache`, `--steam`, `--feeds`, `--noupdates`, `--set`, `--fresh`, `--frame-trace` and
+`--gui-stall-stacks`; the last requires `--frame-trace`. `--set` enables settings diagnostics. `--fresh` explicitly
+clears product log files at startup; completed snapshots in evidence subdirectories remain preserved. Arbitrary values
+and caller-supplied `--exit-after` are rejected.
 
-The Dashboard wrapper sets persisted `input.interaction_mode=True` through the canonical Settings manager, making its ordinary
-interactive RUN route less disruptive; explicit `main.py` exercises the ordinary screensaver entrypoint. The coordinator
-itself never writes settings or supplies an environment override. `main_diagnostic.py` is excluded because it resolves a
-different per-user diagnostic log root. Choose a new dedicated evidence directory inside the evidence layout (`--output-dir` takes `artifact_paths.evidence_arg`, so a path
-outside it is refused), for example `.artifacts/evidence/lifecycle/run_matrix/<YYYYMMDD>_<label>`;
-existing directories are refused. After each child exits, the harness snapshots canonical logs and retained rotations,
-including settings diagnostics and binary frame-trace segments, before launching the next child. `run_matrix.json` and
-one-line JSON on stdout record source path/hash, Git revision/status, local source-tree digest (including JSON settings/presets), exact argv, exit code,
-matched fault lines and artifact paths. Attribution failures are explicit. Stdout/stderr are preserved beside each snapshot.
+The Dashboard wrapper sets persisted `input.interaction_mode=True` through the canonical Settings manager, making its
+ordinary interactive RUN route less disruptive; explicit `main.py` exercises the ordinary screensaver entrypoint. The
+coordinator itself never writes settings or supplies an environment override. `main_diagnostic.py` is excluded because
+it resolves a different per-user diagnostic log root. Choose a new dedicated evidence directory inside the evidence
+layout (`--output-dir` takes `artifact_paths.evidence_arg`, so a path outside it is refused), for example
+`.artifacts/evidence/lifecycle/run_matrix/<YYYYMMDD>_<label>`; existing directories are refused. After each child exits,
+the harness snapshots canonical logs and retained rotations, including settings diagnostics and binary frame-trace
+segments, before launching the next child. `run_matrix.json` and one-line JSON on stdout record source path/hash, Git
+revision/status, local source-tree digest (including JSON settings/presets), exact argv, exit code, matched fault lines
+and artifact paths. Attribution failures are explicit. Stdout/stderr are preserved beside each snapshot.
 
-Cases continue sequentially after failed or unavailable cases. A nonzero child exit or current-run native-fault match marks
-a case failed. Passing also requires new main RUN and AUTO_EXIT armed/deadline markers plus matching QML session start/end.
-Missing markers, unreadable evidence or a run boundary lost to truncation/retention produce `unavailable`, not a pass. Fault
-scanning follows the pre-run byte boundary across rotations so retained old faults do not fail a new run. The matrix exits
-nonzero for failed or unavailable evidence.
+Cases continue sequentially after failed or unavailable cases. A nonzero child exit or current-run native-fault match
+marks a case failed. Passing also requires new main RUN and AUTO_EXIT armed/deadline markers plus matching QML session
+start/end. Missing markers, unreadable evidence or a run boundary lost to truncation/retention produce `unavailable`,
+not a pass. Fault scanning follows the pre-run byte boundary across rotations so retained old faults do not fail a new
+run. The matrix exits nonzero for failed or unavailable evidence.
 
-Full Dashboard runs need write access to their canonical per-user settings and cache directories as well as the repository log
-directory. Use the tool's normal approval boundary when a restricted shell denies those writes. A child stalled before
-RUN never reaches the product-owned countdown; preserve a deliberately interrupted investigation as failed/aborted
-evidence, rather than treating it as a shutdown acceptance case. R-107 records the denied-write startup mechanism.
+Full Dashboard runs need write access to their canonical per-user settings and cache directories as well as the
+repository log directory. Use the tool's normal approval boundary when a restricted shell denies those writes. A child
+stalled before RUN never reaches the product-owned countdown; preserve a deliberately interrupted investigation as
+failed/aborted evidence, rather than treating it as a shutdown acceptance case. R-107 records the denied-write startup
+mechanism.
 
 This coordinates the current saved RUN configuration and diagnostic CLI flags; it does not select persisted display,
-Visualizer or transition settings. Physical display, mode/effect and visual acceptance still requires the relevant operator
-configuration and evidence. The harness has no external timeout or kill path: `--exit-after` remains the sole bounded shutdown
-mechanism.
+Visualizer or transition settings. Physical display, mode/effect and visual acceptance still requires the relevant
+operator configuration and evidence. The harness has no external timeout or kill path: `--exit-after` remains the sole
+bounded shutdown mechanism.
 
 Ten-run startup/terminal-retirement acceptance can therefore stay deliberately simple:
 
@@ -323,7 +392,9 @@ $FaultPattern = "Windows fatal exception|access violation|BufferError|memoryview
 }
 ```
 
-This is intentionally blocking: each child owns its own normal terminal shutdown and PowerShell advances only after that process has fully exited. Do not replace it with `Stop-Process`, parent-Python termination or broadcast `WM_CLOSE`; those bypass the runtime-destruction authority and can also terminate the GODZIP Foundry host that launched the script.
+This is intentionally blocking: each child owns its own normal terminal shutdown and PowerShell advances only after that
+process has fully exited. Do not replace it with `Stop-Process`, parent-Python termination or broadcast `WM_CLOSE`;
+those bypass the runtime-destruction authority and can also terminate the GODZIP Foundry host that launched the script.
 
 Current independent resource observation:
 
@@ -343,41 +414,45 @@ source at twice target size. The baseline measures the retired parent Qt work; p
 supervisor callback, returns two display derivatives from one child decode, checks byte parity/retirement and reports
 parent handoff plus child scale durations. It creates no QGuiApplication or per-request thread.
 
-For a bounded selected-quality replay, use `--prefetch --resample-filter lanczos --sharpen --cycles 2
---warmup-cycles 1 --source "C:\path\photo.png" --output-dir .artifacts/evidence/performance/image_worker_shm/<YYYYMMDD>_<label>`. Hamming and Smooth
-use the same `--resample-filter` selector. Source files are read-only; omitting `--source` generates a temporary
-fixture. The report records filter/sharpen identity, byte parity and mapping retirement. The parent-baseline lane
-remains Smooth without sharpening, so its Qt timing label cannot silently describe another filter.
+For a bounded selected-quality replay, use `--prefetch --resample-filter lanczos --sharpen --cycles 2 --warmup-cycles 1
+--source "C:\path\photo.png" --output-dir
+.artifacts/evidence/performance/image_worker_shm/<YYYYMMDD>_<label>`. Hamming and Smooth use the same
+`--resample-filter` selector. Source files are read-only; omitting `--source` generates a temporary fixture. The report
+records filter/sharpen identity, byte parity and mapping retirement. The parent-baseline lane remains Smooth without
+sharpening, so its Qt timing label cannot silently describe another filter.
 
 Use available two-display `--perf --frame-trace` logs for live P0 evidence; no minimum transition count is required.
-Keep diagnostic flags with the evidence so sampler cost can be interpreted. `python tools\frame_trace_report.py logs\screensaver_frame_trace.bin` reports handoff median/p95 and
-`late_overlapping_handoff` for both Visualizer render and draw intervals; absent handoff evidence is unavailable,
-not a zero-overlap pass. Preserve PERF/QML/trace sidecars from the same run and count completions with
+Keep diagnostic flags with the evidence so sampler cost can be interpreted.
+`python tools\frame_trace_report.py logs\screensaver_frame_trace.bin` reports handoff median/p95 and
+`late_overlapping_handoff` for both Visualizer render and draw intervals; absent handoff evidence is unavailable, not a
+zero-overlap pass. Preserve PERF/QML/trace sidecars from the same run and count completions with
 `python tools\image_change_perf_parser.py logs\screensaver_perf.log`. `Current_Plan.md` owns the acceptance status.
 `python tools\frame_trace_cadence.py logs\screensaver_frame_trace.bin [--seconds]` reports Visualizer presentation
-cadence from the same trace: per-second publications/draws by transition state, and publication/swap
-gap frequency and periodicity with the logical dt, and classifies each presentation stall (Current_Plan N1). Native
-raw events carry Qt cycles; explicit tracing adds actual admitted/drawn logical companions when provenance resolves.
-Resolved native repeat/age values describe observed samples only. Both readers validate finalized `.health.json`
-receipts against their exact retained segment bytes; absent receipts stay unknown and pruning is explicit. Clean
-sink health does not prove source event emission or native freshness acceptance. Missing or ambiguous joins
-refuse revision metrics. `Fast_Reactivity_Baselines.md` section 12 owns the identity contract and validation status. Plain
-`--frame-trace` remains the low-observer binary trace. Add `--gui-stall-stacks` only when all-thread Python stacks are
-needed for a steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows.
-Its wakes are the Visualizer's, which a Settings session parks, so with the same admission each Settings session runs a
-GUI-thread heartbeat (50 ms) feeding a sampler of its own: `gui_stall_stacks_settings_session.log`, the GUI thread's
-stack at 150 ms of silence and again every 100 ms while the stall lasts, then its length (`start_gui_heartbeat`;
-`Current_Plan.md` 13.2t). It never warns or counts outside that log, and ends with its session. Its
-dedicated observer thread is created/retired through the central affinity-lane threading infrastructure so the sampler remains
-independent of product work queues without owning a raw ad-hoc thread or a second product cadence.
+cadence from the same trace: per-second publications/draws by transition state, and publication/swap gap frequency and
+periodicity with the logical dt, and classifies each presentation stall (Current_Plan N1). Native raw events carry Qt
+cycles; explicit tracing adds actual admitted/drawn logical companions when provenance resolves. Resolved native
+repeat/age values describe observed samples only. Both readers validate finalized `.health.json` receipts against their
+exact retained segment bytes; absent receipts stay unknown and pruning is explicit. Clean sink health does not prove
+source event emission or native freshness acceptance. Missing or ambiguous joins refuse revision metrics.
+`Fast_Reactivity_Baselines.md` section 12 owns the identity contract and validation status. Plain `--frame-trace`
+remains the low-observer binary trace. Add `--gui-stall-stacks` only when all-thread Python stacks are needed for a
+steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows. Its wakes are
+the Visualizer's, which a Settings session parks, so with the same admission each Settings session runs a GUI-thread
+heartbeat (50 ms) feeding a sampler of its own: `gui_stall_stacks_settings_session.log`, the GUI thread's stack at 150
+ms of silence and again every 100 ms while the stall lasts, then its length (`start_gui_heartbeat`; `Current_Plan.md`
+13.2t). It never warns or counts outside that log, and ends with its session. Its dedicated observer thread is
+created/retired through the central affinity-lane threading infrastructure so the sampler remains independent of product
+work queues without owning a raw ad-hoc thread or a second product cadence.
 
 ### Display 1 run harness (`tools/d1_run.py`, the lead's; 1B.14)
 
 The real saver from source on one named display, bounded, with frames, logs and the frame trace brought back. Lead-run
-for visible runs (operator, 11 Nov: bounded runs on Display 1 are permitted; 12 Nov: Display 0 only rarely, for a specific check nothing else can make, with `--allow-primary`, never in tests or automated runs); agents run it
-only with `--hidden`. A `--hidden` run whose display is absent (Display 1 switched off) runs on Display 0 instead,
-every window still invisible under the hidden guard, and prints a NOTE (operator, 12 Dec); a visible run still
-refuses. `--help` prints the ready recipes (the first: Spline Curve's bar border at the card edge).
+for visible runs (operator, 11 Nov: bounded runs on Display 1 are permitted; 12 Nov: Display 0 only rarely, for a
+specific check nothing else can make, with `--allow-primary`, never in tests or automated runs); agents run it only with
+`--hidden`. A `--hidden` run whose display is absent (Display 1 switched off) runs on Display 0 instead, every window
+still invisible under the hidden guard, and prints a NOTE (operator, 12 Dec); a visible run still refuses.
+`--private-desktop` (below) is for anyone. `--help` prints the ready recipes (the first: Spline Curve's bar border at
+the card edge).
 
 ```powershell
 .venv\Scripts\python.exe tools\d1_run.py --list-displays
@@ -385,38 +460,52 @@ refuses. `--help` prints the ready recipes (the first: Spline Curve's bar border
     --step 12:grab:steady_a --crop left-mid --crop bottom-left --zoom 4 --label devcurve_card_edge
 ```
 
-- **Launch:** `main_dashboard.py` (default) or `main.py` with `--only-display <index> --exit-after <seconds> --frame-trace
-  --noupdates` (`--updates` lets it fetch), `--diag NAME` flags (`run_matrix`'s safe set), `--app-arg` experiment tokens,
-  an optional recorded-music `--clip`, from a copy of `--profile` (a folder holding `SRPSS` and `SRPSS_Dashboard`; default
-  the frozen set, as the live check; `%APPDATA%` only to reproduce the operator's own setup): `--mode`/`--preset`/`--viz-set` edit the copy's Visualizer (`visualizer_live_check._prepare_profile`),
-  `--setting DOTTED.KEY=JSON` goes through the copy's real `SettingsManager` and is read back. The runner reuses
-  `visualizer_live_check.isolate_profile_paths` / `install_recorded_music` / `install_invisible_windows`.
+- **Launch:** `main_dashboard.py` (default), `main.py` or `main_diagnostic.py` (`--entry`) with
+  `--only-display <index> --exit-after <seconds> --frame-trace --noupdates` (`--updates` lets it fetch), `--diag
+  NAME` flags (`run_matrix`'s safe set), `--app-arg` experiment tokens, an optional recorded-music `--clip`, from a copy
+  of `--profile` (a folder holding `SRPSS` and `SRPSS_Dashboard`; default the frozen set, as the live check; `%APPDATA%`
+  only to reproduce the operator's own setup): `--mode`/`--preset`/`--viz-set` edit the copy's Visualizer
+  (`visualizer_live_check._prepare_profile`), `--setting DOTTED.KEY=JSON` goes through the copy's real `SettingsManager`
+  and is read back. The runner reuses `visualizer_live_check.isolate_profile_paths` / `install_recorded_music` /
+  `install_invisible_windows`.
 - **Steps** `AT:KIND:ARG`, AT seconds after the first reveal: `grab:LABEL` (the next frame the window renders, read back
-  from its swap chain through QRhi on its render thread inside `afterRendering`, at the window's device pixels, on OpenGL
-  and Vulkan; the image is made and encoded on a writer thread, and the step records `render_thread_ms`; `QQuickWindow.grabWindow`
-  deadlocks against the saver's Python render nodes), `screen:LABEL` (the composited desktop of that display; refused
-  with `--hidden`), `key:NAME`, `move|click|rclick|dblclick:X,Y` (device-pixel client coordinates) or `:@objectName`
-  (that item's centre), all posted with `PostMessageW` to the saver's own window on that display; the system cursor
-  never moves. `drag:X,Y` or `drag:@objectName` holds the left button there, moves it (300, 90) device pixels in 24
-  moves over 0.6 s and releases (a held-left orbit of the card). An event filter on the window counts what arrived (`d1_state.json` `received`); posted input that never
-  arrived fails a visible run. `--crop` points (`left-mid`, `bottom-left`, ...) of `--item` (default
-  `visualizerCardFrame`) are cut `--crop-size` device pixels square and zoomed `--zoom` times nearest-neighbour.
+  from its swap chain through QRhi on its render thread inside `afterRendering`, at the window's device pixels, on
+  OpenGL and Vulkan; the image is made and encoded on a writer thread, and the step records `render_thread_ms`;
+  `QQuickWindow.grabWindow` deadlocks against the saver's Python render nodes), `screen:LABEL` (the composited desktop
+  of that display; refused with `--hidden`), `key:NAME`, `move|click|rclick|dblclick:X,Y` (device-pixel client
+  coordinates) or `:@objectName` (that item's centre), all posted with `PostMessageW` to the saver's own window on that
+  display; the system cursor never moves. `drag:X,Y` or `drag:@objectName` holds the left button there, moves it (300,
+  90) device pixels in 24 moves over 0.6 s and releases (a held-left orbit of the card). An event filter on the window
+  counts what arrived (`d1_state.json` `received`); posted input that never arrived fails a visible run. `--crop` points
+  (`left-mid`, `bottom-left`, ...) of `--item` (default `visualizerCardFrame`) are cut `--crop-size` device pixels
+  square and zoomed `--zoom` times nearest-neighbour.
 - **Fail closed:** refused (exit 2) off Windows, with fewer than two displays, for a missing index, for the primary
   (Qt's or Windows') without `--allow-primary`, for an unmatched Windows monitor, a step less than 3 s before the
-  self-exit, an unknown setting. A guard (4 Hz) kills the tree when a visible saver window lies on another monitor
-  (exit 5; `--hidden`: when one could show a pixel at all); a watchdog kills it `--startup-grace` + `--teardown-grace`
-  after the deadline (exit 4); a missing reveal, a failed step, no `--exit-after` stop, a non-zero exit, a native
-  fault line or no frame trace is exit 3. The profile copy is deleted on every path (its settings kept beside the results).
+  self-exit, an unknown setting. A guard (4 Hz) kills the tree when a visible saver window lies on another monitor (exit
+  5; `--hidden`: when one could show a pixel at all); a watchdog kills it `--startup-grace` + `--teardown-grace` after
+  the deadline (exit 4); a missing reveal, a failed step, no `--exit-after` stop, a non-zero exit, a native fault line
+  or no frame trace is exit 3. The profile copy is deleted on every path (its settings kept beside the results).
 - **Output:** owner scratch, published to `.artifacts/evidence/display/d1_run/<YYYYMMDD>_<label>/` on success (a failed
   run's scratch is kept and printed): `frames/<label>.png`, `frames/<label>__<crop>_x<zoom>.png`, `d1_state.json` (each
   step, the window's client size, DPR, screen, the item's logical and device rectangle, the Visualizer's mode and
   display-wide state), `summary.json`, `plan.json`, `runner.txt`, `logs/` (the frame trace included).
 - **Two displays, one always invisible** (`--with-hidden-display N`, 1C.2): display N joins the run with its window
-  presented but invisible (empty region; the guard kills the run if that window could show a pixel, `window_could_show`),
-  the runner narrows the manager's selection to exactly the two displays (`install_display_pair`), and steps reach it as
-  `KIND@N` with `grab`, `hover` or `press` (in process: `QCoreApplication.postEvent` to its window, since posted Win32
-  pointers are dropped by its empty region). The second recipe in `--help` drives a Visualizer move toward Display 1.
-  Refused with fewer than two displays present.
+  presented but invisible (empty region; the guard kills the run if that window could show a pixel,
+  `window_could_show`), the runner narrows the manager's selection to exactly the two displays (`install_display_pair`),
+  and steps reach it as `KIND@N` with `grab`, `hover` or `press` (in process: `QCoreApplication.postEvent` to its
+  window, since posted Win32 pointers are dropped by its empty region). The second recipe in `--help` drives a
+  Visualizer move toward Display 1. Refused with fewer than two displays present.
+- **Where a secure saver runs** (`--private-desktop`, operator, 16 Dec; `tools/private_desktop.py`): the same run on a
+  desktop that is not the user's, so a bug that only a locked or secure saver shows is found here first. The windows
+  are ordinary and no display shows them (`SwitchDesktop` is never called; the guard kills the run if that desktop
+  became the active one), so posted input and `grab` work, any display may be named and two may join without
+  `--allow-primary`; `screen` is refused. Run the Diagnostic build with `--entry diagnostic`. It cannot reproduce the
+  lock and unlock, Windows ending a secure saver at the unlock, a SYSTEM token or real input, and its windows are not
+  composited, so it is never evidence of cadence or frame pacing. A link clicked in such a run really reaches the
+  helper's queue: leave links alone. Tests: `tests/test_private_desktop.py`.
+- **The product's Settings** (16 Dec): `settings:open` makes the request the display's input makes; `settings:close`
+  closes the dialog as its close button does and records whether it was a live session and what still paused the saver.
+  A `grab` while it is open fails if the displays were destroyed.
 - **Live settings** (1D.2): `set:DOTTED.KEY=JSON` writes one setting through the running saver's own `SettingsManager`
   (as a Settings write would, so the product's live settings route reacts) and reads it back; `--setting` and `set`
   both take a member of a mapping-valued setting as a dotted key (`widgets.spotify_visualizer.fullscreen_overlays.
@@ -428,14 +517,14 @@ refuses. `--help` prints the ready recipes (the first: Spline Curve's bar border
   driver's, Qt's and the core's caches; a pack seen again in the run gets the same salted bytes, so a warm switch stays
   warm. The salt mirrors `pipeline_prime.cpp` `saltedSpirv`: each SPIR-V variant's generator word and one
   `OpSourceExtension "srpss-prime-salt-<salt>"`; `--salt-floats` adds rung 1's third salt (each float constant's low
-  mantissa bit; one ulp off the drawn image). The hook is the native module object: `loader.checked` returns a core whose
-  module salts the pack arguments of `composite_mode_program`, `composite_mode_field` and `composite_spectrum_program`
-  (every native mode, transition, background and field pack); every `.qsb` under the Visualizer and Qt Quick shader
-  folders is salted before the app starts so the measured switch pays a lookup. Not salted: the core's built-in
-  shaders (stage steps, Spectrum's compiled-in copy, the texture-node material, the backdrop pyramid, probe and load
-  passes), QML's own ShaderEffect packs, and OpenGL (only SPIR-V is salted). The salt is in `plan.json`;
-  `pack_salt.json` holds the presalt time, the calls, each delivered pack and what was kept unsalted. Tests:
-  `tests/test_pack_salt.py`.
+  mantissa bit; one ulp off the drawn image). The hook is the native module object: `loader.checked` returns a core
+  whose module salts the pack arguments of `composite_mode_program`, `composite_mode_field` and
+  `composite_spectrum_program` (every native mode, transition, background and field pack); every `.qsb` under the
+  Visualizer and Qt Quick shader folders is salted before the app starts so the measured switch pays a lookup. Not
+  salted: the core's built-in shaders (stage steps, Spectrum's compiled-in copy, the texture-node material, the backdrop
+  pyramid, probe and load passes), QML's own ShaderEffect packs, and OpenGL (only SPIR-V is salted). The salt is in
+  `plan.json`; `pack_salt.json` holds the presalt time, the calls, each delivered pack and what was kept unsalted.
+  Tests: `tests/test_pack_salt.py`.
 
 ### Studio harness (`tools/studio_harness.py`; plan step 7)
 
@@ -469,13 +558,13 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
 .venv\Scripts\python.exe tools\studio_harness.py --hidden --mode waveform_ribbon --switch-to none --workspace appearance --commit waveform_ribbon_pulse_speed=12 --apply-preset 'Sheet & Highlights=satin' --apply-preset 'Sheet & Highlights=crystal' --apply-preset 'Sheet & Highlights=satin' --dwell 2.5 --setting widgets.spotify_visualizer.expanded_display_requested=true --setting widgets.spotify_visualizer.preset_waveform_ribbon=7 --label operator_path
 ```
 
-- **Hidden (agents):** every window is presented with an empty window region before its first show (the saver's
-  through `install_invisible_windows`, Settings and the Studio window here), tooltips and `StyledPopup`s are never shown,
-  and the displays never rejoin the topmost band at the Settings session's close (an invisible window is never
-  topmost); `d1_run`'s guard kills the run if any window could show a pixel. Frames are composed in process: Settings
-  rendered by Qt at its window opacity, each Studio window (the held old one too) read back from its swap chain with
-  alpha (`d1_run._FrameGrab`), at their places over a grey backdrop. It proves the plumbing and the times, not the
-  composed desktop. Each grab costs the GUI thread (`frame_grab_ms`: mean about 8 ms, longest about 40 ms).
+- **Hidden (agents):** every window is presented with an empty window region before its first show (the saver's through
+  `install_invisible_windows`, Settings and the Studio window here), tooltips and `StyledPopup`s are never shown, and
+  the displays never rejoin the topmost band at the Settings session's close (an invisible window is never topmost);
+  `d1_run`'s guard kills the run if any window could show a pixel. Frames are composed in process: Settings rendered by
+  Qt at its window opacity, each Studio window (the held old one too) read back from its swap chain with alpha
+  (`d1_run._FrameGrab`), at their places over a grey backdrop. It proves the plumbing and the times, not the composed
+  desktop. Each grab costs the GUI thread (`frame_grab_ms`: mean about 8 ms, longest about 40 ms).
 - **Visible (the lead, Display 1 only):** the same run without `--hidden`; each frame is the display's own picture.
 - **Output:** layout `studio/harness` (`.artifacts/evidence/studio/harness/<YYYYMMDD>_<label>/`): the five WebPs,
   `studio_harness.json`, and d1_run's own files (`summary.json`, `d1_state.json`, `logs/`). A stage that misses its
@@ -489,24 +578,32 @@ style, one sheet per mode (the styles side by side and 4x crops of the card's co
 `report.json`, under `.artifacts/evidence/visualizers/shared/expanded_display_styles/<YYYYMMDD>_<label>/`. Not physical
 acceptance (no window, overscan or Qt Quick stretch): that is the D1 recipe above.
 - **Hidden proof only:** a `--hidden` run proves launch, `--only-display`, the reveal, the steps, the readback (the
-  invisible window still renders: its frames are real), crops, logs, the self-exit and teardown. It cannot prove what the
-  panel shows through DWM, nor posted pointer delivery (Qt drops a posted pointer whose position lies over another
+  invisible window still renders: its frames are real), crops, logs, the self-exit and teardown. It cannot prove what
+  the panel shows through DWM, nor posted pointer delivery (Qt drops a posted pointer whose position lies over another
   window, and the hidden window has an empty region). Tests: `tests/test_d1_run.py`, `tests/test_only_display_cli.py`.
 
 
-`tests/run_chunked.py` is the maintained test-runner entrypoint. Do not add a secondary test-runner facade or bypass the runner's profile-isolation policy.
+`tests/run_chunked.py` is the maintained test-runner entrypoint. Do not add a secondary test-runner facade or bypass the
+runner's profile-isolation policy.
 
 ### Retained Visualizer causal/lifecycle diagnostics — no active investigation
 
-The post-switch performance investigation is closed, but two explicitly admitted diagnostics remain useful if future normal use/logs expose a persistent or traceable Visualizer issue:
+The post-switch performance investigation is closed, but two explicitly admitted diagnostics remain useful if future
+normal use/logs expose a persistent or traceable Visualizer issue:
 
 ```powershell
 python tools\visualizer_switch_abc_harness.py auto --condition A --layout-slot 1 --workers 4 --log logs\screensaver_perf.log --out .artifacts\evidence\performance\visualizer_switch_abc\<YYYYMMDD>_a\abc_A.auto.json --rep-out .artifacts\evidence\performance\visualizer_switch_abc\<YYYYMMDD>_a\abc_A.json --run-cmd "python main_dashboard.py --usage --viz --perf --life"
 ```
 
-`visualizer_switch_abc_harness.py` uses the R-80 window-local event-loop oracle and fails old rolling-only causal logs closed. `--abc-drive` and `--viz-switch-telemetry` are explicit diagnostic admissions; the retained render-host ownership telemetry is boundary-only and allocates only when admitted. The closed P4 per-frame/per-draw presentation/fence timing hooks were removed and must not be restored without a new reproduced defect and a concrete missing fact.
+`visualizer_switch_abc_harness.py` uses the R-80 window-local event-loop oracle and fails old rolling-only causal logs
+closed. `--abc-drive` and `--viz-switch-telemetry` are explicit diagnostic admissions; the retained render-host
+ownership telemetry is boundary-only and allocates only when admitted. The closed P4 per-frame/per-draw
+presentation/fence timing hooks were removed and must not be restored without a new reproduced defect and a concrete
+missing fact.
 
-These harnesses are **not scheduled work** and rapid-switch startup hitching alone is not a defect. Reopen only from future evidence that persists/grows after the triggering activity. R-80 is the permanent historical oracle/failure record.
+These harnesses are **not scheduled work** and rapid-switch startup hitching alone is not a defect. Reopen only from
+future evidence that persists/grows after the triggering activity. R-80 is the permanent historical oracle/failure
+record.
 
 ## 2. Quick transition regression harnesses
 
@@ -518,17 +615,36 @@ For the expanded effects, render deterministic textured progressions through the
 ./.venv/Scripts/python.exe tools/transition_contact_sheet.py --effect melt_drip --source <source-photo> --destination <destination-photo> --animate --output-dir <output-directory>
 ```
 
-The tool accepts optional `--source` / `--destination` photos. `--animate` writes a 60-frame, two-second WebP progression. The frames are the native core's (`tools/native_transition_capture.py`, N5.2h), no window. Effect IDs and ownership are in `Docs/Reference/Transitions.md`. Offscreen timing and captures do not close operator heavy-load/freshness acceptance.
+The tool accepts optional `--source` / `--destination` photos. `--animate` writes a 60-frame, two-second WebP
+progression. The frames are the native core's (`tools/native_transition_capture.py`, N5.2h), no window. Effect IDs and
+ownership are in `Docs/Reference/Transitions.md`. Offscreen timing and captures do not close operator
+heavy-load/freshness acceptance.
 
-These commands are retained regression/acceptance harnesses for the current Quick transition implementations; they are not an implementation checklist.
+These commands are retained regression/acceptance harnesses for the current Quick transition implementations; they are
+not an implementation checklist.
 
-**GL object ledger.** `tools/gl_object_ledger.py` wraps the `OpenGL.GL` create/delete pairs the renderers use and keeps live object names per kind (textures, buffers, vertex arrays, framebuffers, renderbuffers, queries, programs, shaders, syncs): a deterministic, load-independent leak and first-frame-allocation detector.
+**GL object ledger.** `tools/gl_object_ledger.py` wraps the `OpenGL.GL` create/delete pairs the renderers use and keeps
+live object names per kind (textures, buffers, vertex arrays, framebuffers, renderbuffers, queries, programs, shaders,
+syncs): a deterministic, load-independent leak and first-frame-allocation detector.
 
-**Headless cost baselines on a busy machine** (how to run them, read them and what to expect: `Docs/Reference/Benchmarks.md`). `tools/overhead_baseline.py` measures every showcase transition and Visualizer mode offscreen (no window) and stays usable while the machine is busy (`tools/bench_stability.py`): transitions and Visualizer modes (each mode's Guided Setup preview snapshot) share one context and run round-robin; every sampled frame is rendered three times right after a fixed Crossfade control and only the fastest repeat counts; each case is also recorded relative to that control (`gpu_rel`, `cpu_rel`), which cancels GPU clock state (an idle GPU downclocks between flushes and read Particle at twice its loaded cost), contention and a busy core's slowdown; passes whose control GPU time ran 35% over the controls' lower quartile are re-measured; CPU submit is also recorded as thread CPU time (`QueryThreadCycleTime`); and system usage (other processes' CPU, memory, GPU utilisation, clock, temperature) is recorded per pass and per run, printed with every comparison, with a warning when two runs' conditions differ. Per-frame GL and Python call counts (Visualizer modes included since 2026-10-11) remain the load-proof signal: any rise is real added work.
+**Headless cost baselines on a busy machine** (how to run them, read them and what to expect:
+`Docs/Reference/Benchmarks.md`). `tools/overhead_baseline.py` measures every showcase transition and Visualizer mode
+offscreen (no window) and stays usable while the machine is busy (`tools/bench_stability.py`): transitions and
+Visualizer modes (each mode's Guided Setup preview snapshot) share one context and run round-robin; every sampled frame
+is rendered three times right after a fixed Crossfade control and only the fastest repeat counts; each case is also
+recorded relative to that control (`gpu_rel`, `cpu_rel`), which cancels GPU clock state (an idle GPU downclocks between
+flushes and read Particle at twice its loaded cost), contention and a busy core's slowdown; passes whose control GPU
+time ran 35% over the controls' lower quartile are re-measured; CPU submit is also recorded as thread CPU time
+(`QueryThreadCycleTime`); and system usage (other processes' CPU, memory, GPU utilisation, clock, temperature) is
+recorded per pass and per run, printed with every comparison, with a warning when two runs' conditions differ. Per-frame
+GL and Python call counts (Visualizer modes included since 2026-10-11) remain the load-proof signal: any rise is real
+added work.
 
 ## 3. Transition discriminator expectations
 
-The transition tests on the native core's hidden host (`NativeTransitionCapture`, `tools/native_transition_capture.py`, N5.2h; the real-GL smokes that judged the deleted Python node are gone) protect parameter-sensitive transition behavior. Do not create a separate strengthening project merely because this section is detailed.
+The transition tests on the native core's hidden host (`NativeTransitionCapture`, `tools/native_transition_capture.py`,
+N5.2h; the real-GL smokes that judged the deleted Python node are gone) protect parameter-sensitive transition behavior.
+Do not create a separate strengthening project merely because this section is detailed.
 
 For parameter-sensitive cases hold constant, as applicable:
 
@@ -546,12 +662,14 @@ and vary only the parameter being tested.
 Effect-specific midpoint/contrast oracles supplement exact endpoints:
 
 - Ripple: count1/count3/count8 produce distinct radial/ring structure;
-- Crumble: release weighting changes deterministic closed-prism departure, rough broken sides and parent-bound chip debris;
+- Crumble: release weighting changes deterministic closed-prism departure, rough broken sides and parent-bound chip
+  debris;
 - Particle: direction/mode changes centroid/angular/radial structure;
 - Burn: front/core/glow/char progression is distinct from a wipe; smoke/ash toggles prove their own
   regions but do not replace core-burn proof.
 
-Do not restore retired mosaic assumptions: Crumble owns weighted parent release and polygon-seam debris, not a mosaic mode.
+Do not restore retired mosaic assumptions: Crumble owns weighted parent release and polygon-seam debris, not a mosaic
+mode.
 
 ## 4. Transition request/uniform and GL-state tests
 
@@ -564,22 +682,27 @@ See `Docs/TestSuite.md` and `Docs/Guides/Transition_Change_Checklist.md`.
 
 ## 5. Visualizer authored-fidelity evidence
 
-The old Visualizer replay executable is retired because it imported the deleted replay physical owner. **Do not restore that host.**
+The old Visualizer replay executable is retired because it imported the deleted replay physical owner. **Do not restore
+that host.**
 
-Preserve authored evidence through current temporal/viewport tests plus `tests/fixtures/visualizer_replay/`, `tests/goldens/visualizer_replay/` and `tests/goldens/visualizer_temporal/`. The former replay-fixture generator is no longer in the current tree; fixture/golden data remains evidence and must not be regenerated through a resurrected replay presenter.
+Preserve authored evidence through current temporal/viewport tests plus `tests/fixtures/visualizer_replay/`,
+`tests/goldens/visualizer_replay/` and `tests/goldens/visualizer_temporal/`. The former replay-fixture generator is no
+longer in the current tree; fixture/golden data remains evidence and must not be regenerated through a resurrected
+replay presenter.
 
-Do not regenerate goldens merely because implementation ownership changed. For Bubble, the stored references and proof layers are `Docs/Guides/Fast_Reactivity_Baselines.md`.
+Do not regenerate goldens merely because implementation ownership changed. For Bubble, the stored references and proof
+layers are `Docs/Guides/Fast_Reactivity_Baselines.md`.
 
 ## 6. Visualizer logical-runtime permanent gates
 
 ### Extruded Bubble forensic tools
 
-Use bounded, explicit sidecars for the open EB investigation; production never imports these tools. They write
-only requested evidence directories, preserve Settings/presets, and restore process-local observation patches.
-Native NVIDIA/offscreen frames are pixel evidence, not physical/display/listening acceptance. The full findings,
-measurement definitions and known tool limits are in the Extruded Bubble historical ledger §6–18. EB is accepted;
-these tools are reused only when a concrete regression is reopened. Prefer `anything_mixed2.jsonl`'s opening seconds and accepted 2D Bubble as a positive
-response comparator, then quiet→loud/heavy/soft recordings.
+Use bounded, explicit sidecars for the open EB investigation; production never imports these tools. They write only
+requested evidence directories, preserve Settings/presets, and restore process-local observation patches. Native
+NVIDIA/offscreen frames are pixel evidence, not physical/display/listening acceptance. The full findings, measurement
+definitions and known tool limits are in the Extruded Bubble historical ledger §6–18. EB is accepted; these tools are
+reused only when a concrete regression is reopened. Prefer `anything_mixed2.jsonl`'s opening seconds and accepted 2D
+Bubble as a positive response comparator, then quiet→loud/heavy/soft recordings.
 
 ```powershell
 .\.venv\Scripts\python.exe -m tools.visualizer_replay.extruded_bubble_forensics --clip logs/visualizer_recordings/anything_mixed2.jsonl --output .artifacts/evidence/visualizers/extruded_bubble/forensics/<YYYYMMDD>_eb --duration 12 --preset 1 --size 1672x941 --capture --fps 12 --gif
@@ -635,13 +758,14 @@ The coverage probe instead draws
 one frozen primitive through unmodified ordinary/cluster shaders, with coverage diagnostic/OIT readback and
 center/edge placement. It isolates silhouette conventions, not the identity of a bubble in an operator screenshot.
 
-The world probe freezes one real snapshot, then renders twelve yaw views plus tilt/zoom/pan interventions through
-the production host. It retains the exact world bubble/wake/cluster records, settings, clip/source hashes and native
-PNGs/contact sheet. Per-view estimates use the production physical eye, authored lens/pan/offset/light-mode bound
-and sphere/side-plane margins; metadata records the resolved eye and lens tangents. Global count and conservative ordinary-frustum candidates are distinct; those estimates do
-not count visible pixels, fused surfaces or procedural populations. No simulation advances between views, so this
-does not validate Auto Rotate, temporal continuity or musical timing. Cold compilation and camera changes also
-make its GPU query values unsuitable as a controlled product benchmark. Use fresh output directories.
+The world probe freezes one real snapshot, then renders twelve yaw views plus tilt/zoom/pan interventions through the
+production host. It retains the exact world bubble/wake/cluster records, settings, clip/source hashes and native
+PNGs/contact sheet. Per-view estimates use the production physical eye, authored lens/pan/offset/light-mode bound and
+sphere/side-plane margins; metadata records the resolved eye and lens tangents. Global count and conservative
+ordinary-frustum candidates are distinct; those estimates do not count visible pixels, fused surfaces or procedural
+populations. No simulation advances between views, so this does not validate Auto Rotate, temporal continuity or musical
+timing. Cold compilation and camera changes also make its GPU query values unsuitable as a controlled product benchmark.
+Use fresh output directories.
 
 The paired body tool replays the identical source samples/cadence through both production simulations and
 records actual 2D clean pulse input, EB band input, resolved presets, per-ID radius/nominal and exclusion state.
@@ -790,21 +914,22 @@ clock value instead, which also covers a content waiting for its textures (8 Dec
 read kept frames, 2-3 extra frames each).
 
 Tests: `tests/test_native_core_host.py` (no build: shaders bake with the include, the build lists every source, no STL
-DLL types, the probe analysis and validation rule with their controls, the Python face), `tests/test_native_core_module.py`
-(the built module: the window host entry and the hidden round on OpenGL; skipped without a build).
+DLL types, the probe analysis and validation rule with their controls, the Python face),
+`tests/test_native_core_module.py` (the built module: the window host entry and the hidden round on OpenGL; skipped
+without a build).
 
-N0.6's remaining desktop proof uses the core, never a rebuilt P1 module. **Lead only:** run either `host_check.py`
-or `composite_check.py` with `--apis vulkan --rounds translucent --display <exact Qt screen name>
---visible-seconds 15 --backdrop none|system|glass --require-validation --layer-path <layer dir>` (one backdrop per
-run). The display must be connected, secondary under both Qt and Windows, and uniquely named; duration is at most
-60 seconds. The parent watchdog bounds a stalled child too. Composite adds a half-opacity native surface.
-The round automatically resizes down/restores on that screen and requires frames across both; the JSON separates
-these checks from the lead's desktop see-through and resize-appearance review. DPI and sleep/wake are recorded as
-unexercised. For those separate lead checks use `--visible-seconds 60`, change the named display's scale during one
-run, then sleep/wake during another; review sampled size/DPR/exposure/frame progress and actual recovery before
-closing the corresponding plan steps. Default rounds remain invisible; a hidden alpha read cannot close this gate. Neither core round calls
-Vulkan `grabWindow`. Required validation refuses a missing layer before any window; `VK_ADD_LAYER_PATH` is allowed
-only when `--layer-path` was supplied for that invocation.
+N0.6's remaining desktop proof uses the core, never a rebuilt P1 module. **Lead only:** run either `host_check.py` or
+`composite_check.py` with `--apis vulkan --rounds translucent --display <exact Qt screen name> --visible-seconds 15
+--backdrop none|system|glass --require-validation --layer-path <layer dir>` (one backdrop per run). The display must be
+connected, secondary under both Qt and Windows, and uniquely named; duration is at most 60 seconds. The parent watchdog
+bounds a stalled child too. Composite adds a half-opacity native surface. The round automatically resizes down/restores
+on that screen and requires frames across both; the JSON separates these checks from the lead's desktop see-through and
+resize-appearance review. DPI and sleep/wake are recorded as unexercised. For those separate lead checks use
+`--visible-seconds 60`, change the named display's scale during one run, then sleep/wake during another; review sampled
+size/DPR/exposure/frame progress and actual recovery before closing the corresponding plan steps. Default rounds remain
+invisible; a hidden alpha read cannot close this gate. Neither core round calls Vulkan `grabWindow`. Required validation
+refuses a missing layer before any window; `VK_ADD_LAYER_PATH` is allowed only when `--layer-path` was supplied for that
+invocation.
 
 ### Native core composite (N2.4)
 
@@ -843,13 +968,13 @@ no waiting read outside the control, the trace and its report, the Python face).
 
 For the reported curved bar-stroke gap, use the selected pixel diagnostic rather than a mode sweep:
 `python tools/spectrum_corner_probe.py --module-dir <accepted module directory> --shader <old-or-candidate.frag> --output .artifacts/evidence/visualizers/spectrum/corners/YYYYMMDD_<take> --api vulkan --expect defect|fixed`.
-Run each source in a separate process/fresh output directory. It bakes a scratch runtime QSB with the canonical
-baker and uses the existing Spectrum native stream/scene seam; no C++ rebuild, baseline update or audio occurs.
-Record style/flags and settings are authored consistently. Sample positions use the actual reflected native block
-(including the native level gain); retained bind settings and draw state distinguish fixture failure from shader evidence.
-Radius-2 fractional-height, radius-4 and all four segmented corner samples must differ from the old rectangular
-stroke classification; radius-zero and straight-border/fill/exterior controls remain intact. The report and PNGs
-establish only those controlled pixels, not full reactivity, ghost-junction parity or visual acceptance.
+Run each source in a separate process/fresh output directory. It bakes a scratch runtime QSB with the canonical baker
+and uses the existing Spectrum native stream/scene seam; no C++ rebuild, baseline update or audio occurs. Record
+style/flags and settings are authored consistently. Sample positions use the actual reflected native block (including
+the native level gain); retained bind settings and draw state distinguish fixture failure from shader evidence. Radius-2
+fractional-height, radius-4 and all four segmented corner samples must differ from the old rectangular stroke
+classification; radius-zero and straight-border/fill/exterior controls remain intact. The report and PNGs establish only
+those controlled pixels, not full reactivity, ghost-junction parity or visual acceptance.
 
 ```powershell
 # The native Spectrum item, an OpenGL child then a Vulkan child, on the product route's own records (delivered_records:
@@ -943,12 +1068,12 @@ python native/core/python/generic_mode_check.py --module-dir release/native_modu
     [--apis opengl vulkan] [--rounds blocks reader draw framebuffer uv attached] [--label n29_generic_mode]
 ```
 
-Tests: `tests/test_native_mode_content.py` (no build: the runtime schema's row shape and fingerprint, appended mode codes,
-the two schema registries with a control, the registered entries, the core's conventions table against the face's and
-against what the Python 2D renderers take from the card, the product 2D shaders' shape, Probe Rings never registered
+Tests: `tests/test_native_mode_content.py` (no build: the runtime schema's row shape and fingerprint, appended mode
+codes, the two schema registries with a control, the registered entries, the core's conventions table against the face's
+and against what the Python 2D renderers take from the card, the product 2D shaders' shape, Probe Rings never registered
 and filling each member from one source, its shaders and the refusal shaders baked, the harness's own measures with
-controls) and `tests/test_native_core_mode.py` (the built module: packing by name from the three sources, the
-refusals, the product packs' admission, M3, the program-block edges of audit 14 Nov L2).
+controls) and `tests/test_native_core_mode.py` (the built module: packing by name from the three sources, the refusals,
+the product packs' admission, M3, the program-block edges of audit 14 Nov L2).
 
 ### The fullscreen pass and image sampling (N4.a)
 
@@ -972,7 +1097,8 @@ Tests: `tests/test_native_fullscreen_pass.py` (no build: the seven transitions' 
 core's uv names against the Python quads' vertex sources, the harness's split of the renderer's own values, its record
 never registered, the face's sampler declaration, the harness's measures with controls, every harness shader baked) and
 `tests/test_native_core_mode.py` (the built module: the transitions' and Bubble's packs bound and unbound, the sampler
-refusals). Since N3.8 its `Scene.settle()` waits for a texture's upload jobs (a harness's wait) before the frame it reads.
+refusals). Since N3.8 its `Scene.settle()` waits for a texture's upload jobs (a harness's wait) before the frame it
+reads.
 
 ```powershell
 # N3.8, D9's job service: real 3840x2160 photos (PERSONALSET) swapped into a Crossfade item while it draws in a hidden
@@ -1172,7 +1298,8 @@ round uses a fixed draw count.)
 
 ## 7. Qt Quick runtime checks
 
-The Qt Quick presenter is accepted architecture. Use focused runtime evidence for the seam being changed rather than rerunning old architecture-selection experiments.
+The Qt Quick presenter is accepted architecture. Use focused runtime evidence for the seam being changed rather than
+rerunning old architecture-selection experiments.
 
 Focused Quick harnesses prove as relevant:
 
@@ -1212,7 +1339,8 @@ tests/test_qtquick_visualizer_admission.py
 tests/test_visualizer_owner_retirement.py
 ```
 
-This list is routing, not a frozen manifest. Resolve exact test functions and current existence from `tests/run_chunked.py` and the source tree before running a command.
+This list is routing, not a frozen manifest. Resolve exact test functions and current existence from
+`tests/run_chunked.py` and the source tree before running a command.
 
 ### 8.2 Shared runtime/service ownership
 
@@ -1226,7 +1354,8 @@ Permanent owner tests cover:
 - clean deactivation retirement/reactivation;
 - fresh-process deactivated import/construction dormancy.
 
-Treat this as current capability/dormancy architecture and do not infer full provider/process dormancy from factory-creation gating alone.
+Treat this as current capability/dormancy architecture and do not infer full provider/process dormancy from
+factory-creation gating alone.
 
 ### 8.3 Settings capability UI regression
 
@@ -1241,19 +1370,22 @@ Preserve focused Settings/runtime cases for:
 - Random effective-pool correctness;
 - explicit zero-activated-transition state repair.
 
-Provider/model/resource retirement assertions stay at the actual neutral owner; do not move them back into presentation tests.
+Provider/model/resource retirement assertions stay at the actual neutral owner; do not move them back into presentation
+tests.
 
-**Settings transient-window probe:** `& ".\.venv\Scripts\python.exe" tools/settings_window_probe.py --out <report.json> --self-test [--opens N] [--tabs] [--tab KEY --open-bucket]`
-opens the real `SettingsDialog` against an isolated copy of the saved profile and records every top-level
-window this process creates/shows through an out-of-context WinEvent hook (catches single-frame flashes that
-polling misses; `--self-test` proves detection first). `--launch [--launch-script run.py --profile-folder SRPSS_Dashboard]`
-hooks a real `main.py /c` or Dashboard run-script process tree from outside, backing up and restoring the profile file;
-pass `--exit-wait-s` with a self-exiting (`--exit-after`) run script so it is never force-closed mid-run.
-The dialog is visible on screen. 2026-10-24 receipts: `logs/run_matrix/2026-10-24_settings_transient_windows/`.
+**Settings transient-window probe:**
+`& ".\.venv\Scripts\python.exe" tools/settings_window_probe.py --out <report.json> --self-test [--opens N] [--tabs] [--tab KEY --open-bucket]`
+opens the real `SettingsDialog` against an isolated copy of the saved profile and records every top-level window this
+process creates/shows through an out-of-context WinEvent hook (catches single-frame flashes that polling misses;
+`--self-test` proves detection first). `--launch [--launch-script run.py --profile-folder SRPSS_Dashboard]` hooks a real
+`main.py /c` or Dashboard run-script process tree from outside, backing up and restoring the profile file; pass
+`--exit-wait-s` with a self-exiting (`--exit-after`) run script so it is never force-closed mid-run. The dialog is
+visible on screen. 2026-10-24 receipts: `logs/run_matrix/2026-10-24_settings_transient_windows/`.
 
 ### 8.4 Current broad routing
 
-The related implementation/physical acceptance is closed. Use the current focused gates in this index and `Docs/TestSuite.md`, not old command bundles.
+The related implementation/physical acceptance is closed. Use the current focused gates in this index and
+`Docs/TestSuite.md`, not old command bundles.
 
 The maintained `destination` profile is the ordinary broad architecture regression route:
 
@@ -1261,21 +1393,21 @@ The maintained `destination` profile is the ordinary broad architecture regressi
 python tests/run_chunked.py --profile destination --chunks 4 --timeout-seconds 900 --log
 ```
 
-Use smaller focused files/nodeids first for the slice being changed. The destination profile covers deterministic/runtime-shaped Quick
-display/unit/family/CUSTOM/input/transition/visualizer ownership, including the stronger technical-config + real retained-item
-visualizer boundary. It intentionally does **not** turn operator-hardware-dependent QScreen/topology cells into an ordinary automated
-gate.
+Use smaller focused files/nodeids first for the slice being changed. The destination profile covers
+deterministic/runtime-shaped Quick display/unit/family/CUSTOM/input/transition/visualizer ownership, including the
+stronger technical-config + real retained-item visualizer boundary. It intentionally does **not** turn
+operator-hardware-dependent QScreen/topology cells into an ordinary automated gate.
 
 Real two-display identity/topology, A -> B -> A physical ingress, mixed refresh/DPR, off/wake and final installed
-multi-display acceptance remain physical evidence. Run those cells separately/isolated when the claim requires the operator's
-actual hardware.
+multi-display acceptance remain physical evidence. Run those cells separately/isolated when the claim requires the
+operator's actual hardware.
 
 ### 8.5 Friend Pulse / System Stats retained-card evidence
 
-Use the focused source/runtime/QML suites before the shared architecture gate. The smoke tool instantiates the production
-Quick host/components and writes standard, busy and shared-40%-floor captures for Friend Pulse Grid/Rows/Strict plus
-System Stats. It also captures the six-friend responsive three-column Grid. The harness uses inert fixture services and
-never contacts Steam or starts the product sampler.
+Use the focused source/runtime/QML suites before the shared architecture gate. The smoke tool instantiates the
+production Quick host/components and writes standard, busy and shared-40%-floor captures for Friend Pulse
+Grid/Rows/Strict plus System Stats. It also captures the six-friend responsive three-column Grid. The harness uses inert
+fixture services and never contacts Steam or starts the product sampler.
 
 ```powershell
 python -m pytest tests/test_steam_friend_pulse.py tests/test_friend_pulse_runtime.py tests/test_qtquick_friend_pulse_presentation.py tests/test_friend_pulse_stack_predictor.py tests/test_system_stats_source.py tests/test_system_stats_runtime.py tests/test_qtquick_system_stats_presentation.py tests/test_system_stats_settings.py -q
@@ -1291,7 +1423,8 @@ python tools/system_stats_s0_probe.py --condition cpu-ram --samples 3 --interval
 python tools/system_stats_s0_probe.py --condition cpu-ram --samples 3 --interval-seconds 10 --contention-workers 2
 ```
 
-See `Docs/Reference/System_Stats_Widget.md` for the current product contract plus the preserved CPU/RAM admission and rejected GPU/VRAM evidence.
+See `Docs/Reference/System_Stats_Widget.md` for the current product contract plus the preserved CPU/RAM admission and
+rejected GPU/VRAM evidence.
 
 
 ## 9. Physical evidence
@@ -1303,7 +1436,10 @@ Do not interpret startup/capture rows before intentional presentation as active-
 Do not infer continuous displayed FPS from sparse/non-occupancy GDI `DisplayedTime` rows.
 Use p95/p99/tails/severe gaps plus phase correlation when cadence evidence is actually needed.
 
-Current display-topology/Visualizer admission must be assessed against its active Quick coordinator and `Docs/Guardrails/Visualizer_Presentation.md`, not the retired pre-Quick R-26 grace implementation. If a real off/asleep/late-return symptom recurs, collect hardware evidence instead of assuming source inspection proves physical acceptance.
+Current display-topology/Visualizer admission must be assessed against its active Quick coordinator and
+`Docs/Guardrails/Visualizer_Presentation.md`, not the retired pre-Quick R-26 grace implementation. If a real
+off/asleep/late-return symptom recurs, collect hardware evidence instead of assuming source inspection proves physical
+acceptance.
 
 ## 10. Runtime diagnostics
 
@@ -1325,11 +1461,12 @@ Keep observer overhead named. Do not invent another probe family when existing e
 question.
 
 Memory evidence comes from the existing `--usage` (plus `--life` for generation edges) logs:
-`python tools/memory_slope_report.py <log dir> --warmup-minutes 20` reports, per process and generation,
-warm-plateau slopes of private commit, USS, RSS, handles, image-cache bytes and VRAM, and each replacement's
-settled step. A step that repeats on equivalent rebuilds is retention; one bounded step is first use. Growth in
-private commit that USS does not share is committed memory that is no longer resident (R-97).
-`--handle-attribution` adds the Windows handle-type sidecar in ordinary runs. The dedicated Diagnostic product admits the same existing helper automatically at 30-second cadence so bounded frozen-runtime runs can resolve per-event handle growth without another long soak.
+`python tools/memory_slope_report.py <log dir> --warmup-minutes 20` reports, per process and generation, warm-plateau
+slopes of private commit, USS, RSS, handles, image-cache bytes and VRAM, and each replacement's settled step. A step
+that repeats on equivalent rebuilds is retention; one bounded step is first use. Growth in private commit that USS does
+not share is committed memory that is no longer resident (R-97). `--handle-attribution` adds the Windows handle-type
+sidecar in ordinary runs. The dedicated Diagnostic product admits the same existing helper automatically at 30-second
+cadence so bounded frozen-runtime runs can resolve per-event handle growth without another long soak.
 
 Which kind of memory grows is answered from outside the process: `python tools/win_memory_map.py capture --wait
 --at 20 60 --trace 5` waits for the saver, takes a VMMap-style map at each minute mark (image, mapped, heap with
@@ -1361,27 +1498,175 @@ failure rather than hidden by larger timeout values.
 
 ## 12. Historical / retired harnesses
 
-Historical harnesses may describe QOpenGLWidget/QRhiWidget/GLCompositor paths. They remain evidence, not current architecture instructions. A surviving harness that asserts a retired physical presenter is obsolete unless `Docs/TestSuite.md` identifies a still-valid neutral behavior that must first be rehomed to the current owner.
+Historical harnesses may describe QOpenGLWidget/QRhiWidget/GLCompositor paths. They remain evidence, not current
+architecture instructions. A surviving harness that asserts a retired physical presenter is obsolete unless
+`Docs/TestSuite.md` identifies a still-valid neutral behavior that must first be rehomed to the current owner.
 
 Do not copy a historical presentation mechanism back into Qt Quick merely because its old harness is detailed.
-- `tools/labs/extruded_bubble_lab.py` - Extruded Bubble composition lab: the §4A primitives composed per operator mock, rendered offscreen beside the mocks for side-by-side judgement (`Docs/Reference/Extruded_Bubble/Target.md`).
+- `tools/labs/extruded_bubble_lab.py` - Extruded Bubble composition lab: the §4A primitives composed per operator mock,
+  rendered offscreen beside the mocks for side-by-side judgement (`Docs/Reference/Extruded_Bubble/Target.md`).
 
-- `tools/eb_logical_cost_probe.py`: Extruded Bubble's logical tick CPU cost by phase (Settings read, simulation, collisions, free drift per family, wakes, frame validation, mailbox, Quick sync), from the production tick replayed over a real recording (`--clip`, `--preset N`, `--set KEY=JSON`, `--duration`). `--alloc` reports peak allocation per tick and `--profile N` gives a cProfile top N. One thread, no render thread, so it shows no GL cost or GIL contention. Record machine CPU load with the figures: they move with it.
-- `tools/gpu_load_generator.py`: **lead only, rarely, after the operator's yes, at most 10 minutes: the end-of-chain worst-case proof, never a baseline; agents never run it.** game-like competing load in its own processes, shaped like the operator's reference game (Borderlands 4: GPU 60-68%, ~57% of 24 logical cores across 168 threads, 8.4 GB). `--profile game60` (the reference case) or `game85` (diagnosis only). Each GPU frame (`--passes` draws over two targets plus a 4 MB streamed upload, two frames in flight) is sized by timer query to `--gpu` percent of the frame period; frame-synced CPU workers (compute plus ~1 GB/s of memory streaming each) are steered to `--cpu` percent of all cores by their own measured CPU time. Measured alone: system CPU ~59%, GPU ~55-60%, 90 fps. `--compute-per-copy` sets worker memory intensity; `game60` uses 8000, calibrated so EB's single-thread tick slows exactly as under the operator's game at its menu (3.56 ms), and a live check then matches the game within ~2% on frame rate, publish to swap, render and tick (2026-10-31). Prints `ready` once calibrated; hard `--seconds` deadline; `--priority` for experiments. Check for stray instances before any idle measurement.
-- `tools/eb_live_phases.py`: the real Dashboard saver (`-- <main_dashboard args>`) with tool-only timers on Extruded Bubble's render stages, state reads and logical publish; writes medians/p90/p99 per frame plus drift-solver restarts to `--out` at exit. Pass `--log-dir=<scratch folder>` among the main_dashboard arguments so the operator's logs stay untouched (a product CLI argument, never an environment variable). This is the only harness that sees Qt's scene, the swap chain, the real driver queue and the other displays under real load. It runs `main.py`'s startup preamble first (before 2026-10-31 it left PyOpenGL's per-call error checking on, inflating render timings).
-- `tools/live_check_settings_session.py` (`visualizer_live_check.py --settings-session cycles=N,dwell=,settle=,browse=,first=,reopen=,negative=,expect=`): **Settings open/close cycles on the real path, nothing patched out** (the round-trip driver above replaces `exec`; this one does not). Invisible only: the dialog's native window gets an empty window region before its show, is never topmost and never takes focus; a popup is answered "dismissed" and fails the run. Per cycle it records, before the request, with the dialog open and after the engine is idle: every display window (object, HWND, native visible/enabled/topmost), unit, runtime, scene controller, `BackgroundRenderItem`, Visualizer owner/controller/worker link, the shared beat engine and capture owner, the engine-worker process and retirements, the SettingsManager change marker, engine and display-manager generations, the round-trip census (`--roundtrip-memory census`), RSS/private, the ThreadManager's per-generation work, the GC record (tracked/frozen, slow collections by phase, freeze/thaw/collect edges with "session open"), and from the frame trace the Visualizer's publish/consume/render/swap counts while open, the first consumed revision after each close (current or stale) and settled publish-to-swap p50/p90/p99 before the cycles and after them. `expect=preserved` is L1's gate (A1 and A9's no-change half); `expect=full-stop` reads the same record as today's destroy path and fails if the identities do NOT change (the negative control for A1 on legacy code). `negative=rebuild|freeze|collect|retain` injects a fake failure and the run fails if no gate catches it. Use `--process-samples` for the GPU-% figures and a `--seconds` that outlasts the cycles by 12 s (the pacing window). Evidence: `settings_session.json`, `settings_session_summary.json`. Analyzer tests: `tests/test_live_check_settings_session.py`.
-  `--settings-session mix=1` selects eight fixed recipes in this driver: warmed no-change, look edit, Clocks capability off/on, admitted mode switch, runtime Edit canceled by Settings entry, unknown-key rebuild, final no-change. Each recipe keeps its existing close/identity/park gate; the run shares one warmed resource baseline. Missing total GPU memory and Beat/Capture instance counts are explicitly unproved; owner IDs do not stand in for counts.
-  Synthetic lifecycle runs supply `visualizer_live_check.py --profile-source APPDATA_ROOT`, an explicit test-owned profile root. Missing input fails without falling back to the operator profile. The source root must contain the shared `SRPSS` directory and Dashboard settings; preparation and teardown operate on the disposable run copy.
-  L1 additions: `negative=unpark` (the Visualizer park is lifted mid-session; the A1 park gate must fail); a harness-side store observer records the exact keys written per phase (open, session), so a plain open and close (`browse=0`) must write nothing and a runtime-key write fails the run; per-cycle photo-background health as the display windows' frameSwapped counts (open vs the same span before; recorded, not failed), the dialog z-order and foreground record (owner is a display window, never topmost, foreground never moves onto a display), and the close collection gated per close (67 ms limit; 16 ms or more is recorded as close_collection_16ms_or_more). `summary.json` is written next to `settings_session.json`. `--setting=timing.interval=2` makes the photo rotate during the open dwell; `--setting=KEY=JSON` sets synthetic sources. The Visualizer-while-open counts use the native logical draw/swap kinds 86/87 (84/85 carry the window cycle, not the logical revision).
-- `tools/agent_handover.py`: **lead only** (workflow: `Docs/Guides/Orchestrator_Handbook.md`; also lists unmerged agent branches with no worktree). State of every agent worktree (branch, commits ahead of `main`, uncommitted files, the agent's progress journal `.artifacts/handover/JOURNAL.md`, processes still running from it) and, with `--commit`, a "WIP (handover)" commit of an interrupted agent's uncommitted work; prints what a successor's brief needs. `--retire <worktree...>` (after the merge) refuses a branch not merged into `main`, a worktree with uncommitted work and a worktree with a running process; otherwise it copies the worktree's whole `.artifacts/evidence` and `.artifacts/webp` trees into this checkout (a file that already exists here is never overwritten, a differing one is reported), then removes the worktree and deletes the branch (the handbook's merge steps use it instead of a bare `git worktree remove --force`, which loses untracked evidence). Never pushes, merges or stops anything; deletes only through `--retire`. Rules: `Docs/Guardrails/Agent_Worktree_Rules.md`.
-- `tools/visualizer_live_check.py`: **the live-shape check for any Visualizer mode** (`--mode`, `--preset`, `--set`, `--seconds`, `--load none|game60`, default `none` since 12 Nov; `game60` is the lead's, no question card (operator, 12 Dec), `--clip`). A run whose swap gaps sit on 15.6 ms ticks (about 64 a second at most, a quarter ~31 ms) lost its timer resolution: before 12 Dec Windows could withdraw the saver's 1 ms request partway through a hidden run (Qt Quick's 5 ms update timer then fires on those ticks); `main.py` now opts the process out of that throttling, so such a run is a regression. Runs the real Dashboard saver on the one frozen settings set, never the operator's profile (operator, 12 Dec: "The live checks should use frozen settings like our reactivity proofs do but just one set"): a copy of `tests/fixtures/saver_frozen_profile` (`SRPSS_Dashboard` + `SRPSS`: the canonical defaults frozen 12 Dec by `tools/freeze_saver_profile.py`, the Usu wallpaper folder the only source, no RSS, no pools; a missing folder refuses the run) with the mode's Visualizer from the reactivity proofs' frozen set (`tests/fixtures/visualizer_frozen_settings`) as its Custom snapshot and `--set` on top (`tests/test_saver_frozen_profile.py`). `--preset N` takes that curated preset instead (mutable: name it beside the figure); `--profile-source APPDATA_ROOT` runs another root, `%APPDATA%` only to reproduce the operator's own setup. Figures before 12 Dec followed the operator's profile (a Custom Waveform drew 70 a second where the same code on preset 1 drew 87), so compare like with like. The saver's display windows are given an empty window region (no pixel, no click, but presented as an ordinary window), never topmost (a guard kills the run if any window of the process could show; `--visible` opts out), plays a recorded real-music clip as the loopback, and reports the age chain (logical tick and its GIL share, consumed revision's age at sync, revisions waiting, publish to swap, render mode, pacing, first 2 s after startup, HUD age) with `FLAG` lines for known traps. Runs with `--usage`, as the operator always does, and reports the usage sampler's cost and tree (`usage`), steady hitches over 50 ms per minute (`hitches_per_min`) and a mid-run `process_tree` (name, threads, command). Writes `summary.json` to `.artifacts/evidence/visualizers/<mode>/live_check/<YYYYMMDD>_<label>/` (`--label`, or `--out` inside the layout). The saver profile copy lives only while the run needs it: at the end of every run, failures included, its settings are kept beside the results as `run_settings_v3.json`, `run_settings_v3.visualizer.json` and `run_settings_v3.terrain.json` (`SRPSS`; `run_settings_v3_dashboard...` for `SRPSS_Dashboard`) and `profile/` (Steam image cache, backups, encrypted credentials: 9.8 GB over 36 runs before) is deleted; the run's `logs/`, summaries and traces are kept (`tests/test_visualizer_live_check.py`). It refuses to start while Windows reports the displays off or dimmed (exit 5: the saver would park the Visualizer) and holds them on until it ends (`displays_off_reason`, which `tools/d1_run.py` uses too). Required before accepting a new or reworked mode (`Docs/Guides/Visualizer_Change_Checklist.md` 1C). `--display-off AT:FOR[,AT:FOR]` sends the console display OFF/ON through the saver's own `WM_POWERBROADCAST` window procedure at those seconds (panels and power settings are never touched) and adds `display_power`: per pair, the saver tree's CPU (% of one core) and per-process GPU engine %, swaps/s and publishes/s for the windows before/while/after off (3 s settle each), plus the 2 s after ON (first swap/publish latency, swap and publish gaps). Its steady-state figures end at the first OFF edge. On code without the display-power authority the edges are recorded with `listener=false`, which is the before-measurement. `--settings-roundtrip AT[,AT]` is legacy-route only and refuses admitted live sessions before patching/requesting Settings (use `--settings-session`; no automatic Diagnostic activation). It drives the engine's real legacy Settings path at those seconds (`tools/live_check_settings_roundtrip.py`): the stop with reason settings, the display barrier, the real `SettingsDialog` (its `exec` and `StyledPopup.exec` are patched in the runner so it closes after a 1.5 s dwell, never shown) with its own barrier, and the replacement up to its reveal. A time due before the current generation has revealed waits for that reveal. Per round trip it reports the stop and barrier times, generations, RSS and private bytes before the request and at the replacement's reveal, the thaw and re-freeze, and the `[GC_POLICY]` lines (`settings_roundtrip_summary.json`); a barrier timeout, a reveal without a re-freeze, an unfinished round trip, a shown dialog or popup, or a process exit before the `--exit-after` stop exits 3 (`tests/test_live_check_settings_roundtrip.py`). Its steady figures cover the time before the first round trip. `--roundtrip-memory census[,collect][,tracemalloc][,map]` (with `--settings-roundtrip`, runner only, off by default) classifies what each round trip leaves behind at every reveal, before its freeze (`settings_roundtrip_memory.json`): the tracked Python heap by type, QObject wrappers by class and validity, native QObject trees, GL accounting, threads/handles/GDI/USER, and which objects of retired display and dialog generations are still alive (weakrefs and `destroyed` edges); `collect` adds one classified `gc.collect()` and the RSS/private it returns, `tracemalloc` the top allocation-site diffs (started at the runner's start; ~25 s a snapshot), `map` the native memory map by category (`tools/win_memory_map.py`). A run with it classifies; it does not time (R-175). A run without `--settings-roundtrip` is the time-only control for a round-trip slope (the invisible Waveform check grows a few MB a minute on its own). `--mode-switch AT[,AT]` makes the production mode-cycle gesture (`DisplayManager._cycle_quick_visualizer_mode`: the double-click / context-menu cycle to the next enabled mode) at those seconds, one at a time (a switch due while one is in flight, or before the reveal, waits for it), and records each completion where production persists it (`tools/live_check_mode_switch.py`; `mode_switch.json`, `mode_switch_summary.json`); a switch that never completes (20 s) or completes on another mode exits 3. With `--mode-switch` and no round trips, `--roundtrip-memory` classifies at every completed switch instead (same probe and file). `--app-arg=TOKEN` adds one experiment-flag token to the saver's argv (only `core.diagnostics.experiment_flags` tokens; `--log-dir=` is refused). The saver's Visualizer runs on the engine worker by default (Windows, since 8 Nov) and
-`--app-arg=--viz-in-process` is the in-process control (`engine_worker_path` reads the path as the saver resolves
-it); on the worker with a clip, the engine worker plays the clip's first 20 s, looped, on its own audio clock (the link's recorded-capture control, as its gates use it) and never opens the device. `--resource-readings` (with `--settle S`, default 5) reads the saver's tree from this parent, never from inside the saver (`tools/live_check_resources.py`: psutil, `ProcessHandleInformation`, `VirtualQueryEx`, `NtQueryDirectoryObject`): every second each process's handles, threads, RSS and private bytes and the session's named `srpss_viz_` mappings (`resource_samples.jsonl`), and S seconds after every reveal and completed mode switch the same plus each process's handles by object type and its pagefile-backed section views, frame-mapping-sized ones counted (`resource_readings.json`). `resource_summary.json` holds the per-cycle table (the supervisor's workers by role from its own `Started <role> worker` lines; other spawn children, such as the FEEDS parser pool, are listed and never judged; the app's own `--usage` sample within 5 s), each metric's slope per cycle and a growth verdict (a fitted rise beyond the metric's floor and twice the first five readings' spread, with the later half's median above the earlier half's; process, worker, engine-worker and mapping counts must be exactly flat); growth exits 4 (`tests/test_live_check_resources.py`). Native core P2 gate 4 is measured with them (`Docs/Future_Work/Native_Core_P2_Engine_Design.md`, "Gate 4 record").
-- `tools/visualizer_replay/live_audio.py`: `recorded_pcm` stitches a recording's native capture histories back into the exact PCM stream (verified: all 4,147 histories of 60 s reappear exactly, in order); `RecordedLoopback` plays it into the worker's capture callback in real time as identical stereo channels.
-- `tools/visualizer_preset_author.py`: writes a curated Visualizer preset from Settings values alone (`--mode`, `--values` scenes JSON, `--scene`, `--index`, `--title`, `--description`): each value must be admitted unchanged by its Settings control, the payload passes the Settings save's normalisers, the view pose becomes `starting_view`, and the file is read back through the activation path.
-- `tools/visualizer_replay/eb_chain_population_probe.py`: Extruded Bubble free-chain population per logical tick on a real recording (clip, preset, seconds, trace path): each chain's population opacity through the renderer's own fill helpers, the shortest whole fades and any chain that leaves and returns within 2 s (the 2026-10-31 blink). Offscreen, no GL.
-- `tools/visualizer_replay/extruded_bubble_layer_speed.py`: Extruded Bubble's per-layer speed (1B.10a). `measure`: the stream, particle and microbubble velocities per tick over recorded songs back to back through one runtime (no reset), with the music's RMS and bass envelope, at the defaults and at each layer's Reactivity ends (`--configs`); quiet / loud ticks are the defaults' playing RMS at or under the 20th / at or over the 80th percentile; writes per-config CSVs, plots and `summary.json` to `--out`. `digest`: one SHA-256 over every tick's published engine output (state values, drift steps projected to the base field names, families, snapshot), `--root <checkout>` imports another checkout's product (a base for byte identity), `--set KEY=JSON` overrides a value. Recordings are read only.
-- `tools/visualizer_replay/extruded_bubble_traces.py`: Extruded Bubble's reactive signals (breath, stream speed, drift, emission, sustain, mid pulse, population) on real recordings through the BeatEngine replay seam, as a PNG of traces plus the largest stream-speed step; for quick-attack/slow-decay, sustained passages and stutter checks.
+- `tools/eb_logical_cost_probe.py`: Extruded Bubble's logical tick CPU cost by phase (Settings read, simulation,
+  collisions, free drift per family, wakes, frame validation, mailbox, Quick sync), from the production tick replayed
+  over a real recording (`--clip`, `--preset N`, `--set KEY=JSON`, `--duration`). `--alloc` reports peak allocation per
+  tick and `--profile N` gives a cProfile top N. One thread, no render thread, so it shows no GL cost or GIL contention.
+  Record machine CPU load with the figures: they move with it.
+- `tools/gpu_load_generator.py`: **lead only, rarely, after the operator's yes, at most 10 minutes: the end-of-chain
+  worst-case proof, never a baseline; agents never run it.** game-like competing load in its own processes, shaped like
+  the operator's reference game (Borderlands 4: GPU 60-68%, ~57% of 24 logical cores across 168 threads, 8.4 GB).
+  `--profile game60` (the reference case) or `game85` (diagnosis only). Each GPU frame (`--passes` draws over two
+  targets plus a 4 MB streamed upload, two frames in flight) is sized by timer query to `--gpu` percent of the frame
+  period; frame-synced CPU workers (compute plus ~1 GB/s of memory streaming each) are steered to `--cpu` percent of all
+  cores by their own measured CPU time. Measured alone: system CPU ~59%, GPU ~55-60%, 90 fps. `--compute-per-copy` sets
+  worker memory intensity; `game60` uses 8000, calibrated so EB's single-thread tick slows exactly as under the
+  operator's game at its menu (3.56 ms), and a live check then matches the game within ~2% on frame rate, publish to
+  swap, render and tick (2026-10-31). Prints `ready` once calibrated; hard `--seconds` deadline; `--priority` for
+  experiments. Check for stray instances before any idle measurement.
+- `tools/eb_live_phases.py`: the real Dashboard saver (`-- <main_dashboard args>`) with tool-only timers on Extruded
+  Bubble's render stages, state reads and logical publish; writes medians/p90/p99 per frame plus drift-solver restarts
+  to `--out` at exit. Pass `--log-dir=<scratch folder>` among the main_dashboard arguments so the operator's logs stay
+  untouched (a product CLI argument, never an environment variable). This is the only harness that sees Qt's scene, the
+  swap chain, the real driver queue and the other displays under real load. It runs `main.py`'s startup preamble first
+  (before 2026-10-31 it left PyOpenGL's per-call error checking on, inflating render timings).
+- `tools/live_check_settings_session.py`
+  (`visualizer_live_check.py --settings-session cycles=N,dwell=,settle=,browse=,first=,reopen=,negative=,expect=`):
+  **Settings open/close cycles on the real path, nothing patched out** (the round-trip driver above replaces `exec`;
+  this one does not). Invisible only: the dialog's native window gets an empty window region before its show, is never
+  topmost and never takes focus; a popup is answered "dismissed" and fails the run. Per cycle it records, before the
+  request, with the dialog open and after the engine is idle: every display window (object, HWND, native
+  visible/enabled/topmost), unit, runtime, scene controller, `BackgroundRenderItem`, Visualizer owner/controller/worker
+  link, the shared beat engine and capture owner, the engine-worker process and retirements, the SettingsManager change
+  marker, engine and display-manager generations, the round-trip census (`--roundtrip-memory census`), RSS/private, the
+  ThreadManager's per-generation work, the GC record (tracked/frozen, slow collections by phase, freeze/thaw/collect
+  edges with "session open"), and from the frame trace the Visualizer's publish/consume/render/swap counts while open,
+  the first consumed revision after each close (current or stale) and settled publish-to-swap p50/p90/p99 before the
+  cycles and after them. `expect=preserved` is L1's gate (A1 and A9's no-change half); `expect=full-stop` reads the same
+  record as today's destroy path and fails if the identities do NOT change (the negative control for A1 on legacy code).
+  `negative=rebuild|freeze|collect|retain` injects a fake failure and the run fails if no gate catches it. Use
+  `--process-samples` for the GPU-% figures and a `--seconds` that outlasts the cycles by 12 s (the pacing window).
+  Evidence: `settings_session.json`, `settings_session_summary.json`. Analyzer tests:
+  `tests/test_live_check_settings_session.py`. `--settings-session mix=1` selects eight fixed recipes in this driver:
+  warmed no-change, look edit, Clocks capability off/on, admitted mode switch, runtime Edit canceled by Settings entry,
+  unknown-key rebuild, final no-change. Each recipe keeps its existing close/identity/park gate; the run shares one
+  warmed resource baseline. Missing total GPU memory and Beat/Capture instance counts are explicitly unproved; owner IDs
+  do not stand in for counts. Synthetic lifecycle runs supply `visualizer_live_check.py --profile-source APPDATA_ROOT`,
+  an explicit test-owned profile root. Missing input fails without falling back to the operator profile. The source root
+  must contain the shared `SRPSS` directory and Dashboard settings; preparation and teardown operate on the disposable
+  run copy. L1 additions: `negative=unpark` (the Visualizer park is lifted mid-session; the A1 park gate must fail); a
+  harness-side store observer records the exact keys written per phase (open, session), so a plain open and close
+  (`browse=0`) must write nothing and a runtime-key write fails the run; per-cycle photo-background health as the
+  display windows' frameSwapped counts (open vs the same span before; recorded, not failed), the dialog z-order and
+  foreground record (owner is a display window, never topmost, foreground never moves onto a display), and the close
+  collection gated per close (67 ms limit; 16 ms or more is recorded as close_collection_16ms_or_more). `summary.json`
+  is written next to `settings_session.json`. `--setting=timing.interval=2` makes the photo rotate during the open
+  dwell; `--setting=KEY=JSON` sets synthetic sources. The Visualizer-while-open counts use the native logical draw/swap
+  kinds 86/87 (84/85 carry the window cycle, not the logical revision).
+- `tools/agent_handover.py`: **lead only** (workflow: `Docs/Guides/Orchestrator_Handbook.md`; also lists unmerged agent
+  branches with no worktree). State of every agent worktree (branch, commits ahead of `main`, uncommitted files, the
+  agent's progress journal `.artifacts/handover/JOURNAL.md`, processes still running from it) and, with `--commit`, a
+  "WIP (handover)" commit of an interrupted agent's uncommitted work; prints what a successor's brief needs.
+  `--retire <worktree...>` (after the merge) refuses a branch not merged into `main`, a worktree with uncommitted work
+  and a worktree with a running process; otherwise it copies the worktree's whole `.artifacts/evidence` and
+  `.artifacts/webp` trees into this checkout (a file that already exists here is never overwritten, a differing one is
+  reported), then removes the worktree and deletes the branch (the handbook's merge steps use it instead of a bare
+  `git worktree remove --force`, which loses untracked evidence). Never pushes, merges or stops anything; deletes only
+  through `--retire`. Rules: `Docs/Guardrails/Agent_Worktree_Rules.md`.
+- `tools/visualizer_live_check.py`: **the live-shape check for any Visualizer mode** (`--mode`, `--preset`, `--set`,
+  `--seconds`, `--load none|game60`, default `none` since 12 Nov; `game60` is the lead's, no question card (operator, 12
+  Dec), `--clip`). A run whose swap gaps sit on 15.6 ms ticks (about 64 a second at most, a quarter ~31 ms) lost its
+  timer resolution: before 12 Dec Windows could withdraw the saver's 1 ms request partway through a hidden run (Qt
+  Quick's 5 ms update timer then fires on those ticks); `main.py` now opts the process out of that throttling, so such a
+  run is a regression. Runs the real Dashboard saver on the one frozen settings set, never the operator's profile
+  (operator, 12 Dec: "The live checks should use frozen settings like our reactivity proofs do but just one set"): a
+  copy of `tests/fixtures/saver_frozen_profile` (`SRPSS_Dashboard` + `SRPSS`: the canonical defaults frozen 12 Dec by
+  `tools/freeze_saver_profile.py`, the Usu wallpaper folder the only source, no RSS, no pools; a missing folder refuses
+  the run) with the mode's Visualizer from the reactivity proofs' frozen set
+  (`tests/fixtures/visualizer_frozen_settings`) as its Custom snapshot and `--set` on top
+  (`tests/test_saver_frozen_profile.py`). `--preset N` takes that curated preset instead (mutable: name it beside the
+  figure); `--profile-source APPDATA_ROOT` runs another root, `%APPDATA%` only to reproduce the operator's own setup.
+  Figures before 12 Dec followed the operator's profile (a Custom Waveform drew 70 a second where the same code on
+  preset 1 drew 87), so compare like with like. The saver's display windows are given an empty window region (no pixel,
+  no click, but presented as an ordinary window), never topmost (a guard kills the run if any window of the process
+  could show; `--visible` opts out), plays a recorded real-music clip as the loopback, and reports the age chain
+  (logical tick and its GIL share, consumed revision's age at sync, revisions waiting, publish to swap, render mode,
+  pacing, first 2 s after startup, HUD age) with `FLAG` lines for known traps. Runs with `--usage`, as the operator
+  always does, and reports the usage sampler's cost and tree (`usage`), steady hitches over 50 ms per minute
+  (`hitches_per_min`) and a mid-run `process_tree` (name, threads, command). Writes `summary.json` to
+  `.artifacts/evidence/visualizers/<mode>/live_check/<YYYYMMDD>_<label>/` (`--label`, or `--out` inside the layout). The
+  saver profile copy lives only while the run needs it: at the end of every run, failures included, its settings are
+  kept beside the results as `run_settings_v3.json`, `run_settings_v3.visualizer.json` and
+  `run_settings_v3.terrain.json` (`SRPSS`; `run_settings_v3_dashboard...` for `SRPSS_Dashboard`) and `profile/` (Steam
+  image cache, backups, encrypted credentials: 9.8 GB over 36 runs before) is deleted; the run's `logs/`, summaries and
+  traces are kept (`tests/test_visualizer_live_check.py`). It refuses to start while Windows reports the displays off or
+  dimmed (exit 5: the saver would park the Visualizer) and holds them on until it ends (`displays_off_reason`, which
+  `tools/d1_run.py` uses too). Required before accepting a new or reworked mode
+  (`Docs/Guides/Visualizer_Change_Checklist.md` 1C). `--display-off AT:FOR[,AT:FOR]` sends the console display OFF/ON
+  through the saver's own `WM_POWERBROADCAST` window procedure at those seconds (panels and power settings are never
+  touched) and adds `display_power`: per pair, the saver tree's CPU (% of one core) and per-process GPU engine %,
+  swaps/s and publishes/s for the windows before/while/after off (3 s settle each), plus the 2 s after ON (first
+  swap/publish latency, swap and publish gaps). Its steady-state figures end at the first OFF edge. On code without the
+  display-power authority the edges are recorded with `listener=false`, which is the before-measurement.
+  `--settings-roundtrip AT[,AT]` is legacy-route only and refuses admitted live sessions before patching/requesting
+  Settings (use `--settings-session`; no automatic Diagnostic activation). It drives the engine's real legacy Settings
+  path at those seconds (`tools/live_check_settings_roundtrip.py`): the stop with reason settings, the display barrier,
+  the real `SettingsDialog` (its `exec` and `StyledPopup.exec` are patched in the runner so it closes after a 1.5 s
+  dwell, never shown) with its own barrier, and the replacement up to its reveal. A time due before the current
+  generation has revealed waits for that reveal. Per round trip it reports the stop and barrier times, generations, RSS
+  and private bytes before the request and at the replacement's reveal, the thaw and re-freeze, and the `[GC_POLICY]`
+  lines (`settings_roundtrip_summary.json`); a barrier timeout, a reveal without a re-freeze, an unfinished round trip,
+  a shown dialog or popup, or a process exit before the `--exit-after` stop exits 3
+  (`tests/test_live_check_settings_roundtrip.py`). Its steady figures cover the time before the first round trip.
+  `--roundtrip-memory census[,collect][,tracemalloc][,map]` (with `--settings-roundtrip`, runner only, off by default)
+  classifies what each round trip leaves behind at every reveal, before its freeze (`settings_roundtrip_memory.json`):
+  the tracked Python heap by type, QObject wrappers by class and validity, native QObject trees, GL accounting,
+  threads/handles/GDI/USER, and which objects of retired display and dialog generations are still alive (weakrefs and
+  `destroyed` edges); `collect` adds one classified `gc.collect()` and the RSS/private it returns, `tracemalloc` the top
+  allocation-site diffs (started at the runner's start; ~25 s a snapshot), `map` the native memory map by category
+  (`tools/win_memory_map.py`). A run with it classifies; it does not time (R-175). A run without `--settings-roundtrip`
+  is the time-only control for a round-trip slope (the invisible Waveform check grows a few MB a minute on its own).
+  `--mode-switch AT[,AT]` makes the production mode-cycle gesture (`DisplayManager._cycle_quick_visualizer_mode`: the
+  double-click / context-menu cycle to the next enabled mode) at those seconds, one at a time (a switch due while one is
+  in flight, or before the reveal, waits for it), and records each completion where production persists it
+  (`tools/live_check_mode_switch.py`; `mode_switch.json`, `mode_switch_summary.json`); a switch that never completes (20
+  s) or completes on another mode exits 3. With `--mode-switch` and no round trips, `--roundtrip-memory` classifies at
+  every completed switch instead (same probe and file). `--app-arg=TOKEN` adds one experiment-flag token to the saver's
+  argv (only `core.diagnostics.experiment_flags` tokens; `--log-dir=` is refused). The saver's Visualizer runs on the
+  engine worker by default (Windows, since 8 Nov) and
+`--app-arg=--viz-in-process` is the in-process control (`engine_worker_path` reads the path as the saver resolves it);
+on the worker with a clip, the engine worker plays the clip's first 20 s, looped, on its own audio clock (the link's
+recorded-capture control, as its gates use it) and never opens the device. `--resource-readings` (with `--settle S`,
+default 5) reads the saver's tree from this parent, never from inside the saver (`tools/live_check_resources.py`:
+psutil, `ProcessHandleInformation`, `VirtualQueryEx`, `NtQueryDirectoryObject`): every second each process's handles,
+threads, RSS and private bytes and the session's named `srpss_viz_` mappings (`resource_samples.jsonl`), and S seconds
+after every reveal and completed mode switch the same plus each process's handles by object type and its pagefile-backed
+section views, frame-mapping-sized ones counted (`resource_readings.json`). `resource_summary.json` holds the per-cycle
+table (the supervisor's workers by role from its own `Started <role> worker` lines; other spawn children, such as the
+FEEDS parser pool, are listed and never judged; the app's own `--usage` sample within 5 s), each metric's slope per
+cycle and a growth verdict (a fitted rise beyond the metric's floor and twice the first five readings' spread, with the
+later half's median above the earlier half's; process, worker, engine-worker and mapping counts must be exactly flat);
+growth exits 4 (`tests/test_live_check_resources.py`). Native core P2 gate 4 is measured with them
+(`Docs/Future_Work/Native_Core_P2_Engine_Design.md`, "Gate 4 record").
+- `tools/visualizer_replay/live_audio.py`: `recorded_pcm` stitches a recording's native capture histories back into the
+  exact PCM stream (verified: all 4,147 histories of 60 s reappear exactly, in order); `RecordedLoopback` plays it into
+  the worker's capture callback in real time as identical stereo channels.
+- `tools/visualizer_preset_author.py`: writes a curated Visualizer preset from Settings values alone (`--mode`,
+  `--values` scenes JSON, `--scene`, `--index`, `--title`, `--description`): each value must be admitted unchanged by
+  its Settings control, the payload passes the Settings save's normalisers, the view pose becomes `starting_view`, and
+  the file is read back through the activation path.
+- `tools/visualizer_replay/eb_chain_population_probe.py`: Extruded Bubble free-chain population per logical tick on a
+  real recording (clip, preset, seconds, trace path): each chain's population opacity through the renderer's own fill
+  helpers, the shortest whole fades and any chain that leaves and returns within 2 s (the 2026-10-31 blink). Offscreen,
+  no GL.
+- `tools/visualizer_replay/extruded_bubble_layer_speed.py`: Extruded Bubble's per-layer speed (1B.10a). `measure`: the
+  stream, particle and microbubble velocities per tick over recorded songs back to back through one runtime (no reset),
+  with the music's RMS and bass envelope, at the defaults and at each layer's Reactivity ends (`--configs`); quiet /
+  loud ticks are the defaults' playing RMS at or under the 20th / at or over the 80th percentile; writes per-config
+  CSVs, plots and `summary.json` to `--out`. `digest`: one SHA-256 over every tick's published engine output (state
+  values, drift steps projected to the base field names, families, snapshot), `--root <checkout>` imports another
+  checkout's product (a base for byte identity), `--set KEY=JSON` overrides a value. Recordings are read only.
+- `tools/visualizer_replay/extruded_bubble_traces.py`: Extruded Bubble's reactive signals (breath, stream speed, drift,
+  emission, sustain, mid pulse, population) on real recordings through the BeatEngine replay seam, as a PNG of traces
+  plus the largest stream-speed step; for quick-attack/slow-decay, sustained passages and stutter checks.
 
 ## 13. Additional maintained tools (one line each)
 
@@ -1392,85 +1677,157 @@ docstring before running one. Anything that opens a window is operator-only (pro
 - `tools/build_evidence.py`: a portable operator-build evidence bundle; never invokes a compiler.
 - `tools/check_qml_source_contract.py`: headless build preflight for duplicate direct QML property assignments.
 - `tools/check_ui_parity.py`: static parity checks for Settings UI widgets.
-- `tools/pytest_qt_noenv.py`: opt-in `QApplication` fixture (`-p tools.pytest_qt_noenv`) for focused GL tests that own their storage.
+- `tools/pytest_qt_noenv.py`: opt-in `QApplication` fixture (`-p tools.pytest_qt_noenv`) for focused GL tests that own
+  their storage.
 - `tools/freeze_visualizer_settings.py`: freezes resolved Visualizer settings as test fixtures (`[mode ...]`).
 - `tools/qsg_render_timing_report.py`: summarises Qt Quick native scenegraph timing from `screensaver_qml.log`.
-- `tools/compute_pass_identity.py`: each scene3d compute pass run through its real owner on fixed inputs in a hidden offscreen context; `record --out <evidence folder>` saves its outputs, the GL calls the owner made, its GPU time and each owner texture's memory, `compare <before> <after>` checks them bit by bit and prints the memory changes (N1.2's and N1.7's before/after proof for every conversion; outputs read the channels a stage means, so a widened or narrowed format compares against itself). It also covers the N1.7 targets in formats QRhi lacks (heightfield, Waveform's slope map, the defocus layer, the scene target's motion blur end to end, Bubble's light attachment). `paired --ref <git revision> --passes ...` loads those owners a second time from the revision and alternates them with the working tree's call by call in one process, for GPU time that separate runs cannot give (a whole process lands in one clock state: the same pass measured 1.50 ms in one run and 0.45 ms in the next).
-- `tools/vulkan_shader_readiness.py`: discovers every shader source the product renders with (shader files, module-level and program-class sources, and runtime compositions evaluated at their call sites with the product's own arguments), bakes each with `qsb` for every shipped target, and reports pass or fail, the first error, every error line and the causes each source holds (N1.3's census); `tests/test_vulkan_shader_readiness.py` holds the ratchet of today's failures in N5's order.
-- `tools/conventions_identity.py`: N1.4's bit-identity proof for the conventions include. `record --out <evidence folder> [--part transitions|modes|all]` draws every showcase transition (plus a Motion Blur/Trails variant where the page has one) and every Visualizer mode through their production renderers, single-sampled, offscreen, and records each frame's hash, the GL calls per frame and whether the conventions block's binding held; `compare <before> <after>` checks them; `pairs --ref <revision> --out <evidence folder>` draws each changed fragment source at the revision and in the working tree over the same generated inputs (multisampled ones included) and compares bit for bit, with the conventions flip as the sensitivity control.
-- `tools/now_playing_edit_sheet.py`: the Expanded Visualizer's Now Playing in Fullscreen Edit beside the Media card's own Edit (plan 1C.3), off-screen in the hidden host: one sheet of the resize gestures (natural, width given/taken, height given/taken, corner) per owner, one of Now Playing moved to each side of the display, and `geometry.json` (artwork, block, text group). `.\.venv\Scripts\python.exe tools/now_playing_edit_sheet.py --output .artifacts/evidence/visualizers/shared/expanded_now_playing/<YYYYMMDD>_<label> --label <label>`.
+- `tools/compute_pass_identity.py`: each scene3d compute pass run through its real owner on fixed inputs in a hidden
+  offscreen context; `record --out <evidence folder>` saves its outputs, the GL calls the owner made, its GPU time and
+  each owner texture's memory, `compare <before> <after>` checks them bit by bit and prints the memory changes (N1.2's
+  and N1.7's before/after proof for every conversion; outputs read the channels a stage means, so a widened or narrowed
+  format compares against itself). It also covers the N1.7 targets in formats QRhi lacks (heightfield, Waveform's slope
+  map, the defocus layer, the scene target's motion blur end to end, Bubble's light attachment).
+  `paired --ref <git revision> --passes ...` loads those owners a second time from the revision and alternates them with
+  the working tree's call by call in one process, for GPU time that separate runs cannot give (a whole process lands in
+  one clock state: the same pass measured 1.50 ms in one run and 0.45 ms in the next).
+- `tools/vulkan_shader_readiness.py`: discovers every shader source the product renders with (shader files, module-level
+  and program-class sources, and runtime compositions evaluated at their call sites with the product's own arguments),
+  bakes each with `qsb` for every shipped target, and reports pass or fail, the first error, every error line and the
+  causes each source holds (N1.3's census); `tests/test_vulkan_shader_readiness.py` holds the ratchet of today's
+  failures in N5's order.
+- `tools/conventions_identity.py`: N1.4's bit-identity proof for the conventions include.
+  `record --out <evidence folder> [--part transitions|modes|all]` draws every showcase transition (plus a Motion
+  Blur/Trails variant where the page has one) and every Visualizer mode through their production renderers,
+  single-sampled, offscreen, and records each frame's hash, the GL calls per frame and whether the conventions block's
+  binding held; `compare <before> <after>` checks them; `pairs --ref <revision> --out <evidence folder>` draws each
+  changed fragment source at the revision and in the working tree over the same generated inputs (multisampled ones
+  included) and compares bit for bit, with the conventions flip as the sensitivity control.
+- `tools/now_playing_edit_sheet.py`: the Expanded Visualizer's Now Playing in Fullscreen Edit beside the Media card's
+  own Edit (plan 1C.3), off-screen in the hidden host: one sheet of the resize gestures (natural, width given/taken,
+  height given/taken, corner) per owner, one of Now Playing moved to each side of the display, and `geometry.json`
+  (artwork, block, text group).
+  `.\.venv\Scripts\python.exe tools/now_playing_edit_sheet.py --output .artifacts/evidence/visualizers/shared/expanded_now_playing/<YYYYMMDD>_<label> --label <label>`.
 
 **Hitch and contention attribution**
 - `tools/gc_gen2_attribution_harness.py`: headless GC attribution for the P0 lead-B Gen2 hitch.
 - `tools/viz_logical_gil_contention_harness.py`: headless GIL-contention attribution for the P0 Visualizer hitch.
-- `tools/SRPSS_R80_ABC_Runner_GUI_v2.py`: the corrected R-80 ABC oracle runner (see Retained Visualizer causal/lifecycle diagnostics).
+- `tools/SRPSS_R80_ABC_Runner_GUI_v2.py`: the corrected R-80 ABC oracle runner (see Retained Visualizer causal/lifecycle
+  diagnostics).
 
 **Hardware and media-key evidence (operator-only; real windows)**
-- `tools/hardware_ingress_validator.py`: hardware ingress validation for U-05 (`--dashboard-window-flags splash` passes the `--dashboard-window-flags=splash` CLI admission to the child).
-- `tools/media_key_matrix_compare.py`: runs the media-key matrix harness across focus policies and summarises the results.
+- `tools/hardware_ingress_validator.py`: hardware ingress validation for U-05 (`--dashboard-window-flags splash` passes
+  the `--dashboard-window-flags=splash` CLI admission to the child).
+- `tools/media_key_matrix_compare.py`: runs the media-key matrix harness across focus policies and summarises the
+  results.
 - `tools/gsm_tc_spotify_video_probe.py`: standalone Spotify GSMTC live-thumbnail cadence probe.
-- `tools/steam_followed_g0_probe.py`: operator-initiated, read-only Steam followed-games G0 feasibility probe (never a live-network test).
+- `tools/steam_followed_g0_probe.py`: operator-initiated, read-only Steam followed-games G0 feasibility probe (never a
+  live-network test).
 
 **Retained Quick widget captures (each opens one real Quick window; operator-only)**
-- `tools/qtquick_abandonment_issues_smoke.py`, `qtquick_achievement_pulse_smoke.py`, `qtquick_clock_smoke.py`, `qtquick_gmail_smoke.py`, `qtquick_media_smoke.py`, `qtquick_reddit_smoke.py`, `qtquick_weather_smoke.py`: render that widget's retained states for visual evidence.
-- `tools/ordinary_widget_stack_capture.py`: real-Quick fixed-snapshot packing review; reuse the maintained resize harness (`Docs/Guides/Ordinary_Widget_Resize_Capture.md`).
+- `tools/qtquick_abandonment_issues_smoke.py`, `qtquick_achievement_pulse_smoke.py`, `qtquick_clock_smoke.py`,
+  `qtquick_gmail_smoke.py`, `qtquick_media_smoke.py`, `qtquick_reddit_smoke.py`, `qtquick_weather_smoke.py`: render that
+  widget's retained states for visual evidence.
+- `tools/ordinary_widget_stack_capture.py`: real-Quick fixed-snapshot packing review; reuse the maintained resize
+  harness (`Docs/Guides/Ordinary_Widget_Resize_Capture.md`).
 
 **Foundries and generators**
-- `tools/theme_foundry.py` / `tools/theme_foundry_model.py`: the schema-v6 semantic Settings Theme editor and its pure model.
-- `tools/widget_theme_foundry.py` / `tools/widget_theme_foundry_model.py`: the schema-v3 `.srwtheme` editor and its Qt-free model.
-- `tools/generate_widget_theme_mirrors.py`: mirrored `.srwtheme` files from the curated Settings theme pack. With no arguments it changes nothing and prints what regeneration would do. `--fill-materials` fills only each linked mirror's `surface_material` (AC-17). `--regenerate-all` rewrites every mirror wholesale but refuses (writing nothing) while it would overwrite a hand-authored mirror (any file it would not reproduce byte for byte) or delete another `.srwtheme` (the unlinked material themes); `--overwrite-authored` and `--delete-unlinked` each name one of those intents. `--drop-retired-roles` removes retired colour roles from every Widget theme, changing nothing else. Guard: `tests/test_widget_theme_mirror_generator_safety.py`.
+- `tools/theme_foundry.py` / `tools/theme_foundry_model.py`: the schema-v6 semantic Settings Theme editor and its pure
+  model.
+- `tools/widget_theme_foundry.py` / `tools/widget_theme_foundry_model.py`: the schema-v3 `.srwtheme` editor and its
+  Qt-free model.
+- `tools/generate_widget_theme_mirrors.py`: mirrored `.srwtheme` files from the curated Settings theme pack. With no
+  arguments it changes nothing and prints what regeneration would do. `--fill-materials` fills only each linked mirror's
+  `surface_material` (AC-17). `--regenerate-all` rewrites every mirror wholesale but refuses (writing nothing) while it
+  would overwrite a hand-authored mirror (any file it would not reproduce byte for byte) or delete another `.srwtheme`
+  (the unlinked material themes); `--overwrite-authored` and `--delete-unlinked` each name one of those intents.
+  `--drop-retired-roles` removes retired colour roles from every Widget theme, changing nothing else. Guard:
+  `tests/test_widget_theme_mirror_generator_safety.py`.
 - `tools/defaults_foundry_core.py`: safety/transaction helpers for the Defaults Foundry.
-- `tools/foundry_chrome.py`, `tools/godzip_foundry_theme.py`: shared frameless chrome / appearance picker and the Settings-theme bridge for the standalone Foundry tools.
+- `tools/foundry_chrome.py`, `tools/godzip_foundry_theme.py`: shared frameless chrome / appearance picker and the
+  Settings-theme bridge for the standalone Foundry tools.
 - `tools/godzip_script_runner.py`: repo-local, opt-in script-run helpers for the GODZIP Foundry CMD tab.
-- `tools/convert_svg_to_png.py`, `tools/convert_weather_svgs.py`, `tools/download_weather_icons.py`: SVG-to-PNG (Qt, transparent) conversion and the one-off weather-icon fetch/convert helpers.
+- `tools/convert_svg_to_png.py`, `tools/convert_weather_svgs.py`, `tools/download_weather_icons.py`: SVG-to-PNG (Qt,
+  transparent) conversion and the one-off weather-icon fetch/convert helpers.
 
 **Visualizer replay (`python -m tools.visualizer_replay[.module]`, recorded music only)**
-- `tools/visualizer_replay/__main__.py`: the replay entry (`--candidate NEW.json`, `--report NEW.html`); `metrics.py` holds its presenter-independent metric definitions.
-- `mode_audit.py`: reactivity audit of the replayable modes; `cadence_parity.py`: behaviour at other logical cadences; `sphere_ramp.py`: Sphere reaction ramp; `pcm_reanalysis.py`: explicit hybrid replay that recomputes body-band DSP from recorded PCM tails.
-- Bubble: `bubble_judder.py`, `bubble_parity.py` (save/compare full replay outputs), `bubble_response_comparison.py` (paired same-window 2D/EB custody), `bubble_breathing_continuity.py` and `bubble_breathing_overlay.py` (per-identity breathing from that comparison).
-- Extruded Bubble: `eb_screen_stats.py` (on-screen composition by size against the lab), `extruded_bubble_coverage_probe.py`, `extruded_bubble_forensics.py`, `extruded_bubble_held_bands.py`, `extruded_bubble_log_inventory.py` (reads log ZIPs without extracting), `extruded_bubble_world_probe.py`; `tools/labs/extruded_bubble_references.py` resolves the current EB target paths from their sole asset registry.
-- Engine worker against in process (native core P2; real owner on an unshown runtime, recorded inputs, never a window or a device): `owner_worker_gate.py` (logical frames, phases and fades of the production owner on both paths: `OwnerRig`, `identity_run`), `live_engine_gate.py` (the session itself, input- and worker-paced), and `owner_render_parity.py` (**drawn pixels** of both paths at settings moved off every default: each presentation mirrored into the production `DisplayScene.qml`, drawn by the native route into a hidden texture and compared per frame; `--sampling single` is exact and judged, with a same-path repeat and a nudged-settings control; `--sampling product` reports the paths beside the repeat because a multisampled target is not reproducible draw to draw; contact sheets and `owner_render_parity.json` under `--out`). `.\.venv\Scripts\python.exe -m tools.visualizer_replay.owner_render_parity --out .artifacts/evidence/native_core/<YYYYMMDD>_<label> [--modes ...] [--variants a b] [--sampling single product]`. The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) needs `rendering.quick.bootstrap.configure_quick_graphics` before the application and refuses to start otherwise.
+- `tools/visualizer_replay/__main__.py`: the replay entry (`--candidate NEW.json`, `--report NEW.html`); `metrics.py`
+  holds its presenter-independent metric definitions.
+- `mode_audit.py`: reactivity audit of the replayable modes; `cadence_parity.py`: behaviour at other logical cadences;
+  `sphere_ramp.py`: Sphere reaction ramp; `pcm_reanalysis.py`: explicit hybrid replay that recomputes body-band DSP from
+  recorded PCM tails.
+- Bubble: `bubble_judder.py`, `bubble_parity.py` (save/compare full replay outputs), `bubble_response_comparison.py`
+  (paired same-window 2D/EB custody), `bubble_breathing_continuity.py` and `bubble_breathing_overlay.py` (per-identity
+  breathing from that comparison).
+- Extruded Bubble: `eb_screen_stats.py` (on-screen composition by size against the lab),
+  `extruded_bubble_coverage_probe.py`, `extruded_bubble_forensics.py`, `extruded_bubble_held_bands.py`,
+  `extruded_bubble_log_inventory.py` (reads log ZIPs without extracting), `extruded_bubble_world_probe.py`;
+  `tools/labs/extruded_bubble_references.py` resolves the current EB target paths from their sole asset registry.
+- Engine worker against in process (native core P2; real owner on an unshown runtime, recorded inputs, never a window or
+  a device): `owner_worker_gate.py` (logical frames, phases and fades of the production owner on both paths: `OwnerRig`,
+  `identity_run`), `live_engine_gate.py` (the session itself, input- and worker-paced), and `owner_render_parity.py`
+  (**drawn pixels** of both paths at settings moved off every default: each presentation mirrored into the production
+  `DisplayScene.qml`, drawn by the native route into a hidden texture and compared per frame; `--sampling single` is
+  exact and judged, with a same-path repeat and a nudged-settings control; `--sampling product` reports the paths beside
+  the repeat because a multisampled target is not reproducible draw to draw; contact sheets and
+  `owner_render_parity.json` under `--out`).
+  `.\.venv\Scripts\python.exe -m tools.visualizer_replay.owner_render_parity --out .artifacts/evidence/native_core/<YYYYMMDD>_<label> [--modes ...] [--variants a b] [--sampling single product]`.
+  The hidden host (`tools/expanded_visualizer_evidence.py: HiddenDisplayHost`) needs
+  `rendering.quick.bootstrap.configure_quick_graphics` before the application and refuses to start otherwise.
 
-**Native core: harnesses and helpers without a routed command above (inventory rows in [Tooling.md](Tooling.md) sections 3, 4, 5 and 8)**
-- `native/core/python/bubble_check.py`: Bubble on the native core as generic mode content (N5.1): `devcurve_check.py`'s item round on the delivered records with Bubble's own pieces (its record and program controls are `native_stream_player.py --control`'s; its `_native_cost` and `STAGE_VARIANTS` are `bubble_cost_matrix.py`'s); `python native/core/python/bubble_check.py --module-dir release/native_module --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--rounds item] [--label n51_bubble]`; evidence `native_core/n5_1_bubble`.
-- `native/core/python/bubble_cost_matrix.py`: Bubble's GPU cost matrix (item 8b, layer C): the native surface's GPU time on OpenGL and Vulkan for decoration off, on and dense with glow at the canonical card, wide, tall and expanded 4K sizes, each ambient pass and each stage of the `bubble` pass (wake, ghost, heroes) by difference, `--candidate` edits timed before they land; `python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan]`; evidence `native_core/bubble_gpu_optimisation`.
+**Native core: harnesses and helpers without a routed command above (inventory rows in [Tooling.md](Tooling.md) sections
+3, 4, 5 and 8)**
+- `native/core/python/bubble_check.py`: Bubble on the native core as generic mode content (N5.1): `devcurve_check.py`'s
+  item round on the delivered records with Bubble's own pieces (its record and program controls are
+  `native_stream_player.py --control`'s; its `_native_cost` and `STAGE_VARIANTS` are `bubble_cost_matrix.py`'s);
+  `python native/core/python/bubble_check.py --module-dir release/native_module --require-validation --layer-path <layer dir> [--apis opengl vulkan] [--rounds item] [--label n51_bubble]`;
+  evidence `native_core/n5_1_bubble`.
+- `native/core/python/bubble_cost_matrix.py`: Bubble's GPU cost matrix (item 8b, layer C): the native surface's GPU time
+  on OpenGL and Vulkan for decoration off, on and dense with glow at the canonical card, wide, tall and expanded 4K
+  sizes, each ambient pass and each stage of the `bubble` pass (wake, ghost, heroes) by difference, `--candidate` edits
+  timed before they land; `python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan]`;
+  evidence `native_core/bubble_gpu_optimisation`.
 - `tools/visualizer_replay/reactivity_plan.py`: read-only `--mode M` inventory and coverage blockers, or explicit
   material selection with a capture/compare cost preview. No audio reads, Qt/native startup, replay or writes.
   Unknown costs remain unknown; corpus/store/runtime provenance is checked only by execution. Fast guide 18.1
   owns the scoped recipes; `tests/test_reactivity_plan.py` guards selection and the no-replay boundary.
-- `tools/visualizer_replay/spectrum_filter_diagnostic.py`: one explicit verified recording prefix, two sequential CPU/offscreen
-  production owners, separate target/display/native bars and rise/fall reversal metrics. No GPU/native module or
-  acceptance references. Explicit `--start-input N --end-input END` warms original inputs from zero, measures only
-  the selected at-most-10 s window and retains pre-hysteresis bars separately. The warm prefix is at most 60 s.
-  `--settings-file FIXTURE` reapplies a frozen snapshot through canonical Custom activation; verify effective
-  controls and raw targets, allowing the selector metadata to differ from the original preset activation.
-  `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns recipes, the measured viewport mismatch and limits;
-  Spectrum's use of the Bubble/EB sustained passage is investigative, with no physical-latency acceptance.
+- `tools/visualizer_replay/spectrum_filter_diagnostic.py`: one explicit verified recording prefix, two sequential
+  CPU/offscreen production owners, separate target/display/native bars and rise/fall reversal metrics. No GPU/native
+  module or acceptance references. Explicit `--start-input N --end-input END` warms original inputs from zero, measures
+  only the selected at-most-10 s window and retains pre-hysteresis bars separately. The warm prefix is at most 60 s.
+  `--settings-file FIXTURE` reapplies a frozen snapshot through canonical Custom activation; verify effective controls
+  and raw targets, allowing the selector metadata to differ from the original preset activation.
+  `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns recipes, the measured viewport mismatch and limits; Spectrum's
+  use of the Bubble/EB sustained passage is investigative, with no physical-latency acceptance.
 - `tools/visualizer_replay/native_record_identity.py` (CPU-only L) and `native_stream_player.py` (hidden GPU P):
   `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
   `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
-  `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set
-  (when each run happens: fast guide 1.1; re-baselining: its 9.2). The player defaults to Vulkan; OpenGL diagnostics require explicit selection.
-  Expanded P uses its verified presentation descriptor with `--scale card`; `--scale 4k` alone is only target-allocation
-  diagnostics. `--readback-start-input N --readback-end-input END` selects warm windows: every prefix frame renders,
-  only the fixed range reads back. It rejects missing prefix/changed target
-  identity, checks Vulkan capture determinism, stops at the first mismatch and saves its frame. Old `--windows` draw
-  selection is not a warm acceptance window. See Tooling for arguments and the fast guide for remaining integration.
-  L store selection uses manifest material (`--recording TAKE [--window NAME --role ROLE --run KEY]`, or `--stored`),
-  verifies corpus/fixture/module provenance before replay and stages selected L/P captures until every run passes.
-  P first probes the selected Vulkan device/driver/Qt identity with zero material frames, then requires it to match
-  the stored identity. Interrupted publication or changed references refuse explicitly. The fast guide owns remaining
+  `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set (when
+  each run happens: fast guide 1.1; re-baselining: its 9.2). The player defaults to Vulkan; OpenGL diagnostics require
+  explicit selection. Expanded P uses its verified presentation descriptor with `--scale card`; `--scale 4k` alone is
+  only target-allocation diagnostics. `--readback-start-input N --readback-end-input END` selects warm windows: every
+  prefix frame renders, only the fixed range reads back. It rejects missing prefix/changed target identity, checks
+  Vulkan capture determinism, stops at the first mismatch and saves its frame. Old `--windows` draw selection is not a
+  warm acceptance window. See Tooling for arguments and the fast guide for remaining integration. L store selection uses
+  manifest material (`--recording TAKE [--window NAME --role ROLE --run KEY]`, or `--stored`), verifies
+  corpus/fixture/module provenance before replay and stages selected L/P captures until every run passes. P first probes
+  the selected Vulkan device/driver/Qt identity with zero material frames, then requires it to match the stored
+  identity. Interrupted publication or changed references refuse explicitly. The fast guide owns remaining
   adapter/resource coverage and acceptance status; direct player controls remain diagnostic evidence. Format 3's
-  `native_stream_resources.py` transports actual mesh/texture/remove calls and program epochs; `native_stream_adapters.py`
-  shares production program/schema mappings with the stream-cost consumer, keeping Spectrum's dedicated item API.
-  See Fast guide 18.1–18.5 for scoped recipes, resource validation and unsupported-policy refusals.
-  `native_record_identity --delivery-only --presentation expanded --display-pixels W H --dpr R --display-style STYLE`
-  is a separate CPU diagnostic: one actual expanded owner from before seed/input zero, complete ordered deliveries,
-  no L packing or digests. Require one real recording and a delivery folder; it does not admit acceptance P.
+  `native_stream_resources.py` transports actual mesh/texture/remove calls and program epochs;
+  `native_stream_adapters.py` shares production program/schema mappings with the stream-cost consumer, keeping
+  Spectrum's dedicated item API. See Fast guide 18.1–18.5 for scoped recipes, resource validation and unsupported-policy
+  refusals.
+  `native_record_identity --delivery-only --presentation expanded --display-pixels W H --dpr R --display-style STYLE` is
+  a separate CPU diagnostic: one actual expanded owner from before seed/input zero, complete ordered deliveries, no L
+  packing or digests. Require one real recording and a delivery folder; it does not admit acceptance P.
   `virtual_display.py` is its explicit identity/scene/host/route metrics source, independent of the operator's monitor.
   L capture also stores `response_view.py`'s whitelisted aggregate view in the same transaction. Passing compares
   collect nothing; failed L gets one scoped `--response-only` ordinary replay with no L packing/digests. Missing or
   malformed views are reported explicitly; Bubble pools active radii without coordinates and Waveform's count-only
   limitation remains visible (Fast guide 18.5).
-- `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure judgements their harnesses and tests import): libraries, no command.
-- `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time, starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in `tools/baselines/preflip/`.
+- `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the
+  validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure
+  judgements their harnesses and tests import): libraries, no command.
+- `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time,
+  starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in
+  `tools/baselines/preflip/`.

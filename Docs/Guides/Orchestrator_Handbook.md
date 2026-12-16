@@ -189,6 +189,7 @@ helper; kept ready to turn back on, see its entry below).** The Haiku plan remin
 | Every tool and harness: path, purpose, flags, who may run it, outputs, retire candidates (kept current: whoever adds, renames or removes a tool edits its row in the same commit) | `Docs/Reference/Tooling.md` |
 | Routing of the recurring regression, attribution and acceptance commands | `Docs/Reference/Harness_Index.md` |
 | Real-display proof (lead only, Display 1 only) | `tools/d1_run.py` (`--list-displays`, `--help` holds recipes) |
+| The saver where a secure saver runs (anyone; shown on no display): every change to Settings, links, display loss or exit that a locked saver meets | `tools/d1_run.py --private-desktop` |
 | Evidence layout | `tools/artifact_paths.py`; kept evidence in `.artifacts/evidence/<area>/<topic>/<YYYYMMDD>_<label>/` (enforced; `areas` lists the vocabulary) |
 | Historical bugs | `Docs/Historical_Bugs.md` and `Docs/Historical_Bugs/R-NNN_*.md` |
 

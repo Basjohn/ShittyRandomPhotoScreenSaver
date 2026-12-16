@@ -683,7 +683,7 @@ def test_a_guard_violation_kills_the_run(tmp_path):
                                deadline_s=60.0, guard=lambda pids: ["hwnd 1 on monitor (0, 0, 2560, 1440)"])
     assert outcome["ended"] == "guard" and outcome["violation"] and outcome["seconds"] < 30
     verdict = d1_run.analyse_run(tmp_path, outcome, [])
-    assert any("left the chosen display" in failure for failure in verdict["failures"])
+    assert any("the guard ended the run" in failure for failure in verdict["failures"])
 
 
 # -- the verdict ------------------------------------------------------------------------------------------------------
@@ -762,6 +762,40 @@ def test_a_refused_display_starts_nothing_and_leaves_nothing(monkeypatch, tmp_pa
     code, launched = _main(monkeypatch, tmp_path, [], displays=(D1,))
     assert code == 2 and launched == []
     assert not (tmp_path / ".artifacts").exists()
+
+
+@windows_harness
+@pytest.mark.parametrize("display", [0, 1])
+def test_a_private_desktop_run_may_name_any_display_and_starts_its_child_on_that_desktop(
+        monkeypatch, tmp_path, display):
+    from tools import private_desktop
+
+    _code, launched = _main(monkeypatch, tmp_path, ["--private-desktop", "--display", str(display)])
+    command, kwargs = launched[0]
+    assert "--private-desktop" in command and "--hidden" not in command and "--allow-primary" not in command
+    desktop = kwargs["start"].__self__
+    assert isinstance(desktop, private_desktop.PrivateDesktop)
+    assert kwargs["guard"](set()) == []                                     # the guard asks only about that desktop
+    monkeypatch.setattr(private_desktop, "active_desktop_name", lambda: desktop.name)
+    assert kwargs["guard"](set()) == [f"the private desktop {desktop.name} became the active one"]
+
+    (tmp_path / "control").mkdir()
+    _code, launched = _main(monkeypatch, tmp_path / "control", ["--hidden"])            # control: every other run starts here
+    assert launched[0][1]["start"] is None
+
+
+def test_a_private_desktop_run_needs_no_permission_and_takes_every_step_but_a_screen_grab(capsys):
+    plan = ["--display", "0", "--private-desktop", "--with-hidden-display", "1", "--seconds", "30"]
+    d1_run.check_plan(d1_run.parse_args([*plan, "--step", "5:settings:open", "--step", "8:settings:close",
+                                         "--step", "9:click@1:10,10"]))
+    with pytest.raises(d1_run.Refusal, match="not shown"):
+        d1_run.check_plan(d1_run.parse_args([*plan, "--step", "5:screen:a"]))
+    for extra in (["--hidden"], ["--allow-primary"], ["--allow-primary", "--second-display-visible"]):
+        with pytest.raises(SystemExit):
+            d1_run.parse_args([*plan, *extra])
+    for step in ("5:settings:", "5:settings:toggle", "5:settings@1:open"):
+        with pytest.raises(SystemExit):
+            d1_run.parse_args([*plan, "--step", step])
 
 
 @windows_harness
