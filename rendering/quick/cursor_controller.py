@@ -320,6 +320,15 @@ class QuickCursorController(QObject):
         if not force and signature == self._last_cursor_signature:
             return
         self._last_cursor_signature = signature
+        # The root item holds the cursor too: a link's hand cursor takes the window's while the pointer is over it, and
+        # when the pointer leaves (or the link is destroyed) Qt falls back to the item beneath that has one. With none
+        # it unset the window's cursor, and the Halo stayed an arrow until its next idle fade.
+        root = self._window.contentItem()
+        if root is not None:
+            if self._closed:
+                root.unsetCursor()
+            else:
+                root.setCursor(cursor)
         self._window.setCursor(cursor)
 
     def _halo_cursor(self, shape: str, fade_step: int) -> QCursor:

@@ -84,6 +84,8 @@ Item {
         window.deleteLater()
     controller.deleteLater()
     engine.deleteLater()
+    # processEvents alone never runs a deferred delete here: every test left its window to the files after this one.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qt_app.processEvents()
 
 

@@ -572,3 +572,54 @@ def test_native_cursor_returns_to_arrow_when_display_retires(qt_app, exit_state:
         auxiliary.close()
         window.deleteLater()
         qt_app.processEvents()
+
+
+@pytest.mark.parametrize("destroyed", [False, True])
+def test_the_halo_returns_when_the_pointer_leaves_a_link(qt_app, destroyed: bool) -> None:
+    """A hovered link shows its hand cursor; once the pointer leaves it, or it is destroyed under the pointer, the Halo
+    is back on the next motion (operator: "clicking a link ... completely kills the cursor halo": Qt unset the window's
+    cursor, and the Halo's owner had no reason to set it again while the pointer kept moving)."""
+    import shiboken6
+    from PySide6.QtCore import QEvent, QPointF, QUrl
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+    from PySide6.QtQuick import QQuickWindow
+
+    window = QQuickWindow()
+    window.resize(400, 300)
+    window.contentItem().setSize(window.size())         # a window never shown lays nothing out
+    engine = QQmlEngine()
+    component = QQmlComponent(engine)
+    component.setData(b"import QtQuick\nRectangle { x: 100; y: 100; width: 100; height: 40\n"
+                      b"HoverHandler { cursorShape: Qt.PointingHandCursor } }", QUrl())
+    link = component.create()
+    link.setParentItem(window.contentItem())
+    cursor = QuickCursorController(window=window, screen_index=0, runtime_generation=3)
+
+    def move(x: float, y: float):
+        at = QPointF(x, y)
+        QCoreApplication.sendEvent(window, QMouseEvent(
+            QEvent.Type.MouseMove, at, at, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier))
+        cursor.note_pointer_motion()
+        qt_app.processEvents()
+        return window.cursor().shape()
+
+    try:
+        cursor.apply_auxiliary_state(QuickAuxiliaryState(screen_index=0, runtime_generation=3, halo_enabled=True))
+        halo = move(20, 20)
+        assert halo == Qt.CursorShape.BitmapCursor
+        assert move(150, 120) == Qt.CursorShape.PointingHandCursor
+        if destroyed:
+            shiboken6.delete(link)
+            link = None
+            assert move(151, 121) == halo
+        assert move(20, 20) == halo and move(40, 60) == halo
+        cursor.close()
+        assert window.cursor().shape() == Qt.CursorShape.ArrowCursor
+        assert move(150, 120) != halo and move(20, 20) == Qt.CursorShape.ArrowCursor    # nothing of it survives
+    finally:
+        cursor.close()
+        if link is not None:
+            shiboken6.delete(link)
+        window.destroy()

@@ -43,9 +43,6 @@ evidence gaps and the Now Playing app-mixer volume child request.
 - The harness reproduced the stuck shape only with Qt's pointer tracking cleared artificially: the real exit path is
   unproven. Proof in 1B.14 (R-183).
 
-- [ ] Side defect: when a hovered QML item is destroyed or left, the saver window can keep the hand or arrow
-  instead of the Halo until the Halo next re-applies it.
-
 ### 1B.5 Neon Lake: all visible land is brush-editable
 
 - Contract: `Docs/Reference/Neon_Lake_Basin.md`.
