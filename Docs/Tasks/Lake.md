@@ -70,9 +70,21 @@ richer), with its own proof and lead review. Last, a direct Sun/Moon drag in the
 
 - [ ] The saving: [Performance 8.3](Performance.md#83-neon-lake), round 2 (the reflected sky worked out once a frame by
   the core into a map the glass, the water and the sky pass read).
+  - Read 17 Dec, to be measured first: `basinSkyBackground` runs for every glass and water fragment (five times on rough
+    glass) from that fragment's own place. Its likely cost is `basinHorizonElevation` (14 marches over the far hills),
+    then the nebula's noise. The horizon depends only on heading once one eye stands for the lake; the nebula's gas
+    depends only on its settings once the lookup is turned instead of the gas, so its map is worked out when they
+    change, as Growth's sites are, not once a frame. The Sun/Moon stays worked out per fragment, sharp.
+  - `.artifacts/scratch/lake/sky.py <variant>` bakes the lake with one part of the sky left out and times it against
+    `base` (nohorizon, noreflgas, noreflsky, novisgas, nostars, nobeat, nobands). It was stopped before its first figure
+    (the operator's restart): run it first. Delete that folder when the sky lands.
 - [ ] The nebula's drift: the record already sends its turn (`uNebulaTurn`, `uCloudDrift`). Find why it is never seen
   (the speed, the presets, or a term nothing moves), with frames a minute apart on each preset, then make it read as a
   slow drift.
+  - Cause found 17 Dec, nothing changed yet: the term works, the speed is far too low. `bind_celestial` turns it
+    0.004 x Nebula Drift radians a second, so Presets 1 and 2 (0.03) turn 0.4 degrees a minute, a full circle in about
+    15 hours; Presets 3 and 4 are authored at 0, and Preset 5 has its nebula off. The scale needs raising in the code,
+    not only in the presets.
 - [ ] The uplift, spent from what the map saves: a still sheet of today's sky on each preset first, then depth and finer
   structure in the nebula and the horizon, with the frame's cost no higher than before the saving.
 - [ ] Side defect, seen 17 Dec with no trace running: thick solid streaks where Preset 3's hills meet the near shore,
