@@ -426,7 +426,7 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 
   | Mode | Private bytes | VRAM |
   | --- | --- | --- |
-  | Spectrum, Waveform (`oscilloscope`) | +6 and +17 MB | none |
+  | Spectrum, Oscilloscope | +6 and +17 MB | none |
   | Extruded Bubble, Voxel Sphere, Extruded Spectrum, Neon Lake | +253 to +270 MB | about +190 MB |
   | Waveform Ribbon | +254 MB | +152 MB |
 

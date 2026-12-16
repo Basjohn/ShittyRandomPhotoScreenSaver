@@ -58,9 +58,11 @@ The saver from source on a private desktop, its windows on both displays, the TV
 for 8 s where a loss is named (`tools/d1_run.py`, `tools/display_control.py lose`). Evidence:
 `.artifacts/evidence/display/d1_run/20261216_c4_*` to `20261216_c10_*`.
 
-- Settings over a pause, then a plain pause and resume, on Spectrum and Waveform: nothing paused afterwards and the
-  Visualizer moves. After Settings PAUSED stays until the exit reveal's glow and lift have run, about 7 s from the
-  close; that is its design, not the fault.
+- Settings over a pause, then a plain pause and resume, on Spectrum, Oscilloscope and Waveform Ribbon: nothing paused
+  afterwards and the Visualizer moves. The Ribbon, whose maps caused the 156 ms stall, never kept a published frame
+  waiting longer than 14 ms; its longest step (57 ms) is the one collection at Settings' close, made before the resume.
+  After Settings PAUSED stays until the exit reveal's glow and lift have run, about 7 s from the close; that is its
+  design, not the fault.
 - Clicks, a double click and a middle click under PAUSED reached nothing; the same double click without a pause asked
   for the next image. The key that woke the displays did nothing else.
 - A wake under a pause started no provider. The resume refreshed Gmail, which was due, and only re-armed the two Reddit
