@@ -86,12 +86,13 @@
   windows (`ShellWindows`) has no such flag and is served from `Default`, which is why asking the user's own Explorer,
   Raymond Chen's method (<https://devblogs.microsoft.com/oldnewthing/20131118-00/?p=2643>), reaches the user: the folder
   opened on `Default` in 0.9 s and stayed after the job was ended. The method's page is about elevation and says nothing
-  about desktops; that part is this measurement. 
+  about desktops; that part is this measurement.
 - **A private desktop cannot clear a route for Winlogon (operator's question, 16 Dec).** The bad route did not kill
   anything there either: it only left its Explorer behind. So a route that passes there is shown to reach the user's
   desktop and no more. Why a process left on the saver's desktop ended in a black screen was never established, here or
-  in a web search (16 Dec); what is known is which routes did it (above) and that the helper's does not. Folders
-  therefore take the helper too (`Soak_Followups.md` O4), and asking the user's Explorer stays unused.
+  in a web search (16 Dec); what is known is which routes did it (above) and that the helper's does not. So on a secure
+  desktop the folder buttons start nothing and copy the path (`Soak_Followups.md` O4); asking the user's Explorer stays
+  unused, and the helper is not extended to folders (operator, 16 Dec: it "works and is fragile").
 
 ## Record Provenance
 

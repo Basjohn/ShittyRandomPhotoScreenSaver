@@ -410,19 +410,20 @@ displays off and monitor changes are three mechanisms that do not know of each o
 | O3a: a display loss ends the frozen saver on black | its own box, after C1, which only makes it rarer |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **O4. Settings' folder buttons open the folder where nobody sees it on a secure desktop.** First, because it is
-  small (operator, 16 Dec: "test and research before limiting a feature like that"). "Open Logs Folder", "Open Settings
-  Folder" and Gmail's "Open App Data" call Qt's `openUrl`. Measured 16 Dec from a private desktop: Windows starts a
-  second `explorer.exe` on the saver's desktop, shows the folder there, answers success, and that Explorer outlives the
-  saver: the state R-02's dead Winlogon came from. Fix: the links' own hand-off (`Docs/Contracts.md`, "Winlogon URL
-  handoff authority"), since it is the one route proven on the real Winlogon: one `open_folder` beside `open_url`; on
-  the user's desktop nothing changes, on a secure one it queues the folder, the helper opens it on the user's desktop
-  once the saver's process has gone, and Settings says so. The helper admits only an existing local directory, checked
-  on both sides, and has to be rebuilt with it. Asking the user's own Explorer while the saver still runs was the first
-  idea, withdrawn the same day (operator: "Why would that work when the browser exit crashes winlogon?"): it breaks that
-  contract and the private desktop cannot clear it. Docs first: that contract. Tests: both routes; the helper's own code
-  on a scratch queue, its window closed at once; a file, a missing path, a network path and a live saver process are
-  refused or wait.
+- [ ] **O4. Settings' folder buttons start Explorer on the saver's own desktop.** First, because it is small. "Open Logs
+  Folder", "Open Settings Folder" and Gmail's "Open App Data" call Qt's `openUrl`. Measured 16 Dec from a private
+  desktop: Windows starts a second `explorer.exe` on the saver's desktop, shows the folder there unseen, answers
+  success, and that Explorer outlives the saver, the kind of leftover R-02 names. Fix, on a secure desktop only: start
+  nothing, copy the folder's path and show it with "Copied: paste it into Explorer once the screen saver closes".
+  Everywhere else the buttons stay as they are. **The Reddit helper is not touched** (operator, 16 Dec: "reddit helper
+  works and is fragile"; "don't fuck with the parts that aren't broken unless there is a clear flaw and no historical
+  bug proving it as optimal"). Considered and dropped the same day: the helper opening folders (a new unsigned
+  executable with file handling, for a button hardly ever pressed there), and asking the user's Explorer while the saver
+  runs (R-02). With it, as its first commit: `e26460581` edited `core/windows/reddit_helper_runtime.py`, which is built
+  into the helper, so the next build would make a new helper for nothing. That file goes back to what it was, and the
+  Diagnostic build's wake moves to the saver's side (`secure_url_launcher.py`). Tests: no process started on a secure
+  desktop; the path still on the clipboard after the saver's process is ended (private desktop); the user's desktop
+  unchanged; the helper's build fingerprint as before `e26460581`.
 - [ ] **C1. Any monitor change rebuilds the whole saver.** `_screen_signature_part` covers every screen, its index and
   which one is primary, so a monitor SRPSS is not shown on tears the shown one down. It contradicts decision 19 ("a
   different display does nothing"). Overnight run: the MSI returned at 09:17:24, 27 s after a resume, and the TV's saver
