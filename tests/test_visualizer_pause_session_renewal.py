@@ -16,6 +16,9 @@ process the live engine runs on paced recorded capture with the owner's own cade
   before the pause is presented after the fade-out.
 - The displays' power ends the session too, holding nothing (A7-L3): the renewal reveals from hidden.
 - The Settings session's park is warm: the session is kept (Settings rebuilds the Visualizer with everything else).
+- A paused card is visible, never empty (C2, 16 Dec): an owner built under a pause, one whose first appearance or
+  reveal is under way and one whose displays return under a pause show one full frame, then park with it held. Built
+  while the displays are off, an owner opens no session at all.
 - The audit's edges (14 Dec): a pause under the Settings park still holds the frame shown; a pause during the
   renewal's fade-out resumes it where it stands; the displays going dark during a pause drop the held frame; a
   renewal slow to come back falls back for its activation only, never counted for the run; Media stopped at the
@@ -52,6 +55,8 @@ def _no_device_and_a_fresh_run(monkeypatch):
 
     monkeypatch.setattr("widgets.spotify_visualizer.audio_worker.create_audio_capture", _device)
     monkeypatch.setattr(EngineSession, "LIVE_EDGE_TIMEOUT_S", 10.0)
+    # A pause waits for a first appearance still fading in (C2): short here, so a pump of half a second is past it.
+    monkeypatch.setattr(owner_module, "_ACTIVATION_SCENE_FADE_DURATION_S", 0.25)
     engine_worker_link.reset_run_state_for_testing()
     yield
     engine_worker_link.reset_run_state_for_testing()
@@ -441,3 +446,196 @@ def test_in_process_media_edges_during_a_pause_wake_nothing_and_the_renewal_carr
         assert owner._mode_transition_phase == "idle"
     finally:
         rig.close()
+
+
+# ------------------------------------------------------------------------------------------------ C2: the owed frame
+
+
+def test_the_owed_frame_waits_for_the_music_and_never_for_ever():
+    from types import SimpleNamespace
+
+    def frame(source, playing=True):
+        return SimpleNamespace(source_timestamp=source, playing=playing)
+
+    owed = owner_module._OwedFrame()
+    assert not owed.settled(frame(10.0), 0.0, shown=False)               # the sound counts from its first frame
+    assert not owed.settled(frame(10.9), 0.9, shown=True)                # still in the engine's first second
+    assert owed.settled(frame(11.3), 1.3, shown=True)
+    assert not owner_module._OwedFrame().settled(frame(30.0), 5.0, shown=True)      # each owed frame counts its own
+    stopped = owner_module._OwedFrame()
+    assert not stopped.settled(frame(None, playing=False), 0.0, shown=False)
+    assert stopped.settled(frame(None, playing=False), 0.1, shown=True)  # nothing plays: its resting scene at once
+    silent = owner_module._OwedFrame()
+    assert not silent.settled(frame(None), 1.0, shown=True)
+    assert not silent.settled(frame(None), 4.9, shown=True) and silent.settled(frame(None), 5.0, shown=True)
+
+
+def _paused_with_its_frame(owner) -> bool:
+    return owner._session_ended and not owner._park_frame_owed
+
+
+def _assert_held_in_full(rig, owner) -> None:
+    """Frozen at a full frame: the newest one presented is held at fade 1.0 and nothing more is presented."""
+    held = owner._worker_recovery["held"]
+    assert held is not None and owner._worker_recovery["fade_from"] == pytest.approx(1.0)
+    assert rig.phases[-1][1] == pytest.approx(1.0)
+    assert owner._worker is None and not owner.display_power_on
+    frozen = len(rig.published)
+    _pump(rig, 0.3)
+    assert len(rig.published) == frozen > 0
+
+
+def _resumes_from_the_held_frame(rig, owner) -> None:
+    held = owner._worker_recovery["held"]
+    fades = _record_fades(rig, owner)
+    assert owner.set_park_reason(PARK_REASON_PAUSED, False)
+    _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
+    handover = _handover(fades, held.state)
+    assert owner._mode_transition_phase == "idle" and not owner._session_ended
+    assert handover["monotone"] and handover["ends_shown"] and handover["largest_step"] <= GENTLE_STEP, handover["values"]
+    assert handover["fading_out"] >= 2 and handover["held_in_fade_out"], handover["values"]
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("settings_too", (False, True))
+def test_built_under_a_pause_it_shows_one_frame_then_freezes_on_one_session(qt_app, pcm, settings_too):
+    """A monitor change while paused rebuilt the card empty until the resume; also the Settings exit under a pause."""
+    stand_in, rig, owner = _stand_in_rig(pcm, host_state={"paused": True, "settings_session_paused": settings_too})
+    try:
+        assert owner._park_frame_owed and owner._worker is not None                    # it runs: nothing to freeze yet
+        assert owner.park_reasons >= {PARK_REASON_PAUSED}
+        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        assert _paused_with_its_frame(owner)
+        _assert_held_in_full(rig, owner)
+        assert _sent(stand_in, "VIS_CONFIGURE") == 1 and _sent(stand_in, "VIS_STOP") == 1    # its one session
+        if settings_too:
+            assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False) is False       # still paused, still held
+            assert _sent(stand_in, "VIS_CONFIGURE") == 1
+        _resumes_from_the_held_frame(rig, owner)
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_in_process_built_under_a_pause_it_shows_one_frame_then_freezes(qt_app, pcm):
+    from core.visualizer_engine.recorded_capture import PacedPcmSource
+
+    rig = gate.OwnerRig("spectrum", worker=False, playing=True, cadence="thread", paced=PacedPcmSource(*pcm),
+                        host_state={"paused": True})
+    try:
+        owner = rig.build()
+        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        assert _paused_with_its_frame(owner) and owner.controller.engine._ref_count == 0
+        _assert_held_in_full(rig, owner)
+        _resumes_from_the_held_frame(rig, owner)
+    finally:
+        rig.close()
+
+
+@pytest.mark.qt
+def test_a_resume_before_the_owed_frame_leaves_it_running_on_its_session(qt_app, pcm):
+    stand_in, rig, owner = _stand_in_rig(pcm, host_state={"paused": True})
+    try:
+        link = owner._worker
+        owner.set_park_reason(PARK_REASON_PAUSED, False)
+        assert owner.park_reasons == frozenset() and not owner._park_frame_owed and owner.display_power_on
+        _pump(rig, 0.8)
+        assert owner._worker is link and owner._mode_transition_phase == "idle" and len(rig.published) > 3
+        assert _sent(stand_in, "VIS_CONFIGURE") == 1 and _sent(stand_in, "VIS_STOP") == 0
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_a_pause_during_the_first_appearance_freezes_it_in_full(qt_app, pcm, monkeypatch):
+    """Frozen where it stood, a card caught fading in stayed faint for the whole pause."""
+    monkeypatch.setattr(owner_module, "_ACTIVATION_SCENE_FADE_DURATION_S", 0.8)
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 5.0, until=lambda: 0.05 < owner._activation_scene_fade() < 0.6 and len(rig.published) > 1)
+        assert owner._activation_scene_fade() < 0.8
+        owner.set_park_reason(PARK_REASON_PAUSED, True)
+        assert owner._park_frame_owed and not owner._session_ended
+        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        _assert_held_in_full(rig, owner)
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_the_displays_returning_under_a_pause_show_one_frame_then_freeze(qt_app, pcm):
+    """Paused, dark, awake and still paused: the dark dropped the frame (A7-L3) and the card stayed empty."""
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 0.8)
+        owner.set_park_reason(PARK_REASON_PAUSED, True)
+        owner.set_display_power(False)
+        assert owner._worker_recovery["held"] is None and not owner._park_frame_owed
+        assert owner.set_display_power(True) is True                                   # renewed for the one frame
+        assert owner._park_frame_owed and owner._worker is not None
+        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        assert _paused_with_its_frame(owner) and _sent(stand_in, "VIS_CONFIGURE") == 2
+        _assert_held_in_full(rig, owner)
+        _resumes_from_the_held_frame(rig, owner)
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_the_displays_going_dark_before_the_owed_frame_end_it_holding_nothing(qt_app, pcm):
+    stand_in, rig, owner = _stand_in_rig(pcm, host_state={"paused": True})
+    try:
+        owner.set_display_power(False)
+        assert owner._session_ended and not owner._park_frame_owed and owner._worker is None
+        assert owner._worker_recovery["held"] is None
+        _pump(rig, 0.3)
+        assert rig.published == []
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_a_pause_during_a_renewals_reveal_lets_it_finish_then_freezes_it(qt_app, pcm):
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 0.8)
+        owner.set_display_power(False)
+        owner.set_display_power(True)
+        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "fading_in")
+        assert owner._mode_transition_phase == "fading_in"
+        owner.set_park_reason(PARK_REASON_PAUSED, True)
+        assert owner._park_frame_owed
+        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        _assert_held_in_full(rig, owner)
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("paused", (False, True))
+def test_built_while_the_displays_are_off_it_opens_no_session_until_they_return(qt_app, pcm, paused):
+    """Its helper was started and stopped for nothing (the park came after the configure)."""
+    stand_in, rig, owner = _stand_in_rig(pcm, host_state={"display_power_on": False, "paused": paused})
+    try:
+        _pump(rig, 0.4)
+        assert stand_in.sent == [] and owner._worker is None and owner._session_ended and rig.published == []
+        fades = _record_fades(rig, owner)
+        assert owner.set_display_power(True) is True
+        assert _sent(stand_in, "VIS_CONFIGURE") == 1 and owner._worker is not None
+        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner) if paused
+              else owner._mode_transition_phase == "idle" and len(fades) > 3)
+        values = [fade for fade, _logical in fades]
+        assert values[0] < 0.5 and values[-1] == pytest.approx(1.0), values            # revealed from hidden, in full
+        if paused:
+            _assert_held_in_full(rig, owner)
+        else:
+            assert not owner._session_ended and owner._worker is not None
+    finally:
+        rig.close()
+        stand_in.close()

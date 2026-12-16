@@ -405,17 +405,17 @@ displays off and monitor changes are three mechanisms that do not know of each o
 
 | The operator's issue | Fixed by |
 | --- | --- |
-| O1: Settings over a pause leaves PAUSED up and no Visualizer | C2 (the Visualizer) and C6 (the resume) |
+| O1: Settings over a pause leaves PAUSED up and no Visualizer | the Visualizer 16 Dec (C2, done), the resume in C6 |
 | O2: clicks pass through PAUSED | C5 |
 | O3a: a display loss ends the frozen saver on black | fixed 16 Dec (R-292) |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **C2. A rebuild while paused loses the frozen Visualizer.** `_on_monitors_changed` asks neither pause nor power,
-  and the new owner is built parked without ever having drawn: an empty card until the resume, against decision 2
-  ("visible but frozen"). `configure` also runs before the park reasons are set (`visualizer_host_binding.py`), so a
-  helper is started and stopped for nothing. Fix: an owner built while paused draws its first frame, then parks with it
-  held, and its one helper start is spent on that; built while dark it starts nothing and waits for the displays. Tests:
-  built under each pause reason, drawn and held; built dark, no helper; the resume fades from the held frame.
+- [ ] **X1. A test process died of heap corruption 5 s after a real display loss** (16 Dec, 03:54:25; the TV left at
+  03:54:20). `0xC0000374` in Qt's event processing, batch 13 of the full suite, in `test_native_n53_core.py`'s setup
+  after 28 files; log and file list in `logs/evidence_chest/12_16_batch13_heap_corruption/`. The same files passed whole
+  without a loss (374 tests). Six savers on private desktops lived through the same losses, so it may be a window or a
+  `QScreen` reference an earlier test left behind; but a display loss that corrupts the heap would also explain a saver
+  that dies without a log. First: the same files with a loss inside that stretch, then halve them.
 - [ ] **C4. Paused and dark each stop only half the hidden work.** A pause stops the widget providers and the clock but
   keeps rotation; dark stops rotation, transitions and the clock but keeps the providers (`work_suspended` is covered or
   paused, never dark). The RSS refresh timer and Media's reconcile ask about neither. Fix: one rule for both, the
@@ -443,28 +443,28 @@ displays off and monitor changes are three mechanisms that do not know of each o
   untouched. **O1 (operator: Settings opened over a pause never resumes properly) is this box's first commit: opening
   Settings takes the pause over.** (operator, 16 Dec: "Once settings have opened it's a settings pause and follows that
   path of resume regardless of how it started"). Script run, 15:58:51 to 15:59:04: the close cleared `settings_session`,
-  `user` stayed, and the renewed Visualizer was admitted parked (`visualizer_resumed=False`). C2 brings the Visualizer
-  back and this box the resume; what neither did is drop the first pause. Fix in `PauseOwner`, so both Settings routes
-  get it: adding `settings_session` clears `user` and every `auto_*` reason in the same edge (`minimized` and display
-  power stay), and the idle clock and the lost displays reset as at a manual resume. Nothing adds them while it holds.
-  An abandoned open resumes too. Docs first: decisions 11, 12 and 19. Tests: each reason, then Settings, then close: no
-  reason left, PAUSED lifts, the Visualizer runs; the old route's rebuild is not born paused; dark through it stays
-  dark.
+  `user` stayed, and the renewed Visualizer was admitted parked (`visualizer_resumed=False`). Since 16 Dec the
+  Visualizer shows a frame there; what is left is the resume, and the first pause that is never dropped. Fix in
+  `PauseOwner`, so both Settings routes get it: adding `settings_session` clears `user` and every `auto_*` reason in the
+  same edge (`minimized` and display power stay), and the idle clock and the lost displays reset as at a manual resume.
+  Nothing adds them while it holds. An abandoned open resumes too. Docs first: decisions 11, 12 and 19. Tests: each
+  reason, then Settings, then close: no reason left, PAUSED lifts, the Visualizer runs; the old route's rebuild is not
+  born paused; dark through it stays dark.
 - [ ] **C7. The Visualizer cuts after a wake.** Pause, dark, wake, resume: the hold is dropped while its frame is still
   drawn at 1.0, and the next fade is 0.0, then a fade in. Displays off and on with no pause cuts the same way. The
   paused case came with `5972822bd` (`_drop_recovery_hold` in the already-ended branch); the tests ask only for "reveal
   from hidden". Seen in a rig, not on a display. Fix: the drawn frame leaves by a fade, or is hidden while the displays
   are still dark. With C6. Tests: no presented step from 1.0 to 0.0 on either path, failing on today's code.
 - [ ] **Audit A (Sonnet High): every box above**, C1's change (`Docs/Contracts.md`, a monitor SRPSS is not shown on),
-      R-292, the operator's three issues reproduced the way they were reported, the related set, then a hidden D1 run of
-      pause, dark, wake and resume.
+      R-292, C2's owed frame (decision 2), the operator's three issues reproduced the way they were reported, the
+      related set, then a hidden D1 run of pause, dark, wake and resume.
 - [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
   the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
   about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).
   Fix: the held item frees its content and keeps its drawn target in the native core (section 7's step 5, withdrawn 14
   Dec, reopened by the operator's "all" of 16 Dec; no grab, no route close). A freed content cannot redraw, so a layout
-  or size change under a pause goes through C2's first frame. Native build through GitHub. Proof: held pixels identical
-  before and after the release; paused private and VRAM on one hidden run.
+  or size change under a pause goes through the owed frame (`_OwedFrame`, decision 2). Native build through GitHub.
+  Proof: held pixels identical before and after the release; paused private and VRAM on one hidden run.
 - [ ] **C8. A pause is built on the crash-recovery path.** `_end_session_for_park` and `_renew_session` reuse the failed
   worker's phases, deadline and fallback, and they contradict themselves: a renewal "never" turns the worker off for the
   run, yet its exception path calls `_fall_back_in_process` with `count_for_run=True`. Fix now: `count_for_run=False`.

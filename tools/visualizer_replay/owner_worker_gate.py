@@ -165,12 +165,14 @@ class OwnerRig:
     def __init__(self, mode: str, *, worker: bool | None, supervisor: Any = None, playing: bool = True,
                  clock: list | None = None, cadence: str = "manual", paced: Any = None, extra_modes=(),
                  settings: Any = None, scene_mirror: Any = None, virtual_display: Any = None,
-                 collect_logical: bool = True, acceptance_presentation: Any = None) -> None:
+                 collect_logical: bool = True, acceptance_presentation: Any = None, host_state: Any = None) -> None:
         if acceptance_presentation is not None:
             from tools.visualizer_replay.reactivity_settings import AcceptancePresentation
             if not isinstance(acceptance_presentation, AcceptancePresentation) or acceptance_presentation.mode != mode:
                 raise ValueError('OwnerRig requires a typed acceptance presentation for its mode')
         self.acceptance_presentation = acceptance_presentation
+        #: What the host binding is told at the build: ``paused``, ``settings_session_paused``, ``display_power_on``.
+        self.host_state = dict(host_state or {})
         self.mode = mode
         #: ``settings``: Settings-section values laid over the rig's section before the binding resolves the
         #: activation (non-default controls, a preset index). ``scene_mirror``: ``owner_render_parity.SceneMirror``,
@@ -342,7 +344,10 @@ class OwnerRig:
             caller_retired=lambda: False, widgets_config=lambda: self.widgets,
             shadow_values=lambda: require_canonical_default("widgets.shadows"),
             thread_manager=lambda: manager, process_supervisor=lambda: self.supervisor,
-            display_power_on=lambda: True, set_construct_outcome=lambda *args: record.update(outcome=args),
+            display_power_on=lambda: self.host_state.get("display_power_on", True),
+            paused=lambda: self.host_state.get("paused", False),
+            settings_session_paused=lambda: self.host_state.get("settings_session_paused", False),
+            set_construct_outcome=lambda *args: record.update(outcome=args),
             committed_layout_profile_resolver=lambda _mode: None, edit_layout_profile_activator=lambda _mode: True,
             transition_failure=lambda reason: (record.update(transition_failure=reason),
                                                setattr(self, "transition_failure", reason)),
@@ -406,7 +411,7 @@ class OwnerRig:
                                f"path, the rig stated {'worker' if self.worker else 'in process'}")
         if self.worker:
             self.settle()                               # the configure's and start's replies (never awaited)
-        if self.worker and self.owner._worker is None:
+        if self.host_state.get("display_power_on", True) and self.worker and self.owner._worker is None:
             raise RuntimeError("the owner fell back in process at construction")
         if not self.worker and self.engines:
             from widgets.spotify_visualizer.tick_pipeline import declare_mode_engine_demands

@@ -75,7 +75,7 @@ class VisualizerHostServices:
     volume_step: Callable[[int], bool]
     refresh_context_menus: Callable[[], None]
     refresh_transfer_glyphs: Callable[[], None]
-    # The pause owner's state, as the manager last applied it (an owner built while paused starts parked): ``paused``,
+    # The pause owner's state, as the manager last applied it (an owner built while paused has them): ``paused``,
     # a reason other than the Settings session's holds (the user's, AUTO-PAUSE's, Minimize: the owner's session ends,
     # 6B-1); ``settings_session_paused``, the Settings session's pause holds (a warm park).
     paused: Callable[[], bool] = lambda: False
@@ -491,6 +491,7 @@ class VisualizerHostBinding:
                     "resolved_activation": activation,
                     "technical_cache": technical_cache,
                 },
+                open_session=bool(services.display_power_on()),
             )
             self._configure_committed_layout(chosen, owner, widgets, mode)
             # Authored placement is resolved before start so the first retained
@@ -521,15 +522,15 @@ class VisualizerHostBinding:
                     == "playing"
                 )
             if not services.display_power_on():
-                # Built while the displays are off: start parked, holding no capture.
+                # Built while the displays are off: start parked, holding no capture, its session never opened.
                 owner.set_display_power(False)
+            if services.paused():
+                # Built while the user, AUTO-PAUSE or Minimize holds the pause: it draws one frame, then parks with no
+                # session (6B-1; C2), so the pause's end renews it. Before the Settings reason, which would park it warm.
+                owner.set_park_reason(PARK_REASON_PAUSED, True)
             if services.settings_session_paused():
                 # Built while a Settings session holds the pause: start parked warm, so the session's end reaches it.
                 owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
-            if services.paused():
-                # Built while the user, AUTO-PAUSE or Minimize holds the pause: start parked with no session (6B-1),
-                # so the pause's end renews it.
-                owner.set_park_reason(PARK_REASON_PAUSED, True)
             owner.start()
             services.record_admission(owner, chosen)
             services.publish_view_orbit_admission()

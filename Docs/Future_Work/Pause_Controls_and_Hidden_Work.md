@@ -116,8 +116,8 @@ read of 11 Dec (file:line); recheck each before you build on it.
    Every trigger enters and leaves through the owner; no trigger writes an effect itself. The Settings session's
    existing park and fade become the owner's `settings_session` reason; behaviour and timings do not change.
 2. **Effects while paused (any pause reason):**
-   - **Visualizer:** parked and frozen, its engine session ended; every pause's end rebuilds it (operator, 14 Dec:
-     "Use 6B-1 so that the visualizer is visible but frozen during pause and does not take up memory and ensure the
+   - **Visualizer:** parked and frozen, its engine session ended; every pause's end rebuilds it (operator, 14 Dec: "Use
+     6B-1 so that the visualizer is visible but frozen during pause and does not take up memory and ensure the
      visualizer always rebuilds when leaving pause"). A user pause or an auto-pause parks the owner as before 14 Dec:
      its card, glyphs, overlays and the frame the native core holds stay on screen, frozen. Its engine session ends at
      the edge (the worker's `VIS_STOP`: capture, compute lane and mapping released; in process, the engine's session
@@ -128,11 +128,16 @@ read of 11 Dec (file:line); recheck each before you build on it.
      gentle"): the held frame fades out on the new session's frames, then they fade in. The Settings pause parks the
      owner warm and its close rebuilds it "with everything else" (the presentation renewal replaces the owner on the
      kept helper). Withdrawn 14 Dec: the release with a still (R-290 as first built: the owner retired, a QML grab of
-     the card shown in its place, every native route closed, a fresh owner admitted at the end). Reason: the grab
-     copied a frame the native core already held through the CPU and back (operator: "The whole grab was a waste of
-     time and architecture"), the route close rebuilt every native item at each resume, the retirement hid the card
-     so holding it would have needed a card without an owner, the release started a new helper at every Settings exit,
-     and closing the routes freed about 3 MB (run B); the helper and its session are what a pause frees.
+     the card shown in its place, every native route closed, a fresh owner admitted at the end). Reason: the grab copied
+     a frame the native core already held through the CPU and back (operator: "The whole grab was a waste of time and
+     architecture"), the route close rebuilt every native item at each resume, the retirement hid the card so holding it
+     would have needed a card without an owner, the release started a new helper at every Settings exit, and closing the
+     routes freed about 3 MB (run B); the helper and its session are what a pause frees. **A paused Visualizer with
+     nothing on screen draws first** (16 Dec, C2): a rebuild under a pause, the displays' return under one, and a pause
+     that lands during the first 1.3 s fade in. It runs until its first frame is fully shown and, while music plays,
+     carries 1.2 s of analysed sound (the engine fades its reactivity in over the first second; at most 4 s for a silent
+     source), then parks for the reasons it has; a resume before that leaves it running. Built while the displays are
+     off it opens no session and starts no helper.
    - **Image rotation:** keeps its interval, but every transition becomes the crossfade. The imposed crossfade is
      given a frame only once its blend has moved half an 8-bit level (operator, 14 Dec: "lower their costs without
      making them jarring"; `IMPOSED_CROSSFADE_FRAME_STEP`, carried by the run's request as `frame_step` and gated in
@@ -146,7 +151,7 @@ read of 11 Dec (file:line); recheck each before you build on it.
    - **PAUSED overlay:** shown for every pause reason.
    - **Display power:** keeps its existing effects (rotation stopped, transitions snapped). It parks the Visualizer and
      ends its session with no frame held (operator, 14 Dec: nothing is drawn while the displays are off), and the
-     displays' return rebuilds it from hidden unless a pause holds.
+     displays' return rebuilds it from hidden; under a pause it then parks again once its frame is shown (16 Dec, C2).
    - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused"): the shortcut does nothing and the
      context menu offers no Edit Widget Layout. Settings' open ends an open Edit first through Edit's own Cancel. A
      pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park (operator, 14
@@ -502,9 +507,11 @@ frame-time jitter never flips it. The frames between return at once. A working t
   park, the readied PAUSED fade the session starts, and the timings are unchanged. A rebuild close clears it after
   the old generation unbinds, so the new generation starts unpaused.
 - **The paused edge** (`apply_pause_state`):
-  - the Visualizer owner's park reasons (`VisualizerHostBinding.apply_paused`; an owner built while paused starts
-    parked): `settings_session` for the Settings session's pause, `paused` for every other reason. 6B-1, built 14 Dec
-    and awaiting acceptance (`quick_display_visualizer_owner.py`, `SESSION_ENDING_PARK_REASONS`):
+  - the Visualizer owner's park reasons (`VisualizerHostBinding.apply_paused`; an owner built while paused has its
+    reasons before it starts, and parks at its first fully shown frame, `_park_frame_owed`; built while a Settings
+    session holds the only pause it starts parked): `settings_session` for the Settings session's pause, `paused` for
+    every other reason. 6B-1, built 14 Dec and awaiting acceptance (`quick_display_visualizer_owner.py`,
+    `SESSION_ENDING_PARK_REASONS`):
     - `paused` and `display_power` end the session. The first of them (`_end_session_for_park`) keeps the newest frame
       on screen, frozen (also under a warm park: the Settings session's frame stays shown; nothing while the displays
       are off, A7-L3, and the displays going off later drop it), and begins the recovery phase (one already fading its
@@ -513,12 +520,12 @@ frame-time jitter never flips it. The frames between return at once. A working t
       (`VIS_STOP`: capture, compute lane and mapping released, the helper exits with its last lease) with the frame
       completion's wallpaper; in process the logical side parks and `BeatEngine.end_session` resets the analysis with a
       new activation.
-    - The session stays ended while any reason holds. The last reason's end renews it (`_renew_session`): on the worker
-      a new session is configured and started (never counted as a failure: its deadline falls back in process for that
-      activation only), in process the logical side unparks on the engine's new activation and takes Media's state
-      (Media's edges while ended only record it, so nothing wakes capture). The held frame fades out on the new
-      session's own frames, then the new session fades in (0.25 s each, a mode change's half); with nothing held it is
-      revealed from hidden.
+    - The session stays ended while any reason holds, except for the one frame a wake owes a paused card (above). The
+      last reason's end renews it (`_renew_session`): on the worker a new session is configured and started (never
+      counted as a failure: its deadline falls back in process for that activation only), in process the logical side
+      unparks on the engine's new activation and takes Media's state (Media's edges while ended only record it, so
+      nothing wakes capture). The held frame fades out on the new session's own frames, then the new session fades in
+      (0.25 s each, a mode change's half); with nothing held it is revealed from hidden.
     - `settings_session` and `covered` park warm (`_apply_park`): the session is kept, and the Settings close's
       presentation renewal replaces the owner on the kept helper.
     - Tests: `tests/test_visualizer_pause_session_renewal.py` (the real owner on both paths, negative controls),

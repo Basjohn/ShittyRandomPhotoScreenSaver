@@ -797,7 +797,8 @@ window, because disarm checks the label.
 display-power listener; Windows `GUID_CONSOLE_DISPLAY_STATE` message-only window, Linux Mutter or explicit inert). Its
 coalesced, generation-numbered edges reach rotation, `DisplayManager.set_display_power` (each runtime's transition snap
 + `QuickFramePacer.power_suspended`, the Visualizer owner's park/release and warm resume) and `GlobalClockTicker`; it
-never hides, rebinds or rebuilds anything, and a generation built while off starts paused
+never hides, rebinds or rebuilds anything. A generation built while off starts paused, its Visualizer without a session
+or a helper until the displays return; under a pause a Visualizer with nothing on screen shows one frame before it parks
 (`Docs/Architecture/Compositor_Architecture.md` → Display power). Bars: `tests/test_display_power.py`.
 
 **Application services** (state that must outlive display generations: SMP library, playback, queue) are owned by the
