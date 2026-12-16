@@ -28,15 +28,18 @@ start (a new values signature, a seek, new answers) re-anchors to the pass the i
 it replays what it always replayed; checkpoints older than two passes are dropped, so a long run holds no more than a
 short one.
 
-**A change while playing restarts the pass** (``PassRestart``, shared with the one-shot evaluators). An exact replay of
-a change (an edit, undo, new answers or inputs) starts at the start of the pass or at a checkpoint, while a playing
-transport keeps moving on: under the frame budget the replay chases a moving instant (measured 7 Nov on Human at 6 s,
-fake 60 Hz clock, no rendering: Waveform 3.6 s frozen, DevCurve frozen through the loop's wrap; Bubble, Sphere and
-Extruded Bubble replay it in one GUI-thread evaluation, Bubble 1.5 s). The history at the current instant under the new
-values exists only by replaying from the start, so it cannot be recomputed there; instead, while the transport plays,
-a change whose replay would step more than ``RESTART_BACKLOG_S`` of history replays to the start of the pass and says
-so (``take_restart``); the Studio restarts its transport there. A seek back, a paused transport and a short replay
-behave as before.
+**While playing, a change plays on** (``PassRestart``, shared with the one-shot evaluators). An exact replay of a change
+starts at the start of the pass or at a checkpoint while a playing transport moves on. Chasing the moving instant froze
+the preview for seconds (7 Nov); restarting the pass instead still froze it for the clip's lead-in and threw the
+music back to the start (Pulse Speed, 12 Dec: 2 s). So an edit while playing is applied to the running history and the
+history runs on from that instant, which is what the live product does with a changed setting (``_plays_on``). Such a
+history is ``_carried``: it ran under other values before the edit, so it records no checkpoints, and it is replaced by
+the exact one as soon as nothing needs to keep moving: an edit, a seek or a longer step while paused, or any step back
+(a plain loop's wrap included). Pausing itself changes nothing on screen.
+
+**New inputs while playing restart the pass.** A new history (new answers or inputs, a new extent) has nothing to run on
+from: while the transport plays, a replay of more than ``RESTART_BACKLOG_S`` of it goes to the start of the pass and
+says so (``take_restart``); the Studio restarts its transport there.
 """
 from __future__ import annotations
 
@@ -48,17 +51,25 @@ from ui.studio.clip_loop import Anchor
 
 
 class PassRestart:
-    """While the transport plays, a change that rewinds the history restarts the pass instead of replaying up to the
-    moving instant (see the module docstring). The Studio says whether it plays (``set_playing``) and, after each
-    evaluation, takes the restart (``take_restart``) to put its transport at the start of the pass."""
+    """While the transport plays, an edit plays on in the running history and a new history restarts the pass, so no
+    replay chases the moving instant (see the module docstring). The Studio says whether it plays (``set_playing``)
+    and, after each evaluation, takes the restart (``take_restart``) to put its transport at the start of the pass."""
 
     RESTART_BACKLOG_S = 0.25               # history a replay may chase while playing (Waveform: about 45 ms of steps)
 
     _playing: bool = False
     _restarted: bool = False
+    _carried: bool = False                 # the running history played on through an edit: not the exact one
+
+    def _plays_on(self, time: float, since: float, *, stale: bool) -> bool:
+        """Whether an exact evaluation at ``time`` keeps the history stepped to ``since``, which is not the exact one of
+        the values asked for. ``stale``: it has not been run under those values yet (an edit, a gesture's release)."""
+        if not math.isfinite(since) or time < since:
+            return False
+        return self._playing or (self._carried and not stale and time - since <= self.RESTART_BACKLOG_S)
 
     def set_playing(self, playing: bool) -> None:
-        """The transport plays (and no live gesture is running): a long replay of a change restarts the pass."""
+        """The transport plays and no live gesture is running."""
         self._playing = bool(playing)
 
     def take_restart(self) -> bool:
@@ -66,10 +77,10 @@ class PassRestart:
         restarted, self._restarted = self._restarted, False
         return restarted
 
-    def _restart_point(self, time: float, resume: float = 0.0) -> float:
-        """The history time to replay a change to: ``time``, or the start of the pass when playing and the replay
-        from ``resume`` (the start, or a checkpoint) would step more than ``RESTART_BACKLOG_S`` of history."""
-        if self._playing and time - resume > self.RESTART_BACKLOG_S:
+    def _restart_point(self, time: float) -> float:
+        """The history time to replay a new history to: ``time``, or the start of the pass when playing and the replay
+        would step more than ``RESTART_BACKLOG_S`` of it."""
+        if self._playing and time > self.RESTART_BACKLOG_S:
             self._restarted = True
             return 0.0
         return time
@@ -144,6 +155,7 @@ class ExactReplay(PassRestart):
         self._last_tick = None
         self._signature = None
         self._approximate = False          # stepped with values other than the current ones
+        self._carried = False              # an edit while playing was applied to the running history
         self._checkpoints: dict = {}       # signature -> {tick index: checkpoint}
         self._converging = False
         self._fresh = True                 # a new history (inputs, answers, fixture or extent) not yet evaluated
@@ -167,23 +179,15 @@ class ExactReplay(PassRestart):
                 best = checkpoint
         return best
 
-    def _rewind(self, values: Mapping[str, Any], signature, time: float, *, change: bool = False) -> float:
+    def _rewind(self, values: Mapping[str, Any], signature, time: float) -> float:
         """Put the exact history of ``signature`` at the latest checkpoint at or before ``time`` (else at the
         start, configured for it): the replay from there is the replay from the start. Returns the history time to
-        replay to (a loop re-anchors to the pass the instant is in when it has to start over). ``change``: the
-        rewind is for a change, not a seek back (while playing, a long replay restarts the pass instead)."""
+        replay to (a loop re-anchors to the pass the instant is in when it has to start over)."""
         best = self._best_checkpoint(signature, time)
         anchor = self._loop_anchor()
         if best is None and anchor.looped:
             time = anchor.rebase(self._unrolled)
             best = self._best_checkpoint(signature, time)
-        if change:
-            restart = self._restart_point(time, best[1] if best is not None else 0.0)
-            if restart != time:
-                if anchor.looped:
-                    anchor.rebase(self._unrolled)      # history time 0 is the start of the pass the instant is in
-                time = restart
-                best = self._best_checkpoint(signature, time)
         if best is not None:
             index, at, state, last, last_tick = best
             state.restore()
@@ -193,7 +197,7 @@ class ExactReplay(PassRestart):
             self._approximate = False
             self._rewind_to_start(values, signature)
             self._index, self._time, self._last, self._last_tick = 0, -math.inf, None, None
-        self._approximate = False
+        self._approximate = self._carried = False
         self.rewinds = getattr(self, "rewinds", 0) + 1
         return time
 
@@ -226,7 +230,7 @@ class ExactReplay(PassRestart):
             self._step(tick)
             self._index += 1
             stepped += 1
-            if not self._approximate and self._index % self.CHECKPOINT_TICKS == 0:
+            if not self._approximate and not self._carried and self._index % self.CHECKPOINT_TICKS == 0:
                 self._checkpoint()
         self._time = time
         return True, stepped
@@ -255,7 +259,22 @@ class ExactReplay(PassRestart):
             self._converging = False
             self._shown = self._present(values)
             return self._shown
-        if signature != self._signature or self._approximate or time < self._time:
+        stale = signature != self._signature or self._approximate
+        if ((stale or self._carried) and self._last_tick is not None
+                and self._plays_on(time, self._time, stale=stale)):
+            # Also when the history is a few ticks behind (``_converging``): on a busy machine it often is.
+            if stale:
+                self._approximate = False              # the values' full configuration, not a drag's shortcut
+                self._restyle(values, signature)
+                self._carried = True
+            reached, stepped = self._advance(time, deadline)
+            if stale and not stepped:
+                self._restep()                         # show the change on this instant
+            self._converging = not reached
+            if reached or self._shown is None:
+                self._shown = self._present(values)
+            return self._shown
+        if stale or self._carried or time < self._time:
             if deadline is not None and signature != self._signature and self._last_tick is not None:
                 # A change nothing has shown yet (a click, a typed value): this frame shows it live-applied on
                 # the running history; the exact replay starts on the next frame.
@@ -265,7 +284,7 @@ class ExactReplay(PassRestart):
                 self._converging = True
                 self._shown = self._present(values)
                 return self._shown
-            time = self._rewind(values, signature, time, change=time >= self._time)
+            time = self._rewind(values, signature, time)
             if deadline is not None and self._shown is not None and clock.perf_counter() > deadline:
                 # The rewind (a configuration build, a state restore) used this frame's budget: stepping starts on
                 # the next frame, the frame shown staying meanwhile.

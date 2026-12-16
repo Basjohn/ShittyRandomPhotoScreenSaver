@@ -142,8 +142,9 @@ class Cycles:
     pass has: an analysis lead-in), then ``body`` (the clip's own ticks) and the body again, tick ``i`` of pass ``k``
     shifted by ``shifted(tick, k)``.
 
-    Only the passes asked for are built (the two latest are kept), so a long run costs the same as a short one.
-    ``len`` is effectively unbounded."""
+    A tick is built when it is first read and the two latest passes are kept, so a long run costs the same as a short
+    one and the wrap costs what any other step does (building the whole next pass there took 11 ms: over the Studio's
+    frame budget, so every loop lost two frames). ``len`` is effectively unbounded."""
 
     UNBOUNDED = 1 << 40
 
@@ -151,7 +152,7 @@ class Cycles:
         self._head = tuple(head)
         self._body = tuple(body)
         self._shifted = shifted
-        self._passes: dict[int, tuple] = {}
+        self._passes: dict[int, list] = {}      # pass -> its ticks built so far (None: not read yet)
 
     @property
     def per_pass(self) -> int:
@@ -165,12 +166,15 @@ class Cycles:
         if index < len(self._head):
             return self._head[index]
         cycle, offset = divmod(index - len(self._head), len(self._body))
+        if cycle == 0:
+            return self._body[offset]
         built = self._passes.get(cycle)
         if built is None:
-            built = self._body if cycle == 0 else tuple(self._shifted(t, cycle) for t in self._body)
-            self._passes[cycle] = built
+            built = self._passes[cycle] = [None] * len(self._body)
             for old in [c for c in self._passes if c < cycle - 1]:
                 del self._passes[old]
+        if built[offset] is None:
+            built[offset] = self._shifted(self._body[offset], cycle)
         return built[offset]
 
     def __iter__(self):

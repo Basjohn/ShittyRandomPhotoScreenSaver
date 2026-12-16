@@ -109,7 +109,8 @@ class StudioSessionDriver:
         self.switch_to = str(self.spec["switch_to"])
         # Plan 13.1: ``--switch-to none`` exits from the opened mode; ``steps`` (in command-line order) run through the
         # bridge, one per dwell, once the first mode is fully visible (the operator's path): ["workspace", id],
-        # ["value", property id, JSON value] (``commitValue``) or ["preset", group, preset id] (``applyPreset``).
+        # ["value", property id, JSON value] (``commitValue``), ["preset", group, preset id] (``applyPreset``) or ["play",
+        # true] (the Play button; a Studio opens paused, where an edit is replayed exactly instead of playing on).
         self.commits = [tuple(step) for step in self.spec.get("steps", ())]
         self.save = bool(self.spec.get("save", False))   # Save (Custom only) after the commits
         self.dwell_s = float(self.spec.get("dwell", 0.8))
@@ -406,7 +407,10 @@ class StudioSessionDriver:
             return
         kind, first, *rest = self.commits.pop(0)
         bridge = self.controller.bridge
-        if kind == "workspace":
+        if kind == "play":
+            self.event("studio_play", playing=not self.controller.transport.playing)
+            bridge.togglePlay()
+        elif kind == "workspace":
             self.event("studio_workspace", workspace=first)
             bridge.setWorkspace(first)
         elif kind == "preset":
@@ -666,6 +670,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="a card's starting point applied, e.g. 'Sheet & Highlights=satin' (repeatable, in order)")
     parser.add_argument("--workspace", dest="steps", action="append", type=lambda text: ("workspace", text),
                         metavar="ID", help="switch the Studio's workspace, e.g. appearance (in order with the edits)")
+    parser.add_argument("--play", dest="steps", action="append_const", const=("play", True),
+                        help="press Play (again: Pause), in order with the edits; a Studio opens paused")
     parser.add_argument("--save", action="store_true",
                         help="Save after the commits; refused unless the mode's selected slot is Custom")
     parser.add_argument("--gui-stall-stacks", action="store_true",

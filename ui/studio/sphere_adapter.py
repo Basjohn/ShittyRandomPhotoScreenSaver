@@ -360,6 +360,7 @@ class SphereStudioEvaluator(PassRestart):
         self._time = -math.inf
         self._last = None
         self._last_tick: EngineTick | None = None
+        self._carried = False
 
     def _retire(self) -> None:
         controller, self._controller = self._controller, None
@@ -407,26 +408,29 @@ class SphereStudioEvaluator(PassRestart):
         """The logical frame ``time`` seconds into the fixture under ``values``: the production capture replayed
         from the fixture start under these values (equal fixture, values and time give equal frames). Every
         Sphere control is read by the runtime or by the capture's render parameters, so a values change replays
-        exactly; a live gesture (``exact=False``) keeps the current history and shows the change from the next
-        tick."""
+        exactly; a live gesture (``exact=False``), and any change while playing (``PassRestart``), keeps the current
+        history and shows the change from the next tick."""
         del revision
         at = float(time)
         anchor = self._anchor = self._anchor.sync(getattr(self._inputs, "period", 0.0))
         # A seamless loop plays on through its wrap in the transport's unrolled time (``ui/studio/clip_loop.py``).
         time = max(0.0, anchor.virtual(at)) if anchor.looped else max(0.0, min(at, self.fixture.duration))
         key = self._key(values)
-        if self._controller is None or time < self._time or (exact and key != self._values_key):
+        stale = key != self._values_key
+        if self._controller is None or time < self._time or (
+                exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale)):
             back = time < self._time           # a seek back (anything else is a change: values, inputs)
             self._start(values)
             if anchor.looped:
                 time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
             if not back:
-                time = self._restart_point(time)   # while playing, a long replay restarts the pass instead
-        elif key != self._values_key:
+                time = self._restart_point(time)   # new inputs while playing restart the pass
+        elif stale:
             from widgets.spotify_visualizer.feature_replay import configure_offline_controller
             configure_offline_controller(self._controller, MODE, settings=resolved_settings(values))
             self._reflect()
-            self._values_key = None             # the next exact evaluation replays
+            self._values_key = key if exact else None      # None: the next exact evaluation replays (or plays on)
+            self._carried = self._carried or exact
         origin = getattr(self._inputs, "_origin", 0.0)
         while True:
             tick = self._pending if self._pending is not None else next(self._iterator, None)

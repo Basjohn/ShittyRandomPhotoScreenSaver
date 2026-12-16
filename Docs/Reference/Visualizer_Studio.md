@@ -19,10 +19,10 @@ texture / readback" first slice.
   renderer and `WaveformScene` are the parts that carry visual truth, and (a) reuses exactly those.
 - **Why not `QQuickFramebufferObject`:** an extra FBO + texture node and a copy per frame; the production scene
   already renders into its own scene target and composites through the item quad, so it can draw inline.
-- **No readback, no rebuild per edit:** pixels go straight to the window framebuffer. The GUI thread evaluates at
-  most once per Quick frame (`afterAnimating`), only when an edit, scrub or playback moved; a live drag
-  re-publishes the current instant (dt = 0) and the gesture end replays exactly. Renderer resources live across
-  edits; GL is released on `sceneGraphInvalidated` / node release with the scene-graph context current.
+- **No readback, no rebuild per edit:** pixels go straight to the window framebuffer. The GUI thread evaluates at most
+  once per Quick frame (`afterAnimating`), only when an edit, scrub or playback moved; a live drag re-publishes the
+  current instant (dt = 0) and the gesture end replays exactly (while playing it plays on). Renderer resources live
+  across edits; GL is released on `sceneGraphInvalidated` / node release with the scene-graph context current.
 - **Measured** (`tools/waveform_studio_capture.py`, hidden `QQuickRenderControl`, 1600×900, Preset 3, Peak fixture,
   system load not controlled, glFinish per frame, playing): whole Studio frame p50 17.0 ms / p90 19.9 ms (QML shell +
   production scene + one logical step); one logical evaluation step p50 2.9 ms / p90 6.5 ms. Relative only: GPU timer
@@ -173,6 +173,9 @@ reuses Settings' owners rather than restating them:
   (`PanelRim`, above its frame's cast). A panel that clips its content gets the rim beside it, as it gets its frame:
   inside the clip only the rim's corner arcs survived, bright corners on straight dark edges (operator, 7 Dec;
   `tests/test_studio_chrome.py`, the rim lit along every edge with a negative control).
+- **Scrolling and single groups (16 Dec).** A panel with more below shows its scroll bar all the time, in the panel's
+  margin (`inspectorScrollBar`, and the Response Editor's target list): without it, rows under the edge looked missing.
+  A panel whose only group repeats the panel's title shows no group header (`InspectorGroup.bare`).
 - **Instrument wells.** Signal-trace cards, the response-curve box and the transport bar (with its time readout) sit
   on the `well` role derived from the theme's input surface in both palette polarities. Their inks
   (`wellText`, `wellDim`, `wellTrace1..3`) are the panel's
@@ -231,7 +234,9 @@ when both toolbar groups cannot fit side by side.
   - *Tooltip*: the control's own; a checkbox without one shows its own words unless they already are the label.
   - *Slider and range*: Settings' decimals in stored units, plus the places a display multiplier shifts (sizes shown
     x1000), at least two for a percent (stored 0..1), none for an integer; a percent shows no suffix. Range is a
-    `RANGE`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row (0..255) after its swatch.
+    `RANGE`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row right after its
+    swatch: stored 0..255, shown and typed 0.00..1.00 like every other opacity (`schema.ALPHA_ROW`,
+    `StudioProperty.shown_scale`).
   - *Range (12 Dec).* Every `RANGE` in every Studio is one two-handle range slider, Settings' `RangeSlider` UX: the left
     handle is the quiet endpoint, the right the loud one, and neither passes the other (Settings' `Range` admits `low <=
     high`, so the Studio can no longer preview a crossed pair that saving would sort). Wherever the two handles' hit
@@ -239,13 +244,14 @@ when both toolbar groups cannot fit side by side.
     stopped by the handle it did not mean. A press on a handle selects its end for the group's rendered Quiet / Peak
     card without an edit or an undo step, and an edit names its endpoint, so the card also follows the handle being
     edited. A drag is one gesture and one undo; Left / Right step the focused handle (Shift: a tenth of the span), Tab
-    moves from the low handle to the high one; the readout shows both ends and each end has its exact entry, which
-    `revealProperty(id, endpoint)` focuses. The tooltip ends with "Left handle: quiet music · right handle: loud music."
-    It replaced the Quiet | Peak selector, one slider with the other end as a ghost marker (now both handles show),
-    whose per-row endpoint meanings no spec or adapter ever set (the fields are deleted); retired 12 Dec, operator: the
-    two-handle slider is its successor. A range row edits only a spec `Range`, a genuine quiet-to-loud pair; no scalar,
-    Choice or colour ever becomes a range (operator, 12 Dec: "Yeah Blanket is a dumb idea, it is where it matters and in
-    studio that is generally quiet->loud").
+    moves from the low handle to the high one; each end has its exact entry, which `revealProperty(id, endpoint)`
+    focuses. The row is one line like a slider row (16 Dec); only in a column too narrow for that (the Response
+    Editor's) has the label its own line, and the track the whole row. The tooltip ends with "Left handle: quiet music ·
+    right handle: loud music." It replaced the Quiet | Peak selector, one slider with the other end as a ghost marker
+    (now both handles show), whose per-row endpoint meanings no spec or adapter ever set (the fields are deleted);
+    retired 12 Dec, operator: the two-handle slider is its successor. A range row edits only a spec `Range`, a genuine
+    quiet-to-loud pair; no scalar, Choice or colour ever becomes a range (operator, 12 Dec: "Yeah Blanket is a dumb
+    idea, it is where it matters and in studio that is generally quiet->loud").
   - *Choice*: shows Settings' labels (else the choices) and always names the stored values (an indexed choice's
     position), so the bridge refuses a value that is no choice.
 
@@ -257,10 +263,10 @@ when both toolbar groups cannot fit side by side.
   their labels. Evidence: `.artifacts/evidence/studio/translator/` (`before/`, `after/`, `diff_report.md`, the
   dump and diff scripts); `tests/test_studio_spec_translator.py`.
 - **Truthful evaluator.** `evaluate(time, values, exact=...)` returns an immutable frame from the mode's production
-  logical owner (its own instance; never the desktop visualizer's runtime, history, engine or GL objects).
-  Identical fixture, values and time give an identical frame; `exact=False` may approximate during a live gesture,
-  and the gesture end replays exactly. Fixtures feed the exact keyword inputs the production capture passes to the
-  mode's frame runtime. This is a sandbox timeline on the same code, not a second model or clock.
+  logical owner (its own instance; never the desktop visualizer's runtime, history, engine or GL objects). Identical
+  fixture, values and time give an identical frame; `exact=False` may approximate during a live gesture, and the gesture
+  end replays exactly unless the preview plays (below). Fixtures feed the exact keyword inputs the production capture
+  passes to the mode's frame runtime. This is a sandbox timeline on the same code, not a second model or clock.
 - **Fixtures.** Held Quiet/Mid/Peak references, synthetic inputs and recorded clips. Recorded clips are analysed in a
   separate process (`python -m ui.studio.<mode>_recorded_inputs`, via `QProcess`; a frozen build runs its own executable
   with `--studio-clip-worker`) through the production offline replay, so the running app's live visualizer is never
@@ -301,15 +307,17 @@ when both toolbar groups cannot fit side by side.
   the controller hands a loop fixture (`StudioFixture.loop`) the unrolled time (`StudioTransport.evaluation_time`);
   every evaluator (Bubble, Sphere, Extruded Bubble, Waveform, the engine-answer modes) steps its production logic on
   over the clip's ticks again, shifted whole periods (`shifted` on each `RecordedInputs`: times, onset serials and, for
-  recorded engine answers, the onset query's `after_serial` argument), so no state resets. A rewind to the start (an
-  edit, a seek, new answers) re-anchors to the start of the pass the instant is in, so it replays what it always
-  replayed, never every pass played; `ExactReplay` drops checkpoints older than two passes and returns the re-anchored
-  time, so a budgeted replay converges across a wrap exactly as before. *Primed workers*: a worker replays the loop's
-  last 2 s (`PREROLL_S`) before the clip and the record keeps those ticks before the clip's origin (`Cycles` plays them
-  once, as the first pass's head), so the Studio's history at the clip's start is the production replay's and a running
-  loop's, and the engine's lanes at the start are a running loop's, not a cold start (measured: without it the first
-  second of Bubble's overall lane sat at 0.008-0.014 against 0.33-0.45 steady; with 1 s of lead-in the lanes equal the
-  converged third pass of an unbroken run, 2 s is the margin, +0.4 s of worker time on ~3.3 s, about +12%). A native
+  recorded engine answers, the onset query's `after_serial` argument), so no state resets. A later pass's tick is built
+  when it is first read: building the whole next pass at the wrap took 11 ms, over the frame budget, and every loop
+  stood still for two frames (16 Dec; only the pictures across the wrap showed it, the state did not). A rewind to the
+  start (an edit, a seek, new answers) re-anchors to the start of the pass the instant is in, so it replays what it
+  always replayed, never every pass played; `ExactReplay` drops checkpoints older than two passes and returns the
+  re-anchored time, so a budgeted replay converges across a wrap exactly as before. *Primed workers*: a worker replays
+  the loop's last 2 s (`PREROLL_S`) before the clip and the record keeps those ticks before the clip's origin (`Cycles`
+  plays them once, as the first pass's head), so the Studio's history at the clip's start is the production replay's and
+  a running loop's, and the engine's lanes at the start are a running loop's, not a cold start (measured: without it the
+  first second of Bubble's overall lane sat at 0.008-0.014 against 0.33-0.45 steady; with 1 s of lead-in the lanes equal
+  the converged third pass of an unbroken run, 2 s is the margin, +0.4 s of worker time on ~3.3 s, about +12%). A native
   recording, or a clip cut short by `seconds`, is not a loop and behaves as before. Why not 30 s clips: the best seam a
   22-30 s loop offers gains at most 0.05 of onset correlation over a 12-16 s one on the same recordings (Human .87 ->
   .92, Growing Pains .66 -> .68; Rag Doll gets worse, .47 -> .34), while size and a re-analysis grow with the length.
@@ -375,15 +383,15 @@ when both toolbar groups cannot fit side by side.
   everything the engine answered the whole production `logical_tick`, and `EngineAnswerEvaluator._step` runs what
   `logical_tick` runs, the mode's hook included, between `consume_engine_bars` and the capture. Engine-owned are the
   technical (audio analysis) values, each re-analysed from the clip's PCM (production lanes, above), so every offered
-  one moves DevCurve's frame here as live (`Docs/Reference/Visualizer_Reference.md` → Audio Analysis controls per
-  mode); the split is proven both ways (`tests/test_devcurve_studio.py`). Its schema follows
-  DevCurve's Settings buckets: Layers (Settings' Shaper: one group per layer with its Custom-row values, the
-  shape-editor nodes, Add / Remove Node and Settings' stack re-ranking as `follow`), Motion & Swell (Core and the
-  analysis) and Foreground & Ghost (with the rainbow). Each layer group traces that layer's **Body** (over its body
-  top), **Accent** (over its reserved accent room) and **Swell**; Core traces Passage, Reaction and the strongest
-  Swell; Audio Analysis the served band shares and loudness. All are reads of the evaluator's own runtime and served
-  answers (`DevCurveStudioEvaluator.measurements`), never saver work. Instruments: no DevCurve value is a true
-  interval, so none is a range; the stack order is a segmented count.
+  one moves DevCurve's frame here as live (`Docs/Reference/Visualizer_Reference.md` → Audio Analysis controls per mode);
+  the split is proven both ways (`tests/test_devcurve_studio.py`). Its schema follows DevCurve's Settings buckets:
+  Layers (Settings' Shaper: one group per layer with its Custom-row values, the shape-editor nodes, Add / Remove Node
+  and Settings' stack re-ranking as `follow`), Motion & Swell (Core and the analysis) and Foreground & Ghost (with the
+  rainbow). Each layer group traces that layer's **Body** (over its body top), **Accent** (over its reserved accent
+  room) and **Swell**; Core traces Passage, Reaction and the strongest Swell; Audio Analysis the served band shares and
+  loudness. All are reads of the evaluator's own runtime and served answers (`DevCurveStudioEvaluator.measurements`),
+  never saver work. Instruments: no DevCurve value is a true interval, so none is a range; the stack order is a
+  segmented count. The transport overview is the recorded loudness, as Oscilloscope's (`engine_answers.loudness_level`).
 - **Arrays answered by identity (Oscilloscope).** Oscilloscope's capture reads the capture history (a read-only NumPy
   array the engine keeps as the *same object* while its capture serial holds), the 256-sample waveform, onsets after the
   runtime's serial, the musical level and intensity, the analysis spectrum and the history's rate; its frame runtime
@@ -425,22 +433,27 @@ when both toolbar groups cannot fit side by side.
 - **Waveform presentation edits retain history.** Waveform's history identity is its compiled production
   `HybridControls` and advance options, resolved only when the session revision changes. A material edit whose
   compiled controls are unchanged re-presents the current logical snapshot with the new scene configuration;
-  it neither steps nor rewinds the history. Dynamic edits still replay exactly. Checkpoint restoration restores
+  it neither steps nor rewinds the history. Dynamic edits replay exactly while paused. Checkpoint restoration restores
   logical state, then applies the current configuration, so seeking or undoing cannot restore an older material.
   A presentation edit during convergence re-presents the held ready snapshot without replacing the advancing
   logical state; the exact replay continues under the same production controls.
-- **A change while playing restarts the pass (7 Nov, `exact_replay.PassRestart`).** The replay of a change (an edit,
-  undo/redo, new answers or inputs landing, a new extent) begins at the pass start or a checkpoint, while a playing
-  transport moves on. Under the budget it chased a moving instant and the frame stayed frozen until the loop wrapped
-  (operator, Waveform Ribbon). Measured on Human at 6 s with no rendering: Waveform 3.6 s, DevCurve through the
-  wrap. The one-shot evaluators (Bubble, Sphere, Extruded Bubble) replayed it in one evaluation (Bubble 1.5 s). The
-  history at the current instant under new values exists only by replaying from the start, so it cannot be
-  recomputed in place. Instead, while playing (`set_playing`, no live gesture), a change whose replay would step more
-  than `RESTART_BACKLOG_S` of history replays to the start of the pass. The controller takes the restart
-  (`take_restart`) and puts the transport there (`StudioTransport.restart_pass`). While any exact replay converges,
-  the transport holds (`StudioTransport.hold`) instead of running ahead. A seek back, a paused transport and a short
-  replay behave as before. What remains is the clip's analysis lead-in (Waveform about 0.7 s), shown as
-  "Updating…" (`previewBusy`; "Analysing…" while the clip on screen or the answers are analysed).
+- **An edit while playing plays on (16 Dec, `exact_replay.PassRestart`).** The exact history at a moving instant exists
+  only by replaying from the pass start. Chasing it froze the preview until the loop wrapped (7 Nov), and restarting the
+  pass instead still froze it for the clip's lead-in and threw the music back to the start (Waveform's Pulse Speed, 12
+  Dec: about 2 s). So while playing (`set_playing`, no live gesture), a click, a typed value, undo or a drag's release
+  is applied to the running history, as the saver applies a changed setting, and the history runs on (`_plays_on`): the
+  next frame shows it, the music never jumps (Pulse Speed at 4K on Display 1, playing: 94 ms over 2 frames, no gap;
+  `.artifacts/evidence/studio/harness/20261216_pulse_playing/`). Such a history is *carried*: it ran under other values
+  before the edit, so it records no checkpoints. Pausing keeps it on screen; a paused edit, a seek, a longer step or any
+  step back replaces it with the exact one. Every Studio evaluator follows the rule, for the audio analysis controls too
+  (Bubble's reached the preview only through an exact replay).
+- **New inputs while playing restart the pass.** New answers, a re-analysed clip or a new extent have no history to run
+  on from. A replay of more than `RESTART_BACKLOG_S` goes to the start of the pass; the controller takes the restart
+  (`take_restart`) and puts the transport there (`StudioTransport.restart_pass`). While any exact replay converges, the
+  transport holds (`StudioTransport.hold`; a hold costs the
+  frames it held and not one more). What remains is the clip's analysis lead-in (Waveform about 0.7 s), shown as
+  "Updating…" (`previewBusy`; "Analysing…" while the clip on screen or the answers are analysed). An edit must not
+  resize the preview for the same reason: the header's "Modified" mark always has its room.
   `tests/test_studio_change_while_playing.py` covers every Studio-backed mode.
 - **Source selection: latest wins (7 Nov).** Asking for a source retires every other clip analysis
   (`_retire_other_clip_jobs`), and the picker names an analysing clip at once (`pendingFixture`). A job that already

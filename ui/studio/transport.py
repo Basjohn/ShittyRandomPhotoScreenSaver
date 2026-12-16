@@ -58,9 +58,10 @@ class StudioTransport:
         self._last_wall = None
 
     def hold(self) -> None:
-        """This frame time does not move (the frame shown waits for an exact replay converging on its instant); the
-        next frame re-establishes the wall reference, so the held time is never skipped."""
-        self._last_wall = None
+        """This frame time does not move (the frame shown waits for an exact replay converging on its instant).
+        Playback goes on from this frame's wall time: the held time is never skipped, and a hold costs the frames it
+        held and not one more."""
+        self._last_wall = self._clock()
 
     def restart_pass(self) -> None:
         """Back to the start of the pass playing (the passes played are kept, so a seamless loop's unrolled time is

@@ -5,7 +5,7 @@
 ## Summary
 
 The temporary checklist for step 13, Studio latency and frame correctness. It repeats the hidden Display 1 recipe under
-recorded load and attributes the replay cost, the open and commit gaps and Settings' open time. A standalone Settings
+recorded load and attributes the open and commit gaps and Settings' open time. A standalone Settings
 preview cadence measurement is on hold at the operator's request.
 
 ## Index
@@ -18,18 +18,6 @@ preview cadence measurement is on hold at the operator's request.
   `.artifacts/evidence/studio/harness/20261212_s132t_calm_*`. Measure open to visible (1.8 s), first frame (0.75 s),
   worst preview gap (0.8 s), and stalls (10–12). Preserve frame-budgeted replay and background warm-up.
   Follow [Studio preview rules](../Reference/Visualizer_Studio.md) and `tests/test_studio_preview_pacing.py`.
-  - [ ] Reduce exact Waveform dynamic replay cost. In `.artifacts/evidence/studio/harness/20261212_material_replay_3`
-    (hidden D1, 4K, 150%, dwell 4.5 s, existing load, sampled GPU 67–75% at 1275–1290 MHz during the run),
-    Pulse Speed 12 → 8 took 47 evaluation frames (1,896 ms) with a 1,826 ms preview gap. Separate GUI wait
-    from active stepping. Profile the remaining burst, surge and floor costs on recorded inputs. Preserve every
-    stateful snapshot. Skipping intermediates changed 2,567 packet bytes, particles and floor state
-    (`.artifacts/evidence/studio/replay/20261212_snapshot_consumers/`). Compare first feedback and convergence.
-    Use `20261212_material_replay_2` (2.5 s dwell) for overlapping edits. Keep the same logical answers.
-    The new `20261212_pulse_remeasure` receipt (same harness directory, 4K, 150%, 4.5 s dwell, frozen
-    profile, GPU spots 78% at 1770 MHz and 83–86% at 1260 MHz) shows a 2,145 ms gap and 2,212 ms
-    replay over 59 evaluation frames. Studio drew at 1,837 ms, reached full visibility at 2,841 ms,
-    Settings at 2,083 ms, with 13 stall reports. The profile source and load differed. Compare only
-    after matching the starting value, profile, screenshot workload and clocks via `plan.json`.
   - [ ] Trace the two non-replay gaps (1,695 and 1,735 ms in the longer-dwell run) at Studio open and clip
     readiness against the GUI stall stacks. Separate initial render, clip arrival and pending Settings work.
   - [ ] Settings' open is unchanged at 1.8 s to full visibility despite the warm-up's idle reads (the theme catalog

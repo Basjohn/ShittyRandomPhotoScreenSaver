@@ -558,6 +558,9 @@ its controller's `presented`; the exit: the Studio window destroyed with Setting
 .venv\Scripts\python.exe tools\studio_harness.py --hidden --mode waveform_ribbon --switch-to none --workspace appearance --commit waveform_ribbon_pulse_speed=12 --apply-preset 'Sheet & Highlights=satin' --apply-preset 'Sheet & Highlights=crystal' --apply-preset 'Sheet & Highlights=satin' --dwell 2.5 --setting widgets.spotify_visualizer.expanded_display_requested=true --setting widgets.spotify_visualizer.preset_waveform_ribbon=7 --label operator_path
 ```
 
+- **Play first to time an edit while playing.** A Studio opens paused, where an edit shows at once and is then replayed
+  exactly (about 1 s for Waveform at 4K). `--play` before `--commit` presses Play: there an edit plays on
+  (`Visualizer_Studio.md`, "An edit while playing plays on"). The 12 Dec receipts timed paused edits.
 - **Hidden (agents):** every window is presented with an empty window region before its first show (the saver's through
   `install_invisible_windows`, Settings and the Studio window here), tooltips and `StyledPopup`s are never shown, and
   the displays never rejoin the topmost band at the Settings session's close (an invisible window is never topmost);

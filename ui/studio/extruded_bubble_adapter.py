@@ -458,6 +458,7 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
         self._last_step: AdvanceInput | None = None
         self._controls = None            # the controls the history was stepped with
         self._approximate = False        # history was stepped with controls other than the current ones
+        self._carried = False            # ... and played on through an edit (``PassRestart``)
 
     def _derive(self, values: Mapping[str, Any], revision: Any):
         """(frozen renderer parameters, simulation controls) for ``values``; an equal revision skips the work."""
@@ -485,7 +486,7 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
         so equal fixture/values/time give equal frames. A values change that leaves the simulation controls equal
         (light, water, glass, lens, camera...) only re-presents the same logical instant: the simulation would step
         identically. ``exact=False`` (a live gesture) re-publishes the current step with new controls (dt = 0, no
-        time moves) instead of replaying."""
+        time moves) instead of replaying, and so does any change while playing (``PassRestart``)."""
         at = float(time)
         anchor = self._anchor = self._anchor.sync(getattr(self._inputs, "period", 0.0))
         # A seamless loop plays on through its wrap in the transport's unrolled time (``ui/studio/clip_loop.py``).
@@ -503,13 +504,13 @@ class ExtrudedBubbleStudioEvaluator(PassRestart):
                 time = anchor.rebase(at)
         frozen, controls = self._derive(values, revision)
         changed = self._controls is not None and controls != self._controls
-        if exact and (changed or self._approximate):
+        stale = changed or self._approximate
+        if exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale):
             self._restart()
             if anchor.looped:
                 time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
-            time = self._restart_point(time)   # while playing, a long replay restarts the pass instead
-        elif changed:
-            self._approximate = True
+        elif changed or (exact and stale):
+            self._approximate, self._carried = not exact, self._carried or exact
             if self._last_step is not None and time == self._time:
                 self._last = self._advance(self._last_step, controls, onsets=())
                 self._controls = controls

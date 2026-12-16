@@ -286,14 +286,17 @@ def resolved_settings(values: Mapping[str, Any]) -> dict:
     return out
 
 
-def _mode_kwargs(values: Mapping[str, Any]) -> dict:
+def _model(values: Mapping[str, Any]):
+    from core.settings.models import SpotifyVisualizerSettings
+    return SpotifyVisualizerSettings.from_mapping(resolved_settings(values), apply_preset_overlay=False,
+                                                  resolve_preset_indices=False)
+
+
+def _mode_kwargs(values: Mapping[str, Any], model=None) -> dict:
     """The per-mode kwargs the production configuration applies (``configure_offline_controller``'s own steps)."""
     from dataclasses import asdict
-    from core.settings.models import SpotifyVisualizerSettings
     from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
-    model = SpotifyVisualizerSettings.from_mapping(resolved_settings(values), apply_preset_overlay=False,
-                                                   resolve_preset_indices=False)
-    return resolve_mode_source_config(MODE, asdict(model))
+    return resolve_mode_source_config(MODE, asdict(_model(values) if model is None else model))
 
 
 def simulation_keys() -> frozenset[str]:
@@ -358,7 +361,7 @@ class BubbleStudioEvaluator(PassRestart):
         self._pending: TickInput | None = None
         self._time = -math.inf
         self._last_tick: TickInput | None = None
-        self._approximate = False
+        self._approximate = self._carried = False
 
     def _retire(self) -> None:
         controller, self._controller = self._controller, None
@@ -403,6 +406,23 @@ class BubbleStudioEvaluator(PassRestart):
         apply_presentation_vis_mode_kwargs(self._controller.presentation_state, _mode_kwargs(values))
         self._presentation = self._presentation_signature(values)
 
+    def _restyle_simulation(self, values: Mapping[str, Any]) -> None:
+        """The controls the step reads, on the running history: the mode's own and the audio analysis ones (both, as
+        ``configure_offline_controller`` applies them; without the second an analysis slider did nothing until the
+        next exact replay)."""
+        from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
+        from widgets.spotify_visualizer.quick_technical_config import apply_controller_technical_config
+        from widgets.spotify_visualizer.source_config_applier import apply_engine_vis_mode_kwargs
+        from widgets.spotify_visualizer.technical_config import build_technical_cache, resolve_technical_config
+        controller, model = self._controller, _model(values)
+        kwargs = _mode_kwargs(values, model)
+        apply_logical_vis_mode_kwargs(controller.logical_tick_state, kwargs)
+        apply_engine_vis_mode_kwargs(controller.engine, kwargs)
+        controller.technical_config_cache = build_technical_cache(None, model)
+        apply_controller_technical_config(controller, resolve_technical_config(controller.technical_config_cache, MODE),
+                                          reason="studio_edit")
+        self._signature = self._simulation_signature(values)
+
     def _step(self, tick: TickInput) -> None:
         controller = self._controller
         controller.playing = tick.playing
@@ -428,26 +448,27 @@ class BubbleStudioEvaluator(PassRestart):
         Exact: the production step replayed from the fixture start under these values, so equal fixture, values,
         extent and time give equal frames. A change only to render-side controls (colours, gradient, ghost look)
         re-presents the same logical instant: the step reads none of them. ``exact=False`` (a live gesture) shows a
-        logical change on the next tick instead of replaying (the next exact evaluation replays)."""
+        logical change on the next tick instead of replaying (the next exact evaluation replays), and so does any
+        change while playing (``PassRestart``)."""
         del revision
         at = float(time)
         anchor = self._anchor = self._anchor.sync(getattr(self._inputs, "period", 0.0))
         # A seamless loop plays on through its wrap in the transport's unrolled time (``ui/studio/clip_loop.py``).
         time = max(0.0, anchor.virtual(at)) if anchor.looped else max(0.0, min(at, self.fixture.duration))
         signature = self._simulation_signature(values)
-        if self._controller is None or time < self._time or (exact and (signature != self._signature
-                                                                        or self._approximate)):
+        stale = signature != self._signature or self._approximate
+        if self._controller is None or time < self._time or (
+                exact and (stale or self._carried) and not self._plays_on(time, self._time, stale=stale)):
             back = time < self._time           # a seek back (anything else is a change: values, inputs, extent)
             self._start(values)
             if anchor.looped:
                 time = anchor.rebase(at)       # a replay from the start of the pass the instant is in
             if not back:
-                time = self._restart_point(time)   # while playing, a long replay restarts the pass instead
-        elif signature != self._signature:
-            from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
-            apply_logical_vis_mode_kwargs(self._controller.logical_tick_state, _mode_kwargs(values))
-            self._signature = signature
-            self._approximate = True
+                time = self._restart_point(time)   # new inputs while playing restart the pass
+        elif stale:
+            if signature != self._signature:
+                self._restyle_simulation(values)
+            self._approximate, self._carried = not exact, self._carried or exact
         if self._presentation_signature(values) != self._presentation:
             self._restyle_controller(values)
         origin = getattr(self._inputs, "_origin", 0.0)

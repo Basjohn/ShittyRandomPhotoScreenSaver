@@ -111,6 +111,24 @@ def test_the_transport_counts_its_passes_and_hands_a_loop_its_unrolled_time():
     assert transport.cycles == 0 and transport.unrolled == 0.5
 
 
+def test_a_held_frame_costs_only_itself():
+    """A hold dropped the wall reference, so the frame after it stood still as well."""
+    from ui.studio.transport import StudioTransport
+    now = [0.0]
+    transport = StudioTransport(2.0, clock=lambda: now[0])
+    transport.play()
+    transport.on_frame()
+    now[0] += 0.02
+    assert transport.on_frame()
+    at = transport.time
+    for _ in range(5):                                                # a replay converging for five frames
+        now[0] += 0.02
+        transport.hold()
+    assert transport.time == at
+    now[0] += 0.02
+    assert transport.on_frame() and transport.time == pytest.approx(at + 0.02)      # one frame on: nothing skipped
+
+
 def test_the_controller_asks_a_loop_for_unrolled_time():
     from ui.studio.controller import StudioController
     from ui.studio.transport import StudioTransport
@@ -131,6 +149,21 @@ def _onset_serials(value) -> list:
     if isinstance(value, list):
         return [s for item in value for s in _onset_serials(item)]
     return []
+
+
+def test_the_wrap_builds_only_the_ticks_it_plays():
+    """The first read of a pass built all of it: one step over the frame budget, two frames lost on every loop."""
+    from ui.studio.clip_loop import Cycles
+    built = []
+
+    def shifted(tick, cycle):
+        built.append((tick, cycle))
+        return tick + 100 * cycle
+
+    ticks = Cycles((-1,), range(100), shifted)
+    assert [ticks[i] for i in range(101)] == [-1, *range(100)] and not built      # the first pass is the clip's own
+    assert ticks[101] == 100 and built == [(0, 1)]
+    assert ticks[101] == 100 and ticks[102] == 101 and built == [(0, 1), (1, 1)]  # read again: not built again
 
 
 def test_later_passes_move_whole_periods_on_and_keep_onsets_increasing(qt_app):

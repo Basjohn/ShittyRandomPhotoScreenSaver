@@ -4,16 +4,17 @@ change any reactivity setting at all. Usually until the next loop").
 An exact replay of a change starts at the start of the pass (or a checkpoint) while the transport plays on: under the
 frame budget it chased a moving instant and the frame shown stayed frozen for seconds (Waveform Ribbon, the operator's
 session; DevCurve through the loop's wrap), and the one-shot evaluators (Bubble, Sphere, Extruded Bubble) replayed it
-in one GUI-thread evaluation. Now, while playing, a long replay restarts the pass with the change applied
-(``ui/studio/exact_replay.PassRestart``) and the transport waits for a converging replay instead of running ahead.
+in one GUI-thread evaluation. From 7 Nov to 16 Dec a long replay restarted the pass instead, which still froze the
+preview for the clip's lead-in (2 s on a loaded machine) and threw the music back to its start. Now an edit while
+playing is applied to the running history, which runs on (``ui/studio/exact_replay.PassRestart``): no freeze, no jump.
+Only a new history (new inputs) restarts the pass, and the transport waits for a converging replay.
 
 Driven through the real ``StudioController`` and each mode's real adapter on an offscreen surface (nothing is shown),
 on a fake transport clock at 60 Hz and a zero frame budget (one production tick per evaluation, so the counts are
 machine-independent). Proven for every Studio-backed mode on a shipped loop clip (new inputs landing at 6 s into the
-second pass: a re-analysed clip) and for the operator's own edit (Waveform Ribbon's Reaction Mode, committed while
-playing): the preview is live again after no more than the clip's analysis lead-in plus half a second of
-production steps, and plays on from there. On main the preview stays frozen past the bound (the replay chases the
-moving instant) or one evaluation replays the whole pass so far.
+second pass: a re-analysed clip): the preview is live again after no more than the clip's analysis lead-in plus half a
+second of production steps, and plays on from there. An edit is proven in every mode too, and on the operator's own one
+(Waveform Ribbon's Reaction Mode): each following frame is new, and the transport never goes back.
 """
 from __future__ import annotations
 
@@ -143,6 +144,17 @@ def _other_reaction_mode(controller) -> str:
     return next(label for label, value in zip(prop.choices, values) if value != current)
 
 
+def _select_clip(controller, family):
+    """The recorded clip's inputs, analysed beforehand: no worker's analysis lands in the middle of a test."""
+    inputs = wrap.recorded_inputs(family, CLIP)
+    controller._clip_collection = (inputs.fixture,)   # listed after the open, so no worker analyses it; an unlisted
+    controller.evaluator.add_recorded(inputs)         # clip is refused (3bd19108f)
+    controller.select_fixture(inputs.fixture.id)
+    assert controller.transport.duration == inputs.fixture.duration
+    assert controller.evaluator.fixture.loop or getattr(inputs, "period", 0.0) > 0.0
+    return inputs
+
+
 FAMILY_MODE = {family: ("waveform_ribbon" if family == "waveform" else family) for family in wrap.FAMILIES}
 
 
@@ -151,12 +163,7 @@ def test_new_inputs_landing_while_playing_never_freeze_the_preview(playing_studi
     """A re-analysed clip landing deep into a pass (the controller's landing: ``add_recorded`` + ``select``): the
     preview is live again within the lead-in plus the backlog bound, not after the pass so far, and plays on."""
     controller, surface, now = playing_studio(FAMILY_MODE[family])
-    inputs = wrap.recorded_inputs(family, CLIP)
-    controller._clip_collection = (inputs.fixture,)   # listed after the open, so no worker analyses it; an unlisted
-    controller.evaluator.add_recorded(inputs)         # clip is refused (3bd19108f)
-    controller.select_fixture(inputs.fixture.id)
-    assert controller.transport.duration == inputs.fixture.duration
-    assert controller.evaluator.fixture.loop or getattr(inputs, "period", 0.0) > 0.0
+    inputs = _select_clip(controller, family)
     _play_to(controller, surface, now, AT)
     budget = getattr(controller.evaluator, "set_frame_budget", None)
     if callable(budget):
@@ -172,21 +179,102 @@ def test_new_inputs_landing_while_playing_never_freeze_the_preview(playing_studi
     assert _plays_on(controller, surface, now)
 
 
+def _edit_for(controller):
+    """(property, value) of a test-owned edit the preview follows live: a numeric slider moved well across its range, a
+    logical one (it changes the history) where the mode marks any."""
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    logical = {c.key for c in require_mode_settings(controller.adapter.mode_id).controls if c.logical}
+
+    def live(prop):
+        key, value = prop.path[0], controller.session.values.get(prop.path[0])
+        return (len(prop.path) == 1 and not prop.view_pose and key not in controller.release_only_keys
+                and isinstance(value, (int, float)) and not isinstance(value, bool)
+                and prop.maximum is not None and prop.minimum is not None and prop.maximum > prop.minimum)
+
+    sliders = sorted(filter(live, controller.session.schema.properties), key=lambda p: p.path[0] not in logical)
+    assert sliders, "no live slider"
+    prop = sliders[0]
+    span = prop.maximum - prop.minimum
+    low = controller.session.values[prop.path[0]] < prop.minimum + span / 2
+    return prop, prop.minimum + (0.8 if low else 0.2) * span
+
+
+def _plays_through(controller, surface, now, commit, *, frames=30):
+    """``commit()`` while playing, then 60 Hz frames: each one shows a new frame and the transport only goes on."""
+    evaluator, shown, times = controller.evaluator, [], []
+    commit()
+    for _ in range(frames):
+        _frame(surface, now, 1.0 / 60.0)
+        shown.append(id(controller.last_frame))
+        times.append(controller.transport.unrolled)
+        assert not getattr(evaluator, "converging", False)
+    assert times == sorted(times) and times[-1] > times[0] + 0.3, times
+    return len(set(shown))
+
+
+@pytest.mark.parametrize("family", sorted(wrap.FAMILIES))
+def test_an_edit_while_playing_plays_on_at_once(playing_studio, family):
+    """Deep into a later pass of a looping clip, where an exact replay costs the most."""
+    controller, surface, now = playing_studio(FAMILY_MODE[family])
+    _select_clip(controller, family)
+    budget = getattr(controller.evaluator, "set_frame_budget", None)
+    if callable(budget):
+        budget(None)                                  # machine-independent: every frame takes the ticks it needs
+    _play_to(controller, surface, now, AT)
+    prop, value = _edit_for(controller)
+    at, steps, before = controller.transport.unrolled, controller.evaluator.steps_run, dict(controller.session.values)
+    _plays_through(controller, surface, now, lambda: controller.bridge.commitValue(prop.id, 0, value))
+    assert controller.session.values[prop.path[0]] != before[prop.path[0]]
+    assert controller.transport.unrolled > at
+    assert controller.evaluator.steps_run - steps < TICK_HZ          # half a second of playing, never a replay
+
+
 def test_the_operators_reaction_mode_edit_while_playing_never_freezes_waveform(playing_studio):
-    """The operator's session: Waveform Ribbon playing, Reaction Mode committed 6 s into the fixture."""
+    """The operator's session: Waveform Ribbon playing, Reaction Mode committed 6 s into the fixture. The machine is
+    behind as well (one tick per evaluation): the edit still neither replays the pass nor goes back to its start."""
     controller, surface, now = playing_studio("waveform_ribbon")
     controller.select_fixture("peak")
+    controller.evaluator.set_frame_budget(None)        # the lead-in lands on its instant on any machine
     _play_to(controller, surface, now, AT, cycles=0)
     controller.evaluator.set_frame_budget(0.0)
-    other = _other_reaction_mode(controller)
+    _frame(surface, now, 0.1)
+    assert controller.evaluator.converging             # behind by some ticks when the edit comes
+    other, at = _other_reaction_mode(controller), controller.transport.unrolled
     commits = controller.session.commit_count
     controller.bridge.commitValue("waveform_ribbon_reaction_mode", 0, other)
     assert controller.session.commit_count == commits + 1
-    bound = _bound()
-    frames, steps, _worst = _until_live(controller, surface, now, limit=bound + 20)
-    assert frames is not None, f"the preview was still frozen after {bound + 20} frames"
-    assert steps <= bound
+    frames, steps, _worst = _until_live(controller, surface, now, limit=30)
+    assert frames is not None and steps <= 30
+    assert controller.transport.unrolled >= at
     assert _plays_on(controller, surface, now)
+
+
+def test_an_edit_that_played_on_is_replayed_exactly_once_paused(playing_studio):
+    """Pausing changes nothing on screen; the next thing that cannot simply go on (here an edit) is exact again."""
+    controller, surface, now = playing_studio("waveform_ribbon")
+    controller.select_fixture("peak")
+    _play_to(controller, surface, now, AT, cycles=0)
+    prop, value = _edit_for(controller)
+    evaluator = controller.evaluator
+    evaluator.set_frame_budget(None)
+    _plays_through(controller, surface, now, lambda: controller.bridge.commitValue(prop.id, 0, value))
+    controller.set_playing(False)
+    rewinds, shown = evaluator.rewinds, controller.last_frame.packet.payload
+    _frame(surface, now, 1.0 / 60.0)
+    controller._invalidate()
+    _frame(surface, now, 1.0 / 60.0)
+    assert evaluator.rewinds == rewinds and controller.last_frame.packet.payload == shown
+    controller.bridge.commitValue("waveform_ribbon_reaction_mode", 0, _other_reaction_mode(controller))
+    for _ in range(4):
+        _frame(surface, now, 1.0 / 60.0)
+    assert evaluator.rewinds > rewinds
+    from ui.studio.waveform_adapter import WaveformStudioEvaluator
+    fresh = WaveformStudioEvaluator()
+    fresh.select("peak")
+    fresh.set_viewport_extent(evaluator._extent)
+    expected = fresh.evaluate(controller.evaluation_time(), controller.evaluation_values()).packet.payload
+    fresh.release()
+    assert controller.last_frame.packet.payload == expected
 
 
 def test_a_change_while_paused_still_replays_to_the_instant_shown(playing_studio):
@@ -230,15 +318,20 @@ def test_a_converging_change_shows_that_it_is_being_applied(playing_studio):
 
 
 def test_a_replay_after_an_edit_leaves_its_log_line(playing_studio, caplog):
-    """The sidecar log names the replay an edit caused: its trigger, its duration and whether the pass restarted
-    (operator, 7 Nov: the stall was invisible in ``logs/screensaver_studio.log``)."""
+    """The sidecar log names the replay a paused edit caused: its trigger and its duration (operator, 7 Nov: the stall
+    was invisible in ``logs/screensaver_studio.log``). An edit while playing replays nothing and restarts nothing."""
     import logging
     controller, surface, now = playing_studio("waveform_ribbon")
     controller.select_fixture("peak")
     _play_to(controller, surface, now, AT, cycles=0)
     with caplog.at_level(logging.INFO):
         controller.bridge.commitValue("waveform_ribbon_reaction_mode", 0, _other_reaction_mode(controller))
-        _until_live(controller, surface, now, limit=_bound() + 20)
+        _until_live(controller, surface, now, limit=30)
+    assert not [r for r in caplog.records if "restarted the pass" in r.getMessage()]
+    controller.set_playing(False)
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        controller.bridge.commitValue("waveform_ribbon_reaction_mode", 0, _other_reaction_mode(controller))
+        _until_live(controller, surface, now, limit=2000)
     lines = [r.getMessage() for r in caplog.records if "replay after commit" in r.getMessage()]
-    assert len(lines) == 1 and "Reaction Mode" in lines[0] and "restarted the pass" in lines[0], lines
-    assert " ms over " in lines[0]
+    assert len(lines) == 1 and "Reaction Mode" in lines[0] and " ms over " in lines[0], lines

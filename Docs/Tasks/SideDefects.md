@@ -59,10 +59,10 @@ solely in the main checkout.
 
 #### Side defects (Studio stall / clip selection)
 
-- [ ] Bubble, Sphere and Extruded Bubble replay a Studio change in one GUI-thread evaluation (no frame budget): paused,
-  an edit 6 s into Human costs about 1.5 s (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov without
-  load. Decided 7 Dec: give them the frame budget (`ExactReplay`) as Waveform has. The 2 s analysis lead-in replay
-  under the 8 ms budget (about 0.7 s on Waveform, 1 s on DevCurve, "Updating...") stays as it is.
+- [ ] Bubble, Sphere and Extruded Bubble replay a Studio edit made while paused in one GUI-thread evaluation (no frame
+  budget): 6 s into Human it costs about 1.5 s (Bubble), 0.3 s (Sphere) or 0.2 s (Extruded Bubble), measured 7 Nov
+  without load. Decided 7 Dec: give them the frame budget (`ExactReplay`) as Waveform has. The 2 s analysis lead-in
+  replay under the 8 ms budget (about 0.7 s on Waveform, 1 s on DevCurve, "Updating...") stays as it is.
 - [ ] `tests/test_visualizer_control_hints.py::test_lazy_visualizer_root_retains_initial_hint_capability` still
   builds a `QuickDisplayWindow` (it is never shown), which the probe rule forbids. Move it to the render-control
   pattern.

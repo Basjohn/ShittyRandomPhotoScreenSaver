@@ -195,6 +195,32 @@ def test_render_side_edits_never_step_and_logical_edits_replay_exactly(qt_app):
     evaluator.release()
 
 
+@pytest.mark.parametrize("live", [False, True], ids=["edit while playing", "drag"])
+@pytest.mark.parametrize("suffix", ["transient_pulse_gain", "transient_mix_bass"])
+def test_an_audio_analysis_edit_reaches_the_running_history(qt_app, suffix, live):
+    """An edit while playing and a live drag run on in the running history. Both took only the mode's own controls
+    along: an audio analysis slider did nothing on screen until the next exact replay (sweep, 16 Dec)."""
+    values = canonical_section()
+    control = next(c for c in spec().technical_controls() if c.key == PREFIX + suffix)
+    middle = (control.low + control.high) / 2
+    edited = {**values, control.key: control.high if values[control.key] < middle else control.low}
+
+    def after(changed):
+        evaluator = BubbleStudioEvaluator()
+        evaluator.select("peak")
+        evaluator.evaluate(3.0, values)
+        evaluator.set_playing(not live)
+        steps = evaluator.steps_run
+        for tick in range(1, 91):
+            frame = evaluator.evaluate(3.0 + tick / 60.0, changed, exact=not live)
+        assert evaluator.steps_run - steps < 150                        # it ran on, it did not replay
+        evaluator.release()
+        return frame_digest(frame)
+
+    assert after(values) == after(values)
+    assert after(edited) != after(values)
+
+
 def test_the_card_extent_is_bubbles_logical_domain(qt_app):
     values = canonical_section()
     evaluator = BubbleStudioEvaluator()
