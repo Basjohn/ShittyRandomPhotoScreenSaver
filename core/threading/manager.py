@@ -50,6 +50,7 @@ _ui_diagnostics: Dict[str, Any] = {
     "delivered_by_generation": {},
     "scheduled_single_shots": 0,
     "scheduled_single_shots_by_generation": {},
+    "scheduled_single_shot_owners": {},      # generation -> {callback name: pending}; the barrier timeout names them
 }
 
 
@@ -112,15 +113,17 @@ def _ui_generation_cancelled(generation: object | None) -> bool:
         return key in _cancelled_ui_generations
 
 
-def _record_single_shot_scheduled(generation: object | None) -> None:
+def _record_single_shot_scheduled(generation: object | None, label: str) -> None:
     key = _generation_key(generation)
     with _ui_diagnostic_lock:
         _ui_diagnostics["scheduled_single_shots"] += 1
         scheduled = _ui_diagnostics["scheduled_single_shots_by_generation"]
         scheduled[key] = int(scheduled.get(key, 0)) + 1
+        owners = _ui_diagnostics["scheduled_single_shot_owners"].setdefault(key, {})
+        owners[label] = int(owners.get(label, 0)) + 1
 
 
-def _record_single_shot_delivered(generation: object | None) -> None:
+def _record_single_shot_delivered(generation: object | None, label: str) -> None:
     key = _generation_key(generation)
     with _ui_diagnostic_lock:
         _ui_diagnostics["scheduled_single_shots"] = max(
@@ -130,8 +133,14 @@ def _record_single_shot_delivered(generation: object | None) -> None:
         remaining = max(0, int(scheduled.get(key, 0)) - 1)
         if remaining:
             scheduled[key] = remaining
+            owners = _ui_diagnostics["scheduled_single_shot_owners"].get(key, {})
+            if int(owners.get(label, 0)) > 1:
+                owners[label] -= 1
+            else:
+                owners.pop(label, None)
         else:
             scheduled.pop(key, None)
+            _ui_diagnostics["scheduled_single_shot_owners"].pop(key, None)
     _prune_cancelled_single_shot_generation(key)
 
 
@@ -1268,6 +1277,10 @@ class ThreadManager:
                 "scheduled_single_shots_by_generation": dict(
                     _ui_diagnostics["scheduled_single_shots_by_generation"]
                 ),
+                "scheduled_single_shot_owners": {
+                    key: dict(owners)
+                    for key, owners in _ui_diagnostics["scheduled_single_shot_owners"].items()
+                },
             }
         return {"active_tasks": tasks, "ui": ui}
 
@@ -1644,7 +1657,8 @@ class ThreadManager:
             # Cancelled before the UI thread creates the timer: drop the payload
             # now; creation below then sees the cancelled handle and skips.
             handle._set_pending_release(_release_payload)
-            _record_single_shot_scheduled(generation)
+            label = _callable_debug_name(func)
+            _record_single_shot_scheduled(generation, label)
 
             def _create_timer_on_ui() -> None:
                 if (
@@ -1655,13 +1669,15 @@ class ThreadManager:
                 ):
                     handle._settle()
                     _release_payload()
-                    _record_single_shot_delivered(generation)
+                    _record_single_shot_delivered(generation, label)
                     return
                 try:
                     timer_parent = owner if isinstance(owner, QObject) else app
                     timer = QTimer(timer_parent)
                 except Exception:
-                    _record_single_shot_delivered(generation)
+                    handle._settle()
+                    _release_payload()
+                    _record_single_shot_delivered(generation, label)
                     raise
 
                 timer.setSingleShot(True)
@@ -1690,7 +1706,7 @@ class ThreadManager:
                         generation_key,
                         current_timer,
                     )
-                    _record_single_shot_delivered(generation)
+                    _record_single_shot_delivered(generation, label)
                     if current_timer is not None:
                         try:
                             current_timer.stop()
@@ -1752,8 +1768,12 @@ class ThreadManager:
                         _create_timer_on_ui()
                     except Exception:
                         logger.exception("single_shot UI timer creation failed")
-                _schedule_on_ui._srpss_runtime_generation = generation
-                ThreadManager.run_on_ui_thread(_schedule_on_ui)
+                # Never tagged with the generation: a retired one's queued turn is thrown away unrun, and this turn is
+                # what gives the count back. It refuses a retired generation itself (R-292).
+                if not ThreadManager.run_on_ui_thread(_schedule_on_ui):
+                    handle._settle()
+                    _release_payload()
+                    _record_single_shot_delivered(generation, label)
         except Exception as e:
             logger.exception("single_shot failed: %s", e)
             handle._settle()

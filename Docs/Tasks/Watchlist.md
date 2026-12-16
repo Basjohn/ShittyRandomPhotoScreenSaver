@@ -244,7 +244,7 @@
 #### The saver on Winlogon's own desktop (what the private desktop cannot reach)
 
 - The harness reaches a desktop that is not the user's (`d1_run.py --private-desktop`), but not the lock, the unlock,
-  real input or Windows ending a secure saver at the unlock. After O1 to O3a of `Soak_Followups.md` section 8 land in a
+  real input or Windows ending a secure saver at the unlock. After section 8 of `Soak_Followups.md` lands in a
   frozen Diagnostic build, notice on the locked desktop: a display switched off and on returns to the saver, never to a
   black screen with a cursor; Settings opens over PAUSED; the input that wakes the displays does nothing else. If one
   fails, keep the whole log folder: the `[STARTUP]` line names the desktop and the `[LIFECYCLE_BARRIER]

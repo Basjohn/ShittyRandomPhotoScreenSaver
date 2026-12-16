@@ -526,6 +526,7 @@ class RuntimeDestructionBarrier:
                         "kind": "scheduled_single_shot",
                         "runtime_generation": self.retiring_generation,
                         "count": scheduled,
+                        "owners": dict(ui.get("scheduled_single_shot_owners", {}).get(generation_key, {})),
                     }
                 )
             queued = int(

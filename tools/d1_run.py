@@ -1360,6 +1360,16 @@ def install_display_pair(display: int, hidden_display: int, *, manager_class=Non
     manager_class._get_allowed_screen_indices = allowed
 
 
+def hold_display_listener(holder: list) -> None:
+    """One Qt window that is created and never shown, kept in ``holder``: this process hears a monitor leave or return
+    while the saver has no window of its own, as it does on the active desktop (``tools/private_desktop.py``)."""
+    from PySide6.QtGui import QWindow
+
+    window = QWindow()
+    window.create()
+    holder.append(window)
+
+
 def _runner(args) -> int:
     from tools import eb_live_phases as phases
 
@@ -1398,6 +1408,9 @@ def _runner(args) -> int:
     driver = D1Driver(args.step, display=args.display, out=out, crops=args.crop, item=args.item,
                       crop_size=args.crop_size, zoom=args.zoom)
     driver.install()
+    if args.private_desktop:
+        listener: list = []
+        driver.first_reveal_hooks.append(partial(hold_display_listener, listener))
     if getattr(args, "cpu_attribution", None):
         from tools import cpu_attribution      # 8.V / 8.C: per-thread CPU and Python stacks over a steady window
         sampler = cpu_attribution.CpuAttribution(out, cpu_attribution.parse_window(args.cpu_attribution))

@@ -4,6 +4,7 @@ The children here are real and create no window; the saver itself is ``tools/d1_
 """
 from __future__ import annotations
 
+import ctypes
 import subprocess
 import sys
 from pathlib import Path
@@ -70,6 +71,16 @@ def test_the_guard_names_the_private_desktop_only_when_it_is_the_active_one(monk
                           ("SRPSS_Test", ["the private desktop SRPSS_Test became the active one"])):
         monkeypatch.setattr(private_desktop, "active_desktop_name", lambda active=active: active)
         assert desktop.violation() == found
+
+
+def test_the_display_listener_is_a_real_window_that_is_never_shown(qt_app):
+    """Without one, a saver whose only display left never heard it return there (R-292)."""
+    from tools.d1_run import hold_display_listener
+
+    holder: list = []
+    hold_display_listener(holder)
+    assert ctypes.WinDLL("user32").IsWindow(ctypes.c_void_p(int(holder[0].winId()))) and not holder[0].isVisible()
+    holder.pop().destroy()
 
 
 @pytest.mark.parametrize("name", ["Default", "default", "Winlogon", "Screen-saver"])

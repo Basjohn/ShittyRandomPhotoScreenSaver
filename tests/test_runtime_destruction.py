@@ -395,6 +395,43 @@ def test_queued_ui_callback_is_rejected_for_retired_generation(qt_app, qtbot):
     owner.deleteLater()
 
 
+def test_the_barrier_completes_with_a_workers_shot_still_queued_at_the_teardown(qt_app, qtbot):
+    """R-292, as at the operator's display loss: the prefetcher's worker asks for its next step while the GUI thread
+    retires the generation. The barrier waited 8 s for that count and ended the saver with code 1."""
+    generation = 45
+    thread_manager = ThreadManager(config={})
+    engine = _engine()
+    engine.thread_manager = thread_manager
+    calls, completed = [], []
+
+    class _Pipeline:
+        _runtime_generation = generation
+
+        def next_batch(self) -> None:
+            calls.append(True)
+
+    pipeline = _Pipeline()
+    try:
+        worker = threading.Thread(target=lambda: ThreadManager.single_shot(40, pipeline.next_batch))
+        worker.start()
+        worker.join(timeout=2.0)
+        barrier = RuntimeDestructionBarrier(engine, reason="monitor_topology", retiring_generation=generation)
+        engine._pending_runtime_destruction_barrier = barrier
+        root = QObject()
+        barrier.watch_qobject(root, label="DisplayManager")
+        waiting = [w for w in barrier._remaining_thread_work() if w["kind"] == "scheduled_single_shot"]
+        assert [(w["count"], w["owners"]) for w in waiting] == [(1, {"_Pipeline." + _Pipeline.next_batch.__qualname__: 1})]
+        ThreadManager.cancel_scheduled_single_shots(generation)
+        ThreadManager.cancel_queued_ui_callbacks(generation)
+        barrier.seal()
+        barrier.then(lambda: completed.append(True))
+        root.deleteLater()
+        qtbot.waitUntil(lambda: completed == [True], timeout=1500)
+        assert calls == []
+    finally:
+        thread_manager.shutdown(wait=True, timeout=1.0)
+
+
 def test_display_manager_publishes_generation_milestones_once(qt_app):
     manager = DisplayManager(
         resource_manager=object(),

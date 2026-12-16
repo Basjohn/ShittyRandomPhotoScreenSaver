@@ -10,6 +10,8 @@ user's desktop stays the active one and no pixel reaches a display; ``violation`
 
 It is not Winlogon: no lock or unlock, no job object ending the saver at an unlock, no SYSTEM token, and no real
 (hardware) input. Windows on an inactive desktop are not composited, so frame pacing here is never evidence of cadence.
+Nor do they get ``WM_DISPLAYCHANGE``: a Qt process hears a monitor leave or return only while it has a window
+(``d1_run.py`` holds a never-shown one; R-292).
 """
 from __future__ import annotations
 

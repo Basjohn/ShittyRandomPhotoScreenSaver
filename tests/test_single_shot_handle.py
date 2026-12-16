@@ -93,6 +93,71 @@ def test_cancel_before_the_ui_thread_creates_the_timer(qt_app, qtbot) -> None:
     assert _registered(9103) == 0 and _scheduled(9103) == 0
 
 
+def _owners(generation: int) -> dict:
+    with manager_module._ui_diagnostic_lock:
+        return dict(manager_module._ui_diagnostics["scheduled_single_shot_owners"].get(str(generation), {}))
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("order", ["run_then_retired", "retired_then_run", "shots_then_ui_retired", "called_retired"])
+def test_a_workers_shot_gives_its_count_back_in_every_order_of_call_and_retirement(qt_app, qtbot, order) -> None:
+    """R-292: the count is taken at the call, the timer made in a queued GUI turn. A turn thrown away unrun kept the
+    count for good, and the destruction barrier waited out its 8 s on it."""
+    generation = 9110 + ["run_then_retired", "retired_then_run", "shots_then_ui_retired", "called_retired"].index(order)
+    calls: list = []
+    handles: list = []
+    manager_module._ensure_ui_invoker()
+    payload = _callback(generation, calls)
+    released = weakref.ref(payload)
+
+    def _call() -> None:
+        worker = threading.Thread(target=lambda: handles.append(ThreadManager.single_shot(5, payload)))
+        worker.start()
+        worker.join(timeout=2.0)
+        assert not worker.is_alive()
+
+    def _retire() -> None:
+        ThreadManager.cancel_queued_ui_callbacks(generation)
+        ThreadManager.cancel_scheduled_single_shots(generation)
+
+    if order == "called_retired":
+        _retire()
+    _call()
+    assert _scheduled(generation) == 1 and sum(_owners(generation).values()) == 1     # counted, and named, at the call
+    assert "_callback" in next(iter(_owners(generation)))
+    if order == "run_then_retired":
+        qt_app.processEvents()
+        assert _registered(generation) == 1
+    if order == "shots_then_ui_retired":
+        ThreadManager.cancel_scheduled_single_shots(generation)
+        ThreadManager.cancel_queued_ui_callbacks(generation)
+    elif order != "called_retired":
+        _retire()
+    del payload
+    qtbot.wait(40)
+    assert _scheduled(generation) == 0 and _owners(generation) == {} and _registered(generation) == 0
+    assert calls == [] and handles[0].cancelled and released() is None
+
+
+@pytest.mark.qt
+def test_a_shot_whose_owner_is_already_gone_settles(qt_app, qtbot) -> None:
+    from PySide6.QtCore import QObject
+    import shiboken6
+
+    class _Owner(QObject):
+        _runtime_generation = 9115
+
+        def tick(self) -> None:
+            raise AssertionError("never")
+
+    owner = _Owner()
+    shot = owner.tick
+    shiboken6.delete(owner)
+    handle = ThreadManager.single_shot(1, shot)
+    qtbot.wait(20)
+    assert handle.cancelled and _scheduled(9115) == 0 and _owners(9115) == {}
+
+
 @pytest.mark.qt
 def test_off_thread_cancel_of_a_created_timer_wins_the_race(qt_app, qtbot) -> None:
     calls: list = []
