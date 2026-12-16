@@ -489,8 +489,8 @@ def test_live_card_extent_resolves_on_the_visualizer_display_not_only_the_settin
     assert store.card_extent() is None
 
 
-def test_navigation_zoom_dolly_pan_reset_and_keep_view(qt_app, dialog_tab, settings_manager, monkeypatch,
-                                                       no_gl_checks):
+def test_navigation_zoom_dolly_pan_reset_and_save_camera(qt_app, dialog_tab, settings_manager, monkeypatch,
+                                                         no_gl_checks):
     from ui.studio.settings_link import open_mode_studio
     _dialog, tab = dialog_tab()
     saves = _count_saves(monkeypatch, settings_manager)
@@ -511,15 +511,17 @@ def test_navigation_zoom_dolly_pan_reset_and_keep_view(qt_app, dialog_tab, setti
     readout = {r["label"]: r for r in controller.bridge.viewReadout}
     assert readout[nav.zoom.label]["changed"] and controller.bridge.viewModified
     assert saves == []                                         # navigation alone never saves
-    controller.bridge.keepView()
-    assert len(saves) == 1 and controller.session.committed_values[nav.zoom.key] == pytest.approx(nav.zoom.bounds[1])
-    settings_manager.flush(timeout=5.0)
-    assert _stored(settings_manager)[nav.zoom.key] == pytest.approx(nav.zoom.bounds[1])    # the kept lens is stored
-    assert controller.evaluation_values()[nav.dolly.key] > dolly0     # dolly/pan stay preview views
     controller.bridge.resetCamera()                             # (double-click does the same)
-    values = controller.evaluation_values()
-    assert values[nav.dolly.key] == pytest.approx(dolly0) and not controller.bridge.viewModified
-    assert fov0 != values[nav.zoom.key]                         # the kept lens is now the saved camera
+    assert controller.evaluation_values()[nav.dolly.key] == pytest.approx(dolly0)
+    assert controller.evaluation_values()[nav.zoom.key] == pytest.approx(fov0) and not controller.bridge.viewModified
+    controller.bridge.zoomBy(-40.0, False)
+    controller.bridge.zoomBy(2.0, True)
+    dolly = controller.evaluation_values()[nav.dolly.key]
+    controller.bridge.saveCamera()
+    settings_manager.flush(timeout=5.0)
+    stored = _stored(settings_manager)
+    assert stored[nav.zoom.key] == pytest.approx(nav.zoom.bounds[1]) and stored[nav.dolly.key] == pytest.approx(dolly)
+    assert not controller.bridge.viewModified                   # the whole view is the saved camera now
     controller.close()
 
 

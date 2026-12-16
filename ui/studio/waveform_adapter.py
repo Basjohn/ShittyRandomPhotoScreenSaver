@@ -1148,8 +1148,7 @@ class WaveformStudioAdapter(StudioModeAdapter):
         return StudioNavigation(orbit_h=orbit_h, orbit_v=orbit_v, zoom=axis("camera_fov", "FOV", "°"),
                                 zoom_inverts=True, dolly=axis("scene_scale", "Dolly", "×"),
                                 pan_x=axis("scene_pan_x", "Pan X"), pan_y=axis("scene_pan_y", "Pan Y"),
-                                saved_with_camera_policy=frozenset({orbit_h.key, orbit_v.key}),
-                                saved_on_keep=frozenset({PREFIX + "camera_fov"}))
+                                saved_with_camera_policy=frozenset({orbit_h.key, orbit_v.key}))
 
     def framings(self, card_extent, card_style=None):
         from ui.studio.framed import card_framings

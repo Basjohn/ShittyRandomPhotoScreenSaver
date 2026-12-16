@@ -2867,7 +2867,7 @@ Rectangle {
                     StudioButton { objectName: "saveCameraButton"; text: "Save Camera"
                                    enabledState: shell.caps.camera === true && studio.canSaveCamera
                                    tip: !shell.caps.camera ? "This visualizer has no camera"
-                                        : studio.canSaveCamera ? "Save the current preview camera as this preset's starting camera"
+                                        : studio.canSaveCamera ? "Save the view you see now as this preset's starting camera. Takes effect at once and is not undone by Revert Changes."
                                                                : "Camera saving is not available for this store"
                                    onClicked: studio.saveCamera() }
                     StudioButton { objectName: "savePresetAsButton"; text: "Save Preset As…"; tip: "Save the current settings as a new preset file. Takes effect at once and is not undone by Revert Changes."
@@ -3180,11 +3180,6 @@ Rectangle {
                                     property bool hovered_: false
                                 }
                             }
-                            StudioButton { icon: "check"; iconSize: 20; width: 36; enabledState: studio.viewModified
-                                           objectName: "keepViewButton"; visible: shell.caps.camera === true
-                                           tip: "Keep View: save the previewed lens (FOV); " + studio.orbitSaveHint
-                                                + "; dolly and pan stay previews"
-                                           onClicked: studio.keepView() }
                             StudioButton { icon: "rotate-content"; iconSize: 20; width: 36
                                            objectName: "rotateContentButton"; visible: studio.canRotateContent
                                            checked: studio.contentRotationQuarters !== 0
@@ -4143,10 +4138,10 @@ Rectangle {
         readonly property var gestures: {
             var out = []
             if (shell.caps.camera === true) {
-                out.push(["view", "Drag the preview", "Orbit the camera (" + studio.orbitSaveHint + ")"])
+                out.push(["view", "Drag the preview", "Orbit the camera to look around; " + studio.viewSaveHint])
                 out.push(["lens", "Mouse wheel", "Zoom the lens; Shift+wheel moves the camera closer or further"])
-                out.push(["flow", "Middle or right drag", "Pan the view (a preview only)"])
-                out.push(["reset", "Double-click the preview", "Back to the saved camera; the tick button keeps the view"])
+                out.push(["flow", "Middle or right drag", "Pan the view"])
+                out.push(["reset", "Double-click the preview", "Back to the saved camera"])
             }
             if (shell.caps.handles === true)
                 out.push(["move", "Handles (Composition)", "Drag the crosshair or a handle to edit the selected "

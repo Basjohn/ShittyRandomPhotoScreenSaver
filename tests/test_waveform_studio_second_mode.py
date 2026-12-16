@@ -205,7 +205,7 @@ def test_a_flat_2d_mode_gets_no_camera_navigation_or_handles(toy_studio):
     assert bridge.capabilities == {"viewport": True, "camera": False, "handles": False, "objects": True,
                                    "brush": False}
     named = {i.objectName(): i for i in _walk(surface.host.root) if i.objectName()}
-    for chrome in ("keepViewButton", "resetViewButton", "orbitArea", "handleLayer"):
+    for chrome in ("resetViewButton", "orbitArea", "handleLayer"):
         assert not named[chrome].isVisible(), chrome
     assert not named["noPreviewNote"].isVisible()
     # Gestures a 3D mode would map are inert: no pose, no saves, no readout.
@@ -213,7 +213,6 @@ def test_a_flat_2d_mode_gets_no_camera_navigation_or_handles(toy_studio):
     bridge.orbitBy(40.0, 20.0)
     bridge.zoomBy(2.0, False)
     bridge.panBy(10.0, 10.0, 300.0, 300.0)
-    bridge.keepView()
     bridge.endOrbit()
     surface.pump(2)
     assert store.values == before and store.commits == [] and not bridge.viewModified

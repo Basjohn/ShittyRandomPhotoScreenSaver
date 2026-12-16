@@ -262,7 +262,7 @@ def _per_move(counts, moves: int):
 
 def _durable_saves(counts) -> int:
     """The release's durable settings writes: the tab's one save, or, for a commit of view keys only (an orbit release,
-    Keep View), the store's one view write (``VisualizerSettingsStore._commit_view_only``). Never both."""
+    a lens edit), the store's one view write (``VisualizerSettingsStore._commit_view_only``). Never both."""
     return counts.get("tab.save", 0) + counts.get("settings.write_visualizer_view", 0)
 
 

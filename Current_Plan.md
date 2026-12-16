@@ -8,7 +8,7 @@ writes the index.
 ## Summary
 
 This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. Work runs
-in this order: Studio controls and Studio acceptance (9), primitives for the existing modes (10), product fixes and
+in this order: Studio acceptance (9), primitives for the existing modes (10), product fixes and
 quality of life (11), appearance and themes (14), then new modes (12). Vulkan performance (8), switch gaps (6) and
 Studio latency (13) run alongside. Loose defects and checks are listed by scope below the order. The music player (SMP)
 is deferred, and accepted reactivity stays closed.
@@ -130,9 +130,8 @@ Keep visible sessions and frozen builds under their existing holds. Measure unde
 workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
 Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
-- [ ] **9 — Studio controls and acceptance.** [Resolve Studio controls and mode configuration](Docs/Tasks/Controls.md).
-  What is left there is camera saving.
-  In parallel, [accept the Studios on rendered evidence](Docs/Tasks/Studios.md). Waveform first for Studio acceptance.
+- [ ] **9 — Studio acceptance.** [Accept the Studios on rendered evidence](Docs/Tasks/Studios.md), Waveform first.
+  Phase calming and camera saving are done (16 Dec).
 - [ ] **10 — Existing-mode primitives.** [Follow the dependency map and per-primitive
   checklists](Docs/Tasks/Design/README.md). Use the [visual targets](Docs/Tasks/Design/Mockups.md) and [dedicated proof
   presets](Docs/Tasks/Design/ProofPresets.md). Close N6.2 validation and cost checks. Require host parity and Studio

@@ -39,7 +39,7 @@ state leaking between tests, and follow-ups from the 11 Nov load session. The bo
 - [ ] Finish the bounded source audit of direct settings-file readers, `visualizer_presets.py` and
   `set_spotify_visualizer_settings` callers against the current owner-file/notification contract. Prior technical-key
   routing proof did not inspect every such reader; do not infer whole-caller acceptance.
-- [ ] The remaining Keep View / Extruded Spectrum and real-dialog listener/interaction checks, with test-owned settings;
+- [ ] The remaining Extruded Spectrum and real-dialog listener/interaction checks, with test-owned settings;
   earlier read-count proof does not establish perceived Studio response.
 - [ ] Verify Studio Undo through the real dialog control path where current coverage only calls the save directly.
 

@@ -8,7 +8,7 @@ screensaver's own native route draws that frame (``ui.studio.native_viewport``).
 The Studio never assumes a framed 3D scene. What the viewport offers is declared by the
 adapter through ``capabilities()`` (see ``StudioCapabilities``): a flat 2D mode (Spectrum,
 Oscilloscope, Bubble, ...) declares no camera and no scene handles, and the shell then shows
-no navigation, view readout, Keep View / Reset or handle overlay and never calls
+no navigation, view readout, Reset or handle overlay and never calls
 ``navigation()`` / ``scene_handles()``. Inspector extras (material/starting-point tiles,
 lifetime timelines, schematic cards, signal traces, the response editor) are optional parts of
 the schema: an empty tuple / ``None`` simply hides them.
@@ -229,8 +229,8 @@ class StudioNavigation:
 
     ``orbit_*``: drag. ``zoom``: wheel (multiplicative; ``zoom_inverts`` when a smaller value is a
     closer view, e.g. a field of view). ``dolly``: Shift+wheel. ``pan_*``: middle/right drag.
-    ``saved_with_camera_policy``: keys saved only when the store's camera policy allows it;
-    ``saved_on_keep``: ordinary settings the "Keep View" action commits; anything else is preview only."""
+    ``saved_with_camera_policy``: keys a finished gesture saves when the store's camera policy allows it. Any
+    other navigated value stays a preview until Save Camera saves the whole view."""
     orbit_h: NavAxis | None = None
     orbit_v: NavAxis | None = None
     zoom: NavAxis | None = None
@@ -239,7 +239,6 @@ class StudioNavigation:
     pan_x: NavAxis | None = None
     pan_y: NavAxis | None = None
     saved_with_camera_policy: frozenset = frozenset()
-    saved_on_keep: frozenset = frozenset()
 
 
 @dataclass(frozen=True)

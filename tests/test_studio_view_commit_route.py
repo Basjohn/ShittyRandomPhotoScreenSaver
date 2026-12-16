@@ -1,7 +1,7 @@
 """A Studio commit of view keys only goes to the view write, not the Visualizers tab's whole save (camera save stall,
 ruling B).
 
-Keep View and an orbit release with "Include current camera view" used to run the tab's generic save: the whole
+A lens edit and an orbit release with "Include current camera view" used to run the tab's generic save: the whole
 ``widgets`` copied, the 721-key section normalised, the Custom cache set and a whole-root ``widgets`` notice (80 to
 130 ms). They now store the view's leaves in one revision with leaf notices. The stored section and the Custom cache
 are what the old route stored; a commit with any other key keeps the old route.
@@ -19,7 +19,7 @@ from tests.test_studio_camera_survives_edits import (  # noqa: F401  (fixtures a
 pytestmark = pytest.mark.usefixtures("native_core")
 
 MODES = [mode for mode in ("shockwave_grid", "extruded_bubble") if mode in CAMERA_MODES]
-SCENARIOS = ("orbit", "lens", "orbit_and_lens")      # a Studio orbit release / Keep View's lens / both together
+SCENARIOS = ("orbit", "lens", "orbit_and_lens")      # a Studio orbit release / a lens edit / both together
 
 
 @pytest.fixture

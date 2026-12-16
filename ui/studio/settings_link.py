@@ -4,7 +4,7 @@
 Visualizers Settings owner: it hydrates from the same resolved mode config the
 mode body loads, and commits by loading the values into that body and running the
 body's own Custom transition and save (``_force_visualizer_preset_to_custom`` then
-``_save_settings_now``); a commit of view keys only (Keep View, an orbit release) is the store's view write
+``_save_settings_now``); a commit of view keys only (a lens edit, an orbit release) is the store's view write
 instead (``_commit_view_only``). No settings map is written directly; the one preset-file write is the
 explicit, confirmed Save To <Preset> (:meth:`VisualizerSettingsStore.save_to_preset`) through the
 shape-preserving preset-file owner (``core.settings.visualizer_preset_file``).
@@ -174,7 +174,7 @@ class VisualizerSettingsStore:
         return self.snapshot()
 
     def _commit_view_only(self, config: Mapping[str, Any], changed: frozenset[str]) -> bool:
-        """Store a commit whose changed keys are all view keys (Keep View, an orbit release with Include View) as
+        """Store a commit whose changed keys are all view keys (a lens edit, an orbit release with Include View) as
         the view write the live orbit uses: the view's leaves in one revision, one notice per changed leaf, with
         no whole-section normalisation and no whole-root ``widgets`` notice (camera save stall, ruling B).
 

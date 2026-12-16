@@ -283,8 +283,7 @@ class StudioBridge(QObject):
                        notify=headerChanged)
     canSaveCamera = Property(bool, lambda self: callable(getattr(self._c.store, "save_camera", None)),
                              notify=headerChanged)
-    # How this mode's orbit is saved (its capabilities: the preset's camera choice, Save Camera, or neither).
-    orbitSaveHint = Property(str, lambda self: self._c.orbit_save_hint(), notify=headerChanged)
+    viewSaveHint = Property(str, lambda self: self._c.view_save_hint(), notify=headerChanged)
 
     @Slot()
     @_attached
@@ -1342,11 +1341,6 @@ class StudioBridge(QObject):
     @_attached
     def panBy(self, dx: float, dy: float, width: float, height: float) -> None:
         self._c.pan_by(dx, dy, width, height)
-
-    @Slot()
-    @_attached
-    def keepView(self) -> None:
-        self._guard(self._c.keep_view)
 
     def _view_readout(self) -> list:
         return self._c.view_readout()
@@ -2865,43 +2859,10 @@ class StudioController(QObject):
                             "changed": axis.key in self._pose})
         return out
 
-    def keep_view(self) -> None:
-        """Save what may be saved of the previewed view: ordinary lens settings always (undoable),
-        the orbit only when the store's camera policy allows; dolly and pan stay preview views."""
-        nav = self.navigation()
-        if nav is None or not self._pose:
-            return
-        allowed = getattr(self.store, "camera_commit_allowed", lambda: False)()
-        saving = {key: value for key, value in self._pose.items()
-                  if key in nav.saved_on_keep or (allowed and key in nav.saved_with_camera_policy)}
-        if saving:
-            for key in saving:
-                self._pose.pop(key)
-            self.session.begin_gesture("Keep View")
-            for key, value in saving.items():
-                self.session.preview((key,), value)
-            self.session.end_gesture()
-        if self.bridge is not None:
-            kept = ", ".join(sorted(k.rsplit("_", 1)[-1] for k in saving)) or "nothing"
-            rest = "; dolly/pan stay preview views" if self._pose else ""
-            policy = "" if allowed else f" ({self.orbit_save_hint()})"
-            self.bridge.notify(f"Kept: {kept}{rest}{policy}")
-
-    def orbit_save_route(self) -> str:
-        """How this mode's orbit is saved outside the gesture (``framed.orbit_save_route``: its capabilities).
-
-        A mode without camera navigation (2D / camera-less, ``navigation()`` is None) has no orbit at all, so
-        nothing is saved and its mode descriptor is never consulted: the Studio hosts any adapter, not only
-        registered visualizer modes."""
-        from ui.studio.framed import PREVIEW_ONLY, orbit_save_route
-        if self.navigation() is None:
-            return PREVIEW_ONLY
-        return orbit_save_route(self.adapter.mode_id,
-                                can_save_camera=callable(getattr(self.store, "save_camera", None)))
-
-    def orbit_save_hint(self) -> str:
-        from ui.studio.framed import orbit_save_hint
-        return orbit_save_hint(self.orbit_save_route())
+    def view_save_hint(self) -> str:
+        """How the previewed view is kept, for the Studio's notice and help: Save Camera, in every mode."""
+        return ("Save Camera keeps it" if callable(getattr(self.store, "save_camera", None))
+                else "it cannot be saved here")
 
     def set_pose(self, key: str, value: float) -> None:
         """A live view-pose value (navigation): rendered at once, never an ordinary committed edit."""
@@ -2914,7 +2875,7 @@ class StudioController(QObject):
 
     def end_orbit(self) -> None:
         """A finished navigation: the mode's orbit keys are saved only when the store's camera policy
-        allows it; every other view-pose value stays a preview view."""
+        allows it; every other view-pose value stays a preview view until Save Camera."""
         if not self._pose:
             return
         self.refresh_preset_previews()            # rendered cards follow the finished view
@@ -2929,8 +2890,8 @@ class StudioController(QObject):
             for key, value in saved.items():
                 self.session.preview((key,), value)
             self.session.end_gesture()
-        if self._pose and self.bridge is not None and not allowed:
-            self.bridge.notify(f"Preview view: Keep View saves the lens; {self.orbit_save_hint()}")
+        if self._pose and self.bridge is not None:
+            self.bridge.notify(f"Preview view: {self.view_save_hint()}")
 
     def reset_camera(self) -> None:
         self._navigation_keys.clear()

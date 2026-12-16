@@ -14,8 +14,8 @@ Truthfulness: the Studio changes no Neon Lake simulation, timing, engine or rend
   camera, smoothing) is the mode's own and replays exactly at once.
 * **Camera.** Neon Lake uses the shared framed physical camera (``core.settings.framed_camera``, spec
   ``core.settings.neon_lake_camera``; Extruded Bubble's camera is the standard): navigation is
-  ``framed.camera_navigation`` (orbit = turn / tilt, wheel = lens, Shift+wheel = dolly, pan). The orbit is saved only
-  under the store's camera policy; the lens on Keep View; dolly and pan stay preview views.
+  ``framed.camera_navigation`` (orbit = turn / tilt, wheel = lens, Shift+wheel = dolly, pan). A finished
+  orbit is saved under the store's camera policy; Save Camera saves the whole view.
 * **Environment.** Neon Lake draws its own scene (sky, Sun / Moon, terrain, lake) and its descriptor declares no
   backdrop setting: the renderer reads no wallpaper, so the Studio hands it none (``set_environment`` is inert).
 * **Terrain.** The authored heightfield is painted on the preview with the Studio's shared brush instrument
