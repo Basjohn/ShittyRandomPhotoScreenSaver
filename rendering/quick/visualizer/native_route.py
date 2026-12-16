@@ -1063,7 +1063,8 @@ class NativeVisualizerRoute:
         self._core = core
         self._content_host = content_host
         # One native item per kind (``_content_kind``): Spectrum's own, and one generic item every generic mode is
-        # drawn on (its program retargeted, never a new item). ``_content`` is the bound identity's.
+        # drawn on (its program retargeted between them; made anew once Spectrum took over from one, ``bind``).
+        # ``_content`` is the bound identity's.
         self._contents: dict[str, Any] = {}
         self._content: Any = None
         self._memory: Any = None
@@ -1258,6 +1259,19 @@ class NativeVisualizerRoute:
         self._snapshot = None
         self._faded_out = False       # a new activation: its card's content fade brings it in
         self._prepared_reported = False
+        for kind, other in tuple(self._contents.items()):
+            if other is not content and getattr(other, "holds_mode", False):
+                self._guarded(lambda kind=kind: self._renew_content(kind))
+
+    def _renew_content(self, kind: str) -> None:
+        """``kind``'s native item, hidden since another kind's mode was bound, made anew. Hidden it is never recorded,
+        so nothing releases what its last mode drew with until another generic mode replaces its program: a saver on
+        Spectrum kept a 3D mode's targets, maps and meshes for the rest of its run (36 MB after Waveform Ribbon, 16
+        Dec). The new item asks for its synchronisation at once, as at attach (``prepare``)."""
+        content = self._contents.pop(kind, None)
+        if content is not None:
+            content.composite.destroy()
+        self._content_of(kind).composite.update()
 
     def _prepare_for_bind(self, mode_id: str) -> None:
         """Plan 13.2t: a route that binds a mode with first-entry work (``MODE_PREPARE``: Waveform's floor maps and shader
@@ -1892,6 +1906,11 @@ class _ModeContent:
         self._images: frozenset = frozenset()               # the program's storage images (sized as its targets are)
         self._resources: tuple | None = None                # (mode, key, sender) of the meshes and textures sent
         self._held: tuple[str, Any] | None = None            # (mode, its held state: GENERIC_MODE_HELD)
+
+    @property
+    def holds_mode(self) -> bool:
+        """A mode's program, and so its targets and resources, is on the native item."""
+        return self._program_mode is not None
 
     def _hold_maps(self, mode_id: str) -> None:
         """Plan 13.2t: this item draws Waveform, so the floor maps are kept for it (``waveform_prefetch.acquire``). The

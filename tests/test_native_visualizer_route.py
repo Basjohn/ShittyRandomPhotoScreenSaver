@@ -559,6 +559,29 @@ def test_unbind_closes_and_unlinks_the_mapping_and_close_destroys_the_composite(
     assert core.made[0].composite.destroyed
 
 
+@pytest.mark.parametrize("held", ["extruded_bubble", None])
+def test_spectrum_taking_over_frees_what_the_last_mode_drew_with(route_world, held):
+    """Hidden, the generic modes' item is never recorded, so its targets, maps and meshes stayed for the rest of the
+    run (36 MB on Spectrum after Waveform Ribbon, 16 Dec): it is made anew, ready for the next mode."""
+    route, core = route_world.make()
+    core.mode = lambda _host: SimpleNamespace(composite=_Composite(core.log), unbind=lambda: None)
+    generic = route._content_of("mode")
+    generic._program_mode = held
+    bridge = _Bridge()
+    bridge.snapshots = [_snapshot(route_world.presentation, 1)]
+    del core.log[:]
+    _sync(route, bridge, _identity("spectrum"), route_world.presentation)
+    assert route.identity == _identity("spectrum") and route._content is not generic
+    if held is None:
+        assert route._contents["mode"] is generic and not generic.composite.destroyed      # it holds nothing: kept
+        return
+    renewed = route._contents["mode"]
+    assert generic.composite.destroyed and renewed is not generic and renewed.holds_mode is False
+    assert not renewed.composite.destroyed
+    last = [entry for entry in core.log if entry[0] in ("destroy", "composite_update")]
+    assert last == [("destroy", None), ("composite_update", ())]                            # it reads its window at once
+
+
 def test_a_failed_bind_fails_closed_with_no_mapping_left(route_world):
     # M1: the core's bind refuses the stream. The route never raises, leaves no mapping, hides, and does not try again
     # at every update while nothing changed; another identity tries again.

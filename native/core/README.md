@@ -101,7 +101,7 @@ build selection; current host and composite proof lives here.
     (M4, M5); the reader's state is copied, never built as JSON, on the render thread (L2).
   - The product modes on it: Spline Curve (`devcurve`, N5.1; its record `core/visualizer_engine/devcurve_native_schema.py`,
     its settings `devcurve_settings_values`), drawn through the Visualizer's route (`native_route.py`
-    `GENERIC_MODE_SETTINGS`: one generic item per Visualizer item, its program retargeted by mode).
+    `GENERIC_MODE_SETTINGS`: one generic item per Visualizer item, its program retargeted by mode, made anew when Spectrum takes over from one).
     Bubble (N5.1, D12 "As built: Bubble") and the Oscilloscope (N5.1, D12 "As built: Oscilloscope") are on it too.
   - Python faces: `rendering/native/mode.py` (`NativeMode`), `rendering/native/spectrum.py`; a composite item hides
     and shows by a fade (`fade_ms`) and reports its window's framebuffer from Qt's own swapchain or redirect target

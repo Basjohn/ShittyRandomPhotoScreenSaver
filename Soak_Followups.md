@@ -409,7 +409,6 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | --- | --- | --- | --- |
 | 1 | R-293 | the same with `--setting 'display.render_backend_mode="opengl"'` and a `--studio-session`, one loss while the Studio is open | the process lives; optional, the cause is proven |
 | 2 | C1 | the saver on the TV, the MSI switched off by its own button and on again | off: no rebuild; on: one rebuild (R-79's rule) |
-| 8 | C3 | the base command with `--usage`, per mode: 60 s playing, then `pause:on` for 120 s; again with the Visualizer off | private bytes and VRAM of the two paused stretches: their difference is what a release could free |
 | 10 | C9 | the real displays asleep by Windows' own timeout with the idle trigger due, woken by the mouse | no PAUSED: Windows counts the waking input before it says the displays are on (expected, not seen) |
 
 | The operator's issue | Fixed by |
@@ -419,32 +418,34 @@ The base command (PowerShell or `MSYS_NO_PATHCONV=1`; nothing is shown, one real
 | O3a: a display loss ends the frozen saver on black | fixed 16 Dec (R-292) |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
-- [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory"). It ends
-  the helper (about 90 MB) and nothing releases the Visualizer's native content. Overnight run: the main process held
-  about 1.7 GB private and VRAM about 1 GB all night, against 1.19 GB private for a generation born paused (one sample).
-  Wanted: the held item frees its content and keeps its drawn target in the native core (section 7's step 5, withdrawn
-  14 Dec, reopened by the operator's "all" of 16 Dec; no grab, no route close).
-  Read 16 Dec, nothing built; what the core has today and what stands in the way:
-  - `Surface::release` (`native/core/src/surfaces.cpp`) frees the content and its target together.
-    `ModeContent::release` forgets the target it drew (`m_drawnTexture`), so `holdsFrame` is false after it and the next
-    record clears the card: freeing the content alone, with today's calls, makes the picture vanish.
-  - The content fade is drawn by the mode's shader, never by the composite (`native_route.py`, `scene_opacity`), so a
-    freed content cannot fade its held frame out at the resume. `composite.set(visible=False, fade_ms=...)` can, and is
-    what a failed route already uses.
-  - A content made again finds its meshes, textures and storage lost and the owner sends them again (the path a device
-    change takes), so the way back exists. Its cost falls on the resume, behind the fade.
-  Order of work:
-  1. Measure first; it needs the displays (row 8 of the table). Three figures per mode, for Waveform, Extruded Bubble
-     and Spectrum: playing, paused, and paused with the Visualizer switched off. The last two differ by what a release
-     could free. The 1.7 GB against 1.19 GB compares two different generations, so it may not be the Visualizer's: the
-     theories are its content, the image cache, and private bytes the driver keeps once a generation has drawn. Under
-     about 50 MB, close this box with the figures.
-  2. Core: a surface state `held`, set at the sync and only over a frame of the content's own. It releases the content,
-     keeps the target and Qt's binding to it, and makes `record` return at once; the next bound stream, a new size or a
-     new device ends it. One ABI step, through GitHub.
-  3. Route: hold once the pause's last frame is drawn (`_end_session_for_park`), forget the sent resources, and fade the
-     held card by the composite at the renewal. A layout or size change under the pause goes through the owed frame
-     (`OwedFrame`, decision 2).
-  Proof: held pixels identical before and after the release, on both APIs in the hidden host; then row 8 again.
+- [ ] **C3. A pause does not free the memory it was meant to** (operator, 14 Dec: "does not take up memory").
+  Measured 16 Dec; **the lead advises dropping the native step, the operator decides.** A pause ends the helper (about
+  60 MB here) and leaves the Visualizer's native content loaded.
+
+  Paused, against the same saver paused with the Visualizer switched off (1,251 MB private, 779 MB VRAM):
+
+  | Mode | Private bytes | VRAM |
+  | --- | --- | --- |
+  | Spectrum, Waveform (`oscilloscope`) | +6 and +17 MB | none |
+  | Extruded Bubble, Voxel Sphere, Extruded Spectrum, Neon Lake | +253 to +270 MB | about +190 MB |
+  | Waveform Ribbon | +254 MB | +152 MB |
+
+  - Most of that is not the content's to give back. The window's own allocator (`rhi_memory` in `d1_state.json`, from
+    `QRhi.statistics`) uses 143 MB on Extruded Bubble and 85 MB on Spectrum: a release at the pause could free at most
+    about 58 MB of resources, on the 3D modes only. Of what is freed the allocator keeps at least one empty block for
+    itself, so Windows sees less.
+  - The overnight 1.7 GB against 1.19 GB fits a saver's history, not a leak: one that had drawn 3D modes and come back
+    to Spectrum stood at about 1.6 GB private and 1.0 GB VRAM (before the fix below), against 1.26 GB and 0.77 GB for
+    one that started there. Three rounds through five modes end each round on the same allocator figures. (Private bytes
+    rose 15 MB a step in those runs: the runner holds each grabbed frame.)
+  - Found on the way and fixed: Spectrum draws on an item of its own, and the hidden item the other modes share kept the
+    last one's content for the rest of the run (36 MB after Waveform Ribbon). It is made anew when Spectrum takes over
+    (`NativeVisualizerRoute._renew_content`).
+  - What the native step would cost, if it is wanted: a surface state `held` in the core (the content released, the
+    target and Qt's binding kept, `record` returning at once; ended by the next bound stream, a new size or a new
+    device), one ABI step through GitHub; then the route holds after the pause's last frame, forgets the sent resources
+    and fades the held card by the composite at the renewal, since a freed content cannot fade its own frame. Every
+    resume on a 3D mode then builds the mode again behind that fade. `Surface::release` frees the content and its target
+    together today, and `ModeContent::release` forgets the target it drew, so neither call can be used as it is.
 - [ ] **Audit B (Sonnet High): every box since Audit A** (16 Dec, `fd89ff881^..6e05d2a48`: no defect), R-291's change
       and the folder buttons (R-02, 16 Dec), then one frozen Diagnostic build through GitHub for the operator.
