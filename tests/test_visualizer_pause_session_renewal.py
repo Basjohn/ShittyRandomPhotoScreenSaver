@@ -470,6 +470,16 @@ def test_the_owed_frame_waits_for_the_music_and_never_for_ever():
     assert not silent.settled(frame(None), 4.9, shown=True) and silent.settled(frame(None), 5.0, shown=True)
 
 
+def test_the_owed_frame_gives_up_on_a_window_that_draws_nothing_but_not_on_a_slow_one():
+    owed, bound = owner_module._OwedFrame(), owner_module._PREPARED_REVEAL_DEADLINE_S
+    assert not owed.given_up(10.0, 0, False) and not owed.given_up(10.0 + bound - 0.01, 0, False)
+    assert owed.given_up(10.0 + bound, 0, False)                         # nothing drawn, nothing prepared
+    slow = owner_module._OwedFrame()
+    assert not slow.given_up(10.0, 0, False)
+    assert not slow.given_up(19.0, 0, True) and not slow.given_up(20.0, 1, False)    # a cold compile is progress
+    assert slow.given_up(20.0 + bound, 1, False)
+
+
 def _paused_with_its_frame(owner) -> bool:
     return owner._session_ended and not owner._park_frame_owed
 
@@ -504,7 +514,7 @@ def test_built_under_a_pause_it_shows_one_frame_then_freezes_on_one_session(qt_a
     try:
         assert owner._park_frame_owed and owner._worker is not None                    # it runs: nothing to freeze yet
         assert owner.park_reasons >= {PARK_REASON_PAUSED}
-        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
         assert _paused_with_its_frame(owner)
         _assert_held_in_full(rig, owner)
         assert _sent(stand_in, "VIS_CONFIGURE") == 1 and _sent(stand_in, "VIS_STOP") == 1    # its one session
@@ -525,7 +535,7 @@ def test_in_process_built_under_a_pause_it_shows_one_frame_then_freezes(qt_app, 
                         host_state={"paused": True})
     try:
         owner = rig.build()
-        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
         assert _paused_with_its_frame(owner) and owner.controller.engine._ref_count == 0
         _assert_held_in_full(rig, owner)
         _resumes_from_the_held_frame(rig, owner)
@@ -558,7 +568,7 @@ def test_a_pause_during_the_first_appearance_freezes_it_in_full(qt_app, pcm, mon
         assert owner._activation_scene_fade() < 0.8
         owner.set_park_reason(PARK_REASON_PAUSED, True)
         assert owner._park_frame_owed and not owner._session_ended
-        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
         _assert_held_in_full(rig, owner)
     finally:
         rig.close()
@@ -576,10 +586,27 @@ def test_the_displays_returning_under_a_pause_show_one_frame_then_freeze(qt_app,
         assert owner._worker_recovery["held"] is None and not owner._park_frame_owed
         assert owner.set_display_power(True) is True                                   # renewed for the one frame
         assert owner._park_frame_owed and owner._worker is not None
-        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
         assert _paused_with_its_frame(owner) and _sent(stand_in, "VIS_CONFIGURE") == 2
         _assert_held_in_full(rig, owner)
         _resumes_from_the_held_frame(rig, owner)
+    finally:
+        rig.close()
+        stand_in.close()
+
+
+@pytest.mark.qt
+def test_a_display_that_draws_nothing_keeps_no_paused_visualizer_running(qt_app, pcm, monkeypatch):
+    """Its native route never reports a drawn frame (a window that is not rendered): the owed frame waited for ever."""
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+
+    monkeypatch.setattr(VisualizerRenderItem, "renderer_prepared", lambda self, mode_id, activation_id: False)
+    monkeypatch.setattr(VisualizerRenderItem, "renderer_reveals_on_drawn_frame", lambda self, mode_id: True)
+    stand_in, rig, owner = _stand_in_rig(pcm, host_state={"paused": True})
+    try:
+        _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
+        assert _paused_with_its_frame(owner) and owner._worker is None and not owner.display_power_on
+        assert _sent(stand_in, "VIS_STOP") == 1
     finally:
         rig.close()
         stand_in.close()
@@ -610,7 +637,7 @@ def test_a_pause_during_a_renewals_reveal_lets_it_finish_then_freezes_it(qt_app,
         assert owner._mode_transition_phase == "fading_in"
         owner.set_park_reason(PARK_REASON_PAUSED, True)
         assert owner._park_frame_owed
-        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner))
+        _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
         _assert_held_in_full(rig, owner)
     finally:
         rig.close()
@@ -628,7 +655,7 @@ def test_built_while_the_displays_are_off_it_opens_no_session_until_they_return(
         fades = _record_fades(rig, owner)
         assert owner.set_display_power(True) is True
         assert _sent(stand_in, "VIS_CONFIGURE") == 1 and owner._worker is not None
-        _pump(rig, 5.0, until=lambda: _paused_with_its_frame(owner) if paused
+        _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner) if paused
               else owner._mode_transition_phase == "idle" and len(fades) > 3)
         values = [fade for fade, _logical in fades]
         assert values[0] < 0.5 and values[-1] == pytest.approx(1.0), values            # revealed from hidden, in full

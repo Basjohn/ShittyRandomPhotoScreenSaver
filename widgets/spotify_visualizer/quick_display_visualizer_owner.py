@@ -92,11 +92,19 @@ class _OwedFrame:
     MUSIC_S = 1.2
     LIMIT_S = 4.0
 
-    __slots__ = ("_music_from", "_shown_at")
+    __slots__ = ("_music_from", "_shown_at", "_undrawn")
 
     def __init__(self) -> None:
         self._music_from: float | None = None
         self._shown_at: float | None = None
+        self._undrawn: tuple[int, float] | None = None      # preparation units completed, since when
+
+    def given_up(self, now: float, progress: int, running: bool) -> bool:
+        """The renderer has drawn nothing yet: whether it also prepared nothing for the prepared reveal's own bound
+        (``_PREPARED_REVEAL_DEADLINE_S``), so a window that draws nothing keeps no paused Visualizer running."""
+        if self._undrawn is None or running or progress != self._undrawn[0]:
+            self._undrawn = (progress, now)
+        return now - self._undrawn[1] >= _PREPARED_REVEAL_DEADLINE_S
 
     def settled(self, logical: Any, now: float, *, shown: bool) -> bool:
         """After one presentation of ``logical``; ``shown``: the card was drawn in full."""
@@ -539,13 +547,16 @@ class QuickDisplayVisualizerOwner:
                 or getattr(self._controller.logical_mailbox, "last_taken", None) is None
                 or self._activation_scene_fade() < 1.0)
 
-    def _paused_frame_drawn(self) -> bool:
+    def _paused_frame_drawn(self, owed: _OwedFrame, now: float) -> bool:
         """Whether the renderer has drawn the current activation (the native route: the core's first drawn frame, not
-        the records that only make its pipelines)."""
+        the records that only make its pipelines), or will not (``_OwedFrame.given_up``)."""
         identity = self._render_identity
+        if identity is None:
+            return False
         prepared = getattr(self._presentation_runtime.scene_controller.visualizer_item, "renderer_prepared", None)
-        return identity is not None and (not callable(prepared)
-                                         or bool(prepared(identity.mode_id, identity.activation_id)))
+        if not callable(prepared) or prepared(identity.mode_id, identity.activation_id):
+            return True
+        return owed.given_up(now, self._target_preparation_progress(), self._target_preparation_running())
 
     def _park_on_shown_frame(self) -> None:
         """The frame a pause was owed is on screen: the park it put off, for the reasons present now."""
@@ -2201,9 +2212,10 @@ class QuickDisplayVisualizerOwner:
         appeared = self._activation_scene_fade() >= 1.0
         published = self._sync_present_guarded()
         taken = getattr(self._controller.logical_mailbox, "last_taken", None)
+        now = float(self._transition_clock())
         if (published and taken is not None and self._park_frame_owed is owed
-                and owed.settled(taken.state, float(self._transition_clock()), shown=(
-                    appeared and self._mode_transition_phase == "idle" and self._paused_frame_drawn()))):
+                and owed.settled(taken.state, now, shown=(
+                    appeared and self._mode_transition_phase == "idle" and self._paused_frame_drawn(owed, now)))):
             self._park_on_shown_frame()
         return published
 
