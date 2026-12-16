@@ -77,6 +77,16 @@
   child of `explorer.exe`, outside the saver's process tree and job. Not used: the helper is proven in real runs, the
   call blocks while Explorer hangs, a SYSTEM saver has no Explorer to ask, and the real Winlogon desktop is untested. It
   is the fallback to try if the helper's task ever fails.
+- **Folders behave as the browser did (measured 16 Dec, private desktop).** `openUrl` on a folder, and
+  `explorer.exe FOLDER`, both make Windows start a second Explorer on the caller's desktop:
+  `explorer.exe /factory,{...} -Embedding`, a child of the COM service and so outside the saver's job. The folder shows
+  there, the call reports success, and that Explorer was still running after the job was ended. Why: Explorer's folder
+  host has `RunAs=Interactive User` and `AppIDFlags=1`, which Microsoft documents as "bind to or launch the server on
+  the client's desktop" (<https://learn.microsoft.com/en-us/windows/win32/com/appidflags>). The list of open shell
+  windows (`ShellWindows`) has no such flag and is served from `Default`, which is why asking the user's own Explorer,
+  Raymond Chen's method (<https://devblogs.microsoft.com/oldnewthing/20131118-00/?p=2643>), reaches the user: the folder
+  opened on `Default` in 0.9 s and stayed after the job was ended. The method's page is about elevation and says nothing
+  about desktops; that part is this measurement. `Soak_Followups.md` O4 uses it for folders.
 
 ## Record Provenance
 

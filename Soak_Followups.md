@@ -410,6 +410,16 @@ displays off and monitor changes are three mechanisms that do not know of each o
 | O3a: a display loss ends the frozen saver on black | its own box, after C1, which only makes it rarer |
 | O3b: Settings over the frozen saver is black | fixed 16 Dec (R-291) |
 
+- [ ] **O4. Settings' folder buttons open the folder where nobody sees it on a secure desktop.** First, because it is
+  small and its answer is known (operator, 16 Dec: "test and research before limiting a feature like that"). "Open Logs
+  Folder", "Open Settings Folder" and Gmail's "Open App Data" call Qt's `openUrl`. Measured 16 Dec from a private
+  desktop: Windows starts a second `explorer.exe` on the saver's desktop, shows the folder there, answers success, and
+  that Explorer outlives the saver. Asking the user's own Explorer (R-02, 16 Dec) showed the folder on `Default` in 0.9
+  s and it survived the saver's job being ended, as Windows does at the unlock. Fix: one `open_folder` beside `open_url`
+  for all three. On the user's desktop nothing changes; on a secure one it asks the user's Explorer, off the GUI thread
+  and with a deadline, and Settings says the folder opens on the desktop; with no Explorer to ask, or none that answers,
+  Settings shows the path. It opens folders only. Tests: both routes, a missing and a hung Explorer; the real call from
+  a private desktop, its window closed at once.
 - [ ] **C1. Any monitor change rebuilds the whole saver.** `_screen_signature_part` covers every screen, its index and
   which one is primary, so a monitor SRPSS is not shown on tears the shown one down. It contradicts decision 19 ("a
   different display does nothing"). Overnight run: the MSI returned at 09:17:24, 27 s after a resume, and the TV's saver
@@ -507,9 +517,5 @@ displays off and monitor changes are three mechanisms that do not know of each o
   `Docs/Architecture/Compositor_Architecture.md` (Display power), `Docs/Guardrails/Visualizer_Presentation.md` section
   13 and section 7's note that displays off during a pause keeps the held frame. Each is corrected with the C box that
   changes it; this box closes when none is left.
-- [ ] **O4. Settings opens folders with Explorer on the saver's own desktop.** "Open Logs Folder", "Open Settings
-  Folder" and Gmail's "Open App Data" start Explorer where the saver runs; on a secure desktop that is R-02's shape,
-  unproven. The links beside them already take the hand-off (R-291). First find out where Explorer opens from a private
-  desktop; asking the user's own Explorer to open the folder worked there for a hidden command (R-02, 16 Dec).
 - [ ] **Audit B (Sonnet High): every box since Audit A**, and R-291's change, then one frozen Diagnostic build through
       GitHub for the operator.
