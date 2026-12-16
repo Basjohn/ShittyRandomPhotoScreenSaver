@@ -52,6 +52,7 @@ _SCAN_EXCLUDED_ROOTS = frozenset({
     "temp",
     "tests_tmp_appdata",
     "tests_tmp_localappdata",
+    "tests_tmp_logs",
     "tests_tmp_shareddata",
     "tmp",
 })

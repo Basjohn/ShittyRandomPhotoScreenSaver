@@ -32,6 +32,14 @@ if not sys.platform.startswith("win"):
     os.environ["XDG_STATE_HOME"] = str(TEST_LOCALAPPDATA)
     os.environ["XDG_DATA_HOME"] = str(TEST_SHARED_DATA)
 
+# So are the logs: a test that arms the hang watchdog or starts logging writes here, never beside the product's own
+# (14 Dec: three test headers in the operator's live run and its evidence zip). A test of the default folder clears it.
+TEST_LOGS = ROOT / "tests_tmp_logs"
+TEST_LOGS.mkdir(parents=True, exist_ok=True)
+from core.logging.logger import set_forced_log_dir
+
+set_forced_log_dir(TEST_LOGS)
+
 # Linux: test windows belong on a private display (tools/linux_pytest.py's Xvfb), never the visible desktop. A run that
 # inherited the desktop's Wayland socket or its own X display (WSLg: WAYLAND_DISPLAY=wayland-0, DISPLAY=:0) is refused
 # before the first Qt application exists.

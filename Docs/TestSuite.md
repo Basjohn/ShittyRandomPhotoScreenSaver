@@ -578,7 +578,9 @@ current platform; the initial pytest collection preflight must pass first. It
 uses the source-owned `tests/chunk_duration_baseline.json` (measured on
 19 Nov 2026), overridden by newer local
 `logs/pytest_isolated_durations.json` values, and estimated weights for
-otherwise unknown files. This keeps fresh agent worktrees balanced. The 32 batches are balanced
+otherwise unknown files. This keeps fresh agent worktrees balanced. The runner writes only below
+`logs/pytest_*/`, and a test's own logging goes to `tests_tmp_logs/` (`tests/conftest.py`): nothing of a test run lands
+beside the product's logs. The 32 batches are balanced
 by file, with two subprocesses concurrently and a conservative **single GPU/
 Studio/QtQuick-heavy batch** lane. A batch does *not* mean a separate process
 per test file. Two processes are a maximum **within this checkout**; this is

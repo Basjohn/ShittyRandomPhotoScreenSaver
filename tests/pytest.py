@@ -36,7 +36,8 @@ def _logs_dir() -> Path:
 
 
 def _setup_pytest_logging() -> logging.Logger:
-    log_dir = _logs_dir()
+    log_dir = _logs_dir() / "pytest_direct"         # never beside the product's own logs
+    log_dir.mkdir(exist_ok=True)
     log_file = log_dir / "pytest.log"
 
     logger = logging.getLogger("pytest_runner")

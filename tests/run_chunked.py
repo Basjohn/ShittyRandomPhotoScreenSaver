@@ -317,12 +317,13 @@ def _run_profile(
             continue
 
         group_log = (
-            LOG_DIR / f"pytest_{profile_name.replace('-', '_')}_group_{group_index}.log"
+            LOG_DIR / "pytest_profile" / f"{profile_name.replace('-', '_')}_group_{group_index}.log"
             if log
             else None
         )
         handle: TextIO | None = None
         if group_log is not None:
+            group_log.parent.mkdir(parents=True, exist_ok=True)
             handle = group_log.open("w", encoding="utf-8")
             handle.write(
                 f"{profile_name} target-isolated group {group_index}/{len(groups)}\n"
@@ -928,7 +929,10 @@ def main() -> int:
             "-q",
         ]
         collect_cmd.extend(args.extra)
-        collect_log = LOG_DIR / "pytest_collection_preflight.log" if args.log else None
+        collect_log = None
+        if args.log:            # never beside the product's own logs: an evidence zip takes every loose file there
+            collect_log = LOG_DIR / "pytest_chunked" / "collection_preflight.log"
+            collect_log.parent.mkdir(parents=True, exist_ok=True)
         print("=== Collection preflight ===", flush=True)
         print(f"  Command: {' '.join(collect_cmd)}", flush=True)
         t0 = time.time()
